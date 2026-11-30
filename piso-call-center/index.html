@@ -2010,6 +2010,22 @@ var FICHAS_ASESOR = {
 };
 var SUP_FICHA1 = FICHAS_ASESOR["Asesor 61"];
 
+/* Nº de encuestas NPS del asesor, derivado de la fila NPS de Percentiles
+   (única fuente del conteo en el archivo: "mediana +44,1 · 122 encuestas",
+   "0 encuestas"). null = sin dato (asesor sin ficha rica). OJO: 0 es un
+   dato real (Asesor 39: 0 encuestas, NPS s/d), no ausencia. */
+function encuestasDe(nombre){
+  var F = FICHAS_ASESOR[nombre];
+  if(!F || !F.percentiles) return null;
+  for(var i = 0; i < F.percentiles.length; i++){
+    if(F.percentiles[i][0] === "NPS"){
+      var m = /(\d+)\s*encuestas/.exec(F.percentiles[i][2] || "");
+      return m ? parseInt(m[1], 10) : null;
+    }
+  }
+  return null;
+}
+
 /* ---------- Lista: búsqueda + orden ---------- */
 var tbody = document.getElementById("sup-tbody");
 var searchInput = document.getElementById("sup-search");
@@ -2184,12 +2200,17 @@ function openFicha(n){
     (est ? " · Estación " + est : "") + " · nov 2026";
   fichaBody.appendChild(sub);
   var F = FICHAS_ASESOR[a.nombre];
-  fichaBody.appendChild(kvGrid([
+  var enc = encuestasDe(a.nombre);
+  var kv = [
     ["Atendidas", fmtInt(a.at)], ["TMO", a.tmo], ["NPS", fmtNPS(a.nps)],
     ["FCR", F ? F.fcr : "sin dato"],
     ["Transferencias", F ? F.transf : "sin dato"],
     ["Ocupación", F ? F.ocupacion : "sin dato"]
-  ]));
+  ];
+  /* Encuestas con dato (fichas ricas) se muestra arriba con valor y NO se
+     lista abajo en no-datos; sin dato, solo aparece abajo. */
+  if(enc !== null) kv.push(["Encuestas", fmtInt(enc)]);
+  fichaBody.appendChild(kvGrid(kv));
   if(a.nombre === "Asesor 26"){
     fichaBody.appendChild(p("NPS más bajo de los 77 asesores: −95,1. Prioridad de revisión.", "sup-muted"));
   }
@@ -2216,12 +2237,20 @@ function openFicha(n){
     fichaBody.appendChild(p("Sin dato en Tableau para este asesor: la composición del TMO solo existe para 3 asesores con ficha leída en vivo (Asesor 61, Asesor 39 y Asesor 26).", "sup-muted"));
     fichaBody.appendChild(p("FCR, transferencias, ocupación y percentiles solo existen para esos 3 asesores en la ficha de Tableau; para el resto, sin dato en Tableau. ID de asesor: sin dato en Tableau.", "sup-muted"));
   }
-  fichaBody.appendChild(h3("Sin dato en Tableau para este asesor"));
-  fichaBody.appendChild(kvGrid([
+  /* La lista de no-datos se construye quitando lo que sí tiene dato: antes
+     era un literal fijo que listaba "Encuestas sin dato" incluso para los
+     asesores cuya fila NPS de Percentiles trae el conteo (Karen 122,
+     Daylan 61, Luis 0). Las otras 6 métricas no tienen valor en ninguna
+     sección de la ficha, así que siguen en la lista. */
+  var sinDato = [
     ["Recibidas", "sin dato"], ["Demoradas", "sin dato"], ["NS", "sin dato"],
-    ["ASA", "sin dato"], ["Espera media", "sin dato"], ["% espera > 20 s", "sin dato"],
-    ["Encuestas", "sin dato"]
-  ]));
+    ["ASA", "sin dato"], ["Espera media", "sin dato"], ["% espera > 20 s", "sin dato"]
+  ];
+  if(enc === null) sinDato.push(["Encuestas", "sin dato"]);
+  if(sinDato.length){
+    fichaBody.appendChild(h3("Sin dato en Tableau para este asesor"));
+    fichaBody.appendChild(kvGrid(sinDato));
+  }
   fichaBody.appendChild(p("Curva por hora: sin dato en Tableau para este asesor (el único dato por hora es el pico global de las 23:00 h, ASA 20 s).", "sup-muted"));
   ficha.hidden = false;
   renderList();
@@ -2238,6 +2267,7 @@ window.__sup = window.__sup || {};
 window.__sup.asesores = SUP_ASESORES;
 window.__sup.ficha1 = SUP_FICHA1;
 window.__sup.fichas = FICHAS_ASESOR;
+window.__sup.encuestasDe = encuestasDe;
 window.__sup.listCount = function(){ return tbody.querySelectorAll("tr").length; };
 window.__sup.listFirst = function(){
   var tr = tbody.querySelector("tr");
@@ -4764,6 +4794,10 @@ function openPersonFicha(st){
     pb.className = "camp-pareto";
     pb.style.background = CARTERA_BADGE_BG[st.zone.key] || badgeBgForWhite(CARTERA_COLOR[st.zone.key]);
     var F = CAMP_FICHAS[a.nombre];
+    /* Encuestas NPS: mismo dato que la ficha del Supervisor (fila NPS de
+       Percentiles en FICHAS_ASESOR, vía __sup.encuestasDe). Sin el hook,
+       sin dato como antes. */
+    var encCamp = (window.__sup && window.__sup.encuestasDe) ? window.__sup.encuestasDe(a.nombre) : null;
     document.getElementById("camp-fichaFields").innerHTML =
       "<dt>Estación</dt><dd>" + st.id + " · " + STATES[st.state].label + "</dd>" +
       "<dt>Cartera</dt><dd>" + st.zone.name + "</dd>" +
@@ -4779,7 +4813,7 @@ function openPersonFicha(st){
       "<dt>ASA</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
       "<dt>Espera media</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
       "<dt>% espera &gt; 20 s</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
-      "<dt>Encuestas NPS</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>";
+      "<dt>Encuestas NPS</dt><dd>" + (encCamp === null ? '<span class="camp-sin-dato">sin dato</span>' : fmtInt(encCamp)) + "</dd>";
     if(F){
       /* Composición del TMO de este asesor (ficha leída en vivo, 25 nov 2026).
          Solo existe para los 3 asesores con ficha leída. */
