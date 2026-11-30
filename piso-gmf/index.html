@@ -118,6 +118,28 @@ table.gmf-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .gmf-table .gmf-name-cell { white-space: normal; min-width: 180px; font-weight: 600; }
 .gmf-footer { font-size: 0.84rem; color: #5f6368; line-height: 1.55; max-width: 1100px; margin: 16px 0 0; }
 .gmf-footer p { margin: 4px 0; }
+
+/* ---------- LifeFX adaptado (ítems 14–16, PROPUESTA.md) ----------
+   Adaptación local de galeria-lifefx/anim.js (LifeFX v1.1): contador
+   (entrada.js: parseES/fmtES + countUp), odómetro (odometro.js: tiras
+   de dígitos), celebración (celebracion.js: destellos .fxConf cada
+   4,5 s) y entrada/transición (transicion-vista.js: .lifeIn en cascada).
+   Respeta prefers-reduced-motion y pausa con la pestaña oculta. */
+@keyframes fxIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+.fx-in { animation: fxIn .55s cubic-bezier(.2,.8,.2,1) both; }
+.odo { display: inline-flex; }
+.odoC { display: inline-block; height: 1.15em; overflow: hidden; line-height: 1.15em; }
+.odoS { display: flex; flex-direction: column; }
+.odoS span { height: 1.15em; }
+.fxConf { position: absolute; width: 6px; height: 6px; border-radius: 2px; pointer-events: none; animation: fxConf 1.1s ease-out forwards; z-index: 60; }
+@keyframes fxConf { 0% { opacity: 1; transform: translate(0,0) rotate(0); } 100% { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(260deg); } }
+.gmf-popover.fx-hito { box-shadow: 0 12px 32px rgba(15,23,42,.22), 0 0 0 2px #16a34a; }
+@keyframes fxHitoRing { 0%, 100% { stroke: #16a34a; stroke-width: 2.5; } 50% { stroke: #22c55e; stroke-width: 4; } }
+.gmf-station--hito .gmf-station-ring { animation: fxHitoRing 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-in, .odoS, .fxConf, .gmf-station--hito .gmf-station-ring { animation: none !important; }
+  .fx-in { opacity: 1; transform: none; }
+}
 </style>
 </head>
 <body>
@@ -670,12 +692,18 @@ function openFicha(rank, ancla){
   document.querySelectorAll(".gmf-station").forEach(function(n){
     n.classList.toggle("gmf-station--selected", Number(n.getAttribute("data-rank")) === rank);
   });
+  /* Ítems 14–16: la ficha entra en cascada, sus cifras cuentan y, si el
+     gestor llegó al 100 % de cumplidas, la ficha y su lugar celebran. */
+  if (window.__fxGmf) window.__fxGmf.animarFicha(g);
   renderList();
 }
 function closeFicha(){
   selectedRank = null;
   anclaActual = null;
   popover.hidden = true;
+  /* Ítem 16: al cerrar la ficha se apaga la celebración del hito. */
+  popover.classList.remove("fx-hito");
+  document.querySelectorAll(".gmf-station--hito").forEach(function(n){ n.classList.remove("gmf-station--hito"); });
   document.querySelectorAll(".gmf-station").forEach(function(n){ n.classList.remove("gmf-station--selected"); });
   renderList();
 }
@@ -759,8 +787,11 @@ sortSelect.addEventListener("change", renderList);
 function actualizarEncabezado(totales){
   function txt(id, v){ var e = document.getElementById(id); if(e) e.textContent = v; }
   txt("gmf-kpi-pagado", fmtMoney(totales.pagado));
-  txt("gmf-kpi-pagado-sub", "de " + fmtMoney(totales.prometido) + " prometidos (" +
-    fmtPct(totales.prometido ? totales.pagado / totales.prometido * 100 : 0) + ")");
+  /* Ítem 14: el prometido vive en el sub del pagado; se envuelve en un
+     span para poder contarlo sin tocar el resto del texto. */
+  var subPag = document.getElementById("gmf-kpi-pagado-sub");
+  if (subPag) subPag.innerHTML = "de <span id=\"gmf-kpi-prometido-num\">" + fmtMoney(totales.prometido) +
+    "</span> prometidos (" + fmtPct(totales.prometido ? totales.pagado / totales.prometido * 100 : 0) + ")";
   txt("gmf-kpi-promesas", fmtInt(totales.promesas));
   txt("gmf-kpi-promesas-sub", GEST.length + " gestores");
   txt("gmf-kpi-vencido", fmtMoney(totales.vencido));
@@ -779,6 +810,9 @@ function actualizarEncabezado(totales){
     " primeros por pagado acumulan el " + fmtPct(pagA / tot * 100) + " del cobro · Zona B: los " + zB.length +
     " siguientes llegan al " + fmtPct((pagA + pagB) / tot * 100) + " · Zona C: los " + zC.length +
     " restantes, " + fmtPct(pagC / tot * 100) + ".");
+  /* Ítem 14: totales con odómetro (pagado, promesas) y contador
+     (vencido, prometido). Corre al cargar y en cada repintado en vivo. */
+  if (window.__fxGmf) window.__fxGmf.animarTotales();
 }
 /* Repinta todo con filas crudas + totales. Reabre la ficha abierta por id
    (por rango solo si el gestor no tiene id); si el gestor salió del piso,
@@ -842,6 +876,199 @@ window.__gmf = {
   fichaAbierta: function(){ return selectedRank !== null; },
   selectedRank: function(){ return selectedRank; }
 };
+</script>
+<script>
+"use strict";
+/* ---------- LifeFX adaptado (ítems 14–16) ----------
+   Adaptación local de galeria-lifefx/anim.js (LifeFX v1.1, build
+   2026-11-24): contador (entrada.js), odómetro (odometro.js),
+   celebración (celebracion.js) y entrada en cascada
+   (transicion-vista.js). No cambia datos ni lógica de la página:
+   solo anima los textos que actualizarEncabezado/openFicha ya pintaron.
+   Respeta prefers-reduced-motion (valor final inmediato) y pausa con
+   la pestaña oculta (rAF se detiene; el intervalo de destellos
+   comprueba document.hidden). */
+(function () {
+  var RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var first = true;
+  setTimeout(function () { first = false; }, 3500);
+  function dur(a, b) { return first ? a : b; }
+
+  /* parseES/fmtES de entrada.js: miles con punto, decimal con coma. */
+  function parseES(raw) {
+    if (raw == null) return null;
+    var s = String(raw).trim(), mm = s.match(/-?[\d.,]*\d/);
+    if (!mm) return null; s = mm[0];
+    var neg = s.charAt(0) === "-"; if (neg || s.charAt(0) === "+") s = s.slice(1);
+    var ld = s.lastIndexOf("."), lc = s.lastIndexOf(","), decSep = null, miles = false, dec = 0, ent;
+    if (ld >= 0 && lc >= 0) { decSep = ld > lc ? "." : ","; miles = true; }
+    else if (lc >= 0) { decSep = ","; }
+    else if (ld >= 0) {
+      var tras = s.length - ld - 1;
+      if (s.split(".").length > 2 || (tras === 3 && s.slice(0, ld) !== "0")) miles = true;
+      else decSep = ".";
+    }
+    if (decSep) { var pp = s.split(decSep); dec = (pp[1] || "").length; ent = pp[0].replace(/[.,]/g, "") + "." + (pp[1] || ""); }
+    else ent = s.replace(/[.,]/g, "");
+    var val = parseFloat((neg ? "-" : "") + ent);
+    if (!isFinite(val)) return null;
+    return { val: val, dec: dec, miles: miles };
+  }
+  function fmtES(n, dec, group) {
+    var neg = n < 0, a = Math.abs(n), f = a.toFixed(dec == null ? 1 : dec), p = f.split(".");
+    var ent = group ? p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") : p[0];
+    return (neg ? "-" : "") + ent + (p[1] ? "," + p[1] : "");
+  }
+
+  /* Contador (entrada.js countUp): conserva pre/post del texto
+     ("$…", " %"); salta tiempos ("8:52"); si el texto final no cambió,
+     no vuelve a correr; si cambió a mitad de animación, la anterior se
+     aborta. Con reduced-motion deja el valor final tal cual. */
+  function contador(elm) {
+    if (!elm) return;
+    var txt = elm.textContent;
+    if (/\d+:\d{2}/.test(txt)) return;
+    if (elm.__cuTarget === txt && elm.__cuDone) return;
+    var m = txt.match(/-?\d(?:[\d.,]*\d)?/);
+    if (!m) return;
+    var par = parseES(m[0]);
+    if (!par || !isFinite(par.val) || par.val === 0) return;
+    if (RM) { elm.__cuTarget = txt; elm.__cuDone = true; return; }
+    var val = par.val, dec = par.dec, group = par.miles || Math.abs(val) >= 10000;
+    var pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length), t0 = null, D = dur(900, 450);
+    elm.__cuTarget = txt; elm.__cuDone = false;
+    /* Token de generación: si contador vuelve a arrancar (nuevo valor
+       en vivo a mitad de conteo), el bucle viejo se aborta. */
+    var token = (elm.__cuToken || 0) + 1;
+    elm.__cuToken = token;
+    function f(now) {
+      if (elm.__cuToken !== token || elm.__cuTarget !== txt || !elm.isConnected) return;
+      if (document.body.classList.contains("noanim")) { elm.textContent = txt; elm.__cuDone = true; return; }
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 3);
+      elm.textContent = pre + fmtES(val * e, dec, group) + post;
+      if (p < 1) requestAnimationFrame(f);
+      else { elm.textContent = txt; elm.__cuDone = true; }
+    }
+    requestAnimationFrame(f);
+  }
+
+  /* Odómetro (odometro.js): cada dígito rueda en su tira 0–9; el texto
+     final exacto queda en aria-label. Se reconstruye si el valor cambió. */
+  function odometro(elm) {
+    if (!elm) return;
+    /* Si ya hay tiras, el textContent son sus dígitos: nadie cambió el
+       valor (quien lo cambia —actualizarEncabezado— repone el texto
+       plano primero). */
+    if (elm.querySelector(".odo")) return;
+    var txt = elm.textContent;
+    if (!/\d/.test(txt)) return;
+    if (elm.__odoTxt === txt && elm.querySelector(".odo")) return;
+    if (RM) { elm.__odoTxt = txt; return; }
+    elm.setAttribute("aria-label", txt);
+    elm.textContent = "";
+    var wrap = document.createElement("span");
+    wrap.className = "odo"; wrap.setAttribute("aria-hidden", "true");
+    txt.split("").forEach(function (ch, i) {
+      if (!/\d/.test(ch)) { var s = document.createElement("span"); s.textContent = ch; wrap.appendChild(s); return; }
+      var col = document.createElement("span"); col.className = "odoC";
+      var strip = document.createElement("span"); strip.className = "odoS";
+      for (var d = 0; d <= 9; d++) { var x = document.createElement("span"); x.textContent = d; strip.appendChild(x); }
+      col.appendChild(strip); wrap.appendChild(col);
+      strip.style.transform = "translateY(0)";
+      setTimeout(function () {
+        strip.style.transition = "transform " + (0.9 + i * 0.07).toFixed(2) + "s cubic-bezier(.2,.9,.25,1.05)";
+        strip.style.transform = "translateY(-" + (+ch) + "0%)";
+      }, 30);
+    });
+    elm.appendChild(wrap);
+    elm.__odoTxt = txt;
+  }
+
+  /* Entrada en cascada (transicion-vista.js .lifeIn): re-dispara la
+     animación quitándola, forzando reflow y volviéndola a poner. */
+  function cascada(nodos, baseDelay) {
+    if (RM) return;
+    var i = 0;
+    nodos.forEach(function (n) {
+      if (!n) return;
+      n.classList.remove("fx-in");
+      void n.offsetWidth;
+      n.style.animationDelay = ((baseDelay || 0) + i * 0.06).toFixed(2) + "s";
+      n.classList.add("fx-in");
+      i++;
+    });
+  }
+
+  /* Celebración (celebracion.js): cada 4,5 s una tarjeta con la clase
+     fx-hito suelta 12 destellos; solo si está visible y la pestaña no
+     está oculta. Con reduced-motion no se arranca el intervalo. */
+  var COLS = ["#1baf7a", "#2a78d6", "#eda100", "#5fcca0"];
+  if (!RM) setInterval(function () {
+    if (document.hidden || document.body.classList.contains("noanim")) return;
+    var ok = [].filter.call(document.querySelectorAll(".gmf-popover.fx-hito"), function (e) {
+      return e.getClientRects().length && !e.closest("[hidden]");
+    });
+    if (!ok.length) return;
+    var card = ok[Math.floor(Math.random() * ok.length)];
+    for (var i = 0; i < 12; i++) {
+      var d = document.createElement("span");
+      d.className = "fxConf";
+      d.style.left = (20 + Math.random() * 60) + "%";
+      d.style.top = "30%";
+      d.style.background = COLS[i % 4];
+      d.style.setProperty("--dx", (Math.random() * 80 - 40) + "px");
+      d.style.setProperty("--dy", (-30 - Math.random() * 40) + "px");
+      card.appendChild(d);
+      setTimeout(function (x) { return function () { x.remove(); }; }(d), 1200);
+    }
+  }, 4500);
+
+  function byId(id) { return document.getElementById(id); }
+
+  /* Respaldo foto fija: si a los 3 s no hubo repintado (ni foto fija
+     inicial con FX ni vivo), se animan los totales tal como están. */
+  var totalesAnimados = false;
+  setTimeout(function () { if (!totalesAnimados) window.__fxGmf.animarTotales(); }, 3000);
+
+  window.__fxGmf = {
+    contador: contador,
+    odometro: odometro,
+    /* Ítem 14 · totales: odómetro en pagado y promesas; contador en
+       vencido y en el prometido del sub. */
+    animarTotales: function () {
+      totalesAnimados = true;
+      odometro(byId("gmf-kpi-pagado"));
+      odometro(byId("gmf-kpi-promesas"));
+      contador(byId("gmf-kpi-vencido"));
+      contador(byId("gmf-kpi-prometido-num"));
+    },
+    /* Ítem 14 (ficha) + 15 + 16: cifras de la ficha cuentan, la ficha
+       entra en cascada y el hito 100 % celebra. */
+    animarFicha: function (g) {
+      var pop = byId("gmf-popover");
+      if (pop) cascada([pop], 0);
+      document.querySelectorAll("#gmf-fichaBody .gmf-metric-value").forEach(function (el) { contador(el); });
+      var hito = !!(g && g.pct === 100);
+      if (pop) pop.classList.toggle("fx-hito", hito);
+      var st = g ? document.querySelector('.gmf-station[data-rank="' + g.rank + '"]') : null;
+      document.querySelectorAll(".gmf-station--hito").forEach(function (n) { n.classList.remove("gmf-station--hito"); });
+      if (hito && st) st.classList.add("gmf-station--hito");
+    },
+    /* Ítem 15 · entrada inicial en cascada: encabezado, leyenda, piso,
+       lista. Se dispara una vez al cargar (el repintado en vivo no la
+       repite: solo re-anima las cifras). */
+    entradaInicial: function () {
+      cascada([document.querySelector(".gmf-header"), document.querySelector(".gmf-legend"),
+        document.querySelector(".gmf-layout"), document.querySelector("section.gmf-card")], 0);
+    },
+    esHito: function (g) { return !!(g && g.pct === 100); }
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { window.__fxGmf.entradaInicial(); });
+  } else { window.__fxGmf.entradaInicial(); }
+})();
 </script>
 <script>
 "use strict";

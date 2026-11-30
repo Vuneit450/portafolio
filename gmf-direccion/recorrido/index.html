@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recorrido guiado de Dirección — GMF</title>
+<meta name="description" content="GMF Dirección: revelado guiado — el cursor con halo recorre los KPIs y el lápiz rodea el 69,2 %, a 10,8 puntos de la meta 80 %. Foto fija 30 nov 2026.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f6fa; color: #1a1d21; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 960px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 40px; }
+a { color: #c2410c; }
+.gmf-header { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
+.gmf-header-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+.gmf-title { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.gmf-sellos { display: flex; flex-wrap: wrap; gap: 8px; }
+.gmf-stamp { font-size: 0.85rem; color: #5f6368; background: #f4f6fa; border: 1px solid #dfe3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.gmf-stamp--foto { background: #fff7e6; border-color: #eda100; color: #7a5200; font-weight: 700; }
+.gmf-sello-vivo { font-size: 0.8rem; font-weight: 700; color: #fff; background: #16a34a; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.gmf-sello-vivo--desactualizado { background: #c2410c; }
+.gmf-sello-vivo--sin-conexion { background: #5f6368; }
+.gmf-source { font-size: 0.9rem; color: #5f6368; margin: 10px 0 0; }
+.gmf-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.gmf-nav a { font-size: 0.85rem; font-weight: 600; color: #1a1d21; background: #fff; border: 1px solid #dfe3ea; border-radius: 999px; padding: 6px 14px; text-decoration: none; }
+.gmf-nav a[aria-current="page"] { background: #c2410c; border-color: #c2410c; color: #fff; }
+.gmf-nav a:hover { border-color: #ff6900; }
+.panel { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
+.panel h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.panel .panel-sub { font-size: 0.9rem; color: #5f6368; margin: 0 0 14px; }
+/* Escenario: la vista Dirección en miniatura, sobre la que camina el halo. */
+.escenario { position: relative; background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; overflow: hidden; }
+.escenario h2 { font-size: 1.15rem; margin: 0 0 14px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 14px; }
+.kpi { background: #f4f6fa; border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px 14px; cursor: pointer; }
+.kpi:focus-visible { outline: 2px solid #0f7f86; outline-offset: 2px; }
+.kpi--hero { background: #fff3e8; border-color: #ff6900; }
+.kpi--alerta { background: #fdf0ef; border-color: #e34948; }
+.kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #5f6368; margin: 0 0 4px; }
+.kpi-value { font-size: 1.45rem; font-weight: 700; line-height: 1.15; margin: 0; }
+.kpi--hero .kpi-value { color: #c2410c; font-size: clamp(1.6rem, 2.6vw, 2.2rem); }
+.kpi--alerta .kpi-value { color: #b3261e; }
+.kpi-sub { font-size: 0.82rem; color: #5f6368; margin: 4px 0 0; }
+.flujo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.92rem; background: #f4f6fa; border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+.flujo .chip { background: #fff; border: 1px solid #dfe3ea; border-radius: 999px; padding: 4px 12px; font-weight: 600; }
+.flujo .chip--alerta { background: #fdf0ef; border-color: #e34948; color: #b3261e; }
+.decision { border: 2px dashed #eda100; border-radius: 10px; padding: 14px 16px; background: #fff7e6; }
+.decision h3 { margin: 0 0 4px; font-size: 1rem; color: #7a5200; }
+.decision p { margin: 0; font-size: 0.92rem; }
+/* Halo Cursor (backlog 6): anillo luminoso que sigue al cursor guiado. */
+.halo { position: absolute; z-index: 5; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; border: 3px solid rgba(42, 120, 214, 0.9); box-shadow: 0 0 0 6px rgba(42, 120, 214, 0.18), 0 0 18px rgba(42, 120, 214, 0.45); pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.halo::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #2a78d6; }
+.halo--visible { opacity: 1; }
+.halo--clic { animation: haloClic 0.45s ease-out; }
+@keyframes haloClic { 0% { box-shadow: 0 0 0 6px rgba(42,120,214,.18), 0 0 18px rgba(42,120,214,.45); } 40% { box-shadow: 0 0 0 14px rgba(42,120,214,.10), 0 0 26px rgba(42,120,214,.6); } 100% { box-shadow: 0 0 0 6px rgba(42,120,214,.18), 0 0 18px rgba(42,120,214,.45); } }
+/* Pen Circles the Number (backlog 5): el lápiz rodea el número que manda. */
+.lapiz { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: visible; }
+.lapiz ellipse { fill: none; stroke: #e34948; stroke-width: 3; stroke-linecap: round; }
+.lapiz .punta { fill: #e34948; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.controles button { min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1px solid #dfe3ea; background: #fff; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.controles button:hover { border-color: #ff6900; }
+.controles button[aria-pressed="true"] { background: #c2410c; border-color: #c2410c; color: #fff; }
+.pasos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.pasos button { min-height: 44px; padding: 8px 14px; border-radius: 999px; border: 1px solid #dfe3ea; background: #fff; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+.pasos button[aria-current="true"] { background: #12355b; border-color: #12355b; color: #fff; }
+.guion { background: #fff; border: 1px solid #dfe3ea; border-left: 4px solid #2a78d6; border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; }
+.guion .guion-paso { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #2a78d6; margin: 0 0 4px; }
+.guion p { font-size: 1.02rem; line-height: 1.55; margin: 0; }
+.guion-lista { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 16px 24px; margin-bottom: 16px; }
+.guion-lista h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.guion-lista ol { margin: 0; padding-left: 20px; }
+.guion-lista li { margin-bottom: 8px; line-height: 1.5; }
+.fuente { font-size: 0.82rem; color: #5f6368; margin: 0; }
+/* Entrada global LifeFX (global "entrada"): cascada al abrir + conteo de cifras. */
+@keyframes anRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.panel, .escenario, .gmf-header { animation: anRise .5s cubic-bezier(.2,.8,.2,1) both; }
+/* Sin movimiento: todo visible en su estado final; el halo y el lápiz quedan fijos. */
+body.noanim * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .panel, .escenario, .gmf-header { animation: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="gmf-header">
+    <div class="gmf-header-top">
+      <h1 class="gmf-title">Recorrido guiado de Dirección</h1>
+      <div class="gmf-sellos">
+        <span class="gmf-stamp gmf-stamp--foto">Foto fija · 30 nov 2026</span>
+        <span class="gmf-sello-vivo" id="gmf-sello-vivo" hidden></span>
+      </div>
+    </div>
+    <p class="gmf-source">GMF · Dirección — Cobranza: de la promesa al pago. Primero el número, luego la causa, luego la decisión. Las cifras son la foto fija del 30 nov 2026.</p>
+  </header>
+
+  <nav class="gmf-nav" aria-label="GMF Dirección">
+    <a href="../acumulado/">Acumulado</a>
+    <a href="../brecha/">Brecha</a>
+    <a href="../cartera/">Cartera</a>
+    <a href="../recorrido/" aria-current="page">Recorrido guiado</a>
+    <a href="../historia/">Historia</a>
+  </nav>
+
+  <div class="controles" role="group" aria-label="Controles del recorrido">
+    <button type="button" id="btn-reproducir">▶ Reproducir recorrido</button>
+    <button type="button" id="btn-pausa" disabled>Pausar</button>
+    <button type="button" id="btn-reiniciar">Reiniciar</button>
+  </div>
+  <div class="pasos" role="group" aria-label="Ir a un paso">
+    <button type="button" data-paso="0">1 · El número</button>
+    <button type="button" data-paso="3">2 · La causa</button>
+    <button type="button" data-paso="4">3 · La decisión</button>
+  </div>
+
+  <div class="escenario" id="escenario">
+    <h2>Vista Dirección — foto fija</h2>
+    <div class="kpis">
+      <div class="kpi" id="kpi-oct" tabindex="0" role="button" aria-label="Cobrado en octubre: 8,89 millones"><p class="kpi-label">Cobrado oct</p><p class="kpi-value v">$8,89 M</p><p class="kpi-sub">octubre · foto fija</p></div>
+      <div class="kpi" id="kpi-acum" tabindex="0" role="button" aria-label="Cobrado acumulado: 76,59 millones"><p class="kpi-label">Cobrado acumulado</p><p class="kpi-value v">$76,59 M</p><p class="kpi-sub">de $94,37 M prometidos</p></div>
+      <div class="kpi kpi--hero" id="kpi-cump" tabindex="0" role="button" aria-label="Cumplimiento: 69,2 por ciento, meta 80 por ciento"><p class="kpi-label">Cumplimiento</p><p class="kpi-value v">69,2 %</p><p class="kpi-sub">meta 80 % · −10,8 pts</p></div>
+      <div class="kpi" id="kpi-cuentas" tabindex="0" role="button" aria-label="Cuentas: 1.287"><p class="kpi-label">Cuentas</p><p class="kpi-value v">1.287</p><p class="kpi-sub">foto fija</p></div>
+    </div>
+    <div class="flujo" id="flujo">
+      <strong>5.542 promesas</strong><span>→</span>
+      <span class="chip">Cumplida 3.879</span>
+      <span class="chip">Parcial 580</span>
+      <span class="chip chip--alerta" id="flujo-vencida">Vencida 1.056</span>
+      <span class="chip">Vigente 27</span>
+    </div>
+    <div class="decision" id="decision">
+      <h3>Decisión pendiente de Dirección</h3>
+      <p>Qué hacer con la brecha: mayor brecha mensual $8,38 M y $17,78 M prometidos sin cobrar en el año. Esta página no inventa la decisión: la deja señalada para que Dirección la tome.</p>
+    </div>
+    <svg class="lapiz" id="lapiz" aria-hidden="true"></svg>
+    <div class="halo" id="halo" aria-hidden="true"></div>
+  </div>
+
+  <div class="guion" id="guion">
+    <p class="guion-paso" id="guion-paso">Listo</p>
+    <p id="guion-texto">Pulsa “Reproducir recorrido” o toca cualquier tarjeta: el halo señala cada KPI y el lápiz rodea el número que manda.</p>
+  </div>
+
+  <section class="guion-lista" aria-labelledby="t-guion">
+    <h2 id="t-guion">El guion completo (sin movimiento también se lee entero)</h2>
+    <ol>
+      <li><strong>El número.</strong> Cobrado en octubre $8,89 M; cobrado acumulado $76,59 M de $94,37 M prometidos. El número que manda es el cumplimiento: <strong>69,2 %, a 10,8 puntos de la meta 80 %</strong>.</li>
+      <li><strong>La causa que se ve.</strong> De 5.542 promesas, 1.056 vencidas; mayor brecha mensual $8,38 M; no recuperado en el año $17,78 M. La causa raíz no está en la foto fija: <strong>sin dato</strong> — no se atribuye a un gestor, una cartera ni un mes.</li>
+      <li><strong>La decisión.</strong> Pendiente de Dirección: qué hacer con la brecha. Esta página la señala, no la inventa.</li>
+    </ol>
+  </section>
+
+  <p class="fuente">Fuente: vista Dirección del libro Cobranza GMF (Tableau), foto fija 30 nov 2026. Adaptación HTML de las entradas 5 (Pen Circles the Number) y 6 (Halo Cursor) del backlog de animaciones; Entrada (global LifeFX) en cascada y conteo. El sello del publicador se lee en vivo de https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json y no cambia las cifras de la foto.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (mq && mq.matches) document.body.classList.add('noanim');
+  if (mq) {
+    var onRM = function () { document.body.classList.toggle('noanim', mq.matches); };
+    if (mq.addEventListener) mq.addEventListener('change', onRM); else if (mq.addListener) mq.addListener(onRM);
+  }
+  function reducido() { return document.body.classList.contains('noanim'); }
+
+  /* Formato español (adaptado de efectos/entrada.js de LifeFX). */
+  function parseES(raw) {
+    if (raw == null) return null;
+    var s = String(raw).trim(), mm = s.match(/-?[\d.,]*\d/);
+    if (!mm) return null; s = mm[0];
+    var neg = s.charAt(0) === '-'; if (neg || s.charAt(0) === '+') s = s.slice(1);
+    var ld = s.lastIndexOf('.'), lc = s.lastIndexOf(','), decSep = null, miles = false, dec = 0, ent;
+    if (ld >= 0 && lc >= 0) { decSep = ld > lc ? '.' : ','; miles = true; }
+    else if (lc >= 0) { decSep = ','; }
+    else if (ld >= 0) {
+      var tras = s.length - ld - 1;
+      if (s.split('.').length > 2 || (tras === 3 && s.slice(0, ld) !== '0')) miles = true;
+      else decSep = '.';
+    }
+    if (decSep) { var pp = s.split(decSep); dec = (pp[1] || '').length; ent = pp[0].replace(/[.,]/g, '') + '.' + (pp[1] || ''); }
+    else ent = s.replace(/[.,]/g, '');
+    var val = parseFloat((neg ? '-' : '') + ent);
+    if (!isFinite(val)) return null;
+    return { val: val, dec: dec, miles: miles };
+  }
+  function fmtES(n, dec, group) {
+    var neg = n < 0, a = Math.abs(n), f = a.toFixed(dec == null ? 1 : dec), p = f.split('.');
+    var ent = group ? p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') : p[0];
+    return (neg ? '-' : '') + ent + (p[1] ? ',' + p[1] : '');
+  }
+  function countUp(elm) {
+    if (elm.__cu) return; var txt = elm.textContent;
+    var m = txt.match(/-?\d(?:[\d.,]*\d)?/);
+    if (!m) return; elm.__cu = 1;
+    var par = parseES(m[0]);
+    if (!par || !isFinite(par.val) || par.val === 0) return;
+    var val = par.val, dec = par.dec, group = par.miles || Math.abs(val) >= 10000;
+    var pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length), t0 = null;
+    function f(now) {
+      if (!elm.isConnected) return;
+      if (reducido()) { elm.textContent = txt; return; }
+      if (t0 == null) t0 = now; var p = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - p, 3);
+      elm.textContent = pre + fmtES(val * e, dec, group) + post;
+      if (p < 1) requestAnimationFrame(f); else elm.textContent = txt;
+    }
+    requestAnimationFrame(f);
+  }
+  [].forEach.call(document.querySelectorAll('.v'), countUp);
+
+  /* Sello del publicador en vivo (solo el sello; las cifras no cambian). */
+  var sello = document.getElementById('gmf-sello-vivo');
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /* Hora de pared del propio ISO (patrón piso-gmf): no depende de la zona del visor. */
+  function hhmm(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || '');
+    if (!m) return iso;
+    return pad(+m[3]) + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m[2] - 1] + ' ' + m[4] + ':' + m[5];
+  }
+  fetch('https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      var iso = d && d.actualizadoISO;
+      sello.hidden = false;
+      if (!iso || isNaN(Date.parse(iso))) { sello.textContent = 'Publicador · sin hora registrada'; sello.className = 'gmf-sello-vivo gmf-sello-vivo--sin-conexion'; return; }
+      var viejo = (Date.now() - Date.parse(iso)) > 60 * 60000;
+      sello.textContent = 'Publicador · actualizado ' + hhmm(iso) + (viejo ? ' · DESACTUALIZADO' : '');
+      sello.classList.toggle('gmf-sello-vivo--desactualizado', viejo);
+    })
+    .catch(function () {
+      sello.hidden = false;
+      sello.textContent = 'Publicador · sin conexión — sello no verificado';
+      sello.className = 'gmf-sello-vivo gmf-sello-vivo--sin-conexion';
+    });
+
+  /* Recorrido guiado: Halo Cursor (backlog 6) + Pen Circles the Number (backlog 5). */
+  var escenario = document.getElementById('escenario');
+  var halo = document.getElementById('halo');
+  var lapiz = document.getElementById('lapiz');
+  var guionPaso = document.getElementById('guion-paso');
+  var guionTexto = document.getElementById('guion-texto');
+  var btnPlay = document.getElementById('btn-reproducir');
+  var btnPausa = document.getElementById('btn-pausa');
+  var btnReset = document.getElementById('btn-reiniciar');
+
+  var PASOS = [
+    { id: 'kpi-oct', fase: '1 · El número', texto: 'Cobrado en octubre: $8,89 M.' },
+    { id: 'kpi-acum', fase: '1 · El número', texto: 'Cobrado acumulado: $76,59 M de $94,37 M prometidos.' },
+    { id: 'kpi-cump', fase: '1 · El número', texto: 'El número que manda: 69,2 %, a 10,8 puntos de la meta 80 %.', pen: true },
+    { id: 'flujo-vencida', fase: '2 · La causa', texto: 'La causa que se ve: 1.056 promesas vencidas de 5.542; mayor brecha mensual $8,38 M; no recuperado en el año $17,78 M. La causa raíz no está en la foto fija: sin dato.' },
+    { id: 'decision', fase: '3 · La decisión', texto: 'Decisión pendiente de Dirección: qué hacer con la brecha. Esta página no inventa la decisión: la deja señalada para que Dirección la tome.' }
+  ];
+  var pasoActual = -1, reproduciendo = false, temporizador = null, rafId = null, pos = null;
+
+  function centroDe(el) {
+    var r = el.getBoundingClientRect(), s = escenario.getBoundingClientRect();
+    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
+  }
+  function mostrarPaso(i) {
+    pasoActual = i;
+    var p = PASOS[i];
+    guionPaso.textContent = 'Paso ' + (i + 1) + ' de ' + PASOS.length + ' — ' + p.fase;
+    guionTexto.textContent = p.texto;
+    document.querySelectorAll('.pasos button').forEach(function (b) {
+      b.setAttribute('aria-current', String(PASOS[Math.min(+b.getAttribute('data-paso'), PASOS.length - 1)] === p));
+    });
+  }
+  function moverHaloA(destino, dur, listo) {
+    cancelAnimationFrame(rafId);
+    var inicio = pos || destino, t0 = null;
+    function frame(now) {
+      if (!reproduciendo && listo !== 'manual') return;
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / dur), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      pos = { x: inicio.x + (destino.x - inicio.x) * e, y: inicio.y + (destino.y - inicio.y) * e };
+      halo.style.left = pos.x + 'px';
+      halo.style.top = pos.y + 'px';
+      if (p < 1) { rafId = requestAnimationFrame(frame); }
+      else if (listo) listo();
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+  function clicHalo() {
+    halo.classList.remove('halo--clic');
+    void halo.offsetWidth;
+    halo.classList.add('halo--clic');
+  }
+  function dibujarLapiz(instantaneo) {
+    var num = document.querySelector('#kpi-cump .kpi-value');
+    var r = num.getBoundingClientRect(), s = escenario.getBoundingClientRect();
+    var cx = r.left - s.left + r.width / 2, cy = r.top - s.top + r.height / 2;
+    var rx = r.width / 2 + 14, ry = r.height / 2 + 12;
+    lapiz.setAttribute('viewBox', '0 0 ' + s.width + ' ' + s.height);
+    lapiz.innerHTML = '';
+    var d = 'M ' + (cx - rx) + ' ' + cy + ' a ' + rx + ' ' + ry + ' 0 1 0 ' + (2 * rx) + ' 0 a ' + rx + ' ' + ry + ' 0 1 0 ' + (-2 * rx) + ' 0';
+    var el = document.createElementNS(NS, 'ellipse');
+    el.setAttribute('cx', cx); el.setAttribute('cy', cy);
+    el.setAttribute('rx', rx); el.setAttribute('ry', ry);
+    el.setAttribute('pathLength', '100');
+    el.style.strokeDasharray = '100';
+    el.style.strokeDashoffset = instantaneo ? '0' : '100';
+    if (!instantaneo) {
+      el.style.transition = 'stroke-dashoffset 1.2s ease-in-out';
+      requestAnimationFrame(function () { requestAnimationFrame(function () { el.style.strokeDashoffset = '0'; }); });
+    }
+    lapiz.appendChild(el);
+    /* Punta del lápiz: un punto rojo que recorre la elipse mientras se dibuja. */
+    var punta = document.createElementNS(NS, 'circle');
+    punta.setAttribute('r', '5'); punta.setAttribute('class', 'punta');
+    lapiz.appendChild(punta);
+    var L = 0;
+    try { L = el.getTotalLength(); } catch (e) { L = 0; }
+    if (instantaneo || !L) { try { var pt0 = el.getPointAtLength(0); punta.setAttribute('cx', pt0.x); punta.setAttribute('cy', pt0.y); } catch (e2) {} return; }
+    var t0 = null;
+    function mueve(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / 1200);
+      try { var pt = el.getPointAtLength(L * p); punta.setAttribute('cx', pt.x); punta.setAttribute('cy', pt.y); } catch (e) {}
+      if (p < 1 && !reducido()) requestAnimationFrame(mueve);
+    }
+    requestAnimationFrame(mueve);
+  }
+  function limpiarLapiz() { lapiz.innerHTML = ''; }
+
+  function avanzar() {
+    if (!reproduciendo) return;
+    var siguiente = pasoActual + 1;
+    if (siguiente >= PASOS.length) { detener(true); return; }
+    var p = PASOS[siguiente];
+    var el = document.getElementById(p.id);
+    mostrarPaso(siguiente);
+    halo.classList.add('halo--visible');
+    moverHaloA(centroDe(el), 900, function () {
+      clicHalo();
+      if (p.pen) dibujarLapiz(false);
+      temporizador = setTimeout(avanzar, p.pen ? 3200 : 2600);
+    });
+  }
+  function detener(terminado) {
+    reproduciendo = false;
+    clearTimeout(temporizador);
+    cancelAnimationFrame(rafId);
+    btnPlay.disabled = false;
+    btnPausa.disabled = true;
+    btnPlay.textContent = terminado ? '↺ Ver de nuevo' : '▶ Reproducir recorrido';
+    if (terminado) {
+      guionPaso.textContent = 'Recorrido completo';
+      guionTexto.textContent = 'El número: 69,2 %, a 10,8 puntos de la meta 80 %. La causa que se ve: 1.056 vencidas, brecha mayor $8,38 M. La decisión: pendiente de Dirección.';
+    }
+  }
+  function reproducir(desde) {
+    if (reducido()) return;
+    limpiarLapiz();
+    pasoActual = (desde == null ? -1 : desde - 1);
+    reproduciendo = true;
+    btnPlay.disabled = true;
+    btnPausa.disabled = false;
+    btnPlay.textContent = '▶ Reproducir recorrido';
+    if (document.hidden) { document.addEventListener('visibilitychange', function vis() { if (!document.hidden) { document.removeEventListener('visibilitychange', vis); avanzar(); } }); return; }
+    avanzar();
+  }
+  btnPlay.addEventListener('click', function () { reproducir(); });
+  btnPausa.addEventListener('click', function () { detener(false); });
+  btnReset.addEventListener('click', function () {
+    detener(false);
+    limpiarLapiz();
+    halo.classList.remove('halo--visible');
+    pos = null;
+    pasoActual = -1;
+    guionPaso.textContent = 'Listo';
+    guionTexto.textContent = 'Pulsa “Reproducir recorrido” o toca cualquier tarjeta: el halo señala cada KPI y el lápiz rodea el número que manda.';
+    btnPlay.textContent = '▶ Reproducir recorrido';
+  });
+  document.querySelectorAll('.pasos button').forEach(function (b) {
+    b.addEventListener('click', function () { reproducir(+b.getAttribute('data-paso')); });
+  });
+  /* Tocar una tarjeta mueve el halo hasta ella (Halo Cursor interactivo). */
+  document.querySelectorAll('.kpi').forEach(function (card) {
+    function ir() {
+      var idx = PASOS.findIndex(function (p) { return p.id === card.id; });
+      detener(false);
+      limpiarLapiz();
+      var p = idx >= 0 ? PASOS[idx] : null;
+      if (p) {
+        mostrarPaso(idx);
+        halo.classList.add('halo--visible');
+        reproduciendo = true;
+        moverHaloA(centroDe(card), 700, function () { clicHalo(); if (p.pen) dibujarLapiz(false); reproduciendo = false; });
+      }
+    }
+    card.addEventListener('click', ir);
+    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && reproduciendo) detener(false); });
+
+  /* Sin movimiento: estado final estático — halo aparcado en el 69,2 % y círculo ya dibujado. */
+  if (reducido()) {
+    var num = document.querySelector('#kpi-cump .kpi-value');
+    var c = centroDe(document.getElementById('kpi-cump'));
+    halo.style.left = c.x + 'px'; halo.style.top = c.y + 'px';
+    halo.classList.add('halo--visible');
+    dibujarLapiz(true);
+    guionPaso.textContent = 'Recorrido completo (sin movimiento)';
+    guionTexto.textContent = 'El número: 69,2 %, a 10,8 puntos de la meta 80 %. La causa que se ve: 1.056 vencidas, brecha mayor $8,38 M. La decisión: pendiente de Dirección.';
+    btnPlay.disabled = true;
+  }
+})();
+</script>
+</body>
+</html>

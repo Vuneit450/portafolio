@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lockers · 12 carteras INTER ATC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  :root { --ink:#16203a; --mut:#586579; --line:#dde3ea; --ok:#0f8a5f; --warn:#8a5a00; --bad:#e34948; --panel:#fff; --bg:#f4f6fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter,system-ui,sans-serif; }
+  header { max-width:1060px; margin:0 auto; padding:28px 20px 8px; }
+  h1 { font-family:"Space Grotesk",system-ui,sans-serif; font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--mut); font-size:14px; margin:0 0 4px; }
+  .fuente { color:var(--mut); font-size:12px; }
+  .fuente b { color:var(--ink); }
+  main { max-width:1060px; margin:0 auto; padding:16px 20px 40px; }
+  .board { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; perspective:1200px; }
+  @media (max-width:760px){ .board{grid-template-columns:repeat(2,1fr);} }
+  @media (max-width:420px){ .board{grid-template-columns:1fr;} }
+  .locker { position:relative; height:190px; border-radius:10px; background:linear-gradient(160deg,#eef1f6,#dfe5ee);
+    border:1px solid var(--line); overflow:hidden; cursor:pointer; }
+  .locker:focus-visible { outline:3px solid #1f63b8; outline-offset:2px; }
+  .interior { position:absolute; inset:10px; display:flex; flex-direction:column; justify-content:center; gap:2px; }
+  .interior .nom { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--mut); }
+  .interior .ns { font-family:"Space Grotesk",system-ui,sans-serif; font-size:34px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  .interior .dat { font-size:12.5px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  .estado { align-self:flex-start; margin-top:6px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+    padding:3px 9px; border-radius:999px; }
+  .estado.ok { color:#0b6b47; background:#dff3e8; }
+  .estado.vigilar { color:var(--warn); background:#fdf0d3; }
+  .estado.actuar { color:#fff; background:var(--bad); }
+  .door { position:absolute; inset:0; background:linear-gradient(135deg,#2a78d6,#1f63b8); color:#fff;
+    display:flex; flex-direction:column; justify-content:space-between; padding:14px;
+    transform-origin:left center; transition:transform 420ms cubic-bezier(.2,.8,.2,1);
+    backface-visibility:hidden; border-radius:10px; }
+  .door .num { font-family:"Space Grotesk",system-ui,sans-serif; font-size:12px; font-weight:700; opacity:.85; letter-spacing:.08em; }
+  .door .nom { font-weight:700; font-size:15px; line-height:1.25; }
+  .door .manija { align-self:flex-end; width:10px; height:34px; border-radius:5px; background:rgba(255,255,255,.85); }
+  .locker.open .door, .locker:hover .door, .locker:focus-within .door { transform:rotateY(-104deg); }
+  .locker.ajar .door { transform:rotateY(-18deg); }
+  .locker.ajar.open .door, .locker.ajar:hover .door, .locker.ajar:focus-within .door { transform:rotateY(-104deg); }
+  .nota { margin-top:18px; font-size:12.5px; color:var(--mut); }
+  .leyenda { display:flex; gap:14px; flex-wrap:wrap; margin:0 0 14px; font-size:12.5px; color:var(--mut); }
+  .leyenda b { color:var(--ink); }
+  @media (prefers-reduced-motion: reduce) {
+    .door { transition:none; }
+    .locker:hover .door, .locker:focus-within .door { transform:rotateY(-104deg); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lockers · 12 carteras de INTER ATC</h1>
+  <p class="sub">Cada casillero es una cartera. Acércate (o toca / enfoca con el teclado) y se abre con su NS, sus llamadas y su estado. En reposo queda entreabierto el de peor NS.</p>
+  <p class="fuente" id="fuente">Cargando datos en vivo…</p>
+</header>
+<main>
+  <p class="leyenda" id="leyenda"></p>
+  <div class="board" id="board" role="list" aria-label="Casilleros por cartera"></div>
+  <p class="nota">Estado por NS (umbrales oficiales): En meta ≥ 89,8 % · Vigilar ≥ 88 % · Actuar &lt; 88 %. Las atendidas y recibidas vienen del mismo corte en vivo que el NS.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var URL = 'https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json';
+  // Foto fija de respaldo (en vivo 2026-11-30T08:11:56-06:00). Si el fetch falla,
+  // la página muestra estos valores y lo dice en el pie.
+  var RESPALDO = {"actualizadoISO":"2026-11-30T08:11:56-06:00","mes":"2026-11","por_cartera":[
+    {"cartera":"BRADESCARD ASISTENCIAS","recibidas":9723,"atendidas":8273,"demoradas":867,"ns":89.5},
+    {"cartera":"COPPEL VIDA","recibidas":4079,"atendidas":3474,"demoradas":419,"ns":87.9},
+    {"cartera":"CREDIAUTO","recibidas":2344,"atendidas":1905,"demoradas":26,"ns":98.6},
+    {"cartera":"BRADESCARD SEGUROS","recibidas":1410,"atendidas":1092,"demoradas":111,"ns":89.8},
+    {"cartera":"EMPLEADOS","recibidas":430,"atendidas":351,"demoradas":7,"ns":98.0},
+    {"cartera":"LIVERPOOL","recibidas":269,"atendidas":239,"demoradas":16,"ns":93.3},
+    {"cartera":"LALA","recibidas":230,"atendidas":197,"demoradas":13,"ns":93.4},
+    {"cartera":"JAC","recibidas":202,"atendidas":158,"demoradas":10,"ns":93.7},
+    {"cartera":"SUZUKI","recibidas":152,"atendidas":135,"demoradas":2,"ns":98.5},
+    {"cartera":"LIVERPOOL GMM","recibidas":103,"atendidas":97,"demoradas":6,"ns":93.8},
+    {"cartera":"MODERNA","recibidas":69,"atendidas":52,"demoradas":1,"ns":98.1},
+    {"cartera":"BIMBO","recibidas":32,"atendidas":27,"demoradas":1,"ns":96.3}]};
+  var fInt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
+  var fPct = new Intl.NumberFormat('es-MX', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  function estado(ns) { return ns >= 89.8 ? ['ok', 'En meta'] : ns >= 88 ? ['vigilar', 'Vigilar'] : ['actuar', 'Actuar']; }
+  function pintar(datos, enVivo) {
+    var board = document.getElementById('board');
+    board.textContent = '';
+    var carteras = datos.por_cartera.slice().sort(function (a, b) { return a.ns - b.ns; });
+    var peor = carteras[0];
+    document.getElementById('leyenda').innerHTML = '';
+    var ley = document.getElementById('leyenda');
+    ley.appendChild(document.createTextNode('Peor NS: '));
+    var b = document.createElement('b'); b.textContent = peor.cartera + ' · ' + fPct.format(peor.ns / 100);
+    ley.appendChild(b);
+    ley.appendChild(document.createTextNode(' — queda entreabierto en reposo. Mes ' + (datos.mes || '2026-11') + '.'));
+    carteras.forEach(function (c, i) {
+      var st = estado(c.ns);
+      var lk = document.createElement('div');
+      lk.className = 'locker' + (c.cartera === peor.cartera ? ' ajar' : '');
+      lk.setAttribute('role', 'listitem');
+      lk.tabIndex = 0;
+      lk.setAttribute('aria-label', c.cartera + ', NS ' + fPct.format(c.ns / 100) + ', ' + st[1]);
+      var inn = document.createElement('div'); inn.className = 'interior';
+      inn.innerHTML = '';
+      var nom = document.createElement('div'); nom.className = 'nom'; nom.textContent = c.cartera; inn.appendChild(nom);
+      var ns = document.createElement('div'); ns.className = 'ns'; ns.textContent = fPct.format(c.ns / 100); inn.appendChild(ns);
+      var dat = document.createElement('div'); dat.className = 'dat';
+      dat.textContent = fInt.format(c.recibidas) + ' recibidas · ' + fInt.format(c.atendidas) + ' atendidas · ' + fInt.format(c.demoradas) + ' demoradas';
+      inn.appendChild(dat);
+      var es = document.createElement('span'); es.className = 'estado ' + st[0]; es.textContent = st[1]; inn.appendChild(es);
+      var door = document.createElement('div'); door.className = 'door'; door.setAttribute('aria-hidden', 'true');
+      var num = document.createElement('div'); num.className = 'num'; num.textContent = 'CASILLERO ' + String(i + 1).padStart(2, '0'); door.appendChild(num);
+      var nm = document.createElement('div'); nm.className = 'nom'; nm.textContent = c.cartera; door.appendChild(nm);
+      var mj = document.createElement('div'); mj.className = 'manija'; door.appendChild(mj);
+      lk.appendChild(inn); lk.appendChild(door);
+      lk.addEventListener('click', function () { lk.classList.toggle('open'); });
+      lk.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); lk.classList.toggle('open'); } });
+      board.appendChild(lk);
+    });
+    // El casillero más cercano al puntero se abre y el anterior se cierra.
+    var lockers = Array.prototype.slice.call(board.children);
+    function centro(elm) { var r = elm.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+    board.addEventListener('mousemove', function (ev) {
+      var best = null, bd = Infinity;
+      lockers.forEach(function (lk) {
+        var c = centro(lk), d = Math.hypot(c[0] - ev.clientX, c[1] - ev.clientY);
+        if (d < bd) { bd = d; best = lk; }
+      });
+      lockers.forEach(function (lk) { lk.classList.toggle('open', lk === best); });
+    });
+    board.addEventListener('mouseleave', function () { lockers.forEach(function (lk) { lk.classList.remove('open'); }); });
+    var f = document.getElementById('fuente');
+    f.textContent = enVivo
+      ? 'Fuente: INTER ATC · extracto Tableau (refresco horario) · actualizado ' + String(datos.actualizadoISO || '').replace('T', ' ').slice(0, 16) + ' · en vivo'
+      : 'Foto fija · respaldo nov 2026 (no se pudo cargar el dato en vivo) · actualizado ' + String(datos.actualizadoISO || '').replace('T', ' ').slice(0, 16);
+  }
+  fetch(URL).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) { pintar(d, true); })
+    .catch(function () { pintar(RESPALDO, false); });
+})();
+</script>
+</body>
+</html>
