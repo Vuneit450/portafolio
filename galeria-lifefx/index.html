@@ -52,6 +52,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .panel .body { height: 200px; padding: 10px 12px 0; position: relative }
 .panel .body > svg { display: block }
 .panel[data-fx^="direccion"] .body { height: auto; min-height: 200px; padding-bottom: 12px }
+.demo-aviso { margin-top: 10px; font-size: 12px; color: #a35b00 }
 .ficha { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line) }
 .ficha h2 { font-family: var(--f-head); font-size: 17px; margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
 .tag { font: 600 11px var(--f-body); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); background: var(--chip); border-radius: 999px; padding: 2px 8px }
@@ -99,7 +100,7 @@ footer { color: var(--mut); font-size: 12px }
 </div>
 
 <script>
-// LifeFX v1.1 · build 2026-11-24 23:20 · generado por construir.py — no editar a mano; editar nucleo.js y efectos/*.js
+// LifeFX v1.1 · build 2026-11-30 22:00 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
 // ===== LifeFX · biblioteca de animaciones para data apps (BINATSA) =====
 // Núcleo: utilidades, motor de partículas, registro de efectos, clasificación de gráficas y ciclo de animación.
 // Cada efecto vive en efectos/*.js y se registra con LifeFX.efecto(nombre, { para, descripcion, costo, aplicar(ctx) }).
@@ -891,8 +892,11 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
 // cifras: todo número sale de las funciones de abajo (aritmética explícita) y la narrativa solo
 // inserta esos números en plantillas. Uso en la app: LifeFX.direccion.renderizar(host, datos).
 // En la galería cada subpieza tiene su tarjeta: direccion-delta, direccion-ranking, direccion-narrativa.
+// DATOS OBLIGATORIOS: los nombres de campañas/carteras y todas las cifras llegan en `datos`
+//   (ver CONTRATO). Sin datos no se renderiza nada: el efecto nunca inventa nombres ni cifras
+//   ni usa ejemplos. Si falta el periodo anterior, se muestra «sin periodo anterior».
 //
-// FÓRMULAS (documentadas; el ejemplo INTER ATC las cumple exactamente, ver EJEMPLO_INTER_ATC):
+// FÓRMULAS (documentadas):
 //   NS global = atendidas a tiempo / ofrecidas * 100. Demoradas = ofrecidas − atendidas a tiempo.
 //   Delta en puntos = NS actual − NS anterior (puntos porcentuales, no % relativo).
 //   Faltan N para la meta M: N = ceil(M/100 * ofrecidas − atendidas a tiempo); si N ≤ 0, "meta alcanzada".
@@ -901,16 +905,17 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
 //        = 100 − NS global (exacto; con redondeo a 2 decimales la suma puede diferir ≤ 0,02 pts).
 //   Peso de la cartera i en el problema = demoradas_i / demoradas_global * 100.
 //   Ranking: se ordena por APORTE (volumen × brecha), NO por el NS peor. Una cartera pequeña con
-//     NS muy bajo aporta poco; una grande con NS mediocre aporta mucho (ver JAC en el ejemplo).
+//     NS muy bajo aporta poco; una grande con NS mediocre aporta mucho.
 //   Causa identificada solo si alguna cartera concentra ≥ 50 % de las demoradas; si no, la
 //     narrativa dice literalmente "causa no identificada".
 //
-// CONTRATO DE DATOS (la fuente debe entregar): dos periodos (actual + anterior) por KPI
-//   (NS, abandono, NPS, recibidas, atendidas) y datos por cartera con ofrecidas y atendidas a
-//   tiempo (las demoradas se derivan). Historia de NS de los últimos 6 periodos para el sparkline.
-//   OJO: las cifras titulares de recibidas (15.618) y atendidas (12.963) son OTRO corte y NO
-//   derivan el NS: 12.963/15.618 = 83,0 %, no 89,6 %. El NS se calcula solo con ofrecidas/atendidas
-//   a tiempo de la base NS (13.000 / 11.651 en el ejemplo).
+// CONTRATO DE DATOS (la fuente debe entregar): titulo (texto libre, p. ej. «INTER ATC · nov 2026»),
+//   meta, mesAnterior (opcional), limiteAbandono, dos periodos (actual + anterior) por KPI
+//   (NS, abandono, NPS, recibidas, atendidas) y datos por cartera con nombre, ofrecidas y atendidas
+//   a tiempo (las demoradas se derivan). Historia de NS de los últimos 6 periodos para el sparkline
+//   (meses opcional, con las etiquetas de esos periodos).
+//   OJO: las cifras titulares de recibidas y atendidas pueden ser OTRO corte y NO derivan el NS:
+//   el NS se calcula solo con ofrecidas/atendidas a tiempo de la base NS.
 (function () {
   'use strict';
 
@@ -928,14 +933,14 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
   function calcular(d) {
     var meta = d.meta, act = d.actual, ant = d.anterior || {};
     var O = act.ofrecidas, A = act.aTiempo, D = O - A;
-    var ns = A / O * 100; // exacto, sin redondear: 11.651/13.000*100 = 89,623… %
+    var ns = A / O * 100; // exacto, sin redondear
     var nsAnt = ant.ns;
-    var faltan = Math.ceil(meta / 100 * O - A); // ceil(0,90*13.000 − 11.651) = ceil(49) = 49
+    var faltan = Math.ceil(meta / 100 * O - A);
     var carteras = (d.carteras || []).map(function (c) {
       var dem = c.ofrecidas - c.aTiempo;
       return { nombre: c.nombre, ofrecidas: c.ofrecidas, aTiempo: c.aTiempo, demoradas: dem,
-        // NS de la cartera a 1 decimal con redondeo decimal exacto: 3182/4000 = 79,55 % → 79,6 %;
-        // el float 79,5499… daría 79,5 % con toFixed. (El NS global sí va sin redondear.)
+        // NS de la cartera a 1 decimal con redondeo decimal exacto: con toFixed directo el
+        // float puede dar un décimo menos. (El NS global sí va sin redondear.)
         ns: Math.round(c.aTiempo * 1000 / c.ofrecidas) / 10, peso: D ? dem / D * 100 : 0, aporte: dem / O * 100 };
     });
     var ranking = carteras.slice().sort(function (a, b) { return b.aporte - a.aporte; });
@@ -998,43 +1003,16 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
       '<circle cx="' + X(valores.length - 1) + '" cy="' + Y(ultimo) + '" r="3" fill="#2a78d6"/></svg>';
   }
 
-  // ---------- Datos de ejemplo (INTER ATC, nov 2026; titulares reales, base NS de ejemplo) ----------
-  // Base NS: ofrecidas 13.000, a tiempo 11.651, demoradas 1.349 → NS 89,623 % → 89,6 %; faltan ceil(11.700−11.651)=49.
-  // Recibidas 15.618 / atendidas 12.963 son OTRO corte (12.963/15.618 = 83,0 %) y NO entran en el NS.
-  var EJEMPLO_INTER_ATC = {
-    titulo: 'INTER ATC · nov 2026', meta: 90, mesAnterior: 'octubre', limiteAbandono: 5,
-    actual: { ns: 89.6, ofrecidas: 13000, aTiempo: 11651, abandono: 4.7, nps: 34.1, recibidas: 15618, atendidas: 12963 },
-    anterior: { ns: 89.0, abandono: 5.1, nps: 31.8, recibidas: 15204, atendidas: 12540 },
-    historiaNs: [88.4, 88.9, 89.2, 88.7, 89.0, 89.6],
-    carteras: [
-      { nombre: 'BRADESCARD ASISTENCIAS', ofrecidas: 4000, aTiempo: 3182 }, // D 818, NS 79,6 %, peso 60,6 %, aporte 6,29
-      { nombre: 'Coppel', ofrecidas: 3500, aTiempo: 3255 },   // D 245, NS 93,0 %, peso 18,2 %, aporte 1,88
-      { nombre: 'Liverpool', ofrecidas: 2500, aTiempo: 2350 }, // D 150, NS 94,0 %, peso 11,1 %, aporte 1,15
-      { nombre: 'Crediauto', ofrecidas: 1500, aTiempo: 1425 }, // D 75, NS 95,0 %, peso 5,6 %, aporte 0,58
-      { nombre: 'JAC', ofrecidas: 500, aTiempo: 450 },        // D 50, NS 90,0 % (2.º peor) pero aporte solo 0,38: queda FUERA del top 3
-      { nombre: 'Empleados', ofrecidas: 1000, aTiempo: 989 }  // D 11, NS 98,9 %, peso 0,8 %, aporte 0,08
-    ] // Sumas: ofrecidas 13.000, a tiempo 11.651, demoradas 1.349; aportes 6,29+1,88+1,15+0,58+0,38+0,08 = 10,36 redondeado (exacto 10,38 = 100−89,62; 0,02 pts de redondeo).
-  };
-  var EJEMPLO_SIN_CONCENTRACION = {
-    titulo: 'Ejemplo sin concentración · nov 2026', meta: 90, mesAnterior: 'octubre', limiteAbandono: 5,
-    actual: { ns: 90.0, ofrecidas: 12000, aTiempo: 10800, abandono: 3.9, nps: 30.5, recibidas: 14200, atendidas: 12780 },
-    anterior: { ns: 89.0, abandono: 4.2, nps: 29.0, recibidas: 13900, atendidas: 12400 },
-    historiaNs: [88.1, 88.6, 88.9, 88.5, 89.0, 90.0],
-    carteras: [
-      { nombre: 'Cartera A', ofrecidas: 3000, aTiempo: 2664 }, // D 336, peso 28,0 %
-      { nombre: 'Cartera B', ofrecidas: 2800, aTiempo: 2500 }, // D 300, peso 25,0 %
-      { nombre: 'Cartera C', ofrecidas: 2600, aTiempo: 2336 }, // D 264, peso 22,0 %
-      { nombre: 'Cartera D', ofrecidas: 2000, aTiempo: 1820 }, // D 180, peso 15,0 %
-      { nombre: 'Cartera E', ofrecidas: 1600, aTiempo: 1480 }  // D 120, peso 10,0 %
-    ] // Demoradas 1.200; la mayor concentra 28,0 % < 50 % → causa no identificada. Meta alcanzada (N = 0).
-  };
-
   // ---------- Render (DOM; consulta LifeFX.reducido en cada render, nunca lo cachea) ----------
   function reducido() {
     try { if (typeof LifeFX !== 'undefined' && LifeFX.reducido) return true; } catch (e) { /* sin LifeFX */ }
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
   }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function tit(d, suf) { return (d.titulo ? d.titulo + ' · ' : '') + suf; }
+  function sinDatos(host) {
+    host.appendChild(el('div', 'lifeDirAviso', 'Sin datos: LifeFX.direccion necesita { actual, anterior, carteras }.'));
+  }
   function filaDelta(host, etiqueta, valorTxt, deltaTxt, sube, bueno, anteriorTxt) {
     var f = el('div', 'lifeDirFila'); f.appendChild(el('span', 'lifeDirEtiq', etiqueta));
     var v = el('span', 'lifeDirV', valorTxt); f.appendChild(v);
@@ -1043,31 +1021,46 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
   }
   function mostrarDelta(host, d) {
     var r = calcular(d);
-    host.appendChild(el('div', 'lifeDirTit', d.titulo + ' · NS y meta'));
+    host.appendChild(el('div', 'lifeDirTit', tit(d, 'NS y meta')));
     var kpi = el('div', 'lifeDirKpi');
     kpi.appendChild(el('div', 'lifeDirL', 'Nivel de servicio'));
     var big = el('div', 'lifeDirBig', fmtPct(r.ns, 1)); kpi.appendChild(big);
     var sub = el('div', 'lifeDirSub');
-    var flecha = r.deltaNs > 0.005 ? '↑' : r.deltaNs < -0.005 ? '↓' : '→';
-    var cls = r.deltaNs > 0.005 ? 'lifeDirBien' : r.deltaNs < -0.005 ? 'lifeDirMal' : '';
-    sub.appendChild(el('span', 'lifeDirDelta ' + cls, flecha + ' ' + fmtPts(r.deltaNs) + ' pts'));
-    sub.appendChild(el('span', 'lifeDirAnt', ' anterior: ' + fmtPct(r.nsAnterior, 1) + ' (' + (d.mesAnterior || '') + ')'));
+    if (r.deltaNs == null) {
+      sub.appendChild(el('span', 'lifeDirAnt', 'sin periodo anterior'));
+    } else {
+      var flecha = r.deltaNs > 0.005 ? '↑' : r.deltaNs < -0.005 ? '↓' : '→';
+      var cls = r.deltaNs > 0.005 ? 'lifeDirBien' : r.deltaNs < -0.005 ? 'lifeDirMal' : '';
+      sub.appendChild(el('span', 'lifeDirDelta ' + cls, flecha + ' ' + fmtPts(r.deltaNs) + ' pts'));
+      sub.appendChild(el('span', 'lifeDirAnt', ' anterior: ' + fmtPct(r.nsAnterior, 1) + (d.mesAnterior ? ' (' + d.mesAnterior + ')' : '')));
+    }
     kpi.appendChild(sub);
-    var sp = document.createElement('div'); sp.className = 'lifeDirSparkWrap'; sp.innerHTML = sparkline(r.historiaNs, r.meta, 220, 40); kpi.appendChild(sp);
-    kpi.appendChild(el('div', 'lifeDirMeses', 'jun  jul  ago  sep  oct  nov · línea punteada: meta 90 %'));
+    if (r.historiaNs.length >= 2) {
+      var sp = document.createElement('div'); sp.className = 'lifeDirSparkWrap'; sp.innerHTML = sparkline(r.historiaNs, r.meta, 220, 40); kpi.appendChild(sp);
+      var mesesTxt = 'línea punteada: meta ' + fmt(r.meta, 0) + ' %';
+      if (d.meses && d.meses.length) mesesTxt = d.meses.join('  ') + ' · ' + mesesTxt;
+      kpi.appendChild(el('div', 'lifeDirMeses', mesesTxt));
+    }
     var cierre = el('div', 'lifeDirCierre' + (reducido() ? '' : ' lifeDirPulso'),
       r.faltan > 0 ? 'Faltan ' + fmt(r.faltan, 0) + ' llamadas atendidas a tiempo para llegar al ' + fmt(r.meta, 0) + ' %.' : 'Meta del ' + fmt(r.meta, 0) + ' % alcanzada.');
     kpi.appendChild(cierre);
     host.appendChild(kpi);
     var mini = el('div', 'lifeDirMini');
-    filaDelta(mini, 'Abandono >5 s', fmtPct(r.abandono, 1), fmtPts(r.abandono - r.abandonoAnterior) + ' pts', r.abandono > r.abandonoAnterior, r.abandono < r.abandonoAnterior, ' anterior: ' + fmtPct(r.abandonoAnterior, 1));
-    filaDelta(mini, 'NPS', '+' + fmt(r.nps, 1), fmtPts(r.nps - r.npsAnterior) + ' pts', r.nps > r.npsAnterior, r.nps > r.npsAnterior, ' anterior: +' + fmt(r.npsAnterior, 1));
+    var abAnt = r.abandonoAnterior, npsAnt = r.npsAnterior;
+    filaDelta(mini, 'Abandono >5 s', fmtPct(r.abandono, 1),
+      abAnt == null ? 'sin periodo anterior' : fmtPts(r.abandono - abAnt) + ' pts',
+      abAnt == null ? null : r.abandono > abAnt, abAnt == null ? null : r.abandono < abAnt,
+      abAnt == null ? '' : ' anterior: ' + fmtPct(abAnt, 1));
+    filaDelta(mini, 'NPS', '+' + fmt(r.nps, 1),
+      npsAnt == null ? 'sin periodo anterior' : fmtPts(r.nps - npsAnt) + ' pts',
+      npsAnt == null ? null : r.nps > npsAnt, npsAnt == null ? null : r.nps > npsAnt,
+      npsAnt == null ? '' : ' anterior: +' + fmt(npsAnt, 1));
     host.appendChild(mini);
     if (r.avisos.length) host.appendChild(el('div', 'lifeDirAviso', r.avisos.join(' ')));
   }
   function mostrarRanking(host, d) {
     var r = calcular(d);
-    host.appendChild(el('div', 'lifeDirTit', d.titulo + ' · top 3 por contribución'));
+    host.appendChild(el('div', 'lifeDirTit', tit(d, 'top 3 por contribución')));
     var t = el('table', 'lifeDirTabla');
     t.innerHTML = '<thead><tr><th>#</th><th>Cartera</th><th>NS</th><th>Demoradas (peso)</th><th>Aporte</th></tr></thead>';
     var tb = document.createElement('tbody');
@@ -1079,42 +1072,47 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
       tb.appendChild(tr);
     });
     t.appendChild(tb); host.appendChild(t);
-    host.appendChild(el('div', 'lifeDirNota', 'Aporte i = demoradas_i / ofrecidas_global × 100. Suma de las 6 carteras: ' + fmt(r.sumaAportes, 2) + ' pts = 100 − ' + fmt(r.ns, 2) + ' (redondeo a 2 decimales: ±0,02 pts). Ordenado por aporte, no por NS: JAC tiene el 2.º peor NS (90,0 %) pero solo 500 ofrecidas y aporte 0,38, así que queda fuera del top 3.'));
+    // Nota con los nombres reales de los datos: la cartera con peor NS fuera del top 3, si la hay.
+    var fueraTop3 = r.ranking.slice(3), peor = null;
+    fueraTop3.forEach(function (c) { if (!peor || c.ns < peor.ns) peor = c; });
+    var nota = 'Aporte i = demoradas_i / ofrecidas_global × 100. Suma de las ' + r.carteras.length + ' carteras: ' + fmt(r.sumaAportes, 2) + ' pts = 100 − ' + fmt(r.ns, 2) + ' (redondeo a 2 decimales: ±0,02 pts). Ordenado por aporte, no por NS.';
+    if (peor) nota += ' ' + peor.nombre + ' tiene el peor NS (' + fmt(peor.ns, 1) + ' %) pero solo ' + fmt(peor.ofrecidas, 0) + ' ofrecidas y aporte ' + fmt(peor.aporte, 2) + ', así que queda fuera del top 3.';
+    host.appendChild(el('div', 'lifeDirNota', nota));
   }
   function mostrarNarrativa(host, d, segundo) {
     var r = calcular(d), frases = narrativa(r, d);
-    host.appendChild(el('div', 'lifeDirTit', d.titulo + ' · narrativa automática'));
+    host.appendChild(el('div', 'lifeDirTit', tit(d, 'narrativa automática')));
     var ol = el('ol', 'lifeDirFrases');
     frases.forEach(function (f) { var li = document.createElement('li'); li.textContent = f; ol.appendChild(li); });
     host.appendChild(ol);
     if (segundo) {
       var r2 = calcular(segundo), f2 = narrativa(r2, segundo);
-      host.appendChild(el('div', 'lifeDirTit', segundo.titulo + ' · rama sin concentración'));
+      host.appendChild(el('div', 'lifeDirTit', tit(segundo, 'rama sin concentración')));
       var ol2 = el('ol', 'lifeDirFrases');
       f2.forEach(function (f) { var li = document.createElement('li'); li.textContent = f; ol2.appendChild(li); });
       host.appendChild(ol2);
     }
   }
-  function mostrar(host, cual, d) {
+  function mostrar(host, cual, d, segundo) {
     if (!host || typeof document === 'undefined') return;
     host.textContent = '';
-    var datos = d || EJEMPLO_INTER_ATC;
-    if (cual === 'direccion-ranking') mostrarRanking(host, datos);
-    else if (cual === 'direccion-narrativa') mostrarNarrativa(host, datos, EJEMPLO_SIN_CONCENTRACION);
-    else mostrarDelta(host, datos);
+    if (!d || !d.actual) { sinDatos(host); return; }
+    if (cual === 'direccion-ranking') mostrarRanking(host, d);
+    else if (cual === 'direccion-narrativa') mostrarNarrativa(host, d, segundo);
+    else mostrarDelta(host, d);
   }
   // Paquete completo en un host (uso en la app real): delta + ranking + narrativa.
   function renderizar(host, d) {
     if (!host || typeof document === 'undefined') return;
     host.textContent = '';
+    if (!d || !d.actual) { sinDatos(host); return; }
     ['direccion-delta', 'direccion-ranking', 'direccion-narrativa'].forEach(function (cual) {
-      var sec = document.createElement('section'); sec.className = 'lifeDirSec'; mostrar(sec, cual, d || EJEMPLO_INTER_ATC); host.appendChild(sec);
+      var sec = document.createElement('section'); sec.className = 'lifeDirSec'; mostrar(sec, cual, d); host.appendChild(sec);
     });
   }
 
   var API = { calcular: calcular, narrativa: narrativa, ranking: function (d) { return calcular(d).ranking; },
     sparkline: sparkline, mostrar: mostrar, renderizar: renderizar, fmt: fmt,
-    ejemplos: { interAtc: EJEMPLO_INTER_ATC, sinConcentracion: EJEMPLO_SIN_CONCENTRACION },
     UMBRAL_CONCENTRACION: UMBRAL_CONCENTRACION };
   if (typeof LifeFX !== 'undefined') LifeFX.direccion = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
@@ -1124,19 +1122,19 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
     LifeFX.efecto('direccion-delta', { titulo: 'Dirección: delta y meta bajo la cifra', para: ['direccion'], costo: 'muy bajo', descripcion: 'Flecha y cambio en puntos contra el periodo anterior, valor anterior, mini-tendencia y cuántas llamadas faltan para la meta.', aplicar: function (c) {
       var root = (c && c.svg && c.svg.closest) ? (c.svg.closest('.panel') || document) : document;
       [].forEach.call(root.querySelectorAll('[data-direccion]'), function (host) {
-        try { var d = JSON.parse(host.getAttribute('data-direccion') || 'null') || EJEMPLO_INTER_ATC; mostrar(host, 'direccion-delta', d); } catch (e) { /* JSON inválido: no se renderiza */ }
+        try { var d = JSON.parse(host.getAttribute('data-direccion') || 'null'); if (!d) return; mostrar(host, 'direccion-delta', d); } catch (e) { /* sin datos válidos: no se renderiza */ }
       });
     } });
     LifeFX.efecto('direccion-ranking', { titulo: 'Dirección: ranking por contribución', para: ['direccion'], costo: 'muy bajo', descripcion: 'Top 3 de carteras por aporte en puntos al NS global (volumen × brecha), no por el NS peor; los aportes suman 100 − NS.', aplicar: function (c) {
       var root = (c && c.svg && c.svg.closest) ? (c.svg.closest('.panel') || document) : document;
       [].forEach.call(root.querySelectorAll('[data-direccion]'), function (host) {
-        try { var d = JSON.parse(host.getAttribute('data-direccion') || 'null') || EJEMPLO_INTER_ATC; mostrar(host, 'direccion-ranking', d); } catch (e) { /* JSON inválido: no se renderiza */ }
+        try { var d = JSON.parse(host.getAttribute('data-direccion') || 'null'); if (!d) return; mostrar(host, 'direccion-ranking', d); } catch (e) { /* sin datos válidos: no se renderiza */ }
       });
     } });
     LifeFX.efecto('direccion-narrativa', { titulo: 'Dirección: narrativa automática', para: ['direccion'], costo: 'muy bajo', descripcion: 'Tres frases deterministas con plantillas y números ya calculados; si ninguna cartera concentra la mitad de las demoradas dice causa no identificada.', aplicar: function (c) {
       var root = (c && c.svg && c.svg.closest) ? (c.svg.closest('.panel') || document) : document;
       [].forEach.call(root.querySelectorAll('[data-direccion]'), function (host) {
-        try { var d = JSON.parse(host.getAttribute('data-direccion') || 'null') || EJEMPLO_INTER_ATC; mostrar(host, 'direccion-narrativa', d, EJEMPLO_SIN_CONCENTRACION); } catch (e) { /* JSON inválido: no se renderiza */ }
+        try { var d = JSON.parse(host.getAttribute('data-direccion') || 'null'); if (!d) return; mostrar(host, 'direccion-narrativa', d); } catch (e) { /* sin datos válidos: no se renderiza */ }
       });
     } });
   }
@@ -2329,7 +2327,7 @@ LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'b
 // ---- efectos/semaforo.js ----
 // NUEVO · Semáforo de umbrales: una banda única "En meta / Vigilar / Actuar" que resume el tablero.
 // Umbrales OFICIALES (Decisión 2, Jonathan 2026-11-24): viven como DEFAULTS en
-// nucleo.js (LifeFX.umbrales); LifeFX.config({ umbrales: {...} }) los cambia por
+// nucleo-lifefx.js (LifeFX.umbrales); LifeFX.config({ umbrales: {...} }) los cambia por
 // KPI (fusión por campo: un parcial conserva el resto del default) y los data-*
 // por tarjeta mandan sobre la config. Contrato de configuración:
 //   LifeFX.config({ umbrales: { ns: { valor: 89.6, meta: 90, vigilar: 89.8, actuar: 88, direccion: 'mayor', formato: 'pct', nombre: 'NS' } } })
@@ -2347,7 +2345,7 @@ LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'b
 // y late (reutiliza LifeFX.alarma de alarma-numero); nada más pulsa. No cachea reduced-motion: lo consulta en cada evaluación.
 LifeFX.umbrales = LifeFX.umbrales || {};
 (function () {
-  // Fusión por campo (igual que nucleo.js): un config parcial conserva el resto
+  // Fusión por campo (igual que nucleo-lifefx.js): un config parcial conserva el resto
   // del default oficial. Sin esto, reemplazar el objeto entero perdería los
   // campos no mencionados (p. ej. config({ umbrales: { ns: { valor: 91 } } })
   // borraría vigilar/actuar/direccion del default).
@@ -2711,7 +2709,7 @@ LifeFX.efecto('semaforo', { titulo: 'Semáforo de umbrales', para: ['cifras'], c
     }
   });
   // prefers-reduced-motion a mitad de sesión: estático (offset 0). Al quitarse,
-  // el loop del núcleo retoma solo (nucleo.js arranca el motor si nunca arrancó).
+  // el loop del núcleo retoma solo (nucleo-lifefx.js arranca el motor si nunca arrancó).
   if (window.matchMedia) {
     var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     var onRM = function () { if (!mq.matches) return; instances.forEach(function (inst) { inst.offset = 0; inst.velocity = inst.base; inst.dragging = false; render(inst); }); };
@@ -2926,6 +2924,38 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
   };
   var GLOB = { entrada: ['Entrada y contador', 'cifras', 'bajo'], 'transicion-vista': ['Transición entre vistas', 'vista', 'muy bajo'], 'cursor-luz': ['Luz del cursor', 'panel', 'muy bajo'], celebracion: ['Celebración de meta', 'tarjetas', 'bajo'], 'en-vivo': ['Indicador en vivo', null, 'muy bajo'] };
   var NUEVOS = { 'meta-pulso': 1, 'calor-onda': 1, 'transicion-vista': 1, odometro: 1, 'coche-barras': 1, 'resorte-barra': 1, 'vibra-barra': 1, 'lluvia-linea': 1, 'serpiente-linea': 1, 'eco-linea': 1, 'rebanada-dona': 1, 'marea-dona': 1, 'giro-dona': 1, 'flota-burbuja': 1, 'estalla-burbuja': 1, 'fiebre-calor': 1, 'respira-calor': 1, 'crece-bloque': 1, 'ola-bloque': 1, 'rio-flujo': 1, 'gota-flujo': 1, 'numero-tiembla': 1, 'alarma-numero': 1, 'brillo-numero': 1, telarana: 1, 'aguja-medidor': 1, 'gota-cascada': 1, 'goteo-embudo': 1, 'nube-dispersion': 1, 'conteo-histograma': 1, semaforo: 1, 'linea-meta': 1, 'direccion-delta': 1, 'direccion-ranking': 1, 'direccion-narrativa': 1, 'texto-curvo': 1 };
+  // Datos DEMO para las 3 tarjetas Dirección (valores ilustrativos INTER ATC nov 2026,
+  // antes ejemplo fijo en efectos/direccion.js; el efecto ya no trae ejemplos: sin datos
+  // muestra «Sin datos». NO son cifras reales en vivo. meses = los 6 periodos de historiaNs.
+  var DEMO_DIRECCION = {
+    titulo: 'INTER ATC · nov 2026', meta: 90, mesAnterior: 'octubre', limiteAbandono: 5,
+    actual: { ns: 89.6, ofrecidas: 13000, aTiempo: 11651, abandono: 4.7, nps: 34.1, recibidas: 15618, atendidas: 12963 },
+    anterior: { ns: 89.0, abandono: 5.1, nps: 31.8, recibidas: 15204, atendidas: 12540 },
+    historiaNs: [88.4, 88.9, 89.2, 88.7, 89.0, 89.6],
+    meses: ['jun', 'jul', 'ago', 'sep', 'oct', 'nov'],
+    carteras: [
+      { nombre: 'BRADESCARD ASISTENCIAS', ofrecidas: 4000, aTiempo: 3182 },
+      { nombre: 'Coppel', ofrecidas: 3500, aTiempo: 3255 },
+      { nombre: 'Liverpool', ofrecidas: 2500, aTiempo: 2350 },
+      { nombre: 'Crediauto', ofrecidas: 1500, aTiempo: 1425 },
+      { nombre: 'JAC', ofrecidas: 500, aTiempo: 450 },
+      { nombre: 'Empleados', ofrecidas: 1000, aTiempo: 989 }
+    ]
+  };
+  var DEMO_DIRECCION_SIN_CONC = {
+    titulo: 'Ejemplo sin concentración · nov 2026', meta: 90, mesAnterior: 'octubre', limiteAbandono: 5,
+    actual: { ns: 90.0, ofrecidas: 12000, aTiempo: 10800, abandono: 3.9, nps: 30.5, recibidas: 14200, atendidas: 12780 },
+    anterior: { ns: 89.0, abandono: 4.2, nps: 29.0, recibidas: 13900, atendidas: 12400 },
+    historiaNs: [88.1, 88.6, 88.9, 88.5, 89.0, 90.0],
+    meses: ['jun', 'jul', 'ago', 'sep', 'oct', 'nov'],
+    carteras: [
+      { nombre: 'Cartera A', ofrecidas: 3000, aTiempo: 2664 },
+      { nombre: 'Cartera B', ofrecidas: 2800, aTiempo: 2500 },
+      { nombre: 'Cartera C', ofrecidas: 2600, aTiempo: 2336 },
+      { nombre: 'Cartera D', ofrecidas: 2000, aTiempo: 1820 },
+      { nombre: 'Cartera E', ofrecidas: 1600, aTiempo: 1480 }
+    ]
+  };
   var view = document.getElementById('vGal'), filtro = document.getElementById('fTipo');
   function cards() {
     var out = [];
@@ -2967,7 +2997,7 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
       });
     }
     requestAnimationFrame(function () {
-      [].forEach.call(view.children, function (p) { var dm = p.__dm, body = p.querySelector('.body'); if (!dm || dm.tipo === 'vivo') return; if (dm.tipo === 'direccion') { if (LifeFX.direccion) LifeFX.direccion.mostrar(body, dm.fx); return; } if (dm.fx === 'texto-curvo') { body.innerHTML = HTML['texto-curvo']; var host = body.querySelector('[data-texto-curvo]'); if (host && LifeFX.textoCurvo) LifeFX.textoCurvo(host); var cod = p.querySelector('.cod'); if (cod) cod.textContent = 'data-texto-curvo data-velocidad="-28" data-curva="18"'; var par = p.querySelector('.para'); if (par) par.textContent = 'título de tarjeta'; return; } if (dm.fx === 'semaforo') { body.style.height = 'auto'; body.style.minHeight = '200px'; body.innerHTML = HTML['semaforo']; if (LifeFX.semaforo) LifeFX.semaforo(body.querySelector('[data-semaforo]')); return; } if (dm.fx === 'linea-meta') { DRAW['lineas-meta'](svgOf(body)); return; } if (HTML[dm.tipo]) { body.innerHTML = HTML[dm.tipo]; if (dm.tipo === 'cifras') { var els = body.querySelectorAll('.kpi .v'); if (dm.fx === 'numero-tiembla') els.forEach(function (el) { if (LifeFX.tiembla) LifeFX.tiembla(el); }); else if (dm.fx === 'alarma-numero') els.forEach(function (el) { if (LifeFX.alarma) LifeFX.alarma(el); }); else if (dm.fx === 'brillo-numero') els.forEach(function (el) { if (LifeFX.brilloNum) LifeFX.brilloNum(el); }); } return; } if (DRAW[dm.tipo]) DRAW[dm.tipo](svgOf(body)); });
+      [].forEach.call(view.children, function (p) { var dm = p.__dm, body = p.querySelector('.body'); if (!dm || dm.tipo === 'vivo') return; if (dm.tipo === 'direccion') { if (LifeFX.direccion) { LifeFX.direccion.mostrar(body, dm.fx, DEMO_DIRECCION, dm.fx === 'direccion-narrativa' ? DEMO_DIRECCION_SIN_CONC : undefined); var av = document.createElement('div'); av.className = 'demo-aviso'; av.textContent = 'Demo: datos ilustrativos INTER ATC nov 2026 — no son cifras en vivo.'; body.appendChild(av); } return; } if (dm.fx === 'texto-curvo') { body.innerHTML = HTML['texto-curvo']; var host = body.querySelector('[data-texto-curvo]'); if (host && LifeFX.textoCurvo) LifeFX.textoCurvo(host); var cod = p.querySelector('.cod'); if (cod) cod.textContent = 'data-texto-curvo data-velocidad="-28" data-curva="18"'; var par = p.querySelector('.para'); if (par) par.textContent = 'título de tarjeta'; return; } if (dm.fx === 'semaforo') { body.style.height = 'auto'; body.style.minHeight = '200px'; body.innerHTML = HTML['semaforo']; if (LifeFX.semaforo) LifeFX.semaforo(body.querySelector('[data-semaforo]')); return; } if (dm.fx === 'linea-meta') { DRAW['lineas-meta'](svgOf(body)); return; } if (HTML[dm.tipo]) { body.innerHTML = HTML[dm.tipo]; if (dm.tipo === 'cifras') { var els = body.querySelectorAll('.kpi .v'); if (dm.fx === 'numero-tiembla') els.forEach(function (el) { if (LifeFX.tiembla) LifeFX.tiembla(el); }); else if (dm.fx === 'alarma-numero') els.forEach(function (el) { if (LifeFX.alarma) LifeFX.alarma(el); }); else if (dm.fx === 'brillo-numero') els.forEach(function (el) { if (LifeFX.brilloNum) LifeFX.brilloNum(el); }); } return; } if (DRAW[dm.tipo]) DRAW[dm.tipo](svgOf(body)); });
     });
   }
   Object.keys(TIPOS).forEach(function (k) { if (k === 'panel' || k === 'tarjetas' || k === 'vista') return; var o = document.createElement('option'); o.value = k; o.textContent = TIPOS[k]; filtro.appendChild(o); });
