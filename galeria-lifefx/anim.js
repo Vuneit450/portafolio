@@ -1,4 +1,4 @@
-// LifeFX v1.1 · build 2026-11-30 23:09 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
+// LifeFX v1.1 · build 2026-11-30 23:45 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
 // ===== LifeFX · biblioteca de animaciones para data apps (BINATSA) =====
 // Núcleo: utilidades, motor de partículas, registro de efectos, clasificación de gráficas y ciclo de animación.
 // Cada efecto vive en efectos/*.js y se registra con LifeFX.efecto(nombre, { para, descripcion, costo, aplicar(ctx) }).
@@ -23,27 +23,26 @@
     selector: '.panel .body > svg',
     vivo: { maxMinutos: 60, intervaloMs: 60000 },
     // Defaults de texto-curvo (título de tarjeta en bucle): velocidad base en px/s
-    // (negativo = hacia la izquierda, como la tarjeta INTER ATC), profundidad del
+    // (negativo = hacia la izquierda, como la tarjeta de ejemplo), profundidad del
     // arco en px, tope de velocidad al arrastrar y tasa de vuelta a la base (1/s).
     // Se cambian con LifeFX.config({ textoCurvo: {...} }); los data-* por título mandan.
     textoCurvo: { velocidad: -28, curva: 18, maxArrastre: 420, decaimiento: 2.5 },
-    // Umbrales OFICIALES del semáforo (Decisión 2, Jonathan 2026-11-24: se adoptan
-    // como oficiales los valores de ejemplo de la galería). Son los DEFAULTS:
+    // Umbrales OFICIALES del semáforo (valores de ejemplo de la galería). Son los DEFAULTS:
     // LifeFX.config({ umbrales: {...} }) los cambia por KPI y los data-* por
     // tarjeta mandan sobre la config (ver efectos/semaforo.js). `valor` y `meta`
-    // son los valores de referencia de INTER ATC nov 2026; `vigilar`/`actuar`/
+    // son los valores de referencia de ejemplo; `vigilar`/`actuar`/
     // `direccion`/`formato` son los umbrales oficiales. Revisión de dirección
     // (2026-11-24, sin correcciones): NS y NPS son 'mayor' (lo malo es BAJAR:
     // por debajo de vigilar → Vigilar, por debajo de actuar → Actuar; en ambos
     // vigilar > actuar) y abandono y TMO son 'menor' (lo malo es SUBIR: por
     // encima de vigilar → Vigilar, por encima de actuar → Actuar; en ambos
-    // vigilar < actuar). TMO va en segundos: actual 532 s = 8:52, vigilar
+    // vigilar < actuar). TMO va en segundos: actual 540 s = 9:00, vigilar
     // 550 s = 9:10, actuar 580 s = 9:40, meta 540 s = 9:00.
     umbrales: {
-      ns:       { valor: 89.6, meta: 90,  vigilar: 89.8, actuar: 88,  direccion: 'mayor', formato: 'pct',  nombre: 'NS' },
-      abandono: { valor: 4.7,  meta: 5,   vigilar: 5.2,  actuar: 6,   direccion: 'menor', formato: 'pct',  nombre: 'Abandono' },
-      tmo:      { valor: 532,  meta: 540, vigilar: 550,  actuar: 580, direccion: 'menor', formato: 'mmss', nombre: 'TMO' },
-      nps:      { valor: 34.1, meta: 30,  vigilar: 25,  actuar: 10,  direccion: 'mayor', formato: 'num',  nombre: 'NPS' }
+      ns:       { valor: 90,   meta: 90,  vigilar: 89.8, actuar: 88,  direccion: 'mayor', formato: 'pct',  nombre: 'NS' },
+      abandono: { valor: 4.5,  meta: 5,   vigilar: 5.2,  actuar: 6,   direccion: 'menor', formato: 'pct',  nombre: 'Abandono' },
+      tmo:      { valor: 540,  meta: 540, vigilar: 550,  actuar: 580, direccion: 'menor', formato: 'mmss', nombre: 'TMO' },
+      nps:      { valor: 30,   meta: 30,  vigilar: 25,  actuar: 10,  direccion: 'mayor', formato: 'num',  nombre: 'NPS' }
     },
     tickers: [],
     efecto: function (nombre, def) { def.nombre = nombre; FX.efectos[nombre] = def; },
@@ -230,7 +229,7 @@
       // angosta que la anterior), no un resto final pequeño: basta con que la última
       // etapa sea ≤85 % de la primera (antes ≤60 %, regla pensada para embudos
       // anidados que terminan en un subconjunto pequeño). Los datos no se tocaron:
-      // 12.963/15.618 = 83,0 % y 11.614/15.618 = 74,4 %. Un apilado casi plano
+      // 12.500/15.000 = 83,3 % y 11.000/15.000 = 73,3 %. Un apilado casi plano
       // (p. ej. 100 → 98 → 97) sigue sin clasificar.
       if (esEmbudo && fb[fb.length - 1].width > fb[0].width * 0.85) esEmbudo = false;
     }
@@ -350,8 +349,8 @@ LifeFX.esRojoCifra = LifeFX.esRojoCifra || function (el) {
   return false;
 };
 // Formato español de cifras (decisión 5): miles con punto, decimal con coma.
-// parseES entiende "15.618" (= 15618) y "89,6" (= 89.6) y, por compatibilidad, el
-// anglosajón heredado "89.6" / "15,618.4" (último separador = decimal; con un solo punto,
+// parseES entiende "12.345" (= 12345) y "87,5" (= 87.5) y, por compatibilidad, el
+// anglosajón heredado "87.5" / "12,345.6" (último separador = decimal; con un solo punto,
 // 3 dígitos tras él = miles, 1-2 = decimal; la coma sola siempre es decimal).
 function parseES(raw) {
   if (raw == null) return null;
@@ -661,13 +660,13 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
     return 'hace ' + Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
   }
   // Formato español de cifras (decisión 5): miles con punto, decimal con coma.
-  // (Intl 'es-MX' formatea anglosajón — "15,618.4" — así que no se usa.)
+  // (Intl 'es-MX' formatea anglosajón — "12,345.6" — así que no se usa.)
   function fmtES(n, dec) {
     var neg = n < 0, a = Math.abs(n), f = a.toFixed(dec == null ? 1 : dec), p = f.split('.');
     var ent = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return (neg ? '-' : '') + ent + (p[1] ? ',' + p[1] : '');
   }
-  function fmtES01(n) { var r = Math.round(n * 10) / 10; return fmtES(r, (r % 1 === 0) ? 0 : 1); } // 0-1 decimales: 90 → "90", 89,6 → "89,6", 99,96 → "100" (como el Intl anterior)
+  function fmtES01(n) { var r = Math.round(n * 10) / 10; return fmtES(r, (r % 1 === 0) ? 0 : 1); } // 0-1 decimales: 90 → "90", 87,5 → "87,5", 99,96 → "100" (como el Intl anterior)
   function formatear(kpi) {
     var v = kpi.valor;
     if (kpi.formato === 'texto') return String(v == null ? '' : v);
@@ -807,7 +806,7 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
 //   Causa identificada solo si alguna cartera concentra ≥ 50 % de las demoradas; si no, la
 //     narrativa dice literalmente "causa no identificada".
 //
-// CONTRATO DE DATOS (la fuente debe entregar): titulo (texto libre, p. ej. «INTER ATC · nov 2026»),
+// CONTRATO DE DATOS (la fuente debe entregar): titulo (texto libre, p. ej. «Dirección · ejemplo»),
 //   meta, mesAnterior (opcional), limiteAbandono, dos periodos (actual + anterior) por KPI
 //   (NS, abandono, NPS, recibidas, atendidas) y datos por cartera con nombre, ofrecidas y atendidas
 //   a tiempo (las demoradas se derivan). Historia de NS de los últimos 6 periodos para el sparkline
@@ -1183,10 +1182,10 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
   function center(svg) { var w = +svg.getAttribute('width') || 200, h = +svg.getAttribute('height') || 200; return (w / 2) + 'px ' + (h / 2) + 'px'; }
 
   // Formato español de cifras (decisión 5): miles con punto, decimal con coma.
-  // parseES entiende "15.618" (= 15618) y "89,6" (= 89.6) y, por compatibilidad con
-  // textos heredados, el anglosajón "15,618" / "89.6": con los dos separadores el último
-  // es el decimal; con uno solo, 3 dígitos tras punto = miles ("15.618"), 1-2 = decimal
-  // ("89.6"); la coma sola siempre es decimal ("89,6"). Devuelve { val, dec, miles } o null.
+  // parseES entiende "12.345" (= 12345) y "87,5" (= 87.5) y, por compatibilidad con
+  // textos heredados, el anglosajón "12,345" / "87.5": con los dos separadores el último
+  // es el decimal; con uno solo, 3 dígitos tras punto = miles ("12.345"), 1-2 = decimal
+  // ("87.5"); la coma sola siempre es decimal ("87,5"). Devuelve { val, dec, miles } o null.
   function parseES(raw) {
     if (raw == null) return null;
     var s = String(raw).trim(), mm = s.match(/-?[\d.,]*\d/);
@@ -1197,8 +1196,8 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
     else if (lc >= 0) { decSep = ','; }
     else if (ld >= 0) {
       var tras = s.length - ld - 1;
-      if (s.split('.').length > 2 || (tras === 3 && s.slice(0, ld) !== '0')) miles = true; // miles: "15.618", "1.234.567"
-      else decSep = '.'; // decimal heredado: "89.6", "1.25"
+      if (s.split('.').length > 2 || (tras === 3 && s.slice(0, ld) !== '0')) miles = true; // miles: "12.345", "1.234.567"
+      else decSep = '.'; // decimal heredado: "87.5", "1.25"
     }
     if (decSep) { var pp = s.split(decSep); dec = (pp[1] || '').length; ent = pp[0].replace(/[.,]/g, '') + '.' + (pp[1] || ''); }
     else ent = s.replace(/[.,]/g, '');
@@ -1213,7 +1212,7 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
     return (neg ? '-' : '') + ent + (p[1] ? ',' + p[1] : '');
   }
 
-  // Contador: anima la parte numérica de una cifra conservando su formato ("$42 K", "89,6 %", "15.618").
+  // Contador: anima la parte numérica de una cifra conservando su formato ("$42 K", "87,5 %", "12.345").
   function countUp(elm) {
     if (FX.mapa.cifras === 'odometro' || (elm.getAttribute && elm.getAttribute('data-fx-num') === 'odometro')) { if (FX.odometro) FX.odometro(elm); return; }
     if (FX.mapa.cifras === 'numero-tiembla' || (elm.getAttribute && elm.getAttribute('data-fx-num') === 'numero-tiembla')) { if (FX.tiembla) FX.tiembla(elm); return; }
@@ -1222,7 +1221,7 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
     if (FX.mapa.cifras === 'semaforo' || (elm.getAttribute && elm.getAttribute('data-fx-num') === 'semaforo')) { if (FX.semaforo) FX.semaforo(elm.closest('[data-semaforo]') || elm.closest('.kpis') || elm.parentNode); return; }
     if (FX.mapa.cifras === 'no') return;
     if (elm.__cu) return; var txt = elm.textContent;
-    if (/\d+:\d{2}/.test(txt)) return; // tiempo ("8:52"): no se cuenta, se queda como tiempo
+    if (/\d+:\d{2}/.test(txt)) return; // tiempo ("7:30"): no se cuenta, se queda como tiempo
     var m = txt.match(/-?\d(?:[\d.,]*\d)?/);
     if (!m) return; elm.__cu = 1;
     var raw = m[0], par = parseES(raw);
@@ -2224,21 +2223,21 @@ LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'b
 
 // ---- efectos/semaforo.js ----
 // NUEVO · Semáforo de umbrales: una banda única "En meta / Vigilar / Actuar" que resume el tablero.
-// Umbrales OFICIALES (Decisión 2, Jonathan 2026-11-24): viven como DEFAULTS en
+// Umbrales OFICIALES (valores de ejemplo): viven como DEFAULTS en
 // nucleo-lifefx.js (LifeFX.umbrales); LifeFX.config({ umbrales: {...} }) los cambia por
 // KPI (fusión por campo: un parcial conserva el resto del default) y los data-*
 // por tarjeta mandan sobre la config. Contrato de configuración:
-//   LifeFX.config({ umbrales: { ns: { valor: 89.6, meta: 90, vigilar: 89.8, actuar: 88, direccion: 'mayor', formato: 'pct', nombre: 'NS' } } })
-//   o por KPI en el HTML: <div class="kpi" data-kpi="ns" data-valor="89.6" data-meta="90" data-vigilar="89.8" data-actuar="88" data-direccion="mayor" data-formato="pct" data-nombre="NS">
+//   LifeFX.config({ umbrales: { ns: { valor: 90, meta: 90, vigilar: 89.8, actuar: 88, direccion: 'mayor', formato: 'pct', nombre: 'NS' } } })
+//   o por KPI en el HTML: <div class="kpi" data-kpi="ns" data-valor="90" data-meta="90" data-vigilar="89.8" data-actuar="88" data-direccion="mayor" data-formato="pct" data-nombre="NS">
 // Valores oficiales: NS vigilar 89.8 / actuar 88 (mayor, meta 90); abandono vigilar 5.2 / actuar 6
 // (menor, meta 5); TMO vigilar 550 s = 9:10 / actuar 580 s = 9:40 (menor, meta 540 s = 9:00);
 // NPS vigilar 25 / actuar 10 (mayor, meta 30). Revisión de dirección 2026-11-24: ninguna
 // corrección — en NS/NPS lo malo es bajar (vigilar > actuar) y en abandono/TMO lo malo es
-// subir (vigilar < actuar); TMO 550/580 s está por encima del actual 532 s = 8:52, con sentido.
+// subir (vigilar < actuar); TMO 550/580 s está por encima del actual 540 s = 9:00, con sentido.
 // Reglas de estado (vigilar = frontera verde/ámbar, actuar = frontera ámbar/rojo; meta = objetivo, solo para el texto de distancia):
 //   direccion 'mayor': valor >= vigilar → En meta; valor >= actuar → Vigilar; si no → Actuar.
 //   direccion 'menor': valor <= vigilar → En meta; valor <= actuar → Vigilar; si no → Actuar.
-//   (Para NS: meta 90, vigilar 89.8, actuar 88 → 89.6 es Vigilar, a 0,4 pts de la meta. Para abandono: meta 5, vigilar 5.2, actuar 6 → 4.7 es En meta. Para TMO: meta 540 s, vigilar 550, actuar 580 → 532 s es En meta. Para NPS: meta 30, vigilar 25, actuar 10 → 34.1 es En meta.)
+//   (Para NS: meta 90, vigilar 89.8, actuar 88 → 90 es En meta. Para abandono: meta 5, vigilar 5.2, actuar 6 → 4.5 es En meta. Para TMO: meta 540 s, vigilar 550, actuar 580 → 540 s es En meta. Para NPS: meta 30, vigilar 25, actuar 10 → 30 es En meta.)
 // La banda muestra SOLO el peor estado y el KPI culpable con su distancia a la meta. Solo el número culpable va en rojo
 // y late (reutiliza LifeFX.alarma de alarma-numero); nada más pulsa. No cachea reduced-motion: lo consulta en cada evaluación.
 LifeFX.umbrales = LifeFX.umbrales || {};
@@ -2258,15 +2257,15 @@ LifeFX.reducidoAhora = function () {
     (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
 };
 // Formato español de cifras (decisión 5): miles con punto, decimal con coma.
-// (toLocaleString('es-MX') formatea anglosajón — "89.6", "15,618" — así que no se usa.)
+// (toLocaleString('es-MX') formatea anglosajón — "87.5", "12,345" — así que no se usa.)
 function fmtES(n, dec) {
   var neg = n < 0, a = Math.abs(n), f = a.toFixed(dec == null ? 1 : dec), p = f.split('.');
   var ent = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return (neg ? '-' : '') + ent + (p[1] ? ',' + p[1] : '');
 }
-function fmtES01(n) { var r = Math.round(n * 10) / 10; return fmtES(r, (r % 1 === 0) ? 0 : 1); } // 0-1 decimales: 90 → "90", 89,6 → "89,6", 99,96 → "100" (como el toLocaleString anterior)
-// parseES: entiende "89,6" (= 89.6) y "15.618" (= 15618) y, por compatibilidad, el
-// anglosajón heredado "89.6" / "15,618.4" (último separador = decimal; con un solo punto,
+function fmtES01(n) { var r = Math.round(n * 10) / 10; return fmtES(r, (r % 1 === 0) ? 0 : 1); } // 0-1 decimales: 90 → "90", 87,5 → "87,5", 99,96 → "100" (como el toLocaleString anterior)
+// parseES: entiende "87,5" (= 87.5) y "12.345" (= 12345) y, por compatibilidad, el
+// anglosajón heredado "87.5" / "12,345.6" (último separador = decimal; con un solo punto,
 // 3 dígitos tras él = miles, 1-2 = decimal; la coma sola siempre es decimal).
 function parseES(raw) {
   if (raw == null) return null;
@@ -2283,7 +2282,7 @@ function parseES(raw) {
   if (!isFinite(val)) return null;
   return { val: val, dec: dec };
 }
-// numES: número tal cual; texto ("89,6", "15.618", "89.6") parseado en español.
+// numES: número tal cual; texto ("87,5", "12.345", "87.5") parseado en español.
 function numES(x) { if (typeof x === 'number') return x; if (x == null) return NaN; var p = parseES(x); return p ? p.val : NaN; }
 function semFmt(v, formato) {
   if (formato === 'mmss') { var s = Math.round(v); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -2468,13 +2467,13 @@ LifeFX.efecto('semaforo', { titulo: 'Semáforo de umbrales', para: ['cifras'], c
 
 // ---- efectos/texto-curvo.js ----
 // Texto curvo en bucle — el título de una tarjeta de KPI corre en bucle sobre
-// un arco SVG (el de la tarjeta INTER ATC). El texto NUNCA se hardcodea: sale
+// un arco SVG (el de la tarjeta de ejemplo). El texto NUNCA se hardcodea: sale
 // del propio elemento (su textContent o data-fx-texto); si el elemento viene
 // vacío, usa el segmento genérico "TÍTULO • ". El separador " • " forma parte
 // del segmento repetido. Sin librerías externas.
 //
 // Uso en la app: <h2 data-texto-curvo data-velocidad="-28" data-curva="18">
-//   NIVEL DE SERVICIO • META 90 % • NOV 2026</h2>
+//   NIVEL DE SERVICIO • META 90 % • EJEMPLO</h2>
 // El scan de entrada.js lo activa solo (como a las cifras); también vale
 // LifeFX.textoCurvo(host) directo. Config: data-velocidad (px/s, default −28,
 // negativo = hacia la izquierda), data-curva (profundidad del arco en px,
