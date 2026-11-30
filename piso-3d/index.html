@@ -89,9 +89,16 @@
 
       /* ---------- panel lateral ---------- */
       /* Panel con scroll propio y fijo al hacer scroll de la página: la
-         ficha es larga y sus botones ("Enfocar en el piso" / "Filtrar
-         su cartera") quedaban cortados por el borde inferior. */
-      .side{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;position:sticky;top:66px;max-height:calc(100vh - 80px);overflow-y:auto}
+         ficha es larga; sus botones ("Enfocar en el piso" / "Filtrar
+         su cartera") quedan fijos abajo (position:sticky) para que se
+         vean completos al abrir, sin desplazar el panel. La altura
+         máxima es 100vh - 256px (no 100vh - 80px): el panel empieza
+         ~242px bajo el borde superior (navegación + KPIs + barra) y
+         con 100vh - 80px se salía por abajo del viewport en pantallas
+         cortas, dejando los botones fuera de vista aunque fueran
+         sticky. Con 256px el borde inferior queda 14px dentro del
+         viewport en cualquier alto. */
+      .side{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;position:sticky;top:66px;max-height:calc(100vh - 256px);overflow-y:auto}
       .side .pad{padding:12px}
       .ficha .who{display:flex;gap:10px;align-items:center}
       .avatar{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:1rem}
@@ -105,7 +112,7 @@
       .met .v small{font-size:.75rem;color:var(--ink-2);font-weight:600}
       .occbar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin-top:5px}
       .occbar i{display:block;height:100%}
-      .ficha .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+      .ficha .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--panel);padding:10px 0 2px}
       .empty{color:var(--ink-2);padding:8px 0}
 
       /* ---------- ficha del asesor en el panel lateral ---------- */
@@ -121,6 +128,18 @@
       .tmo-row .tr-lab b{font-variant-numeric:tabular-nums;white-space:nowrap}
       .tmo-bar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin-top:3px}
       .tmo-bar i{display:block;height:100%;background:var(--accent)}
+
+      /* ---------- misiones por campaña ---------- */
+      .misiones h2{font-size:1.12rem;margin:0 0 2px;line-height:1.2}
+      .misiones .sub{font-size:.82rem;color:var(--ink-2);margin:0 0 6px}
+      .mision-camp{border-top:1px solid var(--line);padding:10px 0 4px}
+      .mision-camp h3{font-size:.92rem;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+      .mision-camp h3 .n{color:var(--ink-2);font-weight:600;white-space:nowrap}
+      .mision{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0;font-size:.9rem}
+      .mision .lab{font-weight:600}
+      .mision .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .mision .ok{color:var(--ok);font-weight:800}
+      .mision .no{color:var(--long);font-weight:800}
 
 
 
@@ -149,6 +168,7 @@
 
       <div class="toolbar" role="toolbar" aria-label="Controles del piso 3D">
         <button class="tbtn" data-view="cenital" aria-pressed="true">Cenital</button>
+        <button class="tbtn" id="btn-misiones" type="button" aria-pressed="false">Misiones</button>
       </div>
 
       <div class="stage sin-panel">
@@ -167,10 +187,16 @@
           </div>
         </section>
 
-        <aside class="side" aria-label="Ficha del asesor" hidden>
+        <aside class="side" aria-label="Panel lateral" hidden>
           <div class="pad" id="vista-ficha" hidden>
             <div class="ficha-bar"><button class="tbtn" id="ficha-close" type="button" aria-label="Cerrar ficha">✕</button></div>
             <div id="ficha-body"></div>
+          </div>
+          <div class="pad misiones" id="vista-misiones" hidden>
+            <div class="ficha-bar"><button class="tbtn" id="misiones-close" type="button" aria-label="Cerrar misiones">✕</button></div>
+            <h2>Misiones por campaña</h2>
+            <p class="sub">NS &gt; 90 % (ventana 20 s) · TMO &lt; 10 min · Abandono &gt; 5 s &lt; 5 % · % Atención &gt; 90 %</p>
+            <div id="misiones-body"></div>
           </div>
         </aside>
       </div>
@@ -190,16 +216,16 @@ function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a
 var TOTALES={recibidas:19043,atendidas:16000,ns:90.8}; /* foto fija (extracto 30 nov 2026, 08:11); el cableado en vivo lo actualiza */
 
 var CARTERAS = [
-  {id:'asistencias', nombre:'BRADESCARD ASISTENCIAS', corto:'Asistencias', color:0x0f766e, css:'#0f766e', n:32, ns:89.5, abandono:2,    atendidas:8273, recibidas:9723},
-  {id:'crediauto',   nombre:'CREDIAUTO',              corto:'Crediauto',   color:0x1d6fb8, css:'#1d6fb8', n:16, ns:98.6, abandono:1,    atendidas:1905, recibidas:2344},
-  {id:'coppelvida',  nombre:'COPPEL VIDA',            corto:'Coppel Vida', color:0xa16207, css:'#a16207', n:12, ns:87.9, abandono:12.1, atendidas:3474, recibidas:4079},
-  {id:'liverpool',   nombre:'LIVERPOOL',              corto:'Liverpool',   color:0x9d174d, css:'#9d174d', n:6,  ns:93.3, abandono:0,    atendidas:239,  recibidas:269},
-  {id:'lala',        nombre:'LALA',                   corto:'Lala',        color:0xdb2777, css:'#db2777', n:4,  ns:93.4, abandono:1.7,  atendidas:197,  recibidas:230},
-  {id:'jac',         nombre:'JAC',                    corto:'JAC',         color:0x0891b2, css:'#0891b2', n:3,  ns:93.7, abandono:2.5,  atendidas:158,  recibidas:202},
-  {id:'suzuki',      nombre:'SUZUKI',                 corto:'Suzuki',      color:0xdc2626, css:'#dc2626', n:3,  ns:98.5, abandono:2,    atendidas:135,  recibidas:152},
-  {id:'bimbo',       nombre:'BIMBO',                  corto:'Bimbo',       color:0x4f46e5, css:'#4f46e5', n:1,  ns:96.3, abandono:12.5, atendidas:27,   recibidas:32}
+  {id:'asistencias', nombre:'BRADESCARD ASISTENCIAS', corto:'Asistencias', color:0x0f766e, css:'#0f766e', n:32, ns:89.5, abandono:2,    tmo:473, atendidas:8273, recibidas:9723},
+  {id:'crediauto',   nombre:'CREDIAUTO',              corto:'Crediauto',   color:0x1d6fb8, css:'#1d6fb8', n:16, ns:98.6, abandono:1,    tmo:709, atendidas:1905, recibidas:2344},
+  {id:'coppelvida',  nombre:'COPPEL VIDA',            corto:'Coppel Vida', color:0xa16207, css:'#a16207', n:12, ns:87.9, abandono:12.1, tmo:516, atendidas:3474, recibidas:4079},
+  {id:'liverpool',   nombre:'LIVERPOOL',              corto:'Liverpool',   color:0x9d174d, css:'#9d174d', n:6,  ns:93.3, abandono:0,    tmo:547, atendidas:239,  recibidas:269},
+  {id:'lala',        nombre:'LALA',                   corto:'Lala',        color:0xdb2777, css:'#db2777', n:4,  ns:93.4, abandono:1.7,  tmo:509, atendidas:197,  recibidas:230},
+  {id:'jac',         nombre:'JAC',                    corto:'JAC',         color:0x0891b2, css:'#0891b2', n:3,  ns:93.7, abandono:2.5,  tmo:613, atendidas:158,  recibidas:202},
+  {id:'suzuki',      nombre:'SUZUKI',                 corto:'Suzuki',      color:0xdc2626, css:'#dc2626', n:3,  ns:98.5, abandono:2,    tmo:553, atendidas:135,  recibidas:152},
+  {id:'bimbo',       nombre:'BIMBO',                  corto:'Bimbo',       color:0x4f46e5, css:'#4f46e5', n:1,  ns:96.3, abandono:12.5, tmo:447, atendidas:27,   recibidas:32}
 ];
-/* ns/abandono/atendidas/recibidas por cartera: foto fija del extracto
+/* ns/abandono/tmo/atendidas/recibidas por cartera: foto fija del extracto
    (inter-atc.json, 30 nov 2026); el cableado en vivo las repinta con el
    JSON. BRADESCARD SEGUROS, EMPLEADOS, LIVERPOOL GMM y MODERNA no tienen
    zona: ningún asesor las tiene como cartera dominante. */
@@ -428,19 +454,92 @@ function mostrarFicha(id){
   var aside=document.querySelector('.side'); if(aside) aside.hidden=false;
   var stage=document.querySelector('.stage'); if(stage) stage.classList.remove('sin-panel');
   $('#vista-ficha').hidden=false;
+  $('#vista-misiones').hidden=true;
+  var bm=$('#btn-misiones'); if(bm) bm.setAttribute('aria-pressed','false');
+  /* El panel estrecha el lienzo: reencuadrar el renderer a su nuevo
+     tamaño (antes el canvas quedaba con el tamaño de carga y el piso
+     se corría a la derecha, con banda oscura a la izquierda). */
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
 }
 function cerrarFicha(){
   seleccionado=null;
   $('#vista-ficha').hidden=true;
+  $('#vista-misiones').hidden=true;
+  var bm=$('#btn-misiones'); if(bm) bm.setAttribute('aria-pressed','false');
   var aside=document.querySelector('.side'); if(aside) aside.hidden=true;
   var stage=document.querySelector('.stage'); if(stage) stage.classList.add('sin-panel');
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
   if(filtro!==null){ filtro=null; if(window.__onFiltro) window.__onFiltro(); }
   if(window.__onSeleccion) window.__onSeleccion();
 }
 document.getElementById('ficha-close').onclick=function(){ cerrarFicha(); };
 document.addEventListener('keydown',function(ev){
-  if(ev.key==='Escape' && fichaAbierta()) cerrarFicha();
+  if(ev.key!=='Escape') return;
+  if(misionesAbiertas()) cerrarMisiones();
+  else if(fichaAbierta()) cerrarFicha();
 });
+
+/* ============ MISIONES por campaña ============ */
+/* 4 misiones por campaña (Jonathan): NS > 90 % (ventana 20 s),
+   TMO < 10 min, abandono > 5 s < 5 %, % Atención > 90 %
+   (atendidas ÷ recibidas). Solo valores reales: si un valor no
+   existe, la misión muestra "sin dato", nunca un ✓/✕ inventado. */
+var META_MISIONES={ns:90,tmoSeg:600,abandono:5,atencion:90};
+function misionDe(c){
+  function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
+  if(c.enVivo===false) return [
+    {lab:'Nivel de servicio (20 s)', val:null, ok:false},
+    {lab:'TMO', val:null, ok:false},
+    {lab:'Abandono > 5 s', val:null, ok:false},
+    {lab:'% Atención', val:null, ok:false}
+  ];
+  var ns=num(c.ns), tmo=num(c.tmo), ab=num(c.abandono);
+  var ate=num(c.atendidas), rec=num(c.recibidas);
+  var atencion=(ate!==null&&rec!==null&&rec>0)?100*ate/rec:null;
+  return [
+    {lab:'Nivel de servicio (20 s)', val: ns===null?null:fmtPct1(ns.toFixed(1))+' %', ok: ns!==null&&ns>META_MISIONES.ns},
+    {lab:'TMO', val: tmo===null?null:fmtTMO(tmo), ok: tmo!==null&&tmo<META_MISIONES.tmoSeg},
+    {lab:'Abandono > 5 s', val: ab===null?null:fmtPct1(ab.toFixed(1))+' %', ok: ab!==null&&ab<META_MISIONES.abandono},
+    {lab:'% Atención', val: atencion===null?null:fmtPct1(atencion.toFixed(1))+' %', ok: atencion!==null&&atencion>META_MISIONES.atencion}
+  ];
+}
+function contenidoMisiones(){
+  var h='';
+  CARTERAS.forEach(function(c){
+    var ms=misionDe(c), ok=0;
+    ms.forEach(function(m){ if(m.val!==null&&m.ok) ok++; });
+    h+='<div class="mision-camp"><h3>'+c.nombre+' <span class="n">'+ok+' de '+ms.length+'</span></h3>';
+    ms.forEach(function(m){
+      h+='<div class="mision"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
+    });
+    h+='</div>';
+  });
+  return h;
+}
+function repintarMisiones(){
+  var body=$('#misiones-body'); if(body) body.innerHTML=contenidoMisiones();
+}
+function misionesAbiertas(){ var v=$('#vista-misiones'); return !!v&&!v.hidden; }
+function mostrarMisiones(){
+  repintarMisiones();
+  var aside=document.querySelector('.side'); if(aside) aside.hidden=false;
+  var stage=document.querySelector('.stage'); if(stage) stage.classList.remove('sin-panel');
+  $('#vista-ficha').hidden=true;
+  $('#vista-misiones').hidden=false;
+  var b=$('#btn-misiones'); if(b) b.setAttribute('aria-pressed','true');
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
+}
+function cerrarMisiones(){
+  $('#vista-misiones').hidden=true;
+  var aside=document.querySelector('.side'); if(aside) aside.hidden=true;
+  var stage=document.querySelector('.stage'); if(stage) stage.classList.add('sin-panel');
+  var b=$('#btn-misiones'); if(b) b.setAttribute('aria-pressed','false');
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
+}
+document.getElementById('misiones-close').onclick=function(){ cerrarMisiones(); };
+document.getElementById('btn-misiones').onclick=function(){
+  if(misionesAbiertas()) cerrarMisiones(); else mostrarMisiones();
+};
 
 function pintarContadores(){
   var en=ASESORES.filter(function(a){return a.estado==='llamada'||a.estado==='larga'}).length;
@@ -542,8 +641,31 @@ pintarContadores();
   camera.position.set(0,96,0.01);
   var controls=new THREE.OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true; controls.dampingFactor=0.07;
-  controls.maxPolarAngle=Math.PI*0.49; controls.minDistance=9; controls.maxDistance=170;
+  controls.maxPolarAngle=Math.PI/3; controls.minDistance=16; controls.maxDistance=170;
   controls.target.set(0,0,0); controls.autoRotate=false;
+  /* Encuadre: distancia para que las 8 zonas (mundo 128x88) llenen el
+     viewport con ~4% de margen, al cargar y al pulsar Cenital. Antes la
+     cámara quedaba fija en 96: con el panel abierto el lienzo se
+     estrechaba sin reencuadrar (el piso se corría a la derecha, con
+     banda oscura a la izquierda y la derecha recortada) y con el panel
+     cerrado el piso se recortaba arriba/abajo. maxDistance se limita a
+     1.15x el encuadre para que el piso nunca se vea chico; minDistance
+     16 deja enfocar un asesor (~19) sin perderse. La inclinación se
+     topa en 60° (antes 88°, casi horizontal): al arrastrar la vista ya
+     no se va al horizonte ni se ve más lejos. */
+  function distanciaEncuadre(){
+    var w=wrap.clientWidth||1, h=wrap.clientHeight||1, a=w/h;
+    var t=Math.tan(camera.fov*Math.PI/360);
+    return Math.max((88*1.04)/(2*t),(128*1.04)/(2*t*a));
+  }
+  function aplicarEncuadre(suave){
+    var d=distanciaEncuadre();
+    controls.maxDistance=d*1.15;
+    scene.fog.near=d*1.5; scene.fog.far=d*2.6;
+    var pos=new THREE.Vector3(0,d,0.01), tgt=new THREE.Vector3(0,0,0);
+    if(suave){ volar(pos,tgt); } else { camera.position.copy(pos); controls.target.copy(tgt); }
+  }
+  window.__redimensionarPiso=function(){ resize(); };
 
   scene.add(new THREE.AmbientLight(0xffffff,0.55));
   var sol=new THREE.DirectionalLight(0xfff2df,0.95);
@@ -726,15 +848,14 @@ pintarContadores();
     var z=ZONAS.filter(function(x){return x.cartera.id===id})[0]; if(!z) return;
     volar(new THREE.Vector3(z.x+4,40,z.z+27),new THREE.Vector3(z.x,0,z.z));
   };
-  window.__vistaGeneral=function(){ volar(new THREE.Vector3(0,96,0.01),new THREE.Vector3(0,0,0)); };
+  window.__vistaGeneral=function(){ aplicarEncuadre(true); };
   renderer.domElement.addEventListener('pointerdown',function(){ tween=null; });
 
-  var VISTAS={cenital:[new THREE.Vector3(0,96,0.01),new THREE.Vector3(0,0,0)]};
   document.querySelectorAll('[data-view]').forEach(function(b){
     b.onclick=function(){
       document.querySelectorAll('[data-view]').forEach(function(x){x.setAttribute('aria-pressed','false')});
       b.setAttribute('aria-pressed','true');
-      var v=VISTAS[b.dataset.view]; volar(v[0],v[1]);
+      if(b.dataset.view==='cenital'){ aplicarEncuadre(true); }
     };
   });
   /* Raycast: clic sin arrastre */
@@ -765,8 +886,9 @@ pintarContadores();
     var w=wrap.clientWidth,h=wrap.clientHeight;
     if(!w||!h) return;
     renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+    controls.maxDistance=distanciaEncuadre()*1.15;
   }
-  window.addEventListener('resize',resize); resize();
+  window.addEventListener('resize',resize); resize(); aplicarEncuadre(false); /* encuadre inicial para el viewport actual */
 
   var clock=new THREE.Clock();
   function animate(){
@@ -929,13 +1051,15 @@ pintarContadores();
     if (typeof CARTERAS !== 'undefined') {
       CARTERAS.forEach(function (c) {
         var nombre = MAPA_VIVO[c.id];
-        if (!nombre) { c.vivo = false; return; }
+        if (!nombre) { c.vivo = false; c.enVivo = false; return; }
         var r = filaCartera(d, nombre);
-        if (!r) { c.vivo = false; return; }
-        c.ns = r.ns; c.abandono = r.abandono_gt5; c.atendidas = r.atendidas; c.recibidas = r.recibidas; c.vivo = true;
+        if (!r) { c.vivo = false; c.enVivo = false; return; }
+        c.ns = r.ns; c.abandono = r.abandono_gt5; c.tmo = r.tmo_segundos; c.atendidas = r.atendidas; c.recibidas = r.recibidas; c.vivo = true; c.enVivo = true;
       });
     }
     if (typeof TOTALES !== 'undefined') { TOTALES.recibidas = rec; TOTALES.atendidas = ate; TOTALES.ns = ns; }
+    /* Misiones: repintar si el panel está abierto. */
+    if (typeof misionesAbiertas === 'function' && typeof repintarMisiones === 'function' && misionesAbiertas()) repintarMisiones();
     /* Datos para el muro de Dirección y las etiquetas de zona (3D). */
     window.__datosVivoDatos = { nsTxt: fmtPct(ns), recTxt: fmtInt(rec), tmoTxt: fmtTmo(tmo), abTxt: fmtPct(ab), asaTxt: ex.asa_segundos + ' s' };
     if (typeof window.__onDatosVivo === 'function') window.__onDatosVivo();
