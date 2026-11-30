@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plantilla GMF · Cifras — Odómetro (LifeFX)</title>
+<!--
+  PLANTILLA: cifras-odometro.html — LifeFX "Odómetro" (cifras, costo muy bajo).
+  Registro verificado en galeria-lifefx/anim.js (efectos/odometro.js):
+  "Los dígitos ruedan hasta su valor. Conserva el texto final exacto
+  para lectores de pantalla." (aria-label con el valor final).
+  Datos REALES: totales del JSON en vivo GMF 25 nov 2026 17:35 (api/gmf.json):
+  5.488 promesas · $111.004.365,73 prometido · $85.912.333,41 pagado ·
+  $21.283.819,72 vencido. Para reutilizar: cambia el texto de cada .v.
+  Respeta prefers-reduced-motion (valor final inmediato, sin tiras).
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6fa; color: #1a1d21; padding: 20px; }
+  .kit { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; }
+  h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  .fuente { font-size: .85rem; color: #5f6368; margin: 0 0 20px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .kpi { background: #f4f6fa; border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px 14px; }
+  .kpi .l { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: #5f6368; margin: 0 0 4px; }
+  .kpi .v { font-size: 1.35rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+  .kpi .s { font-size: .82rem; color: #5f6368; margin: 4px 0 0; }
+  .odo { display: inline-flex; }
+  .odoC { display: inline-block; height: 1.15em; overflow: hidden; line-height: 1.15em; }
+  .odoS { display: flex; flex-direction: column; }
+  .odoS span { height: 1.15em; }
+</style>
+</head>
+<body>
+<div class="kit">
+  <h1>Totales GMF — Odómetro</h1>
+  <p class="fuente">JSON en vivo GMF 25 nov 2026, 17:35 · Cada dígito rueda hasta su valor al cargar.</p>
+  <div class="kpis">
+    <div class="kpi"><p class="l">Promesas</p><p class="v">5.488</p><p class="s">38 gestores</p></div>
+    <div class="kpi"><p class="l">Prometido</p><p class="v">$111.004.365,73</p><p class="s">$111,00 M</p></div>
+    <div class="kpi"><p class="l">Pagado</p><p class="v">$85.912.333,41</p><p class="s">77,4% de lo prometido</p></div>
+    <div class="kpi"><p class="l">Vencido sin pago</p><p class="v">$21.283.819,72</p><p class="s">19,2% de lo prometido</p></div>
+  </div>
+</div>
+<script>
+"use strict";
+/* Odómetro adaptado de odometro.js (LifeFX v1.1). */
+(function () {
+  var RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function odometro(el) {
+    if (el.__odo) return; var txt = el.textContent; if (!/\d/.test(txt)) return; el.__odo = 1;
+    if (RM) return;
+    el.setAttribute("aria-label", txt); el.textContent = "";
+    var wrap = document.createElement("span"); wrap.className = "odo"; wrap.setAttribute("aria-hidden", "true");
+    txt.split("").forEach(function (ch, i) {
+      if (!/\d/.test(ch)) { var s = document.createElement("span"); s.textContent = ch; wrap.appendChild(s); return; }
+      var col = document.createElement("span"); col.className = "odoC";
+      var strip = document.createElement("span"); strip.className = "odoS";
+      for (var d = 0; d <= 9; d++) { var x = document.createElement("span"); x.textContent = d; strip.appendChild(x); }
+      col.appendChild(strip); wrap.appendChild(col);
+      strip.style.transform = "translateY(0)";
+      setTimeout(function () {
+        strip.style.transition = "transform " + (0.9 + i * 0.07).toFixed(2) + "s cubic-bezier(.2,.9,.25,1.05)";
+        strip.style.transform = "translateY(-" + (+ch) + "0%)";
+      }, 30);
+    });
+    el.appendChild(wrap);
+  }
+  document.querySelectorAll(".kpi .v").forEach(function (el) { odometro(el); });
+})();
+</script>
+</body>
+</html>

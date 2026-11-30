@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plantilla GMF · Cifras — Contador (LifeFX)</title>
+<!--
+  PLANTILLA: cifras-contador.html — LifeFX "Contador" (cifras, costo muy bajo).
+  Registro verificado en galeria-lifefx/anim.js (efectos/entrada.js, countUp):
+  "Anima la parte numérica de una cifra conservando su formato."
+  Datos REALES: totales del JSON en vivo GMF 25 nov 2026 17:35 (api/gmf.json):
+  5.488 promesas · $111.004.365,73 prometido · $85.912.333,41 pagado ·
+  $21.283.819,72 vencido. Para reutilizar: cambia el texto de cada .v; el
+  conteo conserva prefijo ($), miles con punto y decimal con coma.
+  Respeta prefers-reduced-motion (valor final inmediato) y pausa con la
+  pestaña oculta (rAF se detiene solo).
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6fa; color: #1a1d21; padding: 20px; }
+  .kit { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; }
+  h1 { font-size: 1.2rem; margin: 0 0 4px; }
+  .fuente { font-size: .85rem; color: #5f6368; margin: 0 0 20px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .kpi { background: #f4f6fa; border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px 14px; }
+  .kpi .l { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: #5f6368; margin: 0 0 4px; }
+  .kpi .v { font-size: 1.35rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
+  .kpi .s { font-size: .82rem; color: #5f6368; margin: 4px 0 0; }
+</style>
+</head>
+<body>
+<div class="kit">
+  <h1>Totales GMF — Contador</h1>
+  <p class="fuente">JSON en vivo GMF 25 nov 2026, 17:35 · Las cifras cuentan hasta su valor al cargar.</p>
+  <div class="kpis">
+    <div class="kpi"><p class="l">Promesas</p><p class="v">5.488</p><p class="s">38 gestores</p></div>
+    <div class="kpi"><p class="l">Prometido</p><p class="v">$111.004.365,73</p><p class="s">$111,00 M</p></div>
+    <div class="kpi"><p class="l">Pagado</p><p class="v">$85.912.333,41</p><p class="s">77,4% de lo prometido</p></div>
+    <div class="kpi"><p class="l">Vencido sin pago</p><p class="v">$21.283.819,72</p><p class="s">19,2% de lo prometido</p></div>
+  </div>
+</div>
+<script>
+"use strict";
+/* Contador adaptado de entrada.js (LifeFX v1.1): parseES/fmtES + countUp. */
+(function () {
+  var RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function parseES(raw) {
+    var s = String(raw).trim(), mm = s.match(/-?[\d.,]*\d/);
+    if (!mm) return null; s = mm[0];
+    var neg = s.charAt(0) === "-"; if (neg || s.charAt(0) === "+") s = s.slice(1);
+    var ld = s.lastIndexOf("."), lc = s.lastIndexOf(","), decSep = null, miles = false, dec = 0, ent;
+    if (ld >= 0 && lc >= 0) { decSep = ld > lc ? "." : ","; miles = true; }
+    else if (lc >= 0) { decSep = ","; }
+    else if (ld >= 0) { var tras = s.length - ld - 1; if (s.split(".").length > 2 || (tras === 3 && s.slice(0, ld) !== "0")) miles = true; else decSep = "."; }
+    if (decSep) { var pp = s.split(decSep); dec = (pp[1] || "").length; ent = pp[0].replace(/[.,]/g, "") + "." + (pp[1] || ""); }
+    else ent = s.replace(/[.,]/g, "");
+    var val = parseFloat((neg ? "-" : "") + ent);
+    return isFinite(val) ? { val: val, dec: dec, miles: miles } : null;
+  }
+  function fmtES(n, dec, group) {
+    var neg = n < 0, a = Math.abs(n), f = a.toFixed(dec == null ? 1 : dec), p = f.split(".");
+    var ent = group ? p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") : p[0];
+    return (neg ? "-" : "") + ent + (p[1] ? "," + p[1] : "");
+  }
+  function countUp(elm) {
+    var txt = elm.textContent;
+    if (/\d+:\d{2}/.test(txt)) return;
+    var m = txt.match(/-?\d(?:[\d.,]*\d)?/);
+    if (!m) return;
+    var par = parseES(m[0]);
+    if (!par || !isFinite(par.val) || par.val === 0) return;
+    if (RM) return;
+    var val = par.val, dec = par.dec, group = par.miles || Math.abs(val) >= 10000;
+    var pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length), t0 = null, D = 900;
+    function f(now) {
+      if (!elm.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 3);
+      elm.textContent = pre + fmtES(val * e, dec, group) + post;
+      if (p < 1) requestAnimationFrame(f); else elm.textContent = txt;
+    }
+    requestAnimationFrame(f);
+  }
+  document.querySelectorAll(".kpi .v").forEach(function (el) { countUp(el); });
+})();
+</script>
+</body>
+</html>

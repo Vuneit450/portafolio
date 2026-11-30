@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GMF Dirección · Promesas por estado — Cobranza GMF</title>
+<meta name="description" content="Promesas por estado de la vista Dirección de Cobranza GMF (foto fija 30 nov 2026): barras mensuales apiladas con Llenado y Barras contra la meta (LifeFX v1.1). Las cumplidas por mes son calculadas (% × total).">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f6fa; color: #1a1d21; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+a { color: #c2410c; }
+.gmf-header { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
+.gmf-header-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+.gmf-title { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.gmf-stamp { font-size: 0.85rem; color: #5f6368; margin: 0; background: #f4f6fa; border: 1px solid #dfe3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.gmf-source { font-size: 0.9rem; color: #5f6368; margin: 0; }
+.gmf-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.gmf-nav a { font-size: 0.85rem; font-weight: 600; text-decoration: none; color: #1a1d21; background: #fff; border: 1px solid #dfe3ea; border-radius: 999px; padding: 6px 12px; }
+.gmf-nav a[aria-current="page"] { background: #c2410c; border-color: #c2410c; color: #fff; }
+.gmf-nav a:focus-visible { outline: 3px solid #ff6900; outline-offset: 2px; }
+/* Entrada en cascada (LifeFX global "entrada", ítem 10) */
+.panel { animation: gmfEntrada .55s cubic-bezier(.2,.7,.3,1) both; }
+.panel:nth-child(1) { animation-delay: .02s; } .panel:nth-child(2) { animation-delay: .14s; }
+.panel:nth-child(3) { animation-delay: .26s; } .panel:nth-child(4) { animation-delay: .38s; }
+@keyframes gmfEntrada { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.card { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #5f6368; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+/* Llenado (LifeFX "llenado", barras-v, bajo): cada barra se rellena desde la base en ciclos. */
+.barra-llenado { transform-box: fill-box; transform-origin: bottom; transition: transform 1s cubic-bezier(.2,.7,.3,1); }
+/* Barras contra la meta (LifeFX "meta-pulso", barras-v, muy bajo): debajo de la meta laten en rojo. */
+@keyframes gmfMetaPulso { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+.bajo-meta { animation: gmfMetaPulso 2s ease-in-out infinite; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid #eef2f6; }
+th:first-child, td:first-child { text-align: left; }
+th { color: #5f6368; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; }
+tbody tr:last-child td { border-bottom: none; }
+tfoot td { font-weight: 700; border-top: 2px solid #dfe3ea; }
+.gmf-note { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #5f6368; }
+.gmf-note p { margin: 0 0 8px; } .gmf-note p:last-child { margin-bottom: 0; }
+.gmf-note strong { color: #1a1d21; }
+.gmf-hueco { background: #fff8e6; border: 1px solid #e8c468; }
+.gmf-pie { font-size: 0.82rem; color: #5f6368; margin: 16px 2px 0; }
+.gmf-pie .vivo { font-weight: 700; }
+.gmf-pie .vivo--viejo { color: #c2410c; }
+body.noanim * { animation: none !important; }
+body.noanim .barra-llenado { transition: none !important; transform: none !important; }
+@media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="gmf-header panel">
+    <div class="gmf-header-top">
+      <h1 class="gmf-title">GMF · Dirección — Promesas por estado</h1>
+      <p class="gmf-stamp">Foto fija · 30 nov 2026</p>
+    </div>
+    <p class="gmf-source">Vista Dirección del libro <strong>Cobranza GMF: de la promesa al pago</strong>. Las cifras son la foto fija verificada del 30 nov 2026; no son datos en vivo. Efectos LifeFX v1.1: Llenado y Barras contra la meta, y Entrada en cascada.</p>
+  </header>
+
+  <nav class="gmf-nav" aria-label="Páginas GMF Dirección">
+    <a href="../kpi/">KPI</a>
+    <a href="../flujo/">Flujo de promesas</a>
+    <a href="../reloj/">Reloj de cumplimiento</a>
+    <a href="../por-estado/" aria-current="page">Promesas por estado</a>
+  </nav>
+
+  <main>
+    <section class="card panel" aria-label="Barras mensuales apiladas de promesas">
+      <h2>Promesas por mes — cumplidas y resto</h2>
+      <p class="card-sub">Barras apiladas por mes (dic 25 → nov 26). Cumplidas = % mensual × total del mes, redondeado (etiqueta «calculado»); resto = total − cumplidas.</p>
+      <svg id="apiladas" viewBox="0 0 720 300" role="img" aria-label="Barras mensuales apiladas: dic 25 total 89 (60 cumplidas), ene 26 480 (346), feb 26 431 (306), mar 26 449 (310), abr 26 444 (315), may 26 427 (299), jun 26 438 (311), jul 26 518 (368), ago 26 434 (334), sep 26 492 (335), oct 26 602 (415), nov 26 596 (387)."></svg>
+      <div class="leyenda">
+        <span><i class="dot" style="background:#16a34a"></i>Cumplidas (calculado)</span>
+        <span><i class="dot" style="background:#cbd5e1"></i>Resto (no cumplidas)</span>
+        <span>Total 12 meses: 5,400 promesas · 3,786 cumplidas (70.1 %)</span>
+      </div>
+    </section>
+
+    <section class="card panel" aria-label="Porcentaje de cumplimiento mensual contra la meta del 80 por ciento">
+      <h2>% cumplido por mes contra la meta 80 %</h2>
+      <p class="card-sub">La línea punteada es la meta del 80 %. Ningún mes la alcanza (máximo: ago 26, 77 %); todas las barras laten en rojo porque están debajo de la meta.</p>
+      <svg id="contra-meta" viewBox="0 0 720 240" role="img" aria-label="Porcentaje cumplido por mes contra meta 80 por ciento: dic 25 67, ene 26 72, feb 26 71, mar 26 69, abr 26 71, may 26 70, jun 26 71, jul 26 71, ago 26 77, sep 26 68, oct 26 69, nov 26 65. Ningún mes alcanza la meta."></svg>
+    </section>
+
+    <section class="card panel" aria-label="Tabla mensual">
+      <h2>Mes por mes</h2>
+      <table id="tabla">
+        <thead><tr><th>Mes</th><th>Total</th><th>Cumplidas *</th><th>Resto</th><th>% cumplido</th></tr></thead>
+        <tbody></tbody>
+        <tfoot><tr><td>Total 12 meses</td><td>5,400</td><td>3,786</td><td>1,614</td><td>70.1 %</td></tr></tfoot>
+      </table>
+      <p class="card-sub" style="margin:10px 0 0">* Cumplidas = % mensual × total del mes, redondeado a promesa entera. El total de cumplidas (3,786) es la suma de esos redondeos; el promedio ponderado 70.1 % coincide con el 70 % del reloj.</p>
+    </section>
+
+    <section class="gmf-note panel gmf-hueco">
+      <p><strong>Hueco reportado — desglose en 4 estados por mes NO existe.</strong> Ninguna fuente verificada trae Cumplida / Parcial / Vencida / Vigente por mes; solo existen los totales mensuales y el % de cumplimiento (reloj), y el desglose en 4 estados solo a nivel global (flujo: 3,879 / 580 / 1,056 / 27). Por eso esta página muestra total + cumplidas (calculadas) + resto, etiquetado, y no inventa el apilado de 4 estados.</p>
+      <p><strong>Qué se animó (ítem 6 de la propuesta).</strong> Llenado (LifeFX, <code>barras-v</code>, bajo): cada barra se rellena desde la base en ciclos. Barras contra la meta (LifeFX, <code>barras-v</code>, muy bajo): la línea de meta del 80 % y el pulso rojo en los meses por debajo de ella.</p>
+      <p><strong>Fuente:</strong> vista Dirección, captura verificada 30 nov 2026 (totales y % mensuales del reloj).</p>
+    </section>
+  </main>
+
+  <p class="gmf-pie">Efectos: LifeFX v1.1 (galería <code>galeria-lifefx</code>) adaptados — <code>llenado</code>, <code>meta-pulso</code> y global <code>entrada</code>. Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · <span id="sello-vivo">Publicador: consultando…</span></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  /* Totales mensuales verificados (reloj) + % cumplido; cumplidas = round(% × total). */
+  var meses = [
+    { mes: 'dic 25', total: 89, pct: 67 },
+    { mes: 'ene 26', total: 480, pct: 72 },
+    { mes: 'feb 26', total: 431, pct: 71 },
+    { mes: 'mar 26', total: 449, pct: 69 },
+    { mes: 'abr 26', total: 444, pct: 71 },
+    { mes: 'may 26', total: 427, pct: 70 },
+    { mes: 'jun 26', total: 438, pct: 71 },
+    { mes: 'jul 26', total: 518, pct: 71 },
+    { mes: 'ago 26', total: 434, pct: 77 },
+    { mes: 'sep 26', total: 492, pct: 68 },
+    { mes: 'oct 26', total: 602, pct: 69 },
+    { mes: 'nov 26', total: 596, pct: 65 }
+  ];
+  meses.forEach(function (m) { m.cumplidas = Math.round(m.total * m.pct / 100); m.resto = m.total - m.cumplidas; });
+  /* --- (a) Barras apiladas absolutas --- */
+  var svgA = document.getElementById('apiladas');
+  var W = 720, H = 300, BASE = 262, MAXV = 620, PLOT_H = 220;
+  var bw = 34, gap = (W - 40 - meses.length * bw) / (meses.length - 1);
+  function y(v) { return BASE - (v / MAXV) * PLOT_H; }
+  var grupos = [];
+  meses.forEach(function (m, i) {
+    var x = 20 + i * (bw + gap);
+    var g = el('g', { 'class': 'barra-llenado' }, svgA);
+    g.style.transform = RM ? 'none' : 'scaleY(0)';
+    var hC = BASE - y(m.cumplidas);
+    var hTot = BASE - y(m.total);
+    el('rect', { x: x, y: y(m.total), width: bw, height: hTot, rx: 3, fill: '#cbd5e1' }, g);
+    el('rect', { x: x, y: y(m.cumplidas), width: bw, height: hC, rx: 3, fill: '#16a34a' }, g);
+    texto(svgA, x + bw / 2, y(m.total) - 6, m.total.toLocaleString('es-MX'), { 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#1a1d21' });
+    texto(svgA, x + bw / 2, BASE + 16, m.mes, { 'text-anchor': 'middle', 'font-size': 11, fill: '#5f6368' });
+    grupos.push(g);
+  });
+  el('line', { x1: 12, y1: BASE, x2: W - 12, y2: BASE, stroke: '#dfe3ea', 'stroke-width': 1 }, svgA);
+  /* Llenado en ciclos: relleno escalonado al cargar y repetición cada 9 s (pausado si la pestaña está oculta o sin movimiento). */
+  function llenar() {
+    grupos.forEach(function (g, i) {
+      setTimeout(function () { g.style.transform = 'scaleY(1)'; }, 120 + i * 70);
+    });
+    setTimeout(function () {
+      if (document.hidden || RM) return;
+      grupos.forEach(function (g) { g.style.transform = 'scaleY(0)'; });
+      setTimeout(llenar, 1100);
+    }, 9000);
+  }
+  if (RM) { grupos.forEach(function (g) { g.style.transform = 'none'; }); }
+  else llenar();
+  /* --- (b) % cumplido contra la meta 80 % --- */
+  var svgB = document.getElementById('contra-meta');
+  var WB = 720, HB = 240, BASEB = 200, PLOTB = 170;
+  function yB(p) { return BASEB - (p / 100) * PLOTB; }
+  /* línea de meta 80 % */
+  el('line', { x1: 12, y1: yB(80), x2: WB - 12, y2: yB(80), stroke: '#d93025', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }, svgB);
+  texto(svgB, WB - 14, yB(80) - 6, 'meta 80 %', { 'text-anchor': 'end', 'font-size': 11, 'font-weight': 700, fill: '#d93025' });
+  meses.forEach(function (m, i) {
+    var x = 20 + i * (bw + gap);
+    var h = BASEB - yB(m.pct);
+    var r = el('rect', { x: x, y: yB(m.pct), width: bw, height: h, rx: 3, fill: m.pct >= 70 ? '#16a34a' : '#ca8a04', 'class': 'bajo-meta' }, svgB);
+    if (RM) r.classList.remove('bajo-meta');
+    texto(svgB, x + bw / 2, yB(m.pct) - 6, m.pct + ' %', { 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#1a1d21' });
+    texto(svgB, x + bw / 2, BASEB + 16, m.mes, { 'text-anchor': 'middle', 'font-size': 11, fill: '#5f6368' });
+  });
+  el('line', { x1: 12, y1: BASEB, x2: WB - 12, y2: BASEB, stroke: '#dfe3ea', 'stroke-width': 1 }, svgB);
+  /* --- Tabla --- */
+  var tbody = document.querySelector('#tabla tbody');
+  meses.forEach(function (m) {
+    var tr = document.createElement('tr');
+    [[m.mes], [m.total.toLocaleString('es-MX')], [m.cumplidas.toLocaleString('es-MX') + ' *'], [m.resto.toLocaleString('es-MX')], [m.pct + ' %']].forEach(function (v, j) {
+      var td = document.createElement('td'); td.textContent = v[0]; tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  /* Sello del publicador (ítem 11, solo sello): las cifras de esta página NO vienen de /api/gmf.json. */
+  var sello = document.getElementById('sello-vivo');
+  fetch('https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      var iso = d && d.actualizadoISO, t = iso ? Date.parse(iso) : NaN;
+      if (isNaN(t)) { sello.textContent = 'Publicador: fecha no legible en /api/gmf.json.'; return; }
+      var f = new Date(t);
+      var dias = Math.floor((Date.now() - t) / 86400000);
+      sello.innerHTML = 'Publicador en vivo: actualizado ' + f.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' +
+        f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) +
+        ' · hace ' + dias + (dias === 1 ? ' día' : ' días') + ' (estancado; las cifras de esta página son la foto fija del 30 nov 2026).';
+      sello.classList.add('vivo', 'vivo--viejo');
+    })
+    .catch(function () { sello.textContent = 'Publicador: sin conexión a /api/gmf.json (las cifras de esta página son la foto fija del 30 nov 2026).'; });
+})();
+</script>
+</body>
+</html>

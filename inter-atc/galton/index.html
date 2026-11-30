@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galton Board · distribución de la espera INTER ATC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  :root { --ink:#16203a; --mut:#586579; --line:#dde3ea; --bg:#f4f6fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter,system-ui,sans-serif; }
+  header { max-width:1060px; margin:0 auto; padding:28px 20px 8px; }
+  h1 { font-family:"Space Grotesk",system-ui,sans-serif; font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--mut); font-size:14px; margin:0 0 4px; }
+  .fuente { color:var(--mut); font-size:12px; }
+  main { max-width:1060px; margin:0 auto; padding:16px 20px 40px; }
+  .controles { display:flex; gap:10px; flex-wrap:wrap; margin:0 0 12px; }
+  .controles button { min-height:44px; padding:8px 16px; border-radius:8px; border:1px solid #bcd5f5;
+    background:#eaf2fd; color:#1f63b8; font:inherit; font-weight:600; cursor:pointer; }
+  .controles button:focus-visible { outline:2px solid #1f63b8; outline-offset:2px; }
+  .controles button:active { transform:translateY(1px); }
+  .controles span { align-self:center; font-size:13px; color:var(--mut); font-variant-numeric:tabular-nums; }
+  canvas { display:block; width:100%; max-width:860px; height:auto; background:#fff; border:1px solid var(--line); border-radius:12px; }
+  table { width:100%; max-width:860px; border-collapse:collapse; margin-top:14px; background:#fff; border:1px solid var(--line); border-radius:12px; font-size:13.5px; }
+  th, td { padding:8px 10px; text-align:left; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  th { color:var(--mut); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  .nota { margin-top:14px; font-size:12.5px; color:var(--mut); max-width:860px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Galton Board · cuánto esperaron las llamadas</h1>
+  <p class="sub">Cada bola es una llamada: cae rebotando entre clavijas y se acumula en su tramo de espera. La pila muestra de un vistazo que la gran mayoría se atiende en ≤5 s.</p>
+  <p class="fuente">Foto fija · distribución de espera nov 2026 (snapshot de la propuesta — el JSON en vivo no trae la distribución por tramo).</p>
+</header>
+<main>
+  <div class="controles">
+    <button id="soltar" type="button">Soltar 50 bolas</button>
+    <button id="reiniciar" type="button">Reiniciar</button>
+    <span id="conteo">0 bolas · 0 en pila</span>
+  </div>
+  <canvas id="tablero" width="860" height="560" role="img" aria-label="Tablero de Galton: las bolas caen en los tramos de espera"></canvas>
+  <table id="tabla">
+    <thead><tr><th>Tramo de espera</th><th>Objetivo (foto fija)</th><th>Bolas en pila</th><th>Acumulado</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="nota">Tramos: 0–5 s · 6–20 s · 21–30 s · 31–60 s · 61+ s. Con <em>reduced motion</em> no caen bolas: se dibuja la pila final directamente. Las proporciones objetivo son el snapshot de la propuesta (82,0 % · 6,7 % · 2,1 % · 3,8 % · 5,4 %); cada bola elige su tramo con esa probabilidad y el rebote la guía hacia él.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var TRAMOS = ['0–5 s', '6–20 s', '21–30 s', '31–60 s', '61+ s'];
+  var OBJETIVO = [82.0, 6.7, 2.1, 3.8, 5.4];
+  var COLORES = ['#0f8a5f', '#5fcca0', '#eda100', '#eb6834', '#e34948'];
+  var canvas = document.getElementById('tablero'), ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+  var FILAS = 9, MARGEN_X = 70, TOPE_Y = 46, PISO_Y = 470, ANCHO_BIN = (W - MARGEN_X * 2) / 5;
+  var reducido = false;
+  try { reducido = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* sin matchMedia */ }
+  // Clavijas: filas escalonadas de arriba a abajo.
+  var clavijas = [];
+  for (var f = 0; f < FILAS; f++) {
+    var y = TOPE_Y + 18 + f * ((PISO_Y - TOPE_Y - 40) / FILAS);
+    var n = 6 + f;
+    for (var k = 0; k < n; k++) {
+      var x = MARGEN_X + 20 + (W - MARGEN_X * 2 - 40) * ((k + (f % 2 ? 0.5 : 0)) / n);
+      if (x < MARGEN_X + 8 || x > W - MARGEN_X - 8) continue;
+      clavijas.push([x, y]);
+    }
+  }
+  var bolas = [], pilas = [0, 0, 0, 0, 0], soltadas = 0, raf = null;
+  function objetivoBin() {
+    var r = Math.random() * 100, acc = 0;
+    for (var i = 0; i < 5; i++) { acc += OBJETIVO[i]; if (r < acc) return i; }
+    return 0;
+  }
+  function centroBin(i) { return MARGEN_X + ANCHO_BIN * (i + 0.5); }
+  function soltar(n) {
+    for (var i = 0; i < n; i++) {
+      var bin = objetivoBin();
+      bolas.push({ x: W / 2 + (Math.random() - 0.5) * 24, y: 8, vy: 0, fila: 0, bin: bin, r: 5.5, color: COLORES[bin] });
+    }
+    soltadas += n;
+    if (reducido) { while (bolas.length) aterrizar(bolas.shift()); dibujar(); actualizar(); }
+    else if (!raf) raf = requestAnimationFrame(paso);
+  }
+  function aterrizar(b) { pilas[b.bin]++; }
+  function paso() {
+    raf = null;
+    var dt = 1 / 60, g = 900;
+    for (var i = bolas.length - 1; i >= 0; i--) {
+      var b = bolas[i];
+      b.vy += g * dt; b.y += b.vy * dt;
+      var yFila = TOPE_Y + 18 + b.fila * ((PISO_Y - TOPE_Y - 40) / FILAS);
+      if (b.fila < FILAS && b.y >= yFila) {
+        b.fila++;
+        // Rebote con sesgo hacia el bin objetivo: 72 % hacia el centro del bin.
+        var dir = centroBin(b.bin) > b.x ? 1 : -1;
+        var hacia = Math.random() < 0.72;
+        b.x += (hacia ? dir : -dir) * (14 + Math.random() * 14);
+        b.x = Math.max(MARGEN_X + 10, Math.min(W - MARGEN_X - 10, b.x));
+        b.vy *= 0.55;
+      }
+      if (b.y >= PISO_Y - 6) { aterrizar(b); bolas.splice(i, 1); }
+    }
+    dibujar();
+    actualizar();
+    if (bolas.length) raf = requestAnimationFrame(paso);
+  }
+  function dibujar() {
+    ctx.clearRect(0, 0, W, H);
+    // Paredes de los compartimentos.
+    ctx.strokeStyle = '#c9d2de'; ctx.lineWidth = 2;
+    for (var i = 0; i <= 5; i++) {
+      var x = MARGEN_X + ANCHO_BIN * i;
+      ctx.beginPath(); ctx.moveTo(x, PISO_Y); ctx.lineTo(x, H - 26); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(MARGEN_X, H - 26); ctx.lineTo(W - MARGEN_X, H - 26); ctx.stroke();
+    // Clavijas.
+    ctx.fillStyle = '#5f6b85';
+    clavijas.forEach(function (p) { ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2); ctx.fill(); });
+    // Pilas (bolas ya acumuladas, apiladas por bin).
+    for (var b = 0; b < 5; b++) {
+      var n = pilas[b], porFila = Math.max(1, Math.floor(ANCHO_BIN / 13));
+      for (var k = 0; k < n; k++) {
+        var fila = Math.floor(k / porFila), col = k % porFila;
+        var cx = MARGEN_X + ANCHO_BIN * b + 10 + col * 13 + (fila % 2 ? 6 : 0);
+        var cy = PISO_Y - 8 - fila * 12;
+        if (cy < PISO_Y - 132) continue; // pila llena en el dibujo; el conteo sigue en la tabla
+        ctx.fillStyle = COLORES[b];
+        ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#16203a'; ctx.font = '700 13px Inter, system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(TRAMOS[b], MARGEN_X + ANCHO_BIN * (b + 0.5), H - 8);
+    }
+    // Bolas en caída.
+    bolas.forEach(function (bb) {
+      ctx.fillStyle = bb.color;
+      ctx.beginPath(); ctx.arc(bb.x, bb.y, bb.r, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  function actualizar() {
+    var total = pilas.reduce(function (a, v) { return a + v; }, 0);
+    document.getElementById('conteo').textContent = soltadas + ' bolas · ' + total + ' en pila';
+    var tb = document.querySelector('#tabla tbody');
+    tb.textContent = '';
+    TRAMOS.forEach(function (t, i) {
+      var tr = document.createElement('tr');
+      [t, OBJETIVO[i].toFixed(1).replace('.', ',') + ' %', String(pilas[i]),
+        total ? (pilas[i] / total * 100).toFixed(1).replace('.', ',') + ' %' : '—'].forEach(function (v, j) {
+        var td = document.createElement(j === 0 ? 'th' : 'td'); td.textContent = v; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }
+  document.getElementById('soltar').addEventListener('click', function () { soltar(50); });
+  document.getElementById('reiniciar').addEventListener('click', function () {
+    bolas = []; pilas = [0, 0, 0, 0, 0]; soltadas = 0;
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    dibujar(); actualizar();
+  });
+  dibujar(); actualizar();
+  if (reducido) { var i; for (i = 0; i < 200; i++) pilas[objetivoBin()]++; soltadas = 200; dibujar(); actualizar(); }
+})();
+</script>
+</body>
+</html>
