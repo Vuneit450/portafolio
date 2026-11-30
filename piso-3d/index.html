@@ -240,7 +240,14 @@ var CARTERAS = [
    BRADESCARD SEGUROS, EMPLEADOS, LIVERPOOL GMM y MODERNA no tienen
    zona: ningún asesor las tiene como cartera dominante. */
 
-/* ASESORES CORREGIDOS — VDS libro INTER ATC, noviembre 2026
+/* FALLBACK TEMPORAL — borrar cuando el JSON traiga por_asesor.
+   ASESORES_DATOS solo se usa si inter-atc.json NO trae por_asesor
+   (o el fetch falla): en cuanto el JSON trae por_asesor, el loader
+   (aplicarPorAsesor) actualiza los ASESORES en su lugar y este
+   dataset deja de usarse. NO refrescarlo a mano jamás: los datos
+   por asesor viven en el JSON, no aquí. Se borra cuando se confirme
+   en vivo el primer JSON con por_asesor.
+   Foto fija que respalda: VDS libro INTER ATC, noviembre 2026
    (consultado 2026-11-30 16:04; 78 personas, 79 logins: NOE SIERRA
    PEREZ fusiona 2 logins 6+1). Suma de atendidas: 15.742 — NO es el
    global del libro (16.305): 563 atendidas de noviembre no tienen
@@ -337,8 +344,100 @@ var ASESORES_DATOS = [
 {"n":"JONATHAN ARMANDO CAMERO LOAIZA","c":"coppelvida","at":1,"dem":0,"tmo":669,"nps":null,"enc":0,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":26.1,"comp":{"p":[2,0.3],"c":[535,80.0],"e":[131,19.6],"a":[1,0.1]},"rep":{"COPPEL VIDA":1}}
 ];
 var ASESORES=ASESORES_DATOS.map(function(r,i){
-  return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, estado:'disponible'};
+  return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, pctEspera:null, asa:null, esperaMedia:null, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, login:null, logins:null, estado:'disponible'};
 });
+
+/* ============ ASESORES EN VIVO (por_asesor del JSON) ============
+   El publicador emite "por_asesor" en inter-atc.json: un asesor por
+   fila, ordenado por atendidas desc, con login, logins, nombre,
+   campana_dominante, atendidas, demoradas, pct_espera_mayor_20,
+   asa_seg, espera_media_seg, tmo_seg, tmo_componentes_seg
+   {pendiente, conversacion, espera, poscierre}, nps, encuestas,
+   transferidas, pct_transferencias, fcr, fcrN, ocupacion_pct y
+   reparto_por_servicio {servicio: atendidas}. NO trae ns, recibidas,
+   porcentaje_atencion ni abandonadas por asesor (a propósito):
+   esos campos siguen en "sin dato" y NUNCA se derivan (la definición
+   de NS es decisión pendiente R5-01 de Jonathan; no calcular
+   NS como 1-dem/at).
+   aplicarPorAsesor actualiza los objetos ASESORES EN SU LUGAR
+   (mismo id, mismo escritorio, misma zona): la escena 3D ya está
+   construida y guarda referencias a estos objetos (AG3), así que
+   reemplazar el array rompería el sincronizado de estados. El
+   emparejamiento es por nombre exacto (los 78 nombres del JSON son
+   los mismos del fallback, mismo orden por atendidas desc). Una fila
+   sin coincidencia y con dominante con zona se agrega sin escritorio
+   (defensivo: no ocurre con los 78 actuales; sin zona se omite, no
+   se inventa una); un registro del fallback sin fila en el JSON
+   conserva sus valores. Si el JSON no trae por_asesor, no se toca
+   nada y sigue el fallback. */
+var ZONA_POR_NOMBRE={};
+CARTERAS.forEach(function(c){ ZONA_POR_NOMBRE[c.nombre]=c.id; });
+function compDesdeSegundos(tc, tmoSeg){
+  function pct(s){ return tmoSeg>0 ? Math.round(1000*s/tmoSeg)/10 : 0; }
+  return {p:[tc.pendiente, pct(tc.pendiente)], c:[tc.conversacion, pct(tc.conversacion)], e:[tc.espera, pct(tc.espera)], a:[tc.poscierre, pct(tc.poscierre)]};
+}
+function normalizarAsesorJSON(r){
+  if(!r || typeof r.nombre!=='string') return null;
+  function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
+  function entero(x){ var n=num(x); return n===null?null:Math.round(n); }
+  var tmo=entero(r.tmo_seg);
+  var tc=r.tmo_componentes_seg||{};
+  var comp={pendiente:entero(tc.pendiente)||0, conversacion:entero(tc.conversacion)||0, espera:entero(tc.espera)||0, poscierre:entero(tc.poscierre)||0};
+  return {
+    nombre:r.nombre,
+    cartera:ZONA_POR_NOMBRE[r.campana_dominante]||null,
+    atendidas:entero(r.atendidas),
+    demoradas:entero(r.demoradas),
+    pctEspera:num(r.pct_espera_mayor_20),
+    asa:entero(r.asa_seg),
+    esperaMedia:entero(r.espera_media_seg),
+    tmo:(tmo===null?0:tmo),
+    nps:num(r.nps),
+    encuestas:entero(r.encuestas),
+    transferidas:entero(r.transferidas),
+    trPct:num(r.pct_transferencias),
+    fcr:num(r.fcr),
+    fcrN:entero(r.fcrN),
+    ocupacion:num(r.ocupacion_pct),
+    comp:compDesdeSegundos(comp,(tmo===null?0:tmo)),
+    reparto:(r.reparto_por_servicio&&typeof r.reparto_por_servicio==='object')?r.reparto_por_servicio:{},
+    login:(typeof r.login==='string'?r.login:null),
+    logins:Array.isArray(r.logins)?r.logins:null
+  };
+}
+function aplicarPorAsesor(lista){
+  if(!Array.isArray(lista)||!lista.length) return {actualizados:0, nuevos:0};
+  var porNombre={};
+  ASESORES.forEach(function(a){ porNombre[a.nombre]=a; });
+  var actualizados=0, nuevos=0, suma=0;
+  lista.forEach(function(r){
+    var n=normalizarAsesorJSON(r);
+    if(!n || n.atendidas===null) return;
+    suma+=n.atendidas;
+    var a=porNombre[n.nombre];
+    if(a){
+      /* En su lugar: se conservan id, estado y desk (la escena 3D
+         apunta a este mismo objeto). La cartera solo cambia si el
+         JSON trae una dominante con zona; sin zona conocida se
+         conserva la del fallback para no dejar al asesor sin sitio. */
+      var cartera=n.cartera||a.cartera;
+      a.nombre=n.nombre; a.cartera=cartera; a.atendidas=n.atendidas;
+      a.demoradas=n.demoradas; a.pctEspera=n.pctEspera; a.asa=n.asa;
+      a.esperaMedia=n.esperaMedia; a.tmo=n.tmo; a.nps=n.nps;
+      a.encuestas=n.encuestas; a.transferidas=n.transferidas;
+      a.trPct=n.trPct; a.fcr=n.fcr; a.fcrN=n.fcrN; a.ocupacion=n.ocupacion;
+      a.comp=n.comp; a.reparto=n.reparto; a.login=n.login; a.logins=n.logins;
+      actualizados++;
+    } else if(n.cartera){
+      var nuevo={id:ASESORES.length, nombre:n.nombre, cartera:n.cartera, atendidas:n.atendidas, demoradas:n.demoradas, pctEspera:n.pctEspera, asa:n.asa, esperaMedia:n.esperaMedia, tmo:n.tmo, nps:n.nps, encuestas:n.encuestas, transferidas:n.transferidas, trPct:n.trPct, fcr:n.fcr, fcrN:n.fcrN, ocupacion:n.ocupacion, comp:n.comp, reparto:n.reparto, login:n.login, logins:n.logins, estado:'disponible'};
+      nuevo.estado=estadoEnHora(nuevo, horaActual);
+      ASESORES.push(nuevo); porNombre[n.nombre]=nuevo; nuevos++;
+    }
+  });
+  window.__porAsesorVivo=true;
+  window.__sumaFichasVivo=suma;
+  return {actualizados:actualizados, nuevos:nuevos};
+}
 
 var ESTADOS = {
   disponible:{lab:'Disponible',   css:'#1d9e57', hex:0x22c55e},
@@ -411,12 +510,16 @@ function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd><
 
 /* Desglose por asesor — ÚNICA fuente de verdad: la vista de ficha
    del panel lateral usa este mismo render.
-   Reales (VDS libro INTER ATC, 30 nov 2026 16:04, 78 personas):
-   atendidas, demoradas, TMO + composición, NPS, encuestas NPS,
-   transferidas, FCR y ocupación por asesor. Recibidas, % atendidas,
-   abandonadas, NS, ASA, espera media y % espera >20 s NO existen
-   por asesor en el libro (la llamada abandonada no tiene login):
-   se muestran como "sin dato". Nunca estimado ni derivado. */
+   Reales (por_asesor del JSON en vivo; fallback VDS libro INTER ATC,
+   30 nov 2026 16:04, 78 personas): atendidas, demoradas, TMO +
+   composición, NPS, encuestas NPS, transferidas, FCR y ocupación
+   por asesor, más % espera > 20 s, ASA y espera media (de Call
+   Detail: tiempo de espera de las llamadas contestadas por cada
+   usuario). Con el fallback (JSON sin por_asesor) esos tres campos
+   son null y se muestran como "sin dato".
+   Recibidas, % atendidas, abandonadas y NS NO existen por asesor
+   (la llamada abandonada no tiene login atribuible): se muestran
+   como "sin dato". Nunca estimado ni derivado. */
 /* Composición del TMO: los segundos vienen redondeados de Tableau y
    pueden sumar 1 s menos que el TMO (Karen 376/377, Luis 360/361).
    El componente mayor absorbe la diferencia (máx 2 s, escala de
@@ -446,9 +549,9 @@ function contenidoFicha(a){
     filaKv('Demoradas', '<b class="mono">'+fmt(a.demoradas)+'</b>')+
     filaKv('Nivel de servicio', sindatoHtml())+
     filaKv('TMO', '<b class="mono">'+fmtTMO(a.tmo)+'</b>')+
-    filaKv('ASA', sindatoHtml())+
-    filaKv('Espera media', sindatoHtml())+
-    filaKv('% espera &gt; 20 s', sindatoHtml())+
+    filaKv('ASA', a.asa===null||a.asa===undefined?sindatoHtml():('<b class="mono">'+fmt(a.asa)+' s</b>'))+
+    filaKv('Espera media', a.esperaMedia===null||a.esperaMedia===undefined?sindatoHtml():('<b class="mono">'+fmt(a.esperaMedia)+' s</b>'))+
+    filaKv('% espera &gt; 20 s', a.pctEspera===null||a.pctEspera===undefined?sindatoHtml():('<b class="mono">'+fmtPct1(a.pctEspera.toFixed(1))+' %</b>'))+
     filaKv('NPS', nps===null?'<span class="sindato">s/d</span>':'<b class="mono">'+nps+'</b>')+
     filaKv('Encuestas NPS', '<b class="mono">'+fmt(a.encuestas)+'</b>')+
     filaKv('Transferidas', '<b class="mono">'+fmt(a.transferidas)+'</b> ('+fmtPct1(a.trPct.toFixed(1))+' %)')+
@@ -1079,7 +1182,9 @@ pintarContadores();
    (sin caché, límite 10 s), validación del contrato v2 y repintado.
    Si el fetch falla o el JSON no valida, no toca nada: quedan los
    datos fijos de noviembre 2026 incrustados y el sello marca foto fija.
-   Las fichas por asesor NO se tocan: el JSON no trae datos por asesor.
+   Si el JSON trae "por_asesor", aplicarPorAsesor actualiza las fichas
+   por asesor en su lugar (mismo id/escritorio); si no lo trae, las
+   fichas siguen con el fallback temporal embebido (ASESORES_DATOS).
    ============================================================ */
 (function () {
   'use strict';
@@ -1212,6 +1317,19 @@ pintarContadores();
     /* por_cartera en vivo para Misiones: todas las campañas del
        extracto, no solo las 8 zonas. */
     window.__porCarteraVivo = d.por_cartera;
+    /* Asesores en vivo: si el JSON trae por_asesor, actualiza las
+       fichas en su lugar; si no lo trae (o viene roto), sigue el
+       fallback embebido. Un fallo aquí no tumba los KPIs: va en
+       try/catch propio. Si hay una ficha abierta, se repinta con
+       los valores en vivo. */
+    var porAsesorOk=false;
+    if(Array.isArray(d.por_asesor) && d.por_asesor.length){
+      try {
+        var resPorAsesor=aplicarPorAsesor(d.por_asesor);
+        porAsesorOk=resPorAsesor.actualizados>0;
+      } catch(e){ porAsesorOk=false; }
+    }
+    if(porAsesorOk && seleccionado!==null && typeof mostrarFicha==='function') mostrarFicha(seleccionado);
     /* Nota de cortes en vivo: el total global incluye las campañas
        sin zona del extracto actual. */
     (function(){
@@ -1219,7 +1337,11 @@ pintarContadores();
       var sinZona = [];
       d.por_cartera.forEach(function(r){ if(nombresZona.indexOf(r.cartera) < 0) sinZona.push(r.cartera); });
       var n = el('nota-cortes');
-      if(n && sinZona.length) n.textContent = 'Total global incluye ' + sinZona.join(', ') + ', sin zona en el piso (en vivo). La cartera del asesor es su dominante (vista Asesores) y el total de la zona agrupa por service_name (extracto): no suman entre sí. Las fichas suman 15.742 atendidas (foto 16:04); 563 atendidas de noviembre no tienen login atribuido, así que nunca suman el global.';
+      if(n && sinZona.length){
+        var sumaFichas=(typeof window.__sumaFichasVivo==='number')?fmtInt(window.__sumaFichasVivo):'15.742';
+        var origenFichas=(typeof window.__sumaFichasVivo==='number')?'en vivo':'foto 16:04';
+        n.textContent = 'Total global incluye ' + sinZona.join(', ') + ', sin zona en el piso (en vivo). La cartera del asesor es su dominante (vista Asesores) y el total de la zona agrupa por service_name (extracto): no suman entre sí. Las fichas suman ' + sumaFichas + ' atendidas (' + origenFichas + '); 563 atendidas de noviembre no tienen login atribuido, así que nunca suman el global.';
+      }
     })();
     /* Misiones: repintar si el panel está abierto. */
     if (typeof misionesAbiertas === 'function' && typeof repintarMisiones === 'function' && misionesAbiertas()) repintarMisiones();
