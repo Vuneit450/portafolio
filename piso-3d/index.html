@@ -88,7 +88,10 @@
       .webgl-fail button:hover{background:rgba(255,255,255,.15)}
 
       /* ---------- panel lateral ---------- */
-      .side{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+      /* Panel con scroll propio y fijo al hacer scroll de la página: la
+         ficha es larga y sus botones ("Enfocar en el piso" / "Filtrar
+         su cartera") quedaban cortados por el borde inferior. */
+      .side{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;position:sticky;top:66px;max-height:calc(100vh - 80px);overflow-y:auto}
       .side .pad{padding:12px}
       .ficha .who{display:flex;gap:10px;align-items:center}
       .avatar{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:1rem}
@@ -469,7 +472,7 @@ pintarContadores();
   var renderer=null;
   if(usar3D){
     try{
-      renderer=new THREE.WebGLRenderer({antialias:true});
+      renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
       if(!renderer.getContext()) usar3D=false;
     }catch(e){ usar3D=false; }
   }
@@ -525,7 +528,10 @@ pintarContadores();
   }
 
   /* ---------------- Escena 3D ---------------- */
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  /* Tope de devicePixelRatio en 1.5 (antes 2): en pantallas retina el
+     canvas se renderizaba a 4x píxeles; a 1.5 son 2.25x, ~44 % menos
+     fragmentos por frame sin pérdida visible en este low-poly. */
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   wrap.insertBefore(renderer.domElement, wrap.firstChild);
 
@@ -542,7 +548,7 @@ pintarContadores();
   scene.add(new THREE.AmbientLight(0xffffff,0.55));
   var sol=new THREE.DirectionalLight(0xfff2df,0.95);
   sol.position.set(45,80,25); sol.castShadow=true;
-  sol.shadow.mapSize.set(2048,2048);
+  sol.shadow.mapSize.set(1024,1024); /* antes 2048: 1/4 de texels del mapa de sombras */
   sol.shadow.camera.left=-80; sol.shadow.camera.right=80; sol.shadow.camera.top=60; sol.shadow.camera.bottom=-60; sol.shadow.camera.far=220;
   scene.add(sol);
   var relleno=new THREE.DirectionalLight(0xbcd7ff,0.3); relleno.position.set(-40,50,-30); scene.add(relleno);
@@ -634,11 +640,11 @@ pintarContadores();
       var gAg=new THREE.Group(); gAg.position.set(d.x,0,d.z); grp.add(gAg);
       var top=new THREE.Mesh(geoDeskTop,deskMat); top.position.y=0.82; top.castShadow=true; gAg.add(top);
       var leg=new THREE.Mesh(geoDeskLeg,legMat); leg.position.y=0.4; gAg.add(leg);
-      var mon=new THREE.Mesh(geoMon,matMonFrame); mon.position.set(0,1.55,-0.45); mon.castShadow=true; gAg.add(mon);
+      var mon=new THREE.Mesh(geoMon,matMonFrame); mon.position.set(0,1.55,-0.45); gAg.add(mon); /* sin sombra: el monitor es pequeño y su sombra no se lee */
       var mbase=new THREE.Mesh(geoMonBase,matMonFrame); mbase.position.set(0,1.05,-0.45); gAg.add(mbase);
       var screenMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true});
       var screen=new THREE.Mesh(geoScreen,screenMat); screen.position.set(0,1.55,-0.405); gAg.add(screen); mats.push(screenMat);
-      var seat=new THREE.Mesh(geoChairSeat,chairMat); seat.position.set(0,0.48,0.72); seat.castShadow=true; gAg.add(seat);
+      var seat=new THREE.Mesh(geoChairSeat,chairMat); seat.position.set(0,0.48,0.72); gAg.add(seat); /* sin sombra: la silla queda bajo el escritorio y su sombra no se lee */
       var back=new THREE.Mesh(geoChairBack,chairMat); back.position.set(0,0.95,1.14); gAg.add(back);
       /* Persona */
       var body=new THREE.Mesh(geoBody,shirtMat); body.position.set(0,1.02,0.68); body.castShadow=true; gAg.add(body);
@@ -647,8 +653,11 @@ pintarContadores();
       /* Anillo de estado */
       var ringMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true,opacity:0.9,side:THREE.DoubleSide});
       var ring=new THREE.Mesh(geoRing,ringMat); ring.rotation.x=-Math.PI/2; ring.position.set(0,0.04,0.68); gAg.add(ring); mats.push(ringMat);
-      /* Proxy invisible para el raycast */
-      var proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.4,8),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+      /* Proxy invisible para el raycast. material.visible=false lo saca
+         de la lista de render (sin draw call) pero el raycast lo sigue
+         encontrando: en three r128 el raycast solo mira layers, no la
+         visibilidad del material (verificado en el fuente de r128). */
+      var proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.4,8),new THREE.MeshBasicMaterial({visible:false}));
       proxy.position.set(0,1.2,0.45); proxy.userData.asesor=a.id; gAg.add(proxy); clickables.push(proxy);
       AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id});
     });
@@ -742,12 +751,14 @@ pintarContadores();
     if(hits.length) seleccionar(hits[0].object.userData.asesor,false);
     else if(seleccionado!==null){ cerrarFicha(); }
   });
+  /* El raycast del hover se hace 1 vez por frame (en animate), no en
+     cada evento pointermove: mover el mouse no debe costar un raycast
+     sobre 77 proxies por evento en el hilo principal. */
+  var pointerDirty=false;
   renderer.domElement.addEventListener('pointermove',function(e){
     var r=renderer.domElement.getBoundingClientRect();
     mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1;
-    ray.setFromCamera(mouse,camera);
-    var hits=ray.intersectObjects(clickables);
-    renderer.domElement.style.cursor=hits.length?'pointer':'grab';
+    pointerDirty=true;
   });
 
   function resize(){
@@ -780,6 +791,12 @@ pintarContadores();
       else{ w.g.position.set(w.lane,Math.abs(Math.sin(t*7+w.t*40))*0.07,-36+w.t*72); w.g.rotation.y=w.dir>0?0:Math.PI; }
     });
     controls.update();
+    if(pointerDirty){
+      pointerDirty=false;
+      ray.setFromCamera(mouse,camera);
+      var hoverHits=ray.intersectObjects(clickables);
+      renderer.domElement.style.cursor=hoverHits.length?'pointer':'grab';
+    }
     renderer.render(scene,camera);
   }
   aplicarFiltro(); refrescarEstados();
