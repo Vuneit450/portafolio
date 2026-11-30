@@ -269,6 +269,32 @@
     line-height: 1.4;
     color: #71717a;
   }
+
+  /* ---------- Ítem 35 · Aguja del medidor + Celebración de meta ----------
+     Adaptación de galeria-lifefx/anim.js (LifeFX v1.1): aguja-medidor
+     (la aguja barre con sobreimpulso y el arco se ilumina) y el global
+     celebracion (destellos .fxConf cada 4,5 s). La aguja la mueve JS
+     con rAF; con prefers-reduced-motion queda fija en el valor final
+     y con la pestaña oculta el rAF se detiene solo. */
+  .donut-arc-main.fx-brillo {
+    filter: drop-shadow(0 0 4px rgba(255, 105, 0, 0.9));
+  }
+  .fxConf {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    pointer-events: none;
+    animation: fxConf 1.1s ease-out forwards;
+    z-index: 60;
+  }
+  @keyframes fxConf {
+    0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(260deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fxConf { animation: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -306,7 +332,12 @@
           <svg width="120" height="120" viewBox="0 0 100 100" role="img" aria-label="Nivel de servicio 89,9 por ciento, meta 90 por ciento">
             <circle class="donut-base" cx="50" cy="50" r="40"></circle>
             <circle class="donut-arc donut-arc-secondary" id="arcSecondary" cx="50" cy="50" r="40"></circle>
-            <circle class="donut-arc donut-arc-main" cx="50" cy="50" r="40"></circle>
+            <circle class="donut-arc donut-arc-main" id="arcMain" cx="50" cy="50" r="40" data-valor="0.899"></circle>
+            <!-- Ítem 35 · Aguja del medidor (LifeFX aguja-medidor): barre
+                 desde arriba (0 %) hasta el NS con sobreimpulso. El
+                 pivote es el centro (50,50): la base pasa por el centro. -->
+            <polygon id="nsAguja" data-fx-aguja points="50,12 46.5,50 53.5,50" fill="#1f2937"></polygon>
+            <circle id="nsAgujaCentro" cx="50" cy="50" r="3.5" fill="#1f2937"></circle>
           </svg>
           <div class="donut-number" id="donutNumber">89,9&nbsp;%</div>
         </div>
@@ -517,6 +548,119 @@
   };
 
   applyMotionPref();
+})();
+</script>
+
+<script>
+/* Ítem 35 · Aguja del medidor + Celebración de meta (LifeFX v1.1,
+   galeria-lifefx/anim.js: efectos/aguja-medidor.js y celebracion.js).
+   El NS y la meta se leen de la propia tarjeta (número de la dona y
+   "meta 90 %" del cuerpo): no hay cifras nuevas. La aguja barre de 0
+   al NS con sobreimpulso (easeOutBack, como LifeFX), se asienta con
+   un vaivén, vuelve a 0 y descansa; ciclo 3,4 s. El arco se ilumina
+   durante el barrido. La celebración solo se arma si NS >= meta:
+   hoy 89,9 < 90, así que queda dormida (activa: false) y la tarjeta
+   no suelta destellos. El hover existente (que muestra 90 %) no la
+   dispara: no es el valor real. Con prefers-reduced-motion la aguja
+   queda fija en el valor final y no hay bucle. */
+(function () {
+  var card = document.getElementById('card');
+  var aguja = document.getElementById('nsAguja');
+  var arco = document.getElementById('arcMain');
+  var numero = document.getElementById('donutNumber');
+  if (!card || !aguja || !arco) { return; }
+
+  function parseNum(txt) {
+    var m = /(\d+)[,.](\d+)/.exec(txt || '');
+    if (!m) { return null; }
+    return parseFloat(m[1] + '.' + m[2]);
+  }
+  var ns = numero ? parseNum(numero.textContent) : null;
+  if (ns === null || !isFinite(ns)) { ns = 89.9; }
+  var metaTxt = (document.querySelector('.card-body p') || {}).textContent || '';
+  var metaM = /meta\s+(\d+)/.exec(metaTxt);
+  var meta = metaM ? parseFloat(metaM[1]) : 90;
+  var fraccion = Math.max(0, Math.min(1, ns / 100));
+  var anguloFinal = fraccion * 360; /* 89,9 % -> 323,64 deg */
+
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function fijar(deg) {
+    aguja.setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' 50 50)');
+  }
+
+  function easeOutBack(p) {
+    var c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+  }
+
+  var corriendo = false;
+  var t0 = null;
+  var T = 3.4; /* ciclo LifeFX: barrido 0–1,3 · vaivén 1,3–2,0 · vuelta 2,0–2,9 · descanso 2,9–3,4 */
+  function frame(t) {
+    if (document.hidden) { t0 = null; requestAnimationFrame(frame); return; }
+    if (t0 === null) { t0 = t; }
+    var tt = ((t - t0) / 1000) % T;
+    var a, barriendo = false;
+    if (tt < 1.3) {
+      var p = tt / 1.3;
+      a = anguloFinal * easeOutBack(p);
+      barriendo = true;
+    } else if (tt < 2.0) {
+      var q = tt - 1.3;
+      a = anguloFinal + 0.12 * anguloFinal * 0.35 * Math.sin(q * 9) * Math.exp(-q * 2.5);
+    } else if (tt < 2.9) {
+      var r = (tt - 2.0) / 0.9, e = r * r * (3 - 2 * r);
+      a = anguloFinal * (1 - e);
+    } else {
+      a = 0;
+    }
+    fijar(a);
+    if (arco) { arco.classList.toggle('fx-brillo', barriendo); }
+    requestAnimationFrame(frame);
+  }
+
+  if (reduced.matches) {
+    fijar(anguloFinal); /* estático en el valor final */
+  } else {
+    corriendo = true;
+    requestAnimationFrame(frame);
+  }
+
+  /* Celebración de meta (global celebracion.js): destellos cada 4,5 s
+     solo si NS >= meta. Hoy dormida: 89,9 < 90. */
+  var activa = ns >= meta;
+  if (activa && !reduced.matches) {
+    card.classList.add('fx-hito');
+    var COLS = ['#1baf7a', '#2a78d6', '#eda100', '#5fcca0'];
+    setInterval(function () {
+      if (document.hidden || document.body.classList.contains('noanim')) { return; }
+      for (var i = 0; i < 12; i++) {
+        var d = document.createElement('span');
+        d.className = 'fxConf';
+        d.style.left = (20 + Math.random() * 60) + '%';
+        d.style.top = '30%';
+        d.style.background = COLS[i % 4];
+        d.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+        d.style.setProperty('--dy', (-30 - Math.random() * 40) + 'px');
+        card.appendChild(d);
+        setTimeout(function (x) { return function () { x.remove(); }; }(d), 1200);
+      }
+    }, 4500);
+  }
+
+  /* Hooks de verificación (no cambian la vista). */
+  window.__nsAguja = {
+    ns: ns,
+    meta: meta,
+    anguloFinal: Math.round(anguloFinal * 100) / 100,
+    corriendo: corriendo,
+    get anguloActual() {
+      var tr = aguja.getAttribute('transform') || '';
+      var m = /rotate\(([-\d.]+)/.exec(tr);
+      return m ? parseFloat(m[1]) : null;
+    }
+  };
+  window.__nsCelebracion = { ns: ns, meta: meta, activa: activa };
 })();
 </script>
 </body>

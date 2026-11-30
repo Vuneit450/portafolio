@@ -906,6 +906,31 @@ body { padding-top: 72px; }
   border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
 .dir-sello-vivo--desactualizado { background: #c2410c; }
 
+/* ---------- LifeFX adaptado (ítem 34, PROPUESTA.md) ----------
+   Adaptación local de galeria-lifefx/anim.js (LifeFX v1.1): contador
+   (entrada.js), odómetro (odometro.js), entrada en cascada
+   (transicion-vista.js) y luz del cursor (cursor-luz.js). Solo anima
+   los textos que la página ya pintó; no cambia datos ni umbrales del
+   semáforo (verde ≥95 % · amarillo ≥90 % · rojo <90 %, glosario).
+   Respeta prefers-reduced-motion y pausa con la pestaña oculta. */
+@keyframes fxIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+.fx-in { animation: fxIn .55s cubic-bezier(.2,.8,.2,1) both; }
+.odo { display: inline-flex; }
+.odoC { display: inline-block; height: 1.15em; overflow: hidden; line-height: 1.15em; }
+.odoS { display: flex; flex-direction: column; }
+.odoS span { height: 1.15em; }
+.fx-luz { position: relative; }
+.fx-luz::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(240px circle at var(--mx,-999px) var(--my,-999px), rgba(42,120,214,.10), transparent 60%);
+  transition: opacity .3s; }
+@keyframes fxPulsoDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.6); opacity: .55; } }
+#dir-semaforo.fx-semaforo-cambio .dir-ns-big .dir-dot { animation: fxPulsoDot 1.2s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-in, #dir-semaforo.fx-semaforo-cambio .dir-ns-big .dir-dot { animation: none !important; }
+  .fx-in { opacity: 1; transform: none; }
+  .fx-luz::after { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -980,7 +1005,7 @@ body { padding-top: 72px; }
   <div class="dir-grid dir-grid--2">
     <article class="dir-card dir-semaforo" id="dir-semaforo" aria-labelledby="dir-semaforo-titulo">
       <h3 class="dir-card-title" id="dir-semaforo-titulo">Semáforo de nivel de servicio</h3>
-      <p class="dir-ns-big"><span class="dir-dot dir-dot--rojo" aria-hidden="true"></span>89,9 %</p>
+      <p class="dir-ns-big"><span class="dir-dot dir-dot--rojo" aria-hidden="true"></span><span class="dir-ns-num">89,9 %</span></p>
       <p class="dir-ns-estado">En rojo: por debajo de la meta</p>
       <ul class="dir-list">
         <li>Brecha vs meta: <strong>−0,1 pts</strong></li>
@@ -5436,7 +5461,7 @@ window.__camp = {
     if (sem) {
       var big = sem.querySelector('.dir-ns-big');
       var cls = ns >= 95 ? 'dir-dot--verde' : ns >= 90 ? 'dir-dot--amarillo' : 'dir-dot--rojo';
-      if (big) big.innerHTML = '<span class="dir-dot ' + cls + '" aria-hidden="true"></span>' + fmtPct(ns);
+      if (big) big.innerHTML = '<span class="dir-dot ' + cls + '" aria-hidden="true"></span><span class="dir-ns-num">' + fmtPct(ns) + '</span>';
       var estado = sem.querySelector('.dir-ns-estado');
       if (estado) estado.textContent = ns < 90 ? 'En rojo: por debajo de la meta' :
         ns >= 95 ? 'En verde de meta — 95 % o más' : 'En amarillo de meta — en el 90 % o más';
@@ -5447,6 +5472,10 @@ window.__camp = {
         'Meta <strong>cumplida</strong> — NS en 90 % o más';
       if (items[2] && prev) items[2].innerHTML = 'Contra ' + mesNombre(prev.mes) + ' (' + fmtPct(prev.ns) + '): <strong>' + signo(deltaNs, 1) + ' pts</strong>';
     }
+
+    /* Ítem 34: re-anima los KPIs del encabezado y el semáforo tras el
+       repintado en vivo (el hook corre después de pintar textos). */
+    if (window.__fxATC) window.__fxATC.reanimar();
 
     /* Lectura de Dirección: solo las citas que son restatement de los
        KPIs (Situación, Riesgo, Decisión). "Por qué" depende de la
@@ -5576,6 +5605,204 @@ window.__camp = {
   });
 })();
 
+</script>
+<script>
+"use strict";
+/* ---------- LifeFX adaptado (ítem 34) ----------
+   Adaptación local de galeria-lifefx/anim.js (LifeFX v1.1): contador
+   (entrada.js: parseES/fmtES + countUp), odómetro (odometro.js),
+   entrada en cascada (transicion-vista.js) y luz del cursor
+   (cursor-luz.js). Se ejecuta tras el repintado en vivo: aplicar()
+   llama a window.__fxATC.reanimar() y este módulo anima los KPIs del
+   encabezado (#dir-kpis) y el número grande del semáforo
+   (.dir-ns-num). No toca el piso (sus estados ya existen) ni los
+   umbrales del semáforo. Respeta prefers-reduced-motion y pausa con
+   la pestaña oculta. */
+(function () {
+  var RM = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var first = true;
+  setTimeout(function () { first = false; }, 3500);
+  function dur(a, b) { return first ? a : b; }
+
+  function parseES(raw) {
+    if (raw == null) return null;
+    var s = String(raw).trim(), mm = s.match(/-?[\d.,]*\d/);
+    if (!mm) return null; s = mm[0];
+    var neg = s.charAt(0) === "-"; if (neg || s.charAt(0) === "+") s = s.slice(1);
+    var ld = s.lastIndexOf("."), lc = s.lastIndexOf(","), decSep = null, miles = false, dec = 0, ent;
+    if (ld >= 0 && lc >= 0) { decSep = ld > lc ? "." : ","; miles = true; }
+    else if (lc >= 0) { decSep = ","; }
+    else if (ld >= 0) {
+      var tras = s.length - ld - 1;
+      if (s.split(".").length > 2 || (tras === 3 && s.slice(0, ld) !== "0")) miles = true;
+      else decSep = ".";
+    }
+    if (decSep) { var pp = s.split(decSep); dec = (pp[1] || "").length; ent = pp[0].replace(/[.,]/g, "") + "." + (pp[1] || ""); }
+    else ent = s.replace(/[.,]/g, "");
+    var val = parseFloat((neg ? "-" : "") + ent);
+    if (!isFinite(val)) return null;
+    return { val: val, dec: dec, miles: miles };
+  }
+  function fmtES(n, dec, group) {
+    var neg = n < 0, a = Math.abs(n), f = a.toFixed(dec == null ? 1 : dec), p = f.split(".");
+    var ent = group ? p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") : p[0];
+    return (neg ? "-" : "") + ent + (p[1] ? "," + p[1] : "");
+  }
+
+  function contador(elm) {
+    if (!elm) return;
+    var txt = elm.textContent;
+    if (/\d+:\d{2}/.test(txt)) return; /* tiempo ("8:54"): no se cuenta */
+    if (elm.__cuTarget === txt && elm.__cuDone) return;
+    var m = txt.match(/-?\d(?:[\d.,]*\d)?/);
+    if (!m) return;
+    var par = parseES(m[0]);
+    if (!par || !isFinite(par.val) || par.val === 0) return;
+    if (RM) { elm.__cuTarget = txt; elm.__cuDone = true; return; }
+    var val = par.val, dec = par.dec, group = par.miles || Math.abs(val) >= 10000;
+    var pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length), t0 = null, D = dur(900, 450);
+    elm.__cuTarget = txt; elm.__cuDone = false;
+    /* Token de generación: si contador vuelve a arrancar (nuevo valor
+       en vivo a mitad de conteo), el bucle viejo se aborta. */
+    var token = (elm.__cuToken || 0) + 1;
+    elm.__cuToken = token;
+    function f(now) {
+      if (elm.__cuToken !== token || elm.__cuTarget !== txt || !elm.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 3);
+      elm.textContent = pre + fmtES(val * e, dec, group) + post;
+      if (p < 1) requestAnimationFrame(f);
+      else { elm.textContent = txt; elm.__cuDone = true; }
+    }
+    requestAnimationFrame(f);
+  }
+
+  function odometro(elm) {
+    if (!elm) return;
+    /* Si ya hay tiras, el textContent son sus dígitos: nadie cambió el
+       valor (quien lo cambia —aplicar— repone el texto plano primero). */
+    if (elm.querySelector(".odo")) return;
+    var txt = elm.textContent;
+    if (!/\d/.test(txt)) return;
+    if (elm.__odoTxt === txt && elm.querySelector(".odo")) return;
+    if (RM) { elm.__odoTxt = txt; return; }
+    elm.setAttribute("aria-label", txt);
+    elm.textContent = "";
+    var wrap = document.createElement("span");
+    wrap.className = "odo"; wrap.setAttribute("aria-hidden", "true");
+    txt.split("").forEach(function (ch, i) {
+      if (!/\d/.test(ch)) { var s = document.createElement("span"); s.textContent = ch; wrap.appendChild(s); return; }
+      var col = document.createElement("span"); col.className = "odoC";
+      var strip = document.createElement("span"); strip.className = "odoS";
+      for (var d = 0; d <= 9; d++) { var x = document.createElement("span"); x.textContent = d; strip.appendChild(x); }
+      col.appendChild(strip); wrap.appendChild(col);
+      strip.style.transform = "translateY(0)";
+      setTimeout(function () {
+        strip.style.transition = "transform " + (0.9 + i * 0.07).toFixed(2) + "s cubic-bezier(.2,.9,.25,1.05)";
+        strip.style.transform = "translateY(-" + (+ch) + "0%)";
+      }, 30);
+    });
+    elm.appendChild(wrap);
+    elm.__odoTxt = txt;
+  }
+
+  function cascada(nodos, baseDelay) {
+    if (RM) return;
+    var i = 0;
+    nodos.forEach(function (n) {
+      if (!n) return;
+      n.classList.remove("fx-in");
+      void n.offsetWidth;
+      n.style.animationDelay = ((baseDelay || 0) + i * 0.06).toFixed(2) + "s";
+      n.classList.add("fx-in");
+      i++;
+    });
+  }
+
+  /* Contador/Odómetro en los 9 KPIs del encabezado + semáforo.
+     Recibidas y Atendidas ruedan con odómetro; el resto cuenta.
+     Solo corre tras el repintado en vivo (reanimar) o por el respaldo
+     de foto fija: así nunca se anima dos veces el mismo texto ni se
+     lee el textContent de unas tiras de odómetro como valor. */
+  var reanimado = false;
+  function animarKpis() {
+    reanimado = true;
+    document.querySelectorAll("#dir-kpis .dir-kpi").forEach(function (k) {
+      var etiqueta = k.querySelector(".dir-kpi-label");
+      var valor = k.querySelector(".dir-kpi-value");
+      if (!etiqueta || !valor) return;
+      var t = etiqueta.textContent.trim().replace(/\u00a0/g, " ");
+      if (t === "Recibidas" || t === "Atendidas") odometro(valor);
+      else contador(valor);
+    });
+    contador(document.querySelector("#dir-semaforo .dir-ns-num"));
+    /* Semáforo: el punto late 1,2 s cuando cambia de color. */
+    var sem = document.getElementById("dir-semaforo");
+    if (sem) {
+      var dot = sem.querySelector(".dir-ns-big .dir-dot");
+      var cls = dot ? dot.className : "";
+      if (sem.__fxDotCls && sem.__fxDotCls !== cls) {
+        sem.classList.remove("fx-semaforo-cambio");
+        void sem.offsetWidth;
+        sem.classList.add("fx-semaforo-cambio");
+        setTimeout(function () { sem.classList.remove("fx-semaforo-cambio"); }, 1300);
+      }
+      sem.__fxDotCls = cls;
+    }
+  }
+
+  /* Luz del cursor (cursor-luz.js): halo que sigue al cursor dentro
+     del encabezado y de cada pestaña. */
+  function activarLuz() {
+    if (RM) return;
+    var zonas = [document.getElementById("dir-header")].concat(
+      Array.prototype.slice.call(document.querySelectorAll(".tab-panel")));
+    zonas.forEach(function (z) { if (z) z.classList.add("fx-luz"); });
+    document.addEventListener("mousemove", function (e) {
+      var p = e.target.closest ? e.target.closest(".fx-luz") : null;
+      if (!p) return;
+      var r = p.getBoundingClientRect();
+      p.style.setProperty("--mx", (e.clientX - r.left) + "px");
+      p.style.setProperty("--my", (e.clientY - r.top) + "px");
+    }, { passive: true });
+  }
+
+  /* Transición entre vistas (transicion-vista.js): al mostrarse una
+     pestaña, sus tarjetas entran en cascada. */
+  function activarTransicion() {
+    if (RM || !("MutationObserver" in window)) return;
+    new MutationObserver(function (list) {
+      list.forEach(function (mu) {
+        var v = mu.target;
+        if (mu.attributeName !== "hidden" || v.hidden || !v.classList.contains("tab-panel")) return;
+        var tarjetas = Array.prototype.slice.call(v.querySelectorAll(".dir-card, .camp-kpi, .sup-dato")).slice(0, 12);
+        cascada(tarjetas, 0);
+      });
+    }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["hidden"] });
+  }
+
+  window.__fxATC = {
+    reanimar: animarKpis,
+    entradaInicial: function () {
+      cascada([document.getElementById("dir-header")], 0);
+      cascada(Array.prototype.slice.call(document.querySelectorAll("#dir-kpis .dir-kpi")), 0.1);
+      var visible = document.querySelector(".tab-panel:not([hidden])");
+      if (visible) cascada(Array.prototype.slice.call(visible.querySelectorAll(".dir-card")).slice(0, 12), 0.2);
+      /* Las cifras NO se animan aquí: lo hace reanimar() tras el
+         repintado en vivo, o el respaldo de abajo si no llega vivo. */
+    }
+  };
+
+  /* Respaldo foto fija: si a los 2,5 s no hubo repintado en vivo
+     (fetch fallido o lento), se animan los valores de la foto fija. */
+  setTimeout(function () { if (!reanimado) animarKpis(); }, 2500);
+
+  activarLuz();
+  activarTransicion();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { window.__fxATC.entradaInicial(); });
+  } else { window.__fxATC.entradaInicial(); }
+})();
 </script>
 </body>
 </html>
