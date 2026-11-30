@@ -119,6 +119,7 @@
       .occbar i{display:block;height:100%}
       .ficha .actions{display:flex;gap:8px;flex-wrap:wrap}
       .empty{color:var(--ink-2);padding:8px 0}
+      .nota-cortes{font-size:.82rem;color:var(--ink-2);margin:-4px 0 12px}
 
       /* ---------- ficha del asesor en el panel lateral ---------- */
       .ficha-bar{display:flex;justify-content:flex-end;margin-bottom:6px}
@@ -171,6 +172,8 @@
         <div class="kpi"><div class="lab">TMO</div><div class="val mono" id="kpi-tmo-val">8:54</div><div class="det">Tiempo medio de operación</div></div>
       </section>
 
+      <p class="nota-cortes" id="nota-cortes">Total global incluye BRADESCARD SEGUROS, EMPLEADOS, LIVERPOOL GMM y MODERNA, sin zona en el piso (foto 30 nov 08:11). La cartera del asesor es su dominante (vista Asesores) y el total de la zona agrupa por service_name (extracto): no suman entre sí.</p>
+
       <div class="toolbar" role="toolbar" aria-label="Controles del piso 3D">
         <button class="tbtn" data-view="cenital" aria-pressed="true">Cenital</button>
         <button class="tbtn" id="btn-misiones" type="button" aria-pressed="false">Misiones</button>
@@ -201,6 +204,7 @@
             <div class="ficha-bar"><button class="tbtn" id="misiones-close" type="button" aria-label="Cerrar misiones">✕</button></div>
             <h2>Misiones por campaña</h2>
             <p class="sub">NS &gt; 90 % (ventana 20 s) · TMO &lt; 10 min · Abandono &gt; 5 s &lt; 5 % · % Atención &gt; 90 %</p>
+            <p class="sub" id="misiones-total"></p>
             <div id="misiones-body"></div>
           </div>
           <div class="side-footer" id="ficha-footer" hidden></div>
@@ -406,6 +410,20 @@ function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd><
    Reales (vista Asesores, nov 2026): atendidas, TMO, NPS y, solo para
    los 3 con ficha abierta en Tableau, encuestas NPS y composición del
    TMO. Todo lo demás es "sin dato": nunca estimado ni derivado. */
+/* Composición del TMO: los segundos vienen redondeados de Tableau y
+   pueden sumar 1 s menos que el TMO (Karen 376/377, Luis 360/361).
+   El componente mayor absorbe la diferencia (máx 2 s, escala de
+   redondeo) para que las partes sumen exacto el total; los % son los
+   de Tableau y ya suman 100,0. */
+function composicionAjustada(f, tmoSeg){
+  var orden=[['Conversación',f.tmo.conversacion],['Espera',f.tmo.espera],['Poscierre',f.tmo.poscierre],['Pendiente',f.tmo.pendiente]];
+  var partes=orden.map(function(p){ return [p[0], p[1][0], p[1][1]]; });
+  var suma=0, iMayor=0;
+  partes.forEach(function(p,i){ suma+=p[1]; if(p[1]>partes[iMayor][1]) iMayor=i; });
+  var dif=tmoSeg-suma;
+  if(dif!==0 && Math.abs(dif)<=2) partes[iMayor][1]+=dif;
+  return partes;
+}
 function contenidoFicha(a){
   var c=CARTERAS.filter(function(x){return x.id===a.cartera})[0];
   var nEscritorio=a.desk?(ZONAS[a.desk.zona].desks.findIndex(function(d){return d.asesor===a.id})+1):'—';
@@ -429,13 +447,13 @@ function contenidoFicha(a){
     '</dl>'+
     '<h3>Composición del TMO</h3>';
   if(f){
-    var orden=[['Conversación',f.tmo.conversacion],['Espera',f.tmo.espera],['Poscierre',f.tmo.poscierre],['Pendiente',f.tmo.pendiente]];
-    h+=orden.map(function(p){
-      return '<div class="tmo-row"><div class="tr-lab"><span>'+p[0]+'</span><b>'+fmtTMO(p[1][0])+' ('+fmtPct1(p[1][1])+' %)</b></div><div class="tmo-bar"><i style="width:'+p[1][1]+'%"></i></div></div>';
+    h+=composicionAjustada(f, a.tmo).map(function(p){
+      return '<div class="tmo-row"><div class="tr-lab"><span>'+p[0]+'</span><b>'+fmtTMO(p[1])+' ('+fmtPct1(p[2])+' %)</b></div><div class="tmo-bar"><i style="width:'+p[2]+'%"></i></div></div>';
     }).join('');
   } else {
-    h+='<p class="empty" style="padding:0">'+sindatoHtml()+'</p>';
+    h+='<p class="empty" style="padding:0">Tableau trae encuestas y composición del TMO solo por cartera, no por asesor: solo 3 asesores tienen el dato.</p>';
   }
+  h+='<p class="empty" style="padding:0">Cartera dominante del asesor (vista Asesores). El total de su zona agrupa por service_name (extracto): las atendidas de las fichas no suman el total de la zona.</p>';
   h+='<div class="actions"><button class="tbtn" data-accion="enfocar">Enfocar en el piso</button><button class="tbtn" data-accion="cartera">Filtrar su cartera</button></div></div>';
   return h;
 }
@@ -520,12 +538,48 @@ function misionDe(c){
     {lab:'% Atención', val: atencion===null?null:fmtPct1(atencion.toFixed(1))+' %', ok: atencion!==null&&atencion>META_MISIONES.atencion}
   ];
 }
+/* Campañas sin zona (foto fija del mismo extracto 30 nov 08:11,
+   inter-atc.json por_cartera): ningún asesor las tiene como
+   dominante, pero sí tienen misiones. En vivo las trae por_cartera. */
+var CAMPANAS_SIN_ZONA = [
+  {nombre:'BRADESCARD SEGUROS', ns:89.8, tmo:689, abandono:1.6, atendidas:1092, recibidas:1410},
+  {nombre:'EMPLEADOS', ns:98, tmo:778, abandono:0.5, atendidas:351, recibidas:430},
+  {nombre:'LIVERPOOL GMM', ns:93.8, tmo:337, abandono:0, atendidas:97, recibidas:103},
+  {nombre:'MODERNA', ns:98.1, tmo:334, abandono:2.9, atendidas:52, recibidas:69}
+];
+/* Lista de campañas para Misiones: en vivo, todas las de
+   por_cartera (incluidas las sin zona y una 9ª si el extracto la
+   trae), zonas primero en su orden y luego el resto; en foto fija,
+   las 8 zonas + las 4 sin zona del extracto. Antes iteraba solo las
+   8 CARTERAS fijas: una 9ª campaña nunca aparecía. */
+function campanasMisiones(){
+  var zonas={};
+  CARTERAS.forEach(function(c){ zonas[c.nombre]=true; });
+  var vivo=window.__porCarteraVivo;
+  if(vivo && vivo.length){
+    var porNombre={};
+    vivo.forEach(function(r){ porNombre[r.cartera]=r; });
+    var lista=[];
+    CARTERAS.forEach(function(c){
+      var r=porNombre[c.nombre];
+      if(r) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:false});
+      else lista.push({nombre:c.nombre, enVivo:false});
+    });
+    vivo.forEach(function(r){
+      if(!zonas[r.cartera]) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:true});
+    });
+    return lista;
+  }
+  var foto=CARTERAS.map(function(c){ return {nombre:c.nombre, ns:c.ns, tmo:c.tmo, abandono:c.abandono, atendidas:c.atendidas, recibidas:c.recibidas, sinZona:false}; });
+  CAMPANAS_SIN_ZONA.forEach(function(c){ foto.push({nombre:c.nombre, ns:c.ns, tmo:c.tmo, abandono:c.abandono, atendidas:c.atendidas, recibidas:c.recibidas, sinZona:true}); });
+  return foto;
+}
 function contenidoMisiones(){
   var h='';
-  CARTERAS.forEach(function(c){
+  campanasMisiones().forEach(function(c){
     var ms=misionDe(c), ok=0;
     ms.forEach(function(m){ if(m.val!==null&&m.ok) ok++; });
-    h+='<div class="mision-camp"><h3>'+c.nombre+' <span class="n">'+ok+' de '+ms.length+'</span></h3>';
+    h+='<div class="mision-camp"><h3>'+c.nombre+(c.sinZona?' · sin zona':'')+' <span class="n">'+ok+' de '+ms.length+'</span></h3>';
     ms.forEach(function(m){
       h+='<div class="mision"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
     });
@@ -535,6 +589,14 @@ function contenidoMisiones(){
 }
 function repintarMisiones(){
   var body=$('#misiones-body'); if(body) body.innerHTML=contenidoMisiones();
+  var tot=$('#misiones-total');
+  if(tot){
+    var lista=campanasMisiones(), ok=0, n=0;
+    lista.forEach(function(c){
+      misionDe(c).forEach(function(m){ if(m.val!==null){ n++; if(m.ok) ok++; } });
+    });
+    tot.textContent = n ? ('Total: '+ok+' de '+n+' misiones · '+lista.length+' campañas') : '';
+  }
 }
 function misionesAbiertas(){ var v=$('#vista-misiones'); return !!v&&!v.hidden; }
 function mostrarMisiones(){
@@ -1047,6 +1109,14 @@ pintarContadores();
     if (ns < 0 || ns > 100 || ab < 0 || ab > 100 || ate > rec || tmo < 0 || tmo > 3600) return 'kpis-rangos';
     var ex = d.extras;
     if (!ex || typeof ex !== 'object') return 'extras';
+    /* FCR (global y por cartera) = Fcr='true' ÷ Fcr contestado,
+       acumulado de TODOS los grupos incluido Excluida
+       (publicador-v2 add()/kpis()). Su denominador (fcrN) NO se
+       publica por cartera, así que el global no se puede recomponer
+       desde los parciales: ponderar por atendidas (44,6 %) o por
+       encuestas (55,9 %) es ponderar por la población equivocada.
+       El piso NO muestra el FCR en ningún lado: aquí solo se valida
+       que sea un número 0-100. */
     if (!esNum(ex.demoradas) || !esNum(ex.abandonadas) || !esNum(ex.asa_segundos) || !esNum(ex.fcr) || !esNum(ex.encuestas)) return 'extras-valores';
     if (ex.abandonadas !== rec - ate || ex.demoradas > ate || ex.asa_segundos < 0 || ex.asa_segundos > 3600 ||
         ex.fcr < 0 || ex.fcr > 100 || ex.encuestas < 0) return 'extras-rangos';
@@ -1127,6 +1197,18 @@ pintarContadores();
       });
     }
     if (typeof TOTALES !== 'undefined') { TOTALES.recibidas = rec; TOTALES.atendidas = ate; TOTALES.ns = ns; }
+    /* por_cartera en vivo para Misiones: todas las campañas del
+       extracto, no solo las 8 zonas. */
+    window.__porCarteraVivo = d.por_cartera;
+    /* Nota de cortes en vivo: el total global incluye las campañas
+       sin zona del extracto actual. */
+    (function(){
+      var nombresZona = Object.keys(MAPA_VIVO).map(function(k){ return MAPA_VIVO[k]; });
+      var sinZona = [];
+      d.por_cartera.forEach(function(r){ if(nombresZona.indexOf(r.cartera) < 0) sinZona.push(r.cartera); });
+      var n = el('nota-cortes');
+      if(n && sinZona.length) n.textContent = 'Total global incluye ' + sinZona.join(', ') + ', sin zona en el piso (en vivo). La cartera del asesor es su dominante (vista Asesores) y el total de la zona agrupa por service_name (extracto): no suman entre sí.';
+    })();
     /* Misiones: repintar si el panel está abierto. */
     if (typeof misionesAbiertas === 'function' && typeof repintarMisiones === 'function' && misionesAbiertas()) repintarMisiones();
     /* Datos para el muro de Dirección y las etiquetas de zona (3D). */
