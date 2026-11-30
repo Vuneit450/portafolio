@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de la cartera por antigüedad — GMF Dirección</title>
+<meta name="description" content="GMF Dirección: treemap de la cartera por bucket de antigüedad — 31–60 días 2.022, 91–120 días 1.957, 61–90 días 1.802, 0–30 días 474, 121–150 días 347. Foto fija 30 nov 2026.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f6fa; color: #1a1d21; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 960px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 40px; }
+a { color: #c2410c; }
+.gmf-header { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
+.gmf-header-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+.gmf-title { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.gmf-sellos { display: flex; flex-wrap: wrap; gap: 8px; }
+.gmf-stamp { font-size: 0.85rem; color: #5f6368; background: #f4f6fa; border: 1px solid #dfe3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.gmf-stamp--foto { background: #fff7e6; border-color: #eda100; color: #7a5200; font-weight: 700; }
+.gmf-sello-vivo { font-size: 0.8rem; font-weight: 700; color: #fff; background: #16a34a; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.gmf-sello-vivo--desactualizado { background: #c2410c; }
+.gmf-sello-vivo--sin-conexion { background: #5f6368; }
+.gmf-source { font-size: 0.9rem; color: #5f6368; margin: 10px 0 0; }
+.gmf-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.gmf-nav a { font-size: 0.85rem; font-weight: 600; color: #1a1d21; background: #fff; border: 1px solid #dfe3ea; border-radius: 999px; padding: 6px 14px; text-decoration: none; }
+.gmf-nav a[aria-current="page"] { background: #c2410c; border-color: #c2410c; color: #fff; }
+.gmf-nav a:hover { border-color: #ff6900; }
+.gmf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.gmf-kpi { background: #fff; border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px 14px; }
+.gmf-kpi--hero { background: #fff3e8; border-color: #ff6900; }
+.gmf-kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #5f6368; margin: 0 0 4px; }
+.gmf-kpi-value { font-size: 1.45rem; font-weight: 700; line-height: 1.15; margin: 0; }
+.gmf-kpi--hero .gmf-kpi-value { color: #c2410c; }
+.gmf-kpi-sub { font-size: 0.82rem; color: #5f6368; margin: 4px 0 0; }
+.panel { background: #fff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 20px 24px; margin-bottom: 16px; }
+.panel h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.panel .panel-sub { font-size: 0.9rem; color: #5f6368; margin: 0 0 14px; }
+.treemap { position: relative; width: 100%; height: 380px; border-radius: 10px; overflow: hidden; }
+.bloque { position: absolute; border-radius: 6px; color: #fff; padding: 10px 12px; overflow: hidden; transform-origin: center; }
+.bloque .b-bucket { display: block; font-size: 0.95rem; font-weight: 700; line-height: 1.25; }
+.bloque .b-num { display: block; font-size: 1.25rem; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+.bloque .b-pct { display: block; font-size: 0.85rem; opacity: 0.92; }
+.bloque--chico .b-bucket { font-size: 0.8rem; }
+.bloque--chico .b-num { font-size: 0.95rem; }
+.bloque--chico .b-pct { display: none; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-top: 14px; }
+.tabla th, .tabla td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #e3e7ee; }
+.tabla th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: #5f6368; }
+.tabla td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla th.num { text-align: right; }
+.tabla .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 7px; }
+.nota { font-size: 0.85rem; color: #5f6368; margin: 10px 0 0; }
+.fuente { font-size: 0.82rem; color: #5f6368; margin: 0; }
+/* Entrada global LifeFX (global "entrada"): cascada al abrir + conteo de cifras. */
+@keyframes anRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.panel, .gmf-kpi, .gmf-header { animation: anRise .5s cubic-bezier(.2,.8,.2,1) both; }
+.gmf-kpi:nth-child(2) { animation-delay: .06s; } .gmf-kpi:nth-child(3) { animation-delay: .12s; }
+/* Crece por tamaño (LifeFX, treemap, bajo): los bloques crecen desde su centro en
+   oleadas, el más grande primero y más rápido (efectos/crece-bloque.js). */
+@keyframes lifeCreceBloque { 0% { transform: scale(var(--fxs, .5)); } 16% { transform: scale(1); } 100% { transform: scale(1); } }
+/* Sin movimiento: todo visible en su estado final. */
+body.noanim * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .panel, .gmf-kpi, .gmf-header { animation: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="gmf-header">
+    <div class="gmf-header-top">
+      <h1 class="gmf-title">Mapa de la cartera por antigüedad</h1>
+      <div class="gmf-sellos">
+        <span class="gmf-stamp gmf-stamp--foto">Foto fija · 30 nov 2026</span>
+        <span class="gmf-sello-vivo" id="gmf-sello-vivo" hidden></span>
+      </div>
+    </div>
+    <p class="gmf-source">GMF · Dirección — Cobranza: de la promesa al pago. Las cifras son la foto fija del 30 nov 2026; el sello del publicador se lee en vivo aparte.</p>
+  </header>
+
+  <nav class="gmf-nav" aria-label="GMF Dirección">
+    <a href="../acumulado/">Acumulado</a>
+    <a href="../brecha/">Brecha</a>
+    <a href="../cartera/" aria-current="page">Cartera</a>
+    <a href="../recorrido/">Recorrido guiado</a>
+    <a href="../historia/">Historia</a>
+  </nav>
+
+  <div class="gmf-kpis">
+    <div class="gmf-kpi gmf-kpi--hero"><p class="gmf-kpi-label">Promesas en cartera</p><p class="gmf-kpi-value v">6.602</p><p class="gmf-kpi-sub">suma de los 5 buckets · foto fija</p></div>
+    <div class="gmf-kpi"><p class="gmf-kpi-label">Bucket mayor</p><p class="gmf-kpi-value">31–60 días</p><p class="gmf-kpi-sub"><span class="v">2.022</span> promesas · 30 %</p></div>
+    <div class="gmf-kpi"><p class="gmf-kpi-label">Más de 90 días</p><p class="gmf-kpi-value v">2.304</p><p class="gmf-kpi-sub">91–120 días (1.957) + 121–150 días (347)</p></div>
+  </div>
+
+  <section class="panel" aria-labelledby="t-grafica">
+    <h2 id="t-grafica">Cartera por días de antigüedad</h2>
+    <p class="panel-sub">El área de cada bloque es proporcional a sus promesas. Los bloques crecen desde su centro en oleadas: el más grande primero y más rápido.</p>
+    <div class="treemap" id="treemap" role="img" aria-label="Treemap: 31 a 60 días 2.022 promesas 30 por ciento; 91 a 120 días 1.957, 29 por ciento; 61 a 90 días 1.802, 27 por ciento; 0 a 30 días 474, 7 por ciento; 121 a 150 días 347, 5 por ciento"></div>
+    <table class="tabla">
+      <thead><tr><th>Bucket</th><th class="num">Promesas</th><th class="num">% de la cartera</th></tr></thead>
+      <tbody>
+        <tr><td><span class="sw" style="background:#2a78d6"></span>31–60 días</td><td class="num v">2.022</td><td class="num">30 %</td></tr>
+        <tr><td><span class="sw" style="background:#6250d6"></span>91–120 días</td><td class="num v">1.957</td><td class="num">29 %</td></tr>
+        <tr><td><span class="sw" style="background:#eda100"></span>61–90 días</td><td class="num v">1.802</td><td class="num">27 %</td></tr>
+        <tr><td><span class="sw" style="background:#1baf7a"></span>0–30 días</td><td class="num v">474</td><td class="num">7 %</td></tr>
+        <tr><td><span class="sw" style="background:#e34948"></span>121–150 días</td><td class="num v">347</td><td class="num">5 %</td></tr>
+        <tr><td><strong>Total</strong></td><td class="num"><strong class="v">6.602</strong></td><td class="num"><strong>98 %*</strong></td></tr>
+      </tbody>
+    </table>
+    <p class="nota">* Los porcentajes son los de la foto fija y suman 98 % por redondeo (30 + 29 + 27 + 7 + 5). Los exactos sobre 6.602 son 30,6 % · 29,6 % · 27,3 % · 7,2 % · 5,3 %. El total 6.602 y el “más de 90 días” 2.304 son sumas derivadas de los 5 buckets.</p>
+  </section>
+
+  <p class="fuente">Fuente: vista Dirección del libro Cobranza GMF (Tableau), foto fija 30 nov 2026. Efecto LifeFX v1.1 adaptado de la galería: Crece por tamaño (treemap) + Entrada (global) en cascada y conteo. El sello del publicador se lee en vivo de https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json y no cambia las cifras de la foto.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (mq && mq.matches) document.body.classList.add('noanim');
+  if (mq) {
+    var onRM = function () { document.body.classList.toggle('noanim', mq.matches); };
+    if (mq.addEventListener) mq.addEventListener('change', onRM); else if (mq.addListener) mq.addListener(onRM);
+  }
+  function reducido() { return document.body.classList.contains('noanim'); }
+
+  /* Formato español (adaptado de efectos/entrada.js de LifeFX). */
+  function parseES(raw) {
+    if (raw == null) return null;
+    var s = String(raw).trim(), mm = s.match(/-?[\d.,]*\d/);
+    if (!mm) return null; s = mm[0];
+    var neg = s.charAt(0) === '-'; if (neg || s.charAt(0) === '+') s = s.slice(1);
+    var ld = s.lastIndexOf('.'), lc = s.lastIndexOf(','), decSep = null, miles = false, dec = 0, ent;
+    if (ld >= 0 && lc >= 0) { decSep = ld > lc ? '.' : ','; miles = true; }
+    else if (lc >= 0) { decSep = ','; }
+    else if (ld >= 0) {
+      var tras = s.length - ld - 1;
+      if (s.split('.').length > 2 || (tras === 3 && s.slice(0, ld) !== '0')) miles = true;
+      else decSep = '.';
+    }
+    if (decSep) { var pp = s.split(decSep); dec = (pp[1] || '').length; ent = pp[0].replace(/[.,]/g, '') + '.' + (pp[1] || ''); }
+    else ent = s.replace(/[.,]/g, '');
+    var val = parseFloat((neg ? '-' : '') + ent);
+    if (!isFinite(val)) return null;
+    return { val: val, dec: dec, miles: miles };
+  }
+  function fmtES(n, dec, group) {
+    var neg = n < 0, a = Math.abs(n), f = a.toFixed(dec == null ? 1 : dec), p = f.split('.');
+    var ent = group ? p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') : p[0];
+    return (neg ? '-' : '') + ent + (p[1] ? ',' + p[1] : '');
+  }
+  function countUp(elm) {
+    if (elm.__cu) return; var txt = elm.textContent;
+    var m = txt.match(/-?\d(?:[\d.,]*\d)?/);
+    if (!m) return; elm.__cu = 1;
+    var par = parseES(m[0]);
+    if (!par || !isFinite(par.val) || par.val === 0) return;
+    var val = par.val, dec = par.dec, group = par.miles || Math.abs(val) >= 10000;
+    var pre = txt.slice(0, m.index), post = txt.slice(m.index + m[0].length), t0 = null;
+    function f(now) {
+      if (!elm.isConnected) return;
+      if (reducido()) { elm.textContent = txt; return; }
+      if (t0 == null) t0 = now; var p = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - p, 3);
+      elm.textContent = pre + fmtES(val * e, dec, group) + post;
+      if (p < 1) requestAnimationFrame(f); else elm.textContent = txt;
+    }
+    requestAnimationFrame(f);
+  }
+  [].forEach.call(document.querySelectorAll('.v'), countUp);
+
+  /* Sello del publicador en vivo (solo el sello; las cifras del gráfico no cambian). */
+  var sello = document.getElementById('gmf-sello-vivo');
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /* Hora de pared del propio ISO (patrón piso-gmf): no depende de la zona del visor. */
+  function hhmm(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso || '');
+    if (!m) return iso;
+    return pad(+m[3]) + ' ' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+m[2] - 1] + ' ' + m[4] + ':' + m[5];
+  }
+  fetch('https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      var iso = d && d.actualizadoISO;
+      sello.hidden = false;
+      if (!iso || isNaN(Date.parse(iso))) { sello.textContent = 'Publicador · sin hora registrada'; sello.className = 'gmf-sello-vivo gmf-sello-vivo--sin-conexion'; return; }
+      var viejo = (Date.now() - Date.parse(iso)) > 60 * 60000;
+      sello.textContent = 'Publicador · actualizado ' + hhmm(iso) + (viejo ? ' · DESACTUALIZADO' : '');
+      sello.classList.toggle('gmf-sello-vivo--desactualizado', viejo);
+    })
+    .catch(function () {
+      sello.hidden = false;
+      sello.textContent = 'Publicador · sin conexión — sello no verificado';
+      sello.className = 'gmf-sello-vivo gmf-sello-vivo--sin-conexion';
+    });
+
+  /* Datos verificados de la foto fija (vista Dirección, 30 nov 2026). */
+  var DATOS = [
+    { bucket: '31–60 días', n: 2022, pct: '30 %', color: '#2a78d6' },
+    { bucket: '91–120 días', n: 1957, pct: '29 %', color: '#6250d6' },
+    { bucket: '61–90 días', n: 1802, pct: '27 %', color: '#eda100' },
+    { bucket: '0–30 días', n: 474, pct: '7 %', color: '#1baf7a' },
+    { bucket: '121–150 días', n: 347, pct: '5 %', color: '#e34948' }
+  ];
+  function fmtMiles(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+  /* Treemap squarify (área ∝ valor; peor relación de aspecto decide el corte de fila). */
+  function treemapRects(vals, W, H) {
+    var total = 0; vals.forEach(function (v) { total += v; });
+    var scale = W * H / total;
+    var items = vals.map(function (v, i) { return { i: i, v: v }; }).sort(function (a, b) { return b.v - a.v; });
+    var rects = new Array(vals.length);
+    var x = 0, y = 0, w = W, h = H, row = [], rowSum = 0;
+    function worstRatio(r, sum, side) {
+      var sumA = sum * scale, mx = 0, mn = Infinity;
+      r.forEach(function (it) { var a = it.v * scale; if (a > mx) mx = a; if (a < mn) mn = a; });
+      return Math.max(side * side * mx / (sumA * sumA), sumA * sumA / (side * side * mn));
+    }
+    function layoutRow(r, sum, horizontal) {
+      if (horizontal) {
+        var rh = sum * scale / w, cx = x;
+        r.forEach(function (it) { var rw = it.v * scale / rh; rects[it.i] = { x: cx, y: y, w: rw, h: rh }; cx += rw; });
+        y += rh; h -= rh;
+      } else {
+        var cw = sum * scale / h, cy = y;
+        r.forEach(function (it) { var ch = it.v * scale / cw; rects[it.i] = { x: x, y: cy, w: cw, h: ch }; cy += ch; });
+        x += cw; w -= cw;
+      }
+    }
+    var k = 0;
+    while (k < items.length) {
+      var horizontal = w < h, side = horizontal ? w : h;
+      var trial = row.concat([items[k]]), tSum = rowSum + items[k].v;
+      if (row.length && worstRatio(trial, tSum, side) > worstRatio(row, rowSum, side)) {
+        layoutRow(row, rowSum, horizontal); row = []; rowSum = 0;
+      } else { row = trial; rowSum = tSum; k++; }
+    }
+    if (row.length) layoutRow(row, rowSum, w < h);
+    return rects;
+  }
+
+  function dibujar() {
+    var box = document.getElementById('treemap');
+    var W = box.clientWidth || 720, H = 380;
+    var vals = DATOS.map(function (d) { return d.n; });
+    var rects = treemapRects(vals, W - 4, H - 4);
+    var orden = DATOS.map(function (d, i) { return i; }).sort(function (a, b) { return DATOS[b].n - DATOS[a].n; });
+    var wm = Math.max.apply(null, vals);
+    box.innerHTML = '';
+    DATOS.forEach(function (d, i) {
+      var r = rects[i];
+      var el = document.createElement('div');
+      el.className = 'bloque' + ((r.w < 150 || r.h < 90) ? ' bloque--chico' : '');
+      el.style.left = (r.x + 2).toFixed(1) + 'px';
+      el.style.top = (r.y + 2).toFixed(1) + 'px';
+      el.style.width = Math.max(0, r.w - 4).toFixed(1) + 'px';
+      el.style.height = Math.max(0, r.h - 4).toFixed(1) + 'px';
+      el.style.background = d.color;
+      el.title = d.bucket + ' · ' + fmtMiles(d.n) + ' promesas · ' + d.pct;
+      var b = document.createElement('span'); b.className = 'b-bucket'; b.textContent = d.bucket; el.appendChild(b);
+      var n = document.createElement('span'); n.className = 'b-num'; n.textContent = fmtMiles(d.n); el.appendChild(n);
+      var p = document.createElement('span'); p.className = 'b-pct'; p.textContent = d.pct + ' de la cartera'; el.appendChild(p);
+      /* Crece por tamaño (efectos/crece-bloque.js): escala inicial ∝ participación
+         y retardo negativo por rango de tamaño; ciclo de 6 s, paso de 0,5 s. */
+      if (!reducido()) {
+        var rango = orden.indexOf(i), kk = d.n / wm;
+        el.style.setProperty('--fxs', (1 - 0.6 * kk).toFixed(2));
+        el.style.animation = 'lifeCreceBloque 6s cubic-bezier(.22,.9,.3,1) ' + (rango * 0.5 - 6).toFixed(2) + 's infinite';
+      }
+      box.appendChild(el);
+    });
+  }
+  dibujar();
+  var rzT = null;
+  window.addEventListener('resize', function () { clearTimeout(rzT); rzT = setTimeout(dibujar, 200); });
+})();
+</script>
+</body>
+</html>

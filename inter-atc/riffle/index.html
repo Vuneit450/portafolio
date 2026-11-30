@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hairline Riffle · 8 KPIs de Dirección INTER ATC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  :root { --ink:#16203a; --mut:#586579; --line:#dde3ea; --ok:#0f8a5f; --bad:#e34948; --bg:#f4f6fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter,system-ui,sans-serif; }
+  header { max-width:1060px; margin:0 auto; padding:28px 20px 8px; }
+  h1 { font-family:"Space Grotesk",system-ui,sans-serif; font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--mut); font-size:14px; margin:0 0 4px; }
+  .fuente { color:var(--mut); font-size:12px; }
+  main { max-width:1060px; margin:0 auto; padding:16px 20px 40px; }
+  .tray-wrap { display:flex; align-items:stretch; gap:8px; }
+  .flecha { flex:0 0 44px; min-height:44px; border:1px solid var(--line); background:#fff; border-radius:10px;
+    font-size:20px; cursor:pointer; color:var(--ink); }
+  .flecha:hover { background:#eaf2fd; }
+  .flecha:focus-visible { outline:2px solid #1f63b8; outline-offset:2px; }
+  .tray { flex:1; display:flex; gap:10px; perspective:1100px; padding:26px 6px 10px; overflow-x:auto; }
+  .card { flex:1 0 118px; min-height:150px; background:#fff; border:1px solid var(--line); border-radius:12px;
+    padding:14px 12px; cursor:pointer; text-align:left; font:inherit; color:var(--ink);
+    transform:rotateY(0deg) translateY(0); transform-origin:center bottom;
+    transition:transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms ease, border-color 220ms ease; }
+  .card:hover, .card:focus-visible { outline:none; }
+  .card:focus-visible { outline:2px solid #1f63b8; outline-offset:2px; }
+  .card.activa { transform:translateY(-18px) scale(1.05); box-shadow:0 14px 28px rgba(22,32,58,.18); border-color:#2a78d6; z-index:2; }
+  .card .lab { font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--mut); }
+  .card .val { font-family:"Space Grotesk",system-ui,sans-serif; font-size:26px; font-weight:700; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .card .delta { font-size:12px; font-weight:600; margin-top:4px; }
+  .card .delta.bien { color:var(--ok); }
+  .card .delta.mal { color:var(--bad); }
+  .card .meta { font-size:11.5px; color:var(--mut); margin-top:2px; }
+  .detalle { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-top:6px; }
+  .detalle h2 { font-size:15px; margin:0 0 4px; }
+  .detalle p { margin:4px 0; font-size:13.5px; color:var(--mut); }
+  .detalle p b { color:var(--ink); }
+  .detalle .num { font-family:"Space Grotesk",system-ui,sans-serif; font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .nota { margin-top:16px; font-size:12.5px; color:var(--mut); }
+  @media (prefers-reduced-motion: reduce) {
+    .card { transition:none; }
+    .card.activa { transform:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hairline Riffle · 8 KPIs de Dirección</h1>
+  <p class="sub">La tarjeta bajo el puntero se adelanta con su detalle y las vecinas se inclinan en onda. Flechas o teclado (← →) para recorrerlas.</p>
+  <p class="fuente" id="fuente">Cargando datos en vivo…</p>
+</header>
+<main>
+  <div class="tray-wrap">
+    <button class="flecha" id="prev" aria-label="KPI anterior">‹</button>
+    <div class="tray" id="tray" role="listbox" aria-label="KPIs de Dirección"></div>
+    <button class="flecha" id="next" aria-label="KPI siguiente">›</button>
+  </div>
+  <section class="detalle" id="detalle" aria-live="polite"></section>
+  <p class="nota">Deltas contra octubre 2026, calculados de la serie mensual en vivo. NS 90,8 % con meta 90 %; abandono &gt;5 s con límite 5 %.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var URL = 'https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json';
+  var RESPALDO = {"actualizadoISO":"2026-11-30T08:11:56-06:00","mes":"2026-11",
+    "kpis":[{"id":"ns","titulo":"Nivel de servicio","valor":90.8,"meta":90},{"id":"recibidas","titulo":"Llamadas recibidas","valor":19043},{"id":"atendidas","titulo":"Atendidas","valor":16000},{"id":"abandono","titulo":"Abandono > 5 s","valor":4},{"id":"tmo","titulo":"TMO","valor":534},{"id":"nps","titulo":"NPS","valor":"+35,4"}],
+    "extras":{"demoradas":1479,"asa_segundos":12},
+    "serie_mensual":[{"mes":"2026-10","recibidas":22884,"atendidas":19274,"abandonadas":3610,"demoradas":2117,"ns":89,"abandono_gt5":3.6,"asa_segundos":17,"tmo_segundos":553,"nps":"+34,7"},{"mes":"2026-11","recibidas":19043,"atendidas":16000,"abandonadas":3043,"demoradas":1479,"ns":90.8,"abandono_gt5":4,"asa_segundos":12,"tmo_segundos":534,"nps":"+35,4"}]};
+  var fInt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
+  function fPct1(v) { return new Intl.NumberFormat('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v) + ' %'; }
+  function mmss(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function numNps(s) { return parseFloat(String(s).replace(',', '.')); }
+  function pintar(datos, enVivo) {
+    var serie = datos.serie_mensual, nov = serie[serie.length - 1], oct = serie[serie.length - 2];
+    var kpis = [
+      { id: 'ns', lab: 'Nivel de servicio', val: fPct1(nov.ns), det: 'Meta 90 % · verde ≥95 %', delta: (nov.ns - oct.ns), deltaTxt: (nov.ns >= oct.ns ? '+' : '') + (nov.ns - oct.ns).toFixed(1).replace('.', ',') + ' pts vs oct', bien: nov.ns >= oct.ns,
+        largo: 'El NS de noviembre fue ' + fPct1(nov.ns) + ', ' + (nov.ns - oct.ns).toFixed(1).replace('.', ',') + ' pts sobre octubre (' + fPct1(oct.ns) + ') y sobre la meta del 90 %. Las demoradas bajaron de ' + fInt.format(oct.demoradas) + ' a ' + fInt.format(nov.demoradas) + '.' },
+      { id: 'recibidas', lab: 'Llamadas recibidas', val: fInt.format(nov.recibidas), det: fInt.format(nov.atendidas) + ' atendidas', delta: nov.recibidas - oct.recibidas, deltaTxt: (nov.recibidas - oct.recibidas > 0 ? '+' : '') + fInt.format(nov.recibidas - oct.recibidas) + ' vs oct', bien: null,
+        largo: 'Entraron ' + fInt.format(nov.recibidas) + ' llamadas, ' + fInt.format(oct.recibidas - nov.recibidas) + ' menos que en octubre (' + fInt.format(oct.recibidas) + '). Se atendieron ' + fInt.format(nov.atendidas) + '.' },
+      { id: 'atendidas', lab: 'Atendidas', val: fInt.format(nov.atendidas), det: fPct1(nov.atendidas / nov.recibidas * 100) + ' de las recibidas', delta: nov.atendidas - oct.atendidas, deltaTxt: (nov.atendidas - oct.atendidas > 0 ? '+' : '') + fInt.format(nov.atendidas - oct.atendidas) + ' vs oct', bien: null,
+        largo: 'Se atendieron ' + fInt.format(nov.atendidas) + ' de ' + fInt.format(nov.recibidas) + ' recibidas (' + fPct1(nov.atendidas / nov.recibidas * 100) + ' de nivel de atención). En octubre fueron ' + fInt.format(oct.atendidas) + '.' },
+      { id: 'abandono', lab: 'Abandono > 5 s', val: fPct1(nov.abandono_gt5), det: 'Límite 5 % · rojo >10 %', delta: nov.abandono_gt5 - oct.abandono_gt5, deltaTxt: (nov.abandono_gt5 >= oct.abandono_gt5 ? '+' : '') + (nov.abandono_gt5 - oct.abandono_gt5).toFixed(1).replace('.', ',') + ' pts vs oct', bien: nov.abandono_gt5 <= oct.abandono_gt5,
+        largo: 'El abandono >5 s está en ' + fPct1(nov.abandono_gt5) + ' (' + fInt.format(nov.abandonadas) + ' abandonadas), dentro del límite del 5 %. En octubre fue ' + fPct1(oct.abandono_gt5) + '.' },
+      { id: 'tmo', lab: 'TMO', val: mmss(nov.tmo_segundos), det: fInt.format(nov.tmo_segundos) + ' s por llamada', delta: nov.tmo_segundos - oct.tmo_segundos, deltaTxt: (nov.tmo_segundos - oct.tmo_segundos) + ' s vs oct', bien: nov.tmo_segundos <= oct.tmo_segundos,
+        largo: 'El TMO fue ' + mmss(nov.tmo_segundos) + ' (' + fInt.format(nov.tmo_segundos) + ' s), ' + Math.abs(nov.tmo_segundos - oct.tmo_segundos) + ' s menos que en octubre (' + mmss(oct.tmo_segundos) + ').' },
+      { id: 'asa', lab: 'ASA', val: nov.asa_segundos + ' s', det: 'Espera promedio', delta: nov.asa_segundos - oct.asa_segundos, deltaTxt: (nov.asa_segundos - oct.asa_segundos) + ' s vs oct', bien: nov.asa_segundos <= oct.asa_segundos,
+        largo: 'La espera promedio (ASA) fue ' + nov.asa_segundos + ' s, ' + Math.abs(nov.asa_segundos - oct.asa_segundos) + ' s menos que en octubre (' + oct.asa_segundos + ' s).' },
+      { id: 'nps', lab: 'NPS', val: nov.nps, det: fInt.format(datos.extras && datos.extras.encuestas != null ? datos.extras.encuestas : 6428) + ' encuestas', delta: numNps(nov.nps) - numNps(oct.nps), deltaTxt: '+' + (numNps(nov.nps) - numNps(oct.nps)).toFixed(1).replace('.', ',') + ' pts vs oct', bien: numNps(nov.nps) >= numNps(oct.nps),
+        largo: 'El NPS fue ' + nov.nps + ', ' + (numNps(nov.nps) - numNps(oct.nps)).toFixed(1).replace('.', ',') + ' pts sobre octubre (' + oct.nps + ').' },
+      { id: 'demoradas', lab: 'Demoradas > 20 s', val: fInt.format(nov.demoradas), det: fPct1(nov.demoradas / nov.atendidas * 100) + ' de las atendidas', delta: nov.demoradas - oct.demoradas, deltaTxt: fInt.format(nov.demoradas - oct.demoradas) + ' vs oct', bien: nov.demoradas <= oct.demoradas,
+        largo: 'Hubo ' + fInt.format(nov.demoradas) + ' llamadas demoradas (>20 s), ' + fInt.format(oct.demoradas - nov.demoradas) + ' menos que en octubre (' + fInt.format(oct.demoradas) + ').' }
+    ];
+    var tray = document.getElementById('tray'), detalle = document.getElementById('detalle');
+    var activo = 0, cards = [];
+    function onda() {
+      cards.forEach(function (c, i) {
+        var d = Math.abs(i - activo);
+        var rot = i === activo ? 0 : (i < activo ? -1 : 1) * Math.max(4, 14 - d * 4);
+        var y = i === activo ? 0 : d * 4;
+        c.el.style.transform = i === activo ? '' : 'rotateY(' + rot + 'deg) translateY(' + y + 'px)';
+        c.el.classList.toggle('activa', i === activo);
+        c.el.setAttribute('aria-selected', i === activo ? 'true' : 'false');
+      });
+      var k = kpis[activo];
+      detalle.textContent = '';
+      var h = document.createElement('h2'); h.textContent = k.lab; detalle.appendChild(h);
+      var n = document.createElement('div'); n.className = 'num'; n.textContent = k.val; detalle.appendChild(n);
+      var p = document.createElement('p'); p.innerHTML = ''; p.textContent = k.largo; detalle.appendChild(p);
+      var p2 = document.createElement('p');
+      var b = document.createElement('b'); b.textContent = k.deltaTxt + ' · '; p2.appendChild(b);
+      p2.appendChild(document.createTextNode(k.det + '.'));
+      detalle.appendChild(p2);
+    }
+    function activar(i) { activo = (i + kpis.length) % kpis.length; onda(); }
+    kpis.forEach(function (k, i) {
+      var c = document.createElement('button');
+      c.className = 'card'; c.setAttribute('role', 'option'); c.type = 'button';
+      c.innerHTML = '';
+      var lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = k.lab; c.appendChild(lab);
+      var val = document.createElement('div'); val.className = 'val'; val.textContent = k.val; c.appendChild(val);
+      var dl = document.createElement('div'); dl.className = 'delta' + (k.bien == null ? '' : k.bien ? ' bien' : ' mal'); dl.textContent = k.deltaTxt; c.appendChild(dl);
+      var mt = document.createElement('div'); mt.className = 'meta'; mt.textContent = k.det; c.appendChild(mt);
+      c.addEventListener('mouseenter', function () { activar(i); });
+      c.addEventListener('focus', function () { activar(i); });
+      c.addEventListener('click', function () { activar(i); });
+      tray.appendChild(c);
+      cards.push({ el: c });
+    });
+    document.getElementById('prev').addEventListener('click', function () { activar(activo - 1); });
+    document.getElementById('next').addEventListener('click', function () { activar(activo + 1); });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowLeft') activar(activo - 1);
+      if (ev.key === 'ArrowRight') activar(activo + 1);
+    });
+    onda();
+    var f = document.getElementById('fuente');
+    f.textContent = enVivo
+      ? 'Fuente: INTER ATC · extracto Tableau (refresco horario) · actualizado ' + String(datos.actualizadoISO || '').replace('T', ' ').slice(0, 16) + ' · en vivo'
+      : 'Foto fija · respaldo nov 2026 (no se pudo cargar el dato en vivo) · actualizado ' + String(datos.actualizadoISO || '').replace('T', ' ').slice(0, 16);
+  }
+  fetch(URL).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) { pintar(d, true); })
+    .catch(function () { pintar(RESPALDO, false); });
+})();
+</script>
+</body>
+</html>
