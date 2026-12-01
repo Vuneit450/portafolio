@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burn-down: lo que falta contra la línea ideal — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Burn-down · cuánto falta, día a día</h1>
+  <p class="desc">El trabajo restante baja contra la línea ideal en diagonal (de la meta total al cero en la fecha límite). El tramo en que la línea real queda por encima de la ideal se tiñe de rojo: ahí se va atrasado.</p>
+  <button id="replay">Reproducir</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Burn-down: restante al 32 por ciento contra la línea ideal">
+    <g font-size="11" fill="#5f7285" text-anchor="middle">
+      <text x="52" y="46">100</text><text x="52" y="110">75</text><text x="52" y="176">50</text><text x="52" y="240">25</text><text x="52" y="306">0</text>
+    </g>
+    <g stroke="#263445" stroke-width="1">
+      <line x1="60" y1="40" x2="60" y2="300"/><line x1="60" y1="300" x2="610" y2="300"/>
+      <line x1="60" y1="104" x2="610" y2="104"/><line x1="60" y1="170" x2="610" y2="170"/><line x1="60" y1="236" x2="610" y2="236"/>
+    </g>
+    <g font-size="11" fill="#5f7285" text-anchor="middle">
+      <text x="60" y="318">Día 1</text><text x="197" y="318">Día 10</text><text x="335" y="318">Día 15</text><text x="472" y="318">Día 20</text><text x="610" y="318">Día 30</text>
+    </g>
+    <!-- zona de atraso: real por encima de la ideal -->
+    <path id="atraso" fill="#e34948" opacity=".16" d=""/>
+    <!-- línea ideal -->
+    <line id="ideal" x1="60" y1="40" x2="610" y2="300" stroke="#9aa9b9" stroke-width="2" stroke-dasharray="5 5"/>
+    <!-- línea real -->
+    <path id="real" fill="none" stroke="#14b8d4" stroke-width="3" d=""/>
+    <circle id="punto" r="5" fill="#14b8d4" cx="0" cy="0"/>
+    <g font-size="13" fill="#e6edf4">
+      <text x="60" y="24"><tspan fill="#14b8d4">—</tspan> Restante real</text>
+      <text x="240" y="24"><tspan fill="#9aa9b9">- -</tspan> Línea ideal</text>
+      <text id="estado" x="60" y="348" fill="#eda100">Restan 32 de 100 · por encima de la ideal: se va atrasado</text>
+    </g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var x0=60, y0=300, w=550, h=260;
+  // restante 100 -> 32 en 30 días; ideal 100 -> 0
+  var real=[100,97,95,93,91,89,87,85,83,81,79,77,75,73,71,69,66,63,60,57,54,51,48,45,42,39,37,35,33,32];
+  function X(i){ return x0 + w*i/29; }
+  function Y(v){ return y0 - h*v/100; }
+  function ideal(i){ return 100 - 100*i/29; }
+  function linea(vals){
+    return vals.map(function(v,i){ return (i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1); }).join(' ');
+  }
+  var pReal=linea(real);
+  // zona de atraso: entre la real y la ideal donde real > ideal
+  var zona='M'+X(0)+','+Y(real[0])+' '+real.map(function(v,i){ return 'L'+X(i).toFixed(1)+','+Y(v).toFixed(1); }).join(' ')
+    +' '+'L'+X(29)+','+Y(ideal(29))+' '+real.slice().reverse().map(function(_,k){ var i=29-k; return 'L'+X(i).toFixed(1)+','+Y(ideal(i)).toFixed(1); }).join(' ')+' Z';
+  var elReal=document.getElementById('real'), elZona=document.getElementById('atraso'),
+      punto=document.getElementById('punto');
+  function pintar(){
+    elReal.setAttribute('d',pReal);
+    elZona.setAttribute('d',zona);
+    punto.setAttribute('cx',X(29)); punto.setAttribute('cy',Y(32));
+    elReal.style.strokeDasharray='none';
+    elReal.style.strokeDashoffset='0';
+  }
+  function animar(){
+    elReal.setAttribute('d',pReal);
+    elZona.setAttribute('d','');
+    punto.setAttribute('cx',X(0)); punto.setAttribute('cy',Y(100));
+    if(reduce){ pintar(); return; }
+    var l=elReal.getTotalLength();
+    elReal.style.strokeDasharray=l+' '+l;
+    elReal.style.strokeDashoffset=l;
+    var t0=null, dur=1800;
+    function paso(ts){
+      if(!t0) t0=ts;
+      var k=Math.min(1,(ts-t0)/dur);
+      elReal.style.strokeDashoffset=l*(1-k);
+      var idx=Math.min(29, Math.floor(k*29));
+      punto.setAttribute('cx',X(idx)); punto.setAttribute('cy',Y(real[idx]));
+      if(k<1) requestAnimationFrame(paso);
+      else pintar();
+    }
+    requestAnimationFrame(paso);
+  }
+  document.getElementById('replay').addEventListener('click',animar);
+  animar();
+})();
+</script>
+</body>
+</html>

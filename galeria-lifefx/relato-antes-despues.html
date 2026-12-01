@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-antes-despues — Antes y después en 5 pasos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.rail{height:6px;background:#e4eaf2;border-radius:3px;overflow:hidden;margin:0 0 10px}
+.rail i{display:block;height:100%;background:#14b8d4;transition:width .45s ease}
+#stage{transition:opacity .45s ease}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-current="true"]{background:#14b8d4;color:#0d2340;font-weight:700}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.mezcla{display:none;margin-top:12px;font-size:13px;color:#4a5a75}
+.mezcla input{width:100%;accent-color:#14466b}
+.mezcla .etq{display:flex;justify-content:space-between}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim #stage,body.noanim .rail i{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage,.rail i{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Antes y después en 5 pasos <code>relato-antes-despues</code></h1>
+<p class="desc">El efecto de un cambio, contado como historia: el antes, la palanca que se movió, el después y el veredicto. En el paso 3 el deslizador funde el antes con el después: arrastrar es viajar en el tiempo entre los dos periodos.</p>
+<div class="demo">
+<div class="rail" aria-hidden="true"><i id="barra" style="width:20%"></i></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="NS por cartera antes y después del cambio">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="mezcla" id="mezcla">
+  <div class="etq"><span>◀ Antes (octubre)</span><b id="mezclaVal">50 % antes · 50 % después</b><span>Después (noviembre) ▶</span></div>
+  <input type="range" id="slider" min="0" max="100" value="50" aria-label="Mezcla entre antes y después">
+</div>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Paso anterior">←</button>
+  <button data-paso="0" aria-current="true">1 · Antes</button>
+  <button data-paso="1">2 · Palanca</button>
+  <button data-paso="2">3 · Después</button>
+  <button data-paso="3">4 · Delta</button>
+  <button data-paso="4">5 · Veredicto</button>
+  <button class="flecha" id="sig" aria-label="Paso siguiente">→</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> NS por cartera, octubre vs noviembre, tras cambiar una regla de colas. Verde mejora, rojo empeora.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-antes-despues.js) ===== */
+LifeFX.efecto('relato-antes-despues', { titulo: 'Antes y después en 5 pasos', para: ['barras-v', 'dumbbell', 'kpi'], costo: 'medio', descripcion: 'El efecto de un cambio como historia: el antes, la palanca, el después con deslizador que funde los dos periodos, el delta por categoría y el veredicto.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), frase = c.frase, barra = c.barra, mezcla = c.mezcla, slider = c.slider, mezclaVal = c.mezclaVal;
+  var ANTES = [84, 82, 80, 86, 83, 85], DESPUES = [88, 88, 86, 84, 87, 89], NOM = ['A', 'B', 'C', 'D', 'E', 'F'];
+  var FRASES = [
+    'Paso 1 — El antes: <b>NS por cartera en octubre</b>, entre 80 % y 86 %.',
+    'Paso 2 — La palanca: se cambió <b>una regla de colas</b> (la espera máxima antes de derivar).',
+    'Paso 3 — El después: noviembre. Arrastra el deslizador para <b>fundir el antes con el después</b>.',
+    'Paso 4 — El delta: la Cartera B sube <b>+6 pts</b>, la D baja −2. Verde mejora, rojo empeora.',
+    'Paso 5 — Veredicto: <b>el cambio ayudó en 4 de 6 carteras</b> y el NS global subió 3 puntos.'
+  ];
+  function txt(x, y, s, a, f, sz) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); if (sz) t.setAttribute('font-size', sz); t.textContent = s; return t; }
+  function barras(vals, color) {
+    vals.forEach(function (v, i) {
+      var h = v * 2.2, x = 70 + i * 95;
+      stage.appendChild(u.mk('rect', { x: x, y: 250 - h, width: 60, height: h, rx: 4, fill: color }));
+      stage.appendChild(txt(x + 30, 270, 'Cartera ' + NOM[i]));
+      stage.appendChild(txt(x + 30, 240 - h, v + '%'));
+    });
+    stage.appendChild(u.mk('line', { x1: 50, y1: 250 - 90 * 2.2, x2: 620, y2: 250 - 90 * 2.2, stroke: '#1baf7a', 'stroke-dasharray': '5 4', 'stroke-width': 2 }));
+    stage.appendChild(txt(615, 250 - 90 * 2.2 - 8, 'meta 90 %', 'end', '#1baf7a'));
+  }
+  function dibuja(p, t) {
+    stage.innerHTML = '';
+    if (p === 0) { barras(ANTES, '#2a78d6'); stage.appendChild(txt(320, 20, 'Octubre · NS por cartera')); }
+    else if (p === 1) {
+      barras(ANTES, '#2a78d6');
+      stage.appendChild(u.mk('rect', { x: 40, y: 30, width: 560, height: 44, rx: 8, fill: '#eda100', opacity: 0.92 }));
+      var a = txt(320, 58, '⚙ Palanca: nueva regla de colas (espera máxima antes de derivar)'); a.setAttribute('fill', '#fff'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+    } else if (p === 2) {
+      var vals = ANTES.map(function (v, i) { return Math.round(v + (DESPUES[i] - v) * t); });
+      barras(vals, '#14b8d4');
+      stage.appendChild(txt(320, 20, 'Noviembre · NS por cartera (mezcla ' + Math.round(t * 100) + ' %)'));
+    } else if (p === 3) {
+      ANTES.forEach(function (v, i) {
+        var y = 60 + i * 38, d = DESPUES[i] - v;
+        stage.appendChild(u.mk('line', { x1: 150, y1: y, x2: 490, y2: y, stroke: '#e4eaf2', 'stroke-width': 6 }));
+        var x1 = 150 + v * 3.4, x2 = 150 + DESPUES[i] * 3.4;
+        stage.appendChild(u.mk('line', { x1: x1, y1: y, x2: x2, y2: y, stroke: d >= 0 ? '#1baf7a' : '#eb6834', 'stroke-width': 4 }));
+        stage.appendChild(u.mk('circle', { cx: x1, cy: y, r: 6, fill: '#2a78d6', stroke: '#fff', 'stroke-width': 2 }));
+        stage.appendChild(u.mk('circle', { cx: x2, cy: y, r: 6, fill: d >= 0 ? '#1baf7a' : '#eb6834', stroke: '#fff', 'stroke-width': 2 }));
+        stage.appendChild(txt(60, y + 4, 'Cartera ' + NOM[i], 'end'));
+        var dl = txt(540, y + 4, (d >= 0 ? '+' : '') + d + ' pts', 'start', d >= 0 ? '#1baf7a' : '#eb6834'); dl.setAttribute('font-weight', '700'); stage.appendChild(dl);
+      });
+      stage.appendChild(txt(320, 285, 'Delta por cartera (octubre → noviembre)'));
+    } else {
+      stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: '#1baf7a' }));
+      var a = txt(320, 120, 'El cambio ayudó'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '26'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+      var b = txt(320, 150, '4 de 6 carteras mejoran · NS global +3 pts'); b.setAttribute('fill', '#fff'); stage.appendChild(b);
+      var d = txt(320, 190, 'La D baja 2 pts: vigilarla la próxima semana'); d.setAttribute('fill', '#e8f6fb'); stage.appendChild(d);
+      stage.appendChild(txt(320, 285, 'Veredicto'));
+    }
+  }
+  var paso = 0, mezclaT = 0.5;
+  function ir(p) {
+    paso = Math.max(0, Math.min(4, p));
+    mezcla.style.display = paso === 2 ? 'block' : 'none';
+    var render = function () { dibuja(paso, mezclaT); };
+    if (document.body.classList.contains('noanim')) { render(); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { render(); stage.style.opacity = 1; }, 220);
+    }
+    frase.innerHTML = FRASES[paso];
+    barra.style.width = ((paso + 1) / 5 * 100) + '%';
+    c.btns.forEach(function (b) { b.setAttribute('aria-current', String(+b.dataset.paso === paso)); });
+  }
+  slider.addEventListener('input', function () {
+    mezclaT = slider.value / 100;
+    mezclaVal.textContent = (100 - slider.value) + ' % antes · ' + slider.value + ' % después';
+    if (paso === 2) dibuja(2, mezclaT);
+  });
+  c.btns.forEach(function (b) { b.addEventListener('click', function () { ir(+b.dataset.paso); }); });
+  c.ant.addEventListener('click', function () { ir(paso - 1); });
+  c.sig.addEventListener('click', function () { ir(paso + 1); });
+  dibuja(0, 0.5); frase.innerHTML = FRASES[0];
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-antes-despues'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  barra: document.getElementById('barra'), mezcla: document.getElementById('mezcla'),
+  slider: document.getElementById('slider'), mezclaVal: document.getElementById('mezclaVal'),
+  btns: Array.prototype.slice.call(document.querySelectorAll('[data-paso]')),
+  ant: document.getElementById('ant'), sig: document.getElementById('sig'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

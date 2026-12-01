@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · morph-hive-anillo — Morph hive ↔ anillo con botón</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;outline:2px solid #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.nodo{cursor:pointer}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>red radial · morph de layout</span></header>
+<main>
+<h1>Morph hive ↔ anillo con botón <code>morph-hive-anillo</code></h1>
+<p class="desc">La MISMA red dibujada de dos formas: como hive plot (3 ejes radiales) y como grafo en anillo (nodos en círculo). Un botón cambia de una forma a la otra y los nodos y aristas se mueven hasta su nueva posición.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Morph de hive a anillo de ejemplo"></svg></div>
+<div class="ctrl"><button id="morph" aria-pressed="false">Ver como anillo</button><button id="pausa">Pausar a mitad</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Red de 40 personas en 4 áreas, la misma en ambas formas. La transición dura ~1 s; el botón de pausa la congela donde va para ver el estado intermedio. <b>BINATSA</b>.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/morph-hive-anillo.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/morph-hive-anillo.js) ===== */
+// Morph hive ↔ anillo: cada nodo desliza desde su posición en el eje hasta su
+// lugar en el anillo (y viceversa); las aristas se re-dibujan siguiendo a sus
+// extremos. La transición dura ~1 s y se puede pausar a mitad de camino.
+LifeFX.efecto('morph-hive-anillo', { titulo: 'Morph hive ↔ anillo con botón', para: ['red'], costo: 'medio', descripcion: 'La misma red dibujada de dos formas: como hive plot (3 ejes radiales) y como grafo en anillo. Un botón cambia de una forma a la otra y los nodos y aristas se mueven hasta su nueva posición.', aplicar: function (c) {
+  var marks = c.marks || [], edges = c.edges || [];
+  marks.forEach(function (m, i) { m.style.opacity = '0'; m.style.transition = 'opacity .3s ease ' + (i * 10) + 'ms'; requestAnimationFrame(function () { m.style.opacity = '1'; }); });
+  edges.forEach(function (e, i) { try { var L = e.getTotalLength(); e.style.strokeDasharray = L; e.style.strokeDashoffset = L; e.style.transition = 'stroke-dashoffset .45s ease ' + (150 + i * 7) + 'ms'; requestAnimationFrame(function () { e.style.strokeDashoffset = '0'; }); } catch (x) {} });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: la misma red genérica en hive (3 ejes) y en anillo, con morph. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg', CX = 320, CY = 180, R0 = 36, R1 = 148;
+  function mk(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+  var GRUPOS = [{ n: 'Ventas', c: '#2a78d6', p: 'V' }, { n: 'Soporte', c: '#1baf7a', p: 'S' }, { n: 'Operaciones', c: '#eda100', p: 'O' }, { n: 'Calidad', c: '#6250d6', p: 'C' }];
+  var NODOS = [];
+  GRUPOS.forEach(function (g, gi) { for (var i = 0; i < 10; i++) NODOS.push({ id: g.p + '-' + ('0' + (i + 1)).slice(-2), g: gi, v: Math.round(10 + rnd() * 90) }); });
+  var ARISTAS = [];
+  function arco(a, b) { if (a === b) return; for (var i = 0; i < ARISTAS.length; i++) if (ARISTAS[i].a === a && ARISTAS[i].b === b) return; ARISTAS.push({ a: a, b: b }); }
+  for (var k = 0; k < 55; k++) { var a = Math.floor(rnd() * 40), b; if (rnd() < 0.6) { var g = NODOS[a].g; b = g * 10 + Math.floor(rnd() * 10); } else b = Math.floor(rnd() * 40); arco(a, b); }
+  NODOS.forEach(function (n, i) { var ok = ARISTAS.some(function (e) { return e.a === i || e.b === i; }); if (!ok) arco(i, (i + 7) % 40); });
+  var ind = [], outd = [];
+  for (var i = 0; i < 40; i++) { ind[i] = 0; outd[i] = 0; }
+  ARISTAS.forEach(function (e) { outd[e.a]++; ind[e.b]++; });
+  var rol = NODOS.map(function (n, i) { return outd[i] > 0 && ind[i] === 0 ? 0 : (ind[i] > 0 && outd[i] === 0 ? 1 : 2); });
+  var EJES = [{ a: -Math.PI / 2 }, { a: Math.PI / 6 }, { a: 5 * Math.PI / 6 }];
+  var porEje = [[], [], []];
+  NODOS.forEach(function (n, i) { porEje[rol[i]].push(i); });
+  porEje.forEach(function (l) { l.sort(function (a, b) { return NODOS[a].v - NODOS[b].v; }); });
+  function posHive(i) {
+    var list = porEje[rol[i]], k = list.indexOf(i);
+    var r = R0 + (R1 - R0) * (list.length > 1 ? k / (list.length - 1) : 0.5);
+    return { x: CX + r * Math.cos(EJES[rol[i]].a), y: CY + r * Math.sin(EJES[rol[i]].a) };
+  }
+  var ordenAnillo = NODOS.map(function (n, i) { return i; }).sort(function (a, b) { return NODOS[a].g - NODOS[b].g || NODOS[b].v - NODOS[a].v; });
+  function posAnillo(i) {
+    var k = ordenAnillo.indexOf(i);
+    var a = -Math.PI / 2 + (k / 40) * Math.PI * 2;
+    return { x: CX + R1 * Math.cos(a), y: CY + R1 * Math.sin(a) };
+  }
+  var enAnillo = false, progreso = 0;
+  var cur = NODOS.map(function (n, i) { return posHive(i); });
+  var gEjes = mk('g', {}), gAristas = mk('g', {}), gNodos = mk('g', {});
+  svg.appendChild(gEjes); svg.appendChild(gAristas); svg.appendChild(gNodos);
+  var anilloEl = mk('circle', { cx: CX, cy: CY, r: R1, fill: 'none', stroke: '#e3e9f2', 'stroke-width': 1.5, opacity: 0 });
+  anilloEl.style.transition = 'opacity .4s ease';
+  gEjes.appendChild(anilloEl);
+  var ejeEls = EJES.map(function (eje) {
+    var p = [CX + (R1 + 10) * Math.cos(eje.a), CY + (R1 + 10) * Math.sin(eje.a)];
+    var l = mk('line', { x1: CX, y1: CY, x2: p[0], y2: p[1], stroke: '#cbd5e3', 'stroke-width': 2 });
+    gEjes.appendChild(l);
+    return l;
+  });
+  gEjes.appendChild(mk('circle', { cx: CX, cy: CY, r: 5, fill: '#0d2340' }));
+  function curva(a, b) {
+    var p1 = cur[a], p2 = cur[b];
+    var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    var k = enAnillo ? 0.25 : 0.45;
+    var cx = CX + (mx - CX) * k, cy = CY + (my - CY) * k;
+    return 'M' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+  }
+  var aristaEls = ARISTAS.map(function (e) {
+    var p = mk('path', { d: curva(e.a, e.b), fill: 'none', stroke: GRUPOS[NODOS[e.a].g].c, 'stroke-width': 0.9, opacity: 0.5 });
+    gAristas.appendChild(p);
+    return p;
+  });
+  var nodoEls = NODOS.map(function (n, i) {
+    var g = mk('g', { 'class': 'nodo' });
+    var c = mk('circle', { cx: cur[i].x, cy: cur[i].y, r: 3.5 + n.v / 45, fill: GRUPOS[n.g].c, stroke: '#fff', 'stroke-width': 1.5 });
+    var t = mk('title', {});
+    t.textContent = n.id + ' · ' + GRUPOS[n.g].n + ' · vol. ' + n.v;
+    g.appendChild(c); g.appendChild(t);
+    gNodos.appendChild(g);
+    return { g: g, c: c };
+  });
+  function pintar() {
+    nodoEls.forEach(function (ne, i) { ne.c.setAttribute('cx', cur[i].x.toFixed(1)); ne.c.setAttribute('cy', cur[i].y.toFixed(1)); });
+    aristaEls.forEach(function (pe, ei) { pe.setAttribute('d', curva(ARISTAS[ei].a, ARISTAS[ei].b)); });
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  var animId = 0, pausado = false;
+  function morphA(destinoAnillo) {
+    enAnillo = destinoAnillo;
+    pausado = false;
+    document.getElementById('pausa').textContent = 'Pausar a mitad';
+    var btn = document.getElementById('morph');
+    btn.textContent = destinoAnillo ? 'Ver como hive' : 'Ver como anillo';
+    btn.setAttribute('aria-pressed', destinoAnillo ? 'true' : 'false');
+    var desde = cur.map(function (p) { return { x: p.x, y: p.y }; });
+    var hasta = NODOS.map(function (n, i) { return destinoAnillo ? posAnillo(i) : posHive(i); });
+    var miAnim = ++animId, t0 = null;
+    function paso(t) {
+      if (miAnim !== animId || pausado) return;
+      if (t0 === null) t0 = t;
+      progreso = Math.min(1, (t - t0) / 1000);
+      var e = ease(progreso);
+      cur = hasta.map(function (h, i) { return { x: desde[i].x + (h.x - desde[i].x) * e, y: desde[i].y + (h.y - desde[i].y) * e }; });
+      pintar();
+      anilloEl.style.opacity = destinoAnillo ? e : 1 - e;
+      ejeEls.forEach(function (l) { l.style.opacity = destinoAnillo ? 1 - e : e; });
+      if (progreso < 1 && !document.body.classList.contains('noanim')) requestAnimationFrame(paso);
+    }
+    if (document.body.classList.contains('noanim')) {
+      cur = hasta; progreso = 1; pintar();
+      anilloEl.style.opacity = destinoAnillo ? 1 : 0;
+      ejeEls.forEach(function (l) { l.style.opacity = destinoAnillo ? 0 : 1; });
+    } else requestAnimationFrame(paso);
+  }
+  document.getElementById('morph').addEventListener('click', function () { morphA(!enAnillo); });
+  document.getElementById('pausa').addEventListener('click', function () {
+    pausado = !pausado;
+    this.textContent = pausado ? 'Seguir morph' : 'Pausar a mitad';
+    if (!pausado) morphA(enAnillo);
+  });
+  LifeFX.efectos['morph-hive-anillo'].aplicar({ svg: svg, marks: nodoEls.map(function (ne) { return ne.g; }), edges: aristaEls, u: LifeFX.u, FX: LifeFX });
+  window.__probe = function () {
+    var n = nodoEls[0].c;
+    return 'forma=' + (enAnillo ? 'anillo' : 'hive') + '|prog=' + progreso.toFixed(2) + '|cx=' + n.getAttribute('cx');
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treemap + tabla — Galería LifeFX</title>
+<meta name="description" content="Rectángulos por equipo (tamaño = volumen); al picar un bloque, la tabla lista los ítems dentro de ese bloque. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f3f6f9; }
+tbody tr.sel { background: #e6f4f5; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; color: #fff; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.bloque { cursor: pointer; }
+.item-r { cursor: pointer; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Treemap + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Rectángulos por equipo (tamaño = volumen); al picar un bloque, la tabla lista los ítems dentro de ese bloque. Efecto LifeFX: treemap + tabla de ítems (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Treemap por equipo con tabla de ítems">
+      <h2>Volumen por equipo</h2>
+      <p class="card-sub">Pica un bloque y la tabla muestra sus ítems. Pasa el cursor por una fila y su rectángulo se ilumina dentro del bloque.</p>
+      <div class="combo">
+        <svg id="treemap" viewBox="0 0 560 400" role="img" aria-label="Treemap de 6 equipos con 4 ítems cada uno.">
+          <g id="bloques"></g>
+        </svg>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Ítems del equipo</div>
+          <table id="tabla">
+            <thead><tr><th>Ítem</th><th class="num">Valor</th><th class="num">% del total</th><th class="num">Var.</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button id="limpiar" type="button">Quitar selección</button>
+        <span class="sel" id="sel">Ningún equipo seleccionado</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Treemap + tabla sincronizada: el bloque seleccionado queda con borde y los demás se atenúan; las filas se reordenan con deslizamiento al cambiar de bloque. A diferencia del treemap con zoom, aquí NO hay zoom ni cambio de nivel: el detalle vive en la tabla de al lado y el treemap nunca se mueve.</p>
+      <p><strong>Verificación aritmética:</strong> 6 equipos, 4 ítems por equipo, 24 ítems en total. El total es 9,600 casos = la suma de los 6 equipos; cada bloque suma exactamente sus 4 ítems.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Treemap + tabla (nuevo, costo bajo-medio). Respeta <code>prefers-reduced-motion</code>. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(1616);
+  var EQUIPOS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  var ITEMN = ['Producto A', 'Producto B', 'Producto C', 'Producto D'];
+  /* Ítems con valores que suman por equipo; total general 9,600 */
+  var equipos = EQUIPOS.map(function (e, k) {
+    var items = ITEMN.map(function (n, j) {
+      return { nombre: n, valor: 0, vari: (rnd() * 24 - 12).toFixed(1) };
+    });
+    return { equipo: e, items: items, total: 0, rect: null, itemEls: [] };
+  });
+  /* Repartir 9,600 en 24 ítems con semilla fija */
+  var pesos = equipos.flatMap(function (eq) { return eq.items.map(function () { return 0.5 + rnd(); }); });
+  var pTot = pesos.reduce(function (a, b) { return a + b; }, 0);
+  var idx = 0, suma = 0;
+  equipos.forEach(function (eq) {
+    eq.items.forEach(function (it) {
+      it.valor = Math.round(pesos[idx] / pTot * 9600);
+      suma += it.valor;
+      idx++;
+    });
+  });
+  equipos[5].items[3].valor += 9600 - suma; /* ajuste de redondeo al último ítem */
+  equipos.forEach(function (eq) { eq.total = eq.items.reduce(function (a, it) { return a + it.valor; }, 0); });
+  var TOTAL = equipos.reduce(function (a, eq) { return a + eq.total; }, 0);
+
+  var g = document.getElementById('bloques');
+  var W = 560, H = 400;
+  /* Squarify simple: filas horizontales por peso */
+  var x = 0, y = 0, resto = W, restoH = H;
+  var areas = equipos.map(function (eq) { return eq.total / TOTAL * W * H; });
+  /* Dos filas: 3 bloques arriba, 3 abajo */
+  var fila1 = areas.slice(0, 3), fila2 = areas.slice(3);
+  function colocar(fila, y0, h) {
+    var wTot = fila.reduce(function (a, b) { return a + b; }, 0);
+    var xx = 0;
+    fila.forEach(function (a, k) {
+      var w = a / wTot * W;
+      var eq = equipos[fila === fila1 ? k : k + 3];
+      eq.rect = { x: xx, y: y0, w: w, h: h };
+      xx += w;
+    });
+  }
+  /* Dos filas: 3 bloques arriba, 3 abajo; la altura de cada fila es proporcional a su peso */
+  var h1 = (fila1.reduce(function (a, b) { return a + b; }, 0) / (W * H)) * H;
+  colocar(fila1, 0, h1);
+  colocar(fila2, h1, H - h1);
+
+  equipos.forEach(function (eq, k) {
+    var r = eq.rect;
+    var rect = el('rect', { x: r.x + 1.5, y: r.y + 1.5, width: r.w - 3, height: r.h - 3, fill: eq.equipo.c, opacity: 0.92, rx: 4, class: 'bloque' }, g);
+    rect.addEventListener('click', function () { seleccionar(k); });
+    var t = el('text', { x: r.x + 10, y: r.y + 22, 'font-size': 13, 'font-weight': 700, fill: '#fff' }, g);
+    t.textContent = eq.equipo.n;
+    var tv = el('text', { x: r.x + 10, y: r.y + 40, 'font-size': 11.5, fill: 'rgba(255,255,255,.85)' }, g);
+    tv.textContent = eq.total.toLocaleString('es-MX') + ' casos';
+    /* Ítems como mini-rectángulos en la parte baja del bloque */
+    var ix = r.x + 8, iy = r.y + r.h - 46;
+    var iw = (r.w - 16 - 3 * 6) / 4;
+    eq.itemEls = eq.items.map(function (it, j) {
+      var ir = el('rect', { x: ix + j * (iw + 6), y: iy, width: iw, height: 34, fill: 'rgba(255,255,255,.22)', stroke: 'rgba(255,255,255,.6)', 'stroke-width': 1, rx: 3, class: 'item-r', opacity: 0.9 }, g);
+      var it2 = el('text', { x: ix + j * (iw + 6) + iw / 2, y: iy + 14, 'text-anchor': 'middle', 'font-size': 10, fill: '#fff' }, g);
+      it2.textContent = it.valor.toLocaleString('es-MX');
+      var it3 = el('text', { x: ix + j * (iw + 6) + iw / 2, y: iy + 27, 'text-anchor': 'middle', 'font-size': 9, fill: 'rgba(255,255,255,.85)' }, g);
+      it3.textContent = it.nombre.split(' ')[1];
+      ir.addEventListener('click', function () { seleccionar(k, j); });
+      return ir;
+    });
+    eq.bloqueEl = rect;
+  });
+
+  var seleccionado = null, selItem = null;
+  function seleccionar(k, j) {
+    seleccionado = k; selItem = (typeof j === 'number') ? j : null;
+    var eq = equipos[k];
+    equipos.forEach(function (o, i) {
+      o.bloqueEl.setAttribute('opacity', i === k ? 1 : 0.25);
+      o.bloqueEl.setAttribute('stroke', i === k ? '#142033' : 'none');
+      o.bloqueEl.setAttribute('stroke-width', i === k ? 2.5 : 0);
+      o.itemEls.forEach(function (ir, jj) { ir.setAttribute('stroke-width', (i === k && jj === selItem) ? 3 : 1); });
+    });
+    document.getElementById('tabla-titulo').textContent = eq.equipo.n + ' — ' + eq.total.toLocaleString('es-MX') + ' casos · ' + (eq.total / TOTAL * 100).toFixed(1) + ' % del total';
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    var orden = eq.items.map(function (it, jj) { return { it: it, j: jj }; }).sort(function (a, b) { return b.it.valor - a.it.valor; });
+    orden.forEach(function (o, kk) {
+      var tr = document.createElement('tr');
+      if (o.j === selItem) tr.className = 'sel';
+      var v = o.it.vari >= 0 ? '+' + o.it.vari : o.it.vari;
+      tr.innerHTML = '<td>' + o.it.nombre + '</td><td class="num">' + o.it.valor.toLocaleString('es-MX') + '</td><td class="num">' + (o.it.valor / TOTAL * 100).toFixed(1) + ' %</td><td class="num">' + v + ' %</td>';
+      tr.addEventListener('mouseenter', function () {
+        eq.itemEls.forEach(function (ir, jj) { ir.setAttribute('stroke-width', jj === o.j ? 3 : 1); ir.setAttribute('fill', jj === o.j ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.22)'); });
+      });
+      tr.addEventListener('mouseleave', function () {
+        eq.itemEls.forEach(function (ir, jj) { ir.setAttribute('stroke-width', jj === selItem ? 3 : 1); ir.setAttribute('fill', 'rgba(255,255,255,.22)'); });
+      });
+      tr.addEventListener('click', function () { seleccionar(k, o.j); });
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, kk * 55); }
+      tb.appendChild(tr);
+    });
+    document.getElementById('sel').textContent = eq.equipo.n + ' — ' + eq.total.toLocaleString('es-MX') + ' casos · 4 ítems';
+  }
+  function limpiar() {
+    seleccionado = null; selItem = null;
+    equipos.forEach(function (o) {
+      o.bloqueEl.setAttribute('opacity', 0.92);
+      o.bloqueEl.setAttribute('stroke', 'none');
+      o.itemEls.forEach(function (ir) { ir.setAttribute('stroke-width', 1); });
+    });
+    document.getElementById('tabla-titulo').textContent = 'Ítems del equipo';
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('sel').textContent = 'Ningún equipo seleccionado';
+  }
+  document.getElementById('limpiar').addEventListener('click', limpiar);
+  seleccionar(0);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto jerárquico — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--orange:#eb6834;--blue:#2a78d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.miga{display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap}
+.miga button{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.miga button:disabled{opacity:.45;cursor:default}
+.miga span{font-size:14px;font-weight:700;color:var(--navy)}
+.bar{fill:var(--blue);cursor:pointer;transition:fill .2s}
+.bar:hover{fill:var(--navy)}
+.linea{fill:none;stroke:var(--orange);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.punto{fill:#fff;stroke:var(--orange);stroke-width:2.5}
+.hint{margin-top:10px;font-size:13px;color:var(--mut)}
+.cum{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto jerárquico</h1>
+  <p class="sub">El Pareto dentro del Pareto: pica una barra y se abre el Pareto de sus subcausas, para bajar del síntoma a la raíz. La miga de pan te devuelve.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <div class="miga"><button id="volver" disabled>← Todas las causas</button><span id="titulo">Todas las causas</span></div>
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Pareto jerárquico con drill-down"></svg>
+    <p class="hint" id="hint">Pica una barra para ver sus subcausas.</p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var NIVEL1=[
+    {n:'Retraso',v:148,sub:[{n:'Programación',v:58},{n:'Ruta',v:41},{n:'Tráfico',v:29},{n:'Carga',v:20}]},
+    {n:'Pieza falt.',v:112,sub:[{n:'Proveedor',v:52},{n:'Inventario',v:34},{n:'Pedido',v:26}]},
+    {n:'Error reg.',v:86,sub:[{n:'Captura',v:38},{n:'Sistema',v:27},{n:'Duplicado',v:21}]},
+    {n:'Daño',v:64,sub:[{n:'Embalaje',v:30},{n:'Manejo',v:22},{n:'Clima',v:12}]},
+    {n:'Stock',v:41,sub:[{n:'Demanda',v:24},{n:'Reposición',v:17}]},
+    {n:'Doc.',v:29,sub:[{n:'Factura',v:15},{n:'Permiso',v:14}]},
+    {n:'Transporte',v:18,sub:[{n:'Unidad',v:11},{n:'Combustible',v:7}]},
+    {n:'Otros',v:11,sub:[{n:'Varios',v:11}]}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=56, X1=660, Y0=20, Y1=330;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function render(items, titulo, drill){
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    document.getElementById('titulo').textContent=titulo;
+    document.getElementById('volver').disabled=!drill;
+    document.getElementById('hint').textContent=drill
+      ? 'Subcausas de «'+titulo+'». Vuelve con el botón de arriba.'
+      : 'Pica una barra para ver sus subcausas.';
+    var total=items.reduce(function(s,d){return s+d.v;},0);
+    var max=Math.max.apply(null,items.map(function(d){return d.v;}));
+    var top=Math.ceil(max/40)*40;
+    var cum=[], acc=0; items.forEach(function(d){acc+=d.v; cum.push(acc/total*100);});
+    function yV(v){return Y1-(v/top)*(Y1-Y0);}
+    function yP(p){return Y1-(p/100)*(Y1-Y0);}
+    var step=(X1-X0)/items.length, BW=Math.min(58, step-16);
+    for(var g=0;g<=4;g++){
+      var v=top*g/4;
+      svg.appendChild(el('line',{x1:X0,y1:yV(v),x2:X1,y2:yV(v),stroke:'#eef2f6','stroke-width':1}));
+      var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=Math.round(v); svg.appendChild(t);
+    }
+    [0,25,50,75,100].forEach(function(p){
+      var t=el('text',{x:X1+8,y:yP(p)+4}); t.textContent=p+'%'; svg.appendChild(t);
+    });
+    var path='';
+    items.forEach(function(d,i){
+      var x=X0+i*step+(step-BW)/2, y=yV(d.v);
+      var r=el('rect',{x:x,y:y,width:BW,height:Y1-y,rx:3,class:'bar'});
+      svg.appendChild(r);
+      var vl=el('text',{x:x+BW/2,y:y-6,'text-anchor':'middle','font-weight':'700',fill:'#142033'}); vl.textContent=d.v; svg.appendChild(vl);
+      var lab=el('text',{x:x+BW/2,y:Y1+16,'text-anchor':'middle'}); lab.textContent=d.n; svg.appendChild(lab);
+      var cx=x+BW/2, cy=yP(cum[i]);
+      path+=(i===0?'M ':' L ')+cx+' '+cy;
+      var pl=el('text',{x:cx+6,y:cy+(i===items.length-1?16:-8),fill:'#eb6834','font-weight':'700',class:'cum'}); pl.textContent=cum[i].toFixed(0)+'%'; svg.appendChild(pl);
+      if(d.sub){
+        r.addEventListener('click',function(){render(d.sub, d.n, true);});
+        r.style.cursor='pointer';
+      }
+    });
+    svg.appendChild(el('path',{d:path,class:'linea'}));
+    items.forEach(function(d,i){
+      var cx=X0+i*step+step/2;
+      svg.appendChild(el('circle',{cx:cx,cy:yP(cum[i]),r:4.5,class:'punto'}));
+    });
+  }
+  render(NIVEL1,'Todas las causas',false);
+  document.getElementById('volver').addEventListener('click',function(){render(NIVEL1,'Todas las causas',false);});
+})();
+</script>
+</body>
+</html>

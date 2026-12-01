@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rango doble periodo — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.ant{animation:aparece .5s ease-out both}
+.act{transform-box:fill-box;transform-origin:center;animation:abre .7s ease-out both}
+@keyframes abre{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes aparece{from{opacity:0}to{opacity:1}}
+.flecha{animation:aparece .5s ease-out both;font-size:12px;font-weight:700}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:end}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pausado svg *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rango doble periodo</h1>
+  <p class="sub">Dos barras flotantes por categoría: el periodo anterior (tenue) y el actual (sólido). La flecha marca hacia dónde se movió el punto medio del rango: si se estrechó, hay más control; si se desplazó, los valores subieron o bajaron.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Rango doble periodo por categoría"></svg>
+    <div class="legend"><span><i style="background:#94a3b8"></i>Periodo anterior</span><span><i style="background:#2a78d6"></i>Periodo actual</span><span>▲ punto medio sube · ▼ punto medio baja</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  var DATA=[
+    {n:'Cartera A',ant:{min:58,max:84},act:{min:62,max:88}},
+    {n:'Cartera B',ant:{min:60,max:88},act:{min:55,max:84}},
+    {n:'Cartera C',ant:{min:64,max:86},act:{min:68,max:92}},
+    {n:'Cartera D',ant:{min:52,max:80},act:{min:48,max:77}},
+    {n:'Cartera E',ant:{min:66,max:90},act:{min:71,max:95}},
+    {n:'Cartera F',ant:{min:62,max:82},act:{min:58,max:79}},
+    {n:'Cartera G',ant:{min:72,max:90},act:{min:76,max:94}},
+    {n:'Cartera H',ant:{min:56,max:84},act:{min:52,max:81}}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=110, W=480, ROW=44, TOP=16, MIN=40, MAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function x(v){return X0+(v-MIN)/(MAX-MIN)*W;}
+  [40,60,80,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:x(v),y1:TOP-6,x2:x(v),y2:TOP+DATA.length*ROW,stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:x(v),y:TOP+DATA.length*ROW+22,'text-anchor':'middle'}); t.textContent=v;
+    svg.appendChild(t);
+  });
+  DATA.forEach(function(d,i){
+    var y=TOP+i*ROW, cy=y+ROW/2;
+    var g=el('g',{});
+    var tit=el('title'); tit.textContent=d.n+': anterior '+d.ant.min+'–'+d.ant.max+' · actual '+d.act.min+'–'+d.act.max;
+    g.appendChild(tit);
+    var lab=el('text',{class:'cat-lab',x:X0-10,y:cy+4}); lab.textContent=d.n; g.appendChild(lab);
+    var b1=el('rect',{class:'ant',x:x(d.ant.min),y:cy-13,width:x(d.ant.max)-x(d.ant.min),height:7,rx:3.5,fill:'#94a3b8',opacity:.75});
+    b1.style.animationDelay=(i*0.09)+'s'; g.appendChild(b1);
+    var b2=el('rect',{class:'act',x:x(d.act.min),y:cy+4,width:x(d.act.max)-x(d.act.min),height:9,rx:4.5,fill:'#2a78d6'});
+    b2.style.animationDelay=(0.25+i*0.09)+'s'; g.appendChild(b2);
+    var mAnt=(d.ant.min+d.ant.max)/2, mAct=(d.act.min+d.act.max)/2, dif=Math.round(mAct-mAnt);
+    var sube=dif>=0, col=sube?'#16a34a':'#e11d48';
+    var fl=el('text',{class:'flecha',x:X0+W+12,y:cy+4,fill:col});
+    fl.style.animationDelay=(0.7+i*0.09)+'s';
+    fl.textContent=(sube?'▲ +':'▼ −')+Math.abs(dif);
+    g.appendChild(fl);
+    svg.appendChild(g);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa ↔ treemap · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mapa ↔ treemap</h1>
+  <p class="sub">El mundo como coroplético; al picar Treemap, cada país se convierte en un rectángulo que nace de su centroide y crece hasta su sitio: el área es proporcional al valor y la geografía se abandona a favor del peso del dato.</p>
+  <div class="controles">
+    <button class="btn activo" id="btn-a">Mapa</button>
+    <button class="btn" id="btn-b">Treemap</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Morph entre mapa coroplético mundial y treemap"></svg>
+  <div class="leyenda">
+    <span>Índice de actividad:</span>
+    <span><i class="sw" style="background:#dcebf5"></i>0–20</span>
+    <span><i class="sw" style="background:#a9cbe4"></i>20–40</span>
+    <span><i class="sw" style="background:#6ba3d2"></i>40–60</span>
+    <span><i class="sw" style="background:#2f7ab8"></i>60–80</span>
+    <span><i class="sw" style="background:#0d4a7a"></i>80–100</span>
+    <span>· Área del rectángulo ∝ valor</span>
+  </div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). Los 30 países con mayor valor, layout slice-and-dice ordenado por valor descendente.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var ABREV = { 'Indonesia': 'IDN', 'Emiratos Árabes': 'EAU', 'Corea del Sur': 'COR', 'Taiwán': 'TWN' }; // Taiwán y Tailandia colisionan en "TAI"
+
+  // Los 30 paises con mayor valor, ordenados de mayor a menor.
+  var items = M.paises.slice()
+    .filter(function (p) { return K.valorPais(p) !== null; })
+    .sort(function (a, b) { return K.valorPais(b) - K.valorPais(a); })
+    .slice(0, 30)
+    .map(function (p) {
+      var v = K.valorPais(p);
+      var c = K.centroide(p), xy = K.eq(c[0], c[1]);
+      return { p: p, v: v, cx: xy[0], cy: xy[1], rect: null };
+    });
+
+  // Slice-and-dice: se parte la lista por la mitad del valor acumulado y el
+  // rectangulo por el lado mas largo, alternando la direccion en cada nivel.
+  function repartir(lista, x, y, w, h, horiz) {
+    if (lista.length === 1) { lista[0].rect = { x: x, y: y, w: w, h: h }; return; }
+    var total = 0, i;
+    lista.forEach(function (it) { total += it.v; });
+    var acc = 0, k = 1;
+    for (i = 0; i < lista.length - 1; i++) {
+      acc += lista[i].v;
+      if (acc >= total / 2) { k = i + 1; break; }
+    }
+    var A = lista.slice(0, k), B = lista.slice(k), sumA = 0;
+    A.forEach(function (it) { sumA += it.v; });
+    if (horiz) {
+      var wA = w * sumA / total;
+      repartir(A, x, y, wA, h, !horiz);
+      repartir(B, x + wA, y, w - wA, h, !horiz);
+    } else {
+      var hA = h * sumA / total;
+      repartir(A, x, y, w, hA, !horiz);
+      repartir(B, x, y + hA, w, h - hA, !horiz);
+    }
+  }
+  repartir(items, 16, 16, 928, 468, true);
+
+  // Fondo: resto de paises, tenues; se desvanecen en treemap.
+  var enTop = {};
+  items.forEach(function (it) { enTop[it.p.id] = true; });
+  var gFondo = K.el('g', {}, svg);
+  M.paises.forEach(function (p) {
+    if (enTop[p.id]) return;
+    K.el('path', { d: K.paisPath(p, K.eq), fill: '#eef2f6', stroke: '#ffffff', 'stroke-width': 0.5 }, gFondo);
+  });
+
+  var gPaises = K.el('g', {}, svg);
+  var gRects = K.el('g', {}, svg);
+  var gEtq = K.el('g', {}, svg);
+  items.forEach(function (it) {
+    var p = it.p, v = it.v;
+    it.path = K.el('path', { d: K.paisPath(p, K.eq), fill: K.esc(v), stroke: '#ffffff', 'stroke-width': 0.5 }, gPaises);
+    it.rectEl = K.el('rect', { rx: 4, fill: K.esc(v), stroke: '#ffffff', 'stroke-width': 2, opacity: 0 }, gRects);
+    var colTexto = '#ffffff';
+    it.gEt = K.el('g', { opacity: 0, 'pointer-events': 'none' }, gEtq);
+    it.t1 = K.el('text', { 'text-anchor': 'middle', fill: colTexto, 'font-size': 13, 'font-weight': 700 }, it.gEt);
+    it.t1.textContent = ABREV[p.n] || p.n.slice(0, 3).toUpperCase();
+    it.t2 = K.el('text', { 'text-anchor': 'middle', fill: colTexto, 'font-size': 11 }, it.gEt);
+    it.t2.textContent = v;
+    var tip = '<b>' + p.n + '</b><br>Índice de actividad: ' + v + ' / 100';
+    it.path.addEventListener('mousemove', function (e) { K.mostrarTip(e.clientX, e.clientY, tip); });
+    it.path.addEventListener('mouseleave', K.ocultarTip);
+    it.rectEl.addEventListener('mousemove', function (e) { K.mostrarTip(e.clientX, e.clientY, tip); });
+    it.rectEl.addEventListener('mouseleave', K.ocultarTip);
+  });
+
+  function aplicar(e) {
+    gFondo.setAttribute('opacity', (1 - e).toFixed(3));
+    items.forEach(function (it) {
+      var r = it.rect;
+      // El poligono se desvanece mientras el rectangulo nace del centroide.
+      it.path.setAttribute('opacity', Math.max(0, 1 - e * 1.6).toFixed(3));
+      var x0 = it.cx - 2, y0 = it.cy - 2;
+      var x = x0 + (r.x - x0) * e, y = y0 + (r.y - y0) * e;
+      var w = 4 + (r.w - 4) * e, h = 4 + (r.h - 4) * e;
+      it.rectEl.setAttribute('x', x.toFixed(1));
+      it.rectEl.setAttribute('y', y.toFixed(1));
+      it.rectEl.setAttribute('width', Math.max(0.5, w).toFixed(1));
+      it.rectEl.setAttribute('height', Math.max(0.5, h).toFixed(1));
+      it.rectEl.setAttribute('opacity', Math.min(1, e * 2.5).toFixed(3));
+      // Etiqueta centrada en el rectangulo en curso; solo si cabe.
+      var cx = x + w / 2, cy = y + h / 2;
+      it.t1.setAttribute('x', cx.toFixed(1));
+      it.t1.setAttribute('y', (cy - 1).toFixed(1));
+      it.t2.setAttribute('x', cx.toFixed(1));
+      it.t2.setAttribute('y', (cy + 15).toFixed(1));
+      var cabe = (w > 46 && h > 28) ? 1 : 0;
+      it.gEt.setAttribute('opacity', (e * cabe).toFixed(3));
+    });
+  }
+
+  var t = 0, tDest = 0, rafId = null, tInicio = 0, tDesde = 0, DUR = 800;
+  function ease(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+  var bA = document.getElementById('btn-a'), bB = document.getElementById('btn-b');
+  function irA(dest) {
+    tDest = dest;
+    bA.classList.toggle('activo', dest === 0);
+    bB.classList.toggle('activo', dest === 1);
+    if (K.reducido || document.hidden) { t = dest; aplicar(t); return; }
+    if (rafId) cancelAnimationFrame(rafId);
+    tDesde = t; tInicio = performance.now();
+    (function paso(now) {
+      var u = Math.min(1, (now - tInicio) / DUR);
+      t = tDesde + (dest - tDesde) * ease(u);
+      aplicar(t);
+      if (u < 1 && !document.hidden) rafId = requestAnimationFrame(paso);
+      else { t = dest; aplicar(t); rafId = null; }
+    })(tInicio);
+  }
+  bA.addEventListener('click', function () { irA(0); });
+  bB.addEventListener('click', function () { irA(1); });
+  aplicar(0);
+})();
+</script>
+</body>
+</html>

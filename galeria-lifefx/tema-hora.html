@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema según la hora — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#2a78d6;--navy:#12355b;--linea:#2a78d6;--grid:#e6ebf0}
+body[data-tema="manana"]{--bg:#fdf6ec;--card:#fffdf7;--fg:#3d2c17;--mut:#8a6d4b;--line:#f0e2cd;--accent:#e07b39;--navy:#7c4a12;--linea:#e07b39;--grid:#f0e2cd}
+body[data-tema="noche"]{--bg:#0b1520;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--linea:#3fc1c7;--grid:#22303f}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;transition:background-color .6s ease,color .6s ease}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px;transition:color .6s ease}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px;transition:color .6s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:background-color .6s ease,border-color .6s ease}
+.controles{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--mut)}
+.controles input[type=range]{flex:1;min-width:160px;accent-color:var(--accent)}
+.controles output{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;transition:border-color .3s ease,background-color .6s ease,color .6s ease}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg path,svg circle,svg line{transition:stroke .6s ease,fill .6s ease}
+svg text{transition:fill .6s ease}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)} .t-grid{stroke:var(--grid)}
+.t-linea{stroke:var(--linea);fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.t-dot{fill:var(--linea)}
+.stop-g1{stop-color:var(--linea);stop-opacity:.28} .stop-g2{stop-color:var(--linea);stop-opacity:.02}
+body[data-tema="noche"] .t-linea{filter:drop-shadow(0 0 6px rgba(63,193,199,.8))}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-tema="tarde">
+<div class="wrap">
+  <h1>Tema según la hora <code>tema-hora</code></h1>
+  <p class="lead">La línea de nivel de servicio por hora cambia de tema sola según la hora del día: mañana cálida, tarde neutra, noche oscura con línea luminosa. Arrastra el deslizador para probarlo.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Línea de nivel de servicio por hora"></svg>
+    <div class="controles">
+      <label for="hora">Hora</label>
+      <input id="hora" type="range" min="0" max="23" step="1" value="14">
+      <output id="hora-out" for="hora">14:00 · Tarde</output>
+      <button id="ahora" type="button">Ahora</button>
+    </div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var vals=[88,87,86,86,85,86,88,90,91,92,91,90,89,90,91,92,91,90,89,88,87,88,89,88];
+var x0=46,x1=620,base=300,top=40,ymin=80,ymax=95;
+function X(i){return x0+(x1-x0)*i/23;}
+function Y(v){return base-(v-ymin)/(ymax-ymin)*(base-top);}
+[80,85,90,95].forEach(function(v){
+  var l=el('line',{x1:x0,x2:x1,y1:Y(v),y2:Y(v)});l.setAttribute('class','t-grid');svg.appendChild(l);
+  var t=el('text',{x:x0-8,y:Y(v)+4,'text-anchor':'end','font-size':'11'});t.setAttribute('class','t-mut');
+  t.textContent=v+' %';svg.appendChild(t);
+});
+var defs=el('defs',{});
+var grad=el('linearGradient',{id:'gradHora',x1:'0',y1:'0',x2:'0',y2:'1'});
+var s1=el('stop',{offset:'0'});s1.setAttribute('class','stop-g1');
+var s2=el('stop',{offset:'1'});s2.setAttribute('class','stop-g2');
+grad.appendChild(s1);grad.appendChild(s2);defs.appendChild(grad);svg.appendChild(defs);
+var dArea='M'+X(0).toFixed(1)+' '+base+' '+vals.map(function(v,i){return 'L'+X(i).toFixed(1)+' '+Y(v).toFixed(1);}).join(' ')+' L'+X(23).toFixed(1)+' '+base+' Z';
+var area=el('path',{d:dArea,fill:'url(#gradHora)'});svg.appendChild(area);
+var dLine='M'+vals.map(function(v,i){return X(i).toFixed(1)+' '+Y(v).toFixed(1);}).join(' L');
+var line=el('path',{d:dLine});line.setAttribute('class','t-linea');svg.appendChild(line);
+vals.forEach(function(v,i){
+  var c=el('circle',{cx:X(i),cy:Y(v),r:3.5});c.setAttribute('class','t-dot');svg.appendChild(c);
+  if(i%4===0){var t=el('text',{x:X(i),y:base+20,'text-anchor':'middle','font-size':'11'});t.setAttribute('class','t-mut');t.textContent=String(i).padStart(2,'0')+':00';svg.appendChild(t);}
+});
+function temaDe(h){return (h>=6&&h<12)?'manana':(h>=12&&h<19)?'tarde':'noche';}
+function nombreDe(h){return (h>=6&&h<12)?'Mañana':(h>=12&&h<19)?'Tarde':'Noche';}
+var slider=document.getElementById('hora'),out=document.getElementById('hora-out');
+function aplicar(h){
+  document.body.setAttribute('data-tema',temaDe(h));
+  out.textContent=String(h).padStart(2,'0')+':00 · '+nombreDe(h);
+  slider.value=h;
+}
+slider.addEventListener('input',function(){aplicar(+slider.value);});
+document.getElementById('ahora').addEventListener('click',function(){aplicar(new Date().getHours());});
+aplicar(new Date().getHours());
+})();
+</script>
+</body>
+</html>

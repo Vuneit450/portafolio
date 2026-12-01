@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · radar-paralelas — Radar + coordenadas paralelas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:760px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.pair{display:flex;gap:12px;flex-wrap:wrap}
+.pair svg{flex:1 1 300px;width:100%;height:auto;display:block;min-width:280px}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.act{background:#14b8d4;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.lectura{font-size:13px;color:#14466b;min-height:18px;margin:8px 0 0}
+body.noanim *{animation:none!important;transition:none!important}
+svg text{font-family:inherit}
+.vista{transition:opacity .45s ease,transform .45s ease}
+.vista.oculta{opacity:0;transform:scale(.96);pointer-events:none}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>combinación sincronizada</span></header>
+<main>
+<h1>Radar + coordenadas paralelas <code>radar-paralelas</code></h1>
+<p class="desc">El mismo perfil multivariante en dos lecturas: el radar da la forma de un vistazo y las paralelas dan el detalle por eje, con brush. Arrastra un rango sobre un eje y el radar se recalcula solo con las categorías que pasan el filtro.</p>
+<div class="demo"><div class="pair"><svg id="svgR" viewBox="0 0 320 300" role="img" aria-label="Radar del perfil seleccionado o del promedio filtrado"><g id="gR"></g></svg><svg id="svgP" viewBox="0 0 320 300" role="img" aria-label="Coordenadas paralelas con brush por eje"><g id="gP"></g></svg></div></div>
+<div class="ctrl"><button id="btnQuitar">Quitar filtro</button></div>
+<p class="lectura" id="lectura"></p>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Al picar una línea de las paralelas, el radar muestra esa categoría. Al picar un vértice del radar, su eje se resalta en las paralelas.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+
+var EJES=['Calidad','Rapidez','Atención','Resolución','Satisfacción'];
+var AXC=['#0d2340','#14b8d4','#2a78d6','#1baf7a','#eda100'];
+var CATS=[
+ {n:'A',c:'#0d2340',total:480,p:[88,74,92,81,69],prev:[80,79,85,75,74]},
+ {n:'B',c:'#14b8d4',total:360,p:[72,91,64,78,85],prev:[76,84,70,72,80]},
+ {n:'C',c:'#2a78d6',total:290,p:[95,68,77,90,73],prev:[88,74,71,84,78]},
+ {n:'D',c:'#1baf7a',total:240,p:[66,83,89,71,94],prev:[70,78,84,76,88]},
+ {n:'E',c:'#eda100',total:180,p:[81,59,93,66,88],prev:[75,66,88,71,82]},
+ {n:'F',c:'#6250d6',total:120,p:[58,77,71,95,62],prev:[64,71,76,89,68]}
+];
+var MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+var NS='http://www.w3.org/2000/svg';
+function el(t,a,txt){var e=document.createElementNS(NS,t);if(a)for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e;}
+function pts(cx,cy,R,vals){return vals.map(function(v,i){var a=-Math.PI/2+i*2*Math.PI/vals.length,r=R*Math.max(0,v)/100;return [cx+Math.cos(a)*r,cy+Math.sin(a)*r];});}
+function pol(g,cx,cy,R,vals,attrs){var p=pts(cx,cy,R,vals).map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1);}).join(' ');var at={points:p};for(var k in (attrs||{}))at[k]=attrs[k];var e=el('polygon',at);g.appendChild(e);return e;}
+function rejilla(g,cx,cy,R){[25,50,75,100].forEach(function(v){pol(g,cx,cy,R,[v,v,v,v,v],{fill:'none',stroke:'#dfe5ee','stroke-width':1});});for(var i=0;i<5;i++){var a=-Math.PI/2+i*2*Math.PI/5;g.appendChild(el('line',{x1:cx,y1:cy,x2:(cx+Math.cos(a)*R).toFixed(1),y2:(cy+Math.sin(a)*R).toFixed(1),stroke:'#e7ecf2','stroke-width':1}));g.appendChild(el('text',{x:(cx+Math.cos(a)*(R+18)).toFixed(1),y:(cy+Math.sin(a)*(R+18)+4).toFixed(1),'text-anchor':'middle','font-size':11,fill:'#4a5a75'},EJES[i]));}}
+function limpiar(g){while(g.firstChild)g.removeChild(g.firstChild);}
+function leer(t){var e=document.getElementById('lectura');if(e)e.textContent=t;}
+function perfilMes(cat,m){return cat.p.map(function(v,i){var d=Math.round(Math.sin((m+1)*1.7+i*2.3+cat.n.charCodeAt(0))*8);return Math.max(5,Math.min(100,v+d));});}
+function media(a){return a.reduce(function(s,v){return s+v;},0)/a.length;}
+function escala(v,v0,v1,c0,c1){var t=Math.max(0,Math.min(1,(v-v0)/(v1-v0)));function hx(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}var a=hx(c0),b=hx(c1);return 'rgb('+Math.round(a[0]+(b[0]-a[0])*t)+','+Math.round(a[1]+(b[1]-a[1])*t)+','+Math.round(a[2]+(b[2]-a[2])*t)+')';}
+
+/* ===== EFECTO (extraer a efectos/radar-paralelas.js) ===== */
+LifeFX.efecto('radar-paralelas', { titulo: 'Radar + coordenadas paralelas', para: ['radar', 'paralelas'], costo: 'alto', descripcion: 'El mismo perfil en dos lecturas: radar y coordenadas paralelas con brush. El brush filtra categorías y el radar muestra su promedio; picar una línea muestra esa categoría.', aplicar: function (c) {
+  var gR = c.radar.querySelector('#gR'), gP = c.paralelas.querySelector('#gP');
+  var sel = -1, eje = -1, filtro = null; // filtro: {eje, lo, hi}
+  var AX = [40, 95, 150, 205, 260], Y0 = 30, Y1 = 250;
+  function Y(v) { return Y1 - v * (Y1 - Y0) / 100; }
+  function V(y) { return Math.max(0, Math.min(100, (Y1 - y) / (Y1 - Y0) * 100)); }
+  function pasan() { return CATS.map(function (_, i) { return i; }).filter(function (i) { return !filtro || (CATS[i].p[filtro.eje] >= filtro.lo && CATS[i].p[filtro.eje] <= filtro.hi); }); }
+  function dibujaRadar() {
+    limpiar(gR);
+    var vals, etiqueta, color = '#14466b';
+    if (sel >= 0) { vals = CATS[sel].p; etiqueta = 'Categoría ' + CATS[sel].n; color = CATS[sel].c; }
+    else { var ok = pasan(); vals = EJES.map(function (_, j) { return Math.round(ok.reduce(function (s, i) { return s + CATS[i].p[j]; }, 0) / Math.max(1, ok.length)); }); etiqueta = ok.length === 6 ? 'Promedio de las 6 categorías' : 'Promedio de ' + ok.length + ' de 6 categorías'; }
+    rejilla(gR, 160, 148, 102);
+    pol(gR, 160, 148, 102, vals, {fill: color, 'fill-opacity': 0.25, stroke: color, 'stroke-width': 2});
+    pts(160, 148, 102, vals).forEach(function (q, i) {
+      var dot = el('circle', {cx: q[0].toFixed(1), cy: q[1].toFixed(1), r: eje === i ? 7 : 5, fill: eje === i ? AXC[i] : color, stroke: '#fff', 'stroke-width': 1.5, style: 'cursor:pointer'});
+      dot.addEventListener('click', function () { eje = (eje === i ? -1 : i); dibujaRadar(); dibujaParalelas(); leer(eje < 0 ? etiqueta : EJES[eje] + ' resaltado en las paralelas'); });
+      gR.appendChild(dot);
+    });
+    gR.appendChild(el('text', {x: 160, y: 290, 'text-anchor': 'middle', 'font-size': 12, fill: '#14466b', 'font-weight': 'bold'}, etiqueta));
+  }
+  function dibujaParalelas() {
+    limpiar(gP);
+    var ok = pasan();
+    for (var j = 0; j < 5; j++) {
+      gP.appendChild(el('line', {x1: AX[j], y1: Y0, x2: AX[j], y2: Y1, stroke: eje === j ? '#0d2340' : '#c8d2de', 'stroke-width': eje === j ? 3 : 1.5}));
+      gP.appendChild(el('text', {x: AX[j], y: 18, 'text-anchor': 'middle', 'font-size': 10, fill: eje === j ? '#0d2340' : '#4a5a75', 'font-weight': eje === j ? 'bold' : 'normal'}, EJES[j].slice(0, 5)));
+      gP.appendChild(el('text', {x: AX[j], y: 268, 'text-anchor': 'middle', 'font-size': 10, fill: '#6b7a94'}, '0–100'));
+    }
+    if (filtro) {
+      gP.appendChild(el('rect', {x: AX[filtro.eje] - 16, y: Y(filtro.hi), width: 32, height: Math.max(2, Y(filtro.lo) - Y(filtro.hi)), fill: '#14b8d4', 'fill-opacity': 0.25, stroke: '#14b8d4'}));
+    }
+    CATS.forEach(function (cat, i) {
+      var d = cat.p.map(function (v, j) { return (j === 0 ? 'M' : 'L') + AX[j] + ' ' + Y(v).toFixed(1); }).join(' ');
+      var pasa = ok.indexOf(i) >= 0;
+      var ln = el('path', {d: d, fill: 'none', stroke: cat.c, 'stroke-width': sel === i ? 3.5 : 2, opacity: pasa ? (sel < 0 || sel === i ? 1 : 0.35) : 0.12, style: 'cursor:pointer'});
+      ln.addEventListener('click', function () { sel = (sel === i ? -1 : i); dibujaRadar(); dibujaParalelas(); leer(sel < 0 ? 'Promedio de las categorías que pasan el filtro' : 'Categoría ' + cat.n + ' · perfil en el radar'); });
+      gP.appendChild(ln);
+    });
+    gP.appendChild(el('text', {x: 16, y: 292, 'font-size': 12, fill: '#6b7a94'}, 'Arrastra sobre un eje para filtrar · pica una línea'));
+  }
+  var svgP = c.paralelas, brush = null;
+  function posY(ev) { var r = svgP.getBoundingClientRect(); return (ev.clientY - r.top) * 300 / r.height; }
+  svgP.addEventListener('pointerdown', function (ev) {
+    var r = svgP.getBoundingClientRect(), x = (ev.clientX - r.left) * 320 / r.width, y = posY(ev);
+    var j = -1; AX.forEach(function (ax, k) { if (Math.abs(x - ax) < 20) j = k; });
+    if (j < 0 || y < Y0 - 10 || y > Y1 + 10) return;
+    brush = {eje: j, y0: y, y1: y};
+    svgP.setPointerCapture(ev.pointerId);
+  });
+  svgP.addEventListener('pointermove', function (ev) { if (brush) { brush.y1 = posY(ev); filtro = {eje: brush.eje, lo: V(Math.max(brush.y0, brush.y1)), hi: V(Math.min(brush.y0, brush.y1))}; dibujaRadar(); dibujaParalelas(); } });
+  svgP.addEventListener('pointerup', function () {
+    if (!brush) return;
+    if (Math.abs(brush.y1 - brush.y0) < 6) { filtro = null; }
+    else { filtro = {eje: brush.eje, lo: V(Math.max(brush.y0, brush.y1)), hi: V(Math.min(brush.y0, brush.y1))}; sel = -1; leer('Filtro: ' + EJES[filtro.eje] + ' entre ' + Math.round(filtro.lo) + ' y ' + Math.round(filtro.hi) + ' · ' + pasan().length + ' categorías'); }
+    brush = null; dibujaRadar(); dibujaParalelas();
+  });
+  document.getElementById('btnQuitar').addEventListener('click', function () { filtro = null; sel = -1; eje = -1; dibujaRadar(); dibujaParalelas(); leer('Sin filtro · promedio de las 6 categorías'); });
+  dibujaRadar(); dibujaParalelas();
+  leer('Promedio de las 6 categorías');
+  window.__fxTest = function () {
+    filtro = {eje: 0, lo: 80, hi: 100}; sel = -1;
+    dibujaRadar(); dibujaParalelas();
+    var ok = pasan();
+    if (ok.length !== 3) return 'FAIL pasan=' + ok.length;
+    document.getElementById('btnQuitar').dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    if (filtro !== null) return 'FAIL filtro no se quitó';
+    return 'OK radar-paralelas filtro Calidad 80-100 pasa 3 (A,C,E)';
+  };
+} });
+/* ===== FIN EFECTO ===== */
+(function () {
+  LifeFX.efectos['radar-paralelas'].aplicar({ radar: document.getElementById('svgR'), paralelas: document.getElementById('svgP'), u: LifeFX.u, FX: LifeFX });
+})();
+
+</script>
+</body>
+</html>

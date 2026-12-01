@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · sankey-acordes — Sankey ↔ acordes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph entre tipos de gráfico</span></header>
+<main>
+<h1>Sankey ↔ acordes <code>sankey-acordes</code></h1>
+<p class="desc">Los mismos flujos como Sankey y como acordes. Las bandas se curvan y se cierran en círculo hasta formar el anillo; el grosor de cada flujo se conserva.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Sankey que se convierte en acordes"></svg>
+</div>
+<div class="ctrl"><button id="b0" aria-pressed="true">Sankey</button><button id="b1" aria-pressed="false">Acordes</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Sankey y acordes con los mismos 6 flujos de ejemplo (3 orígenes, 3 destinos, total 112). El morph muestrea cada banda y la interpola punto a punto.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/sankey-acordes.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/sankey-acordes.js) ===== */
+// Los mismos flujos como Sankey (bandas de izquierda a derecha) y como acordes (cintas en círculo): las bandas se curvan y se cierran en círculo hasta formar el anillo de acordes; el grosor de cada flujo se conserva.
+LifeFX.efecto('sankey-acordes', { titulo: 'Sankey ↔ acordes', para: [['sankey', 'chord']], costo: 'medio', descripcion: 'Los mismos flujos como Sankey (bandas de izquierda a derecha) y como acordes (cintas en círculo): las bandas se curvan y se cierran en círculo hasta formar el anillo de acordes; el grosor de cada flujo se conserva.', aplicar: function (c) {
+  var u = c.u, D = c.dur || 650, N = 40;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function muestra(d) {
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    var holder = document.getElementById('fxMorphTmp');
+    if (!holder) { holder = document.createElementNS(u.NS, 'svg'); holder.setAttribute('id', 'fxMorphTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [], i, p;
+    for (i = 0; i < N; i++) { p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+  }
+  var pares = (c.morph || []).map(function (m) { return { el: m.el, a: muestra(m.de), b: muestra(m.a) }; });
+  var noanim = document.body.classList.contains('noanim');
+  function aplica(e) {
+    pares.forEach(function (m) { m.el.setAttribute('d', interp(m.a, m.b, e)); });
+    (c.attrs || []).forEach(function (a) {
+      for (var k in a.to) { a.el.setAttribute(k, (a.from[k] + (a.to[k] - a.from[k]) * e).toFixed(2)); }
+    });
+    if (c.custom) c.custom(e);
+  }
+  if (noanim) { aplica(1); if (c.onDone) c.onDone(); return; }
+  var t0 = null;
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    aplica(ease(p));
+    if (p < 1) requestAnimationFrame(frame);
+    else if (c.onDone) c.onDone();
+  }
+  requestAnimationFrame(frame);
+} });
+/* ===== FIN EFECTO ===== */
+</script>
+<script>
+/* Demo: Sankey ↔ acordes. */
+(function () {
+  'use strict';
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  var COL = ['#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834', '#0d2340'];
+  function mk(t, a, parent) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(x, y, s, parent, a) { var t = mk('text', a || {}, parent); t.setAttribute('x', x); t.setAttribute('y', y); t.textContent = s; return t; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  var efecto = LifeFX.efectos['sankey-acordes'];
+  var modo = 'sankey';
+  window.__modo = modo;
+  svg.dataset.modo = modo;
+  function setBotones(a, b) {
+    var b0 = document.getElementById('b0'), b1 = document.getElementById('b1');
+    if (b0) b0.setAttribute('aria-pressed', a ? 'true' : 'false');
+    if (b1) b1.setAttribute('aria-pressed', b ? 'true' : 'false');
+  }
+
+  var SRC = [{id: 'X', tot: 45, color: '#14466b'}, {id: 'Y', tot: 35, color: '#14b8d4'}, {id: 'Z', tot: 32, color: '#eda100'}];
+  var DST = [{id: 'P', tot: 40}, {id: 'Q', tot: 35}, {id: 'R', tot: 37}];
+  var FLOWS = [
+    {s: 'X', t: 'P', v: 30}, {s: 'X', t: 'Q', v: 15},
+    {s: 'Y', t: 'P', v: 10}, {s: 'Y', t: 'R', v: 25},
+    {s: 'Z', t: 'Q', v: 20}, {s: 'Z', t: 'R', v: 12}
+  ];
+  var TOT = 112, Y0 = 40, YH = 260, CX = 320, CY = 180;
+  var g = mk('g', {'font-family': 'inherit', 'font-size': '13', fill: '#4a5a75', 'text-anchor': 'middle'}, svg);
+  function polar(cx, cy, r, deg) { var a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+  function sector(cx, cy, rOut, rIn, a0, a1) {
+    var p0 = polar(cx, cy, rOut, a0), p1 = polar(cx, cy, rOut, a1), p2 = polar(cx, cy, rIn, a1), p3 = polar(cx, cy, rIn, a0);
+    var large = (a1 - a0) > 180 ? 1 : 0;
+    return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + rOut + ' ' + rOut + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) +
+      ' L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) + ' A' + rIn + ' ' + rIn + ' 0 ' + large + ' 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' Z';
+  }
+  // Segmentos Sankey: [y0, y1] por origen y destino
+  var segS = {}, segT = {}, y = Y0;
+  SRC.forEach(function (s) { segS[s.id] = [y, y + s.tot / TOT * YH]; y += s.tot / TOT * YH; });
+  y = Y0;
+  DST.forEach(function (d) { segT[d.id] = [y, y + d.tot / TOT * YH]; y += d.tot / TOT * YH; });
+  // Arcos del acorde: grupos en orden X, Y, Z, P, Q, R alrededor del círculo
+  var grupos = SRC.concat(DST), arcG = {}, aAcc = 0;
+  grupos.forEach(function (gr) {
+    var span = gr.tot / TOT * 360;
+    arcG[gr.id] = [aAcc, aAcc + span];
+    aAcc += span;
+  });
+  // Segmentos de flujo dentro de cada grupo (en orden de aparición)
+  var usoS = {X: 0, Y: 0, Z: 0}, usoT = {P: 0, Q: 0, R: 0};
+  FLOWS.forEach(function (f) {
+    var s0 = segS[f.s][0] + usoS[f.s] / TOT * YH, s1 = s0 + f.v / TOT * YH;
+    var t0 = segT[f.t][0] + usoT[f.t] / TOT * YH, t1 = t0 + f.v / TOT * YH;
+    usoS[f.s] += f.v; usoT[f.t] += f.v;
+    f.sankeyD = 'M150 ' + s0.toFixed(1) + ' C300 ' + s0.toFixed(1) + ' 340 ' + t0.toFixed(1) + ' 490 ' + t0.toFixed(1) +
+      ' L490 ' + t1.toFixed(1) + ' C340 ' + t1.toFixed(1) + ' 300 ' + s1.toFixed(1) + ' 150 ' + s1.toFixed(1) + ' Z';
+    // cinta del acorde: del arco del origen al del destino (radio interior 100)
+    var aS0 = arcG[f.s][0] + (usoS[f.s] - f.v) / SRC.find(function (s) { return s.id === f.s; }).tot * (arcG[f.s][1] - arcG[f.s][0]);
+    var aS1 = arcG[f.s][0] + usoS[f.s] / SRC.find(function (s) { return s.id === f.s; }).tot * (arcG[f.s][1] - arcG[f.s][0]);
+    var aT0 = arcG[f.t][0] + (usoT[f.t] - f.v) / DST.find(function (d) { return d.id === f.t; }).tot * (arcG[f.t][1] - arcG[f.t][0]);
+    var aT1 = arcG[f.t][0] + usoT[f.t] / DST.find(function (d) { return d.id === f.t; }).tot * (arcG[f.t][1] - arcG[f.t][0]);
+    var pA = polar(CX, CY, 100, aS0), pB = polar(CX, CY, 100, aS1), pC = polar(CX, CY, 100, aT1), pD = polar(CX, CY, 100, aT0);
+    f.chordD = 'M' + pA[0].toFixed(1) + ' ' + pA[1].toFixed(1) + ' A100 100 0 0 1 ' + pB[0].toFixed(1) + ' ' + pB[1].toFixed(1) +
+      ' Q' + CX + ' ' + CY + ' ' + pC[0].toFixed(1) + ' ' + pC[1].toFixed(1) +
+      ' A100 100 0 0 1 ' + pD[0].toFixed(1) + ' ' + pD[1].toFixed(1) + ' Q' + CX + ' ' + CY + ' ' + pA[0].toFixed(1) + ' ' + pA[1].toFixed(1) + ' Z';
+    f.color = SRC.find(function (s) { return s.id === f.s; }).color;
+  });
+  // Nodos Sankey (rectángulos) y nodos acorde (arcos)
+  var nodeEls = [], nodeLabs = [];
+  grupos.forEach(function (gr, gi) {
+    var isSrc = gi < 3;
+    var seg = isSrc ? segS[gr.id] : segT[gr.id];
+    var rectD = 'M' + (isSrc ? 110 : 490) + ' ' + seg[0].toFixed(1) + ' h40 v' + (seg[1] - seg[0]).toFixed(1) + ' h-40 Z';
+    var arcD = sector(CX, CY, 122, 100, arcG[gr.id][0], arcG[gr.id][1]);
+    nodeEls.push(mk('path', {d: rectD, fill: gr.color || '#6250d6', stroke: '#fff', 'stroke-width': 1.5}, g));
+    var am = (arcG[gr.id][0] + arcG[gr.id][1]) / 2, pm = polar(CX, CY, 138, am);
+    nodeLabs.push({el: txt(isSrc ? 100 : 540, (seg[0] + seg[1]) / 2 + 4, gr.id, g, {'text-anchor': isSrc ? 'end' : 'start', 'font-weight': '700', fill: '#16203a'}),
+      sx: isSrc ? 100 : 540, sy: (seg[0] + seg[1]) / 2 + 4, cx2: pm[0], cy2: pm[1], anchorS: isSrc ? 'end' : 'start'});
+    nodeEls[nodeEls.length - 1].dataset.rect = rectD;
+    nodeEls[nodeEls.length - 1].dataset.arc = arcD;
+  });
+  var bandEls = FLOWS.map(function (f) {
+    return mk('path', {d: f.sankeyD, fill: f.color, opacity: 0.7}, g);
+  });
+  function spec(aCho) {
+    var morph = [];
+    bandEls.forEach(function (el, i) { morph.push({el: el, de: aCho ? FLOWS[i].sankeyD : FLOWS[i].chordD, a: aCho ? FLOWS[i].chordD : FLOWS[i].sankeyD}); });
+    nodeEls.forEach(function (el, i) { morph.push({el: el, de: aCho ? el.dataset.rect : el.dataset.arc, a: aCho ? el.dataset.arc : el.dataset.rect}); });
+    var attrs = nodeLabs.map(function (nl) {
+      return {el: nl.el,
+        from: aCho ? {x: nl.sx, y: nl.sy} : {x: nl.cx2, y: nl.cy2},
+        to: aCho ? {x: nl.cx2, y: nl.cy2} : {x: nl.sx, y: nl.sy}};
+    });
+    return {u: LifeFX.u, morph: morph, attrs: attrs, dur: 800, custom: function (e) {
+      nodeLabs.forEach(function (nl) {
+        var an = (e < 0.5) ? nl.anchorS : 'middle';
+        nl.el.setAttribute('text-anchor', an);
+      });
+    }, onDone: function () { modo = aCho ? 'acordes' : 'sankey'; window.__modo = modo; svg.dataset.modo = modo; }};
+  }
+  function morph(aCho) { if ((aCho && modo === 'acordes') || (!aCho && modo === 'sankey')) return; setBotones(!aCho, aCho); efecto.aplicar(spec(aCho)); }
+  document.getElementById('b0').addEventListener('click', function () { morph(false); });
+  document.getElementById('b1').addEventListener('click', function () { morph(true); });
+
+})();
+</script>
+</body>
+</html>

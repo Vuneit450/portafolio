@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto en cascada — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--amber:#eda100;--orange:#eb6834;--blue:#2a78d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bar{fill:var(--blue)}
+.bar.vital{fill:var(--navy)}
+.conector{stroke:var(--orange);stroke-width:2;stroke-dasharray:4 3}
+.nota{margin-top:12px;font-size:14px}
+.nota b{color:var(--navy)}
+.cum{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto en cascada</h1>
+  <p class="sub">El Pareto como escalera: cada barra arranca donde terminó la anterior, así el acumulado se lee subiendo peldaño a peldaño hasta el 100 %.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Pareto en cascada: cada barra arranca donde terminó la anterior"></svg>
+    <p class="nota" id="nota"></p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[
+    {n:'Retraso',v:148},{n:'Pieza falt.',v:112},{n:'Error reg.',v:86},{n:'Daño',v:64},
+    {n:'Stock',v:41},{n:'Doc.',v:29},{n:'Transporte',v:18},{n:'Otros',v:11}
+  ];
+  var total=DATA.reduce(function(s,d){return s+d.v;},0);
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=56, X1=660, PX1=590, Y0=20, Y1=340, BW=54, GAP=14;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yP(p){return Y1-(p/100)*(Y1-Y0);}
+  var step=(PX1-X0)/DATA.length;
+  [0,25,50,75,100].forEach(function(p){
+    svg.appendChild(el('line',{x1:X0,y1:yP(p),x2:X1,y2:yP(p),stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yP(p)+4,'text-anchor':'end'}); t.textContent=p+'%'; svg.appendChild(t);
+  });
+  var acc=0, cum=[];
+  DATA.forEach(function(d,i){
+    var share=d.v/total*100, yTop=yP(acc+share), yBot=yP(acc);
+    var x=X0+i*step+GAP/2;
+    svg.appendChild(el('rect',{x:x,y:yTop,width:BW,height:yBot-yTop,rx:3,class:'bar'+(acc+share<=80?' vital':'')}));
+    if(i<DATA.length-1){
+      var hBar=yBot-yTop, vl;
+      if(hBar<18){ vl=el('text',{x:x+BW+4,y:(yTop+yBot)/2+4,'font-weight':'700',fill:'#142033'}); }
+      else { vl=el('text',{x:x+BW/2,y:yTop+hBar/2+4,'text-anchor':'middle','font-weight':'700',fill:'#fff'}); }
+      vl.textContent='+'+share.toFixed(1)+'%'; svg.appendChild(vl);
+    }
+    var lab=el('text',{x:x+BW/2,y:Y1+16,'text-anchor':'middle'}); lab.textContent=d.n; svg.appendChild(lab);
+    var cl=el('text',{x:x+BW/2,y:Y1+32,'text-anchor':'middle','font-weight':'700',fill:'#142033'}); cl.textContent=d.v+' casos'; svg.appendChild(cl);
+    acc+=share; cum.push(acc);
+    // conector al siguiente peldaño
+    if(i<DATA.length-1){
+      var nx=X0+(i+1)*step+GAP/2;
+      svg.appendChild(el('line',{x1:x+BW,y1:yTop,x2:nx,y2:yTop,class:'conector'}));
+    }
+    // marca del acumulado en el borde derecho de la barra
+    var cm=el('text',{x:x+BW/2,y:yTop-6,'text-anchor':'middle',fill:'#eb6834','font-weight':'700',class:'cum'}); cm.textContent=acc.toFixed(1)+'%'; svg.appendChild(cm);
+  });
+  // barra total
+  var tx=610;
+  svg.appendChild(el('rect',{x:tx,y:yP(100),width:34,height:Y1-yP(100),rx:3,fill:'#0D2340'}));
+  var tt=el('text',{x:tx+17,y:yP(100)+16,'text-anchor':'middle','font-weight':'700',fill:'#fff'}); tt.textContent='100 %'; svg.appendChild(tt);
+  var tl=el('text',{x:tx+17,y:Y1+16,'text-anchor':'middle'}); tl.textContent='Total'; svg.appendChild(tl);
+  document.getElementById('nota').innerHTML='Cada peldaño suma su parte: tras <b>Retraso + Pieza falt.</b> la escalera ya va por el <b>'+cum[1].toFixed(1)+' %</b>, '+
+    'y con <b>Error reg.</b> llega al <b>'+cum[2].toFixed(1)+' %</b>. Los últimos 4 peldaños juntos apenas añaden el <b>'+(100-cum[3]).toFixed(1)+' %</b>.';
+})();
+</script>
+</body>
+</html>

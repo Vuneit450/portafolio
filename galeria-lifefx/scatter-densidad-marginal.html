@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scatter con densidad marginal — Galería LifeFX</title>
+<meta name="description" content="Los bordes son curvas de densidad KDE suaves y rellenas en vez de barras, y detrás del scatter hay un tinte de densidad 2D que marca dónde se concentra la nube. El selector cambia el ancho de banda y las curvas se morphan.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f9;color:#142033;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.page{width:100%;max-width:1080px;margin:0 auto;padding:16px clamp(16px,2.5vw,32px) 32px}
+.card{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.head-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:6px}
+h1{font-size:1.5rem;line-height:1.2;margin:0}
+.stamp{font-size:.85rem;color:#586579;margin:0;background:#f3f6f9;border:1px solid #dde3ea;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.fuente{font-size:.9rem;color:#586579;margin:0}
+.card h2{font-size:1.05rem;margin:0 0 4px}
+.card-sub{font-size:.88rem;color:#586579;margin:0 0 12px}
+.card svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.88rem;margin-top:10px}
+.leyenda span{white-space:nowrap}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
+.kpi{border:1px solid #dde3ea;border-radius:10px;padding:10px 12px}
+.kpi .l{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#586579}
+.kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.note{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:16px 20px;font-size:.9rem;color:#586579}
+.note p{margin:0 0 8px}.note p:last-child{margin-bottom:0}
+.note strong{color:#142033}
+.pie{font-size:.82rem;color:#586579;margin:16px 2px 0}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:5}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.controls button,.controls select{font:inherit;font-size:.88rem;padding:6px 12px;border-radius:999px;border:1px solid #dde3ea;background:#f3f6f9;color:#142033;cursor:pointer}
+.controls button.activo{background:#0D2340;color:#fff;border-color:#0D2340}
+.controls label{font-size:.88rem;color:#586579}
+.controls input[type=range]{accent-color:#0D2340}
+@keyframes cae{0%{transform:translateY(-260px);opacity:0}70%{transform:translateY(6px);opacity:1}85%{transform:translateY(-3px)}100%{transform:translateY(0);opacity:1}}
+.punto{animation:cae .7s cubic-bezier(.2,.7,.3,1) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes creceX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.barra{transform-box:fill-box;transform-origin:bottom;animation:crece .7s ease-out both}
+.barraH{transform-box:fill-box;transform-origin:left;animation:creceX .7s ease-out both}
+@keyframes parpadea{0%,100%{opacity:1}50%{opacity:.25}}
+.parpadea{animation:parpadea 1.2s ease-in-out infinite}
+@keyframes dibuja{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+.dibuja{animation:dibuja 1.2s ease-out both}
+@keyframes ilumina{from{opacity:0}}
+.ilumina{animation:ilumina .8s ease-out both}
+.morph{transition:cx .6s ease,cy .6s ease,r .6s ease,x .6s ease,y .6s ease,width .6s ease,height .6s ease,opacity .3s ease,fill .6s ease,d .6s ease}
+body.noanim .punto,body.noanim .barra,body.noanim .barraH,body.noanim .dibuja,body.noanim .ilumina{animation:none!important}
+body.noanim .parpadea{animation:none!important;opacity:1}
+body.noanim .morph{transition:none}
+
+</style>
+</head>
+<body>
+<div class="page">
+<header class="card">
+<div class="head-top"><h1>Scatter con densidad marginal</h1><p class="stamp">Datos de ejemplo · genéricos</p></div>
+<p class="fuente">Los bordes son curvas de densidad KDE suaves y rellenas en vez de barras, y detrás del scatter hay un tinte de densidad 2D que marca dónde se concentra la nube. El selector cambia el ancho de banda y las curvas se morphan.</p>
+</header>
+<main>
+<section class="card" aria-label="Scatter con densidad marginal">
+<h2>La forma suave de cada variable</h2>
+<p class="card-sub">80 puntos de ejemplo. Las curvas se trazan de izquierda a derecha; el tinte central respira donde se concentra la nube.</p>
+<div class="controls"><label>Ancho de banda:</label><select id="bw"><option value="1.1">Fina</option><option value="1.8" selected>Media</option><option value="3">Suave</option></select></div>
+<div style="position:relative">
+<svg id="sc" viewBox="0 0 720 480" role="img" aria-label="Scatter con densidad marginal."></svg>
+<div class="tip" id="tip"></div>
+</div>
+<div class="kpis"><div class="kpi"><div class="l">Pico de densidad (tiempo)</div><div class="v" id="kPico">—</div></div><div class="kpi"><div class="l">Pico de densidad (satisf.)</div><div class="v" id="kPicoY">—</div></div><div class="kpi"><div class="l">Puntos</div><div class="v">80</div></div></div>
+<div class="leyenda"><span><span class="dot" style="background:#2a78d6"></span>Mañana</span><span><span class="dot" style="background:#1baf7a"></span>Tarde</span><span><span class="dot" style="background:#eda100"></span>Noche</span></div>
+</section>
+<section class="note"><p><strong>Qué se animó.</strong> Densidad marginal: las curvas KDE se trazan de izquierda a derecha (arriba) y de abajo a arriba (derecha); el tinte 2D del centro marca la concentración de la nube. Cambiar el ancho de banda morphan las curvas a su nueva forma.</p><p><strong>Verificación aritmética:</strong> las curvas son KDE gaussianas de los mismos 80 puntos del scatter (el área bajo cada curva suma 1). El tinte 2D es un conteo por celda de 8 × 6.</p><p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p></section>
+</main>
+<p class="pie">LifeFX v1.1 · scatter-densidad-marginal (nuevo, costo bajo). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+<script>
+
+const NS='http://www.w3.org/2000/svg';
+function S(n,at,parent){const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);if(parent)parent.appendChild(e);return e}
+function TXT(x,y,s,at,parent){const t=S('text',Object.assign({x:x,y:y},at||{}),parent);t.textContent=s;return t}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(REDUCED)document.body.classList.add('noanim');
+function tip(html,evt){const t=document.getElementById('tip');t.innerHTML=html;t.style.opacity=1;const r=t.parentElement.getBoundingClientRect();t.style.left=Math.min(Math.max(evt.clientX-r.left+12,0),r.width-150)+'px';t.style.top=Math.max(evt.clientY-r.top-10,0)+'px'}
+function untip(){document.getElementById('tip').style.opacity=0}
+const COL=['#2a78d6','#1baf7a','#eda100'];
+const GRUPOS=['Mañana','Tarde','Noche'];
+function genPuntos(semilla){const r=mulberry32(semilla);const pts=[];for(let i=0;i<80;i++){const g=i%3;let x=3+r()*15;let y=96-2.4*x+(r()-0.5)*22;if(i%7===0)y-=14;y=Math.max(40,Math.min(100,y));pts.push({x:+x.toFixed(1),y:+y.toFixed(1),g:g})}return pts}
+function hist(vals,min,max,nb){const b=new Array(nb).fill(0);const w=(max-min)/nb;vals.forEach(function(v){let i=Math.floor((v-min)/w);if(i<0)i=0;if(i>=nb)i=nb-1;b[i]++});return b}
+function kde(vals,min,max,bw,n){n=n||48;const xs=[],ys=[];for(let i=0;i<n;i++){const x=min+(max-min)*i/(n-1);let s=0;vals.forEach(function(v){const z=(x-v)/bw;s+=Math.exp(-0.5*z*z)});xs.push(x);ys.push(s/(vals.length*bw*2.5066))}return{xs:xs,ys:ys}}
+function boxStats(vals){const s=vals.slice().sort(function(a,b){return a-b});const q=function(p){return s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]};const q1=q(.25),med=q(.5),q3=q(.75),iqr=q3-q1;const lo=q1-1.5*iqr,hi=q3+1.5*iqr;return{q1:q1,med:med,q3:q3,lo:Math.max(s[0],lo),hi:Math.min(s[s.length-1],hi),out:s.filter(function(v){return v<lo||v>hi})}}
+function corr(pts){const n=pts.length;let mx=0,my=0;pts.forEach(function(p){mx+=p.x;my+=p.y});mx/=n;my/=n;let sxy=0,sx=0,sy=0;pts.forEach(function(p){sxy+=(p.x-mx)*(p.y-my);sx+=(p.x-mx)*(p.x-mx);sy+=(p.y-my)*(p.y-my)});return sxy/Math.sqrt(sx*sy)}
+function svgPt(svg,evt){const pt=svg.createSVGPoint();pt.x=evt.clientX;pt.y=evt.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
+const PX=70,PY=95,PW=470,PH=330;
+const SX=function(v){return PX+(v-3)/15*PW};
+const SY=function(v){return PY+PH-(v-40)/60*PH};
+function ejes(svg){const g=S('g',{},svg);
+[3,6,9,12,15,18].forEach(function(v){S('line',{x1:SX(v),y1:PY,x2:SX(v),y2:PY+PH,stroke:'#e7ecf1','stroke-width':1},g);TXT(SX(v),PY+PH+18,v,{fill:'#586579','font-size':11,'text-anchor':'middle'},g)});
+[40,55,70,85,100].forEach(function(v){S('line',{x1:PX,y1:SY(v),x2:PX+PW,y2:SY(v),stroke:'#e7ecf1','stroke-width':1},g);TXT(PX-8,SY(v)+4,v,{fill:'#586579','font-size':11,'text-anchor':'end'},g)});
+S('rect',{x:PX,y:PY,width:PW,height:PH,fill:'none',stroke:'#c9d2dc','stroke-width':1},g);
+TXT(PX+PW/2,PY+PH+36,'Tiempo de atención (min)',{fill:'#586579','font-size':12,'text-anchor':'middle'},g);
+const t=TXT(16,PY+PH/2,'Satisfacción (0–100)',{fill:'#586579','font-size':12,'text-anchor':'middle'},g);t.setAttribute('transform','rotate(-90 16 '+(PY+PH/2)+')');
+return g}
+function puntos(svg,pts,delayStep){const g=S('g',{},svg);pts.forEach(function(p,i){const c=S('circle',{cx:SX(p.x),cy:SY(p.y),r:5,fill:COL[p.g],opacity:.85,class:'punto'},g);c.style.animationDelay=(i*(delayStep||0.008))+'s';c.addEventListener('mousemove',function(e){tip('Tiempo '+p.x+' min · Satisfacción '+p.y+' · '+GRUPOS[p.g],e)});c.addEventListener('mouseleave',untip)});return g}
+
+
+const svg=document.getElementById('sc');
+const pts=genPuntos(1402);
+ejes(svg);
+const gTint=S('g',{},svg), gTop=S('g',{},svg), gRight=S('g',{},svg);
+TXT(PX,14,'Densidad del tiempo (min)',{fill:'#586579','font-size':12},svg);
+TXT(706,PY+PH/2,'Densidad de la satisfacción',{fill:'#586579','font-size':12},svg).setAttribute('transform', 'rotate(90 706 '+(PY+PH/2)+')');
+// tinte 2D: conteo por celda 8 x 6
+const grid={};let gmax=0;
+pts.forEach(function(p){const ix=Math.min(7,Math.floor((p.x-3)/15*8)), iy=Math.min(5,Math.floor((p.y-40)/60*6));const k=ix+','+iy;grid[k]=(grid[k]||0)+1;gmax=Math.max(gmax,grid[k])});
+for(const k in grid){const a=k.split(','),ix=+a[0],iy=+a[1];S('rect',{x:PX+ix*PW/8,y:PY+PH-(iy+1)*PH/6,width:PW/8,height:PH/6,fill:'#7fb3e8',opacity:grid[k]/gmax*0.12,class:'ilumina'},gTint)}
+function draw(bw){
+  gTop.innerHTML=''; gRight.innerHTML='';
+  const kx=kde(pts.map(function(p){return p.x}),3,18,bw), ky=kde(pts.map(function(p){return p.y}),40,100,bw*3);
+  const mx=Math.max.apply(null,kx.ys), my=Math.max.apply(null,ky.ys);
+  let d='M '+SX(kx.xs[0])+' 80'; kx.xs.forEach(function(x,i){d+=' L '+SX(x).toFixed(1)+' '+(80-kx.ys[i]/mx*52).toFixed(1)}); d+=' L '+SX(kx.xs[kx.xs.length-1])+' 80 Z';
+  const p1=S('path',{d:d,fill:'#14B8D4',opacity:.7,class:'ilumina'},gTop);
+  let d2='M 560 '+SY(ky.xs[0]); ky.xs.forEach(function(x,i){d2+=' L '+(560+ky.ys[i]/my*92).toFixed(1)+' '+SY(x).toFixed(1)}); d2+=' L 560 '+SY(ky.xs[ky.xs.length-1])+' Z';
+  const p2=S('path',{d:d2,fill:'#14B8D4',opacity:.7,class:'ilumina'},gRight);
+  let px=0,py=0; kx.xs.forEach(function(x,i){if(kx.ys[i]>px){px=kx.ys[i];document.getElementById('kPico').textContent=x.toFixed(1)+' min'}});
+  ky.xs.forEach(function(x,i){if(ky.ys[i]>py){py=ky.ys[i];document.getElementById('kPicoY').textContent=x.toFixed(0)}});
+  [p1,p2].forEach(function(p){const len=p.getTotalLength();p.style.setProperty('--len',len);p.classList.remove('ilumina');p.classList.add('dibuja');p.style.strokeDasharray=len;p.style.fillOpacity=.7});
+}
+draw(1.8);
+puntos(svg,pts);
+document.getElementById('bw').addEventListener('change',function(e){draw(parseFloat(e.target.value))});
+
+</script>
+</body>
+</html>

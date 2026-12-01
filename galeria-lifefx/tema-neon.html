@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema neón — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+body[data-tema="neon"]{--bg:#05080d;--card:#0a0f16;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#22d3ee;--navy:#a5f3fc}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;transition:background-color .6s ease,color .6s ease}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px;transition:color .6s ease}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px;transition:color .6s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:background-color .6s ease,border-color .6s ease}
+.interruptor{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;font-weight:600}
+.interruptor .sw{width:52px;height:28px;border-radius:999px;border:1px solid var(--line);background:var(--line);position:relative;cursor:pointer;padding:0;transition:background-color .4s ease}
+.interruptor .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .4s ease}
+.interruptor .sw.on{background:var(--accent)}
+.interruptor .sw.on::after{left:27px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg circle.arco{transition:stroke .6s ease}
+svg circle.brillo{transition:opacity .6s ease}
+svg text{transition:fill .6s ease}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)}
+#glow{opacity:0;transition:opacity .6s ease}
+body[data-tema="neon"] #glow{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-tema="plano">
+<div class="wrap">
+  <h1>Tema neón <code>tema-neon</code></h1>
+  <p class="lead">El mismo radial de 12 arcos en dos acabados: plano, con colores mates sobre fondo claro, y neón, con tubos de luz que se encienden arco por arco sobre fondo casi negro.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Radial de 12 arcos en tema plano o neón"></svg>
+    <div class="interruptor">
+      <button class="sw" id="sw" type="button" role="switch" aria-checked="false" aria-label="Luces de neón"></button>
+      <span id="sw-label">Luces apagadas · tema plano</span>
+    </div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+var vals=[62,71,58,80,66,74,83,69,77,72,85,79];
+var cx=320,cy=180;
+var defs=el('defs',{});
+var blur=el('filter',{id:'blur',x:'-40%',y:'-40%',width:'180%',height:'180%'});
+blur.appendChild(el('feGaussianBlur',{stdDeviation:'7'}));
+defs.appendChild(blur);svg.appendChild(defs);
+var gGlow=el('g',{id:'glow',filter:'url(#blur)'});svg.appendChild(gGlow);
+var gArcos=el('g',{});svg.appendChild(gArcos);
+function hsl(h,s,l){return 'hsl('+h+','+s+'%,'+l+'%)';}
+var arcos=[],brillos=[];
+vals.forEach(function(v,i){
+  var r=52+v*0.9,C=2*Math.PI*r;
+  var seg=(24/360)*C,ini=(i*30+3)/360*C;
+  var at={cx:cx,cy:cy,r:r,fill:'none','stroke-width':13,'stroke-dasharray':seg.toFixed(1)+' '+(C-seg).toFixed(1),'stroke-dashoffset':(C/4-ini).toFixed(1),'stroke-linecap':'round'};
+  var g=el('circle',at);g.setAttribute('class','brillo');gGlow.appendChild(g);brillos.push(g);
+  var a=el('circle',at);a.setAttribute('class','arco');gArcos.appendChild(a);arcos.push(a);
+  var ang=(-90+i*30+15)*Math.PI/180,lr=155;
+  var t=el('text',{x:cx+lr*Math.cos(ang),y:cy+lr*Math.sin(ang)+4,'text-anchor':'middle','font-size':'10'});
+  t.setAttribute('class','t-mut');t.textContent=meses[i];svg.appendChild(t);
+});
+var centro=el('text',{x:cx,y:cy-4,'text-anchor':'middle','font-size':'30','font-weight':'700'});
+centro.setAttribute('class','t-fg');centro.textContent='12 meses';
+var centro2=el('text',{x:cx,y:cy+18,'text-anchor':'middle','font-size':'12'});
+centro2.setAttribute('class','t-mut');centro2.textContent='Máx: Nov · 85';svg.appendChild(centro);svg.appendChild(centro2);
+function pintar(neon){
+  arcos.forEach(function(a,i){
+    var c=neon?hsl(175+i*15,100,60):hsl(200+i*10,55,45);
+    a.style.stroke=c;brillos[i].style.stroke=c;
+    if(!RM){brillos[i].style.transitionDelay=(i*50)+'ms';}
+  });
+  if(!RM)setTimeout(function(){brillos.forEach(function(b){b.style.transitionDelay='0ms';});},900);
+}
+pintar(false);
+var sw=document.getElementById('sw'),label=document.getElementById('sw-label');
+sw.addEventListener('click',function(){
+  var neon=document.body.getAttribute('data-tema')!=='neon';
+  document.body.setAttribute('data-tema',neon?'neon':'plano');
+  sw.classList.toggle('on',neon);
+  sw.setAttribute('aria-checked',neon?'true':'false');
+  label.textContent=neon?'Luces encendidas · tema neón':'Luces apagadas · tema plano';
+  pintar(neon);
+});
+})();
+</script>
+</body>
+</html>

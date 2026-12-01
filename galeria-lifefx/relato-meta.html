@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-meta — La carrera hacia la meta</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.rail{height:6px;background:#e4eaf2;border-radius:3px;overflow:hidden;margin:0 0 10px}
+.rail i{display:block;height:100%;background:#14b8d4;transition:width .45s ease}
+#stage{transition:opacity .45s ease}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.timeline{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:12.5px}
+.timeline span{background:#eef2f7;border-radius:20px;padding:5px 10px;color:#4a5a75}
+.timeline span.activo{background:#14466b;color:#fff;font-weight:700}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-current="true"]{background:#14b8d4;color:#0d2340;font-weight:700}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim #stage,body.noanim .rail i{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage,.rail i{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>La carrera hacia la meta <code>relato-meta</code></h1>
+<p class="desc">La persecución de una meta contada como carrera: salida, avance, quién empuja y quién frena, sprint final y llegada. En el paso 4 la proyección se dibuja con la banda de incertidumbre abriéndose hacia el futuro.</p>
+<div class="demo">
+<div class="rail" aria-hidden="true"><i id="barra" style="width:20%"></i></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Carrera hacia la meta de atenciones del mes">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="timeline" id="timeline"></div>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Etapa anterior">←</button>
+  <button data-paso="0" aria-current="true">1 · Salida</button>
+  <button data-paso="1">2 · Avance</button>
+  <button data-paso="2">3 · Empuja/frena</button>
+  <button data-paso="3">4 · Sprint</button>
+  <button data-paso="4">5 · Llegada</button>
+  <button class="flecha" id="sig" aria-label="Etapa siguiente">→</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Meta de atenciones del mes: 1.650. La banda del paso 4 es incertidumbre, no un pronóstico garantizado.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-meta.js) ===== */
+LifeFX.efecto('relato-meta', { titulo: 'La carrera hacia la meta', para: ['termometro', 'barras-v', 'proyeccion'], costo: 'medio', descripcion: 'La persecución de una meta como carrera: termómetro de salida, avance por semana, quién empuja y quién frena, sprint final con banda de incertidumbre y llegada con el veredicto.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), frase = c.frase, barra = c.barra, timeline = c.timeline;
+  var META = 1650;
+  var FRASES = [
+    'Etapa 1 — La salida: meta de <b>1.650 atenciones</b> en el mes. El termómetro está vacío.',
+    'Etapa 2 — El avance: a mitad de mes va al <b>48 %</b> (792 atenciones). Semana 2 fue la mejor.',
+    'Etapa 3 — Quién empuja y quién frena: el <b>Equipo 1 aporta +120</b>, el Equipo 4 resta −60.',
+    'Etapa 4 — El sprint final: la proyección dice que llega al <b>97 %</b> si no baja el ritmo.',
+    'Etapa 5 — La llegada: <b>1.601 atenciones, 97 % de la meta</b>. Faltaron 49: harían falta 2 días más al ritmo actual.'
+  ];
+  var ETAPAS = ['Salida', 'Avance', 'Empuja/frena', 'Sprint', 'Llegada'];
+  function txt(x, y, s, a, f, sz, w) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); if (sz) t.setAttribute('font-size', sz); if (w) t.setAttribute('font-weight', w); t.textContent = s; return t; }
+  function dibuja(p) {
+    stage.innerHTML = '';
+    if (p === 0) {
+      // Termómetro vertical vacío con la meta marcada.
+      stage.appendChild(u.mk('rect', { x: 280, y: 40, width: 80, height: 200, rx: 40, fill: '#e4eaf2' }));
+      stage.appendChild(u.mk('circle', { cx: 320, cy: 250, r: 34, fill: '#e4eaf2' }));
+      stage.appendChild(u.mk('line', { x1: 380, y1: 40, x2: 420, y2: 40, stroke: '#1baf7a', 'stroke-width': 3 }));
+      stage.appendChild(txt(430, 44, 'meta 1.650', 'start', '#1baf7a'));
+      stage.appendChild(txt(320, 285, 'Termómetro: 0 de 1.650'));
+    } else if (p === 1) {
+      var SEM = [['Sem 1', 380], ['Sem 2', 412], ['Sem 3', 0], ['Sem 4', 0]];
+      SEM.forEach(function (d, i) {
+        var h = d[1] * 0.45, x = 90 + i * 130;
+        stage.appendChild(u.mk('rect', { x: x, y: 250 - h, width: 70, height: Math.max(h, 4), rx: 4, fill: d[1] ? '#14b8d4' : '#e4eaf2' }));
+        stage.appendChild(txt(x + 35, 270, d[0]));
+        stage.appendChild(txt(x + 35, 240 - h, d[1] ? String(d[1]) : '—'));
+      });
+      stage.appendChild(txt(320, 20, 'Avance por semana · 792 de 1.650 (48 %)'));
+      stage.appendChild(txt(320, 285, 'La semana 2 fue la mejor'));
+    } else if (p === 2) {
+      var EQ = [['Eq 1', 120], ['Eq 2', 60], ['Eq 3', 30], ['Eq 4', -60], ['Eq 5', -20]];
+      EQ.forEach(function (d, i) {
+        var y = 60 + i * 40, w = Math.abs(d[1]) * 2;
+        stage.appendChild(u.mk('line', { x1: 320, y1: 40, x2: 320, y2: 260, stroke: '#e4eaf2', 'stroke-width': 2 }));
+        if (d[1] >= 0) stage.appendChild(u.mk('rect', { x: 320, y: y, width: w, height: 22, rx: 4, fill: '#1baf7a' }));
+        else stage.appendChild(u.mk('rect', { x: 320 - w, y: y, width: w, height: 22, rx: 4, fill: '#eb6834' }));
+        stage.appendChild(txt(300, y + 16, 'Equipo ' + (i + 1), 'end'));
+        var dl = txt(d[1] >= 0 ? 320 + w + 10 : 320 - w - 10, y + 16, (d[1] >= 0 ? '+' : '') + d[1], d[1] >= 0 ? 'start' : 'end', d[1] >= 0 ? '#1baf7a' : '#eb6834'); dl.setAttribute('font-weight', '700'); stage.appendChild(dl);
+      });
+      stage.appendChild(txt(320, 285, 'Verde aporta a la meta, rojo resta'));
+    } else if (p === 3) {
+      // Real hasta semana 2 + proyección con abanico de incertidumbre.
+      var real = [[60, 250 - 380 * 0.11], [180, 250 - 792 * 0.11]];
+      var proy = [[180, 250 - 792 * 0.11], [300, 250 - 1200 * 0.11], [420, 250 - 1450 * 0.11], [540, 250 - 1601 * 0.11]];
+      stage.appendChild(u.mk('polyline', { points: real.map(function (q) { return q.join(','); }).join(' '), fill: 'none', stroke: '#0d2340', 'stroke-width': 3 }));
+      // Banda: abanico entre proyección baja (1.520) y alta (1.680).
+      var baja = [[180, 250 - 792 * 0.11], [300, 250 - 1150 * 0.11], [420, 250 - 1350 * 0.11], [540, 250 - 1520 * 0.11]];
+      var alta = [[180, 250 - 792 * 0.11], [300, 250 - 1250 * 0.11], [420, 250 - 1520 * 0.11], [540, 250 - 1680 * 0.11]];
+      var banda = baja.map(function (q) { return q.join(','); }).join(' ') + ' ' + alta.slice().reverse().map(function (q) { return q.join(','); }).join(' ');
+      stage.appendChild(u.mk('polygon', { points: banda, fill: '#14b8d4', opacity: 0.2 }));
+      stage.appendChild(u.mk('polyline', { points: proy.map(function (q) { return q.join(','); }).join(' '), fill: 'none', stroke: '#14b8d4', 'stroke-width': 3, 'stroke-dasharray': '6 4' }));
+      stage.appendChild(u.mk('line', { x1: 60, y1: 250 - 1650 * 0.11, x2: 600, y2: 250 - 1650 * 0.11, stroke: '#1baf7a', 'stroke-dasharray': '5 4', 'stroke-width': 2 }));
+      stage.appendChild(txt(590, 250 - 1650 * 0.11 - 8, 'meta 1.650', 'end', '#1baf7a'));
+      stage.appendChild(txt(320, 285, 'Proyección: 1.601 (97 %) · banda 1.520–1.680'));
+    } else {
+      stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: '#eda100' }));
+      var a = txt(320, 120, '97 % de la meta'); a.setAttribute('fill', '#0d2340'); a.setAttribute('font-size', '26'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+      var b = txt(320, 150, '1.601 de 1.650 atenciones · faltaron 49'); b.setAttribute('fill', '#0d2340'); stage.appendChild(b);
+      var d = txt(320, 190, 'Harían falta 2 días más al ritmo actual'); d.setAttribute('fill', '#0d2340'); stage.appendChild(d);
+      stage.appendChild(txt(320, 285, 'Llegada'));
+    }
+  }
+  var paso = 0;
+  ETAPAS.forEach(function (e, i) {
+    var s = document.createElement('span');
+    s.textContent = (i + 1) + ' · ' + e;
+    timeline.appendChild(s);
+  });
+  function ir(p) {
+    paso = Math.max(0, Math.min(4, p));
+    if (document.body.classList.contains('noanim')) { dibuja(paso); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { dibuja(paso); stage.style.opacity = 1; }, 220);
+    }
+    frase.innerHTML = FRASES[paso];
+    barra.style.width = ((paso + 1) / 5 * 100) + '%';
+    Array.prototype.forEach.call(timeline.querySelectorAll('span'), function (s, i) { s.classList.toggle('activo', i === paso); });
+    c.btns.forEach(function (b) { b.setAttribute('aria-current', String(+b.dataset.paso === paso)); });
+  }
+  c.btns.forEach(function (b) { b.addEventListener('click', function () { ir(+b.dataset.paso); }); });
+  c.ant.addEventListener('click', function () { ir(paso - 1); });
+  c.sig.addEventListener('click', function () { ir(paso + 1); });
+  dibuja(0); frase.innerHTML = FRASES[0];
+  timeline.querySelectorAll('span')[0].classList.add('activo');
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-meta'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  barra: document.getElementById('barra'), timeline: document.getElementById('timeline'),
+  btns: Array.prototype.slice.call(document.querySelectorAll('[data-paso]')),
+  ant: document.getElementById('ant'), sig: document.getElementById('sig'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nube con forma · las palabras llenan la silueta — LifeFX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+.card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+h1{font-size:18px;margin:0 0 4px}
+.desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+svg{width:100%;height:auto;display:block}
+.nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin:0 6px 12px 0}
+button:hover{filter:brightness(1.1)}
+button.activo{background:#e6edf4}
+input[type=range]{width:100%;margin:0 0 12px;accent-color:#14b8d4}
+.leyenda{font-size:12px;color:#9aa9b9;margin:0 0 10px}
+.leyenda b{font-weight:600}
+text{transform-box:fill-box;transform-origin:center}
+.entrada{animation:entrada .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes entrada{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+.flota{animation:flota 3.2s ease-in-out infinite}
+@keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.burbuja{transform-box:fill-box;transform-origin:center;transition:transform .25s}
+.burbuja:hover{transform:scale(1.12)}
+.crece{stroke-dasharray:100;animation:crece .9s ease-out both}
+@keyframes crece{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.fundido{transition:opacity .25s}
+body.pausado *{animation-play-state:paused!important}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Nube con forma · las palabras llenan la silueta</h1>
+<p class="desc">La nube se recorta por una silueta: las palabras llenan la forma, con tamaño por frecuencia. Cambia la forma con los botones.</p>
+<p class="leyenda"><b style="color:#14b8d4">● servicio</b> &nbsp; <b style="color:#eda100">● espera</b> &nbsp; <b style="color:#9b8cf0">● pago</b> &nbsp; <b style="color:#1baf7a">● producto</b></p>
+<button data-forma="estrella" class="activo">Estrella</button><button data-forma="corazon">Corazón</button><button data-forma="circulo">Círculo</button>
+<svg id="lienzo" viewBox="0 0 640 360" role="img" aria-label="Nube con forma · las palabras llenan la silueta"><defs><path id="f-estrella" d="M320 12 L382 128 L508 138 L408 214 L446 340 L320 272 L194 340 L232 214 L132 138 L258 128 Z"/><path id="f-corazon" d="M320 330 C140 220 110 120 190 70 C240 40 300 70 320 120 C340 70 400 40 450 70 C530 120 500 220 320 330 Z"/><circle id="f-circulo" cx="320" cy="180" r="168"/></defs><g id="silueta" fill="none" stroke="#263445" stroke-width="2" stroke-dasharray="6 5"><use href="#f-estrella"/></g></svg>
+<p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+/* ===== EFECTO (extraer a efectos/nube-forma.js) ===== */
+var NS='http://www.w3.org/2000/svg';
+var REDUCE=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var PAUSADO=false;
+document.addEventListener('visibilitychange',function(){PAUSADO=document.hidden;document.body.classList.toggle('pausado',PAUSADO);});
+var CAT={servicio:'#14b8d4',espera:'#eda100',pago:'#9b8cf0',producto:'#1baf7a'};
+var MC=document.createElement('canvas').getContext('2d');
+function ancho(txt,px,peso){MC.font=(peso||700)+' '+px+'px system-ui, sans-serif';return MC.measureText(txt).width;}
+function pxDe(f,max){return Math.round(12+Math.pow(f/max,0.8)*34);}
+function empaquetar(items,W,H,x0,y0,x1,y1,dentro,r0Fn){
+  var cx=(x0+x1)/2, cy=(y0+y1)/2, puestos=[], out=[];
+  for(var k=0;k<items.length;k++){
+    var it=items[k];
+    var w=ancho(it.t,it.px)*1.06+6, h=it.px*1.18+6, ok=false, bx=0, by=0, x=cx, y=cy;
+    var r0=r0Fn?r0Fn(k):0;
+    for(var i=0;i<8000;i++){
+      var a=i*0.28, r=r0+3.4*Math.sqrt(i);
+      x=cx+Math.cos(a)*r; y=cy+Math.sin(a)*r*0.82;
+      bx=x-w/2; by=y-h/2;
+      if(bx<x0+2||by<y0+2||bx+w>x1-2||by+h>y1-2) continue;
+      if(dentro && !dentro(x,y,w,h)) continue;
+      var choca=false;
+      for(var j=0;j<puestos.length;j++){var c=puestos[j];
+        if(bx<c.x+c.w&&bx+w>c.x&&by<c.y+c.h&&by+h>c.y){choca=true;break;}}
+      if(!choca){ok=true;break;}
+    }
+    if(!ok){
+      // barrido por rejilla: encuentra huecos que la espiral salta
+      for(var gy=y0+2; gy+h<=y1-2 && !ok; gy+=6){
+        for(var gx=x0+2; gx+w<=x1-2 && !ok; gx+=6){
+          x=gx+w/2; y=gy+h/2; bx=gx; by=gy;
+          if(dentro && !dentro(x,y,w,h)) continue;
+          var choca2=false;
+          for(var j=0;j<puestos.length;j++){var c=puestos[j];
+            if(bx<c.x+c.w&&bx+w>c.x&&by<c.y+c.h&&by+h>c.y){choca2=true;break;}}
+          if(!choca2){ok=true;}
+        }
+      }
+    }
+    if(ok){puestos.push({x:bx,y:by,w:w,h:h});out.push({t:it.t,px:it.px,x:x,y:y,w:w,h:h,extra:it.extra});}
+  }
+  return out;
+}
+function texto(svg,it,fill,cls,delay){
+  var t=document.createElementNS(NS,'text');
+  t.setAttribute('x',it.x.toFixed(1)); t.setAttribute('y',it.y.toFixed(1));
+  t.setAttribute('text-anchor','middle'); t.setAttribute('dominant-baseline','central');
+  t.setAttribute('font-size',it.px); t.setAttribute('font-weight','700');
+  t.setAttribute('fill',fill); t.textContent=it.t;
+  if(cls) t.setAttribute('class',cls);
+  if(delay!=null) t.style.animationDelay=delay+'ms';
+  svg.appendChild(t); return t;
+}
+function mezcla(a,b,k){
+  function p(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+  var A=p(a),B=p(b),c=A.map(function(v,i){return Math.round(v+(B[i]-v)*k);});
+  return 'rgb('+c[0]+','+c[1]+','+c[2]+')';
+}
+var PALABRAS=[
+{t:'atención',f:98,c:'servicio'},{t:'amable',f:86,c:'servicio'},{t:'rápido',f:81,c:'servicio'},
+{t:'espera',f:74,c:'espera'},{t:'claro',f:69,c:'servicio'},{t:'pago',f:64,c:'pago'},
+{t:'cita',f:58,c:'servicio'},{t:'resuelve',f:54,c:'servicio'},{t:'cordial',f:49,c:'servicio'},
+{t:'lento',f:47,c:'espera'},{t:'cobro',f:44,c:'pago'},{t:'fila',f:41,c:'espera'},
+{t:'útil',f:38,c:'producto'},{t:'confuso',f:35,c:'producto'},{t:'puntual',f:33,c:'servicio'},
+{t:'caro',f:31,c:'pago'},{t:'fácil',f:29,c:'producto'},{t:'demora',f:27,c:'espera'},
+{t:'seguro',f:25,c:'producto'},{t:'atento',f:23,c:'servicio'},{t:'factura',f:21,c:'pago'},
+{t:'horario',f:19,c:'servicio'},{t:'precio',f:17,c:'pago'},{t:'sencillo',f:15,c:'producto'},
+{t:'turno',f:13,c:'espera'},{t:'escucha',f:12,c:'servicio'},{t:'trámite',f:11,c:'servicio'},
+{t:'cobertura',f:9,c:'producto'},{t:'envío',f:8,c:'producto'}];
+var MAXF=98;
+var svg=document.getElementById('lienzo');
+var forma='estrella';
+var formas={estrella:'M320 12 L382 128 L508 138 L408 214 L446 340 L320 272 L194 340 L232 214 L132 138 L258 128 Z',
+  corazon:'M320 330 C140 220 110 120 190 70 C240 40 300 70 320 120 C340 70 400 40 450 70 C530 120 500 220 320 330 Z',
+  circulo:null};
+function dentro(x,y,w,h){
+  var el=document.getElementById('f-'+forma);
+  var pt=new DOMPoint(x,y);
+  if(!el.isPointInFill(pt)) return false;
+  var pt2=new DOMPoint(x-w*0.32,y), pt3=new DOMPoint(x+w*0.32,y);
+  return el.isPointInFill(pt2) && el.isPointInFill(pt3);
+}
+function dibujar(){
+  svg.querySelectorAll('.palabra').forEach(function(n){n.remove();});
+  var gsil=document.getElementById('silueta');
+  gsil.innerHTML='<use href="#f-'+forma+'"/>';
+  var items=PALABRAS.slice().sort(function(a,b){return b.f-a.f;}).map(function(p){
+    return {t:p.t,px:pxDe(p.f,MAXF),c:p.c};
+  });
+  var base=empaquetar(items,640,360,0,0,640,360,dentro);
+  base.forEach(function(it,i){
+    var p=PALABRAS.find(function(q){return q.t===it.t;});
+    var t=texto(svg,it,CAT[p.c],REDUCE?'entrada':'entrada',REDUCE?null:i*45);
+    t.setAttribute('class','palabra'+(REDUCE?'':' entrada'));
+  });
+}
+dibujar();
+document.querySelectorAll('button[data-forma]').forEach(function(b){
+  b.addEventListener('click',function(){
+    forma=b.getAttribute('data-forma');
+    document.querySelectorAll('button[data-forma]').forEach(function(x){x.classList.remove('activo');});
+    b.classList.add('activo');
+    dibujar();
+  });
+});
+
+/* ===== FIN EFECTO ===== */
+})();
+</script>
+</body>
+</html>

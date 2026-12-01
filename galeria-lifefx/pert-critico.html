@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · pert-critico — Diagrama PERT con ruta crítica</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button:disabled{background:#9fb0c4;cursor:default}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.estado{font-size:14px;color:#14466b;margin:10px 0 0;font-weight:600}
+.desliza{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#4a5a75}
+.desliza label{display:flex;align-items:center;gap:6px}
+.desliza input{width:74px}
+.nodo{fill:#fff;stroke:#14466b;stroke-width:2}
+.nodo.critica{stroke:#d92d20;stroke-width:3}
+.nom{fill:#16203a;font-size:14px;font-weight:700;text-anchor:middle}
+.dur{fill:#4a5a75;font-size:12px;text-anchor:middle}
+.flecha{stroke:#9fb0c4;stroke-width:2;fill:none}
+.flecha.critica{stroke:#d92d20;stroke-width:3}
+#ficha{fill:#eb6834;stroke:#fff;stroke-width:2}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de flujo</span></header>
+<main>
+<h1>Diagrama PERT con ruta crítica <code>pert-critico</code></h1>
+<p class="desc">Las tareas de un proyecto como nodos en red, unidos por flechas de dependencia, cada nodo con su duración: la ruta crítica —la cadena más larga, la que manda la fecha final— va en rojo y se recalcula en vivo al mover las duraciones.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Red PERT de seis tareas">
+<defs><marker id="mGris" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9fb0c4"/></marker><marker id="mRoja" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d92d20"/></marker></defs>
+<g id="flechas">
+<path id="eAB" class="flecha" d="M104,158 L180,92" marker-end="url(#mGris)"/>
+<path id="eAC" class="flecha" d="M104,182 L180,248" marker-end="url(#mGris)"/>
+<path id="eBD" class="flecha" d="M264,84 H340" marker-end="url(#mGris)"/>
+<path id="eCD" class="flecha" d="M264,244 L340,96" marker-end="url(#mGris)"/>
+<path id="eCE" class="flecha" d="M264,256 H340" marker-end="url(#mGris)"/>
+<path id="eDF" class="flecha" d="M424,92 L500,158" marker-end="url(#mGris)"/>
+<path id="eEF" class="flecha" d="M424,248 L500,182" marker-end="url(#mGris)"/>
+</g>
+<g id="nodos">
+<rect class="nodo" id="nA" x="20" y="146" width="84" height="48" rx="8"/><text class="nom" x="62" y="166">A</text><text class="dur" id="dA" x="62" y="184">2 días</text>
+<rect class="nodo" id="nB" x="180" y="60" width="84" height="48" rx="8"/><text class="nom" x="222" y="80">B</text><text class="dur" id="dB" x="222" y="98">3 días</text>
+<rect class="nodo" id="nC" x="180" y="232" width="84" height="48" rx="8"/><text class="nom" x="222" y="252">C</text><text class="dur" id="dC" x="222" y="270">4 días</text>
+<rect class="nodo" id="nD" x="340" y="60" width="84" height="48" rx="8"/><text class="nom" x="382" y="80">D</text><text class="dur" id="dD" x="382" y="98">2 días</text>
+<rect class="nodo" id="nE" x="340" y="232" width="84" height="48" rx="8"/><text class="nom" x="382" y="252">E</text><text class="dur" id="dE" x="382" y="270">5 días</text>
+<rect class="nodo" id="nF" x="500" y="146" width="84" height="48" rx="8"/><text class="nom" x="542" y="166">F</text><text class="dur" id="dF" x="542" y="184">3 días</text>
+</g>
+<circle id="ficha" r="8" cx="62" cy="170"/>
+</svg>
+<p class="estado" id="estado">Ruta crítica: A → C → E → F · 14 días</p>
+<div class="desliza">
+<label>A <input type="range" id="sA" min="1" max="8" value="2"></label>
+<label>B <input type="range" id="sB" min="1" max="8" value="3"></label>
+<label>C <input type="range" id="sC" min="1" max="8" value="4"></label>
+<label>D <input type="range" id="sD" min="1" max="8" value="2"></label>
+<label>E <input type="range" id="sE" min="1" max="8" value="5"></label>
+<label>F <input type="range" id="sF" min="1" max="8" value="3"></label>
+</div>
+</div>
+<div class="ctrl"><button id="btnTrazar">Trazar ruta crítica</button><button id="btnReset">Reiniciar</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Mueve la duración de una tarea y la ruta crítica puede cambiar de camino en vivo.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/pert-critico.js) ===== */
+// Diagrama PERT con ruta crítica: una partícula recorre la cadena más larga
+// nodo a nodo. c = { ficha, ruta: [[x,y]..], dur }.
+LifeFX.efecto('pert-critico', { titulo: 'Diagrama PERT con ruta crítica', para: ['flujo', 'proyecto'], costo: 'medio', descripcion: 'Las tareas de un proyecto como nodos en red, unidos por flechas de dependencia, cada nodo con su duración: la ruta crítica —la cadena más larga, la que manda la fecha final— va en rojo y se recalcula en vivo al mover las duraciones.', aplicar: function (c) {
+  var ficha = c.ficha, pts = c.ruta, dur = c.dur || 600;
+  function pon(p) { ficha.setAttribute('cx', p[0]); ficha.setAttribute('cy', p[1]); }
+  if (document.body.classList.contains('noanim')) { pon(pts[pts.length - 1]); if (c.done) c.done(); return; }
+  var segs = [], total = 0;
+  for (var i = 0; i < pts.length - 1; i++) { var l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); segs.push(l); total += l; }
+  var t0 = null;
+  function paso(t) {
+    if (t0 === null) t0 = t;
+    var k = Math.min(1, (t - t0) / dur), d = k * total, acc = 0;
+    for (var i = 0; i < segs.length; i++) {
+      if (d <= acc + segs[i] || i === segs.length - 1) {
+        var f = segs[i] ? (d - acc) / segs[i] : 0;
+        pon([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]);
+        break;
+      }
+      acc += segs[i];
+    }
+    if (k < 1) requestAnimationFrame(paso); else if (c.done) c.done();
+  }
+  requestAnimationFrame(paso);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: red PERT de seis tareas con ruta crítica recalculada en vivo. */
+(function () {
+  var ORDEN = ['A', 'B', 'C', 'D', 'E', 'F'];
+  var CENTROS = { A: [62, 170], B: [222, 84], C: [222, 256], D: [382, 84], E: [382, 256], F: [542, 170] };
+  var PREDS = { A: [], B: ['A'], C: ['A'], D: ['B', 'C'], E: ['C'], F: ['D', 'E'] };
+  var dur = { A: 2, B: 3, C: 4, D: 2, E: 5, F: 3 };
+  var ficha = document.getElementById('ficha');
+  var estado = document.getElementById('estado');
+  var btnTrazar = document.getElementById('btnTrazar');
+  var btnReset = document.getElementById('btnReset');
+  var viajando = false;
+  function critica() {
+    var dist = {}, ant = {};
+    ORDEN.forEach(function (n) {
+      var best = 0, bp = null;
+      PREDS[n].forEach(function (p) { if (dist[p] > best) { best = dist[p]; bp = p; } });
+      dist[n] = best + dur[n]; ant[n] = bp;
+    });
+    var ruta = [], n = 'F';
+    while (n) { ruta.unshift(n); n = ant[n]; }
+    return { ruta: ruta, total: dist.F };
+  }
+  function pintar() {
+    var c = critica();
+    var enRuta = {};
+    c.ruta.forEach(function (n) { enRuta[n] = true; });
+    ORDEN.forEach(function (n) {
+      document.getElementById('n' + n).classList.toggle('critica', !!enRuta[n]);
+      document.getElementById('d' + n).textContent = dur[n] + (dur[n] === 1 ? ' día' : ' días');
+    });
+    var aristas = { AB: ['A', 'B'], AC: ['A', 'C'], BD: ['B', 'D'], CD: ['C', 'D'], CE: ['C', 'E'], DF: ['D', 'F'], EF: ['E', 'F'] };
+    Object.keys(aristas).forEach(function (k) {
+      var a = aristas[k], en = false;
+      for (var i = 0; i < c.ruta.length - 1; i++) { if (c.ruta[i] === a[0] && c.ruta[i + 1] === a[1]) en = true; }
+      var el = document.getElementById('e' + k);
+      el.classList.toggle('critica', en);
+      el.setAttribute('marker-end', en ? 'url(#mRoja)' : 'url(#mGris)');
+    });
+    estado.textContent = 'Ruta crítica: ' + c.ruta.join(' → ') + ' · ' + c.total + ' días';
+    return c;
+  }
+  btnTrazar.addEventListener('click', function () {
+    if (viajando) return;
+    viajando = true; btnTrazar.disabled = true;
+    var c = pintar();
+    var ruta = c.ruta.map(function (n) { return CENTROS[n]; });
+    LifeFX.efectos['pert-critico'].aplicar({
+      ficha: ficha, ruta: ruta, dur: 500 * (ruta.length - 1),
+      done: function () { viajando = false; btnTrazar.disabled = false; }
+    });
+  });
+  btnReset.addEventListener('click', function () {
+    dur = { A: 2, B: 3, C: 4, D: 2, E: 5, F: 3 };
+    ORDEN.forEach(function (n) { document.getElementById('s' + n).value = dur[n]; });
+    ficha.setAttribute('cx', 62); ficha.setAttribute('cy', 170);
+    pintar();
+  });
+  ORDEN.forEach(function (n) {
+    document.getElementById('s' + n).addEventListener('input', function (ev) {
+      dur[n] = +ev.target.value;
+      pintar();
+    });
+  });
+  pintar();
+})();
+</script>
+</body>
+</html>

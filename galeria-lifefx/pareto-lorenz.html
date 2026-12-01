@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto–Lorenz — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--orange:#eb6834;--amber:#eda100}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.curva{fill:none;stroke:var(--navy);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.diag{stroke:var(--amber);stroke-width:2;stroke-dasharray:6 4}
+.punto{fill:#fff;stroke:var(--navy);stroke-width:2.5}
+.nota{margin-top:12px;font-size:14px}
+.nota b{color:var(--navy)}
+.cum{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto–Lorenz</h1>
+  <p class="sub">La curva de Lorenz sobre el Pareto: el acumulado se lee contra la diagonal de igualdad. El área sombreada entre ambas es la brecha de concentración.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Curva de Lorenz del Pareto contra la diagonal de igualdad"></svg>
+    <div class="legend"><span><i style="background:#0D2340"></i>Curva de Lorenz (acumulado real)</span><span><i style="background:#eda100"></i>Diagonal de igualdad</span><span><i style="background:#fdeec7"></i>Brecha de concentración</span></div>
+    <p class="nota" id="nota"></p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var V=[148,112,86,64,41,29,18,11];
+  var total=V.reduce(function(s,v){return s+v;},0);
+  var cum=[], acc=0; V.forEach(function(v){acc+=v; cum.push(acc/total*100);});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=60, X1=660, Y0=20, Y1=340;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function X(p){return X0+(p/100)*(X1-X0);}
+  function Y(p){return Y1-(p/100)*(Y1-Y0);}
+  [0,25,50,75,100].forEach(function(p){
+    svg.appendChild(el('line',{x1:X(p),y1:Y0,x2:X(p),y2:Y1,stroke:'#eef2f6','stroke-width':1}));
+    svg.appendChild(el('line',{x1:X0,y1:Y(p),x2:X1,y2:Y(p),stroke:'#eef2f6','stroke-width':1}));
+    var tx=el('text',{x:X(p),y:Y1+18,'text-anchor':'middle'}); tx.textContent=p+'%'; svg.appendChild(tx);
+    var ty=el('text',{x:X0-8,y:Y(p)+4,'text-anchor':'end'}); ty.textContent=p+'%'; svg.appendChild(ty);
+  });
+  var lx=el('text',{x:(X0+X1)/2,y:Y1+36,'text-anchor':'middle','font-weight':'600'}); lx.textContent='% acumulado de categorías'; svg.appendChild(lx);
+  var ly=el('text',{x:16,y:(Y0+Y1)/2,'text-anchor':'middle',transform:'rotate(-90 16 '+((Y0+Y1)/2)+')','font-weight':'600'}); ly.textContent='% acumulado del total'; svg.appendChild(ly);
+  // área de la brecha: entre la diagonal (y=x) y la curva
+  var area='M '+X(0)+' '+Y(0);
+  cum.forEach(function(c,i){area+=' L '+X((i+1)/V.length*100)+' '+Y(c);});
+  area+=' L '+X(100)+' '+Y(100)+' Z';
+  svg.appendChild(el('path',{d:area,fill:'#fdeec7',opacity:.85}));
+  // diagonal
+  svg.appendChild(el('line',{x1:X(0),y1:Y(0),x2:X(100),y2:Y(100),class:'diag'}));
+  // curva
+  var path='M '+X(0)+' '+Y(0);
+  cum.forEach(function(c,i){path+=' L '+X((i+1)/V.length*100)+' '+Y(c);});
+  svg.appendChild(el('path',{d:path,class:'curva'}));
+  cum.forEach(function(c,i){
+    var cx=X((i+1)/V.length*100), cy=Y(c);
+    svg.appendChild(el('circle',{cx:cx,cy:cy,r:5,class:'punto'}));
+    var pl;
+    if(i===4){ pl=el('text',{x:cx,y:cy-10,'text-anchor':'middle','font-weight':'700',fill:'#142033',class:'cum'}); }
+    else if(i===5){ pl=el('text',{x:cx,y:cy+26,'text-anchor':'middle','font-weight':'700',fill:'#142033',class:'cum'}); }
+    else if(i===6){ pl=el('text',{x:cx,y:cy+18,'text-anchor':'middle','font-weight':'700',fill:'#142033',class:'cum'}); }
+    else if(i===7){ pl=el('text',{x:cx-10,y:cy+4,'text-anchor':'end','font-weight':'700',fill:'#142033',class:'cum'}); }
+    else { pl=el('text',{x:cx+8,y:cy-8,'font-weight':'700',fill:'#142033',class:'cum'}); }
+    pl.textContent=(i+1)+' cat · '+c.toFixed(1)+'%'; svg.appendChild(pl);
+  });
+  // brecha máxima (distancia vertical mayor entre diagonal y curva)
+  var maxGap=0, maxI=0;
+  cum.forEach(function(c,i){var g=c-(i+1)/V.length*100; if(g>maxGap){maxGap=g; maxI=i;}});
+  var gx=X((maxI+1)/V.length*100);
+  svg.appendChild(el('line',{x1:gx,y1:Y((maxI+1)/V.length*100),x2:gx,y2:Y(cum[maxI]),stroke:'#eb6834','stroke-width':2,'stroke-dasharray':'3 3'}));
+  var gl=el('text',{x:gx+8,y:(Y((maxI+1)/V.length*100)+Y(cum[maxI]))/2+12,fill:'#eb6834','font-weight':'700'});
+  gl.textContent='brecha '+maxGap.toFixed(1)+' pts'; svg.appendChild(gl);
+  document.getElementById('nota').innerHTML='Las <b>3 primeras categorías (37,5 %)</b> concentran el <b>'+cum[2].toFixed(1)+' %</b> del total. '+
+    'La brecha máxima con la igualdad es de <b>'+maxGap.toFixed(1) + ' puntos</b> a las '+(maxI+1)+' categorías: ahí es donde el Pareto más se separa del reparto parejo.';
+})();
+</script>
+</body>
+</html>

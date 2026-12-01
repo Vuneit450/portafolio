@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · radar-suave — Radar curvo (spline)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;outline:2px solid #14b8d4}
+button.sec{background:#fff;color:#14466b;border:1px solid #14466b}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.leyenda{font-size:13px;color:#4a5a75;margin:0 0 10px;display:flex;gap:16px;flex-wrap:wrap}
+.leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+body.noanim *{animation:none!important}
+.pulso{animation:pulso 1.2s ease-in-out 2}
+@keyframes pulso{0%,100%{opacity:1}50%{opacity:.25}}
+svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>gráfico radial</span></header>
+<main>
+<h1>Radar curvo (spline) <code>radar-suave</code></h1>
+<p class="desc">El mismo perfil, pero los vértices se unen con una curva suave (spline cardinal) en vez de líneas rectas: el polígono parece una forma orgánica. La curva «respira» al cargar y un interruptor cambia entre recto y curvo para comparar.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Radar con curva suave"></svg>
+</div>
+<div class="ctrl"><button id="toggle" type="button">Ver recto</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Perfil de ejemplo en 5 ejes: 76 · 88 · 62 · 80 · 70. La respiración oscila cada vértice ±3 % y se pausa con la pestaña oculta o con movimiento reducido.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/<slug>.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS='http://www.w3.org/2000/svg';
+var EJES=['Calidad','Rapidez','Amabilidad','Resolución','Seguimiento'];
+var CX=320, CY=185, R=130;
+var PAL=['#2a78d6','#14b8d4','#eda100','#6250d6','#eb6834','#1baf7a'];
+function mk(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+function polar(cx,cy,ang,r){var a=(ang-90)*Math.PI/180;return [cx+r*Math.cos(a),cy+r*Math.sin(a)];}
+function pts(vals,cx,cy,R){return vals.map(function(v,i){return polar(cx,cy,i*360/vals.length,v/100*R);});}
+function polyD(p){return 'M'+p.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1);}).join(' L')+' Z';}
+function smoothD(p){var n=p.length,d='M'+p[0][0].toFixed(1)+' '+p[0][1].toFixed(1);
+  for(var i=0;i<n;i++){var p0=p[(i-1+n)%n],p1=p[i],p2=p[(i+1)%n],p3=p[(i+2)%n];
+  var c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+  d+=' C'+c1[0].toFixed(1)+' '+c1[1].toFixed(1)+' '+c2[0].toFixed(1)+' '+c2[1].toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);}
+  return d+' Z';}
+function rejilla(svg,et,cx,cy,R,conEtiquetas){
+  [0.25,0.5,0.75,1].forEach(function(f){
+    var p=et.map(function(_,i){return polar(cx,cy,i*360/et.length,f*R);});
+    svg.appendChild(mk('polygon',{points:p.map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1);}).join(' '),fill:'none',stroke:'#dfe5ee','stroke-width':1}));
+  });
+  et.forEach(function(e,i){
+    var a=polar(cx,cy,i*360/et.length,R);
+    svg.appendChild(mk('line',{x1:cx,y1:cy,x2:a[0].toFixed(1),y2:a[1].toFixed(1),stroke:'#dfe5ee','stroke-width':1}));
+    if(conEtiquetas!==false){
+      var l=polar(cx,cy,i*360/et.length,R+16);
+      var t=mk('text',{x:l[0].toFixed(1),y:(l[1]+4).toFixed(1),'text-anchor':'middle','font-size':'12',fill:'#4a5a75'});
+      t.textContent=e;svg.appendChild(t);
+    }
+  });
+}
+function easeOut(p){return 1-Math.pow(1-p,3);}
+function easeIO(p){return p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;}
+function animar(dur,fn,done){ // fn(p) con p 0..1; se pausa con la pestaña oculta; RM -> estado final
+  if(RM){fn(1);if(done)done();return;}
+  var acc=0,last=null;
+  function frame(ts){
+    if(document.hidden){last=null;requestAnimationFrame(frame);return;}
+    if(last!==null)acc+=ts-last;
+    last=ts;
+    var p=Math.min(1,acc/dur);
+    fn(easeOut(p));
+    if(p<1)requestAnimationFrame(frame);else if(done)done();
+  }
+  requestAnimationFrame(frame);
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+
+/* ===== EFECTO ===== */
+LifeFX.efecto('radar-suave', { titulo: 'Radar curvo (spline)', para: ['radar'], costo: 'bajo', descripcion: 'Radar con curva spline que respira; interruptor recto/curvo para comparar la lectura.', aplicar: function (c) { renderSuave(c.svg); } });
+/* ===== FIN EFECTO ===== */
+var VALORES=[76,88,62,80,70], curvo=true, fase=0, raf=null;
+function renderSuave(svg){
+  svg.innerHTML='';
+  rejilla(svg, EJES, CX, CY, R);
+  var area=mk('path',{d:'',fill:'#6250d6',opacity:0.28,stroke:'#6250d6','stroke-width':2});
+  svg.appendChild(area);
+  var dots=pts(VALORES,CX,CY,R).map(function(p){
+    var c=mk('circle',{cx:p[0],cy:p[1],r:4.5,fill:'#fff',stroke:'#6250d6','stroke-width':2});
+    svg.appendChild(c);return c;
+  });
+  function pintar(vals){
+    var pp=pts(vals,CX,CY,R);
+    area.setAttribute('d',curvo?smoothD(pp):polyD(pp));
+    pp.forEach(function(q,i){dots[i].setAttribute('cx',q[0]);dots[i].setAttribute('cy',q[1]);});
+  }
+  function respirar(ts){
+    if(document.hidden||RM){raf=null;return;}
+    fase+=0.016;
+    var vals=VALORES.map(function(v,i){return v+3*Math.sin(fase*2+i*1.3);});
+    pintar(vals);
+    raf=requestAnimationFrame(respirar);
+  }
+  animar(900,function(p){
+    var vals=VALORES.map(function(v){return v*easeOut(Math.max(0,p));});
+    pintar(vals);
+  },function(){
+    if(!RM){raf=requestAnimationFrame(respirar);}
+  });
+  return {pintar:pintar};
+}
+var vista=renderSuave(document.getElementById('demo'));
+document.getElementById('toggle').addEventListener('click',function(){
+  curvo=!curvo;
+  this.textContent=curvo?'Ver recto':'Ver curvo';
+  vista.pintar(VALORES);
+});
+
+</script>
+</body>
+</html>

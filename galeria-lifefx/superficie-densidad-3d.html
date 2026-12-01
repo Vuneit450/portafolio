@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Superficie de densidad 3D — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; touch-action: none; cursor: grab; }
+  svg.arrastrando { cursor: grabbing; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .iso { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .iso2d { opacity: 0; transition: opacity .6s ease; }
+  .iso2d.on { opacity: 1; }
+  #capa3d, #capa2d { transition: opacity .7s ease; }
+  .cara { stroke: rgba(255,255,255,.55); stroke-width: .6; stroke-linejoin: round; }
+  .iso3d { fill: none; stroke: #fff; stroke-width: 1.1; stroke-linejoin: round; opacity: .85; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    #capa3d, #capa2d, .iso2d { transition: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Superficie de densidad 3D — la montaña</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Vista">
+      <button id="btn3d" class="active">Superficie 3D</button>
+      <button id="btn2d">Contorno 2D</button>
+      <button id="btnGiro">Giro automático: sí</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 400" role="img"
+         aria-label="Superficie tridimensional de densidad: la altura es la densidad">
+      <g id="capa3d"></g>
+      <g id="capa2d" style="opacity:0">
+        <g id="grid2d"></g>
+        <g id="isos2d"></g>
+      </g>
+      <text class="axis-title" x="320" y="392" text-anchor="middle">Espera (s) — arrastra para girar la montaña</text>
+    </svg>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#2a78d6"></i>Altura = densidad</span>
+      <span><i class="dot" style="background:#ffffff;border:1px solid #7a8a9b"></i>Isolíneas proyectadas sobre la ladera</span>
+      <span><i class="dot" style="background:#eb6834"></i>Dos cumbres = dos picos de densidad</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Cumbre 1<b id="cumbre1">&mdash;</b><span>el pico más alto</span></div>
+      <div class="stat">Cumbre 2<b id="cumbre2">&mdash;</b><span>el segundo pico</span></div>
+      <div class="stat">Valle entre cumbres<b id="valle">&mdash;</b><span>el collado del mapa</span></div>
+    </div>
+    <p class="readout" id="readout">La misma densidad de siempre, como una montaña: dos picos se ven como dos cumbres y el valle entre ellas como un collado.</p>
+    <p class="nota">Proyección en perspectiva con SVG plano, sin WebGL: la malla se ordena de lejos a cerca en cada giro. El botón pasa de la montaña al contorno 2D.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var L = 52, R = 620, T = 20, B = 330; // panel 2D
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  function norm(pts) {
+    return pts.map(function (p) {
+      return { x: (p.x - X0) / (X1 - X0), y: (p.y - Y0) / (Y1 - Y0) };
+    });
+  }
+  var pts = CK.mezcla(CK.mulberry32(91), [
+    { mx: 38, my: 6.5, sx: 13, sy: 2.4, rho: 0.3, n: 200 },
+    { mx: 88, my: 13.5, sx: 14, sy: 2.8, rho: -0.2, n: 180 }]);
+  var k = CK.kde2d(norm(pts), 0, 1, 0, 1, 48, 32, 0.12);
+  var max = CK.kdeMax(k);
+
+  /* ---------- capa 2D (contorno clásico) ---------- */
+  var grid2d = document.getElementById("grid2d");
+  CK.ejes(grid2d,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+  var isos2d = document.getElementById("isos2d");
+  var FRACS = [0.08, 0.2, 0.35, 0.5, 0.65, 0.8];
+  var COLORES = ["#a9c6ee", "#7ba7e2", "#4a86d2", "#2a78d6", "#14466B", "#0D2340"];
+  FRACS.forEach(function (f, li) {
+    CK.isolineas(k, f * max).forEach(function (ln) {
+      CK.el("path", {
+        "class": "iso iso2d", d: CK.pathDe(ln, px, py, true),
+        stroke: COLORES[li], "stroke-width": 1.6
+      }, isos2d);
+    });
+  });
+
+  /* ---------- capa 3D ---------- */
+  var capa3d = document.getElementById("capa3d");
+  var CX = 320, CY = 228, S = 300, H3 = 155; // centro, escala, altura máx (px)
+  var az = -0.9, el = 0.55, giroAuto = !reducido, arrastrando = false;
+  var NX = 28, NY = 19;
+  var k3 = CK.kde2d(norm(pts), 0, 1, 0, 1, NX, NY, 0.12);
+  var max3 = CK.kdeMax(k3);
+  // rampa de color por altura (misma que las bandas)
+  function colorAltura(f) {
+    var r = CK.RAMPA_AZUL;
+    var i = Math.min(r.length - 1, Math.floor(f * r.length));
+    return r[i];
+  }
+  function proyectar(u, v, z) {
+    // u,v en 0..1 (centrados en -.5..5), z en px de altura
+    var x = (u - 0.5), y = (v - 0.5);
+    var x1 = x * Math.cos(az) - y * Math.sin(az);
+    var y1 = x * Math.sin(az) + y * Math.cos(az);
+    var y2 = y1 * Math.cos(el) - (z / S) * Math.sin(el);
+    var z2 = y1 * Math.sin(el) + (z / S) * Math.cos(el);
+    return { sx: CX + x1 * S, sy: CY - y2 * S, prof: z2 };
+  }
+  function valorCelda(ix, iy) {
+    return k3.grid[iy * NX + ix] / max3;
+  }
+  function render3d() {
+    capa3d.innerHTML = "";
+    var caras = [];
+    var ix, iy;
+    for (iy = 0; iy < NY - 1; iy++) {
+      for (ix = 0; ix < NX - 1; ix++) {
+        var u0 = ix / (NX - 1), u1 = (ix + 1) / (NX - 1);
+        var v0 = iy / (NY - 1), v1 = (iy + 1) / (NY - 1);
+        var z00 = valorCelda(ix, iy) * H3, z10 = valorCelda(ix + 1, iy) * H3;
+        var z01 = valorCelda(ix, iy + 1) * H3, z11 = valorCelda(ix + 1, iy + 1) * H3;
+        var p00 = proyectar(u0, v0, z00), p10 = proyectar(u1, v0, z10);
+        var p11 = proyectar(u1, v1, z11), p01 = proyectar(u0, v1, z01);
+        var zm = (z00 + z10 + z11 + z01) / 4;
+        caras.push({
+          prof: (p00.prof + p10.prof + p11.prof + p01.prof) / 4,
+          d: "M" + p00.sx.toFixed(1) + " " + p00.sy.toFixed(1) +
+             " L" + p10.sx.toFixed(1) + " " + p10.sy.toFixed(1) +
+             " L" + p11.sx.toFixed(1) + " " + p11.sy.toFixed(1) +
+             " L" + p01.sx.toFixed(1) + " " + p01.sy.toFixed(1) + " Z",
+          fill: colorAltura(zm / H3)
+        });
+      }
+    }
+    caras.sort(function (a, b) { return a.prof - b.prof; });
+    caras.forEach(function (c) {
+      CK.el("path", { "class": "cara", d: c.d, fill: c.fill }, capa3d);
+    });
+    // isolíneas proyectadas sobre la ladera
+    FRACS.forEach(function (f, li) {
+      CK.isolineas(k, f * max).forEach(function (ln) {
+        var d = ln.pts.map(function (p, i) {
+          var pr = proyectar(p[0], p[1], f * H3);
+          return (i === 0 ? "M" : "L") + pr.sx.toFixed(1) + " " + pr.sy.toFixed(1);
+        }).join(" ") + (ln.cerrado ? " Z" : "");
+        CK.el("path", { "class": "iso3d", d: d }, capa3d);
+      });
+    });
+  }
+  // entrada: la montaña emerge (altura de 0 a 1)
+  var escalaAltura = 0;
+  var H3base = H3;
+  function animarEntrada() {
+    if (reducido) { render3d(); return; }
+    var t0 = null;
+    function paso(ts) {
+      if (t0 === null) t0 = ts;
+      var p = Math.min((ts - t0) / 1400, 1);
+      var e = 1 - Math.pow(1 - p, 3);
+      H3 = H3base * e;
+      render3d();
+      if (p < 1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  CK.ciclo(function () {
+    if (giroAuto && !arrastrando) { az += 0.0035; render3d(); }
+  });
+
+  /* ---------- arrastre para girar ---------- */
+  var chart = document.getElementById("chart");
+  var ultimoX = 0, ultimoY = 0;
+  chart.addEventListener("pointerdown", function (ev) {
+    arrastrando = true; ultimoX = ev.clientX; ultimoY = ev.clientY;
+    chart.classList.add("arrastrando");
+    chart.setPointerCapture(ev.pointerId);
+  });
+  chart.addEventListener("pointermove", function (ev) {
+    if (!arrastrando) return;
+    az += (ev.clientX - ultimoX) * 0.008;
+    el = Math.max(0.15, Math.min(1.35, el + (ev.clientY - ultimoY) * 0.005));
+    ultimoX = ev.clientX; ultimoY = ev.clientY;
+    render3d();
+  });
+  function finArrastre() { arrastrando = false; chart.classList.remove("arrastrando"); }
+  chart.addEventListener("pointerup", finArrastre);
+  chart.addEventListener("pointercancel", finArrastre);
+
+  /* ---------- estadísticas: cumbres y valle ---------- */
+  var bi = 0, i;
+  for (i = 0; i < k.grid.length; i++) if (k.grid[i] > k.grid[bi]) bi = i;
+  var pu = (bi % k.nx + 0.5) / k.nx, pv = (Math.floor(bi / k.nx) + 0.5) / k.ny;
+  document.getElementById("cumbre1").textContent =
+    Math.round(pu * X1) + " s · " + (pv * Y1).toFixed(1) + " min";
+  // segunda cumbre: máximo local lejos de la primera
+  var bi2 = -1;
+  for (i = 0; i < k.grid.length; i++) {
+    var u2 = (i % k.nx + 0.5) / k.nx, v2 = (Math.floor(i / k.nx) + 0.5) / k.ny;
+    var dist = Math.hypot(u2 - pu, v2 - pv);
+    if (dist > 0.35 && (bi2 < 0 || k.grid[i] > k.grid[bi2])) bi2 = i;
+  }
+  var pu2 = (bi2 % k.nx + 0.5) / k.nx, pv2 = (Math.floor(bi2 / k.nx) + 0.5) / k.ny;
+  document.getElementById("cumbre2").textContent =
+    Math.round(pu2 * X1) + " s · " + (pv2 * Y1).toFixed(1) + " min";
+  var vm = ((pu + pu2) / 2), vn = ((pv + pv2) / 2);
+  document.getElementById("valle").textContent =
+    Math.round(vm * X1) + " s · " + (vn * Y1).toFixed(1) + " min";
+
+  /* ---------- cambio 3D ↔ 2D ---------- */
+  var capa2d = document.getElementById("capa2d");
+  function setVista(vista3d) {
+    document.getElementById("btn3d").classList.toggle("active", vista3d);
+    document.getElementById("btn2d").classList.toggle("active", !vista3d);
+    capa3d.style.opacity = vista3d ? 1 : 0;
+    capa2d.style.opacity = vista3d ? 0 : 1;
+    if (!vista3d) {
+      isos2d.querySelectorAll(".iso2d").forEach(function (p) { p.classList.add("on"); });
+      document.getElementById("readout").textContent =
+        "El mismo dato en 2D: las isolíneas clásicas. Vuelve a 3D para ver la montaña.";
+    } else {
+      document.getElementById("readout").textContent =
+        "La misma densidad de siempre, como una montaña: dos picos se ven como dos cumbres y el valle entre ellas como un collado.";
+    }
+  }
+  document.getElementById("btn3d").addEventListener("click", function () { setVista(true); });
+  document.getElementById("btn2d").addEventListener("click", function () { setVista(false); });
+  document.getElementById("btnGiro").addEventListener("click", function () {
+    giroAuto = !giroAuto;
+    document.getElementById("btnGiro").textContent = "Giro automático: " + (giroAuto ? "sí" : "no");
+  });
+  animarEntrada();
+})();
+</script>
+</body>
+</html>

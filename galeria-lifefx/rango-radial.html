@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rango radial — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.arco{transform-box:fill-box;transform-origin:center;animation:entra .7s ease-out both}
+@keyframes entra{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+.ancho{stroke:#12355b;stroke-width:2}
+.lab{font-size:11px;fill:var(--fg);text-anchor:middle;font-weight:600}
+.centro{font-size:15px;font-weight:700;fill:var(--navy);text-anchor:middle}
+.centro2{font-size:12px;fill:var(--mut);text-anchor:middle}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pausado svg *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rango radial — arcos flotantes en círculo</h1>
+  <p class="sub">Una barra flotante doblada en círculo: cada mes es un ARCO que empieza en el radio mínimo y termina en el radio máximo. Perfecto para datos cíclicos, como las horas del día o los meses del año.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Rango radial por mes"></svg>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  var DATA=[
+    {n:'Ene',min:58,max:82},{n:'Feb',min:62,max:86},{n:'Mar',min:55,max:80},
+    {n:'Abr',min:66,max:88},{n:'May',min:70,max:92},{n:'Jun',min:64,max:84},
+    {n:'Jul',min:60,max:90},{n:'Ago',min:68,max:91},{n:'Sep',min:72,max:94},
+    {n:'Oct',min:65,max:85},{n:'Nov',min:74,max:95},{n:'Dic',min:70,max:89}
+  ];
+  var PAL=['#2a78d6','#1baf7a','#eda100','#6250d6','#eb6834','#0f7f86','#2a78d6','#1baf7a','#eda100','#6250d6','#eb6834','#0f7f86'];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var CX=360, CY=225, R0=62, R1=192;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function r(v){return R0+(v/100)*(R1-R0);}
+  function pol(cx,cy,rad,deg){var a=(deg-90)*Math.PI/180; return [cx+rad*Math.cos(a), cy+rad*Math.sin(a)];}
+  function sector(a0,a1,ri,ro){
+    var p0=pol(CX,CY,ro,a0), p1=pol(CX,CY,ro,a1), p2=pol(CX,CY,ri,a1), p3=pol(CX,CY,ri,a0);
+    var large=(a1-a0)>180?1:0;
+    return 'M'+p0[0].toFixed(1)+' '+p0[1].toFixed(1)+' A'+ro+' '+ro+' 0 '+large+' 1 '+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+
+      ' L'+p2[0].toFixed(1)+' '+p2[1].toFixed(1)+' A'+ri+' '+ri+' 0 '+large+' 0 '+p3[0].toFixed(1)+' '+p3[1].toFixed(1)+' Z';
+  }
+  var anchoMax=0, idxAncho=0;
+  DATA.forEach(function(d,i){var a=d.max-d.min; if(a>anchoMax){anchoMax=a; idxAncho=i;}});
+  [0,25,50,75,100].forEach(function(v){
+    svg.appendChild(el('circle',{cx:CX,cy:CY,r:r(v),fill:'none',stroke:'#eef2f6','stroke-width':1}));
+  });
+  DATA.forEach(function(d,i){
+    var a0=i*30+1.5, a1=(i+1)*30-1.5;
+    var p=el('path',{class:'arco'+(i===idxAncho?' ancho':''),d:sector(a0,a1,r(d.min),r(d.max)),fill:PAL[i]});
+    p.style.animationDelay=(i*0.07)+'s';
+    var tit=el('title'); tit.textContent=d.n+': mín '+d.min+' · máx '+d.max+' · amplitud '+(d.max-d.min);
+    p.appendChild(tit);
+    svg.appendChild(p);
+    var mid=pol(CX,CY,R1+18,(a0+a1)/2);
+    var lab=el('text',{class:'lab',x:mid[0],y:mid[1]+4}); lab.textContent=d.n; svg.appendChild(lab);
+  });
+  var c1=el('text',{class:'centro',x:CX,y:CY-4}); c1.textContent='Rango por mes';
+  var c2=el('text',{class:'centro2',x:CX,y:CY+16}); c2.textContent='mín → máx · 12 meses';
+  svg.appendChild(c1); svg.appendChild(c2);
+  var nota=el('text',{x:CX,y:448,'text-anchor':'middle',fill:'#eda100','font-weight':'700'});
+  nota.textContent='★ Julio tiene el rango más amplio ('+anchoMax+')';
+  svg.appendChild(nota);
+})();
+</script>
+</body>
+</html>

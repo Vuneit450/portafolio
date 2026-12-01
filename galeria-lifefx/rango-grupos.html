@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rango por grupo — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+.controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+button{background:#e7edf2;color:#12355b;border:0;border-radius:8px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+button[aria-pressed="true"]{background:#12355b;color:#fff}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bloque{animation:aparece .5s ease-out both}
+@keyframes aparece{from{opacity:0}to{opacity:1}}
+.barra{transform-box:fill-box;transform-origin:center;animation:abre .6s ease-out both}
+@keyframes abre{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+svg[data-grupo="manana"] .g-tarde,svg[data-grupo="manana"] .g-noche{opacity:.14}
+svg[data-grupo="tarde"] .g-manana,svg[data-grupo="tarde"] .g-noche{opacity:.14}
+svg[data-grupo="noche"] .g-manana,svg[data-grupo="noche"] .g-tarde{opacity:.14}
+.g-manana,.g-tarde,.g-noche{transition:opacity .3s ease}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:end}
+.gr-lab{font-size:10px;fill:var(--mut)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pausado svg *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rango por grupo — tres barras flotantes por categoría</h1>
+  <p class="sub">Por categoría, un bloque con tres barras flotantes (una por turno: mañana, tarde y noche). Mismo rango, tres poblaciones, comparación directa fila por fila. El selector resalta un turno y atenúa los otros dos.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 440" data-grupo="todos" role="img" aria-label="Rango por grupo"></svg>
+    <div class="controls">
+      <button data-g="todos" aria-pressed="true">Todos</button>
+      <button data-g="manana" aria-pressed="false">Mañana</button>
+      <button data-g="tarde" aria-pressed="false">Tarde</button>
+      <button data-g="noche" aria-pressed="false">Noche</button>
+    </div>
+    <div class="legend"><span><i style="background:#2a78d6"></i>Mañana</span><span><i style="background:#1baf7a"></i>Tarde</span><span><i style="background:#6250d6"></i>Noche</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  var GRUPOS=[
+    {id:'manana',n:'Mañana',c:'#2a78d6'},
+    {id:'tarde',n:'Tarde',c:'#1baf7a'},
+    {id:'noche',n:'Noche',c:'#6250d6'}
+  ];
+  var DATA=[
+    {n:'Cartera A',v:[{min:62,max:84},{min:58,max:80},{min:66,max:88}]},
+    {n:'Cartera B',v:[{min:55,max:76},{min:60,max:82},{min:52,max:74}]},
+    {n:'Cartera C',v:[{min:68,max:90},{min:64,max:86},{min:70,max:92}]},
+    {n:'Cartera D',v:[{min:48,max:70},{min:52,max:74},{min:46,max:68}]},
+    {n:'Cartera E',v:[{min:71,max:93},{min:68,max:90},{min:74,max:95}]},
+    {n:'Cartera F',v:[{min:58,max:78},{min:54,max:76},{min:60,max:80}]},
+    {n:'Cartera G',v:[{min:76,max:94},{min:72,max:90},{min:78,max:96}]},
+    {n:'Cartera H',v:[{min:52,max:72},{min:56,max:76},{min:50,max:70}]}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=110, W=520, ROW=52, TOP=16, MIN=40, MAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function x(v){return X0+(v-MIN)/(MAX-MIN)*W;}
+  [40,60,80,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:x(v),y1:TOP-6,x2:x(v),y2:TOP+DATA.length*ROW,stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:x(v),y:TOP+DATA.length*ROW+22,'text-anchor':'middle'}); t.textContent=v;
+    svg.appendChild(t);
+  });
+  DATA.forEach(function(d,i){
+    var y=TOP+i*ROW, cy=y+ROW/2;
+    var g=el('g',{class:'bloque'});
+    g.style.animationDelay=(i*0.08)+'s';
+    var tit=el('title');
+    tit.textContent=d.n+': Mañana '+d.v[0].min+'–'+d.v[0].max+' · Tarde '+d.v[1].min+'–'+d.v[1].max+' · Noche '+d.v[2].min+'–'+d.v[2].max;
+    g.appendChild(tit);
+    var lab=el('text',{class:'cat-lab',x:X0-10,y:cy+4}); lab.textContent=d.n; g.appendChild(lab);
+    GRUPOS.forEach(function(gr,j){
+      var r=d.v[j], by=y+8+j*12;
+      var bar=el('rect',{class:'barra g-'+gr.id,x:x(r.min),y:by,width:x(r.max)-x(r.min),height:8,rx:4,fill:gr.c});
+      bar.style.animationDelay=(0.15+i*0.08+j*0.12)+'s';
+      g.appendChild(bar);
+      var gl=el('text',{class:'gr-lab',x:X0+W+8,y:by+7,fill:gr.c});
+      gl.textContent=gr.n+' '+r.min+'–'+r.max; g.appendChild(gl);
+    });
+    svg.appendChild(g);
+  });
+  document.querySelectorAll('.controls button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('.controls button').forEach(function(o){o.setAttribute('aria-pressed','false');});
+      b.setAttribute('aria-pressed','true');
+      svg.setAttribute('data-grupo',b.getAttribute('data-g'));
+    });
+  });
+})();
+</script>
+</body>
+</html>

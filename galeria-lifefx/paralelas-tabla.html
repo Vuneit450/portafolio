@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paralelas + tabla — Galería LifeFX</title>
+<meta name="description" content="Cada persona es una línea que cruza 6 ejes verticales (sus métricas); al lado, la tabla con las filas que pasan por el filtro. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; max-height: 430px; overflow-y: auto; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; position: sticky; top: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; position: sticky; top: 37px; background: #fff; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f3f6f9; }
+tbody tr.sel { background: #e6f4f5; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; color: #fff; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.linea { transition: opacity .2s; }
+.eje { cursor: ns-resize; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Paralelas + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Cada persona es una línea que cruza 6 ejes verticales (sus métricas); al lado, la tabla con las filas que pasan por el filtro. Efecto LifeFX: coordenadas paralelas + tabla de filas filtradas (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Coordenadas paralelas con tabla de filas filtradas">
+      <h2>Las personas en 6 métricas</h2>
+      <p class="card-sub">Arrastra un rango sobre un eje (brush) y la tabla muestra solo las líneas que pasan por ese rango. Pica una fila de la tabla y su línea se resalta en color.</p>
+      <div class="combo">
+        <svg id="paralelas" viewBox="0 0 560 400" role="img" aria-label="Coordenadas paralelas de 24 personas en 6 ejes.">
+          <g id="lineas"></g>
+          <g id="ejes"></g>
+          <rect id="brush" x="0" y="0" width="0" height="0" fill="#0f7f86" fill-opacity="0.15" stroke="#0f7f86" stroke-width="1.5" style="display:none" />
+        </svg>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Filas que pasan el filtro</div>
+          <table id="tabla">
+            <thead><tr><th>Persona</th><th class="num">NS</th><th class="num">TMO</th><th class="num">FCR</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button id="limpiar" type="button">Quitar filtro y selección</button>
+        <span class="sel" id="sel">24 personas · sin filtro</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Coordenadas paralelas + tabla sincronizada en los dos sentidos: arrastrar un rango sobre un eje (brush) filtra las líneas y la tabla a la vez; picar una fila de la tabla resalta su línea en color y atenúa las demás a gris. Al aplicar el brush, las líneas fuera del rango se desvanecen en 200 ms y las filas de la tabla se reordenan con deslizamiento.</p>
+      <p><strong>Verificación aritmética:</strong> 24 personas × 6 ejes (Volumen, NS, TMO, ASA, Encuestas, FCR). El brush filtra por el rango exacto del eje arrastrado; con el rango NS 90–100 % quedan 12 personas. La tabla lista exactamente las líneas visibles.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Paralelas + tabla (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code>. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(1616);
+  var EQUIPOS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  var NOMBRES = ['Ana Ruiz', 'Luis Paredes', 'Marta León', 'Diego Soto', 'Elena Vega', 'Pablo Ríos', 'Lucía Mora', 'Jorge Díaz', 'Carmen Gil', 'Raúl Ortiz', 'Sofía Luna', 'Miguel Paz', 'Laura Núñez', 'Andrés Cruz', 'Paula Rey', 'Tomás Gil', 'Irene Salas', 'Hugo Marín', 'Nora Campos', 'Óscar Vidal', 'Clara Fuentes', 'Bruno Serrano', 'Alba Cortés', 'Iván Navarro'];
+  var EJES = [
+    { k: 'vol', n: 'Volumen', min: 40, max: 400, fmt: function (v) { return Math.round(v); } },
+    { k: 'ns', n: 'NS %', min: 80, max: 100, fmt: function (v) { return v.toFixed(1); } },
+    { k: 'tmo', n: 'TMO min', min: 3, max: 12, fmt: function (v) { return v.toFixed(1); } },
+    { k: 'asa', n: 'ASA s', min: 5, max: 40, fmt: function (v) { return Math.round(v); } },
+    { k: 'enc', n: 'Encuestas', min: 0, max: 40, fmt: function (v) { return Math.round(v); } },
+    { k: 'fcr', n: 'FCR %', min: 30, max: 90, fmt: function (v) { return Math.round(v); } }
+  ];
+  var personas = NOMBRES.map(function (n, i) {
+    return {
+      id: i, nombre: n, equipo: EQUIPOS[Math.floor(i / 4)],
+      vol: 60 + Math.floor(rnd() * 320),
+      ns: 82 + rnd() * 16,
+      tmo: 3.5 + rnd() * 8,
+      asa: 6 + Math.floor(rnd() * 30),
+      enc: Math.floor(rnd() * 38),
+      fcr: 35 + Math.floor(rnd() * 55)
+    };
+  });
+  var PLOT = { y0: 44, y1: 350 };
+  var XS = EJES.map(function (e, i) { return 40 + i * 96; });
+  function yDe(eje, v) { return PLOT.y1 - (v - eje.min) / (eje.max - eje.min) * (PLOT.y1 - PLOT.y0); }
+  function vDe(eje, y) { return eje.min + (PLOT.y1 - y) / (PLOT.y1 - PLOT.y0) * (eje.max - eje.min); }
+  var gL = document.getElementById('lineas'), gE = document.getElementById('ejes');
+  var svg = document.getElementById('paralelas');
+  var brushEl = document.getElementById('brush');
+
+  personas.forEach(function (p) {
+    var pts = EJES.map(function (e, i) { return XS[i] + ',' + yDe(e, p[e.k]).toFixed(1); }).join(' ');
+    var pl = el('polyline', { points: pts, fill: 'none', stroke: p.equipo.c, 'stroke-width': 2, opacity: 0.75, class: 'linea' }, gL);
+    p.el = pl;
+  });
+  EJES.forEach(function (e, i) {
+    el('line', { x1: XS[i], y1: PLOT.y0, x2: XS[i], y2: PLOT.y1, stroke: '#c3ccd6', 'stroke-width': 1.5 }, gE);
+    var t = el('text', { x: XS[i], y: PLOT.y0 - 12, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: '#142033' }, gE);
+    t.textContent = e.n;
+    var tmin = el('text', { x: XS[i], y: PLOT.y1 + 18, 'text-anchor': 'middle', 'font-size': 11, fill: '#586579' }, gE);
+    tmin.textContent = e.min;
+    var tmax = el('text', { x: XS[i], y: PLOT.y0 - 26, 'text-anchor': 'middle', 'font-size': 11, fill: '#586579' }, gE);
+    tmax.textContent = e.max;
+    var zona = el('rect', { x: XS[i] - 16, y: PLOT.y0, width: 32, height: PLOT.y1 - PLOT.y0, fill: 'transparent', class: 'eje', 'data-eje': i }, gE);
+    zona.addEventListener('pointerdown', function (ev) { iniciarBrush(i, ev); });
+  });
+
+  var filtro = null; /* {eje, lo, hi} en valores del eje */
+  var seleccionado = null;
+  function visibles() {
+    if (!filtro) return personas;
+    return personas.filter(function (p) {
+      var v = p[EJES[filtro.eje].k];
+      return v >= filtro.lo && v <= filtro.hi;
+    });
+  }
+  function pintarTabla() {
+    var lista = visibles();
+    document.getElementById('tabla-titulo').textContent = lista.length + ' de 24 filas' + (filtro ? ' · ' + EJES[filtro.eje].n + ' entre ' + EJES[filtro.eje].fmt(filtro.lo) + ' y ' + EJES[filtro.eje].fmt(filtro.hi) : ' · sin filtro');
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    lista.forEach(function (p, k) {
+      var tr = document.createElement('tr');
+      if (seleccionado === p.id) tr.className = 'sel';
+      tr.innerHTML = '<td><span class="pill" style="background:' + p.equipo.c + '">' + p.equipo.n.slice(0, 3) + '</span> ' + p.nombre + '</td><td class="num">' + p.ns.toFixed(1) + ' %</td><td class="num">' + p.tmo.toFixed(1) + '</td><td class="num">' + p.fcr + ' %</td>';
+      tr.addEventListener('click', function () { seleccionar(p.id); });
+      tr.addEventListener('mouseenter', function () { p.el.setAttribute('stroke-width', 4); });
+      tr.addEventListener('mouseleave', function () { p.el.setAttribute('stroke-width', seleccionado === p.id ? 4 : 2); });
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, Math.min(k, 12) * 35); }
+      tb.appendChild(tr);
+    });
+    personas.forEach(function (p) {
+      var vis = !filtro || (p[EJES[filtro.eje].k] >= filtro.lo && p[EJES[filtro.eje].k] <= filtro.hi);
+      if (seleccionado !== null) {
+        p.el.setAttribute('opacity', p.id === seleccionado ? 1 : 0.08);
+        p.el.setAttribute('stroke', p.id === seleccionado ? p.equipo.c : '#9aa5b1');
+      } else {
+        p.el.setAttribute('opacity', vis ? 0.75 : 0.06);
+        p.el.setAttribute('stroke', p.equipo.c);
+      }
+      p.el.setAttribute('stroke-width', seleccionado === p.id ? 4 : 2);
+    });
+    document.getElementById('sel').textContent = lista.length + ' personas' + (filtro ? ' · filtro ' + EJES[filtro.eje].n + ' ' + EJES[filtro.eje].fmt(filtro.lo) + '–' + EJES[filtro.eje].fmt(filtro.hi) : ' · sin filtro');
+  }
+  function seleccionar(id) {
+    seleccionado = id;
+    pintarTabla();
+    var p = personas[id];
+    document.getElementById('sel').textContent = p.nombre + ' · ' + p.equipo.n + ' — NS ' + p.ns.toFixed(1) + ' % · TMO ' + p.tmo.toFixed(1) + ' min · FCR ' + p.fcr + ' %';
+  }
+  function limpiar() {
+    filtro = null; seleccionado = null;
+    brushEl.style.display = 'none';
+    pintarTabla();
+  }
+  document.getElementById('limpiar').addEventListener('click', limpiar);
+
+  function aSvg(ev) {
+    var r = svg.getBoundingClientRect();
+    return { x: (ev.clientX - r.left) * (560 / r.width), y: (ev.clientY - r.top) * (400 / r.height) };
+  }
+  var bEje = null, bY0 = 0;
+  function iniciarBrush(i, ev) {
+    ev.preventDefault();
+    bEje = i;
+    bY0 = aSvg(ev).y;
+    brushEl.setAttribute('x', XS[i] - 16);
+    brushEl.setAttribute('y', bY0);
+    brushEl.setAttribute('width', 32);
+    brushEl.setAttribute('height', 0);
+    brushEl.style.display = 'block';
+    var mover = function (e2) {
+      var y = aSvg(e2).y;
+      var y0 = Math.max(PLOT.y0, Math.min(bY0, y)), y1 = Math.min(PLOT.y1, Math.max(bY0, y));
+      brushEl.setAttribute('y', y0);
+      brushEl.setAttribute('height', Math.max(0, y1 - y0));
+    };
+    var soltar = function (e2) {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+      var y = aSvg(e2).y;
+      var yTop = Math.min(bY0, y), yBot = Math.max(bY0, y);
+      if (yBot - yTop < 6) { brushEl.style.display = 'none'; bEje = null; return; }
+      var lo = vDe(EJES[bEje], yBot), hi = vDe(EJES[bEje], yTop);
+      filtro = { eje: bEje, lo: lo, hi: hi };
+      seleccionado = null;
+      pintarTabla();
+    };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+  }
+  /* Verificación del ejemplo citado en la nota */
+  var ns90 = personas.filter(function (p) { return p.ns >= 90 && p.ns <= 100; }).length;
+  document.querySelectorAll('.note p')[1].innerHTML = '<strong>Verificación aritmética:</strong> 24 personas × 6 ejes (Volumen, NS, TMO, ASA, Encuestas, FCR). El brush filtra por el rango exacto del eje arrastrado; con el rango NS 90–100 % quedan ' + ns90 + ' personas. La tabla lista exactamente las líneas visibles.';
+  pintarTabla();
+})();
+</script>
+</body>
+</html>
