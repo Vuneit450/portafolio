@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dial con estela — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--pista:#e6ebf0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--pista:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.leyenda{margin-top:10px;font-size:13px;color:var(--mut)}
+.leyenda b{color:var(--fg)}
+.pausa *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dial con estela</h1>
+  <p class="lead">Un dial de 270° con aguja y, detrás de ella, una estela: los últimos valores marcados como puntos que se desvanecen del más viejo al más nuevo. Se lee el valor y su tendencia sin salir del dial.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 300" width="100%" role="img" aria-label="Dial con estela: nivel de servicio actual 87 por ciento, últimas cuatro semanas 82, 84, 86 y 87"></svg>
+    <p class="leyenda">Últimas 4 semanas: <b>82 · 84 · 86 · 87 %</b></p>
+    <button id="repetir" type="button">Repetir animación</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var historial = [82, 84, 86, 87]; // del más viejo al más nuevo
+var cx = 180, cy = 165, r = 115, INICIO = 135, BARRIDO = 270;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function pt(a, rr){ var rad = a * Math.PI / 180; return [cx + rr * Math.cos(rad), cy + rr * Math.sin(rad)]; }
+function ang(v){ return INICIO + BARRIDO * v / 100; }
+function arcoPath(rr, frac){
+  var a0 = INICIO, a1 = INICIO + BARRIDO * frac;
+  if (a1 - a0 <= 0.01) return '';
+  var p0 = pt(a0, rr), p1 = pt(a1, rr);
+  return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + rr + ' ' + rr + ' 0 ' + ((a1 - a0) > 180 ? 1 : 0) + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
+}
+svg.appendChild(el('path', { d: arcoPath(r, 1), fill: 'none', stroke: 'var(--pista)', 'stroke-width': 14, 'stroke-linecap': 'round' }));
+for (var v = 0; v <= 100; v += 10){
+  var a = ang(v), p0 = pt(a, r - 24), p1 = pt(a, r - 12);
+  svg.appendChild(el('line', { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: 'var(--mut)', 'stroke-width': 1.6 }));
+  var pl = pt(a, r - 36);
+  var t = el('text', { x: pl[0], y: pl[1] + 4, 'text-anchor': 'middle', 'font-size': '12', fill: 'var(--mut)' });
+  t.textContent = v; svg.appendChild(t);
+}
+// Estela: puntos del historial POR FUERA del arco (r + 17), para que no
+// tapen el arco ni el rótulo «90» — con solo 2–5 puntos de separación, sobre
+// el arco se apelotonaban.
+var puntos = historial.map(function(val, i){
+  var p = pt(ang(val), r + 17);
+  var c = el('circle', { cx: p[0], cy: p[1], r: 4.5, fill: '#14b8d4', opacity: 0 });
+  svg.appendChild(c);
+  return { el: c, op: 0.3 + 0.7 * (i / (historial.length - 1)), delay: 0.25 * i };
+});
+var aguja = el('polygon', { points: '', fill: '#0f7f86' });
+svg.appendChild(aguja);
+svg.appendChild(el('circle', { cx: cx, cy: cy, r: 10, fill: '#0f7f86' }));
+svg.appendChild(el('circle', { cx: cx, cy: cy, r: 3.5, fill: 'var(--card)' }));
+var lectura = el('text', { x: cx, y: cy + 60, 'text-anchor': 'middle', 'font-size': '22', 'font-weight': '700', fill: 'var(--fg)' });
+lectura.textContent = '0 %'; svg.appendChild(lectura);
+function agujaPts(a){
+  var rad = a * Math.PI / 180, radL = (a - 90) * Math.PI / 180, radR = (a + 90) * Math.PI / 180;
+  var punta = [cx + 100 * Math.cos(rad), cy + 100 * Math.sin(rad)];
+  var b1 = [cx + 8 * Math.cos(radL), cy + 8 * Math.sin(radL)];
+  var b2 = [cx + 8 * Math.cos(radR), cy + 8 * Math.sin(radR)];
+  return punta[0].toFixed(1) + ',' + punta[1].toFixed(1) + ' ' + b1[0].toFixed(1) + ',' + b1[1].toFixed(1) + ' ' + b2[0].toFixed(1) + ',' + b2[1].toFixed(1);
+}
+function easeOutBack(p){ var c = 1.70158; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+var raf = null;
+function iniciar(){
+  if (raf) cancelAnimationFrame(raf);
+  var destino = historial[historial.length - 1];
+  if (RM){
+    puntos.forEach(function(p){ p.el.setAttribute('opacity', p.op); });
+    aguja.setAttribute('points', agujaPts(ang(destino)));
+    lectura.textContent = destino + ' %'; return;
+  }
+  var t0 = performance.now(), dur = 1100, delayAguja = 0.9;
+  function paso(ts){
+    var t = (ts - t0) / 1000;
+    puntos.forEach(function(p){
+      var q = Math.max(0, Math.min(1, (t - p.delay) / 0.35));
+      p.el.setAttribute('opacity', (p.op * easeOutCubic(q)).toFixed(2));
+    });
+    var pA = Math.max(0, Math.min(1, (t - delayAguja) / (dur / 1000)));
+    var v = destino * easeOutBack(pA);
+    aguja.setAttribute('points', agujaPts(ang(v)));
+    lectura.textContent = Math.round(Math.max(0, v)) + ' %';
+    if (pA < 1) raf = requestAnimationFrame(paso);
+    else { aguja.setAttribute('points', agujaPts(ang(destino))); lectura.textContent = destino + ' %'; }
+  }
+  raf = requestAnimationFrame(paso);
+}
+document.getElementById('repetir').addEventListener('click', function(){
+  puntos.forEach(function(p){ p.el.setAttribute('opacity', 0); });
+  iniciar();
+});
+document.addEventListener('visibilitychange', function(){ document.body.classList.toggle('pausa', document.hidden); });
+aguja.setAttribute('points', agujaPts(ang(0)));
+iniciar();
+})();
+</script>
+</body>
+</html>

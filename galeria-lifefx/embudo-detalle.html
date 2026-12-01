@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo con detalle por etapa — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .barra{animation:crece .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes crece{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo con detalle por etapa · el embudo es el índice</h1>
+  <p class="desc">Pica una etapa y el panel de abajo muestra su desglose por canal. El embudo selecciona; las mini-barras comparan.</p>
+  <svg id="svg" viewBox="0 0 640 440" role="img" aria-label="Embudo con panel de detalle por etapa">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var VALS=[1000,620,480,340,187];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6','#6250d6'];
+  var CANALES=['Canal A','Canal B','Canal C','Canal D'];
+  var DESGLOSE=[
+    [320,280,220,180],
+    [210,170,130,110],
+    [160,130,100,90],
+    [110,90,75,65],
+    [62,52,40,33]
+  ];
+  var sel=1;
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function dibujar(anim){
+    g.innerHTML='';
+    var max=VALS[0];
+    txt(320,24,'Pica una etapa para ver su desglose',{fill:'#9aa9b9','font-size':12,'text-anchor':'middle','font-weight':'700'});
+    VALS.forEach(function(val,i){
+      var y=38+i*34, h=28;
+      var wT=val/max*560, wB=(i<4? VALS[i+1]/max*560 : val/max*560*0.8);
+      var p=el('path',{d:'M '+(320-wT/2)+' '+y+' L '+(320+wT/2)+' '+y+' L '+(320+wB/2)+' '+(y+h)+' L '+(320-wB/2)+' '+(y+h)+' Z',
+        fill:COLORES[i],opacity:i===sel?1:0.55,stroke:i===sel?'#ffffff':'none','stroke-width':2,'data-i':i,class:anim?'entrada':'',style:'cursor:pointer'});
+      if(anim)p.style.animationDelay=(i*0.1)+'s';
+      txt(320,y+19,ETAPAS[i]+' · '+val+' casos',{fill:'#0d1620','font-size':11,'font-weight':'700','text-anchor':'middle'});
+    });
+    // panel de detalle
+    var pg=el('g',{});
+    el('rect',{x:20,y:222,width:600,height:196,rx:10,fill:'#0d1620',stroke:'#263445'},pg);
+    txt(40,250,'Detalle: '+ETAPAS[sel]+' ('+VALS[sel]+' casos)',{fill:'#e6edf4','font-size':13,'font-weight':'700'});
+    txt(600,250,'por canal',{fill:'#9aa9b9','font-size':11,'text-anchor':'end'});
+    var seg=DESGLOSE[sel], smax=Math.max.apply(null,seg);
+    seg.forEach(function(v,i){
+      var y=272+i*34;
+      txt(40,y+15,CANALES[i],{fill:'#9aa9b9','font-size':12});
+      var bw=v/smax*380;
+      var r=el('rect',{x:120,y:y,width:bw,height:20,rx:5,fill:COLORES[sel],class:'barra',style:'transform-origin:120px '+(y+10)+'px'});
+      r.style.animationDelay=(i*0.12)+'s';
+      txt(120+bw+8,y+15,v+' casos',{fill:'#e6edf4','font-size':12,'font-weight':'700'});
+      txt(600,y+15,Math.round(v/VALS[sel]*100)+' %',{fill:'#9aa9b9','font-size':12,'text-anchor':'end'});
+    });
+    txt(320,408,'La etapa «'+ETAPAS[sel]+'» conserva el '+Math.round(VALS[sel]/VALS[0]*100)+' % del inicio del embudo',{fill:'#9aa9b9','font-size':12,'text-anchor':'middle'});
+  }
+  svg.addEventListener('click',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-i]'):null;
+    if(t){sel=+t.getAttribute('data-i');dibujar(false);}
+  });
+  dibujar(true);
+})();
+</script>
+</body>
+</html>

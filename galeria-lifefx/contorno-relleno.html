@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contorno relleno (isobandas) — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .iso { fill: none; stroke-linejoin: round; stroke-linecap: round;
+    opacity: 0; transition: opacity .6s ease; }
+  .iso.on { opacity: 1; }
+  #bandas { opacity: 0; transition: opacity .8s ease; }
+  #bandas.on { opacity: 1; }
+  .pico { fill: none; stroke: #eb6834; stroke-width: 2; opacity: 0; transition: opacity .6s ease; }
+  .pico.on { opacity: 1; animation: late 2.4s ease-in-out infinite; }
+  @keyframes late { 0%,100% { stroke-width: 2; } 50% { stroke-width: 4; } }
+  .escala { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #7a8a9b; margin-top: 6px; }
+  .escala .rampa { flex: 1; height: 10px; border-radius: 5px;
+    background: linear-gradient(90deg,#eef4fc,#d3e3f7,#a9c6ee,#7ba7e2,#4a86d2,#2a78d6,#14466B); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .iso, #bandas, .pico { transition: none; opacity: 1; }
+    .pico.on { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Contorno relleno — isobandas</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Vista">
+      <button id="btnBandas" class="active">Bandas de color</button>
+      <button id="btnLineas">Solo líneas</button>
+      <button id="btnDatos">Cambiar datos</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Mapa de densidad relleno por bandas de color sobre espera y duración">
+      <g id="grid"></g>
+      <image id="bandas" x="52" y="20" width="568" height="280" preserveAspectRatio="none"/>
+      <g id="isos"></g>
+      <circle id="picoCir" class="pico" r="9"/>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="escala"><span>Poca densidad</span><div class="rampa"></div><span>Mucha densidad</span></div>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#2a78d6"></i>7 bandas: del 8 % al 80 % del pico</span>
+      <span><i class="dot" style="background:#eb6834"></i>Pico de densidad</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Puntos de ejemplo<b id="nPts">&mdash;</b><span>espera vs duración</span></div>
+      <div class="stat">Zona más densa<b id="picoTxt">&mdash;</b><span>el «valle» del mapa</span></div>
+      <div class="stat">Zona menos densa<b id="vacioTxt">&mdash;</b><span>el «desierto» del mapa</span></div>
+    </div>
+    <p class="readout" id="readout">El color dice la densidad sin seguir líneas: azul intenso = donde se concentran los datos.</p>
+    <p class="nota">El botón cambia entre bandas y líneas: es el mismo dato, dos lecturas. La densidad se calcula en el navegador (KDE 2D).</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  function norm(pts) {
+    return pts.map(function (p) {
+      return { x: (p.x - X0) / (X1 - X0), y: (p.y - Y0) / (Y1 - Y0) };
+    });
+  }
+  var conjuntos = [
+    CK.mezcla(CK.mulberry32(11), [{ mx: 55, my: 9, sx: 18, sy: 3.2, rho: 0.45, n: 260 }]),
+    CK.mezcla(CK.mulberry32(23), [
+      { mx: 35, my: 6, sx: 12, sy: 2.2, rho: 0.3, n: 170 },
+      { mx: 85, my: 13, sx: 13, sy: 2.6, rho: -0.2, n: 150 }]),
+    CK.mezcla(CK.mulberry32(37), [
+      { mx: 45, my: 7, sx: 14, sy: 2.4, rho: 0.5, n: 220 },
+      { mx: 95, my: 15, sx: 20, sy: 4, rho: 0.1, n: 70 }])
+  ];
+  var ci = 0, modo = "bandas";
+
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var img = document.getElementById("bandas");
+  var isosG = document.getElementById("isos");
+  var picoCir = document.getElementById("picoCir");
+  var FRACS = [0.08, 0.2, 0.35, 0.5, 0.65, 0.8];
+  var COLORES = ["#a9c6ee", "#7ba7e2", "#4a86d2", "#2a78d6", "#14466B", "#0D2340"];
+  var canvas = document.createElement("canvas");
+  var timers = [];
+
+  function dibujar(pts, animar) {
+    timers.forEach(clearTimeout); timers = [];
+    var k = CK.kde2d(norm(pts), 0, 1, 0, 1, 90, 60, 0.12);
+    var max = CK.kdeMax(k);
+    var niveles = FRACS.map(function (f) { return f * max; });
+    CK.pintarBandas(canvas, k, niveles, CK.RAMPA_AZUL);
+    img.setAttribute("href", canvas.toDataURL());
+    var bi = 0, i;
+    for (i = 0; i < k.grid.length; i++) if (k.grid[i] > k.grid[bi]) bi = i;
+    var pu = (bi % k.nx + 0.5) / k.nx, pv = (Math.floor(bi / k.nx) + 0.5) / k.ny;
+    isosG.innerHTML = "";
+    var paths = [];
+    niveles.forEach(function (nv, li) {
+      CK.isolineas(k, nv).forEach(function (ln) {
+        var p = CK.el("path", {
+          "class": "iso", d: CK.pathDe(ln, px, py, true),
+          stroke: COLORES[li], "stroke-width": 1.4
+        }, isosG);
+        paths.push(p);
+      });
+    });
+    picoCir.setAttribute("cx", px(pu));
+    picoCir.setAttribute("cy", py(pv));
+    picoCir.classList.remove("on");
+    img.classList.remove("on");
+    document.getElementById("nPts").textContent = pts.length;
+    document.getElementById("picoTxt").textContent =
+      Math.round(pu * X1) + " s · " + (pv * Y1).toFixed(1) + " min";
+    document.getElementById("vacioTxt").textContent = "esquinas del plano";
+    aplicarModo();
+    // entrada en oleada: primero las bandas, luego las líneas de fuera adentro
+    var d0 = reducido || !animar ? 0 : 150;
+    timers.push(setTimeout(function () { img.classList.add("on"); }, d0));
+    paths.forEach(function (p, j) {
+      var delay = reducido || !animar ? 0 : 350 + j * 70;
+      if (delay) timers.push(setTimeout(function () { p.classList.add("on"); }, delay));
+      else p.classList.add("on");
+    });
+    timers.push(setTimeout(function () { picoCir.classList.add("on"); },
+      reducido || !animar ? 0 : 350 + paths.length * 70));
+  }
+
+  function aplicarModo() {
+    document.getElementById("btnBandas").classList.toggle("active", modo === "bandas");
+    document.getElementById("btnLineas").classList.toggle("active", modo === "lineas");
+    img.style.display = modo === "bandas" ? "" : "none";
+    isosG.style.opacity = modo === "bandas" ? 0.55 : 1;
+  }
+  document.getElementById("btnBandas").addEventListener("click", function () {
+    modo = "bandas"; aplicarModo();
+    document.getElementById("readout").textContent =
+      "Bandas: el color dice la densidad de un vistazo, sin seguir líneas.";
+  });
+  document.getElementById("btnLineas").addEventListener("click", function () {
+    modo = "lineas"; aplicarModo();
+    document.getElementById("readout").textContent =
+      "Líneas: las mismas curvas del contorno clásico, sobre el fondo limpio.";
+  });
+  document.getElementById("btnDatos").addEventListener("click", function () {
+    ci = (ci + 1) % conjuntos.length;
+    dibujar(conjuntos[ci], true);
+  });
+  dibujar(conjuntos[0], true);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · deslizador-waffle — Waffle 10×10 A ↔ B con deslizador</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+input[type=range]{flex:1;min-width:220px;accent-color:#14466b}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Waffle 10×10 A ↔ B con deslizador <code>deslizador-waffle</code></h1>
+<p class="desc">El mismo waffle en dos periodos: al mover el deslizador las celdas cambian de color una a una, del porcentaje del Mes A al porcentaje del Mes B. El llenado se lee como un contador.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Waffle de ejemplo que interpola entre dos porcentajes con un deslizador"></svg>
+</div>
+<div class="ctrl"><button id="play">▶ Reproducir</button><input id="rango" type="range" min="0" max="100" value="0" aria-label="Mezcla entre Mes A y Mes B"><span class="chip" id="etiqueta">Mes A · 62 %</span></div>
+<div class="ctrl"><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 100 celdas: Mes A 62 % y Mes B 38 %. Las celdas se llenan de abajo arriba, en orden de lectura; cada celda es un punto porcentual.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/deslizador-waffle.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/deslizador-waffle.js) ===== */
+// Waffle 10×10 A ↔ B con deslizador: las celdas se llenan una a una del
+// porcentaje del periodo A al porcentaje del periodo B. El número de celdas
+// llenas es round(lerp(pctA, pctB, t)); el orden de llenado es de abajo
+// arriba, en orden de lectura.
+LifeFX.efecto('deslizador-waffle', { titulo: 'Waffle 10×10 A ↔ B con deslizador', para: ['waffle'], costo: 'muy bajo', descripcion: 'El mismo waffle en dos periodos: al mover el deslizador las celdas cambian de color una a una, del porcentaje del periodo A al porcentaje del periodo B. El llenado se lee como un contador.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS;
+  var pctA = c.pctA, pctB = c.pctB;
+  var X0 = 150, Y0 = 30, CEL = 30, GAP = 6;
+  var celdas = [];
+  for (var fila = 0; fila < 10; fila++) {
+    for (var col = 0; col < 10; col++) {
+      var orden = (9 - fila) * 10 + col; // de abajo arriba, izquierda a derecha
+      var r = u.mk('rect', { x: X0 + col * (CEL + GAP), y: Y0 + fila * (CEL + GAP), width: CEL, height: CEL, rx: 5, fill: '#e3e9f2', 'data-orden': orden });
+      svg.appendChild(r); celdas[orden] = r;
+    }
+  }
+  var num = u.mk('text', { x: 90, y: 170, 'text-anchor': 'middle', 'font-size': 46, 'font-weight': 800, fill: '#0d2340' }); svg.appendChild(num);
+  var lab = u.mk('text', { x: 90, y: 196, 'text-anchor': 'middle', 'font-size': 13, fill: '#4a5a75' }); lab.textContent = 'de cada 100'; svg.appendChild(lab);
+  var t = 0;
+  function pintar() {
+    var pct = Math.round(pctA + (pctB - pctA) * t);
+    celdas.forEach(function (r, i) { r.setAttribute('fill', i < pct ? '#14b8d4' : '#e3e9f2'); });
+    num.textContent = pct + ' %';
+    if (c.rango) c.rango.value = Math.round(t * 100);
+    if (c.etiqueta) c.etiqueta.textContent = (t < 0.5 ? 'Mes A' : 'Mes B') + ' · ' + pct + ' %';
+    if (c.lectura) c.lectura.textContent = 'Mes A ' + pctA + ' % → Mes B ' + pctB + ' % (diferencia ' + (pctB - pctA >= 0 ? '+' : '') + (pctB - pctA) + ' puntos).';
+  }
+  function setT(nt) { t = Math.max(0, Math.min(1, nt)); pintar(); }
+  if (c.rango) c.rango.addEventListener('input', function () { setT(+c.rango.value / 100); });
+  if (c.play) c.play.addEventListener('click', function () {
+    if (document.body.classList.contains('noanim')) { setT(1); return; }
+    var t0 = null, D = 1200;
+    function paso(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D);
+      setT(p);
+      if (p < 1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  });
+  pintar();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: Mes A 62 % vs Mes B 38 % (valores genéricos). */
+(function () {
+  LifeFX.efectos['deslizador-waffle'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, pctA: 62, pctB: 38, rango: document.getElementById('rango'), play: document.getElementById('play'), etiqueta: document.getElementById('etiqueta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

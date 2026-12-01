@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · diagrama-lineal — Diagrama lineal de conjuntos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button.activo{background:#14b8d4;color:#0d2340;font-weight:700}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+#detalle{font-size:13px;color:#14466b;font-weight:600;min-height:18px;margin-top:8px}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>diagrama de conjuntos</span></header>
+<main>
+<h1>Diagrama lineal de conjuntos <code>diagrama-lineal</code></h1>
+<p class="desc">Cada conjunto es una fila con segmentos de línea: un segmento continuo marca dónde existe una intersección y dónde se corta. Es la versión lineal del Venn: se lee de izquierda a derecha y escala a 5-6 conjuntos sin elipses. Pasa el cursor por una columna y la guía vertical conecta la misma intersección en todas las filas.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 400" role="img" aria-label="Diagrama lineal de conjuntos">
+  <g id="lineal" font-family="inherit"></g>
+</svg>
+<div id="detalle"></div>
+</div>
+<div class="ctrl">
+<button id="porTam" class="activo">Filas por tamaño</button>
+<button id="porNom">Filas por nombre</button>
+<button id="replay">Repetir entrada</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Canales Web (520), Teléfono (415), Tienda (240) y App (355) sobre 1.000 clientes de ejemplo; las 15 combinaciones suman 900 (100 no usan ningún canal). Basado en Rodgers et al., «Linear Diagrams» (2015).</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/diagrama-lineal.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/diagrama-lineal.js) ===== */
+// Diagrama lineal: los segmentos se dibujan de izquierda a derecha; las
+// líneas guía verticales aparecen al pasar el cursor y conectan la misma
+// intersección en todas las filas.
+LifeFX.efecto('diagrama-lineal', { titulo: 'Diagrama lineal de conjuntos', para: ['conjuntos'], costo: 'bajo', descripcion: 'Cada conjunto es una fila con segmentos de línea: un segmento continuo marca dónde existe una intersección y dónde se corta; se lee de izquierda a derecha.', aplicar: function (c) {
+  var D = 700;
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  // c.segmentos: [{el, x1, x2}] — se dibujan de izquierda a derecha.
+  (c.segmentos || []).forEach(function (m, i) {
+    var t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - i * 55) / D)), e = ease(p);
+      m.el.setAttribute('x2', (m.x1 + (m.x2 - m.x1) * e).toFixed(1));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.setAttribute('x2', m.x1);
+    requestAnimationFrame(f);
+  });
+  // c.conteos: [{el}] — aparecen al final.
+  (c.conteos || []).forEach(function (m, i) {
+    var t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - 500 - i * 40) / 300));
+      m.el.setAttribute('opacity', p.toFixed(2));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.setAttribute('opacity', 0);
+    requestAnimationFrame(f);
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 4 filas × 15 columnas; segmentos por rachas consecutivas. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var conjuntos = [
+    { id: 'W', nombre: 'Web', n: 520, color: '#0d2340' },
+    { id: 'T', nombre: 'Teléfono', n: 415, color: '#14b8d4' },
+    { id: 'S', nombre: 'Tienda', n: 240, color: '#eda100' },
+    { id: 'A', nombre: 'App', n: 355, color: '#6250d6' }
+  ];
+  var combos = [
+    [1, 180], [2, 120], [4, 60], [8, 100], [3, 90], [5, 40], [9, 70],
+    [6, 25], [10, 45], [12, 20], [7, 30], [11, 55], [13, 15], [14, 10], [15, 40]
+  ].sort(function (a, b) { return b[1] - a[1]; });
+  var g = document.getElementById('lineal');
+  var detalle = document.getElementById('detalle');
+  var X0 = 120, COL = 34, Y0 = 80, PASO = 62;
+  function nombre(mask) {
+    return conjuntos.filter(function (c, i) { return mask & (1 << i); }).map(function (c) { return c.nombre; }).join(' · ');
+  }
+  function mk(t, a, padre) {
+    var e = document.createElementNS(NS, t);
+    for (var k in a) e.setAttribute(k, a[k]);
+    (padre || g).appendChild(e);
+    return e;
+  }
+  function cx(pos) { return X0 + COL * pos + COL / 2; }
+  // Conteos por columna (arriba).
+  var conteos = combos.map(function (cb, pos) {
+    var t = mk('text', { x: cx(pos), y: 52, 'font-size': 11, 'text-anchor': 'middle', fill: '#16203a', 'font-weight': 700 });
+    t.textContent = cb[1];
+    return t;
+  });
+  // Guía vertical (oculta hasta hover).
+  var guia = mk('line', { x1: 0, y1: Y0 - 30, x2: 0, y2: Y0 + PASO * 3 + 14, stroke: '#d92d20', 'stroke-width': 2, 'stroke-dasharray': '4 4', style: 'display:none' });
+  // Filas (se reordenan con el botón).
+  var filas = {};
+  var segmentos = [];
+  function dibujarFilas(orden) {
+    // Limpia segmentos y etiquetas anteriores.
+    segmentos.forEach(function (s) { s.el.remove(); });
+    segmentos = [];
+    Object.keys(filas).forEach(function (k) { filas[k].remove(); });
+    filas = {};
+    orden.forEach(function (idx, fila) {
+      var c = conjuntos[idx], y = Y0 + PASO * fila;
+      var lab = mk('text', { x: 8, y: y + 4, 'font-size': 12, fill: '#4a5a75', 'pointer-events': 'none' });
+      lab.textContent = c.nombre + ' · ' + c.n;
+      filas[c.id] = lab;
+      // Rachas consecutivas de columnas con este conjunto.
+      var ini = null;
+      combos.forEach(function (cb, pos) {
+        var en = !!(cb[0] & (1 << idx));
+        if (en && ini === null) ini = pos;
+        if ((!en || pos === combos.length - 1) && ini !== null) {
+          var fin = en ? pos : pos - 1;
+          var seg = mk('line', {
+            x1: cx(ini), y1: y, x2: cx(fin), y2: y,
+            stroke: c.color, 'stroke-width': 14, 'stroke-linecap': 'round', 'pointer-events': 'none'
+          });
+          segmentos.push({ el: seg, x1: cx(ini), x2: cx(fin) });
+          ini = null;
+        }
+      });
+    });
+  }
+  // Zonas de hover por columna.
+  combos.forEach(function (cb, pos) {
+    var z = mk('rect', { x: X0 + COL * pos, y: Y0 - 34, width: COL, height: PASO * 3 + 48, fill: 'transparent' });
+    z.addEventListener('mouseenter', function () {
+      guia.setAttribute('x1', cx(pos)); guia.setAttribute('x2', cx(pos));
+      guia.style.display = '';
+      detalle.textContent = nombre(cb[0]) + ': ' + cb[1] + ' clientes';
+    });
+    z.addEventListener('mouseleave', function () {
+      guia.style.display = 'none';
+      detalle.textContent = '';
+    });
+  });
+  function entrada() {
+    LifeFX.efectos['diagrama-lineal'].aplicar({
+      svg: document.getElementById('demo'), u: LifeFX.u,
+      segmentos: segmentos, conteos: conteos.map(function (t) { return { el: t }; })
+    });
+  }
+  dibujarFilas([0, 1, 2, 3]);
+  entrada();
+  document.getElementById('porTam').addEventListener('click', function () {
+    document.getElementById('porTam').classList.add('activo');
+    document.getElementById('porNom').classList.remove('activo');
+    dibujarFilas([0, 1, 3, 2]); // Web 520, Teléfono 415, App 355, Tienda 240
+    entrada();
+  });
+  document.getElementById('porNom').addEventListener('click', function () {
+    document.getElementById('porNom').classList.add('activo');
+    document.getElementById('porTam').classList.remove('activo');
+    dibujarFilas([3, 1, 2, 0]); // App, Teléfono, Tienda, Web
+    entrada();
+  });
+  document.getElementById('replay').addEventListener('click', entrada);
+})();
+</script>
+</body>
+</html>

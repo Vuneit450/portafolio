@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo espejo — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#263445;color:#e6edf4;border:1px solid #14b8d4;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;margin:0 0 10px}
+  button:hover{background:#14b8d4;color:#0d1620}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo espejo · dos segmentos, un solo eje</h1>
+  <p class="desc">Segmento A a la izquierda y segmento B a la derecha, enfrentados sobre el mismo eje: el ancho se compara de un vistazo, sin cambiar de gráfico. La marca ámbar dice en qué etapas B supera a A.</p>
+  <button id="btnB">Cambiar segmento B</button>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Dos embudos enfrentados sobre un eje central">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var A=[1000,620,480,340,187];
+  var BS=[[1000,580,430,350,210],[1000,640,500,360,200]];
+  var bi=0, B=BS[0].slice();
+  var COLA='#14b8d4', COLB='#f5a623';
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function dibujar(aVals,bVals,resaltar,anim){
+    g.innerHTML='';
+    var max=1000;
+    txt(160,28,'Segmento A',{fill:COLA,'font-weight':'700','text-anchor':'middle'});
+    txt(480,28,'Segmento B',{fill:COLB,'font-weight':'700','text-anchor':'middle'});
+    el('line',{x1:320,y1:36,x2:320,y2:372,stroke:'#263445','stroke-width':1,'stroke-dasharray':'4 4'});
+    aVals.forEach(function(val,i){
+      var y=48+i*66, h=46;
+      var wAT=val/max*260, wAB=(i<4? aVals[i+1]/max*260 : val/max*260*0.82);
+      var wBT=bVals[i]/max*260, wBB=(i<4? bVals[i+1]/max*260 : bVals[i]/max*260*0.82);
+      var op=(resaltar==null||resaltar===i)?1:0.35;
+      var pa=el('path',{d:'M '+(320-wAT)+' '+y+' L 320 '+y+' L 320 '+(y+h)+' L '+(320-wAB)+' '+(y+h)+' Z',fill:COLA,opacity:op,'data-i':i,class:anim?'entrada':''});
+      var pb=el('path',{d:'M 320 '+y+' L '+(320+wBT)+' '+y+' L '+(320+wBB)+' '+(y+h)+' L 320 '+(y+h)+' Z',fill:COLB,opacity:op,'data-i':i,class:anim?'entrada':''});
+      if(anim){pa.style.animationDelay=(i*0.12)+'s';pb.style.animationDelay=(i*0.12)+'s';}
+      txt(320,y-6,ETAPAS[i],{fill:'#9aa9b9','font-size':11,'text-anchor':'middle',opacity:op});
+      txt(320-wAT-8,y+29,Math.round(val),{fill:'#e6edf4','font-size':12,'font-weight':'700','text-anchor':'end',opacity:op});
+      txt(320+wBT+8,y+29,Math.round(bVals[i]),{fill:'#e6edf4','font-size':12,'font-weight':'700',opacity:op});
+      if(bVals[i]>val)txt(320,y+60,'B supera a A',{fill:'#f5a623','font-size':10,'text-anchor':'middle',opacity:op});
+    });
+    txt(320,392,'Conversión total — A: '+Math.round(aVals[4]/aVals[0]*100)+' % · B: '+Math.round(bVals[4]/bVals[0]*100)+' %',{fill:'#9aa9b9','font-size':12,'text-anchor':'middle'});
+  }
+  function tweenB(dest){
+    if(reduce){B=dest.slice();dibujar(A,B);return;}
+    var ini=B.slice(), t0=performance.now(), dur=600;
+    function paso(t){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      var k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,3);
+      B=ini.map(function(a,i){return a+(dest[i]-a)*e;});
+      dibujar(A,B.map(Math.round));
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-i]'):null;
+    if(t)dibujar(A,B.map(Math.round),+t.getAttribute('data-i'));
+  });
+  svg.addEventListener('mouseleave',function(){dibujar(A,B.map(Math.round));});
+  document.getElementById('btnB').addEventListener('click',function(){
+    bi=1-bi; tweenB(BS[bi]);
+  });
+  dibujar(A,B,null,true);
+})();
+</script>
+</body>
+</html>

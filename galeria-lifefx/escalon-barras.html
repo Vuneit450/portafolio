@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea escalonada + barras de volumen — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100;--green:#1baf7a;--red:#d92d20}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bar{transition:height .5s ease, y .5s ease;transform-box:fill-box;transform-origin:center bottom;animation:crece .6s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.bar.actual{stroke:#12355b;stroke-width:2}
+.salto{animation:destello .6s ease both}
+@keyframes destello{0%{opacity:0}50%{opacity:1}100%{opacity:.35}}
+.legend{display:flex;gap:8px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;color:var(--mut);cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Línea escalonada + barras de volumen</h1>
+  <p class="sub">El estado discreto del periodo con el volumen que lo sostiene detrás: el escalón dice el estado (en meta / vigilar / actuar), la barra dice con cuántas unidades. Cambia de periodo y los escalones saltan a su nuevo nivel.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Barras de volumen por periodo con línea escalonada de estado"></svg>
+    <div class="legend">
+      <span><i style="background:rgba(27,175,122,.18)"></i>En meta</span>
+      <span><i style="background:rgba(237,161,0,.18)"></i>Vigilar</span>
+      <span><i style="background:rgba(217,45,32,.14)"></i>Actuar</span>
+      <span><i style="background:#0f7f86"></i>Volumen (barras)</span>
+      <button id="btnPeriodo">Cambiar periodo</button>
+      <span id="etiquetaPeriodo"></span>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var PERIODOS=[
+    {n:'Periodo A', vol:[420,510,465,620,705,660,780,840,790,910,960,880], niv:[0,0,1,0,1,1,2,1,1,2,1,0]},
+    {n:'Periodo B', vol:[380,440,520,480,590,640,610,700,760,720,830,790], niv:[1,0,0,1,0,2,1,0,0,1,2,1]}
+  ];
+  var NOMBRE=['En meta','Vigilar','Actuar'];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=56, X1=684, BASE=330, TOP=30, STEP=(X1-X0)/12, BW=30;
+  var H=BASE-TOP, VMAX=1000;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return BASE-(v/VMAX)*H;}
+  function yNiv(n){return TOP+((n+0.5)/3)*H;} // 0 arriba (en meta), 2 abajo (actuar)
+  // bandas de estado
+  var BANDAS=[['rgba(27,175,122,.14)','En meta'],['rgba(237,161,0,.14)','Vigilar'],['rgba(217,45,32,.10)','Actuar']];
+  BANDAS.forEach(function(b,i){
+    svg.appendChild(el('rect',{x:X0,y:TOP+i*(H/3),width:X1-X0,height:H/3,fill:b[0]}));
+    var t=el('text',{x:X1-8,y:TOP+i*(H/3)+18,'text-anchor':'end','font-weight':700,fill:'#586579'}); t.textContent=b[1]; svg.appendChild(t);
+  });
+  [0,250,500,750,1000].forEach(function(v){
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  var gBarras=el('g',{}), gEscalon=el('g',{});
+  svg.appendChild(gBarras); svg.appendChild(gEscalon);
+  var stepPath=el('path',{d:'',fill:'none',stroke:'#12355b','stroke-width':3.5,'stroke-linejoin':'round','stroke-linecap':'round'});
+  gEscalon.appendChild(stepPath);
+  var stepDots=[], barRects=[], idx=0, niveles=PERIODOS[0].niv.slice();
+  function pathEscalon(nivs){
+    var d='M'+X0+' '+yNiv(nivs[0]);
+    for(var i=0;i<12;i++){
+      var x0=X0+i*STEP, x1=X0+(i+1)*STEP;
+      d+=' L'+x1.toFixed(1)+' '+yNiv(nivs[i]).toFixed(1);
+      if(i<11&&nivs[i+1]!==nivs[i]) d+=' L'+x1.toFixed(1)+' '+yNiv(nivs[i+1]).toFixed(1);
+    }
+    return d;
+  }
+  function dibujar(animar){
+    var P=PERIODOS[idx];
+    document.getElementById('etiquetaPeriodo').textContent='Mostrando: '+P.n;
+    if(barRects.length===0){
+      P.vol.forEach(function(v,i){
+        var cx=X0+i*STEP+STEP/2;
+        var r=el('rect',{x:cx-BW/2,y:yV(v),width:BW,height:BASE-yV(v),rx:3,fill:'#0f7f86','fill-opacity':0.75,class:'bar'});
+        if(!RM) r.style.animationDelay=(i*0.05)+'s';
+        r.addEventListener('mouseenter',function(ev){
+          tip.innerHTML='<b>Semana '+(i+1)+'</b><br>Volumen: '+v+' unidades<br>Estado: '+NOMBRE[P.niv[i]];
+          tip.style.opacity=1;
+          var rc=card.getBoundingClientRect();
+          tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-170)+'px';
+          tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+        });
+        r.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+        gBarras.appendChild(r); barRects.push(r);
+        var lab=el('text',{x:cx,y:BASE+20,'text-anchor':'middle'}); lab.textContent='S'+(i+1); gBarras.appendChild(lab);
+      });
+      for(var j=0;j<12;j++){
+        var dot=el('circle',{cx:0,cy:0,r:5,fill:'#fff',stroke:'#12355b','stroke-width':2.5});
+        gEscalon.appendChild(dot); stepDots.push(dot);
+      }
+    } else {
+      P.vol.forEach(function(v,i){
+        barRects[i].setAttribute('y',yV(v));
+        barRects[i].setAttribute('height',BASE-yV(v));
+      });
+    }
+    barRects.forEach(function(r,i){r.classList.toggle('actual',i===11);});
+    // escalones con transición (interpolación por rAF)
+    var desde=niveles.slice(), hasta=P.niv.slice();
+    niveles=hasta.slice();
+    function colocar(nivs){
+      stepPath.setAttribute('d',pathEscalon(nivs));
+      nivs.forEach(function(n,i){
+        stepDots[i].setAttribute('cx',X0+i*STEP+STEP/2);
+        stepDots[i].setAttribute('cy',yNiv(n));
+      });
+    }
+    if(RM||!animar){colocar(hasta);return;}
+    var t0=performance.now();
+    function paso(t){
+      var k=Math.min(1,(t-t0)/500), e=1-Math.pow(1-k,3);
+      colocar(desde.map(function(a,i){return a+(hasta[i]-a)*e;}));
+      if(k<1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  dibujar(false);
+  document.getElementById('btnPeriodo').addEventListener('click',function(){
+    idx=(idx+1)%PERIODOS.length; dibujar(true);
+  });
+})();
+</script>
+</body>
+</html>

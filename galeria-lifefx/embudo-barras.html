@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo + barras por etapa — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#263445;color:#e6edf4;border:1px solid #14b8d4;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;margin:0 0 10px}
+  button:hover{background:#14b8d4;color:#0d1620}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo + barras por etapa · volumen y tasa, lado a lado</h1>
+  <p class="desc">El embudo muestra el volumen que sobrevive; las barras comparan cada etapa con base común y la tasa vive en el hueco. Pasa el cursor por una etapa para iluminarla en ambos lados.</p>
+  <button id="btnPeriodo">Cambiar periodo</button>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo con barras por etapa">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6','#6250d6'];
+  var PERIODOS=[[1000,620,480,340,187],[1050,660,520,380,210]];
+  var per=0, vals=PERIODOS[0].slice();
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function dibujar(v,resaltar,anim){
+    g.innerHTML='';
+    var max=v[0];
+    txt(150,28,'Embudo',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    txt(330,28,'Barras por etapa',{fill:'#9aa9b9','font-weight':'700'});
+    v.forEach(function(val,i){
+      var y=48+i*66, h=46;
+      var wT=val/max*240, wB=(i<4? v[i+1]/max*240 : val/max*240*0.82);
+      var op=(resaltar==null||resaltar===i)?1:0.35;
+      var p=el('path',{d:'M '+(150-wT/2)+' '+y+' L '+(150+wT/2)+' '+y+' L '+(150+wB/2)+' '+(y+h)+' L '+(150-wB/2)+' '+(y+h)+' Z',fill:COLORES[i],opacity:op,'data-i':i,class:anim?'entrada':''});
+      if(anim)p.style.animationDelay=(i*0.12)+'s';
+      txt(150,y+19,ETAPAS[i],{fill:'#0d1620','font-weight':'700','text-anchor':'middle',opacity:op});
+      txt(150,y+37,val+' casos',{fill:'#0d1620','text-anchor':'middle',opacity:op});
+      var bw=val/max*270;
+      el('rect',{x:330,y:y,width:bw,height:46,rx:6,fill:COLORES[i],opacity:op,'data-i':i,class:anim?'entrada':''});
+      txt(330+bw+8,y+29,val,{fill:'#e6edf4','font-weight':'700',opacity:op});
+      if(i<4){
+        var conv=Math.round(v[i+1]/val*100);
+        txt(465,y+60,'convierte '+conv+' %',{fill:'#f5a623','font-size':11,'text-anchor':'middle',opacity:op});
+      }
+    });
+    txt(320,388,'Conversión total: '+Math.round(v[4]/v[0]*100)+' % · periodo '+(per+1)+' de 2',{fill:'#9aa9b9','text-anchor':'middle'});
+  }
+  function tweenA(dest){
+    if(reduce){vals=dest.slice();dibujar(vals.map(Math.round));return;}
+    var ini=vals.slice(), t0=performance.now(), dur=600;
+    function paso(t){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      var k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,3);
+      vals=ini.map(function(a,i){return a+(dest[i]-a)*e;});
+      dibujar(vals.map(Math.round));
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-i]'):null;
+    if(t)dibujar(vals.map(Math.round),+t.getAttribute('data-i'));
+  });
+  svg.addEventListener('mouseleave',function(){dibujar(vals.map(Math.round));});
+  document.getElementById('btnPeriodo').addEventListener('click',function(){
+    per=1-per; tweenA(PERIODOS[per]);
+  });
+  dibujar(vals,null,true);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · fundido-dona — Dona A ↔ B con fundido</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Dona A ↔ B con fundido <code>fundido-dona</code></h1>
+<p class="desc">La misma dona en dos periodos: al pulsar el botón las rebanadas funden de un estado al otro y el número central hace odómetro entre los dos valores.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Dona de ejemplo que cambia entre dos periodos con fundido"></svg>
+</div>
+<div class="ctrl"><button id="btnA" aria-pressed="true">Mes A</button><button id="btnB" aria-pressed="false">Mes B</button><span class="chip" id="etiqueta">Mes A</span><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 3 segmentos: Mes A 45 / 30 / 25, Mes B 30 / 40 / 30. El número central es la parte de la Cartera A y hace odómetro entre periodos; el morph dura 700 ms.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/fundido-dona.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/fundido-dona.js) ===== */
+// Dona A ↔ B con fundido: las rebanadas morphosean de un estado al otro
+// muestreando los dos contornos con el mismo número de puntos
+// (getPointAtLength) e interpolando punto a punto; el número central hace
+// odómetro entre los dos valores del primer segmento.
+LifeFX.efecto('fundido-dona', { titulo: 'Dona A ↔ B con fundido', para: ['arcos'], costo: 'medio', descripcion: 'La misma dona en dos periodos: al pulsar el botón las rebanadas funden de un estado al otro y el número central hace odómetro entre los dos valores.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS;
+  var nombres = c.nombres, valA = c.valA, valB = c.valB, colores = c.colores;
+  var CX = 230, CY = 170, R = 120, RI = 68, N = 48, D = 700;
+  function arco(vals, i) {
+    var total = vals.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var a0 = -Math.PI / 2, a1 = a0;
+    for (var k = 0; k <= i; k++) { a1 = a0 + 2 * Math.PI * vals.slice(0, k + 1).reduce(function (a, b) { return a + b; }, 0) / total; if (k < i) a0 = a1; }
+    var grande = (a1 - a0) > Math.PI ? 1 : 0;
+    function pt(r, a) { return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; }
+    var p1 = pt(R, a0), p2 = pt(R, a1), p3 = pt(RI, a1), p4 = pt(RI, a0);
+    return 'M' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' A' + R + ' ' + R + ' 0 ' + grande + ' 1 ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) +
+      ' L' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' A' + RI + ' ' + RI + ' 0 ' + grande + ' 0 ' + p4[0].toFixed(1) + ' ' + p4[1].toFixed(1) + ' Z';
+  }
+  function muestra(d) {
+    var holder = document.getElementById('fxDonutTmp');
+    if (!holder) { holder = document.createElementNS(NS, 'svg'); holder.setAttribute('id', 'fxDonutTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [];
+    for (var i = 0; i < N; i++) { var p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  var g = u.mk('g', {}); svg.appendChild(g);
+  var paths = valA.map(function (_, i) { var p = u.mk('path', { d: arco(valA, i), fill: colores[i], stroke: '#fff', 'stroke-width': 2 }); g.appendChild(p); return p; });
+  var num = u.mk('text', { x: CX, y: CY - 4, 'text-anchor': 'middle', 'font-size': 44, 'font-weight': 800, fill: '#0d2340' }); num.textContent = valA[0] + ' %'; svg.appendChild(num);
+  var lab = u.mk('text', { x: CX, y: CY + 22, 'text-anchor': 'middle', 'font-size': 13, fill: '#4a5a75' }); lab.textContent = nombres[0]; svg.appendChild(lab);
+  var ley = u.mk('g', { 'font-size': 13, fill: '#4a5a75' }); svg.appendChild(ley);
+  nombres.forEach(function (nm, i) {
+    var y = 96 + i * 34;
+    ley.appendChild(u.mk('rect', { x: 420, y: y - 11, width: 14, height: 14, rx: 3, fill: colores[i] }));
+    var t1 = u.mk('text', { x: 442, y: y + 1 }); t1.textContent = nm; ley.appendChild(t1);
+    var t2 = u.mk('text', { x: 610, y: y + 1, 'text-anchor': 'end', 'font-weight': 700, fill: '#14466b', id: 'fd-v' + i }); t2.textContent = valA[i]; ley.appendChild(t2);
+  });
+  var estado = 'A';
+  function morphA(destino) {
+    var vals = destino === 'A' ? valA : valB;
+    var de = paths.map(function (p) { return p.getAttribute('d'); });
+    var a = de.map(muestra), b = vals.map(function (_, i) { return muestra(arco(vals, i)); });
+    var v0 = +num.textContent, v1 = vals[0];
+    var t0 = null;
+    function f(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = ease(p);
+      paths.forEach(function (el, i) { el.setAttribute('d', interp(a[i], b[i], e)); });
+      num.textContent = Math.round(v0 + (v1 - v0) * e) + ' %';
+      if (p < 1) requestAnimationFrame(f);
+      else {
+        vals.forEach(function (v, i) { var el = document.getElementById('fd-v' + i); if (el) el.textContent = v; });
+        num.textContent = v1 + ' %';
+      }
+    }
+    if (document.body.classList.contains('noanim')) {
+      paths.forEach(function (el, i) { el.setAttribute('d', arco(vals, i)); });
+      num.textContent = v1 + ' %';
+      vals.forEach(function (v, i) { var el = document.getElementById('fd-v' + i); if (el) el.textContent = v; });
+      return;
+    }
+    requestAnimationFrame(f);
+  }
+  function ir(destino) {
+    if (destino === estado) return;
+    estado = destino;
+    if (c.btnA) c.btnA.setAttribute('aria-pressed', destino === 'A' ? 'true' : 'false');
+    if (c.btnB) c.btnB.setAttribute('aria-pressed', destino === 'B' ? 'true' : 'false');
+    if (c.etiqueta) c.etiqueta.textContent = destino === 'A' ? 'Mes A' : 'Mes B';
+    if (c.lectura) c.lectura.textContent = 'Mes A ' + valA.join(' / ') + ' → Mes B ' + valB.join(' / ') + '.';
+    morphA(destino);
+  }
+  if (c.btnA) c.btnA.addEventListener('click', function () { ir('A'); });
+  if (c.btnB) c.btnB.addEventListener('click', function () { ir('B'); });
+  if (c.lectura) c.lectura.textContent = 'Mes A ' + valA.join(' / ') + ' → Mes B ' + valB.join(' / ') + '.';
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 3 segmentos, Mes A 45/30/25 vs Mes B 30/40/30 (valores genéricos). */
+(function () {
+  var nombres = ['Cartera A', 'Cartera B', 'Cartera C'];
+  var valA = [45, 30, 25];
+  var valB = [30, 40, 30];
+  var colores = ['#0d2340', '#14b8d4', '#1baf7a'];
+  LifeFX.efectos['fundido-dona'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, nombres: nombres, valA: valA, valB: valB, colores: colores, btnA: document.getElementById('btnA'), btnB: document.getElementById('btnB'), etiqueta: document.getElementById('etiqueta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contorno + puntos — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .iso { fill: none; stroke-linejoin: round; stroke-linecap: round;
+    opacity: 0; transition: opacity .6s ease; }
+  .iso.on { opacity: 1; }
+  .pt { fill: #2a78d6; fill-opacity: .55; opacity: 0; transition: opacity .3s ease, fill-opacity .2s ease, r .2s ease; }
+  .pt.on { opacity: 1; }
+  .pt.foco { fill: #eb6834; fill-opacity: 1; }
+  .pt.apagado { fill-opacity: .08; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .iso, .pt { transition: none; opacity: 1; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Contorno + puntos — verificación honesta</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Conjunto de datos">
+      <button id="btnA" class="active">Un pico</button>
+      <button id="btnB">Dos picos</button>
+      <button id="btnPuntos">Ocultar puntos</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Isolíneas de densidad con los puntos crudos encima">
+      <g id="grid"></g>
+      <g id="isos"></g>
+      <g id="puntos"></g>
+      <rect id="zona" x="52" y="20" width="568" height="280" fill="transparent"/>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#2a78d6"></i>Isolíneas de densidad</span>
+      <span><i class="dot" style="background:#7ba7e2"></i>Puntos crudos (el dato real)</span>
+      <span><i class="dot" style="background:#eb6834"></i>Puntos de la zona bajo el cursor</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Puntos de ejemplo<b id="nPts">&mdash;</b><span>espera vs duración</span></div>
+      <div class="stat">Atípicos visibles<b id="nAti">&mdash;</b><span>fuera del anillo exterior</span></div>
+      <div class="stat">En la zona del cursor<b id="nZona">&mdash;</b><span>pasa el cursor sobre el plano</span></div>
+    </div>
+    <p class="readout" id="readout">Primero caen los puntos y luego se dibujan las curvas: así se verifica que el suavizado no inventa picos donde no hay datos.</p>
+    <p class="nota">Si un anillo encierra una zona sin puntos, la densidad ahí es un artefacto del suavizado. Los atípicos que la KDE esconde se ven como puntos sueltos.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  function norm(pts) {
+    return pts.map(function (p) {
+      return { x: (p.x - X0) / (X1 - X0), y: (p.y - Y0) / (Y1 - Y0) };
+    });
+  }
+  var conjuntos = {
+    A: CK.mezcla(CK.mulberry32(11), [{ mx: 55, my: 9, sx: 18, sy: 3.2, rho: 0.45, n: 260 }]),
+    B: CK.mezcla(CK.mulberry32(23), [
+      { mx: 35, my: 6, sx: 12, sy: 2.2, rho: 0.3, n: 170 },
+      { mx: 85, my: 13, sx: 13, sy: 2.6, rho: -0.2, n: 150 }])
+  };
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var isosG = document.getElementById("isos");
+  var ptsG = document.getElementById("puntos");
+  var FRACS = [0.08, 0.2, 0.35, 0.5, 0.65, 0.8];
+  var COLORES = ["#a9c6ee", "#7ba7e2", "#4a86d2", "#2a78d6", "#14466B", "#0D2340"];
+  var timers = [];
+  var ptsActual = [], mostrarPuntos = true, circulos = [];
+
+  function dibujar(pts, animar) {
+    timers.forEach(clearTimeout); timers = [];
+    ptsActual = pts;
+    var k = CK.kde2d(norm(pts), 0, 1, 0, 1, 60, 40, 0.12);
+    var max = CK.kdeMax(k);
+    var niveles = FRACS.map(function (f) { return f * max; });
+    isosG.innerHTML = ""; ptsG.innerHTML = ""; circulos = [];
+    var paths = [];
+    niveles.forEach(function (nv, li) {
+      CK.isolineas(k, nv).forEach(function (ln) {
+        var p = CK.el("path", {
+          "class": "iso", d: CK.pathDe(ln, px, py, true),
+          stroke: COLORES[li], "stroke-width": 1.6
+        }, isosG);
+        paths.push(p);
+      });
+    });
+    // puntos crudos: caen en oleada
+    pts.forEach(function (p, i) {
+      var c = CK.el("circle", {
+        "class": "pt", cx: px((p.x - X0) / (X1 - X0)).toFixed(1),
+        cy: py((p.y - Y0) / (Y1 - Y0)).toFixed(1), r: 2.6
+      }, ptsG);
+      circulos.push(c);
+      var delay = reducido || !animar ? 0 : i * 4;
+      if (delay) timers.push(setTimeout(function () { c.classList.add("on"); }, delay));
+      else c.classList.add("on");
+    });
+    // atípicos: puntos fuera del nivel más bajo
+    var g0 = k.grid, nx = k.nx;
+    function densEn(p) {
+      var ix = Math.min(nx - 1, Math.max(0, Math.floor((p.x - X0) / (X1 - X0) * nx)));
+      var iy = Math.min(k.ny - 1, Math.max(0, Math.floor((p.y - Y0) / (Y1 - Y0) * k.ny)));
+      return g0[iy * nx + ix];
+    }
+    var ati = pts.filter(function (p) { return densEn(p) < niveles[0]; }).length;
+    document.getElementById("nPts").textContent = pts.length;
+    document.getElementById("nAti").textContent = ati;
+    document.getElementById("nZona").textContent = "—";
+    // las curvas entran después de los puntos
+    paths.forEach(function (p, j) {
+      var delay = reducido || !animar ? 0 : 700 + j * 90;
+      if (delay) timers.push(setTimeout(function () { p.classList.add("on"); }, delay));
+      else p.classList.add("on");
+    });
+    aplicarPuntos();
+  }
+  function aplicarPuntos() {
+    ptsG.style.display = mostrarPuntos ? "" : "none";
+    document.getElementById("btnPuntos").textContent =
+      mostrarPuntos ? "Ocultar puntos" : "Mostrar puntos";
+    document.getElementById("btnPuntos").classList.toggle("active", !mostrarPuntos);
+  }
+
+  /* hover: ilumina los puntos de la zona, atenúa el resto */
+  var zona = document.getElementById("zona");
+  var chart = document.getElementById("chart");
+  zona.addEventListener("mousemove", function (ev) {
+    if (!mostrarPuntos) return;
+    var pt = chart.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    var loc = pt.matrixTransform(chart.getScreenCTM().inverse());
+    var ux = (loc.x - L) / (R - L), uy = 1 - (loc.y - T) / (B - T);
+    var n = 0;
+    ptsActual.forEach(function (p, i) {
+      var du = (p.x - X0) / (X1 - X0) - ux, dv = (p.y - Y0) / (Y1 - Y0) - uy;
+      var dentro = Math.sqrt(du * du + dv * dv) < 0.09;
+      circulos[i].classList.toggle("foco", dentro);
+      circulos[i].classList.toggle("apagado", !dentro);
+      if (dentro) n++;
+    });
+    document.getElementById("nZona").textContent = n;
+    document.getElementById("readout").innerHTML =
+      "En esta zona hay <b>" + n + "</b> puntos de ejemplo.";
+  });
+  zona.addEventListener("mouseleave", function () {
+    circulos.forEach(function (c) { c.classList.remove("foco", "apagado"); });
+    document.getElementById("nZona").textContent = "—";
+    document.getElementById("readout").textContent =
+      "Primero caen los puntos y luego se dibujan las curvas: así se verifica que el suavizado no inventa picos donde no hay datos.";
+  });
+
+  var actual = "A";
+  function activar(cual) {
+    actual = cual;
+    document.getElementById("btnA").classList.toggle("active", cual === "A");
+    document.getElementById("btnB").classList.toggle("active", cual === "B");
+    dibujar(conjuntos[cual], true);
+  }
+  document.getElementById("btnA").addEventListener("click", function () { activar("A"); });
+  document.getElementById("btnB").addEventListener("click", function () { activar("B"); });
+  document.getElementById("btnPuntos").addEventListener("click", function () {
+    mostrarPuntos = !mostrarPuntos; aplicarPuntos();
+  });
+  dibujar(conjuntos.A, true);
+})();
+</script>
+</body>
+</html>

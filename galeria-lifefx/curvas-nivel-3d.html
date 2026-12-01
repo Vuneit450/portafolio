@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curvas de nivel 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Curvas de nivel 3D</h1>
+  <p class="sub">Solo las líneas de contorno de la superficie, apiladas como capas topográficas: cada anillo es un nivel de valor y su altura es ese nivel. Es la misma montaña que la superficie, leída como un mapa en volumen.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Curvas de nivel 3D apiladas por valor"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:245,s:24,theta0:-0.35});
+  var M=FX3.matrizA(), COLS=12, ROWS=7, H=2.6;
+  var NIVELES=[20,35,50,65,75];
+  var cont=FX3.contornos(M,NIVELES);
+  var rings=[];
+  function draw(now,t){
+    sc.clear();
+    var p0=sc.proj(-0.6,-0.6,0), p1=sc.proj(COLS+0.6,-0.6,0), p2=sc.proj(COLS+0.6,ROWS+0.6,0), p3=sc.proj(-0.6,ROWS+0.6,0);
+    svg.appendChild(sc.poly([p0,p1,p2,p3],'#e8eef3'));
+    rings=[];
+    NIVELES.forEach(function(nivel,li){
+      var p=sc.reduced?1:Math.min(1,Math.max(0,(t*1.4-li*0.25)));
+      if(p<=0)return;
+      var z=nivel/100*H;
+      var col=FX3.ramp(nivel/100);
+      cont.filter(function(cn){return cn.nivel===nivel;}).forEach(function(cn){
+        var pts=cn.pts.map(function(q){return sc.proj(q[0],q[1],z);});
+        var path=sc.el('path',{d:'M'+pts.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1);}).join(' L '),
+          fill:'none',stroke:col,'stroke-width':'2','stroke-linejoin':'round','stroke-opacity':p});
+        svg.appendChild(path);
+        pts.forEach(function(q){rings.push({x:q[0],y:q[1],nivel:nivel});});
+      });
+      /* etiqueta del nivel en el punto más a la derecha de sus anillos */
+      var bestQ=null,bestX=-1e9;
+      cont.filter(function(cn){return cn.nivel===nivel;}).forEach(function(cn){
+        cn.pts.forEach(function(pt){var q=sc.proj(pt[0],pt[1],z); if(q[0]>bestX){bestX=q[0];bestQ=q;}});
+      });
+      if(bestQ){
+        var tx=sc.el('text',{x:bestQ[0]+6,y:bestQ[1]-4,'font-weight':'700',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px',opacity:p});
+        tx.textContent=nivel; svg.appendChild(tx);
+      }
+    });
+    for(var c=0;c<COLS;c+=2){
+      var pa=sc.proj(c+0.5,-0.95,0);
+      var tx2=sc.el('text',{x:pa[0],y:pa[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      tx2.textContent='M'+(c+1); svg.appendChild(tx2);
+    }
+    for(var r=0;r<ROWS;r++){
+      var pb=sc.proj(-0.95,r+0.5,0);
+      var ty=sc.el('text',{x:pb[0]-6,y:pb[1]+4,'text-anchor':'end','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      ty.textContent='D'+(r+1); svg.appendChild(ty);
+    }
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(rings,sp[0],sp[1],26);
+    if(best) sc.showTip(best.x,best.y,'Nivel '+best.nivel,sp[2]);
+    else tip.style.opacity=0;
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

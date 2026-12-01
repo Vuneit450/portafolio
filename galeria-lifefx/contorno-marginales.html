@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contorno con marginales — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .iso { fill: none; stroke-linejoin: round; stroke-linecap: round;
+    opacity: 0; transition: opacity .5s ease; }
+  .iso.on { opacity: 1; }
+  .marg { fill: #2a78d6; fill-opacity: .18; stroke: #2a78d6; stroke-width: 2;
+    opacity: 0; transition: opacity .6s ease; }
+  .marg.on { opacity: 1; }
+  .marg.b { fill: #1baf7a; fill-opacity: .18; stroke: #1baf7a; }
+  .guia { stroke: #0D2340; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .iso, .marg { transition: none; opacity: 1; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Contorno con marginales</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Conjunto de datos">
+      <button id="btnA" class="active">Un pico</button>
+      <button id="btnB">Dos picos</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 400" role="img"
+         aria-label="Contorno 2D con las distribuciones marginales de cada variable">
+      <!-- marginal superior: X (espera) -->
+      <g id="margX"></g>
+      <!-- marginal derecha: Y (duración) -->
+      <g id="margY"></g>
+      <!-- panel central -->
+      <g id="grid"></g>
+      <g id="isos"></g>
+      <line id="guiaX" class="guia" x1="0" y1="0" x2="0" y2="0"/>
+      <line id="guiaY" class="guia" x1="0" y1="0" x2="0" y2="0"/>
+      <rect id="zona" x="100" y="96" width="440" height="230" fill="transparent"/>
+      <text class="axis-title" x="320" y="392" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="14" y="210" text-anchor="middle" transform="rotate(-90 14 210)">Duración (min)</text>
+      <text class="axis" x="320" y="14" text-anchor="middle">Distribución de la espera</text>
+      <text class="axis" x="626" y="210" text-anchor="middle" transform="rotate(90 626 210)">Distribución de la duración</text>
+    </svg>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#2a78d6"></i>Contorno 2D (conjunta)</span>
+      <span><i class="dot" style="background:#7ba7e2"></i>Marginales: cada variable por separado</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Espera &middot; media<b id="mediaX">&mdash;</b><span>distribución marginal arriba</span></div>
+      <div class="stat">Duración &middot; media<b id="mediaY">&mdash;</b><span>distribución marginal a la derecha</span></div>
+      <div class="stat">Correlación<b id="corr">&mdash;</b><span>entre espera y duración</span></div>
+    </div>
+    <p class="readout" id="readout">La conjunta en el centro y las dos por separado en los márgenes, alineadas por eje. Pasa el cursor sobre el contorno para ver el valor en cada marginal.</p>
+    <p class="nota">Las marginales son la KDE 1D de cada variable, la misma curva del gráfico de densidad de la galería.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  // panel central: L=100,R=540,T=96,B=326 ; marginal X arriba (y 24..88), marginal Y derecha (x 548..620)
+  var L = 100, R = 540, T = 96, B = 326, MXT = 24, MXB = 88, MYL = 548, MYR = 620;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  function norm(pts) {
+    return pts.map(function (p) {
+      return { x: (p.x - X0) / (X1 - X0), y: (p.y - Y0) / (Y1 - Y0) };
+    });
+  }
+  var conjuntos = {
+    A: CK.mezcla(CK.mulberry32(11), [{ mx: 55, my: 9, sx: 18, sy: 3.2, rho: 0.45, n: 260 }]),
+    B: CK.mezcla(CK.mulberry32(23), [
+      { mx: 35, my: 6, sx: 12, sy: 2.2, rho: 0.3, n: 170 },
+      { mx: 85, my: 13, sx: 13, sy: 2.6, rho: -0.2, n: 150 }])
+  };
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var isosG = document.getElementById("isos");
+  var margXG = document.getElementById("margX");
+  var margYG = document.getElementById("margY");
+  var FRACS = [0.08, 0.2, 0.35, 0.5, 0.65, 0.8];
+  var COLORES = ["#a9c6ee", "#7ba7e2", "#4a86d2", "#2a78d6", "#14466B", "#0D2340"];
+  var timers = [];
+
+  function dibujar(pts, animar) {
+    timers.forEach(clearTimeout); timers = [];
+    isosG.innerHTML = ""; margXG.innerHTML = ""; margYG.innerHTML = "";
+    var k = CK.kde2d(norm(pts), 0, 1, 0, 1, 60, 40, 0.12);
+    var max = CK.kdeMax(k);
+    var niveles = FRACS.map(function (f) { return f * max; });
+    var paths = [];
+    niveles.forEach(function (nv, li) {
+      CK.isolineas(k, nv).forEach(function (ln) {
+        var p = CK.el("path", {
+          "class": "iso", d: CK.pathDe(ln, px, py, true),
+          stroke: COLORES[li], "stroke-width": 1.6
+        }, isosG);
+        paths.push(p);
+      });
+    });
+    // marginales KDE 1D
+    var xs = pts.map(function (p) { return p.x; });
+    var ys = pts.map(function (p) { return p.y; });
+    var N = 120, i;
+    var gx = [], gy = [];
+    for (i = 0; i < N; i++) { gx.push(X0 + (X1 - X0) * i / (N - 1)); gy.push(Y0 + (Y1 - Y0) * i / (N - 1)); }
+    var dx = CK.kde1d(xs, CK.silverman1d(xs), gx);
+    var dy = CK.kde1d(ys, CK.silverman1d(ys), gy);
+    var mxD = Math.max.apply(null, dx), myD = Math.max.apply(null, dy);
+    var dX = "M" + px(0).toFixed(1) + " " + MXB;
+    for (i = 0; i < N; i++) dX += " L" + px(gx[i] / X1).toFixed(1) + " " + (MXB - (dx[i] / mxD) * (MXB - MXT)).toFixed(1);
+    dX += " L" + px(1).toFixed(1) + " " + MXB + " Z";
+    var margX = CK.el("path", { "class": "marg", d: dX }, margXG);
+    var dY = "M" + MYL + " " + py(0).toFixed(1);
+    for (i = 0; i < N; i++) dY += " L" + (MYL + (dy[i] / myD) * (MYR - MYL)).toFixed(1) + " " + py(gy[i] / Y1).toFixed(1);
+    dY += " L" + MYL + " " + py(1).toFixed(1) + " Z";
+    var margY = CK.el("path", { "class": "marg b", d: dY }, margYG);
+    // estadísticas
+    var cov = CK.mediaCov(pts);
+    document.getElementById("mediaX").textContent = cov.mx.toFixed(0) + " s";
+    document.getElementById("mediaY").textContent = cov.my.toFixed(1) + " min";
+    var r = cov.sxy / Math.sqrt(cov.sxx * cov.syy);
+    document.getElementById("corr").textContent = (r >= 0 ? "+" : "") + r.toFixed(2);
+    // entrada: marginales primero, contorno después
+    var d0 = reducido || !animar ? 0 : 100;
+    timers.push(setTimeout(function () { margX.classList.add("on"); margY.classList.add("on"); }, d0));
+    paths.forEach(function (p, j) {
+      var delay = reducido || !animar ? 0 : 600 + j * 80;
+      if (delay) timers.push(setTimeout(function () { p.classList.add("on"); }, delay));
+      else p.classList.add("on");
+    });
+  }
+
+  /* guía al pasar el cursor */
+  var zona = document.getElementById("zona");
+  var chart = document.getElementById("chart");
+  var guiaX = document.getElementById("guiaX"), guiaY = document.getElementById("guiaY");
+  zona.addEventListener("mousemove", function (ev) {
+    var pt = chart.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    var loc = pt.matrixTransform(chart.getScreenCTM().inverse());
+    var ux = (loc.x - L) / (R - L), uy = 1 - (loc.y - T) / (B - T);
+    if (ux < 0 || ux > 1 || uy < 0 || uy > 1) { guiaX.setAttribute("opacity", 0); guiaY.setAttribute("opacity", 0); return; }
+    guiaX.setAttribute("x1", px(ux)); guiaX.setAttribute("x2", px(ux));
+    guiaX.setAttribute("y1", MXT); guiaX.setAttribute("y2", B);
+    guiaY.setAttribute("x1", L); guiaY.setAttribute("x2", MYR);
+    guiaY.setAttribute("y1", py(uy)); guiaY.setAttribute("y2", py(uy));
+    guiaX.setAttribute("opacity", 1); guiaY.setAttribute("opacity", 1);
+    document.getElementById("readout").innerHTML =
+      "Espera <b>" + Math.round(ux * X1) + " s</b> · duración <b>" + (uy * Y1).toFixed(1) + " min</b> — las guías marcan el valor en cada marginal.";
+  });
+  zona.addEventListener("mouseleave", function () {
+    guiaX.setAttribute("opacity", 0); guiaY.setAttribute("opacity", 0);
+    document.getElementById("readout").textContent =
+      "La conjunta en el centro y las dos por separado en los márgenes, alineadas por eje. Pasa el cursor sobre el contorno para ver el valor en cada marginal.";
+  });
+
+  var actual = "A";
+  function activar(cual) {
+    actual = cual;
+    document.getElementById("btnA").classList.toggle("active", cual === "A");
+    document.getElementById("btnB").classList.toggle("active", cual === "B");
+    dibujar(conjuntos[cual], true);
+  }
+  document.getElementById("btnA").addEventListener("click", function () { activar("A"); });
+  document.getElementById("btnB").addEventListener("click", function () { activar("B"); });
+  dibujar(conjuntos.A, true);
+})();
+</script>
+</body>
+</html>

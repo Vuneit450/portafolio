@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dial con subesferas — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--pista:#e6ebf0;--verde:#1baf7a;--ambar:#f2a541;--rojo:#d92d20}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--pista:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.late{animation:late 1.4s ease-in-out infinite}
+@keyframes late{0%,100%{opacity:1}50%{opacity:.4}}
+.pausa *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dial con subesferas</h1>
+  <p class="lead">Estilo cronógrafo: el dial grande lleva el KPI principal y dos subesferas dentro llevan otros dos KPIs con su propia mini aguja. Las tres agujas barren a la vez a velocidades distintas; la subesfera en rojo late al terminar.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 320" width="100%" role="img" aria-label="Dial principal nivel de servicio 87 por ciento, subesferas resolución 38 por ciento y espera 14 segundos"></svg>
+    <button id="repetir" type="button">Repetir animación</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function agujaPts(cx, cy, a, len, ancho){
+  var rad = a * Math.PI / 180, radL = (a - 90) * Math.PI / 180, radR = (a + 90) * Math.PI / 180;
+  var punta = [cx + len * Math.cos(rad), cy + len * Math.sin(rad)];
+  var b1 = [cx + ancho * Math.cos(radL), cy + ancho * Math.sin(radL)];
+  var b2 = [cx + ancho * Math.cos(radR), cy + ancho * Math.sin(radR)];
+  return punta[0].toFixed(1) + ',' + punta[1].toFixed(1) + ' ' + b1[0].toFixed(1) + ',' + b1[1].toFixed(1) + ' ' + b2[0].toFixed(1) + ',' + b2[1].toFixed(1);
+}
+function arco(cx, cy, rr, frac, INICIO, BARRIDO){
+  var a0 = INICIO, a1 = INICIO + BARRIDO * frac;
+  if (a1 - a0 <= 0.01) return '';
+  var p0 = [cx + rr * Math.cos(a0 * Math.PI / 180), cy + rr * Math.sin(a0 * Math.PI / 180)];
+  var p1 = [cx + rr * Math.cos(a1 * Math.PI / 180), cy + rr * Math.sin(a1 * Math.PI / 180)];
+  return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + rr + ' ' + rr + ' 0 ' + ((a1 - a0) > 180 ? 1 : 0) + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
+}
+function miniDial(cx, cy, rr, valor, max, color, etiqueta, lectura){
+  svg.appendChild(el('path', { d: arco(cx, cy, rr, 1, 135, 270), fill: 'none', stroke: 'var(--pista)', 'stroke-width': 7, 'stroke-linecap': 'round' }));
+  for (var v = 0; v <= max; v += max / 5){
+    var a = 135 + 270 * v / max;
+    var p0 = [cx + (rr - 12) * Math.cos(a * Math.PI / 180), cy + (rr - 12) * Math.sin(a * Math.PI / 180)];
+    var p1 = [cx + (rr - 6) * Math.cos(a * Math.PI / 180), cy + (rr - 6) * Math.sin(a * Math.PI / 180)];
+    svg.appendChild(el('line', { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: 'var(--mut)', 'stroke-width': 1 }));
+  }
+  var aguja = el('polygon', { points: '', fill: color });
+  svg.appendChild(aguja);
+  svg.appendChild(el('circle', { cx: cx, cy: cy, r: 5, fill: color }));
+  var t = el('text', { x: cx, y: cy + rr + 16, 'text-anchor': 'middle', 'font-size': '11', 'font-weight': '600', fill: 'var(--fg)' });
+  t.textContent = etiqueta; svg.appendChild(t);
+  var l = el('text', { x: cx, y: cy + rr + 30, 'text-anchor': 'middle', 'font-size': '11', fill: 'var(--mut)' });
+  l.textContent = lectura; svg.appendChild(l);
+  return { aguja: aguja, cx: cx, cy: cy, valor: valor, max: max, len: rr - 14 };
+}
+// Dial principal: NS 87 %
+svg.appendChild(el('path', { d: arco(180, 135, 88, 1, 135, 270), fill: 'none', stroke: 'var(--pista)', 'stroke-width': 12, 'stroke-linecap': 'round' }));
+for (var v = 0; v <= 100; v += 10){
+  var a = 135 + 270 * v / 100;
+  var p0 = [180 + 72 * Math.cos(a * Math.PI / 180), 135 + 72 * Math.sin(a * Math.PI / 180)];
+  var p1 = [180 + 80 * Math.cos(a * Math.PI / 180), 135 + 80 * Math.sin(a * Math.PI / 180)];
+  svg.appendChild(el('line', { x1: p0[0], y1: p0[1], x2: p1[0], y2: p1[1], stroke: 'var(--mut)', 'stroke-width': 1.5 }));
+}
+var agujaMain = el('polygon', { points: '', fill: '#0f7f86' });
+svg.appendChild(agujaMain);
+svg.appendChild(el('circle', { cx: 180, cy: 135, r: 9, fill: '#0f7f86' }));
+var lecturaMain = el('text', { x: 180, y: 135 + 48, 'text-anchor': 'middle', 'font-size': '20', 'font-weight': '700', fill: 'var(--fg)' });
+lecturaMain.textContent = '0 %'; svg.appendChild(lecturaMain);
+var tMain = el('text', { x: 180, y: 135 + 66, 'text-anchor': 'middle', 'font-size': '12', fill: 'var(--mut)' });
+tMain.textContent = 'Nivel de servicio'; svg.appendChild(tMain);
+// Subesferas: FCR 38 % (rojo, late) y ASA 14 s (0–60)
+var sub1 = miniDial(95, 245, 40, 38, 100, 'var(--rojo)', 'Resolución', '38 %');
+var sub2 = miniDial(265, 245, 40, 14, 60, '#0f7f86', 'Espera', '14 s');
+function easeOutBack(p){ var c = 1.70158; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+var raf = null;
+function iniciar(){
+  if (raf) cancelAnimationFrame(raf);
+  sub1.aguja.classList.remove('late');
+  function poner(d, f){
+    agujaMain.setAttribute('points', agujaPts(180, 135, 135 + 270 * f, 74, 7));
+    sub1.aguja.setAttribute('points', agujaPts(sub1.cx, sub1.cy, 135 + 270 * f, sub1.len, 3));
+    sub2.aguja.setAttribute('points', agujaPts(sub2.cx, sub2.cy, 135 + 270 * f, sub2.len, 3));
+  }
+  if (RM){ poner(null, 0.87); lecturaMain.textContent = '87 %'; sub1.aguja.classList.add('late'); return; }
+  var t0 = performance.now();
+  function paso(ts){
+    var pM = Math.max(0, Math.min(1, (ts - t0) / 1100));
+    var p1 = Math.max(0, Math.min(1, (ts - t0) / 600));
+    var p2 = Math.max(0, Math.min(1, (ts - t0) / 800));
+    agujaMain.setAttribute('points', agujaPts(180, 135, 135 + 270 * 0.87 * easeOutBack(pM), 74, 7));
+    sub1.aguja.setAttribute('points', agujaPts(sub1.cx, sub1.cy, 135 + 270 * 0.38 * easeOutCubic(p1), sub1.len, 3));
+    sub2.aguja.setAttribute('points', agujaPts(sub2.cx, sub2.cy, 135 + 270 * (14 / 60) * easeOutCubic(p2), sub2.len, 3));
+    lecturaMain.textContent = Math.round(87 * easeOutBack(pM)) + ' %';
+    if (pM < 1 || p1 < 1 || p2 < 1) raf = requestAnimationFrame(paso);
+    else { lecturaMain.textContent = '87 %'; sub1.aguja.classList.add('late'); }
+  }
+  raf = requestAnimationFrame(paso);
+}
+document.getElementById('repetir').addEventListener('click', iniciar);
+document.addEventListener('visibilitychange', function(){ document.body.classList.toggle('pausa', document.hidden); });
+iniciar();
+})();
+</script>
+</body>
+</html>

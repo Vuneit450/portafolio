@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cortina-treemap-ab — Treemap A ↔ B con cortina</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block;touch-action:none}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Treemap A ↔ B con cortina <code>cortina-treemap-ab</code></h1>
+<p class="desc">El mismo treemap en dos periodos: a la izquierda los rectángulos del Mes A, a la derecha los del Mes B. Al arrastrar el divisor se ve qué bloques crecieron y cuáles se encogieron.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Treemap de ejemplo en dos periodos con cortina arrastrable"></svg>
+</div>
+<div class="ctrl"><span class="chip">Mes A · izquierda</span><span class="chip">Mes B · derecha</span><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 6 carteras (A–F) con valores por periodo. El layout es slice-and-dice: mismo orden en los dos estados, solo cambia el tamaño de cada bloque.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cortina-treemap-ab.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cortina-treemap-ab.js) ===== */
+// Treemap A ↔ B con cortina: el mismo treemap (slice-and-dice, mismo orden)
+// en dos periodos, cada uno en una capa recortada con clip-path a un lado del
+// divisor arrastrable.
+LifeFX.efecto('cortina-treemap-ab', { titulo: 'Treemap A ↔ B con cortina', para: ['treemap'], costo: 'medio', descripcion: 'El mismo treemap en dos periodos: a la izquierda los rectángulos del periodo A, a la derecha los del periodo B. Al arrastrar se ve qué bloques crecieron y cuáles se encogieron.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS, W = 640, H = 360;
+  var nombres = c.nombres, valA = c.valA, valB = c.valB, colores = c.colores;
+  var X0 = 16, Y0 = 36, TW = W - 32, TH = H - 52;
+  function layout(vals) {
+    var total = vals.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var rects = [];
+    function divide(idx, x, y, w, h, horiz) {
+      if (idx.length === 1) { rects[idx[0]] = { x: x, y: y, w: w, h: h }; return; }
+      var suma = idx.reduce(function (a, i) { return a + vals[i]; }, 0);
+      var mitad = suma / 2, acc = 0, corte = 1;
+      for (var k = 0; k < idx.length - 1; k++) { acc += vals[idx[k]]; if (acc >= mitad) { corte = k + 1; break; } }
+      var g1 = idx.slice(0, corte), g2 = idx.slice(corte);
+      var s1 = g1.reduce(function (a, i) { return a + vals[i]; }, 0), s2 = suma - s1;
+      if (horiz) {
+        var w1 = w * s1 / suma;
+        divide(g1, x, y, w1, h, !horiz); divide(g2, x + w1, y, w - w1, h, !horiz);
+      } else {
+        var h1 = h * s1 / suma;
+        divide(g1, x, y, w, h1, !horiz); divide(g2, x, y + h1, w, h - h1, !horiz);
+      }
+    }
+    divide(vals.map(function (_, i) { return i; }), X0, Y0, TW, TH, true);
+    return rects;
+  }
+  var uid = u.id('ct');
+  var defs = u.mk('defs', {});
+  var clipA = u.mk('clipPath', { id: uid + 'a' }); clipA.appendChild(u.mk('rect', { x: 0, y: 0, width: W / 2, height: H }));
+  var clipB = u.mk('clipPath', { id: uid + 'b' }); clipB.appendChild(u.mk('rect', { x: W / 2, y: 0, width: W / 2, height: H }));
+  defs.appendChild(clipA); defs.appendChild(clipB); svg.appendChild(defs);
+  function capa(vals) {
+    var g = u.mk('g', {});
+    var rects = layout(vals);
+    rects.forEach(function (r, i) {
+      g.appendChild(u.mk('rect', { x: r.x + 1.5, y: r.y + 1.5, width: Math.max(0, r.w - 3), height: Math.max(0, r.h - 3), rx: 4, fill: colores[i], stroke: '#fff', 'stroke-width': 2 }));
+      if (r.w > 64 && r.h > 34) {
+        var t1 = u.mk('text', { x: r.x + r.w / 2, y: r.y + r.h / 2 - 4, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: '#fff' }); t1.textContent = nombres[i]; g.appendChild(t1);
+        var t2 = u.mk('text', { x: r.x + r.w / 2, y: r.y + r.h / 2 + 14, 'text-anchor': 'middle', 'font-size': 13, fill: '#fff' }); t2.textContent = vals[i]; g.appendChild(t2);
+      } else if (r.w > 34 && r.h > 20) {
+        var t3 = u.mk('text', { x: r.x + r.w / 2, y: r.y + r.h / 2 + 4, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#fff' }); t3.textContent = vals[i]; g.appendChild(t3);
+      }
+    });
+    return g;
+  }
+  var gA = capa(valA); gA.setAttribute('clip-path', 'url(#' + uid + 'a)'); svg.appendChild(gA);
+  var gB = capa(valB); gB.setAttribute('clip-path', 'url(#' + uid + 'b)'); svg.appendChild(gB);
+  var labA = u.mk('text', { x: X0, y: 22, 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); labA.textContent = 'Mes A'; svg.appendChild(labA);
+  var labB = u.mk('text', { x: W - X0, y: 22, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); labB.textContent = 'Mes B'; svg.appendChild(labB);
+  var linea = u.mk('line', { y1: 8, y2: H - 8, stroke: '#14466b', 'stroke-width': 3 }); svg.appendChild(linea);
+  var mango = u.mk('g', { tabindex: 0, role: 'slider', 'aria-label': 'Divisor entre Mes A y Mes B', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 50, style: 'cursor:ew-resize;outline:none' });
+  mango.appendChild(u.mk('rect', { x: -15, y: H / 2 - 19, width: 30, height: 38, rx: 9, fill: '#14466b', stroke: '#fff', 'stroke-width': 2 }));
+  var fl = u.mk('text', { x: 0, y: H / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#fff' }); fl.textContent = '‹ ›'; mango.appendChild(fl);
+  svg.appendChild(mango);
+  var pos = W / 2;
+  function pintar() {
+    clipA.firstChild.setAttribute('width', pos);
+    clipB.firstChild.setAttribute('x', pos); clipB.firstChild.setAttribute('width', W - pos);
+    linea.setAttribute('x1', pos); linea.setAttribute('x2', pos);
+    mango.setAttribute('transform', 'translate(' + pos + ' 0)');
+    mango.setAttribute('aria-valuenow', Math.round(pos / W * 100));
+    if (c.lectura) {
+      var cambios = nombres.map(function (n, i) { return n + ' ' + valA[i] + '→' + valB[i]; }).join(' · ');
+      c.lectura.textContent = 'Divisor al ' + Math.round(pos / W * 100) + ' %. ' + cambios + '.';
+    }
+  }
+  function aSvg(ev) { var r = svg.getBoundingClientRect(); return (ev.clientX - r.left) * W / r.width; }
+  var arr = false;
+  svg.addEventListener('pointerdown', function (ev) { arr = true; svg.setPointerCapture(ev.pointerId); pos = Math.max(0, Math.min(W, aSvg(ev))); pintar(); });
+  svg.addEventListener('pointermove', function (ev) { if (arr) { pos = Math.max(0, Math.min(W, aSvg(ev))); pintar(); } });
+  svg.addEventListener('pointerup', function () { arr = false; });
+  mango.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowLeft') { pos = Math.max(0, pos - 16); pintar(); ev.preventDefault(); }
+    if (ev.key === 'ArrowRight') { pos = Math.min(W, pos + 16); pintar(); ev.preventDefault(); }
+    if (ev.key === 'Home') { pos = 0; pintar(); ev.preventDefault(); }
+    if (ev.key === 'End') { pos = W; pintar(); ev.preventDefault(); }
+  });
+  pintar();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 6 carteras, Mes A vs Mes B (valores genéricos). */
+(function () {
+  var nombres = ['Cartera A', 'Cartera B', 'Cartera C', 'Cartera D', 'Cartera E', 'Cartera F'];
+  var valA = [320, 240, 180, 140, 90, 60];
+  var valB = [210, 290, 150, 220, 130, 80];
+  var colores = ['#0d2340', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6'];
+  LifeFX.efectos['cortina-treemap-ab'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, nombres: nombres, valA: valA, valB: valB, colores: colores, lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

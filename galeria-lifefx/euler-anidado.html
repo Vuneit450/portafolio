@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · euler-anidado — Euler anidado con zoom</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+#migas{font-size:13px;color:#4a5a75;margin-bottom:8px}
+#migas b{color:#14466b;cursor:pointer}#migas b:hover{text-decoration:underline}
+#migas span{color:#16203a;font-weight:700}
+#zoomG{transition:transform .6s ease}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>diagrama de conjuntos</span></header>
+<main>
+<h1>Euler anidado (contención con zoom) <code>euler-anidado</code></h1>
+<p class="desc">Conjuntos dentro de conjuntos como círculos anidados: cada nivel es un subconjunto real del anterior. Pica un círculo para hacer zoom a su interior; la miga de pan de arriba te devuelve a cualquier nivel. Es la lectura de jerarquía de contención, distinta del sunburst (anillos) y del treemap (rectángulos).</p>
+<div class="demo">
+<div id="migas"></div>
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Diagrama de Euler anidado con zoom">
+  <g id="zoomG" font-family="inherit"></g>
+</svg>
+</div>
+<div class="ctrl"><button id="replay">Repetir entrada</button><button id="fuera">Volver a Todos</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Todos (1.000) ⊃ Con App (355) ⊃ App y Web (180) ⊃ App, Web y Tienda (55). El área de cada círculo es proporcional a su tamaño (radio = k·√n).</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/euler-anidado.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/euler-anidado.js) ===== */
+// Euler anidado: los círculos se anidan con zoom al entrar; al picar un
+// círculo se hace zoom a su interior y se muestra su contenido con miga de pan.
+LifeFX.efecto('euler-anidado', { titulo: 'Euler anidado (contención con zoom)', para: ['conjuntos'], costo: 'medio', descripcion: 'Conjuntos dentro de conjuntos como círculos anidados: cada nivel es un subconjunto real del anterior; pica un círculo para hacer zoom a su interior.', aplicar: function (c) {
+  var D = 550;
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  // c.circulos: [{el, r}] — cada nivel aparece desde el centro, en cascada.
+  (c.circulos || []).forEach(function (m, i) {
+    var t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - i * 130) / D)), e = ease(p);
+      m.el.setAttribute('r', (m.r * e).toFixed(1));
+      m.el.setAttribute('opacity', (0.3 + 0.7 * e).toFixed(2));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.setAttribute('r', 0);
+    m.el.setAttribute('opacity', 0.3);
+    requestAnimationFrame(f);
+  });
+  // c.etiquetas: [{el}] — aparecen al final.
+  (c.etiquetas || []).forEach(function (m, i) {
+    var t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - 600 - i * 90) / 300));
+      m.el.setAttribute('opacity', p.toFixed(2));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.setAttribute('opacity', 0);
+    requestAnimationFrame(f);
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 4 niveles anidados; zoom con transición CSS en el grupo. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var K = 4.6, CX = 320, CY = 180;
+  var niveles = [
+    { nombre: 'Todos', n: 1000, color: '#0d2340', desc: 'Clientes de ejemplo' },
+    { nombre: 'Con App', n: 355, color: '#14b8d4', desc: 'Usan el canal App' },
+    { nombre: 'App y Web', n: 180, color: '#eda100', desc: 'Usan App y Web' },
+    { nombre: 'App, Web y Tienda', n: 55, color: '#6250d6', desc: 'Usan los tres canales' }
+  ];
+  niveles.forEach(function (nv) { nv.r = K * Math.sqrt(nv.n); });
+  var zg = document.getElementById('zoomG');
+  var migas = document.getElementById('migas');
+  var circ = [], etiq = [];
+  niveles.forEach(function (nv, i) {
+    var c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', CX); c.setAttribute('cy', CY);
+    c.setAttribute('r', nv.r.toFixed(1));
+    c.setAttribute('fill', nv.color);
+    c.setAttribute('fill-opacity', 0.5 - i * 0.06);
+    c.setAttribute('stroke', nv.color);
+    c.setAttribute('stroke-width', 2);
+    c.setAttribute('style', 'cursor:pointer');
+    c.addEventListener('click', function (ev) { ev.stopPropagation(); zoom(i); });
+    zg.appendChild(c);
+    circ.push(c);
+    var t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', CX);
+    t.setAttribute('y', i === niveles.length - 1 ? CY + 5 : CY - nv.r + 22);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('font-size', 13);
+    t.setAttribute('font-weight', 700);
+    t.setAttribute('fill', i === 0 ? '#fff' : '#16203a');
+    t.setAttribute('style', 'pointer-events:none');
+    t.textContent = nv.nombre + ' · ' + nv.n;
+    zg.appendChild(t);
+    etiq.push(t);
+  });
+  var nivelActual = 0;
+  function zoom(i) {
+    nivelActual = i;
+    var s = i === 0 ? 1 : 150 / niveles[i].r;
+    zg.style.transform = 'translate(' + (CX * (1 - s)).toFixed(1) + 'px ' + (CY * (1 - s)).toFixed(1) + 'px) scale(' + s.toFixed(3) + ')';
+    migas.innerHTML = '';
+    niveles.forEach(function (nv, j) {
+      if (j > i) return;
+      if (j > 0) migas.appendChild(document.createTextNode(' › '));
+      var b = document.createElement(j === i ? 'span' : 'b');
+      b.textContent = nv.nombre + (j === i ? ' · ' + nv.n + ' — ' + nv.desc : '');
+      if (j < i) b.addEventListener('click', function () { zoom(j); });
+      migas.appendChild(b);
+    });
+  }
+  function entrada() {
+    zoom(0);
+    LifeFX.efectos['euler-anidado'].aplicar({
+      svg: document.getElementById('demo'), u: LifeFX.u,
+      circulos: circ.map(function (c, i) { return { el: c, r: niveles[i].r }; }),
+      etiquetas: etiq.map(function (t) { return { el: t }; })
+    });
+  }
+  document.getElementById('demo').addEventListener('click', function () { zoom(0); });
+  document.getElementById('replay').addEventListener('click', entrada);
+  document.getElementById('fuera').addEventListener('click', function () { zoom(0); });
+  zoom(0);
+  entrada();
+})();
+</script>
+</body>
+</html>
