@@ -832,7 +832,7 @@ function contenidoMedallasMes(a){
   if(!MEDALLAS||MEDALLAS.fuente!=='mes') return '';
   var meds=medallasDe(a);
   if(!meds.length) return '';
-  return '<div class="medallas-row">'+meds.map(function(m){ return '<span>'+MEDALLA_EMOJI[m.rango]+' '+m.etiqueta+'</span>'; }).join('')+'</div><p class="empty">Medallas del mes de noviembre (sin dato semanal todavía).</p>';
+  return '<div class="medallas-row">'+meds.map(function(m){ return '<span>'+MEDALLA_EMOJI[m.rango]+' '+m.etiqueta+'</span>'; }).join('')+'</div><p class="empty">Medallas del mes de '+etiquetaMes()+' (sin dato semanal todavía).</p>';
 }
 function contenidoMisionesAsesor(a){
   var ms=misionesAsesor(a);
@@ -865,7 +865,7 @@ function contenidoFicha(a){
   var mot=modoApoyo?motivoApoyo(a):null;
   var f={tmo:{conversacion:a.comp.c, espera:a.comp.e, poscierre:a.comp.a, pendiente:a.comp.p}};
   var h='<div class="ficha"><div class="who"><div class="avatar" style="background:'+c.css+'">'+iniciales(a.nombre)+'</div>'+
-    '<div><h2>'+a.nombre+'</h2><div class="cart">'+c.nombre+' · Escritorio '+nEscritorio+' de la zona · noviembre 2026</div></div></div>'+
+    '<div><h2>'+a.nombre+'</h2><div class="cart">'+c.nombre+' · Escritorio '+nEscritorio+' de la zona · '+etiquetaMes()+'</div></div></div>'+
     (mot?'<div class="motivo-apoyo '+mot.rol+'">'+mot.txt+'</div>':'')+
     contenidoMisionesAsesor(a)+
     '<dl class="kv">'+
@@ -1132,6 +1132,14 @@ document.getElementById('btn-apoyo').onclick=function(){ setApoyo(!modoApoyo); }
    muestran "sin dato semanal todavía" — NUNCA se usa la mensual
    como si fuera semanal. Umbrales en MISIONES.md (staging). */
 var SEMANA=null; /* {inicio,fin,etiqueta} o null */
+var MES_VIVO=null; /* "YYYY-MM" del JSON en vivo o null */
+function mesNombre(mes){ /* "2026-12" -> "diciembre 2026" */
+  if(!mes||!/^\d{4}-\d{2}$/.test(mes)) return null;
+  var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var p=mes.split('-');
+  return MESES[+p[1]-1]+' '+p[0];
+}
+function etiquetaMes(){ return mesNombre(MES_VIVO)||'mes en curso'; }
 function etiquetaSemana(){
   if(!SEMANA) return 'sin dato semanal todavía';
   if(SEMANA.etiqueta) return SEMANA.etiqueta;
@@ -1300,13 +1308,14 @@ function texturaEstrella(rango){
    (o de la estrella, si es el icono más a la derecha) a la misma altura
    (y=2.55); si no hay ni medallón ni estrella, centrada en x=0. El borde
    derecho nunca pasa de ~3.8 unidades del centro del asesor.
-   (2026-12-01: placa más grande — alto 0.95, fuente 64 en lienzo de
-   112 — para que el primer nombre se lea en el zoom por defecto.) */
+   (2026-12-01 R2: placa más grande — alto PLACA_ALTO, tope PLACA_TOPE —
+   para que el primer nombre se lea también en las filas traseras.) */
 function primerNombre(a){
   if(!a||!a.nombre) return null;
   var n=String(a.nombre).trim().split(/\s+/)[0];
   return n||null;
 }
+var PLACA_ALTO=1.3, PLACA_TOPE=5.2; /* R2: alto y tope derecho de la placa (u) */
 var _texPlaca={}, _aspectoPlaca={};
 function texturaPlaca(nombre){
   if(_texPlaca[nombre]) return _texPlaca[nombre];
@@ -1347,18 +1356,18 @@ function refrescarSpriteInsignia(o,a){
   if(pn){
     o.placa.visible=true;
     o.placaMat.map=texturaPlaca(pn); o.placaMat.needsUpdate=true;
-    var anchoPlaca=0.95*(_aspectoPlaca[pn]||1.5);
+    var anchoPlaca=PLACA_ALTO*(_aspectoPlaca[pn]||1.5);
     var ancla=null; /* borde derecho del icono más a la derecha */
     if(o.badge.visible&&o.star.visible) ancla=0.5+0.4;
     else if(o.badge.visible) ancla=0.525;
     else if(o.star.visible) ancla=0.4;
     if(ancla===null){ o.placa.position.x=0; }
     else{
-      var wMax=3.8-ancla-0.12; /* hueco 0.12, borde derecho tope 3.8 */
+      var wMax=PLACA_TOPE-ancla-0.12; /* hueco 0.12, borde derecho tope PLACA_TOPE */
       if(anchoPlaca>wMax) anchoPlaca=wMax;
       o.placa.position.x=ancla+0.12+anchoPlaca/2;
     }
-    o.placa.scale.set(anchoPlaca,0.95,1);
+    o.placa.scale.set(anchoPlaca,PLACA_ALTO,1);
   } else o.placa.visible=false;
 }
 function crearSpriteInsignia(a){
@@ -1367,7 +1376,7 @@ function crearSpriteInsignia(a){
   var sm=new THREE.SpriteMaterial({map:texturaEstrella(1),transparent:true});
   var star=new THREE.Sprite(sm); star.scale.set(0.8,0.8,1); star.position.set(0,2.55,0.68);
   var pm=new THREE.SpriteMaterial({map:texturaPlaca('A'),transparent:true});
-  var placa=new THREE.Sprite(pm); placa.scale.set(1,0.95,1); placa.position.set(0,2.55,0.68);
+  var placa=new THREE.Sprite(pm); placa.scale.set(1,PLACA_ALTO,1); placa.position.set(0,2.55,0.68);
   var grp=new THREE.Group(); grp.add(badge); grp.add(star); grp.add(placa);
   var o={grp:grp,badge:badge,star:star,placa:placa,badgeMat:bm,starMat:sm,placaMat:pm,mats:[bm,sm,pm]};
   refrescarSpriteInsignia(o,a);
@@ -1407,7 +1416,7 @@ function contenidoProyeccion(a){
      (o "sin dato semanal todavía"). */
   var s=a.semana;
   var src=s||a;
-  var origen=s?('Semana '+etiquetaSemana()):'Mes de noviembre (sin dato semanal todavía)';
+  var origen=s?('Semana '+etiquetaSemana()):'Mes de '+etiquetaMes()+' (sin dato semanal todavía)';
   var c=carteraDe(a.cartera);
   var nEscritorio=a.desk?(ZONAS[a.desk.zona].desks.findIndex(function(d){return d.asesor===a.id})+1):'—';
   var ms=misionesAsesor(a), pts=puntosAsesor(a);
@@ -1936,19 +1945,20 @@ window.__construirEscena=function(){
   scene.fog=new THREE.Fog(0x101c24,170,300);
   var camera=new THREE.PerspectiveCamera(48,1,0.1,500);
   camera.position.set(0,96,0.01);
-  /* Ángulo cenital: 60° desde la vertical (30° sobre el horizonte).
+  /* Ángulo cenital: 50° desde la vertical (40° sobre el horizonte) — R2:
+     vista más empinada para que el piso llene la altura del viewport.
      Es también el tope de inclinación del usuario (maxPolarAngle):
      Cenital queda justo en ese límite. CENTRO_Z desplaza el objetivo
      10u hacia el lado cercano para centrar el trapezoide en vertical
      (ver el comentario del encuadre). */
-  var ANGULO_CENITAL=Math.PI/3, CENTRO_Z=10;
+  var ANGULO_CENITAL=Math.PI/3.6, CENTRO_Z=10; /* R2: 50° (antes 60°) */
   /* Zoom inicial (2026-12-01, a petición de Jonathan: el piso se veía
      muy pequeño y las plaquitas no se leían): la vista general arranca
      a ZOOM_INICIAL × la distancia de encuadre completo, para que
      escritorios y plaquitas se vean claramente más grandes al cargar.
      maxDistance sigue siendo 1.15× el encuadre: alejando con la rueda
      se vuelve a ver el piso entero como antes. */
-  var ZOOM_INICIAL=0.55;
+  var ZOOM_INICIAL=0.45; /* R2 */
   var PUNTOS_ENCUADRE=[[-MUNDO.w/2,0,-MUNDO.d/2],[MUNDO.w/2,0,-MUNDO.d/2],[-MUNDO.w/2,0,MUNDO.d/2],[MUNDO.w/2,0,MUNDO.d/2],[-17,8.8,-MUNDO.d/2-0.7],[17,8.8,-MUNDO.d/2-0.7]];
   var vistaGeneral=true; /* true mientras la cámara está en el encuadre general (sin arrastre/zoom/enfoque) */
   var controls=new THREE.OrbitControls(camera,renderer.domElement);
@@ -2783,6 +2793,7 @@ window.__construirEscena=function(){
        muestran "sin dato semanal todavía": la mensual NUNCA se usa
        como semanal. Una fila semanal rota se ignora sin tumbar nada. */
     SEMANA = (d.semana && typeof d.semana === 'object') ? d.semana : null;
+    MES_VIVO = (typeof d.mes === 'string' && /^\d{4}-\d{2}$/.test(d.mes)) ? d.mes : null;
     var nSem = 0;
     if (Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length) {
       try {
