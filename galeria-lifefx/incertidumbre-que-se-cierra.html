@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Incertidumbre que se cierra — Incertidumbre · LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px 16px 40px; display: flex; justify-content: center; }
+  .card { background: #ffffff; border-radius: 14px; box-shadow: 0 2px 10px rgba(18, 53, 91, .08); max-width: 720px; width: 100%; padding: 24px 24px 18px; }
+  h1 { font-size: 22px; line-height: 1.25; color: #12355b; margin-bottom: 6px; }
+  .desc { font-size: 14px; line-height: 1.55; color: #43536b; margin-bottom: 16px; }
+  .desc b { color: #142033; }
+  .stat { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stat .item { font-size: 12.5px; color: #6b7a8c; }
+  .stat .item b { display: block; font-size: 19px; color: #0D2340; margin-top: 2px; }
+  .stat .item b.ok { color: #1baf7a; }
+  .chart-wrap { position: relative; width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  .axis { stroke: #c9d4de; stroke-width: 1; }
+  .grid { stroke: #e6ebf0; stroke-width: 1; }
+  .tick { font-size: 10.5px; fill: #6b7a8c; font-family: system-ui, sans-serif; }
+  .axis-label { font-size: 11px; fill: #43536b; font-family: system-ui, sans-serif; }
+  .bar { stroke: none; }
+  .today-line { stroke: #0D2340; stroke-width: 2; stroke-dasharray: 6 4; }
+  .today-label { font-size: 10.5px; fill: #0D2340; font-family: system-ui, sans-serif; font-weight: 700; letter-spacing: .04em; }
+  .hover-bar { fill: none; stroke: #0D2340; stroke-width: 2; }
+  .tooltip { position: absolute; pointer-events: none; background: #12355b; color: #ffffff; font-size: 12.5px; line-height: 1.5; padding: 8px 11px; border-radius: 8px; box-shadow: 0 4px 14px rgba(18, 53, 91, .3); opacity: 0; transform: translate(-50%, -115%); transition: opacity .15s ease; white-space: nowrap; z-index: 2; }
+  .tooltip.show { opacity: 1; }
+  .tooltip .t-title { font-weight: 700; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; opacity: .8; }
+  .tooltip .t-val { font-weight: 700; font-size: 15px; }
+  .tooltip .t-range { opacity: .9; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 12.5px; color: #43536b; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 22px; height: 10px; border-radius: 3px; display: inline-block; }
+  .foot { margin-top: 16px; font-size: 11.5px; color: #8a97a6; text-align: right; }
+  .foot b { color: #6b7a8c; }
+  .reveal { clip-path: inset(0 100% 0 0); transition: clip-path 1.2s cubic-bezier(.4, 0, .2, 1); }
+  .reveal.go { clip-path: inset(0 0 0 0); }
+  .fade-in { opacity: 0; transition: opacity .8s ease .7s; }
+  .fade-in.go { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal, .fade-in { transition: none; clip-path: none; opacity: 1; }
+    .tooltip { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Incertidumbre que se cierra · El mes avanza</h1>
+    <p class="desc">La anchura del <b>intervalo de pronóstico para el cierre del mes</b>, día a día: las barras se acortan a medida que avanza el mes, porque cada día real que pasa deja <b>menos futuro por adivinar</b>. La línea marca hoy: a la izquierda lo que ya se sabe, a la derecha lo que falta. Datos de ejemplo.</p>
+
+    <div class="stat">
+      <div class="item">Intervalo el día 1<b>±42</b></div>
+      <div class="item">Intervalo hoy (día 18)<b id="wHoy">—</b></div>
+      <div class="item">Intervalo al cierre<b class="ok">±2</b></div>
+    </div>
+
+    <div class="chart-wrap" id="wrap">
+      <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Anchura del intervalo de pronóstico para el cierre del mes, día a día, acortándose de 42 a 2">
+        <g id="grid"></g>
+        <g id="bars" class="reveal"></g>
+        <g id="marks" class="fade-in"></g>
+        <g id="hoverLayer"></g>
+      </svg>
+      <div class="tooltip" id="tip" role="status"></div>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:#eda100"></i> Mucho futuro por adivinar</span>
+      <span><i class="sw" style="background:#1baf7a"></i> Casi cerrado</span>
+    </div>
+
+    <p class="foot">Plantilla LifeFX · <b>BINATSA</b></p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 640, H = 360, L = 48, R = 18, T = 30, B = 42;
+  var PLOT_W = W - L - R, PLOT_H = H - T - B;
+  var DAYS = 30, HOY = 18;
+  var fmt = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+  /* Anchura del intervalo: 42 el día 1, 2 al cierre; cae con raíz del tiempo restante */
+  function width(d) { /* d = 1..30 */
+    var rest = (DAYS - d) / (DAYS - 1);
+    return 2 + 40 * Math.pow(rest, 0.8);
+  }
+  document.getElementById("wHoy").textContent = "±" + fmt.format(width(HOY));
+
+  var vMax = 46;
+  function X(i) { return L + (i + 0.5) * (PLOT_W / DAYS); }
+  function Y(v) { return T + (1 - v / vMax) * PLOT_H; }
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  /* Color: ámbar -> verde según se acorta */
+  function colorFor(w) {
+    var p = 1 - (w - 2) / 40; /* 0 = ancho, 1 = cerrado */
+    var a = [237, 161, 0], b = [27, 175, 122];
+    var c = a.map(function (v, k) { return Math.round(v + (b[k] - v) * p); });
+    return "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+  }
+
+  var grid = document.getElementById("grid");
+  var barsG = document.getElementById("bars");
+  var marksG = document.getElementById("marks");
+  var svg = document.getElementById("chart");
+
+  var steps = 4, g;
+  for (g = 0; g <= steps; g++) {
+    var v = vMax * g / steps, y = Y(v);
+    el("line", { x1: L, y1: y, x2: W - R, y2: y, "class": "grid" }, grid);
+    var t = el("text", { x: L - 8, y: y + 3.5, "text-anchor": "end", "class": "tick" }, grid);
+    t.textContent = "±" + fmt.format(v);
+  }
+  el("line", { x1: L, y1: T + PLOT_H, x2: W - R, y2: T + PLOT_H, "class": "axis" }, grid);
+  [0, 9, 19, 29].forEach(function (i) {
+    var tx = el("text", { x: X(i), y: H - 22, "text-anchor": "middle", "class": "tick" }, grid);
+    tx.textContent = "Día " + (i + 1);
+  });
+  var lab = el("text", { x: L + PLOT_W / 2, y: H - 6, "text-anchor": "middle", "class": "axis-label" }, grid);
+  lab.textContent = "Días del mes · anchura del intervalo de pronóstico del cierre";
+
+  var bw = PLOT_W / DAYS * 0.72;
+  for (var d = 1; d <= DAYS; d++) {
+    var w = width(d);
+    el("rect", {
+      x: X(d - 1) - bw / 2, y: Y(w), width: bw, height: T + PLOT_H - Y(w),
+      fill: colorFor(w), "class": "bar", rx: 2
+    }, barsG);
+  }
+  /* Línea de hoy */
+  var tx = X(HOY - 1);
+  el("line", { x1: tx, y1: T - 6, x2: tx, y2: T + PLOT_H, "class": "today-line" }, marksG);
+  var tl = el("text", { x: tx, y: T - 12, "text-anchor": "middle", "class": "today-label" }, marksG);
+  tl.textContent = "HOY · DÍA " + HOY;
+
+  /* Hover */
+  var wrap = document.getElementById("wrap");
+  var tip = document.getElementById("tip");
+  var hoverLayer = document.getElementById("hoverLayer");
+  var frame = el("rect", { width: bw + 4, height: 0, "class": "hover-bar", visibility: "hidden" }, hoverLayer);
+  svg.addEventListener("mousemove", function (evt) {
+    var r = svg.getBoundingClientRect();
+    var px = (evt.clientX - r.left) * (W / r.width);
+    var py = (evt.clientY - r.top) * (H / r.height);
+    var idx = Math.floor((px - L) / PLOT_W * DAYS);
+    if (idx < 0 || idx >= DAYS) { tip.classList.remove("show"); frame.setAttribute("visibility", "hidden"); return; }
+    var d = idx + 1, w = width(d);
+    frame.setAttribute("x", X(idx) - (bw + 4) / 2);
+    frame.setAttribute("y", Y(w));
+    frame.setAttribute("height", T + PLOT_H - Y(w));
+    frame.setAttribute("visibility", "visible");
+    tip.innerHTML = '<div class="t-title">Día ' + d + (d === HOY ? " · Hoy" : d < HOY ? " · Ya pasó" : " · Falta") + '</div>' +
+      '<div class="t-val">±' + fmt.format(w) + '</div>' +
+      '<div class="t-range">Quedan ' + (DAYS - d) + ' días por adivinar</div>';
+    var wr = wrap.getBoundingClientRect();
+    tip.style.left = ((evt.clientX - wr.left) / wr.width * 100) + "%";
+    tip.style.top = ((py / H) * 100) + "%";
+    tip.classList.add("show");
+  });
+  svg.addEventListener("mouseleave", function () {
+    tip.classList.remove("show");
+    frame.setAttribute("visibility", "hidden");
+  });
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function start() {
+    document.getElementById("bars").classList.add("go");
+    document.getElementById("marks").classList.add("go");
+  }
+  if (reduced) { start(); }
+  else { requestAnimationFrame(function () { requestAnimationFrame(start); }); }
+})();
+</script>
+</body>
+</html>

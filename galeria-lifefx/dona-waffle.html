@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · dona-waffle — Dona ↔ waffle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph entre tipos de gráfico</span></header>
+<main>
+<h1>Dona ↔ waffle <code>dona-waffle</code></h1>
+<p class="desc">Una proporción (68 %) como dona y como waffle 10×10. Cada porción de la dona se desarma en celdas que caen en cascada hasta formar la cuadrícula; el número queda protagonista en el centro en ambas formas.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Dona que se convierte en waffle"></svg>
+</div>
+<div class="ctrl"><button id="b0" aria-pressed="true">Dona</button><button id="b1" aria-pressed="false">Waffle</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Dona y waffle con la misma proporción de ejemplo (68 de 100). Las celdas caen en cascada, de abajo arriba.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/dona-waffle.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/dona-waffle.js) ===== */
+// Una proporción (68 %) como dona y como waffle 10×10: cada porción de la dona se desarma en celdas que caen en cascada hasta formar la cuadrícula; al volver, las celdas vuelan de regreso al arco.
+LifeFX.efecto('dona-waffle', { titulo: 'Dona ↔ waffle', para: [['dona', 'waffle']], costo: 'medio', descripcion: 'Una proporción (68 %) como dona y como waffle 10×10: cada porción de la dona se desarma en celdas que caen en cascada hasta formar la cuadrícula; al volver, las celdas vuelan de regreso al arco.', aplicar: function (c) {
+  var u = c.u, D = c.dur || 650, N = 40;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function muestra(d) {
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    var holder = document.getElementById('fxMorphTmp');
+    if (!holder) { holder = document.createElementNS(u.NS, 'svg'); holder.setAttribute('id', 'fxMorphTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [], i, p;
+    for (i = 0; i < N; i++) { p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+  }
+  var pares = (c.morph || []).map(function (m) { return { el: m.el, a: muestra(m.de), b: muestra(m.a) }; });
+  var noanim = document.body.classList.contains('noanim');
+  function aplica(e) {
+    pares.forEach(function (m) { m.el.setAttribute('d', interp(m.a, m.b, e)); });
+    (c.attrs || []).forEach(function (a) {
+      for (var k in a.to) { a.el.setAttribute(k, (a.from[k] + (a.to[k] - a.from[k]) * e).toFixed(2)); }
+    });
+    if (c.custom) c.custom(e);
+  }
+  if (noanim) { aplica(1); if (c.onDone) c.onDone(); return; }
+  var t0 = null;
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    aplica(ease(p));
+    if (p < 1) requestAnimationFrame(frame);
+    else if (c.onDone) c.onDone();
+  }
+  requestAnimationFrame(frame);
+} });
+/* ===== FIN EFECTO ===== */
+</script>
+<script>
+/* Demo: Dona ↔ waffle. */
+(function () {
+  'use strict';
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  var COL = ['#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834', '#0d2340'];
+  function mk(t, a, parent) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(x, y, s, parent, a) { var t = mk('text', a || {}, parent); t.setAttribute('x', x); t.setAttribute('y', y); t.textContent = s; return t; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  var efecto = LifeFX.efectos['dona-waffle'];
+  var modo = 'dona';
+  window.__modo = modo;
+  svg.dataset.modo = modo;
+  function setBotones(a, b) {
+    var b0 = document.getElementById('b0'), b1 = document.getElementById('b1');
+    if (b0) b0.setAttribute('aria-pressed', a ? 'true' : 'false');
+    if (b1) b1.setAttribute('aria-pressed', b ? 'true' : 'false');
+  }
+
+  var PCT = 68, CX = 320, CY = 180, R = 105, RIN = 60;
+  var g = mk('g', {'font-family': 'inherit', 'font-size': '13', fill: '#4a5a75', 'text-anchor': 'middle'}, svg);
+  function polar(cx, cy, r, deg) { var a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+  function sector(cx, cy, rOut, rIn, a0, a1) {
+    var p0 = polar(cx, cy, rOut, a0), p1 = polar(cx, cy, rOut, a1), p2 = polar(cx, cy, rIn, a1), p3 = polar(cx, cy, rIn, a0);
+    var large = (a1 - a0) > 180 ? 1 : 0;
+    return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + rOut + ' ' + rOut + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) +
+      ' L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) + ' A' + rIn + ' ' + rIn + ' 0 ' + large + ' 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' Z';
+  }
+  var ang = PCT / 100 * 360;
+  var ringBg = mk('path', {d: sector(CX, CY, R, RIN, 0, 359.9), fill: '#e3e9f2'}, g);
+  var ringFg = mk('path', {d: sector(CX, CY, R, RIN, 0, ang), fill: '#14b8d4'}, g);
+  var num = txt(CX, CY + 8, PCT + '%', g, {'font-size': '34', 'font-weight': '700', fill: '#0d2340'});
+  txt(CX, CY + 32, 'de ejemplo', g, {'font-size': '12'});
+  // waffle 10x10: celda 24, paso 28; origen x=182, y=50; se llena de abajo arriba
+  var cells = [], cell = 24, step = 28, gx0 = 182, gy0 = 50;
+  for (var i = 0; i < 100; i++) {
+    var row = 9 - Math.floor(i / 10), col = i % 10;
+    var gx = gx0 + col * step, gy = gy0 + row * step;
+    var filled = i < PCT;
+    var el = mk('rect', {x: gx, y: gy, width: cell, height: cell, rx: 4, fill: filled ? '#14b8d4' : '#e8edf3', opacity: filled ? 0 : 1}, g);
+    if (filled) {
+      var a = (i + 0.5) / PCT * ang;
+      var pos = polar(CX, CY, (R + RIN) / 2, a);
+      cells.push({el: el, gx: gx, gy: gy, ax: pos[0] - cell / 2, ay: pos[1] - cell / 2});
+    }
+  }
+  function spec(aWaf) {
+    return {u: LifeFX.u, dur: 900, custom: function (e) {
+      var oDona = 1 - clamp01(e / 0.4);
+      ringBg.setAttribute('opacity', aWaf ? oDona : 1 - clamp01((1 - e) / 0.4));
+      ringFg.setAttribute('opacity', aWaf ? oDona : 1 - clamp01((1 - e) / 0.4));
+      cells.forEach(function (c, i) {
+        var start = (i / cells.length) * 0.35, p = clamp01((e - start) / 0.65);
+        var fromX = aWaf ? c.ax : c.gx, fromY = aWaf ? c.ay : c.gy;
+        var toX = aWaf ? c.gx : c.ax, toY = aWaf ? c.gy : c.ay;
+        var x = lerp(fromX, toX, p), y = lerp(fromY, toY, p);
+        c.el.setAttribute('x', x.toFixed(1));
+        c.el.setAttribute('y', y.toFixed(1));
+        c.el.setAttribute('opacity', (0.25 + 0.75 * p).toFixed(2));
+      });
+    }, onDone: function () { modo = aWaf ? 'waffle' : 'dona'; window.__modo = modo; svg.dataset.modo = modo; }};
+  }
+  function morph(aWaf) { if ((aWaf && modo === 'waffle') || (!aWaf && modo === 'dona')) return; setBotones(!aWaf, aWaf); efecto.aplicar(spec(aWaf)); }
+  document.getElementById('b0').addEventListener('click', function () { morph(false); });
+  document.getElementById('b1').addEventListener('click', function () { morph(true); });
+
+})();
+</script>
+</body>
+</html>

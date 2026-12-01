@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo + línea de conversión — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#263445;color:#e6edf4;border:1px solid #14b8d4;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;margin:0 0 10px}
+  button:hover{background:#14b8d4;color:#0d1620}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .pulso{animation:pulso 1.2s ease-in-out infinite}
+  @keyframes pulso{50%{opacity:.35}}
+  .estela{animation:desv 1.4s ease-out forwards}
+  @keyframes desv{to{opacity:0}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo + línea de conversión · dónde se pierde</h1>
+  <p class="desc">El embudo dice cuánto queda; la línea dice dónde se pierde, salto a salto, contra la meta del 80 %. El salto más débil late en rojo. Pasa el cursor por un trapecio para ver su salto.</p>
+  <button id="btnPeriodo">Cambiar periodo</button>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo con línea de conversión por salto">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6','#6250d6'];
+  var PERIODOS=[[1000,620,480,340,187],[1050,660,520,380,210]];
+  var per=0, vals=PERIODOS[0].slice(), estela=null;
+  function convs(v){var c=[];for(var i=0;i<4;i++)c.push(v[i+1]/v[i]*100);return c;}
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function px(i){return 360+i*80;}
+  function py(c){return 330-c/100*260;}
+  function dibujar(v,resaltar,anim){
+    g.innerHTML='';
+    var max=v[0], c=convs(v), debil=0;
+    c.forEach(function(x,i){if(x<c[debil])debil=i;});
+    txt(140,28,'Embudo',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    txt(490,28,'Conversión por salto (%)',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    // embudo
+    v.forEach(function(val,i){
+      var y=48+i*66, h=46;
+      var wT=val/max*220, wB=(i<4? v[i+1]/max*220 : val/max*220*0.82);
+      var op=(resaltar==null||resaltar===i||resaltar===i-1)?1:0.35;
+      var p=el('path',{d:'M '+(140-wT/2)+' '+y+' L '+(140+wT/2)+' '+y+' L '+(140+wB/2)+' '+(y+h)+' L '+(140-wB/2)+' '+(y+h)+' Z',fill:COLORES[i],opacity:op,'data-i':i,class:anim?'entrada':''});
+      if(anim)p.style.animationDelay=(i*0.12)+'s';
+      txt(140,y+19,ETAPAS[i],{fill:'#0d1620','font-weight':'700','text-anchor':'middle',opacity:op});
+      txt(140,y+37,val+' casos',{fill:'#0d1620','text-anchor':'middle',opacity:op});
+    });
+    // ejes de la línea
+    el('line',{x1:340,y1:330,x2:620,y2:330,stroke:'#263445','stroke-width':1});
+    el('line',{x1:340,y1:70,x2:340,y2:330,stroke:'#263445','stroke-width':1});
+    txt(336,66,'100 %',{fill:'#5f7285','font-size':10,'text-anchor':'end'});
+    txt(336,334,'0 %',{fill:'#5f7285','font-size':10,'text-anchor':'end'});
+    // meta 80 %
+    el('line',{x1:340,y1:py(80),x2:620,y2:py(80),stroke:'#f5a623','stroke-width':1,'stroke-dasharray':'5 4'});
+    txt(616,py(80)-6,'meta 80 %',{fill:'#f5a623','font-size':10,'text-anchor':'end'});
+    // estela del periodo anterior
+    if(estela){
+      var pe=estela.map(function(x,i){return px(i)+','+py(x);}).join(' ');
+      el('polyline',{points:pe,fill:'none',stroke:'#5f7285','stroke-width':2,'stroke-dasharray':'4 3',class:reduce?'':'estela'});
+    }
+    // línea de tasas
+    var pts=c.map(function(x,i){return px(i)+','+py(x);}).join(' ');
+    el('polyline',{points:pts,fill:'none',stroke:'#14b8d4','stroke-width':2.5,'stroke-linejoin':'round'});
+    c.forEach(function(x,i){
+      var debilEs=i===debil;
+      var op=(resaltar==null||resaltar===i||resaltar===i+1)?1:0.35;
+      el('circle',{cx:px(i),cy:py(x),r:debilEs?8:6,fill:debilEs?'#e34948':'#14b8d4',stroke:'#0d1620','stroke-width':2,opacity:op,class:debilEs&&!reduce?'pulso':'','data-i':i});
+      txt(px(i),py(x)-14,Math.round(x)+' %',{fill:debilEs?'#e34948':'#e6edf4','font-size':12,'font-weight':'700','text-anchor':'middle',opacity:op});
+      txt(px(i),352,ETAPAS[i]+' → '+ETAPAS[i+1],{fill:'#9aa9b9','font-size':10,'text-anchor':'middle',opacity:op});
+    });
+    txt(490,388,'Salto más débil: '+ETAPAS[debil]+' → '+ETAPAS[debil+1]+' ('+Math.round(c[debil])+' %) · periodo '+(per+1)+' de 2',{fill:'#e34948','font-size':12,'text-anchor':'middle'});
+  }
+  function tweenA(dest){
+    if(reduce){vals=dest.slice();dibujar(vals.map(Math.round));return;}
+    var ini=vals.slice(), t0=performance.now(), dur=600;
+    estela=convs(ini);
+    function paso(t){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      var k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,3);
+      vals=ini.map(function(a,i){return a+(dest[i]-a)*e;});
+      dibujar(vals.map(Math.round));
+      if(k<1)requestAnimationFrame(paso); else setTimeout(function(){estela=null;dibujar(vals.map(Math.round));},1300);
+    }
+    requestAnimationFrame(paso);
+  }
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-i]'):null;
+    if(t)dibujar(vals.map(Math.round),+t.getAttribute('data-i'));
+  });
+  svg.addEventListener('mouseleave',function(){dibujar(vals.map(Math.round));});
+  document.getElementById('btnPeriodo').addEventListener('click',function(){
+    per=1-per; tweenA(PERIODOS[per]);
+  });
+  dibujar(vals,null,true);
+})();
+</script>
+</body>
+</html>

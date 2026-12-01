@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · grafo-matriz — Red ↔ matriz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph entre tipos de gráfico</span></header>
+<main>
+<h1>Red ↔ matriz <code>grafo-matriz</code></h1>
+<p class="desc">La misma red de 6 nodos como grafo y como matriz de adyacencia. Cada nodo vuela hasta su fila y columna y los enlaces se convierten en celdas coloreadas por intensidad.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Red que se convierte en matriz"></svg>
+</div>
+<div class="ctrl"><button id="b0" aria-pressed="true">Red</button><button id="b1" aria-pressed="false">Matriz</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Red y matriz con los mismos 6 nodos y 8 enlaces de ejemplo. La intensidad del enlace (1–3) es el color de la celda.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/grafo-matriz.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/grafo-matriz.js) ===== */
+// La misma red como grafo de fuerza (nodos y enlaces) y como matriz de adyacencia (celdas): cada nodo vuela hasta su fila y columna y los enlaces se convierten en celdas coloreadas por intensidad.
+LifeFX.efecto('grafo-matriz', { titulo: 'Red ↔ matriz', para: [['red', 'matriz']], costo: 'medio', descripcion: 'La misma red como grafo de fuerza (nodos y enlaces) y como matriz de adyacencia (celdas): cada nodo vuela hasta su fila y columna y los enlaces se convierten en celdas coloreadas por intensidad.', aplicar: function (c) {
+  var u = c.u, D = c.dur || 650, N = 40;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function muestra(d) {
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    var holder = document.getElementById('fxMorphTmp');
+    if (!holder) { holder = document.createElementNS(u.NS, 'svg'); holder.setAttribute('id', 'fxMorphTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [], i, p;
+    for (i = 0; i < N; i++) { p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+  }
+  var pares = (c.morph || []).map(function (m) { return { el: m.el, a: muestra(m.de), b: muestra(m.a) }; });
+  var noanim = document.body.classList.contains('noanim');
+  function aplica(e) {
+    pares.forEach(function (m) { m.el.setAttribute('d', interp(m.a, m.b, e)); });
+    (c.attrs || []).forEach(function (a) {
+      for (var k in a.to) { a.el.setAttribute(k, (a.from[k] + (a.to[k] - a.from[k]) * e).toFixed(2)); }
+    });
+    if (c.custom) c.custom(e);
+  }
+  if (noanim) { aplica(1); if (c.onDone) c.onDone(); return; }
+  var t0 = null;
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    aplica(ease(p));
+    if (p < 1) requestAnimationFrame(frame);
+    else if (c.onDone) c.onDone();
+  }
+  requestAnimationFrame(frame);
+} });
+/* ===== FIN EFECTO ===== */
+</script>
+<script>
+/* Demo: Red ↔ matriz. */
+(function () {
+  'use strict';
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  var COL = ['#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834', '#0d2340'];
+  function mk(t, a, parent) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(x, y, s, parent, a) { var t = mk('text', a || {}, parent); t.setAttribute('x', x); t.setAttribute('y', y); t.textContent = s; return t; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  var efecto = LifeFX.efectos['grafo-matriz'];
+  var modo = 'red';
+  window.__modo = modo;
+  svg.dataset.modo = modo;
+  function setBotones(a, b) {
+    var b0 = document.getElementById('b0'), b1 = document.getElementById('b1');
+    if (b0) b0.setAttribute('aria-pressed', a ? 'true' : 'false');
+    if (b1) b1.setAttribute('aria-pressed', b ? 'true' : 'false');
+  }
+
+  var N = ['A', 'B', 'C', 'D', 'E', 'F'];
+  var CX = 320, CY = 175, RR = 115;
+  var pos = N.map(function (_, i) {
+    var a = (-90 + i * 60) * Math.PI / 180;
+    return [CX + RR * Math.cos(a), CY + RR * Math.sin(a)];
+  });
+  var edges = [[0, 1, 3], [0, 2, 1], [1, 2, 2], [1, 3, 3], [2, 4, 2], [3, 4, 1], [3, 5, 2], [4, 5, 3]];
+  var INT = {1: '#bcd8f5', 2: '#5ea3e8', 3: '#14466b'};
+  var g = mk('g', {'font-family': 'inherit', 'font-size': '13', fill: '#4a5a75', 'text-anchor': 'middle'}, svg);
+  // Matriz: origen (150, 50), celda 46
+  var MX = 150, MY = 50, CELL = 46;
+  var diag = N.map(function (_, i) { return [MX + i * CELL + CELL / 2, MY + i * CELL + CELL / 2]; });
+  var links = edges.map(function (e) {
+    return mk('line', {x1: pos[e[0]][0], y1: pos[e[0]][1], x2: pos[e[1]][0], y2: pos[e[1]][1], stroke: '#9aa8bd', 'stroke-width': 1 + e[2], opacity: 0.8}, g);
+  });
+  var cells = [];
+  edges.forEach(function (e) {
+    [[e[0], e[1]], [e[1], e[0]]].forEach(function (ij) {
+      cells.push(mk('rect', {x: MX + ij[1] * CELL + 2, y: MY + ij[0] * CELL + 2, width: CELL - 4, height: CELL - 4, rx: 4, fill: INT[e[2]], opacity: 0}, g));
+    });
+  });
+  // marco de la matriz
+  var marco = mk('rect', {x: MX, y: MY, width: CELL * 6, height: CELL * 6, fill: 'none', stroke: '#9aa8bd', 'stroke-width': 1.5, opacity: 0}, g);
+  var rowLab = N.map(function (n, i) { return txt(MX - 10, MY + i * CELL + CELL / 2 + 4, n, g, {'text-anchor': 'end', opacity: 0, 'font-weight': '600', fill: '#16203a'}); });
+  var colLab = N.map(function (n, i) { return txt(MX + i * CELL + CELL / 2, MY - 10, n, g, {opacity: 0, 'font-weight': '600', fill: '#16203a'}); });
+  var nodes = [], nLabs = [];
+  N.forEach(function (n, i) {
+    nodes.push(mk('circle', {cx: pos[i][0], cy: pos[i][1], r: 17, fill: COL[i], stroke: '#fff', 'stroke-width': 2}, g));
+    nLabs.push(txt(pos[i][0], pos[i][1] + 4, n, g, {fill: '#fff', 'font-weight': '700'}));
+  });
+  function spec(aMat) {
+    var attrs = [];
+    N.forEach(function (_, i) {
+      attrs.push({el: nodes[i], from: {cx: aMat ? pos[i][0] : diag[i][0], cy: aMat ? pos[i][1] : diag[i][1]}, to: {cx: aMat ? diag[i][0] : pos[i][0], cy: aMat ? diag[i][1] : pos[i][1]}});
+      attrs.push({el: nLabs[i], from: {x: aMat ? pos[i][0] : diag[i][0], y: aMat ? pos[i][1] + 4 : diag[i][1] + 4}, to: {x: aMat ? diag[i][0] : pos[i][0], y: aMat ? diag[i][1] + 4 : pos[i][1] + 4}});
+    });
+    links.forEach(function (l) { attrs.push({el: l, from: {opacity: aMat ? 0.8 : 0}, to: {opacity: aMat ? 0 : 0.8}}); });
+    cells.forEach(function (c) { attrs.push({el: c, from: {opacity: aMat ? 0 : 1}, to: {opacity: aMat ? 1 : 0}}); });
+    attrs.push({el: marco, from: {opacity: aMat ? 0 : 1}, to: {opacity: aMat ? 1 : 0}});
+    rowLab.forEach(function (t) { attrs.push({el: t, from: {opacity: aMat ? 0 : 1}, to: {opacity: aMat ? 1 : 0}}); });
+    colLab.forEach(function (t) { attrs.push({el: t, from: {opacity: aMat ? 0 : 1}, to: {opacity: aMat ? 1 : 0}}); });
+    return {u: LifeFX.u, attrs: attrs, dur: 750, onDone: function () { modo = aMat ? 'matriz' : 'red'; window.__modo = modo; svg.dataset.modo = modo; }};
+  }
+  function morph(aMat) { if ((aMat && modo === 'matriz') || (!aMat && modo === 'red')) return; setBotones(!aMat, aMat); efecto.aplicar(spec(aMat)); }
+  document.getElementById('b0').addEventListener('click', function () { morph(false); });
+  document.getElementById('b1').addEventListener('click', function () { morph(true); });
+
+})();
+</script>
+</body>
+</html>

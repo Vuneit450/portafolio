@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · histograma-skyline-3d — Histograma skyline 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block;touch-action:none;cursor:grab}
+.demo svg:active{cursor:grabbing}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.seg{display:flex;gap:0;border-radius:8px;overflow:hidden}
+.seg button{border-radius:0}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0}
+.sep{width:1px;background:#dfe5ee;margin:0 4px;align-self:stretch}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Histograma skyline 3D <code>histograma-skyline-3d</code></h1>
+<p class="desc">La forma de una distribución en el tiempo: en plano, un histograma por periodo; en 3D, los histogramas de cada periodo se ponen uno detrás de otro y forman un skyline, una ciudad de distribuciones. La distribución que más cambia se ilumina.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Histograma por periodo que se convierte en un skyline 3D">
+  <g id="escena" font-family="inherit"></g>
+</svg>
+</div>
+<div class="ctrl">
+  <div class="seg" role="group" aria-label="Vista">
+    <button id="btn2d" class="activo">2D</button>
+    <button id="btn3d">3D</button>
+  </div>
+  <span class="sep"></span>
+  <button class="per activo" data-per="0">Periodo 1</button>
+  <button class="per" data-per="1">Periodo 2</button>
+  <button class="per" data-per="2">Periodo 3</button>
+  <button class="per" data-per="3">Periodo 4</button>
+  <button id="btnTodos">Todos</button>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Distribución de 10 intervalos × 4 periodos, valores 0–60. El morph dura ~600 ms con easing; en 3D arrastra con el mouse para girar la vista. El Periodo 3 es el que más cambia respecto al anterior y se ilumina.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/histograma-skyline-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/histograma-skyline-3d.js) ===== */
+// Histograma skyline 3D: morph 2D ↔ 3D de una distribución por periodo.
+// En 2D cada periodo es una fila de histograma; en 3D las filas se deslizan
+// hacia atrás en profundidad y se levantan como edificios de un skyline.
+// El morph es un parámetro m 0→1 (~600 ms, easing) que interpola cada
+// esquina de cada barra entre su rectángulo plano y su caja isométrica.
+LifeFX.efecto('histograma-skyline-3d', { titulo: 'Histograma skyline 3D', para: ['histogramas', 'barras-v', 'series-tiempo'], costo: 'medio', descripcion: 'La forma de una distribución en el tiempo: en plano, un histograma por periodo; en 3D, los histogramas se ponen uno detrás de otro y forman un skyline. La distribución que más cambia se ilumina.', aplicar: function (c) {
+  var D = 600, u = c.u, noanim = document.body.classList.contains('noanim');
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // c: { de, a, render(m) } — render dibuja la escena para el morph m.
+  var de = c.de || 0, a = c.a == null ? 1 : c.a, t0 = null;
+  if (noanim || de === a) { c.render(a); return; }
+  function f(now) {
+    if (document.hidden) { t0 = null; requestAnimationFrame(f); return; } // pausa con la pestaña oculta
+    if (t0 == null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    c.render(de + (a - de) * ease(p));
+    if (p < 1) requestAnimationFrame(f);
+  }
+  requestAnimationFrame(f);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: distribución de 10 intervalos × 4 periodos, valores 0–60. */
+(function () {
+  var svg = document.getElementById('demo'), g = document.getElementById('escena');
+  var NS = 'http://www.w3.org/2000/svg';
+  var COLS = ['#0d2340', '#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834'];
+  var DATA = [
+    [8, 14, 22, 30, 38, 44, 40, 32, 22, 12],
+    [10, 16, 24, 32, 40, 46, 42, 34, 24, 14],
+    [6, 10, 16, 22, 28, 36, 48, 52, 44, 30],
+    [8, 12, 18, 24, 30, 38, 50, 54, 46, 32]
+  ];
+  var PER = ['Periodo 1', 'Periodo 2', 'Periodo 3', 'Periodo 4'];
+  var MAX = 60;
+  // Periodo que más cambia respecto al anterior (suma de |diferencias| por intervalo).
+  var cambios = DATA.map(function (row, p) {
+    if (!p) return 0;
+    return row.reduce(function (s, v, i) { return s + Math.abs(v - DATA[p - 1][i]); }, 0);
+  });
+  var CAMBIO = cambios.indexOf(Math.max.apply(null, cambios)); // Periodo 3
+  var noanim = document.body.classList.contains('noanim');
+
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, gg = n >> 8 & 255, b = n & 255;
+    function cl(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + cl(r) + ',' + cl(gg) + ',' + cl(b) + ')';
+  }
+  function el(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function poly(pts, fill, op) {
+    var p = el('polygon', { points: pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '), fill: fill, stroke: 'rgba(13,35,64,.18)', 'stroke-width': '0.6' });
+    if (op !== undefined) p.setAttribute('opacity', op);
+    return p;
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function mixPts(a, b, t) { return a.map(function (p, i) { return [lerp(p[0], b[i][0], t), lerp(p[1], b[i][1], t)]; }); }
+
+  // --- Proyección isométrica (como barras-3d) ---
+  var CX = 300, CY = 132, S = 28, ZU = 1.7;
+  var thetaBase = 0.62, theta = thetaBase, dragOff = 0, lastDrag = 0, drag = null;
+  function proj(x, y, z) {
+    var xr = x * Math.cos(theta) - y * Math.sin(theta), yr = x * Math.sin(theta) + y * Math.cos(theta);
+    return [CX + (xr - yr) * 0.866 * S, CY + (xr + yr) * 0.5 * S - z * S];
+  }
+
+  // --- Geometría 2D: 4 filas apiladas, una por periodo ---
+  var X0 = 64, BW = 54, GAP = 6, ROWH = 72, TOP0 = 34;
+  function filaBase(p) { return TOP0 + p * ROWH + 52; } // línea base de la fila p
+  function h2d(v) { return v / MAX * 50; }
+
+  var m = 0, sel = -1; // m: morph 0=2D, 1=3D; sel: periodo resaltado (-1 = todos)
+  var tAnim = 0;
+
+  function render(mm) {
+    m = mm;
+    while (g.firstChild) g.removeChild(g.firstChild);
+    var th = theta;
+    // Suelo 3D (aparece con el morph)
+    if (mm > 0.01) {
+      var s0 = proj(-0.7, -0.7, 0), s1 = proj(10.7, -0.7, 0), s2 = proj(10.7, 4.7, 0), s3 = proj(-0.7, 4.7, 0);
+      g.appendChild(poly([s0, s1, s2, s3], '#e8eef3', mm * 0.9));
+    }
+    // Barras ordenadas por profundidad (lejos primero)
+    var bars = [];
+    for (var p = 0; p < 4; p++) for (var i = 0; i < 10; i++) bars.push({ p: p, i: i, v: DATA[p][i] });
+    bars.sort(function (a, b) {
+      var ca = proj(a.i + 0.4, a.p + 0.4, 0), cb = proj(b.i + 0.4, b.p + 0.4, 0);
+      return ca[1] - cb[1];
+    });
+    bars.forEach(function (b) {
+      var base = COLS[(b.i + b.p) % COLS.length];
+      var dim = (sel >= 0 && sel !== b.p) ? 0.35 : 1;
+      var brillo = (b.p === CAMBIO) ? 1.18 : 1; // la que más cambia se ilumina
+      var x0 = X0 + b.i * (BW + GAP), x1 = x0 + BW, base2 = filaBase(b.p), h = h2d(b.v);
+      // Rectángulo 2D: [sup-izq, sup-der, inf-der, inf-izq]
+      var r2 = [[x0, base2 - h], [x1, base2 - h], [x1, base2], [x0, base2]];
+      // Caja 3D: cara superior
+      var z = b.v / MAX * ZU;
+      var top3 = [proj(b.i, b.p, z), proj(b.i + 0.85, b.p, z), proj(b.i + 0.85, b.p + 0.85, z), proj(b.i, b.p + 0.85, z)];
+      // Caras laterales 3D (colapsan a la arista inferior en 2D)
+      var fx0 = proj(b.i + 0.85, b.p, 0), fx1 = proj(b.i + 0.85, b.p + 0.85, 0);
+      var fx0t = proj(b.i + 0.85, b.p, z), fx1t = proj(b.i + 0.85, b.p + 0.85, z);
+      var fy0 = proj(b.i, b.p + 0.85, 0), fy1 = proj(b.i + 0.85, b.p + 0.85, 0);
+      var fy0t = proj(b.i, b.p + 0.85, z), fy1t = proj(b.i + 0.85, b.p + 0.85, z);
+      var ladoX2 = [r2[2], r2[2], r2[1], r2[1]]; // degenerado en 2D
+      var ladoY2 = [r2[3], r2[2], r2[2], r2[3]];
+      var ladoX3 = [fx0, fx1, fx1t, fx0t], ladoY3 = [fy0, fy1, fy1t, fy0t];
+      if (mm > 0.01) {
+        g.appendChild(poly(mixPts(ladoX2, ladoX3, mm), shade(base, 0.62 * brillo), mm * dim));
+        g.appendChild(poly(mixPts(ladoY2, ladoY3, mm), shade(base, 0.8 * brillo), mm * dim));
+      }
+      var top = poly(mixPts(r2, top3, mm), shade(base, (mm > 0.5 ? 1.25 : 1) * brillo), dim);
+      if (sel === b.p) top.setAttribute('stroke', '#0d2340'), top.setAttribute('stroke-width', '1.6');
+      if (b.p === CAMBIO && mm > 0.5) top.setAttribute('stroke', '#eda100'), top.setAttribute('stroke-width', '1.4');
+      g.appendChild(top);
+      // Valor encima de la barra (solo legible en 2D y al inicio del morph)
+      if (mm < 0.6) {
+        var tx = el('text', { x: (x0 + x1) / 2, y: base2 - h - 4, 'text-anchor': 'middle', 'font-size': '10.5', fill: '#4a5a75', opacity: (1 - mm) * dim });
+        tx.textContent = b.v;
+        g.appendChild(tx);
+      }
+    });
+    // Etiquetas de periodo: fila en 2D → borde del suelo en 3D
+    PER.forEach(function (n, p) {
+      var p2 = [20, filaBase(p) - 24], p3 = proj(-0.9, p + 0.4, 0);
+      var pos = [lerp(p2[0], p3[0], mm), lerp(p2[1], p3[1], mm)];
+      var t = el('text', { x: pos[0], y: pos[1], 'text-anchor': mm > 0.5 ? 'end' : 'start', 'font-size': '12.5', 'font-weight': '600', fill: (sel === p || sel < 0) ? '#0d2340' : '#9aa7ba' });
+      t.textContent = n + (p === CAMBIO ? ' ▲ mayor cambio' : '');
+      g.appendChild(t);
+    });
+    // Eje de intervalos (2D) / rótulo del skyline (3D)
+    if (mm < 0.6) {
+      for (var i = 0; i < 10; i++) {
+        var lb = el('text', { x: X0 + i * (BW + GAP) + BW / 2, y: filaBase(3) + 18, 'text-anchor': 'middle', 'font-size': '11', fill: '#6b7a94', opacity: 1 - mm });
+        lb.textContent = 'B' + (i + 1);
+        g.appendChild(lb);
+      }
+    } else {
+      var st = el('text', { x: 320, y: 352, 'text-anchor': 'middle', 'font-size': '12', fill: '#6b7a94', opacity: mm });
+      st.textContent = 'Skyline · 4 periodos · arrastra para girar';
+      g.appendChild(st);
+    }
+    void th;
+  }
+
+  function morphTo(target) {
+    var de = m;
+    LifeFX.efectos['histograma-skyline-3d'].aplicar({ svg: svg, u: LifeFX.u, FX: LifeFX, de: de, a: target, render: render });
+  }
+
+  // Bucle de dibujo: gira suave en 3D cuando está quieto; se pausa con la pestaña oculta.
+  function loop(now) {
+    if (!document.hidden) {
+      if (m > 0.05 && !noanim && !drag && now - lastDrag > 3000) {
+        theta = thetaBase + dragOff + 0.12 * Math.sin(now / 4000);
+        render(m);
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+  render(0);
+  requestAnimationFrame(loop);
+
+  // Controles
+  var b2 = document.getElementById('btn2d'), b3 = document.getElementById('btn3d');
+  function setVista(v3) {
+    b2.classList.toggle('activo', !v3); b3.classList.toggle('activo', v3);
+    morphTo(v3 ? 1 : 0);
+  }
+  b2.addEventListener('click', function () { setVista(false); });
+  b3.addEventListener('click', function () { setVista(true); });
+  var perBtns = Array.prototype.slice.call(document.querySelectorAll('.per'));
+  function setSel(p) {
+    sel = p;
+    perBtns.forEach(function (b) { b.classList.toggle('activo', +b.dataset.per === p); });
+    render(m);
+  }
+  perBtns.forEach(function (b) {
+    b.addEventListener('click', function () { setSel(+b.dataset.per); });
+  });
+  document.getElementById('btnTodos').addEventListener('click', function () { setSel(-1); });
+
+  // Arrastre para girar en 3D
+  svg.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, off: dragOff }; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    dragOff = drag.off + (e.clientX - drag.x) * 0.006;
+    theta = thetaBase + dragOff;
+    lastDrag = performance.now();
+    render(m);
+  });
+  svg.addEventListener('pointerup', function () { drag = null; lastDrag = performance.now(); });
+  svg.addEventListener('pointerleave', function () { drag = null; });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elipses de confianza — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .pt { fill: #2a78d6; fill-opacity: .5; opacity: 0; transition: opacity .3s ease; }
+  .pt.on { opacity: 1; }
+  .elipse { fill: none; stroke-linejoin: round; }
+  .elipse.e68 { stroke: #1baf7a; stroke-width: 2.5; }
+  .elipse.e95 { stroke: #2a78d6; stroke-width: 2; stroke-dasharray: 7 4; }
+  .elipse.e99 { stroke: #6250d6; stroke-width: 1.6; stroke-dasharray: 2 4; }
+  .elipse.respira { animation: respira 3s ease-in-out infinite; }
+  @keyframes respira { 0%,100% { stroke-opacity: .55; } 50% { stroke-opacity: 1; } }
+  .eje-mayor { stroke: #eb6834; stroke-width: 1.5; stroke-dasharray: 2 3; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .pt { transition: none; opacity: 1; }
+    .elipse.respira { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Elipses de confianza — 68 / 95 / 99 %</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Nivel de confianza">
+      <button id="btn68">68 %</button>
+      <button id="btn95" class="active">95 %</button>
+      <button id="btn99">99 %</button>
+      <button id="btnDatos">Cambiar datos</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Nube de puntos con las elipses de confianza del 68 y 95 por ciento">
+      <g id="grid"></g>
+      <g id="puntos"></g>
+      <g id="elipses"></g>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#1baf7a"></i>Elipse 68 % — el grueso</span>
+      <span><i class="dot" style="background:#2a78d6"></i>Elipse 95 % — donde termina lo normal</span>
+      <span><i class="dot" style="background:#eb6834"></i>Eje mayor — la dirección de la relación</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Correlación<b id="corr">&mdash;</b><span>la inclinación lo muestra</span></div>
+      <div class="stat">Dentro del 95 %<b id="dentro">&mdash;</b><span>de los puntos de ejemplo</span></div>
+      <div class="stat">Fuera del 95 %<b id="fuera">&mdash;</b><span>posibles atípicos</span></div>
+    </div>
+    <p class="readout" id="readout">La elipse tumbada muestra la relación: a más espera, más duración. Parada = sin relación.</p>
+    <p class="nota">Elipses de la normal bivariada (media + covarianza): 68 % ≈ 1 desviación, 95 % ≈ 2. El giro de la elipse al dibujarse muestra la correlación.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  var conjuntos = [
+    CK.mezcla(CK.mulberry32(71), [{ mx: 55, my: 9, sx: 18, sy: 3.2, rho: 0.55, n: 260 }]),
+    CK.mezcla(CK.mulberry32(72), [{ mx: 60, my: 10, sx: 20, sy: 3.5, rho: -0.1, n: 260 }]),
+    CK.mezcla(CK.mulberry32(73), [{ mx: 50, my: 8, sx: 10, sy: 2, rho: 0.85, n: 260 }])
+  ];
+  var ci = 0, nivel = 95;
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var ptsG = document.getElementById("puntos");
+  var elG = document.getElementById("elipses");
+  var CHI2 = { 68: 2.30, 95: 5.99, 99: 9.21 };
+  var timers = [];
+
+  function elipsePath(e, rotar) {
+    // elipse en unidades de datos -> píxeles (escalado anisotrópico aprox.)
+    var cx = px(e.mx / X1), cy = py(e.my / Y1);
+    var rx = e.rx / X1 * (R - L), ry = e.ry / Y1 * (B - T);
+    var ang = rotar ? 0 : -e.ang * 180 / Math.PI; // y invertida en pantalla
+    return { d: "M " + (cx - rx).toFixed(1) + " " + cy.toFixed(1) +
+      " A " + rx.toFixed(1) + " " + ry.toFixed(1) + " 0 1 0 " + (cx + rx).toFixed(1) + " " + cy.toFixed(1) +
+      " A " + rx.toFixed(1) + " " + ry.toFixed(1) + " 0 1 0 " + (cx - rx).toFixed(1) + " " + cy.toFixed(1),
+      cx: cx, cy: cy, ang: ang };
+  }
+
+  function dibujar(pts, animar) {
+    timers.forEach(clearTimeout); timers = [];
+    ptsG.innerHTML = ""; elG.innerHTML = "";
+    var cov = CK.mediaCov(pts);
+    var r = cov.sxy / Math.sqrt(cov.sxx * cov.syy);
+    pts.forEach(function (p, i) {
+      var c = CK.el("circle", {
+        "class": "pt", cx: px(p.x / X1).toFixed(1), cy: py(p.y / Y1).toFixed(1), r: 2.8
+      }, ptsG);
+      var delay = reducido || !animar ? 0 : i * 3;
+      if (delay) timers.push(setTimeout(function () { c.classList.add("on"); }, delay));
+      else c.classList.add("on");
+    });
+    var e68 = CK.elipse(cov, CHI2[68]);
+    var e95 = CK.elipse(cov, CHI2[95]);
+    var e99 = CK.elipse(cov, CHI2[99]);
+    var p68 = elipsePath(e68), p95 = elipsePath(e95), p99 = elipsePath(e99);
+    var el68 = CK.el("path", { "class": "elipse e68", d: p68.d }, elG);
+    var el95 = CK.el("path", { "class": "elipse e95 respira", d: p95.d }, elG);
+    var el99 = CK.el("path", { "class": "elipse e99", d: p99.d }, elG);
+    // eje mayor de la elipse del 95 %
+    var rx = e95.rx / X1 * (R - L);
+    // el eje mayor en pantalla: dirección del autovector, con la anisotropía
+    // de ejes (la y se comprime respecto a la x) ya aplicada al ángulo
+    var kAniso = ((B - T) / Y1) / ((R - L) / X1);
+    var angPx = Math.atan2(Math.sin(-e95.ang) * kAniso, Math.cos(-e95.ang));
+    var ex2 = Math.cos(angPx) * rx, ey2 = Math.sin(angPx) * rx;
+    CK.el("line", {
+      "class": "eje-mayor", x1: p95.cx - ex2, y1: p95.cy - ey2,
+      x2: p95.cx + ex2, y2: p95.cy + ey2
+    }, elG);
+    // visibilidad por nivel
+    el68.style.display = nivel >= 68 ? "" : "none";
+    el95.style.display = nivel >= 95 ? "" : "none";
+    el99.style.display = nivel >= 99 ? "" : "none";
+    // giro de entrada: la elipse rota desde su eje mayor hasta su forma final
+    if (animar && !reducido) {
+      [el68, el95, el99].forEach(function (el, i) {
+        var target = (i === 0 ? p68 : i === 1 ? p95 : p99).ang;
+        el.setAttribute("transform", "rotate(" + (-target) + " " + (i === 0 ? p68.cx : i === 1 ? p95.cx : p99.cx) + " " + (i === 0 ? p68.cy : i === 1 ? p95.cy : p99.cy) + ")");
+        el.style.transition = "transform .9s ease";
+        timers.push(setTimeout(function () {
+          el.setAttribute("transform", "rotate(0 " + (i === 0 ? p68.cx : i === 1 ? p95.cx : p99.cx) + " " + (i === 0 ? p68.cy : i === 1 ? p95.cy : p99.cy) + ")");
+        }, 700 + i * 150));
+      });
+    }
+    // conteos dentro/fuera del 95 %
+    var dist = CK.mahal(pts, cov);
+    var dentro = dist.filter(function (d) { return d * d <= CHI2[95]; }).length;
+    document.getElementById("corr").textContent = (r >= 0 ? "+" : "") + r.toFixed(2);
+    document.getElementById("dentro").textContent = dentro + " (" + Math.round(dentro / pts.length * 100) + " %)";
+    document.getElementById("fuera").textContent = (pts.length - dentro);
+    document.getElementById("readout").innerHTML =
+      nivel === 68 ? "Elipse del <b>68 %</b>: ahí está el grueso de los datos." :
+      nivel === 95 ? "Elipse del <b>95 %</b>: donde termina lo normal; fuera de ella, posibles atípicos." :
+      "Elipse del <b>99 %</b>: casi todos los datos caen dentro; lo de fuera es raro de verdad.";
+  }
+
+  function setNivel(n) {
+    nivel = n;
+    [68, 95, 99].forEach(function (v) {
+      document.getElementById("btn" + v).classList.toggle("active", v === n);
+    });
+    dibujar(conjuntos[ci], false);
+  }
+  document.getElementById("btn68").addEventListener("click", function () { setNivel(68); });
+  document.getElementById("btn95").addEventListener("click", function () { setNivel(95); });
+  document.getElementById("btn99").addEventListener("click", function () { setNivel(99); });
+  document.getElementById("btnDatos").addEventListener("click", function () {
+    ci = (ci + 1) % conjuntos.length;
+    dibujar(conjuntos[ci], true);
+  });
+  dibujar(conjuntos[0], true);
+})();
+</script>
+</body>
+</html>

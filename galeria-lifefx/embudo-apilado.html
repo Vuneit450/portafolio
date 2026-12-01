@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo apilado por composición — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#263445;color:#e6edf4;border:1px solid #14b8d4;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;margin:0 0 10px}
+  button:hover{background:#14b8d4;color:#0d1620}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo apilado por composición · quién pierde dentro</h1>
+  <p class="desc">Cada trapecio está dividido en segmentos: se ve cómo cambia la composición mientras el volumen se estrecha. El interruptor cambia entre vista absoluta y vista 100 %. El segmento que más pierde queda marcado.</p>
+  <button id="btnVista">Vista: absoluta</button>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo con cada etapa apilada por segmento">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var SEGS=[
+    {n:'Entrante',c:'#14b8d4',v:[500,300,230,160,90]},
+    {n:'Saliente',c:'#1baf7a',v:[300,190,150,105,58]},
+    {n:'Chat',c:'#f5a623',v:[200,130,100,75,39]}
+  ];
+  var TOTAL=[1000,620,480,340,187];
+  var cien=false;
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function dibujar(anim){
+    g.innerHTML='';
+    txt(320,28,cien?'Composición por etapa (100 %)':'Volumen por etapa (absoluto)',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    TOTAL.forEach(function(tot,i){
+      var y=48+i*62, h=44;
+      var wT=cien?420:tot/1000*420, wB=cien?420:(i<4? TOTAL[i+1]/1000*420 : tot/1000*420*0.82);
+      var f0=0;
+      SEGS.forEach(function(seg,j){
+        var f1=f0+seg.v[i]/tot;
+        var xT0=320-wT/2+f0*wT, xT1=320-wT/2+f1*wT;
+        var xB0=320-wB/2+f0*wB, xB1=320-wB/2+f1*wB;
+        var marca=(seg.n==='Chat'&&i>=3);
+        var p=el('path',{d:'M '+xT0.toFixed(1)+' '+y+' L '+xT1.toFixed(1)+' '+y+' L '+xB1.toFixed(1)+' '+(y+h)+' L '+xB0.toFixed(1)+' '+(y+h)+' Z',
+          fill:seg.c,stroke:marca?'#e34948':'#0d1620','stroke-width':marca?2:1,'data-j':j,class:anim?'entrada':''});
+        if(anim)p.style.animationDelay=(i*0.1+j*0.05)+'s';
+        if(xT1-xT0>64)txt((xT0+xT1)/2,y+27,seg.v[i],{fill:'#0d1620','font-size':11,'font-weight':'700','text-anchor':'middle'});
+        f0=f1;
+      });
+      txt(320-wT/2-8,y+27,ETAPAS[i],{fill:'#e6edf4','font-size':12,'font-weight':'700','text-anchor':'end'});
+      txt(320+wT/2+8,y+27,cien?Math.round(tot/1000*100)+' % del inicio':tot+' casos',{fill:'#9aa9b9','font-size':11});
+      if(i===4){
+        var conv=Math.round(tot/TOTAL[0]*100);
+        txt(320,y+58,'Conversión total: '+conv+' %',{fill:'#9aa9b9','font-size':11,'text-anchor':'middle'});
+      }
+    });
+    // leyenda
+    SEGS.forEach(function(seg,j){
+      var x=180+j*130;
+      el('rect',{x:x,y:372,width:12,height:12,rx:3,fill:seg.c});
+      txt(x+18,383,seg.n,{fill:'#9aa9b9','font-size':11});
+    });
+    txt(560,383,'Chat: −48 % último salto',{fill:'#e34948','font-size':11,'text-anchor':'end'});
+  }
+  function tweenVista(){
+    if(reduce){dibujar(false);return;}
+    // morph simple: re-dibuja con transición de opacidad
+    dibujar(true);
+  }
+  document.getElementById('btnVista').addEventListener('click',function(){
+    cien=!cien;
+    this.textContent=cien?'Vista: 100 %':'Vista: absoluta';
+    tweenVista();
+  });
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-j]'):null;
+    var j=t?+t.getAttribute('data-j'):null;
+    g.querySelectorAll('[data-j]').forEach(function(n){
+      n.setAttribute('opacity',j==null||+n.getAttribute('data-j')===j?1:0.35);
+    });
+  });
+  svg.addEventListener('mouseleave',function(){
+    g.querySelectorAll('[data-j]').forEach(function(n){n.setAttribute('opacity',1);});
+  });
+  dibujar(true);
+})();
+</script>
+</body>
+</html>

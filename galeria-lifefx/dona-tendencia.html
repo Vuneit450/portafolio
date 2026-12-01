@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dona + línea de tendencia — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100;--violet:#6250d6;--green:#1baf7a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.rebanada{transform-box:view-box;transform-origin:190px 200px;animation:barrido .8s cubic-bezier(.2,.9,.3,1.1) both;cursor:pointer;transition:opacity .2s}
+@keyframes barrido{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.rebanada:hover{opacity:.75}
+.rebanada.activa{stroke:#12355b;stroke-width:2}
+.trazo{stroke-dasharray:900;stroke-dashoffset:900;animation:dibuja 1.2s ease-out .6s forwards}
+@keyframes dibuja{to{stroke-dashoffset:0}}
+.punto{transform-box:fill-box;transform-origin:center;animation:pop .3s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dona + línea de tendencia</h1>
+  <p class="sub">La mezcla de hoy y hacia dónde va el total: la dona dice de qué está hecho el mes, la línea dice si el total sube o baja. Pasa el cursor por una rebanada y la línea cambia a la tendencia de ESA categoría.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Dona de composición por categoría con línea de tendencia del total"></svg>
+    <div class="legend" id="legend"></div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var CATS=[
+    {n:'Categoría A', c:'#0f7f86', pct:46, trend:[380,410,405,450,470,455,500,520,505,545,560,540]},
+    {n:'Categoría B', c:'#14B8D4', pct:27, trend:[210,225,215,240,250,245,265,270,260,280,290,285]},
+    {n:'Categoría C', c:'#eda100', pct:17, trend:[120,135,128,145,150,148,160,165,158,170,175,172]},
+    {n:'Categoría D', c:'#6250d6', pct:10, trend:[70,80,76,85,88,86,95,98,92,100,104,101]}
+  ];
+  var TOTAL=CATS.reduce(function(a,c){return a+c.trend[11];},0);
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var CX=190, CY=200, R=120, RI=72;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function arc(a0,a1,r){
+    var x0=CX+r*Math.cos(a0), y0=CY+r*Math.sin(a0), x1=CX+r*Math.cos(a1), y1=CY+r*Math.sin(a1);
+    return 'M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 '+(a1-a0>Math.PI?1:0)+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1);
+  }
+  // dona
+  var ang=-Math.PI/2, gDona=el('g',{});
+  CATS.forEach(function(cat,i){
+    var a0=ang, a1=ang+(cat.pct/100)*Math.PI*2; ang=a1;
+    var d=arc(a0,a1,R)+' L'+(CX+RI*Math.cos(a1)).toFixed(1)+' '+(CY+RI*Math.sin(a1)).toFixed(1)+' '+arc(a1,a0,RI).replace('M','L')+' Z';
+    // el arco interior se dibuja al revés: reconstruimos con path de anillo
+    var x0=CX+R*Math.cos(a0), y0=CY+R*Math.sin(a0), x1=CX+R*Math.cos(a1), y1=CY+R*Math.sin(a1);
+    var xi1=CX+RI*Math.cos(a1), yi1=CY+RI*Math.sin(a1), xi0=CX+RI*Math.cos(a0), yi0=CY+RI*Math.sin(a0);
+    var large=(a1-a0)>Math.PI?1:0;
+    d='M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+R+' '+R+' 0 '+large+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1)+' L'+xi1.toFixed(1)+' '+yi1.toFixed(1)+' A'+RI+' '+RI+' 0 '+large+' 0 '+xi0.toFixed(1)+' '+yi0.toFixed(1)+' Z';
+    var p=el('path',{d:d,fill:cat.c,class:'rebanada','data-i':i});
+    if(!RM) p.style.animationDelay=(i*0.15)+'s';
+    p.addEventListener('mouseenter',function(ev){
+      mostrarTendencia(i);
+      tip.innerHTML='<b>'+cat.n+'</b><br>'+cat.pct+' % del total';
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-160)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    p.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+    gDona.appendChild(p);
+    var am=(a0+a1)/2, lx=CX+(R+26)*Math.cos(am), ly=CY+(R+26)*Math.sin(am);
+    var lt=el('text',{x:lx,y:ly,'text-anchor':'middle','font-weight':700,fill:'#142033'}); lt.textContent=cat.pct+'%'; gDona.appendChild(lt);
+  });
+  svg.appendChild(gDona);
+  // centro: total con odómetro (conteo animado)
+  var tTotal=el('text',{x:CX,y:CY-6,'text-anchor':'middle','font-size':30,'font-weight':800,fill:'#12355b'}); tTotal.textContent='0'; svg.appendChild(tTotal);
+  var tLab=el('text',{x:CX,y:CY+18,'text-anchor':'middle'}); tLab.textContent='total del mes'; svg.appendChild(tLab);
+  var t0=null;
+  function odometro(){
+    if(RM){tTotal.textContent=TOTAL;return;}
+    var tIni=performance.now();
+    function paso(t){
+      var k=Math.min(1,(t-tIni)/900);
+      tTotal.textContent=Math.round(TOTAL*k);
+      if(k<1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  odometro();
+  // tendencia a la derecha
+  var TX0=400, TX1=684, TBASE=330, TTOP=60, TH=TBASE-TTOP;
+  var MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  var gTrend=el('g',{});
+  var tTitulo=el('text',{x:TX0,y:34,'font-weight':700,fill:'#142033','font-size':14}); gTrend.appendChild(tTitulo);
+  svg.appendChild(gTrend);
+  function mostrarTendencia(i){
+    var serie=i==null?CATS.map(function(c){return c.trend;}).reduce(function(a,t){return a.map(function(v,j){return v+t[j];});},new Array(12).fill(0)):CATS[i].trend;
+    var color=i==null?'#0f7f86':CATS[i].c;
+    var nombre=i==null?'Tendencia del total':('Tendencia · '+CATS[i].n);
+    tTitulo.textContent=nombre;
+    while(gTrend.childNodes.length>1) gTrend.removeChild(gTrend.lastChild);
+    var vmax=Math.max.apply(null,serie)*1.1, vmin=Math.min.apply(null,serie)*0.9;
+    function yT(v){return TBASE-((v-vmin)/(vmax-vmin))*TH;}
+    var STEP=(TX1-TX0)/12;
+    var pts=serie.map(function(v,j){return [TX0+j*STEP+STEP/2, yT(v)];});
+    var d='M'+pts.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' L');
+    gTrend.appendChild(el('path',{d:d+' L'+pts[11][0]+' '+TBASE+' L'+pts[0][0]+' '+TBASE+' Z',fill:color,opacity:0.14}));
+    gTrend.appendChild(el('path',{d:d,fill:'none',stroke:color,'stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round',class:RM?'':'trazo'}));
+    pts.forEach(function(p,j){
+      var c=el('circle',{cx:p[0],cy:p[1],r:4,fill:'#fff',stroke:color,'stroke-width':2,class:RM?'':'punto'});
+      if(!RM) c.style.animationDelay=(0.5+j*0.08)+'s';
+      gTrend.appendChild(c);
+    });
+    var ult=el('text',{x:pts[11][0]-6,y:pts[11][1]-14,'text-anchor':'middle','font-weight':700,fill:'#142033'}); ult.textContent=serie[11]; gTrend.appendChild(ult);
+    var eje=el('line',{x1:TX0,x2:TX1,y1:TBASE,y2:TBASE,stroke:'#dde3ea','stroke-width':1}); gTrend.insertBefore(eje,gTrend.childNodes[1]);
+    svg.querySelectorAll('.rebanada').forEach(function(r){r.classList.toggle('activa',+r.getAttribute('data-i')===i);});
+  }
+  mostrarTendencia(null);
+  // leyenda
+  var lg=document.getElementById('legend');
+  CATS.forEach(function(c,i){
+    var s=document.createElement('span');
+    s.innerHTML='<i style="background:'+c.c+'"></i>'+c.n+' ('+c.pct+' %)';
+    s.style.cursor='pointer';
+    s.addEventListener('mouseenter',function(){mostrarTendencia(i);});
+    s.addEventListener('mouseleave',function(){mostrarTendencia(null);});
+    lg.appendChild(s);
+  });
+})();
+</script>
+</body>
+</html>

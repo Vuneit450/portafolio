@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · haces-radiales — Haces radiales (edge bundling)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+input[type=range]{accent-color:#14466b;width:180px}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.nodo{cursor:pointer}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>red radial · edge bundling</span></header>
+<main>
+<h1>Haces radiales (hierarchical edge bundling) <code>haces-radiales</code></h1>
+<p class="desc">Las personas en un círculo, ordenadas por jerarquía, y sus relaciones como curvas que se agrupan en haces siguiendo la jerarquía: las relaciones dentro de un área viajan juntas por el centro y se abren solo al llegar a su destino. El clásico diagrama «flare» de D3.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Haces radiales de ejemplo"></svg></div>
+<div class="ctrl"><label>Tensión <input id="tension" type="range" min="0" max="100" value="85"></label><button id="menos">− Tensión</button><button id="mas">+ Tensión</button><span id="tensionLab"><b>0,85</b></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Jerarquía de 4 niveles y 40 personas. Pasa el cursor sobre una persona para ver solo sus haces: salientes en su color, entrantes en gris. El control de tensión aprieta o afloja los haces en vivo. <b>BINATSA</b>.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/haces-radiales.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/haces-radiales.js) ===== */
+// Haces radiales: los haces se dibujan desde el centro hacia fuera, uno tras
+// otro, y la tensión del haz se puede animar de líneas rectas a haces prietos.
+LifeFX.efecto('haces-radiales', { titulo: 'Haces radiales (hierarchical edge bundling)', para: ['red'], costo: 'medio', descripcion: 'Las personas en un círculo, ordenadas por jerarquía, y sus relaciones como curvas que se agrupan en haces siguiendo la jerarquía. El clásico diagrama «flare» de D3: mucho menos desorden que las líneas directas.', aplicar: function (c) {
+  var marks = c.marks || [], edges = c.edges || [];
+  marks.forEach(function (m, i) { m.style.opacity = '0'; m.style.transition = 'opacity .3s ease ' + (i * 12) + 'ms'; requestAnimationFrame(function () { m.style.opacity = '1'; }); });
+  edges.forEach(function (e, i) { try { var L = e.getTotalLength(); e.style.strokeDasharray = L; e.style.strokeDashoffset = L; e.style.transition = 'stroke-dashoffset .45s ease ' + (150 + i * 7) + 'ms'; requestAnimationFrame(function () { e.style.strokeDashoffset = '0'; }); } catch (x) {} });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: edge bundling jerárquico sobre 40 personas en círculo. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg', CX = 320, CY = 180, R = 148;
+  function mk(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+  var GRUPOS = [{ n: 'Ventas', c: '#2a78d6', p: 'V' }, { n: 'Soporte', c: '#1baf7a', p: 'S' }, { n: 'Operaciones', c: '#eda100', p: 'O' }, { n: 'Calidad', c: '#6250d6', p: 'C' }];
+  var NODOS = [];
+  GRUPOS.forEach(function (g, gi) { for (var i = 0; i < 10; i++) NODOS.push({ id: g.p + '-' + ('0' + (i + 1)).slice(-2), g: gi, v: Math.round(10 + rnd() * 90) }); });
+  var ARISTAS = [];
+  function arco(a, b) { if (a === b) return; for (var i = 0; i < ARISTAS.length; i++) if (ARISTAS[i].a === a && ARISTAS[i].b === b) return; ARISTAS.push({ a: a, b: b }); }
+  for (var k = 0; k < 55; k++) { var a = Math.floor(rnd() * 40), b; if (rnd() < 0.6) { var g = NODOS[a].g; b = g * 10 + Math.floor(rnd() * 10); } else b = Math.floor(rnd() * 40); arco(a, b); }
+  NODOS.forEach(function (n, i) { var ok = ARISTAS.some(function (e) { return e.a === i || e.b === i; }); if (!ok) arco(i, (i + 7) % 40); });
+  function jerarquia() {
+    return { n: 'Empresa', hijos: GRUPOS.map(function (g, gi) {
+      var per = NODOS.filter(function (x) { return x.g === gi; });
+      function hoja(x) { return { n: x.id, v: x.v, c: g.c, idx: NODOS.indexOf(x) }; }
+      return { n: g.n, c: g.c, hijos: [
+        { n: 'Equipo 1', hijos: per.slice(0, 3).map(hoja) },
+        { n: 'Equipo 2', hijos: [{ n: 'Sub A', hijos: per.slice(3, 5).map(hoja) }, { n: 'Sub B', hijos: per.slice(5, 6).map(hoja) }] },
+        { n: 'Equipo 3', hijos: per.slice(6, 10).map(hoja) }
+      ] };
+    }) };
+  }
+  var raiz = jerarquia();
+  var hojas = [];
+  (function rec(n, padre) { n.padre = padre || null; if (!n.hijos) hojas.push(n); else n.hijos.forEach(function (h) { rec(h, n); }); })(raiz, null);
+  hojas.forEach(function (h, i) { h.a = -Math.PI / 2 + (Math.PI * 2) * (i + 0.5) / hojas.length; });
+  var maxP = 0;
+  (function prof(n, d) { n.d = d; if (d > maxP) maxP = d; if (n.hijos) n.hijos.forEach(function (h) { prof(h, d + 1); }); })(raiz, 0);
+  (function rad(n) {
+    if (n.hijos) { n.hijos.forEach(rad); n.a = n.hijos.reduce(function (s, h) { return s + h.a; }, 0) / n.hijos.length; }
+    n.r = n.hijos ? (n.d / maxP) * R : R;
+  })(raiz);
+  function polarR(r, a) { return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; }
+  function anc(n) { var l = []; while (n) { l.push(n); n = n.padre; } return l; }
+  function lca(a, b) {
+    var A = anc(a), B = anc(b);
+    for (var i = 0; i < A.length; i++) if (B.indexOf(A[i]) >= 0) return A[i];
+    return raiz;
+  }
+  var tension = 0.85;
+  function haz(a, b) {
+    var na = hojas[a], nb = hojas[b], L = lca(na, nb);
+    var arriba = [], n = na;
+    while (n !== L) { arriba.push(n); n = n.padre; }
+    var abajo = [], m = nb;
+    while (m !== L) { abajo.push(m); m = m.padre; }
+    abajo.reverse();
+    var pts = [];
+    function punto(nodo) {
+      return polarR(nodo.r, nodo.a);
+    }
+    pts.push(punto(na));
+    arriba.forEach(function (x) { pts.push(punto(x)); });
+    pts.push(punto(L));
+    abajo.forEach(function (x) { pts.push(punto(x)); });
+    pts.push(punto(nb));
+    // Tensión: los puntos intermedios se acercan al centro (LCA) según β.
+    var centroL = punto(L);
+    var ptsT = pts.map(function (p, i) {
+      if (i === 0 || i === pts.length - 1) return p;
+      return [p[0] + (centroL[0] - p[0]) * tension * 0.9, p[1] + (centroL[1] - p[1]) * tension * 0.9];
+    });
+    // Catmull-Rom → Bézier
+    var d = 'M' + ptsT[0][0].toFixed(1) + ' ' + ptsT[0][1].toFixed(1);
+    for (var i = 0; i < ptsT.length - 1; i++) {
+      var p0 = ptsT[Math.max(0, i - 1)], p1 = ptsT[i], p2 = ptsT[i + 1], p3 = ptsT[Math.min(ptsT.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    return d;
+  }
+  var gHaces = mk('g', {}), gNodos = mk('g', {});
+  svg.appendChild(gHaces); svg.appendChild(gNodos);
+  var hazEls = ARISTAS.map(function (e) {
+    var p = mk('path', { d: haz(e.a, e.b), fill: 'none', stroke: GRUPOS[NODOS[e.a].g].c, 'stroke-width': 1.1, opacity: 0.5 });
+    p._e = e;
+    gHaces.appendChild(p);
+    return p;
+  });
+  var nodoEls = hojas.map(function (h) {
+    var p = polarR(R, h.a);
+    var g = mk('g', { 'class': 'nodo' });
+    var c = mk('circle', { cx: p[0], cy: p[1], r: 3.5 + (h.v || 50) / 45, fill: h.c, stroke: '#fff', 'stroke-width': 1.5 });
+    var t = mk('title', {});
+    t.textContent = h.n + ' · vol. ' + h.v;
+    g.appendChild(c); g.appendChild(t);
+    g.addEventListener('mouseenter', function () { aislar(h.idx); });
+    g.addEventListener('mouseleave', function () { aislar(-1); });
+    gNodos.appendChild(g);
+    return g;
+  });
+  function aislar(i) {
+    hazEls.forEach(function (p) {
+      if (i < 0) { p.style.opacity = 0.5; p.setAttribute('stroke', GRUPOS[NODOS[p._e.a].g].c); return; }
+      if (p._e.a === i) { p.style.opacity = 0.95; p.setAttribute('stroke', GRUPOS[NODOS[i].g].c); }
+      else if (p._e.b === i) { p.style.opacity = 0.95; p.setAttribute('stroke', '#64748b'); }
+      else p.style.opacity = 0.04;
+    });
+    nodoEls.forEach(function (g, j) {
+      var idx = hojas[j].idx;
+      g.style.opacity = i < 0 ? 1 : (ARISTAS.some(function (e) { return (e.a === i || e.b === i) && (e.a === idx || e.b === idx); }) || idx === i ? 1 : 0.25);
+    });
+  }
+  function redibujar() {
+    hazEls.forEach(function (p) { p.setAttribute('d', haz(p._e.a, p._e.b)); });
+    document.getElementById('tensionLab').innerHTML = '<b>' + tension.toFixed(2).replace('.', ',') + '</b>';
+  }
+  var slider = document.getElementById('tension');
+  slider.addEventListener('input', function (ev) { tension = +ev.target.value / 100; redibujar(); });
+  document.getElementById('menos').addEventListener('click', function () { tension = Math.max(0, tension - 0.15); slider.value = Math.round(tension * 100); redibujar(); });
+  document.getElementById('mas').addEventListener('click', function () { tension = Math.min(1, tension + 0.15); slider.value = Math.round(tension * 100); redibujar(); });
+  LifeFX.efectos['haces-radiales'].aplicar({ svg: svg, marks: nodoEls, edges: hazEls, u: LifeFX.u, FX: LifeFX });
+  window.__probe = function () {
+    return 'tension=' + tension.toFixed(2) + '|dlen=' + (hazEls[0] ? hazEls[0].getAttribute('d').length : 0) + '|n=' + nodoEls.length;
+  };
+})();
+</script>
+</body>
+</html>

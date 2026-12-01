@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contorno en el tiempo — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  .mes-grande { font-size: 44px; font-weight: 800; color: #dbe4ef; line-height: 1;
+    user-select: none; pointer-events: none; }
+  input[type="range"] { flex: 1; min-width: 140px; accent-color: #2a78d6; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .iso { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .estela { fill: none; stroke: #eda100; stroke-width: 2; stroke-dasharray: 4 3; opacity: .7; }
+  .rastro { fill: #eb6834; opacity: .8; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Contorno en el tiempo — la superficie se mueve</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls">
+      <button id="btnPlay" aria-label="Reproducir">▶ Play</button>
+      <input type="range" id="slider" min="0" max="5" step="1" value="0" aria-label="Periodo">
+      <span class="mes-grande" id="mesGrande">P1</span>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Contornos de densidad animados periodo a periodo">
+      <g id="grid"></g>
+      <polyline id="estela" class="estela" points="" fill="none"/>
+      <g id="rastro"></g>
+      <g id="isos"></g>
+      <circle id="picoDot" r="5" fill="#eb6834"/>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#2a78d6"></i>Isolíneas del periodo</span>
+      <span><i class="dot" style="background:#eda100"></i>Estela: trayectoria del pico</span>
+      <span><i class="dot" style="background:#eb6834"></i>Pico actual</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Periodo<b id="periodoTxt">P1 de 6</b><span>la superficie cambia mes a mes</span></div>
+      <div class="stat">Pico (moda)<b id="picoTxt">&mdash;</b><span>espera y duración más frecuentes</span></div>
+      <div class="stat">Movimiento del pico<b id="movTxt">&mdash;</b><span>desde el periodo 1</span></div>
+    </div>
+    <p class="readout" id="readout">El pico migra, crece o se parte en dos: la distribución conjunta, en movimiento. Es el Gapminder del ángulo.</p>
+    <p class="nota">6 periodos de ejemplo. El morph interpola la rejilla de densidad entre periodos, así los anillos se deforman en vez de saltar.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  function norm(pts) {
+    return pts.map(function (p) {
+      return { x: (p.x - X0) / (X1 - X0), y: (p.y - Y0) / (Y1 - Y0) };
+    });
+  }
+  // 6 periodos: el pico migra de izquierda a derecha y se parte en dos al final
+  var periodos = [
+    CK.mezcla(CK.mulberry32(101), [{ mx: 35, my: 6, sx: 12, sy: 2.2, rho: 0.3, n: 240 }]),
+    CK.mezcla(CK.mulberry32(102), [{ mx: 45, my: 7.5, sx: 13, sy: 2.4, rho: 0.35, n: 240 }]),
+    CK.mezcla(CK.mulberry32(103), [{ mx: 55, my: 9, sx: 14, sy: 2.6, rho: 0.4, n: 240 }]),
+    CK.mezcla(CK.mulberry32(104), [{ mx: 65, my: 10.5, sx: 15, sy: 2.8, rho: 0.4, n: 240 }]),
+    CK.mezcla(CK.mulberry32(105), [
+      { mx: 60, my: 9, sx: 11, sy: 2.2, rho: 0.3, n: 150 },
+      { mx: 90, my: 14, sx: 11, sy: 2.2, rho: -0.1, n: 120 }]),
+    CK.mezcla(CK.mulberry32(106), [
+      { mx: 45, my: 7, sx: 11, sy: 2.2, rho: 0.3, n: 140 },
+      { mx: 95, my: 14.5, sx: 12, sy: 2.4, rho: -0.1, n: 150 }])
+  ];
+  var rejillas = periodos.map(function (pts) {
+    return CK.kde2d(norm(pts), 0, 1, 0, 1, 60, 40, 0.12);
+  });
+  var maxG = Math.max.apply(null, rejillas.map(CK.kdeMax));
+  var picos = rejillas.map(function (k) {
+    var bi = 0, i;
+    for (i = 0; i < k.grid.length; i++) if (k.grid[i] > k.grid[bi]) bi = i;
+    return { u: (bi % k.nx + 0.5) / k.nx, v: (Math.floor(bi / k.nx) + 0.5) / k.ny };
+  });
+
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var isosG = document.getElementById("isos");
+  var estela = document.getElementById("estela");
+  var rastroG = document.getElementById("rastro");
+  var picoDot = document.getElementById("picoDot");
+  var slider = document.getElementById("slider");
+  var mesGrande = document.getElementById("mesGrande");
+  var FRACS = [0.08, 0.2, 0.35, 0.5, 0.65, 0.8];
+  var COLORES = ["#a9c6ee", "#7ba7e2", "#4a86d2", "#2a78d6", "#14466B", "#0D2340"];
+  var indice = 0, reproduciendo = false, morphId = null;
+
+  function dibujarRejilla(k, t) {
+    // t: interpolación 0..1 entre k y la siguiente rejilla (para el morph)
+    var kk = k;
+    if (t > 0 && indice < rejillas.length - 1) {
+      kk = CK.interpolar({ grid: k.grid, nx: k.nx, ny: k.ny, x0: 0, x1: 1, y0: 0, y1: 1, h: 0.12, t: t },
+        { grid: rejillas[indice + 1].grid, nx: k.nx, ny: k.ny, x0: 0, x1: 1, y0: 0, y1: 1, h: 0.12 });
+    }
+    isosG.innerHTML = "";
+    FRACS.forEach(function (f, li) {
+      CK.isolineas(kk, f * maxG).forEach(function (ln) {
+        CK.el("path", {
+          "class": "iso", d: CK.pathDe(ln, px, py, true),
+          stroke: COLORES[li], "stroke-width": 1.6
+        }, isosG);
+      });
+    });
+    // pico interpolado
+    var p0 = picos[indice], p1 = picos[Math.min(indice + 1, picos.length - 1)];
+    var pu = p0.u + (p1.u - p0.u) * t, pv = p0.v + (p1.v - p0.v) * t;
+    picoDot.setAttribute("cx", px(pu));
+    picoDot.setAttribute("cy", py(pv));
+    document.getElementById("picoTxt").textContent =
+      Math.round(pu * X1) + " s · " + (pv * Y1).toFixed(1) + " min";
+    return { u: pu, v: pv };
+  }
+  function dibujarEstela() {
+    var pts = picos.slice(0, indice + 1);
+    estela.setAttribute("points", pts.map(function (p) {
+      return px(p.u).toFixed(1) + "," + py(p.v).toFixed(1);
+    }).join(" "));
+    rastroG.innerHTML = "";
+    pts.forEach(function (p) {
+      CK.el("circle", { "class": "rastro", cx: px(p.u), cy: py(p.v), r: 3 }, rastroG);
+    });
+    var d0 = Math.hypot(picos[indice].u - picos[0].u, picos[indice].v - picos[0].v);
+    document.getElementById("movTxt").textContent =
+      "+" + Math.round(d0 * X1) + " s · +" + (d0 * Y1).toFixed(1) + " min";
+  }
+  function mostrar(i, animar) {
+    indice = i;
+    slider.value = i;
+    mesGrande.textContent = "P" + (i + 1);
+    document.getElementById("periodoTxt").textContent = "P" + (i + 1) + " de 6";
+    dibujarRejilla(rejillas[i], 0);
+    dibujarEstela();
+  }
+  function morphA(siguiente) {
+    if (morphId) cancelAnimationFrame(morphId);
+    if (reducido) { mostrar(siguiente, false); return; }
+    var t0 = null, de = indice;
+    function paso(ts) {
+      if (t0 === null) t0 = ts;
+      var p = Math.min((ts - t0) / 900, 1);
+      var e = p * p * (3 - 2 * p); // suave
+      indice = de;
+      dibujarRejilla(rejillas[de], e);
+      if (p < 1) { morphId = requestAnimationFrame(paso); }
+      else { morphId = null; mostrar(siguiente, false); }
+    }
+    morphId = requestAnimationFrame(paso);
+  }
+  function avanzar() {
+    var sig = indice + 1;
+    if (sig >= periodos.length) { parar(); return; }
+    morphA(sig);
+  }
+  var intervalo = null;
+  function play() {
+    reproduciendo = true;
+    document.getElementById("btnPlay").textContent = "⏸ Pausa";
+    document.getElementById("btnPlay").classList.add("active");
+    intervalo = setInterval(avanzar, 1100);
+  }
+  function parar() {
+    reproduciendo = false;
+    if (intervalo) clearInterval(intervalo);
+    intervalo = null;
+    document.getElementById("btnPlay").textContent = "▶ Play";
+    document.getElementById("btnPlay").classList.remove("active");
+  }
+  document.getElementById("btnPlay").addEventListener("click", function () {
+    if (reproduciendo) { parar(); return; }
+    if (indice >= periodos.length - 1) mostrar(0, false);
+    play();
+  });
+  slider.addEventListener("input", function () {
+    parar();
+    mostrar(+slider.value, false);
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) parar();
+  });
+  mostrar(0, false);
+})();
+</script>
+</body>
+</html>

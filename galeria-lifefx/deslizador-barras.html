@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · deslizador-barras — Barras A ↔ B con deslizador</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+input[type=range]{flex:1;min-width:220px;accent-color:#14466b}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Barras A ↔ B con deslizador <code>deslizador-barras</code></h1>
+<p class="desc">Las mismas barras en dos periodos: al mover el deslizador cada barra interpola entre su valor del Mes A (0 %) y su valor del Mes B (100 %). En los extremos se lee cada periodo; en medio se ve el cambio en curso.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Barras de ejemplo que interpolan entre dos periodos con un deslizador"></svg>
+</div>
+<div class="ctrl"><button id="play">▶ Reproducir</button><input id="rango" type="range" min="0" max="100" value="0" aria-label="Mezcla entre Mes A y Mes B"><span class="chip" id="etiqueta">Mes A · 0 %</span></div>
+<div class="ctrl"><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 6 carteras (A–F) con valores por periodo. La interpolación es lineal por barra; el botón reproduce el barrido de 0 a 100 % en 1,2 s.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/deslizador-barras.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/deslizador-barras.js) ===== */
+// Barras A ↔ B con deslizador: cada barra interpola linealmente entre su
+// valor del periodo A (t=0) y su valor del periodo B (t=1). El control es un
+// input range 0–100 con botón de play que barre de A a B.
+LifeFX.efecto('deslizador-barras', { titulo: 'Barras A ↔ B con deslizador', para: ['barras-v'], costo: 'bajo', descripcion: 'Las mismas barras en dos periodos: al mover el deslizador cada barra interpola entre su valor del periodo A y su valor del periodo B. En los extremos se lee cada periodo; en medio se ve el cambio en curso.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS, W = 640, H = 340;
+  var nombres = c.nombres, valA = c.valA, valB = c.valB, colores = c.colores;
+  var L = 44, R = 16, T = 26, B = 40, PW = W - L - R, PH = H - T - B, MAX = 100;
+  var n = nombres.length, paso = PW / n, bw = Math.min(64, paso * 0.6);
+  function X(i) { return L + paso * i + (paso - bw) / 2; }
+  function Y(v) { return T + PH * (1 - v / MAX); }
+  var rej = u.mk('g', { stroke: '#e3e9f2', 'stroke-width': 1 });
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    rej.appendChild(u.mk('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+    var t = u.mk('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6b7a94' }); t.textContent = v; rej.appendChild(t);
+  });
+  svg.appendChild(rej);
+  var rects = [], textos = [];
+  nombres.forEach(function (nm, i) {
+    rects.push(svg.appendChild(u.mk('rect', { x: X(i), y: Y(valA[i]), width: bw, height: T + PH - Y(valA[i]), rx: 4, fill: colores[i] })));
+    var tv = u.mk('text', { x: X(i) + bw / 2, y: Y(valA[i]) - 8, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); tv.textContent = valA[i]; svg.appendChild(tv); textos.push(tv);
+    var tn = u.mk('text', { x: X(i) + bw / 2, y: H - 14, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a5a75' }); tn.textContent = nm; svg.appendChild(tn);
+  });
+  var t = 0;
+  function pintar() {
+    rects.forEach(function (r, i) {
+      var v = valA[i] + (valB[i] - valA[i]) * t;
+      r.setAttribute('y', Y(v)); r.setAttribute('height', T + PH - Y(v));
+      textos[i].setAttribute('y', Y(v) - 8); textos[i].textContent = Math.round(v);
+    });
+    if (c.rango) c.rango.value = Math.round(t * 100);
+    if (c.etiqueta) c.etiqueta.textContent = (t < 0.5 ? 'Mes A' : 'Mes B') + ' · ' + Math.round(t * 100) + ' %';
+    if (c.lectura) {
+      var totA = valA.reduce(function (a, b) { return a + b; }, 0), totB = valB.reduce(function (a, b) { return a + b; }, 0);
+      var tot = Math.round(totA + (totB - totA) * t);
+      c.lectura.textContent = 'Total interpolado: ' + tot + ' (Mes A ' + totA + ' → Mes B ' + totB + ', diferencia ' + (totB - totA >= 0 ? '+' : '') + (totB - totA) + ').';
+    }
+  }
+  function setT(nt, animar) {
+    t = Math.max(0, Math.min(1, nt));
+    pintar();
+  }
+  if (c.rango) c.rango.addEventListener('input', function () { setT(+c.rango.value / 100); });
+  if (c.play) c.play.addEventListener('click', function () {
+    if (document.body.classList.contains('noanim')) { setT(1); return; }
+    var t0 = null, D = 1200;
+    function pasoAnim(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D);
+      setT(p);
+      if (p < 1) requestAnimationFrame(pasoAnim);
+    }
+    requestAnimationFrame(pasoAnim);
+  });
+  pintar();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 6 carteras, Mes A vs Mes B (valores genéricos 0–100). */
+(function () {
+  var nombres = ['Cartera A', 'Cartera B', 'Cartera C', 'Cartera D', 'Cartera E', 'Cartera F'];
+  var valA = [72, 58, 81, 44, 67, 90];
+  var valB = [64, 71, 58, 79, 52, 66];
+  var colores = ['#0d2340', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6'];
+  LifeFX.efectos['deslizador-barras'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, nombres: nombres, valA: valA, valB: valB, colores: colores, rango: document.getElementById('rango'), play: document.getElementById('play'), etiqueta: document.getElementById('etiqueta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

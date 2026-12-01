@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dos líneas + barras (triple mixto) — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100;--violet:#6250d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bar{transform-box:fill-box;transform-origin:center bottom;animation:crece .7s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.trazo{stroke-dasharray:1200;stroke-dashoffset:1200;animation:dibuja 1.3s ease-out .5s forwards}
+.trazo2{stroke-dasharray:1200;stroke-dashoffset:1200;animation:dibuja 1.3s ease-out .9s forwards}
+@keyframes dibuja{to{stroke-dashoffset:0}}
+.punto{transform-box:fill-box;transform-origin:center;animation:pop .3s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.cruce{transform-box:fill-box;transform-origin:center;animation:destello 1.2s ease 2.2s 1}
+@keyframes destello{0%,100%{opacity:1}50%{opacity:.25}}
+.glinea{transition:opacity .25s}.glinea.atenuada{opacity:.2}
+.legend{display:flex;gap:8px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;color:var(--mut);cursor:pointer}
+.legend button.off{opacity:.45}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dos líneas + barras (triple mixto)</h1>
+  <p class="sub">Tres lecturas a la vez: el volumen en barras y dos tasas en líneas, para ver si se mueven juntas o se pelean. Donde las dos líneas se cruzan, el cruce destella una vez.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Barras de volumen por mes con dos líneas de tasas en porcentaje"></svg>
+    <div class="legend">
+      <button id="lgBarras"><i style="background:#0f7f86"></i>Volumen (unidades)</button>
+      <button id="lgA"><i style="background:#eda100"></i>Tasa A (%)</button>
+      <button id="lgB"><i style="background:#6250d6"></i>Tasa B (%)</button>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  var VOL=[420,510,465,620,705,660,780,840,790,910,960,880];
+  var TA=[88,91,86,90,84,89,82,87,85,80,83,86]; // tasa A
+  var TB=[72,76,81,79,84,88,85,90,93,89,94,96]; // tasa B
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=56, X1=664, BASE=330, TOP=30, STEP=(X1-X0)/12, BW=30;
+  var H=BASE-TOP, VMAX=1000;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return BASE-(v/VMAX)*H;}
+  function yT(p){return BASE-(p/100)*H;}
+  [0,250,500,750,1000].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:yV(v),y2:yV(v),stroke:'#eef1f5','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  [0,25,50,75,100].forEach(function(p){
+    var t=el('text',{x:X1+8,y:yT(p)+4}); t.textContent=p+'%'; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  var gBarras=el('g',{}), gA=el('g',{class:'glinea'}), gB=el('g',{class:'glinea'});
+  var ptsA=[], ptsB=[];
+  MESES.forEach(function(m,i){
+    var cx=X0+i*STEP+STEP/2;
+    var r=el('rect',{x:cx-BW/2,y:yV(VOL[i]),width:BW,height:BASE-yV(VOL[i]),rx:4,fill:'#0f7f86',class:RM?'':'bar'});
+    if(!RM) r.style.animationDelay=(i*0.07)+'s';
+    gBarras.appendChild(r);
+    var lab=el('text',{x:cx,y:BASE+20,'text-anchor':'middle'}); lab.textContent=m; gBarras.appendChild(lab);
+    ptsA.push([cx,yT(TA[i])]); ptsB.push([cx,yT(TB[i])]);
+    // zona invisible de hover por mes
+    var hit=el('rect',{x:cx-STEP/2,y:TOP,width:STEP,height:H,fill:'transparent'});
+    hit.addEventListener('mouseenter',function(ev){
+      tip.innerHTML='<b>'+m+'</b><br>Volumen: '+VOL[i]+' unidades<br>Tasa A: '+TA[i]+'% · Tasa B: '+TB[i]+'%';
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-200)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    hit.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+    svg.appendChild(hit);
+  });
+  svg.appendChild(gBarras);
+  function linea(pts,color,cls,delay){
+    var g=cls==='A'?gA:gB;
+    var d='M'+pts.map(function(p){return p[0]+' '+p[1];}).join(' L');
+    g.appendChild(el('path',{d:d,fill:'none',stroke:color,'stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round',class:RM?'':(cls==='A'?'trazo':'trazo2')}));
+    pts.forEach(function(p,i){
+      var c=el('circle',{cx:p[0],cy:p[1],r:4.5,fill:'#fff',stroke:color,'stroke-width':2.5,class:RM?'':'punto'});
+      if(!RM) c.style.animationDelay=(delay+i*0.09)+'s';
+      g.appendChild(c);
+    });
+    return g;
+  }
+  linea(ptsA,'#eda100','A',0.5);
+  linea(ptsB,'#6250d6','B',0.9);
+  svg.appendChild(gA); svg.appendChild(gB);
+  // cruces A/B: donde cambia el signo de (TA-TB)
+  for(var i=0;i<MESES.length-1;i++){
+    var d0=TA[i]-TB[i], d1=TA[i+1]-TB[i+1];
+    if(d0===0||d0*d1<0){
+      var t=d0===0?0:Math.abs(d0)/(Math.abs(d0)+Math.abs(d1));
+      var x=ptsA[i][0]+t*(ptsA[i+1][0]-ptsA[i][0]);
+      var y=ptsA[i][1]+t*(ptsA[i+1][1]-ptsA[i][1]);
+      var star=el('text',{x:x,y:y-10,'text-anchor':'middle','font-size':16,'font-weight':800,fill:'#d92d20',class:RM?'':'cruce'});
+      star.textContent='✕'; gA.appendChild(star);
+      var cl=el('text',{x:x,y:y+24,'text-anchor':'middle','font-size':11,fill:'#d92d20'}); cl.textContent='cruce'; gA.appendChild(cl);
+    }
+  }
+  var bB=document.getElementById('lgBarras'), bA=document.getElementById('lgA'), bG=document.getElementById('lgB');
+  bB.addEventListener('click',function(){var off=gBarras.style.display==='none';gBarras.style.display=off?'':'none';bB.classList.toggle('off',!off);});
+  bA.addEventListener('click',function(){var off=gA.style.display==='none';gA.style.display=off?'':'none';bA.classList.toggle('off',!off);});
+  bG.addEventListener('click',function(){var off=gB.style.display==='none';gB.style.display=off?'':'none';bG.classList.toggle('off',!off);});
+  // al picar una línea en la leyenda, la otra se atenúa (doble clic restaura)
+  bA.addEventListener('dblclick',function(){gB.classList.toggle('atenuada');});
+  bG.addEventListener('dblclick',function(){gA.classList.toggle('atenuada');});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo + mini-donas de supervivencia — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .arco{transition:stroke-dasharray 1s ease}
+  .late{animation:late 1.4s ease-in-out infinite}
+  @keyframes late{50%{opacity:.45}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo + mini-donas de supervivencia · cuánto sobrevive</h1>
+  <p class="desc">Cada salto del embudo lleva su mini-dona: el % que sobrevive a la siguiente etapa. La dona del salto más débil se llena en rojo y late.</p>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo con mini-donas de supervivencia por salto">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var VALS=[1000,620,480,340,187];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6','#6250d6'];
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  var convs=[]; for(var i=0;i<4;i++)convs.push(VALS[i+1]/VALS[i]*100);
+  var debil=0; convs.forEach(function(c,i){if(c<convs[debil])debil=i;});
+  txt(150,28,'Embudo',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+  txt(480,28,'Supervivencia por salto',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+  VALS.forEach(function(val,i){
+    var y=48+i*66, h=46;
+    var wT=val/1000*240, wB=(i<4? VALS[i+1]/1000*240 : val/1000*240*0.82);
+    var p=el('path',{d:'M '+(150-wT/2)+' '+y+' L '+(150+wT/2)+' '+y+' L '+(150+wB/2)+' '+(y+h)+' L '+(150-wB/2)+' '+(y+h)+' Z',fill:COLORES[i],'data-i':i,class:'entrada'});
+    p.style.animationDelay=(i*0.12)+'s';
+    txt(150,y+19,ETAPAS[i],{fill:'#0d1620','font-weight':'700','text-anchor':'middle'});
+    txt(150,y+37,val+' casos',{fill:'#0d1620','text-anchor':'middle'});
+  });
+  convs.forEach(function(c,i){
+    var cy=104+i*66, r=26, C=2*Math.PI*r;
+    var col=c<60?'#e34948':(c<70?'#f5a623':'#1baf7a');
+    var grp=el('g',{class:(i===debil&&!reduce)?'late':'','data-i':i});
+    el('circle',{cx:480,cy:cy,r:r,fill:'none',stroke:'#263445','stroke-width':10},grp);
+    var arc=el('circle',{cx:480,cy:cy,r:r,fill:'none',stroke:col,'stroke-width':10,'stroke-linecap':'round',
+      'stroke-dasharray':(reduce?C*c/100:0)+' '+C,transform:'rotate(-90 480 '+cy+')',class:'arco'},grp);
+    if(!reduce)setTimeout(function(){arc.setAttribute('stroke-dasharray',(C*c/100)+' '+C);},200+i*150);
+    txt(480,cy+5,Math.round(c)+' %',{fill:'#e6edf4','font-size':13,'font-weight':'700','text-anchor':'middle'});
+    txt(480,cy+44,ETAPAS[i]+' → '+ETAPAS[i+1],{fill:'#9aa9b9','font-size':10,'text-anchor':'middle'});
+  });
+  txt(320,388,'Salto más débil: '+ETAPAS[debil]+' → '+ETAPAS[debil+1]+' ('+Math.round(convs[debil])+' % sobrevive)',{fill:'#e34948','font-size':12,'text-anchor':'middle'});
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-i]'):null;
+    var i=t?+t.getAttribute('data-i'):null;
+    g.querySelectorAll('[data-i]').forEach(function(n){
+      n.setAttribute('opacity',i==null||+n.getAttribute('data-i')===i||+n.getAttribute('data-i')===i-1?1:0.35);
+    });
+  });
+  svg.addEventListener('mouseleave',function(){
+    g.querySelectorAll('[data-i]').forEach(function(n){n.setAttribute('opacity',1);});
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo radial — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#263445;color:#e6edf4;border:1px solid #14b8d4;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;margin:0 0 10px}
+  button:hover{background:#14b8d4;color:#0d1620}
+  .anillo{transition:stroke-dasharray 1s ease}
+  .gira{animation:girar 24s linear infinite;transform-origin:300px 205px}
+  @keyframes girar{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo radial · anillos concéntricos</h1>
+  <p class="desc">El embudo doblado en círculo: cada etapa es un anillo, el exterior es la primera y el interior la última. El arco es su valor y la tasa vive en el hueco. El anillo más débil gira despacio.</p>
+  <button id="btnPeriodo">Cambiar periodo</button>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo radial de anillos concéntricos">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6','#6250d6'];
+  var PERIODOS=[[1000,620,480,340,187],[1050,660,520,380,210]];
+  var per=0, vals=PERIODOS[0].slice();
+  var CX=300, CY=205, RADIOS=[150,122,94,66,38];
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function dibujar(v,anim){
+    g.innerHTML='';
+    var max=v[0];
+    var convs=[]; for(var i=0;i<4;i++)convs.push(v[i+1]/v[i]*100);
+    var debil=0; convs.forEach(function(c,i){if(c<convs[debil])debil=i;});
+    v.forEach(function(val,i){
+      var r=RADIOS[i], C=2*Math.PI*r;
+      var frac=val/max;
+      el('circle',{cx:CX,cy:CY,r:r,fill:'none',stroke:'#263445','stroke-width':20});
+      var grp=el('g',{class:(i===4&&!reduce)?'gira':''});
+      var arc=el('circle',{cx:CX,cy:CY,r:r,fill:'none',stroke:COLORES[i],'stroke-width':20,
+        'stroke-dasharray':(anim&&!reduce?0:C*frac)+' '+C,
+        transform:'rotate(-90 '+CX+' '+CY+')',class:'anillo','data-i':i},grp);
+      if(anim&&!reduce)setTimeout(function(){arc.setAttribute('stroke-dasharray',(C*frac)+' '+C);},60+i*120);
+      // etiqueta de la etapa, a la izquierda del anillo
+      txt(CX-r-10,CY+4,ETAPAS[i],{fill:'#e6edf4','font-size':12,'font-weight':'700','text-anchor':'end'});
+      txt(CX-r-10,CY+20,Math.round(val)+' casos',{fill:'#9aa9b9','font-size':11,'text-anchor':'end'});
+      // tasa en el hueco, diagonal superior derecha
+      if(i<4){
+        var rm=(RADIOS[i]+RADIOS[i+1])/2, a=-Math.PI/4;
+        var x=CX+rm*Math.cos(a), y=CY+rm*Math.sin(a);
+        txt(x,y,Math.round(convs[i])+' %',{fill:i===debil?'#e34948':'#f5a623','font-size':11,'font-weight':'700','text-anchor':'middle'});
+      }
+    });
+    txt(CX,CY-6,'Cierre',{fill:'#e6edf4','font-size':13,'font-weight':'700','text-anchor':'middle'});
+    txt(CX,CY+12,Math.round(v[4]/v[0]*100)+' % del inicio',{fill:'#9aa9b9','font-size':11,'text-anchor':'middle'});
+    txt(500,60,'Anillo más débil:',{fill:'#9aa9b9','font-size':11});
+    txt(500,78,ETAPAS[debil+1]+' ('+Math.round(convs[debil])+' %)',{fill:'#e34948','font-size':12,'font-weight':'700'});
+    txt(500,100,'gira despacio',{fill:'#9aa9b9','font-size':11});
+    txt(320,392,'Periodo '+(per+1)+' de 2 · conversión total '+Math.round(v[4]/v[0]*100)+' %',{fill:'#9aa9b9','font-size':12,'text-anchor':'middle'});
+  }
+  document.getElementById('btnPeriodo').addEventListener('click',function(){
+    per=1-per; vals=PERIODOS[per].slice(); dibujar(vals,true);
+  });
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-i]'):null;
+    var i=t?+t.getAttribute('data-i'):null;
+    g.querySelectorAll('[data-i]').forEach(function(n){
+      n.setAttribute('opacity',i==null||+n.getAttribute('data-i')===i?1:0.35);
+    });
+  });
+  svg.addEventListener('mouseleave',function(){
+    g.querySelectorAll('[data-i]').forEach(function(n){n.setAttribute('opacity',1);});
+  });
+  dibujar(vals,true);
+})();
+</script>
+</body>
+</html>

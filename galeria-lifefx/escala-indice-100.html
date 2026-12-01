@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · escala-indice-100 — Valor ↔ Índice base 100</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de escala</span></header>
+<main>
+<h1>Valor ↔ Índice base 100 <code>escala-indice-100</code></h1>
+<p class="desc">Tres series de tamaños muy distintos: en Valor la chica no se ve; en Índice todas parten de 100 en el primer periodo y se ve QUIÉN CRECE MÁS. Cada serie se normaliza por sí misma, no por el total.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Tres series que cambian de valor absoluto a índice base 100"></svg></div>
+<div class="ctrl">
+<button data-modo="valor" class="activo" aria-pressed="true">Valor</button>
+<button data-modo="indice" aria-pressed="false">Índice 100</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 3 series × 12 periodos, magnitudes 40 / 900 / 9.000. <b>BINATSA</b></p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/escala-indice-100.js) ===== */
+// Morph valor ↔ índice base 100: cada serie se reescala a su propio primer
+// valor (= 100) y las líneas se morphosean a su crecimiento relativo.
+LifeFX.efecto('escala-indice-100', { titulo: 'Valor ↔ Índice base 100', para: ['lineas'], costo: 'bajo', descripcion: 'Varias series de tamaños muy distintos: en Valor la chica no se ve; en Índice todas parten de 100 y se ve quién crece más.', aplicar: function (c) {
+  var D = c.dur || 550;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  if (document.body.classList.contains('noanim')) { c.render(1); if (c.alFinal) c.alFinal(); return; }
+  var t0 = null;
+  function f(now) {
+    if (t0 == null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    c.render(ease(p));
+    if (p < 1) requestAnimationFrame(f); else if (c.alFinal) c.alFinal();
+  }
+  requestAnimationFrame(f);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 3 series × 12 periodos. */
+(function () {
+  var u = LifeFX.u, svg = document.getElementById('demo');
+  var S = [
+    [40, 52, 48, 63, 71, 66, 84, 79, 95, 102, 118, 130],
+    [900, 940, 910, 980, 1010, 990, 1060, 1040, 1120, 1100, 1180, 1210],
+    [9000, 8800, 9100, 8700, 9300, 9000, 9500, 9200, 9700, 9400, 9900, 10100]
+  ];
+  var COLS = ['#14b8d4', '#1baf7a', '#0d2340'];
+  var NOMB = ['Serie A · 40', 'Serie B · 900', 'Serie C · 9.000'];
+  var X0 = 56, X1 = 620, Y0 = 24, Y1 = 300, H = Y1 - Y0;
+  function X(i) { return X0 + (i / 11) * (X1 - X0); }
+  function Yv(v) { return Y1 - (v / 10500) * H; }
+  function Yi(v) { return Y1 - ((v - 60) / 90) * H; } // índice 60–150
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function eje(vals, fn, nota) {
+    var g = u.mk('g', { 'font-size': 11, fill: '#6b7a94', 'text-anchor': 'end' });
+    vals.forEach(function (v) {
+      var y = fn(v);
+      g.appendChild(u.mk('line', { x1: X0, x2: X1, y1: y, y2: y, stroke: '#e3e8f0' }));
+      var t = u.mk('text', { x: X0 - 6, y: y + 4 }); t.textContent = v.toLocaleString('es-MX'); g.appendChild(t);
+    });
+    if (nota) { var n = u.mk('text', { x: X0, y: 14, 'text-anchor': 'start', fill: '#14466b', 'font-weight': 600 }); n.textContent = nota; g.appendChild(n); }
+    return g;
+  }
+  var gV = eje([0, 3000, 6000, 9000], Yv);
+  var gI = eje([60, 90, 120, 150], Yi, 'Índice (inicio = 100)');
+  gI.setAttribute('opacity', 0);
+  svg.appendChild(gV); svg.appendChild(gI);
+  var gX = u.mk('g', { 'font-size': 11, fill: '#6b7a94', 'text-anchor': 'middle' });
+  for (var i = 0; i < 12; i++) { var t = u.mk('text', { x: X(i), y: 322 }); t.textContent = 'P' + (i + 1); gX.appendChild(t); }
+  svg.appendChild(gX);
+  var paths = S.map(function (_, j) {
+    var p = u.mk('path', { fill: 'none', stroke: COLS[j], 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    svg.appendChild(p); return p;
+  });
+  var dots = S.map(function (s, j) {
+    return s.map(function () { var c = u.mk('circle', { r: 3.5, fill: COLS[j] }); svg.appendChild(c); return c; });
+  });
+  var gLeg = u.mk('g', { 'font-size': 12, fill: '#4a5a75' });
+  NOMB.forEach(function (n, j) {
+    gLeg.appendChild(u.mk('rect', { x: 330 + j * 100, y: 6, width: 10, height: 10, fill: COLS[j], rx: 2 }));
+    var t = u.mk('text', { x: 344 + j * 100, y: 15 }); t.textContent = n; gLeg.appendChild(t);
+  });
+  svg.appendChild(gLeg);
+  var actual = 'valor';
+  function pintar(p) {
+    S.forEach(function (s, j) {
+      var v0 = s[0];
+      paths[j].setAttribute('d', s.map(function (v, i) {
+        var ind = (v / v0) * 100;
+        return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + lerp(Yv(v), Yi(ind), p).toFixed(1);
+      }).join(' '));
+      s.forEach(function (v, i) {
+        var ind = (v / v0) * 100;
+        dots[j][i].setAttribute('cx', X(i));
+        dots[j][i].setAttribute('cy', lerp(Yv(v), Yi(ind), p));
+      });
+    });
+    gV.setAttribute('opacity', (1 - p).toFixed(2));
+    gI.setAttribute('opacity', p.toFixed(2));
+  }
+  function irA(modo) {
+    if (modo === actual) return;
+    var aValor = actual === 'valor';
+    var btns = document.querySelectorAll('.ctrl button');
+    btns.forEach(function (b) { var on = b.dataset.modo === modo; b.classList.toggle('activo', on); b.setAttribute('aria-pressed', on); });
+    LifeFX.efectos['escala-indice-100'].aplicar({
+      render: function (p) { pintar(aValor ? p : 1 - p); },
+      alFinal: function () { pintar(modo === 'indice' ? 1 : 0); actual = modo; }
+    });
+  }
+  pintar(0);
+  document.querySelectorAll('.ctrl button').forEach(function (b) {
+    b.addEventListener('click', function () { irA(b.dataset.modo); });
+  });
+})();
+</script>
+</body>
+</html>

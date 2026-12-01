@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · grafo-3d — Grafo 2D↔3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block;touch-action:none;cursor:grab}
+.demo svg:active{cursor:grabbing}
+.demo svg text{pointer-events:none}
+.ctrl{margin:14px 0;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.ctrl label{font-size:14px;color:#4a5a75;display:flex;gap:8px;align-items:center}
+.ctrl input[type=range]{accent-color:#14466b;width:150px}
+.ctrl input[type=range]:disabled{opacity:.4}
+.ctrl output{font-size:13px;color:#14466b;font-weight:600;min-width:44px}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#4a5a75;margin:2px 0 0}
+.leyenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.sel{font-size:13px;color:#14466b;min-height:18px;margin:10px 0 0}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Grafo 2D↔3D <code>grafo-3d</code></h1>
+<p class="desc">Una red de 24 nodos en 3 grupos se despliega en el espacio: en 2D es un grafo plano con los grupos en círculo; en 3D cada grupo flota a su altura como un piso y la red gira despacio hasta que la tomas con el mouse. Al picar un nodo, sus vecinos se iluminan en todos los pisos.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 420" role="img" aria-label="Grafo de ejemplo con 24 nodos en 3 grupos"></svg>
+<p class="sel" id="sel">Pica un nodo para ver sus vecinos en todos los pisos.</p>
+</div>
+<div class="ctrl">
+  <button id="toggle">Ver en 3D</button>
+  <label>Separación entre niveles <input type="range" id="sep" min="0" max="120" value="55" disabled> <output id="sepVal">55 px</output></label>
+</div>
+<p class="leyenda"><span><i style="background:#14b8d4"></i>Grupo A · 8 nodos</span><span><i style="background:#2a78d6"></i>Grupo B · 8 nodos</span><span><i style="background:#1baf7a"></i>Grupo C · 8 nodos</span><span>30 aristas</span></p>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Red genérica de 24 nodos y 30 aristas, sin cifras reales. El morph dura 600 ms con easing suave; en 3D la red gira sola hasta que la arrastras, y respeta <i>prefers-reduced-motion</i>.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/grafo-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/grafo-3d.js) ===== */
+// Grafo 2D↔3D: red de nodos y aristas que en 2D es un grafo plano legible y
+// en 3D se despliega por pisos — cada grupo flota a su altura (z = grupo ×
+// separación) con proyección isométrica en SVG puro, rotación lenta hasta que
+// el usuario arrastra, y resaltado de vecinos al picar un nodo.
+LifeFX.efecto('grafo-3d', { titulo: 'Grafo 2D↔3D', para: ['grafo', 'red', 'nodos'], costo: 'medio', descripcion: 'Una red de nodos y aristas se despliega en el espacio: los grupos se apilan como pisos, la red rota despacio hasta que el usuario la toma, y al picar un nodo sus vecinos se iluminan en todos los pisos.', aplicar: function (c) {
+  var u = c.u, svg = c.svg, NS = u.NS;
+  var DUR = 600; // ms del morph 0→1
+  var CX = 320, CY = 205; // centro de la escena
+  var noanim = document.body.classList.contains('noanim');
+  // --- Datos genéricos deterministas: 3 grupos × 8 nodos en círculo, 30 aristas.
+  var GRUPOS = [
+    { nombre: 'Grupo A', letra: 'A', cx: 165, cy: 150, color: '#14b8d4', giro: 0 },
+    { nombre: 'Grupo B', letra: 'B', cx: 475, cy: 140, color: '#2a78d6', giro: Math.PI / 8 },
+    { nombre: 'Grupo C', letra: 'C', cx: 320, cy: 308, color: '#1baf7a', giro: Math.PI / 16 }
+  ];
+  var R = 58, nodos = [];
+  GRUPOS.forEach(function (g, gi) {
+    for (var i = 0; i < 8; i++) {
+      var a = g.giro + i * Math.PI / 4;
+      nodos.push({ id: g.letra + (i + 1), grupo: gi, x: g.cx + R * Math.cos(a), y: g.cy + R * Math.sin(a), color: g.color });
+    }
+  });
+  var aristas = [];
+  GRUPOS.forEach(function (g, gi) { // anillo dentro de cada grupo: 8 × 3 = 24
+    for (var i = 0; i < 8; i++) aristas.push([gi * 8 + i, gi * 8 + (i + 1) % 8]);
+  });
+  [[0, 11], [4, 17], [10, 22], [7, 8], [13, 19], [20, 2]].forEach(function (p) { aristas.push(p); }); // entre grupos: 6
+  var vecinos = {}; nodos.forEach(function (n, i) { vecinos[i] = []; });
+  aristas.forEach(function (e) { vecinos[e[0]].push(e[1]); vecinos[e[1]].push(e[0]); });
+  // --- Estado.
+  var sep = (c.sep != null ? c.sep : 55); // separación entre pisos, en px
+  var t = 0, objetivo = 0; // morph 0 = 2D, 1 = 3D
+  var theta = 0.6, auto = true, tomado = false;
+  var sel = -1; // nodo seleccionado (-1 = ninguno)
+  var px = [], py = [], prof = []; // posición en pantalla y profundidad por nodo
+  function ease(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    function q(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + q(r) + ',' + q(g) + ',' + q(b) + ')';
+  }
+  // --- Construcción del SVG (una vez; luego solo se actualizan atributos).
+  var gAristas = u.mk('g', {}), gNodos = u.mk('g', {}), gEtiq = u.mk('g', { 'font-size': '10', 'text-anchor': 'middle', fill: '#4a5a75', 'pointer-events': 'none' }), gPisos = u.mk('g', { 'font-size': '12', 'font-weight': '700', 'text-anchor': 'middle', fill: '#14466b', 'pointer-events': 'none' });
+  svg.appendChild(gAristas); svg.appendChild(gNodos); svg.appendChild(gEtiq); svg.appendChild(gPisos);
+  var elAristas = aristas.map(function () {
+    var l = u.mk('line', { stroke: '#14466b', 'stroke-width': '1.5', opacity: '0.35' });
+    gAristas.appendChild(l); return l;
+  });
+  var elNodos = nodos.map(function (n) {
+    var cir = u.mk('circle', { r: '9.5', fill: n.color, stroke: '#fff', 'stroke-width': '2', style: 'cursor:pointer' });
+    gNodos.appendChild(cir); return cir;
+  });
+  var elEtiq = nodos.map(function (n) {
+    var tx = u.mk('text', { style: 'paint-order:stroke;stroke:#fff;stroke-width:3px' });
+    tx.textContent = n.id; gEtiq.appendChild(tx); return tx;
+  });
+  var elPisos = GRUPOS.map(function (g) {
+    var tx = u.mk('text', { style: 'paint-order:stroke;stroke:#fff;stroke-width:3px' });
+    tx.textContent = g.nombre; gPisos.appendChild(tx); return tx;
+  });
+  // --- Dibujo (pintor: lejos primero).
+  function draw() {
+    var te = ease(t), co = Math.cos(theta), si = Math.sin(theta);
+    var i, n, xr, yr, z;
+    for (i = 0; i < nodos.length; i++) {
+      n = nodos[i];
+      var wx = (n.x - CX) / 110, wy = (n.y - CY) / 110;
+      xr = wx * co - wy * si; yr = wx * si + wy * co;
+      z = n.grupo * sep;
+      var p3x = CX + (xr - yr) * 95, p3y = CY + (xr + yr) * 48 - z;
+      px[i] = n.x + (p3x - n.x) * te;
+      py[i] = n.y + (p3y - n.y) * te;
+      prof[i] = (xr + yr) - z / 60;
+    }
+    // Aristas ordenadas por profundidad media.
+    var ordenA = aristas.map(function (e, k) { return k; }).sort(function (a, b) {
+      return ((prof[aristas[a][0]] + prof[aristas[a][1]]) / 2) - ((prof[aristas[b][0]] + prof[aristas[b][1]]) / 2);
+    });
+    ordenA.forEach(function (k) {
+      var e = aristas[k], a = e[0], b = e[1], l = elAristas[k];
+      l.setAttribute('x1', px[a].toFixed(1)); l.setAttribute('y1', py[a].toFixed(1));
+      l.setAttribute('x2', px[b].toFixed(1)); l.setAttribute('y2', py[b].toFixed(1));
+      var inc = sel >= 0 && (a === sel || b === sel);
+      if (sel < 0) { l.setAttribute('stroke', '#14466b'); l.setAttribute('stroke-width', '1.5'); l.setAttribute('opacity', '0.35'); }
+      else if (inc) { l.setAttribute('stroke', '#eb6834'); l.setAttribute('stroke-width', '2.5'); l.setAttribute('opacity', '1'); }
+      else { l.setAttribute('stroke', '#14466b'); l.setAttribute('stroke-width', '1.5'); l.setAttribute('opacity', '0.08'); }
+    });
+    // Nodos ordenados por profundidad (lejos primero).
+    var ordenN = nodos.map(function (n, k) { return k; }).sort(function (a, b) { return prof[a] - prof[b]; });
+    ordenN.forEach(function (k) {
+      var cir = elNodos[k], tx = elEtiq[k];
+      var r = Math.max(7, Math.min(12, 9.5 + prof[k] * 0.8));
+      cir.setAttribute('cx', px[k].toFixed(1)); cir.setAttribute('cy', py[k].toFixed(1)); cir.setAttribute('r', r.toFixed(1));
+      tx.setAttribute('x', px[k].toFixed(1)); tx.setAttribute('y', (py[k] - r - 4).toFixed(1));
+      gNodos.appendChild(cir); gEtiq.appendChild(tx);
+      var esSel = k === sel, esVec = sel >= 0 && vecinos[sel].indexOf(k) >= 0;
+      if (sel < 0) { cir.setAttribute('opacity', '1'); cir.setAttribute('stroke', '#fff'); cir.setAttribute('stroke-width', '2'); tx.setAttribute('opacity', '1'); }
+      else if (esSel) { cir.setAttribute('opacity', '1'); cir.setAttribute('stroke', '#eb6834'); cir.setAttribute('stroke-width', '3'); tx.setAttribute('opacity', '1'); }
+      else if (esVec) { cir.setAttribute('opacity', '1'); cir.setAttribute('stroke', '#eb6834'); cir.setAttribute('stroke-width', '2'); tx.setAttribute('opacity', '1'); }
+      else { cir.setAttribute('opacity', '0.18'); cir.setAttribute('stroke', '#fff'); cir.setAttribute('stroke-width', '2'); tx.setAttribute('opacity', '0.25'); }
+    });
+    // Rótulo de cada grupo en el centro de su anillo.
+    GRUPOS.forEach(function (g, gi) {
+      var sx = 0, sy = 0;
+      for (var i = 0; i < 8; i++) { sx += px[gi * 8 + i]; sy += py[gi * 8 + i]; }
+      elPisos[gi].setAttribute('x', (sx / 8).toFixed(1));
+      elPisos[gi].setAttribute('y', (sy / 8 + 4).toFixed(1));
+      elPisos[gi].textContent = g.nombre + (te > 0.5 ? ' · piso ' + (gi + 1) : '');
+    });
+  }
+  // --- Bucle: morph animado + rotación lenta (pausa con pestaña oculta vía shim).
+  LifeFX.tick(function (dt) {
+    if (t !== objetivo) {
+      t += (objetivo > t ? 1 : -1) * dt * 1000 / DUR;
+      t = Math.max(0, Math.min(1, t));
+      if (c.onProgreso) c.onProgreso(t);
+    }
+    if (objetivo === 1 && t === 1 && auto && !tomado) theta += dt * 0.2;
+    draw();
+  });
+  draw();
+  // --- Interacción: arrastre para girar, clic para resaltar vecinos.
+  var arr = null;
+  function aSvg(e) {
+    var r = svg.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * 640, (e.clientY - r.top) / r.height * 420];
+  }
+  svg.addEventListener('pointerdown', function (e) {
+    arr = { x: e.clientX, th: theta, mov: 0 };
+    try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!arr) return;
+    var dx = e.clientX - arr.x;
+    arr.mov = Math.max(arr.mov, Math.abs(dx));
+    if (Math.abs(dx) > 2) { theta = arr.th + dx * 0.008; tomado = true; auto = false; draw(); }
+  });
+  svg.addEventListener('pointerup', function (e) {
+    if (arr && arr.mov < 5) {
+      var p = aSvg(e), mejor = -1, bd = 1e9;
+      for (var i = 0; i < nodos.length; i++) {
+        var d = (px[i] - p[0]) * (px[i] - p[0]) + (py[i] - p[1]) * (py[i] - p[1]);
+        if (d < bd) { bd = d; mejor = i; }
+      }
+      sel = (mejor >= 0 && bd < 20 * 20) ? (mejor === sel ? -1 : mejor) : -1;
+      if (c.onSeleccion) c.onSeleccion(sel < 0 ? null : { id: nodos[sel].id, grupo: GRUPOS[nodos[sel].grupo].nombre, vecinos: vecinos[sel].map(function (k) { return nodos[k].id; }) });
+      draw();
+    }
+    arr = null;
+  });
+  // --- API para la demo.
+  return {
+    setModo: function (m3d) {
+      objetivo = m3d ? 1 : 0;
+      if (noanim) { t = objetivo; if (c.onProgreso) c.onProgreso(t); draw(); }
+    },
+    setSep: function (v) { sep = +v || 0; draw(); },
+    getModo: function () { return objetivo === 1; }
+  };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: interruptor 2D | 3D + deslizador de separación entre niveles. */
+(function () {
+  var svg = document.getElementById('demo');
+  var btn = document.getElementById('toggle');
+  var sep = document.getElementById('sep');
+  var sepVal = document.getElementById('sepVal');
+  var sel = document.getElementById('sel');
+  var api = LifeFX.efectos['grafo-3d'].aplicar({
+    svg: svg, u: LifeFX.u, FX: LifeFX, sep: +sep.value,
+    onSeleccion: function (s) {
+      if (!s) { sel.textContent = 'Pica un nodo para ver sus vecinos en todos los pisos.'; return; }
+      sel.textContent = 'Nodo ' + s.id + ' · ' + s.grupo + ' · ' + s.vecinos.length + ' vecinos: ' + s.vecinos.join(', ');
+    }
+  });
+  btn.addEventListener('click', function () {
+    var a3d = !api.getModo();
+    api.setModo(a3d);
+    btn.textContent = a3d ? 'Ver en 2D' : 'Ver en 3D';
+    sep.disabled = !a3d;
+  });
+  sep.addEventListener('input', function () {
+    sepVal.textContent = sep.value + ' px';
+    api.setSep(+sep.value);
+  });
+})();
+</script>
+</body>
+</html>
