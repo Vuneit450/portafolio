@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caras-encuesta — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0;--verde:#1baf7a;--ambar:#eda100;--rojo:#eb6834}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.cara{transform-box:fill-box;transform-origin:center}
+.entra{animation:entra .3s ease both}
+@keyframes entra{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+.sonrie{animation:sonrie .6s ease 1}
+@keyframes sonrie{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Caras-encuesta</h1>
+  <p class="lead">Las respuestas de una encuesta como filas de caras dibujadas en SVG (contenta / neutral / triste): la cantidad de cada cara = respuestas de ese tipo. Aparecen por grupos y la cara mayoritaria sonríe más al final. Sin emoji, para que se vean igual en cualquier navegador.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 330" width="100%" role="img" aria-label="Respuestas de encuesta en caras"></svg>
+    <div style="font-size:13px;color:var(--mut);margin-top:6px">100 respuestas del mes · ejemplo · Datos de ejemplo</div>
+    <button id="repetir" type="button">Repetir entrada</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var GRUPOS = [
+  {n:'Contentas', v:58, color:'#1baf7a', boca:'M-5 2 Q0 8 5 2'},
+  {n:'Neutrales', v:24, color:'#eda100', boca:'M-5 4 L5 4'},
+  {n:'Tristes', v:18, color:'#eb6834', boca:'M-5 6 Q0 0 5 6'}
+];
+var POR_FILA = 20, PASO = 30, X0 = 130;
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function cara(cx, cy, gr, delay, mayor){
+  var g = el('g', {'class':'cara'});
+  if (!RM && delay !== null){ g.classList.add('entra'); g.style.animationDelay = delay + 'ms'; }
+  if (mayor && !RM){ g.classList.add('sonrie'); g.style.animationDelay = (600 + delay) + 'ms'; }
+  g.appendChild(el('circle', {cx:cx, cy:cy, r:12, fill:gr.color, opacity:.18, stroke:gr.color, 'stroke-width':1.5}));
+  g.appendChild(el('circle', {cx:cx-4, cy:cy-3, r:1.4, fill:gr.color}));
+  g.appendChild(el('circle', {cx:cx+4, cy:cy-3, r:1.4, fill:gr.color}));
+  g.appendChild(el('path', {d:gr.boca, fill:'none', stroke:gr.color, 'stroke-width':1.8, 'stroke-linecap':'round', transform:'translate(' + cx + ',' + cy + ')'}));
+  return g;
+}
+function dibujar(){
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var y = 0, orden = 0;
+  GRUPOS.forEach(function(gr, gi){
+    var filas = Math.ceil(gr.v / POR_FILA);
+    var t = el('text', {x:8, y:y + 28, 'font-size':14, 'font-weight':600, fill:'var(--fg)'});
+    t.textContent = gr.n;
+    svg.appendChild(t);
+    var c = el('text', {x:8, y:y + 46, 'font-size':14, 'font-weight':700, fill:gr.color});
+    c.textContent = gr.v;
+    svg.appendChild(c);
+    for (var i = 0; i < gr.v; i++){
+      var col = i % POR_FILA, fila = Math.floor(i / POR_FILA);
+      var cx = X0 + col * PASO + 12, cy = y + 22 + fila * PASO;
+      svg.appendChild(cara(cx, cy, gr, RM ? null : orden * 12, gi === 0 && i === 0));
+      orden++;
+    }
+    y += filas * PASO + 14;
+  });
+  svg.setAttribute('viewBox', '0 0 640 ' + (y + 6));
+}
+document.getElementById('repetir').addEventListener('click', dibujar);
+dibujar();
+})();
+</script>
+</body>
+</html>

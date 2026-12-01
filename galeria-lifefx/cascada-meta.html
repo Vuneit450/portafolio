@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cascada-meta — El puente que termina en la meta, con el faltante</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button.act{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.et{font-size:11px;fill:#4a5a75}.val{font-size:12px;font-weight:600;fill:#16203a;text-anchor:middle}
+.conn{stroke:#94a3b8;stroke-dasharray:3 3}
+.meta{stroke:#eda100;stroke-dasharray:6 4;stroke-width:2}
+.metaet{font-size:12px;font-weight:700;fill:#eda100}
+body.noanim *{animation:none!important}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes parpadea{0%,100%{opacity:1}50%{opacity:.35}}
+.entra .b{transform-box:fill-box;transform-origin:50% 100%;animation:crece .7s cubic-bezier(.2,.7,.3,1) both}
+.entra .falta{animation:parpadea 1.4s ease 1s infinite}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de cascada</span></header>
+<main>
+<h1>El puente que termina en la meta, con el faltante <code>cascada-meta</code></h1>
+<p class="desc">Una cascada cuyo último escalón no es el total real sino el faltante para llegar a la meta, con una línea punteada de meta cruzando todo el gráfico. El rótulo final dice cuánto falta o sobra.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Cascada que termina en la meta con el faltante"></svg>
+</div>
+<div class="ctrl">
+<button id="m-falta" class="act">Faltan 3</button>
+<button id="m-sobra">Sobran 4</button>
+<span id="final" class="nota" style="align-self:center"></span>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Meta 90. Caso A: inicio 80 → +6 +4 −3 → real 87, faltan 3. Caso B: inicio 82 → +8 +5 −1 → real 94, sobran 4.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cascada-meta.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cascada-meta.js) ===== */
+// Cascada con meta: la línea de meta se dibuja primero; los pasos crecen
+// hacia ella; el escalón del faltante parpadea en ámbar si falta y en verde
+// si sobra; el rótulo final dice «faltan X» o «sobran X».
+LifeFX.efecto('cascada-meta', { titulo: 'El puente que termina en la meta, con el faltante', para: ['cascada'], costo: 'medio', descripcion: 'Una cascada cuyo último escalón no es el total real sino el faltante para llegar a la meta, con una línea punteada de meta cruzando todo el gráfico. El rótulo final dice cuánto falta o sobra.', aplicar: function (c) {
+  var svg = c.svg; if (!svg) return;
+  svg.classList.remove('entra'); void svg.getBoundingClientRect(); svg.classList.add('entra');
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: meta 90; dos casos (faltan 3 / sobran 4) con botón. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(x, y, s, a, p) { var t = el('text', a || {}, p); t.textContent = s; t.setAttribute('x', x); t.setAttribute('y', y); return t; }
+  var C = { sube: '#1baf7a', baja: '#eb6834', total: '#0d2340', base: '#14466b', falta: '#eda100', sobra: '#1baf7a' };
+  var META = 90;
+  var casos = {
+    falta: { inicio: 80, deltas: [6, 4, -3], et: ['Paso 1', 'Paso 2', 'Paso 3'] },
+    sobra: { inicio: 82, deltas: [8, 5, -1], et: ['Paso 1', 'Paso 2', 'Paso 3'] }
+  };
+  var L = 50, R = 16, T = 26, B = 36, W = 640, H = 360, pw = W - L - R, ph = H - T - B;
+  var finalTxt = document.getElementById('final');
+  function dibujar(caso) {
+    svg.textContent = '';
+    var cfg = casos[caso];
+    var cum = [cfg.inicio]; cfg.deltas.forEach(function (d) { cum.push(cum[cum.length - 1] + d); });
+    var real = cum[cum.length - 1], dif = META - real;
+    var vmax = Math.max(META, real) * 1.08, vmin = 0;
+    function Y(v) { return T + (vmax - v) / (vmax - vmin) * ph; }
+    var n = cfg.deltas.length + 3, slot = pw / n, bw = slot * 0.58; // inicio + pasos + real + faltante
+    el('line', { x1: L, y1: Y(0), x2: W - R, y2: Y(0), stroke: '#c4cede', 'stroke-width': 1 }, svg);
+    el('line', { 'class': 'meta', x1: L, y1: Y(META), x2: W - R, y2: Y(META) }, svg);
+    txt(L, Y(META) - 8, 'Meta ' + META, { 'class': 'metaet', 'text-anchor': 'start' }, svg);
+    function barra(i, y0, y1, fill, cls) {
+      el('rect', { 'class': 'b' + (cls ? ' ' + cls : ''), x: L + i * slot + (slot - bw) / 2, y: Y(Math.max(y0, y1)), width: bw, height: Math.max(1, Y(Math.min(y0, y1)) - Y(Math.max(y0, y1))), rx: 3, fill: fill, style: 'animation-delay:' + (i * 0.07) + 's' }, svg);
+    }
+    barra(0, 0, cfg.inicio, C.base);
+    txt(L + slot / 2, H - 14, 'Inicio', { 'class': 'et', 'text-anchor': 'middle' }, svg);
+    txt(L + slot / 2, Y(cfg.inicio) - 8, cfg.inicio, { 'class': 'val' }, svg);
+    cfg.deltas.forEach(function (d, i) {
+      barra(i + 1, cum[i], cum[i + 1], d >= 0 ? C.sube : C.baja);
+      txt(L + (i + 1) * slot + slot / 2, H - 14, cfg.et[i], { 'class': 'et', 'text-anchor': 'middle' }, svg);
+      txt(L + (i + 1) * slot + slot / 2, Y(Math.max(cum[i], cum[i + 1])) - 8, (d > 0 ? '+' : '') + d, { 'class': 'val' }, svg);
+      el('line', { 'class': 'conn', x1: L + (i + 1) * slot + slot / 2 + bw / 2, x2: L + (i + 2) * slot + (slot - bw) / 2, y1: Y(cum[i + 1]), y2: Y(cum[i + 1]), stroke: '#94a3b8', 'stroke-width': 1 }, svg);
+    });
+    var iR = cfg.deltas.length + 1;
+    barra(iR, 0, real, C.total);
+    txt(L + iR * slot + slot / 2, H - 14, 'Real', { 'class': 'et', 'text-anchor': 'middle' }, svg);
+    txt(L + iR * slot + slot / 2, Y(real) - 8, real, { 'class': 'val' }, svg);
+    var iF = iR + 1;
+    if (dif > 0) {
+      barra(iF, real, META, C.falta, 'falta');
+      txt(L + iF * slot + slot / 2, H - 14, 'Faltante', { 'class': 'et', 'text-anchor': 'middle' }, svg);
+      txt(L + iF * slot + slot / 2, Y(META) - 8, '+' + dif, { 'class': 'val' }, svg);
+      finalTxt.innerHTML = '<b>Faltan ' + dif + ' para la meta.</b>';
+    } else {
+      barra(iF, META, real, C.sobra, 'falta');
+      txt(L + iF * slot + slot / 2, H - 14, 'Sobrante', { 'class': 'et', 'text-anchor': 'middle' }, svg);
+      txt(L + iF * slot + slot / 2, Y(real) - 8, '+' + (-dif), { 'class': 'val' }, svg);
+      finalTxt.innerHTML = '<b>Sobran ' + (-dif) + ' sobre la meta.</b>';
+    }
+    el('line', { 'class': 'conn', x1: L + iR * slot + slot / 2 + bw / 2, x2: L + iF * slot + (slot - bw) / 2, y1: Y(real), y2: Y(real), stroke: '#94a3b8', 'stroke-width': 1 }, svg);
+    document.getElementById('m-falta').classList.toggle('act', caso === 'falta');
+    document.getElementById('m-sobra').classList.toggle('act', caso === 'sobra');
+    LifeFX.efectos['cascada-meta'].aplicar({ svg: svg, u: LifeFX.u });
+  }
+  document.getElementById('m-falta').addEventListener('click', function () { dibujar('falta'); });
+  document.getElementById('m-sobra').addEventListener('click', function () { dibujar('sobra'); });
+  dibujar('falta');
+})();
+</script>
+</body>
+</html>

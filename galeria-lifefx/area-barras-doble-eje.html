@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área + barras de doble eje — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100;--red:#d92d20}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.area{animation:despliega 1.2s ease-out both}
+@keyframes despliega{from{opacity:0}to{opacity:1}}
+.bar{transform-box:fill-box;transform-origin:center bottom;animation:crece .6s cubic-bezier(.2,.9,.3,1.2) both;cursor:pointer}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.bar.maxima{animation:crece .6s cubic-bezier(.2,.9,.3,1.2) both, rojo 1s ease 1.6s 1}
+@keyframes rojo{0%,100%{fill:#eda100}50%{fill:#d92d20}}
+.bar.sel{stroke:#12355b;stroke-width:2}
+.mes{transition:opacity .2s}.mes.dim{opacity:.35}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Área + barras de doble eje</h1>
+  <p class="sub">El flujo total como área suave y los casos fuera de meta como barras: el área da el contexto, las barras marcan dónde duele. Pica una barra para resaltar ese tramo del área.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Área de total por mes con barras de casos fuera de meta"></svg>
+    <div class="legend">
+      <span><i style="background:rgba(20,184,212,.35)"></i>Total por mes (área)</span>
+      <span><i style="background:#eda100"></i>Fuera de meta (barras)</span>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  var TOTAL=[420,510,465,620,705,660,780,840,790,910,960,880];
+  var FUERA=[38,55,41,70,92,64,110,98,86,132,118,105];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=56, X1=684, BASE=330, TOP=30, STEP=(X1-X0)/12, BW=22;
+  var H=BASE-TOP, VMAX=1000;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return BASE-(v/VMAX)*H;}
+  function smooth(pts){
+    if(pts.length<2) return '';
+    var d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+    for(var i=0;i<pts.length-1;i++){
+      var p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
+      var c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6;
+      var c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
+      d+=' C'+c1x.toFixed(1)+' '+c1y.toFixed(1)+' '+c2x.toFixed(1)+' '+c2y.toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  [0,250,500,750,1000].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:yV(v),y2:yV(v),stroke:'#eef1f5','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  var pts=MESES.map(function(m,i){return [X0+i*STEP+STEP/2, yV(TOTAL[i])];});
+  var gArea=el('g',{});
+  gArea.appendChild(el('path',{d:smooth(pts)+' L'+pts[pts.length-1][0]+' '+BASE+' L'+pts[0][0]+' '+BASE+' Z',fill:'rgba(20,184,212,.28)',class:RM?'':'area'}));
+  gArea.appendChild(el('path',{d:smooth(pts),fill:'none',stroke:'#14B8D4','stroke-width':2.5,class:RM?'':'area'}));
+  svg.appendChild(gArea);
+  // velos para atenuar el área fuera del mes seleccionado
+  var veloI=el('rect',{x:X0,y:TOP,width:0,height:H,fill:'rgba(255,255,255,.6)',display:'none'});
+  var veloD=el('rect',{x:X1,y:TOP,width:0,height:H,fill:'rgba(255,255,255,.6)',display:'none'});
+  svg.appendChild(veloI); svg.appendChild(veloD);
+  var maxFuera=Math.max.apply(null,FUERA), selIdx=-1;
+  MESES.forEach(function(m,i){
+    var cx=X0+i*STEP+STEP/2;
+    var g=el('g',{class:'mes'});
+    var r=el('rect',{x:cx-BW/2,y:yV(FUERA[i]),width:BW,height:BASE-yV(FUERA[i]),rx:3,fill:'#eda100',class:'bar'+(FUERA[i]===maxFuera?' maxima':'')});
+    if(!RM) r.style.animationDelay=(0.5+i*0.06)+'s';
+    g.appendChild(r);
+    var lab=el('text',{x:cx,y:BASE+20,'text-anchor':'middle'}); lab.textContent=m; g.appendChild(lab);
+    r.addEventListener('mouseenter',function(ev){
+      tip.innerHTML='<b>'+m+'</b><br>Total: '+TOTAL[i]+'<br>Fuera de meta: '+FUERA[i]+' ('+Math.round(FUERA[i]/TOTAL[i]*100)+' %)';
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-180)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    r.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+    r.addEventListener('click',function(){
+      svg.querySelectorAll('.bar').forEach(function(b){b.classList.remove('sel');});
+      if(selIdx===i){ selIdx=-1; veloI.setAttribute('display','none'); veloD.setAttribute('display','none'); return; }
+      selIdx=i; r.classList.add('sel');
+      var bx0=X0+i*STEP, bx1=X0+(i+1)*STEP;
+      veloI.setAttribute('x',X0); veloI.setAttribute('width',bx0-X0); veloI.setAttribute('display','');
+      veloD.setAttribute('x',bx1); veloD.setAttribute('width',X1-bx1); veloD.setAttribute('display','');
+    });
+    svg.appendChild(g);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bullet con meta y meta retadora — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.5;cursor:default}
+  .barra{transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+  .destella{animation:dest 1s ease-in-out 3}
+  @keyframes dest{0%,100%{opacity:1}50%{opacity:.3}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Bullet con meta y meta retadora · dos marcas</h1>
+  <p class="desc">La meta principal es una línea gruesa y la retadora una marca fina más adelante; el rombo tenue es el periodo anterior. Si el valor llega a la retadora, la barra destella en verde.</p>
+  <button id="simular">Simular 96 % (llegar a la retadora)</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Bullet con meta del 90 y meta retadora del 95">
+    <g>
+      <rect x="60" y="120" width="312" height="64" fill="#232e3d"/>
+      <rect x="372" y="120" width="104" height="64" fill="#3a3423"/>
+      <rect x="476" y="120" width="104" height="64" fill="#1d3a2e"/>
+    </g>
+    <g font-size="12" fill="#9aa9b9" text-anchor="middle">
+      <text x="60" y="206">0</text><text x="164" y="206">20</text><text x="268" y="206">40</text><text x="372" y="206">60</text><text x="476" y="206">80</text><text x="580" y="206">100</text>
+    </g>
+    <!-- barra de valor -->
+    <rect id="barra" class="barra" x="60" y="136" width="0" height="32" rx="3" fill="#2a78d6"/>
+    <!-- rombo: periodo anterior 88 % -->
+    <g id="rombo" opacity="0" transform="translate(517.6,152)">
+      <rect x="-7" y="-7" width="14" height="14" transform="rotate(45)" fill="#7fa8d9"/>
+    </g>
+    <!-- meta principal 90 % -->
+    <line id="mMeta" x1="528" y1="112" x2="528" y2="192" stroke="#eda100" stroke-width="4" opacity="0"/>
+    <text x="528" y="100" fill="#eda100" font-size="12" text-anchor="middle">meta 90 %</text>
+    <!-- meta retadora 95 % -->
+    <line id="mReto" x1="554" y1="112" x2="554" y2="192" stroke="#eb6834" stroke-width="2" opacity="0"/>
+    <text x="554" y="86" fill="#eb6834" font-size="12" text-anchor="middle">retadora 95 %</text>
+    <g font-size="13" fill="#e6edf4">
+      <text x="60" y="250">Nivel de servicio</text>
+      <text id="cifra" x="60" y="282" font-size="30" font-weight="700">—</text>
+      <text id="estado" x="60" y="316" fill="#9aa9b9" font-size="13">En meta · a 3 pts de la retadora · anterior: 88 %</text>
+    </g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var x0=60, escala=5.2, meta=90, reto=95;
+  var valor=92;
+  var barra=document.getElementById('barra'), cifra=document.getElementById('cifra'),
+      estado=document.getElementById('estado'), mMeta=document.getElementById('mMeta'),
+      mReto=document.getElementById('mReto'), rombo=document.getElementById('rombo');
+  function pintar(v){
+    barra.setAttribute('width', v*escala);
+    barra.setAttribute('fill', v>=reto ? '#1baf7a' : '#2a78d6');
+    cifra.textContent=v+' %';
+    cifra.setAttribute('fill', v>=reto ? '#1baf7a' : '#e6edf4');
+    mMeta.setAttribute('opacity','1');
+    mReto.setAttribute('opacity','1');
+    rombo.setAttribute('opacity','1');
+    if(v>=reto){
+      estado.textContent='¡Retadora alcanzada! · 96 % contra la meta del 90 %';
+      estado.setAttribute('fill','#1baf7a');
+      barra.classList.add('destella');
+    } else {
+      estado.textContent='En meta · a '+(reto-v)+' pts de la retadora · anterior: 88 %';
+      estado.setAttribute('fill','#9aa9b9');
+      barra.classList.remove('destella');
+    }
+  }
+  function animar(v){
+    barra.setAttribute('width',0);
+    cifra.textContent='—';
+    mMeta.setAttribute('opacity','0'); mReto.setAttribute('opacity','0'); rombo.setAttribute('opacity','0');
+    barra.classList.remove('destella');
+    if(reduce){ pintar(v); return; }
+    setTimeout(function(){ pintar(v); }, 350);
+  }
+  document.getElementById('simular').addEventListener('click',function(){
+    var b=this; b.disabled=true; b.textContent='Retadora alcanzada ✓';
+    animar(96);
+  });
+  animar(valor);
+})();
+</script>
+</body>
+</html>

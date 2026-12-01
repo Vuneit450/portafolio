@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checks-misiones — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0;--verde:#1baf7a}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.trazo{stroke-dasharray:22;stroke-dashoffset:22;animation:trazo .45s ease forwards}
+@keyframes trazo{to{stroke-dashoffset:0}}
+.pendiente{animation:parpadeo 2.4s ease-in-out infinite}
+@keyframes parpadeo{0%,100%{opacity:1}50%{opacity:.35}}
+.pausa .pendiente{animation-play-state:paused}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Checks-misiones</h1>
+  <p class="lead">Las 7 misiones de la semana como iconos de check: llenos = cumplidas, huecos = pendientes. El puntaje se lee contando checks. Cada check cumplido se traza como si se escribiera; los pendientes parpadean suave.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 330" width="100%" role="img" aria-label="Misiones semanales cumplidas, 5 de 7"></svg>
+    <div style="text-align:center;margin-top:4px"><b id="puntaje" style="font-size:28px;color:var(--verde)">5 / 7</b><span style="display:block;color:var(--mut);font-size:13px">misiones cumplidas esta semana · ejemplo</span></div>
+    <button id="cambiar" type="button">Cambiar semana</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var MISIONES = [
+  {n:'NS ≥ 90 %', ok:true}, {n:'TMO ≤ 10 min', ok:true}, {n:'ASA ≤ 20 s', ok:true},
+  {n:'FCR ≥ 50 %', ok:false}, {n:'NPS ≥ 0', ok:true}, {n:'Encuestas ≥ 10', ok:false},
+  {n:'Atendidas ≥ 35', ok:true}
+];
+var MISIONES2 = [
+  {n:'NS ≥ 90 %', ok:true}, {n:'TMO ≤ 10 min', ok:false}, {n:'ASA ≤ 20 s', ok:true},
+  {n:'FCR ≥ 50 %', ok:true}, {n:'NPS ≥ 0', ok:true}, {n:'Encuestas ≥ 10', ok:true},
+  {n:'Atendidas ≥ 35', ok:false}
+];
+var alt = false;
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function dibujar(){
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var datos = alt ? MISIONES2 : MISIONES;
+  var hechos = 0;
+  datos.forEach(function(m, i){
+    if (m.ok) hechos++;
+    var x = 20 + (i % 4) * 158, y = 30 + Math.floor(i / 4) * 150;
+    var g = el('g', {});
+    var circ = el('circle', {cx:x+22, cy:y+22, r:22, fill: m.ok ? '#1baf7a' : 'none',
+      stroke: m.ok ? '#1baf7a' : 'var(--line)', 'stroke-width': m.ok ? 0 : 2,
+      'stroke-dasharray': m.ok ? 'none' : '5 4'});
+    if (!m.ok && !RM) circ.classList.add('pendiente');
+    g.appendChild(circ);
+    var chk = el('path', {d:'M' + (x+12) + ' ' + (y+23) + 'l7 7 14-15', fill:'none',
+      stroke: m.ok ? '#fff' : 'var(--line)', 'stroke-width':3.5, 'stroke-linecap':'round', 'stroke-linejoin':'round'});
+    if (m.ok && !RM){ chk.classList.add('trazo'); chk.style.animationDelay = (i * 180) + 'ms'; }
+    g.appendChild(chk);
+    var t = el('text', {x:x+22, y:y+62, 'font-size':13, 'font-weight':600, 'text-anchor':'middle', fill:'var(--fg)'});
+    t.textContent = m.n;
+    g.appendChild(t);
+    var s = el('text', {x:x+22, y:y+80, 'font-size':12, 'text-anchor':'middle', fill: m.ok ? '#1baf7a' : 'var(--mut)'});
+    s.textContent = m.ok ? 'Cumplida' : 'Pendiente';
+    g.appendChild(s);
+    svg.appendChild(g);
+  });
+  document.getElementById('puntaje').textContent = hechos + ' / 7';
+  svg.setAttribute('aria-label', 'Misiones semanales cumplidas, ' + hechos + ' de 7');
+}
+document.getElementById('cambiar').addEventListener('click', function(){ alt = !alt; dibujar(); });
+document.addEventListener('visibilitychange', function(){
+  document.body.classList.toggle('pausa', document.hidden);
+});
+dibujar();
+})();
+</script>
+</body>
+</html>

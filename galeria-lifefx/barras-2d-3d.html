@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · barras-2d-3d — Barras 2D ↔ 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block;touch-action:none}
+.demo svg.libre{cursor:grab}.demo svg.libre:active{cursor:grabbing}
+.leyenda{margin-top:10px;font-size:12px;color:#4a5a75;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.leyenda .chip{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.leyenda .ord{color:#6b7a94}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;border:1px solid #14466b;border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:#fff;color:#14466b;padding:9px 16px;font-size:14px;cursor:pointer}
+.seg button + button{border-left:1px solid #14466b}
+.seg button:hover{background:#e8eef3}
+.seg button.active{background:#14466b;color:#fff}
+.hint{font-size:13px;color:#14466b;margin:0;display:none}
+.hint.on{display:block}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Barras 2D ↔ 3D <code>barras-2d-3d</code></h1>
+<p class="desc">Las mismas columnas en tres estados: planas para leer el valor exacto, isométricas con volumen y 3D libre en una rejilla categoría × periodo que gira con el mouse. Al cambiar de estado cada columna extrude su profundidad —la cara superior y los laterales crecen desde la base— y la escena se inclina en unos 600 ms; las etiquetas de valor viajan fijas sobre la cara superior.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 720 460" role="img" aria-label="Barras 2D a 3D: valor por cartera y semana"></svg>
+<div class="leyenda" id="leyenda"></div>
+</div>
+<div class="ctrl">
+  <div class="seg" role="group" aria-label="Vista del gráfico">
+    <button id="v-plano" class="active" aria-pressed="true">Plano</button>
+    <button id="v-iso" aria-pressed="false">Iso</button>
+    <button id="v-libre" aria-pressed="false">3D</button>
+  </div>
+  <p class="hint" id="hint">Arrastra para girar · rueda para acercar</p>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> 6 carteras × 4 semanas, valores de 40 a 95. Dentro de cada cartera, de claro a oscuro: Semana 1 → Semana 4. El morph dura 600 ms con easing; en 3D, arrastra para girar y usa la rueda para acercar.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/barras-2d-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/barras-2d-3d.js) ===== */
+// Morph 2D ↔ 3D: anima un objeto de parámetros de cámara {m, theta, zoom}
+// entre dos estados (plano / isométrico / 3D libre) en ~600 ms con easing.
+// m=0 es el gráfico plano, m=1 la escena con profundidad. El render lo hace
+// quien llama (c.render) en cada cuadro. Respeta prefers-reduced-motion
+// (salto directo al estado final) y la pestaña oculta (el tiempo que la
+// pestaña pasa oculta no avanza el morph).
+LifeFX.efecto('barras-2d-3d', { titulo: 'Barras 2D ↔ 3D', para: ['barras-v', 'barras-3d'], costo: 'medio', descripcion: 'Las mismas columnas en tres estados: planas para lectura exacta, isométricas con volumen y 3D libre que gira con el mouse. Al cambiar de estado cada columna extrude su profundidad y la escena se inclina en ~600 ms; las etiquetas de valor se quedan fijas en la cara superior.', aplicar: function (c) {
+  var D = c.dur || 600, from = c.from, to = c.to, render = c.render;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // Sin animación: salto directo al estado final.
+  if (document.body.classList.contains('noanim')) { render(to); if (c.done) c.done(); return; }
+  var start = null, last = null;
+  function frame(now) {
+    if (start === null) { start = now; last = now; }
+    // Pausa con la pestaña oculta: el salto de tiempo no avanza el morph.
+    if (last !== null && now - last > 250) start += (now - last);
+    last = now;
+    var p = Math.min(1, (now - start) / D), e = ease(p), cur = {};
+    for (var k in to) cur[k] = from[k] + (to[k] - from[k]) * e;
+    render(cur);
+    if (p < 1) requestAnimationFrame(frame);
+    else if (c.done) c.done();
+  }
+  requestAnimationFrame(frame);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 6 carteras × 4 semanas, valores 40–95. Tres estados: Plano | Iso | 3D. */
+(function () {
+  var CATS = ['Cartera A', 'Cartera B', 'Cartera C', 'Cartera D', 'Cartera E', 'Cartera F'];
+  var SEM = ['Semana 1', 'Semana 2', 'Semana 3', 'Semana 4'];
+  var COLS = ['#0d2340', '#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100'];
+  var DATA = [[72, 64, 80, 88], [58, 66, 60, 74], [84, 78, 90, 82], [46, 52, 48, 60], [68, 74, 70, 79], [90, 84, 95, 88]];
+  var PER_SHADE = [1.15, 1.05, 0.95, 0.85]; // claro → oscuro: Semana 1 → 4
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('demo');
+  var CX = 350, CY = 215, S = 38;          // cámara 3D (como barras-3d)
+  var BASE = 400, X0 = 56, GW = 628 / 6;   // geometría plana
+  var BW = 20, STEP = 24.5, GOFF = (GW - (4 * BW + 3 * (STEP - BW))) / 2;
+  var ISO_THETA = 0.785;
+
+  function shade(hex, f) { // f<1 oscurece, f>1 aclara
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    function c(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
+  }
+  function proj(x, y, z, th, zf) {
+    var xr = x * Math.cos(th) - y * Math.sin(th), yr = x * Math.sin(th) + y * Math.cos(th);
+    return [CX + (xr - yr) * 0.866 * S * zf, CY + (xr + yr) * 0.5 * S * zf - z * S * zf];
+  }
+  function el(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function poly(pts, fill, op) {
+    var p = el('polygon', { points: pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '), fill: fill, stroke: 'rgba(20,32,51,.18)', 'stroke-width': '0.6' });
+    if (op !== undefined) p.setAttribute('opacity', op);
+    return p;
+  }
+  function lerpPts(a, b, t) { return a.map(function (p, i) { return [p[0] + (b[i][0] - p[0]) * t, p[1] + (b[i][1] - p[1]) * t]; }); }
+  function halo(tx) { tx.setAttribute('style', 'paint-order:stroke;stroke:#fff;stroke-width:3px'); return tx; }
+
+  // Cajas: geometría plana precalculada (cara frontal = rectángulo; cara
+  // superior y lateral degeneradas en el borde) + posición en la rejilla 3D.
+  var boxes = [];
+  for (var i = 0; i < 6; i++) for (var j = 0; j < 4; j++) {
+    var v = DATA[i][j], gx = X0 + i * GW + GOFF + j * STEP, h = v / 100 * 300, top = BASE - h;
+    boxes.push({
+      i: i, j: j, v: v,
+      flat: {
+        front: [[gx, BASE], [gx + BW, BASE], [gx + BW, top], [gx, top]],
+        top: [[gx, top], [gx + BW, top], [gx + BW, top], [gx, top]],
+        side: [[gx + BW, BASE], [gx + BW, BASE], [gx + BW, top], [gx + BW, top]],
+        label: [gx + BW / 2, top - 7]
+      }
+    });
+  }
+  function depth(b, th) { return (b.i + 0.4) * (Math.cos(th) + Math.sin(th)) + (b.j + 0.4) * (Math.cos(th) - Math.sin(th)); }
+
+  function render(p) {
+    var m = p.m, th = p.theta, zf = p.zoom;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    // Rejilla plana (se desvanece al pasar a 3D).
+    if (m < 0.999) {
+      var g = el('g', { opacity: (1 - m).toFixed(3) });
+      [0, 25, 50, 75, 100].forEach(function (v) {
+        var y = BASE - v * 3;
+        g.appendChild(el('line', { x1: X0, y1: y, x2: X0 + 628, y2: y, stroke: v === 0 ? '#c6d0dd' : '#e4e9f0', 'stroke-width': v === 0 ? 1.2 : 1 }));
+        var t = el('text', { x: X0 - 8, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6b7a94' }); t.textContent = v; g.appendChild(t);
+      });
+      svg.appendChild(g);
+    }
+    // Suelo 3D (aparece con la profundidad).
+    if (m > 0.001) {
+      svg.appendChild(poly([proj(-0.6, -0.6, 0, th, zf), proj(6.6, -0.6, 0, th, zf), proj(6.6, 4.6, 0, th, zf), proj(-0.6, 4.6, 0, th, zf)], '#e8eef3', m));
+    }
+    // Cajas ordenadas por profundidad (lejos primero).
+    var order = boxes.slice().sort(function (a, b) { return depth(a, th) - depth(b, th); });
+    var labels = [];
+    order.forEach(function (b) {
+      var h3 = b.v / 100 * 1.55, x0 = b.i, x1 = b.i + 0.8, y0 = b.j, y1 = b.j + 0.8;
+      var fFront = [proj(x1, y0, 0, th, zf), proj(x1, y1, 0, th, zf), proj(x1, y1, h3, th, zf), proj(x1, y0, h3, th, zf)];
+      var fSide = th < Math.PI / 4
+        ? [proj(x0, y1, 0, th, zf), proj(x1, y1, 0, th, zf), proj(x1, y1, h3, th, zf), proj(x0, y1, h3, th, zf)]
+        : [proj(x0, y0, 0, th, zf), proj(x1, y0, 0, th, zf), proj(x1, y0, h3, th, zf), proj(x0, y0, h3, th, zf)];
+      var fTop = [proj(x0, y0, h3, th, zf), proj(x1, y0, h3, th, zf), proj(x1, y1, h3, th, zf), proj(x0, y1, h3, th, zf)];
+      var ps = PER_SHADE[b.j];
+      svg.appendChild(poly(lerpPts(b.flat.front, fFront, m), shade(COLS[b.i], ps * (1 - 0.38 * m))));
+      svg.appendChild(poly(lerpPts(b.flat.side, fSide, m), shade(COLS[b.i], ps * (1 - 0.20 * m))));
+      svg.appendChild(poly(lerpPts(b.flat.top, fTop, m), shade(COLS[b.i], ps * (1 + 0.25 * m))));
+      // Etiqueta de valor: fija en la cara superior (interpolada plano ↔ 3D).
+      var c3 = proj(b.i + 0.4, b.j + 0.4, h3, th, zf);
+      labels.push([b.flat.label[0] + (c3[0] - b.flat.label[0]) * m, b.flat.label[1] + (c3[1] - 8 - b.flat.label[1]) * m, b.v]);
+    });
+    labels.forEach(function (L) {
+      var t = halo(el('text', { x: L[0].toFixed(1), y: L[1].toFixed(1), 'text-anchor': 'middle', 'font-size': 12, 'font-weight': '700', fill: '#142033' }));
+      t.textContent = L[2]; svg.appendChild(t);
+    });
+    // Rótulos de ejes planos.
+    if (m < 0.999) {
+      var gf = el('g', { opacity: (1 - m).toFixed(3) });
+      CATS.forEach(function (n, ii) {
+        var t = el('text', { x: X0 + ii * GW + GW / 2, y: 420, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': '600', fill: '#142033' });
+        t.textContent = n; gf.appendChild(t);
+      });
+      for (var ii2 = 0; ii2 < 6; ii2++) for (var jj = 0; jj < 4; jj++) {
+        var t2 = el('text', { x: X0 + ii2 * GW + GOFF + jj * STEP + BW / 2, y: 436, 'text-anchor': 'middle', 'font-size': 10, fill: '#6b7a94' });
+        t2.textContent = 'S' + (jj + 1); gf.appendChild(t2);
+      }
+      svg.appendChild(gf);
+    }
+    // Rótulos de ejes 3D.
+    if (m > 0.001) {
+      var g3 = el('g', { opacity: m.toFixed(3) });
+      CATS.forEach(function (n, ii) {
+        var q = proj(ii + 0.4, -0.9, 0, th, zf);
+        var t = halo(el('text', { x: q[0], y: q[1] + 4, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': '600', fill: '#142033' }));
+        t.textContent = n; g3.appendChild(t);
+      });
+      SEM.forEach(function (n, jj) {
+        var q2 = proj(6.9, jj + 0.4, 0, th, zf);
+        var t3 = halo(el('text', { x: q2[0], y: q2[1] + 4, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': '600', fill: '#142033' }));
+        t3.textContent = n; g3.appendChild(t3);
+      });
+      svg.appendChild(g3);
+    }
+  }
+
+  // Leyenda: color por cartera.
+  var ley = document.getElementById('leyenda');
+  CATS.forEach(function (n, ii) {
+    var s = document.createElement('span');
+    s.innerHTML = '<span class="chip" style="background:' + COLS[ii] + '"></span>' + n;
+    ley.appendChild(s);
+  });
+  var ord = document.createElement('span'); ord.className = 'ord'; ord.textContent = 'Claro → oscuro: Semana 1 → Semana 4'; ley.appendChild(ord);
+
+  // Estado y control segmentado.
+  var cur = { m: 0, theta: ISO_THETA, zoom: 1 }, vista = 'plano';
+  var btns = { plano: document.getElementById('v-plano'), iso: document.getElementById('v-iso'), libre: document.getElementById('v-libre') };
+  var hint = document.getElementById('hint');
+  function setVista(v) {
+    vista = v;
+    Object.keys(btns).forEach(function (k) {
+      btns[k].classList.toggle('active', k === v);
+      btns[k].setAttribute('aria-pressed', k === v ? 'true' : 'false');
+    });
+    hint.classList.toggle('on', v === 'libre');
+    svg.classList.toggle('libre', v === 'libre');
+    var to = v === 'plano' ? { m: 0, theta: ISO_THETA, zoom: 1 }
+      : v === 'iso' ? { m: 1, theta: ISO_THETA, zoom: 1 }
+      : { m: 1, theta: cur.theta, zoom: cur.zoom };
+    var from = { m: cur.m, theta: cur.theta, zoom: cur.zoom };
+    LifeFX.efectos['barras-2d-3d'].aplicar({
+      from: from, to: to, dur: 600, u: LifeFX.u,
+      render: function (p) { cur = p; render(p); },
+      done: function () { cur = to; render(cur); }
+    });
+  }
+  btns.plano.addEventListener('click', function () { setVista('plano'); });
+  btns.iso.addEventListener('click', function () { setVista('iso'); });
+  btns.libre.addEventListener('click', function () { setVista('libre'); });
+
+  // 3D libre: arrastre para girar, rueda para acercar.
+  var drag = null;
+  svg.addEventListener('pointerdown', function (e) {
+    if (vista !== 'libre') return;
+    drag = { x: e.clientX, th: cur.theta };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    cur.theta = drag.th + (e.clientX - drag.x) * 0.008;
+    render(cur);
+  });
+  svg.addEventListener('pointerup', function () { drag = null; });
+  svg.addEventListener('wheel', function (e) {
+    if (vista !== 'libre') return;
+    e.preventDefault();
+    cur.zoom = Math.max(0.7, Math.min(1.6, cur.zoom * Math.exp(-e.deltaY * 0.001)));
+    render(cur);
+  }, { passive: false });
+
+  render(cur);
+})();
+</script>
+</body>
+</html>

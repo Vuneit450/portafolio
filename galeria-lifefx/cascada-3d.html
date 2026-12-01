@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascada 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:8px 6px 0 0}
+button[aria-pressed="true"]{background:#12355b;color:#fff;border-color:#12355b}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Cascada 3D</h1>
+  <p class="sub">Seis series, cada una en su propio plano vertical, separadas en profundidad: se ve cada serie de frente y el conjunto como una cascada. Pica un plano para traerlo al frente.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Cascada 3D: series en planos paralelos"></svg>
+    <div class="tip" id="tip"></div>
+    <button id="btnTodas" type="button">Ver todas</button>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:255,s:26,theta0:-0.35});
+  var COLS=['#2a78d6','#1baf7a','#eda100','#6250d6','#eb6834','#0f7f86'];
+  var SERIES=['Serie A','Serie B','Serie C','Serie D','Serie E','Serie F'];
+  var rnd=FX3.mulberry32(7), DATA=[];
+  for(var s=0;s<6;s++){
+    var base=30+rnd()*30, row=[];
+    for(var m=0;m<12;m++){ base=Math.max(15,Math.min(95,base+(rnd()-0.48)*22)); row.push(Math.round(base)); }
+    DATA.push(row);
+  }
+  var sel=-1, planes=[];
+  document.getElementById('btnTodas').addEventListener('click',function(){sel=-1;});
+  function draw(now,t){
+    sc.clear();
+    var p0=sc.proj(-0.6,-0.8,0), p1=sc.proj(12.6,-0.8,0), p2=sc.proj(12.6,9.8,0), p3=sc.proj(-0.6,9.8,0);
+    svg.appendChild(sc.poly([p0,p1,p2,p3],'#e8eef3'));
+    planes=[];
+    var order=[];
+    for(var s2=0;s2<6;s2++){
+      var y=s2*1.8;
+      var mid=sc.proj(6,y,1);
+      order.push({s:s2,y:y,depth:mid[2]});
+    }
+    order.sort(function(a,b){return a.depth-b.depth;});
+    order.forEach(function(o){
+      var s3=o.s, y=o.y;
+      var p=sc.reduced?1:Math.min(1,Math.max(0,(t*1000-(5-s3)*150)/700));
+      p=p*p*(3-2*p);
+      var dim=(sel>=0 && sel!==s3);
+      var op=dim?0.15:0.9*p;
+      if(p<=0)return;
+      var pts=[];
+      for(var m=0;m<12;m++) pts.push(sc.proj(m+0.5,y,DATA[s3][m]/100*2.6*p));
+      var base1=sc.proj(0.5,y,0), base2=sc.proj(11.5,y,0);
+      var polyPts=[base1].concat(pts).concat([base2]);
+      svg.appendChild(sc.poly(polyPts,COLS[s3],op));
+      var path=sc.el('path',{d:'M'+pts.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1);}).join(' L '),
+        fill:'none',stroke:FX3.shade(COLS[s3],0.6),'stroke-width':'2','stroke-linejoin':'round',opacity:op});
+      svg.appendChild(path);
+      /* etiqueta en el pico de la serie (los picos difieren: no se tapan) */
+      var pk=0; DATA[s3].forEach(function(v,mi){if(v>DATA[s3][pk])pk=mi;});
+      var lab=sc.proj(pk+0.5,y,DATA[s3][pk]/100*2.6*p+0.35);
+      var tx=sc.el('text',{x:lab[0],y:lab[1],'text-anchor':'middle','font-weight':'700',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px',opacity:op});
+      tx.textContent=SERIES[s3]; svg.appendChild(tx);
+      var cen=sc.proj(6,y,1);
+      planes.push({x:cen[0],y:cen[1],s:s3});
+    });
+    for(var m2=0;m2<12;m2+=2){
+      var pa=sc.proj(m2+0.5,-0.6,0);
+      var tx2=sc.el('text',{x:pa[0],y:pa[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      tx2.textContent='M'+(m2+1); svg.appendChild(tx2);
+    }
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(planes,sp[0],sp[1],60);
+    if(best) sc.showTip(best.x,best.y,SERIES[best.s]+' · pica para enfocar',sp[2]);
+    else tip.style.opacity=0;
+  });
+  svg.addEventListener('click',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(planes,sp[0],sp[1],60);
+    if(best) sel=(sel===best.s)?-1:best.s;
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

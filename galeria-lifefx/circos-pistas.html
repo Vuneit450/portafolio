@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · circos-pistas — Gráfico Circos de varias pistas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.seg{cursor:pointer}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>red radial · circos multipista</span></header>
+<main>
+<h1>Gráfico Circos de varias pistas <code>circos-pistas</code></h1>
+<p class="desc">Un anillo con varias pistas concéntricas, cada una con un dato distinto: la pista exterior con barras por grupo, la siguiente con un mapa de calor por mes, y los enlaces entre grupos como cintas interiores. Es el formato Circos aplicado a una red de áreas.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Gráfico Circos de varias pistas de ejemplo"></svg></div>
+<div class="ctrl"><button id="girar">Girar 30°</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 4 áreas, 6 meses, volumen y enlaces entre áreas. Pasa el cursor sobre un segmento para iluminar sus pistas y sus cintas; el resto se atenúa. <b>BINATSA</b>.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/circos-pistas.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/circos-pistas.js) ===== */
+// Circos multipista: cada pista se dibuja en orden, de fuera hacia dentro; las
+// cintas interiores aparecen al final, por grosor.
+LifeFX.efecto('circos-pistas', { titulo: 'Gráfico Circos de varias pistas', para: ['red'], costo: 'alto', descripcion: 'Un anillo con varias pistas concéntricas: barras por grupo fuera, mapa de calor por mes en medio y enlaces entre grupos como cintas interiores. El formato Circos aplicado a una red de áreas.', aplicar: function (c) {
+  var marks = c.marks || [], edges = c.edges || [];
+  marks.forEach(function (m, i) { m.style.opacity = '0'; m.style.transition = 'opacity .35s ease ' + (i * 14) + 'ms'; requestAnimationFrame(function () { m.style.opacity = '1'; }); });
+  edges.forEach(function (e, i) { try { var L = e.getTotalLength(); e.style.strokeDasharray = L; e.style.strokeDashoffset = L; e.style.transition = 'stroke-dashoffset .5s ease ' + (250 + i * 30) + 'ms'; requestAnimationFrame(function () { e.style.strokeDashoffset = '0'; }); } catch (x) {} });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: circos genérico de 4 áreas, 6 meses y enlaces entre áreas. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg', CX = 320, CY = 180;
+  function mk(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+  var GRUPOS = [{ n: 'Ventas', c: '#2a78d6', p: 'V' }, { n: 'Soporte', c: '#1baf7a', p: 'S' }, { n: 'Operaciones', c: '#eda100', p: 'O' }, { n: 'Calidad', c: '#6250d6', p: 'C' }];
+  var VOL = GRUPOS.map(function () { return Math.round(300 + rnd() * 500); });
+  var CALOR = GRUPOS.map(function () { var r = []; for (var m = 0; m < 6; m++) r.push(Math.round(rnd() * 100)); return r; });
+  var ENLACES = [];
+  for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) ENLACES.push({ a: i, b: j, v: Math.round(5 + rnd() * 40) });
+  var rot = 0;
+  var gCintas = mk('g', {}), gPistas = mk('g', {}), gEtiq = mk('g', {});
+  svg.appendChild(gCintas); svg.appendChild(gPistas); svg.appendChild(gEtiq);
+  function arcoAnular(r0, r1, a0, a1) {
+    function pt(r, a) { return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; }
+    var p1 = pt(r1, a0), p2 = pt(r1, a1), p3 = pt(r0, a1), p4 = pt(r0, a0);
+    var grande = (a1 - a0) > Math.PI ? 1 : 0;
+    return 'M' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' A' + r1 + ' ' + r1 + ' 0 ' + grande + ' 1 ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) +
+      ' L' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' A' + r0 + ' ' + r0 + ' 0 ' + grande + ' 0 ' + p4[0].toFixed(1) + ' ' + p4[1].toFixed(1) + ' Z';
+  }
+  function segAngulo(gi) {
+    var paso = Math.PI * 2 / 4, gap = 0.05;
+    return { a0: rot - Math.PI / 2 + gi * paso + gap, a1: rot - Math.PI / 2 + (gi + 1) * paso - gap };
+  }
+  function colorCalor(v) {
+    var t = v / 100;
+    var r = Math.round(13 + (20 - 13) * t), g = Math.round(184 - 184 * t + 35 * t), b = Math.round(212 - 212 * t + 64 * t);
+    if (t > 0.6) { r = Math.round(20 + (237 - 20) * (t - 0.6) / 0.4); g = Math.round(35 + (178 - 35) * (t - 0.6) / 0.4); b = Math.round(64 + (0 - 64) * (t - 0.6) / 0.4); }
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+  var marcaEls = [], cintaEls = [];
+  function dibujar() {
+    gCintas.innerHTML = ''; gPistas.innerHTML = ''; gEtiq.innerHTML = '';
+    marcaEls = []; cintaEls = [];
+    var maxV = Math.max.apply(null, VOL);
+    GRUPOS.forEach(function (g, gi) {
+      var s = segAngulo(gi);
+      var h = 8 + (VOL[gi] / maxV) * 22;
+      var barra = mk('path', { d: arcoAnular(150, 150 + h, s.a0, s.a1), fill: g.c, opacity: 0.85, 'class': 'seg' });
+      barra._gi = gi;
+      gPistas.appendChild(barra); marcaEls.push(barra);
+      for (var m = 0; m < 6; m++) {
+        var a0 = s.a0 + (s.a1 - s.a0) * m / 6, a1 = s.a0 + (s.a1 - s.a0) * (m + 1) / 6 - 0.012;
+        var celda = mk('path', { d: arcoAnular(112, 142, a0, a1), fill: colorCalor(CALOR[gi][m]), opacity: 0.9, 'class': 'seg' });
+        celda._gi = gi;
+        var tt = mk('title', {});
+        tt.textContent = g.n + ' · mes ' + (m + 1) + ' · ' + CALOR[gi][m];
+        celda.appendChild(tt);
+        gPistas.appendChild(celda); marcaEls.push(celda);
+      }
+      var mid = (s.a0 + s.a1) / 2;
+      var lp = [CX + 168 * Math.cos(mid), CY + 168 * Math.sin(mid)];
+      var lab = mk('text', { x: lp[0], y: lp[1], 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'font-size': 11, fill: '#4a5a75', 'font-weight': 700 });
+      lab.textContent = g.n;
+      gEtiq.appendChild(lab);
+    });
+    ENLACES.forEach(function (e) {
+      var sa = segAngulo(e.a), sb = segAngulo(e.b);
+      var ma = (sa.a0 + sa.a1) / 2, mb = (sb.a0 + sb.a1) / 2;
+      var p1 = [CX + 104 * Math.cos(ma), CY + 104 * Math.sin(ma)];
+      var p2 = [CX + 104 * Math.cos(mb), CY + 104 * Math.sin(mb)];
+      var d = 'M' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' Q' + CX + ' ' + CY + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+      var p = mk('path', { d: d, fill: 'none', stroke: GRUPOS[e.a].c, 'stroke-width': (1 + e.v / 12).toFixed(1), opacity: 0.55 });
+      p._e = e;
+      gCintas.appendChild(p); cintaEls.push(p);
+    });
+    marcaEls.forEach(function (el) {
+      el.addEventListener('mouseenter', function () { resaltar(el._gi); });
+      el.addEventListener('mouseleave', function () { resaltar(-1); });
+    });
+  }
+  function resaltar(gi) {
+    marcaEls.forEach(function (el) { el.style.opacity = gi < 0 ? '' : (el._gi === gi ? 1 : 0.2); });
+    cintaEls.forEach(function (p) { p.style.opacity = gi < 0 ? 0.55 : ((p._e.a === gi || p._e.b === gi) ? 0.9 : 0.06); });
+  }
+  document.getElementById('girar').addEventListener('click', function () {
+    rot += Math.PI / 6;
+    dibujar();
+    LifeFX.efectos['circos-pistas'].aplicar({ svg: svg, marks: marcaEls, edges: cintaEls, u: LifeFX.u, FX: LifeFX });
+  });
+  dibujar();
+  LifeFX.efectos['circos-pistas'].aplicar({ svg: svg, marks: marcaEls, edges: cintaEls, u: LifeFX.u, FX: LifeFX });
+  window.__probe = function () {
+    return 'rot=' + rot.toFixed(2) + '|cinta=' + (cintaEls[0] ? cintaEls[0].style.strokeDashoffset || '0' : '?') + '|n=' + marcaEls.length;
+  };
+})();
+</script>
+</body>
+</html>

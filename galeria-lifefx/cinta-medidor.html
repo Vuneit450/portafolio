@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medidor de cinta — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--pista:#e6ebf0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--pista:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{border-color:var(--accent)}
+button.activo{border-color:var(--accent);color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.pausa *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Medidor de cinta</h1>
+  <p class="lead">Como el altímetro de un avión: la escala se mueve y el marcador queda fijo en el centro. El valor se lee en la ventana central; un cambio grande hace que la cinta «corra» y se asiente con un pequeño rebote.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 320" width="100%" role="img" aria-label="Medidor de cinta: tiempo medio de operación 8 minutos 30 segundos, escala de 0 a 15 minutos"></svg>
+    <div>
+      <button type="button" data-v="6.5">6:30</button>
+      <button type="button" data-v="8.5" class="activo">8:30</button>
+      <button type="button" data-v="11.33">11:20</button>
+    </div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+var CENTRO = 160, VENTANA_Y = 60, VENTANA_H = 200;
+function yTape(v){ return 260 - v * 16; } // posición de la marca v dentro de la cinta
+function dy(v){ return CENTRO - yTape(v); } // desplazamiento para centrar v
+// Definir clip de la ventana
+var defs = el('defs', {});
+var clip = el('clipPath', { id: 'ventana' });
+clip.appendChild(el('rect', { x: 60, y: VENTANA_Y, width: 200, height: VENTANA_H }));
+defs.appendChild(clip);
+var grad = el('linearGradient', { id: 'fade', x1: 0, y1: 0, x2: 0, y2: 1 });
+grad.appendChild(el('stop', { offset: '0', 'stop-color': 'var(--card)', 'stop-opacity': 1 }));
+grad.appendChild(el('stop', { offset: '0.18', 'stop-color': 'var(--card)', 'stop-opacity': 0 }));
+grad.appendChild(el('stop', { offset: '0.82', 'stop-color': 'var(--card)', 'stop-opacity': 0 }));
+grad.appendChild(el('stop', { offset: '1', 'stop-color': 'var(--card)', 'stop-opacity': 1 }));
+defs.appendChild(grad);
+svg.appendChild(defs);
+// Cinta con la escala 0–15 min (marcas cada 0,5 min)
+// OJO: el clip va en un <g> exterior SIN transform; el desplazamiento va en un
+// <g> interior. Si el mismo <g> lleva clip-path y transform, el clip se evalúa
+// en el espacio local transformado y la ventana se desplaza con la cinta.
+var cintaClip = el('g', { 'clip-path': 'url(#ventana)' });
+var cinta = el('g', {});
+cintaClip.appendChild(cinta);
+svg.appendChild(cintaClip);
+for (var v = 0; v <= 15; v += 0.5){
+  var mayor = Math.abs(v - Math.round(v)) < 0.01;
+  cinta.appendChild(el('line', { x1: mayor ? 120 : 138, y1: yTape(v), x2: 160, y2: yTape(v), stroke: 'var(--mut)', 'stroke-width': mayor ? 1.8 : 1 }));
+  if (mayor){
+    var t = el('text', { x: 112, y: yTape(v) + 4, 'text-anchor': 'end', 'font-size': '12', fill: 'var(--mut)' });
+    t.textContent = Math.floor(v) + ':' + String(Math.round((v % 1) * 60)).padStart(2, '0');
+    cinta.appendChild(t);
+  }
+}
+// Desvanecido arriba y abajo de la ventana
+svg.appendChild(el('rect', { x: 60, y: VENTANA_Y, width: 200, height: VENTANA_H, fill: 'url(#fade)', 'pointer-events': 'none' }));
+// Marco de la ventana
+svg.appendChild(el('rect', { x: 60, y: VENTANA_Y, width: 200, height: VENTANA_H, fill: 'none', stroke: 'var(--line)', 'stroke-width': 1.5, rx: 6 }));
+// Marcador fijo en el centro
+svg.appendChild(el('polygon', { points: '164,152 164,168 180,160', fill: '#0f7f86' }));
+svg.appendChild(el('line', { x1: 60, y1: CENTRO, x2: 164, y2: CENTRO, stroke: '#0f7f86', 'stroke-width': 1.5, 'stroke-dasharray': '3 4' }));
+// Lectura en la ventana central
+var lectura = el('text', { x: 290, y: CENTRO - 4, 'text-anchor': 'middle', 'font-size': '24', 'font-weight': '700', fill: 'var(--fg)' });
+lectura.textContent = '8:30'; svg.appendChild(lectura);
+var sub = el('text', { x: 290, y: CENTRO + 18, 'text-anchor': 'middle', 'font-size': '12', fill: 'var(--mut)' });
+sub.textContent = 'min'; svg.appendChild(sub);
+function fmt(min){
+  var s = Math.round(min * 60);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function easeOutBack(p){ var c = 1.4; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }
+var raf = null, actual = 8.5;
+function mover(destino, desdeCero){
+  if (raf) cancelAnimationFrame(raf);
+  var inicio = desdeCero ? 0 : actual;
+  if (RM){ actual = destino; cinta.setAttribute('transform', 'translate(0 ' + dy(destino) + ')'); lectura.textContent = fmt(destino); return; }
+  var t0 = performance.now(), dur = 900;
+  function paso(ts){
+    var p = Math.max(0, Math.min(1, (ts - t0) / dur));
+    var v = inicio + (destino - inicio) * easeOutBack(p);
+    actual = v;
+    cinta.setAttribute('transform', 'translate(0 ' + dy(v).toFixed(1) + ')');
+    lectura.textContent = fmt(Math.max(0, v));
+    if (p < 1) raf = requestAnimationFrame(paso);
+    else { actual = destino; cinta.setAttribute('transform', 'translate(0 ' + dy(destino) + ')'); lectura.textContent = fmt(destino); }
+  }
+  raf = requestAnimationFrame(paso);
+}
+var botones = Array.prototype.slice.call(document.querySelectorAll('button[data-v]'));
+botones.forEach(function(b){
+  b.addEventListener('click', function(){
+    botones.forEach(function(x){ x.classList.remove('activo'); });
+    b.classList.add('activo');
+    mover(parseFloat(b.getAttribute('data-v')), false);
+  });
+});
+document.addEventListener('visibilitychange', function(){ document.body.classList.toggle('pausa', document.hidden); });
+// Entrada: la cinta baja desde arriba hasta 8:30
+cinta.setAttribute('transform', 'translate(0 ' + dy(0) + ')');
+mover(8.5, true);
+})();
+</script>
+</body>
+</html>
