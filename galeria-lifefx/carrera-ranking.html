@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras que corren — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.ticker{font-size:28px;font-weight:700;color:var(--navy);text-align:right}
+.bar-label{font-size:13px;font-weight:600;fill:var(--fg)}
+.bar-val{font-size:12px;font-weight:600;fill:var(--fg)}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barras que corren</h1>
+  <p class="sub">Un ranking que cambia en el tiempo: las barras crecen, se adelantan y cambian de lugar periodo a periodo. La escala se reajusta al líder para que siempre llene el ancho.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <div class="ticker" id="ticker">Mes 1</div>
+    <svg id="chart" viewBox="0 0 720 360" role="img" aria-label="Carrera de barras por categoría en 11 meses"></svg>
+    <button id="btnPausa" type="button">Pausar</button>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var CATS=[
+    {n:'Cartera A',c:'#0f7f86',v:[120,150,180,210,260,300,340,380,430,480,520]},
+    {n:'Cartera B',c:'#14B8D4',v:[200,230,240,260,280,300,320,330,340,360,380]},
+    {n:'Cartera C',c:'#12355b',v:[90,140,200,240,280,330,360,400,440,470,500]},
+    {n:'Cartera D',c:'#f59e0b',v:[300,310,320,310,300,290,280,270,260,250,240]},
+    {n:'Cartera E',c:'#e11d48',v:[60,80,110,150,190,240,290,330,360,400,430]},
+    {n:'Cartera F',c:'#16a34a',v:[160,170,180,200,210,230,250,260,280,300,310]}
+  ];
+  var N=CATS.length, P=11, ROW=52, TOP=16, X0=104, WMAX=520, BARH=34;
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  var rows=CATS.map(function(cat,i){
+    var g=el('g',{});
+    var lab=el('text',{x:96,y:0,'text-anchor':'end',class:'bar-label'}); lab.textContent=cat.n;
+    var r=el('rect',{x:X0,y:0,width:0,height:BARH,rx:6,fill:cat.c});
+    var val=el('text',{x:X0+4,y:0,class:'bar-val'}); val.textContent='';
+    g.appendChild(lab); g.appendChild(r); g.appendChild(val); svg.appendChild(g);
+    return {g:g,lab:lab,r:r,val:val,cat:cat};
+  });
+  var ticker=document.getElementById('ticker'), btn=document.getElementById('btnPausa');
+  var PERIODO=1500, PAUSA=1400, t0=performance.now(), paused=false, pauseAt=0;
+  function smooth(x){return x*x*(3-2*x);}
+  function frame(now){
+    var el2=Math.max(0, now-t0), ciclo=PERIODO*(P-1)+PAUSA, tt=el2%ciclo;
+    var p, f;
+    if(tt>=PERIODO*(P-1)){ p=P-2; f=1; }
+    else { p=Math.max(0, Math.min(P-2, Math.floor(tt/PERIODO))); f=smooth((tt-p*PERIODO)/PERIODO); }
+    ticker.textContent='Mes '+(p+2> P? P : p+1+ (f>=1?1:0));
+    // valores interpolados
+    var vals=rows.map(function(rw){
+      var v=rw.cat.v[p]+(rw.cat.v[Math.min(p+1,P-1)]-rw.cat.v[p])*f;
+      return {rw:rw,v:v};
+    });
+    var max=Math.max.apply(null,vals.map(function(o){return o.v;}));
+    vals.sort(function(a,b){return b.v-a.v;});
+    vals.forEach(function(o,i){
+      var y=TOP+i*ROW;
+      o.rw.r.setAttribute('y',y);
+      o.rw.r.setAttribute('width',Math.max(2,o.v/max*WMAX));
+      o.rw.lab.setAttribute('y',y+BARH/2+4);
+      o.rw.val.setAttribute('x',X0+Math.max(2,o.v/max*WMAX)+8);
+      o.rw.val.setAttribute('y',y+BARH/2+4);
+      o.rw.val.textContent=Math.round(o.v);
+    });
+    if(!paused) requestAnimationFrame(frame);
+  }
+  btn.addEventListener('click',function(){
+    paused=!paused; btn.textContent=paused?'Reanudar':'Pausar';
+    if(!paused){ t0=performance.now()- (pauseAt% (PERIODO*(P-1)+PAUSA)); requestAnimationFrame(frame); }
+    else { pauseAt=performance.now()-t0; }
+  });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

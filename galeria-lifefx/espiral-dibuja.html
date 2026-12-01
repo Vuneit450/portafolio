@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Espiral de tiempo — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .seg{opacity:0;animation:entra .25s ease forwards;cursor:pointer}
+  @keyframes entra{to{opacity:1}}
+  .seg:hover{stroke:#142033;stroke-width:1.4}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px;text-align:center}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut);margin-top:4px;justify-content:center}
+  .leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.seg{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Espiral de tiempo<span class="tag">espiral-tiempo · costo medio</span></h1>
+  <p class="desc">Una serie periódica enrollada en espiral de Arquímedes: cada vuelta es un mes (12 vueltas = 1 año). Los picos estacionales se alinean en la misma columna en vez de dispersarse. Se dibuja de dentro hacia fuera.</p>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre un segmento para ver su día.</p>
+  <div class="leyenda">Bajo <i style="background:#2a78d6"></i><i style="background:#1baf7a"></i><i style="background:#eda100"></i><i style="background:#eb6834"></i><i style="background:#e34948"></i> Alto</div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (llamadas por día, 12 meses, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var CX=330,CY=185,R0=26,DR=11.5; // radio inicial y crecimiento por vuelta
+  var DIAS_POR_MES=[31,28,31,30,31,30,31,31,30,31,30,31];
+  // valor por día: estacionalidad anual + ritmo semanal
+  function valor(mes,dia){
+    var t=mes*30.4+dia;
+    var v=48+26*Math.sin((mes-1)/12*Math.PI*2-0.6)+12*Math.sin(t/7*2*Math.PI/7*1.0);
+    v+=((Math.sin(t*12.9898)*43758.5453)%1)*10;
+    return Math.max(6,Math.min(99,Math.round(v)));
+  }
+  function color(v){ if(v<30) return '#2a78d6'; if(v<50) return '#1baf7a'; if(v<65) return '#eda100'; if(v<80) return '#eb6834'; return '#e34948'; }
+  function polar(r,ang){ return [CX+r*Math.cos(ang),CY+r*Math.sin(ang)]; }
+  var W=660,H=385;
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Espiral de tiempo de 12 meses'});
+  var lectura=document.getElementById('lectura');
+  var idx=0, total=DIAS_POR_MES.reduce(function(a,b){return a+b;},0);
+  for(var m=0;m<12;m++){
+    var dias=DIAS_POR_MES[m];
+    for(var d=0;d<dias;d++){
+      (function(m,d,idx){
+        // ángulo: cada mes = una vuelta completa
+        var a0=-Math.PI/2+(m+d/dias)*Math.PI*2;
+        var a1=-Math.PI/2+(m+(d+1)/dias)*Math.PI*2;
+        var r0=R0+(m+d/dias)*DR, r1=R0+(m+(d+1)/dias)*DR;
+        // arco poligonal aproximado con 4 puntos intermedios
+        var pts=[];
+        for(var s=0;s<=4;s++){
+          var f=s/4, a=a0+(a1-a0)*f, r=r0+(r1-r0)*f;
+          pts.push(polar(r,a));
+        }
+        var v=valor(m,d+1);
+        var path='M'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L');
+        var p=el('path',{d:path,fill:'none',stroke:color(v),'stroke-width':10,'stroke-linecap':'round',class:'seg'});
+        p.style.animationDelay=(idx*4)+'ms';
+        p.addEventListener('mouseenter',function(){
+          lectura.innerHTML='<b>'+(d+1)+' de '+MESES[m]+'</b> · '+fmt(v)+' llamadas';
+        });
+        p.appendChild(el('title',{},(d+1)+' '+MESES[m]+': '+v+' llamadas'));
+        svg.appendChild(p);
+      })(m,d,idx);
+      idx++;
+    }
+    // etiqueta del mes: alrededor del anillo exterior, como las horas de un reloj
+    var am=-Math.PI/2+(m+0.5)/12*Math.PI*2, rm=R0+12*DR+20;
+    var lp=polar(rm,am);
+    svg.appendChild(el('text',{x:lp[0],y:lp[1]+4,'font-size':11,'text-anchor':'middle'},MESES[m]));
+  }
+  svg.appendChild(el('text',{x:CX,y:CY-6,'font-size':12,'text-anchor':'middle',fill:'#142033','font-weight':600},'12 meses'));
+  svg.appendChild(el('text',{x:CX,y:CY+12,'font-size':11,'text-anchor':'middle'},'365 días'));
+  document.getElementById('chart').appendChild(svg);
+})();
+</script>
+</body>
+</html>

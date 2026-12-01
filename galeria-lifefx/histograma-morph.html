@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Histograma que cambia en el tiempo — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bin{transition:y .7s ease,height .7s ease}
+.bin.destello{animation:destella 1s ease-out 2}
+@keyframes destella{0%,100%{filter:brightness(1)}50%{filter:brightness(1.7) drop-shadow(0 0 6px #f59e0b)}}
+.val-lab{font-size:11px;font-weight:700;fill:var(--fg);text-anchor:middle}
+.bin-lab{font-size:11px;fill:var(--mut);text-anchor:middle}
+.controls{display:flex;gap:8px;margin-top:12px}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Histograma que cambia en el tiempo</h1>
+  <p class="sub">La forma de una distribución y cómo se transforma entre periodos: los bins crecen, encogen y se desplazan. El bin que más cambia destella una vez. Distinto del barrido de conteo: aquí los bins mismos cambian.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Histograma de distribución en tres periodos"></svg>
+    <div class="controls">
+      <button type="button" data-per="0" aria-pressed="true">Periodo 1</button>
+      <button type="button" data-per="1" aria-pressed="false">Periodo 2</button>
+      <button type="button" data-per="2" aria-pressed="false">Periodo 3</button>
+    </div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var PERIODOS=[
+    [4,9,16,24,30,26,18,11,6,2],
+    [2,5,10,18,26,32,28,19,10,4],
+    [6,12,20,28,30,22,14,8,4,1]
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=44, BASE=330, H=290, BW=56, STEP=64, MAX=32;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  var bins=[];
+  PERIODOS[0].forEach(function(v,i){
+    var x=X0+i*STEP;
+    var r=el('rect',{x:x,y:BASE,width:BW,height:0,rx:4,fill:'#0f7f86',class:'bin',opacity:.9});
+    var val=el('text',{class:'val-lab',x:x+BW/2,y:BASE});
+    var lab=el('text',{class:'bin-lab',x:x+BW/2,y:BASE+20}); lab.textContent=(i*10)+'–'+(i*10+10);
+    svg.appendChild(r); svg.appendChild(val); svg.appendChild(lab);
+    bins.push({r:r,val:val});
+  });
+  var eje=el('line',{x1:30,x2:700,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1});
+  svg.insertBefore(eje, svg.firstChild);
+  var per=0;
+  function render(prev){
+    var data=PERIODOS[per];
+    var maxDelta=0, maxIdx=-1;
+    data.forEach(function(v,i){
+      var h=v/MAX*H;
+      bins[i].r.setAttribute('y', BASE-h);
+      bins[i].r.setAttribute('height', h);
+      bins[i].val.setAttribute('y', BASE-h-8);
+      bins[i].val.textContent=v;
+      if(prev){
+        var d=Math.abs(v-prev[i]);
+        if(d>maxDelta){maxDelta=d;maxIdx=i;}
+      }
+    });
+    if(maxIdx>=0 && maxDelta>0){
+      var b=bins[maxIdx].r;
+      b.classList.remove('destello'); void b.getBoundingClientRect();
+      b.classList.add('destello');
+    }
+  }
+  render(null);
+  document.querySelectorAll('[data-per]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var prev=PERIODOS[per];
+      per=+btn.getAttribute('data-per');
+      document.querySelectorAll('[data-per]').forEach(function(x){x.setAttribute('aria-pressed', String(x===btn));});
+      render(prev);
+    });
+  });
+})();
+</script>
+</body>
+</html>

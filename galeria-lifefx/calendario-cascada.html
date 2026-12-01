@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendario heatmap — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .dia{opacity:0;animation:entra .35s ease forwards;cursor:pointer}
+  @keyframes entra{to{opacity:1}}
+  .dia:hover{stroke:#142033;stroke-width:1.2}
+  .hoy{animation:entra .35s ease forwards,late 1.8s ease-in-out infinite}
+  @keyframes late{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+  .hoy{transform-box:fill-box;transform-origin:center}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut);margin-top:4px}
+  .leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.dia,.hoy{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Calendario heatmap<span class="tag">calendario · costo bajo</span></h1>
+  <p class="desc">Un valor por día durante 12 meses, ordenado por semana, como las contribuciones de GitHub. Las celdas se encienden en cascada de enero a diciembre; la celda de hoy late.</p>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre un día para ver su valor.</p>
+  <div class="leyenda">Menos <i style="background:#ebedf0"></i><i style="background:#d6e6f8"></i><i style="background:#9cc3ec"></i><i style="background:#5b9bd5"></i><i style="background:#2a78d6"></i><i style="background:#14466b"></i> Más</div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (llamadas atendidas por día, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var DIAS=['lun','mar','mié','jue','vie','sáb','dom'];
+  // 53 semanas terminando en la semana actual (lunes = fila 0)
+  var hoy=new Date(); hoy.setHours(0,0,0,0);
+  var fin=new Date(hoy); var dow=(fin.getDay()+6)%7; fin.setDate(fin.getDate()-dow+6); // domingo de esta semana
+  var inicio=new Date(fin); inicio.setDate(inicio.getDate()-52*7);
+  var dias=[], d=new Date(inicio);
+  while(d<=fin){ dias.push(new Date(d)); d.setDate(d.getDate()+1); }
+  function valor(fecha){
+    var t=fecha.getTime()/86400000, w=(fecha.getDay()+6)%7;
+    var base=42+26*Math.sin(t/29)+14*Math.sin(t/7.3);
+    if(w>=5) base*=0.45; // fin de semana flojo
+    if(fecha.getMonth()===11) base*=1.15; // diciembre fuerte
+    var v=Math.round(base+((Math.sin(t*12.9898)*43758.5453)%1)*14);
+    return Math.max(0,Math.min(96,v));
+  }
+  function color(v){ if(v===0) return '#ebedf0'; if(v<20) return '#d6e6f8'; if(v<40) return '#9cc3ec'; if(v<60) return '#5b9bd5'; if(v<80) return '#2a78d6'; return '#14466b'; }
+  var W=660,H=150,L=26,T=22,cw=11.6,rh=13;
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Calendario heatmap de 12 meses'});
+  // etiquetas de mes
+  var mesVisto={};
+  dias.forEach(function(f,i){
+    var col=Math.floor(i/7);
+    if(f.getDate()<=7 && !mesVisto[f.getMonth()]){ mesVisto[f.getMonth()]=1; svg.appendChild(el('text',{x:L+col*cw,y:12,'font-size':10},MESES[f.getMonth()])); }
+  });
+  DIAS.forEach(function(n,r){ if(r%2===0) svg.appendChild(el('text',{x:2,y:T+r*rh+9,'font-size':10},n)); });
+  var lectura=document.getElementById('lectura');
+  dias.forEach(function(f,i){
+    var col=Math.floor(i/7), row=(f.getDay()+6)%7, v=valor(f);
+    var esHoy=f.getTime()===hoy.getTime();
+    var r=el('rect',{x:(L+col*cw).toFixed(1),y:(T+row*rh).toFixed(1),width:9.4,height:9.4,rx:2,fill:color(v),class:'dia'+(esHoy?' hoy':'')});
+    r.style.animationDelay=(i*6)+'ms';
+    r.addEventListener('mouseenter',function(){
+      lectura.innerHTML='<b>'+f.getDate()+' de '+MESES[f.getMonth()]+' de '+f.getFullYear()+'</b> · '+fmt(v)+' llamadas atendidas'+(esHoy?' · <b>hoy</b>':'');
+    });
+    r.appendChild(el('title',{},f.getDate()+' '+MESES[f.getMonth()]+' '+f.getFullYear()+': '+v+' llamadas'));
+    svg.appendChild(r);
+  });
+  document.getElementById('chart').appendChild(svg);
+})();
+</script>
+</body>
+</html>

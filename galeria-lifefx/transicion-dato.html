@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · transicion-dato — El dato cambia en su sitio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.kpi{font-size:34px;font-weight:700;color:#0d2340;margin:0 0 6px}
+.kpi small{font-size:14px;color:#4a5a75;font-weight:400}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>El dato cambia en su sitio <code>transicion-dato</code></h1>
+<p class="desc">Cuando llega el dato nuevo (nuevo periodo, nuevo filtro), cada elemento se desliza hasta su valor nuevo con easing en 200–300 ms; los que entran aparecen con escala y fundido, los que salen se encogen y se van. Nada desaparece de golpe: el ojo sigue qué cambió.</p>
+<div class="demo">
+<p class="kpi"><span id="kpi">342</span> <small>total · periodo A</small></p>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Barras de ejemplo que cambian de periodo sin parpadear">
+  <line x1="30" y1="260" x2="620" y2="260" stroke="#dfe5ee" stroke-width="1"/>
+  <g id="barras" font-family="inherit" font-size="12" fill="#4a5a75" text-anchor="middle"></g>
+</svg>
+</div>
+<div class="ctrl">
+  <button id="btnA" class="activo">Periodo A</button>
+  <button id="btnB">Periodo B</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> El periodo B trae una categoría nueva (G) y retira otra (C). Es el efecto más útil para el tablero en vivo: cuando el JSON se refresca, la gráfica se mueve a los valores nuevos en su sitio en vez de parpadear.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/transicion-dato.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/transicion-dato.js) ===== */
+// El dato cambia en su sitio: patrón enter/update/exit. Cada marca con clave
+// se interpola hasta su valor nuevo (200–300 ms, ease-out); las que entran
+// aparecen con escala y fundido; las que salen se encogen y se van.
+// c.actualizar(nuevos) recibe [{clave, valor, color}].
+LifeFX.efecto('transicion-dato', { titulo: 'El dato cambia en su sitio', para: ['barras-v', 'barras-h', 'lineas', 'dispersion', 'cifras'], costo: 'bajo', descripcion: 'Cuando llega el dato nuevo, cada elemento se desliza hasta su valor nuevo con easing en 200–300 ms; los que entran aparecen con escala y fundido, los que salen se encogen y se van. Nada desaparece de golpe.', aplicar: function (c) {
+  var D = 280, u = c.u, base = c.base || 260, esc = c.escala || 2.4, paso = c.pasoX || 100, x0 = c.x0 || 52;
+  var g = c.grupo, actual = {};
+  function geo(i, v) { return { x: x0 + i * paso, y: base - Math.round(v * esc), h: Math.round(v * esc) }; }
+  function dibuja(datos) {
+    datos.forEach(function (d, i) {
+      var g0 = geo(i, d.valor), r = u.mk('rect', { x: g0.x, y: g0.y, width: 56, height: g0.h, rx: 4, fill: d.color });
+      var t = u.mk('text', { x: g0.x + 28, y: 280, 'text-anchor': 'middle', fill: '#4a5a75', 'font-size': 12 });
+      t.textContent = d.clave;
+      var wrap = u.mk('g', {}); wrap.appendChild(r); wrap.appendChild(t);
+      g.appendChild(wrap);
+      actual[d.clave] = { wrap: wrap, rect: r, valor: d.valor, i: i };
+    });
+  }
+  function ease(p) { return 1 - Math.pow(1 - p, 3); }
+  function actualizar(nuevos) {
+    var t0 = null, salen = [], entran = [];
+    Object.keys(actual).forEach(function (k) {
+      if (!nuevos.some(function (d) { return d.clave === k; })) salen.push(actual[k]);
+    });
+    var viejos = {};
+    Object.keys(actual).forEach(function (k) { viejos[k] = actual[k].valor; });
+    nuevos.forEach(function (d, i) {
+      if (!actual[d.clave]) {
+        var g0 = geo(i, d.valor);
+        var r = u.mk('rect', { x: g0.x, y: base, width: 56, height: 0, rx: 4, fill: d.color, opacity: 0 });
+        var t = u.mk('text', { x: g0.x + 28, y: 280, 'text-anchor': 'middle', fill: '#4a5a75', 'font-size': 12, opacity: 0 });
+        t.textContent = d.clave;
+        var wrap = u.mk('g', {}); wrap.appendChild(r); wrap.appendChild(t);
+        g.appendChild(wrap);
+        actual[d.clave] = { wrap: wrap, rect: r, valor: 0, i: i, texto: t, nuevo: true };
+        entran.push(actual[d.clave]);
+      } else actual[d.clave].i = i;
+    });
+    function f(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = ease(p);
+      nuevos.forEach(function (d) {
+        var a = actual[d.clave], g0 = geo(a.i, (viejos[d.clave] || 0) + (d.valor - (viejos[d.clave] || 0)) * e);
+        a.rect.setAttribute('x', g0.x); a.rect.setAttribute('y', g0.y); a.rect.setAttribute('height', g0.h);
+        a.rect.setAttribute('opacity', a.nuevo ? e : 1);
+        if (a.texto) { a.texto.setAttribute('x', g0.x + 28); a.texto.setAttribute('opacity', e); }
+      });
+      salen.forEach(function (a) {
+        a.rect.setAttribute('opacity', 1 - e);
+        a.rect.setAttribute('height', Math.max(0, Math.round(a.valor * esc * (1 - e))));
+        a.rect.setAttribute('y', base - Math.max(0, Math.round(a.valor * esc * (1 - e))));
+      });
+      if (p < 1) requestAnimationFrame(f);
+      else {
+        salen.forEach(function (a) { if (a.wrap.parentNode) a.wrap.parentNode.removeChild(a.wrap); delete actual[Object.keys(actual).find(function (k) { return actual[k] === a; })]; });
+        nuevos.forEach(function (d) { actual[d.clave].valor = d.valor; actual[d.clave].nuevo = false; });
+        if (c.onCambio) c.onCambio(nuevos);
+      }
+    }
+    requestAnimationFrame(f);
+  }
+  dibuja(c.datos);
+  return { actualizar: actualizar };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: periodo A (6 categorías) ↔ periodo B (retira C, entra G). */
+(function () {
+  var svg = document.getElementById('demo'), g = document.getElementById('barras');
+  var A = [
+    { clave: 'A', valor: 42, color: '#0d2340' }, { clave: 'B', valor: 68, color: '#14466b' },
+    { clave: 'C', valor: 55, color: '#14b8d4' }, { clave: 'D', valor: 81, color: '#2a78d6' },
+    { clave: 'E', valor: 63, color: '#5b8fd6' }, { clave: 'F', valor: 74, color: '#8fb8e8' }
+  ];
+  var B = [
+    { clave: 'A', valor: 58, color: '#0d2340' }, { clave: 'B', valor: 61, color: '#14466b' },
+    { clave: 'D', valor: 90, color: '#2a78d6' }, { clave: 'E', valor: 47, color: '#5b8fd6' },
+    { clave: 'F', valor: 79, color: '#8fb8e8' }, { clave: 'G', valor: 66, color: '#14466b' }
+  ];
+  var kpi = document.getElementById('kpi'), kpiNota = document.querySelector('.kpi small');
+  var total = function (ds) { return ds.reduce(function (a, d) { return a + d.valor; }, 0); };
+  var ctl = LifeFX.efectos['transicion-dato'].aplicar({
+    svg: svg, tipo: 'barras-v', marks: [], ws: [], shares: [], u: LifeFX.u, FX: LifeFX,
+    grupo: g, datos: A, base: 260, escala: 2.4, pasoX: 100, x0: 52,
+    onCambio: function (ds) { kpi.textContent = total(ds); }
+  });
+  var btnA = document.getElementById('btnA'), btnB = document.getElementById('btnB');
+  btnA.addEventListener('click', function () { ctl.actualizar(A); btnA.classList.add('activo'); btnB.classList.remove('activo'); kpiNota.textContent = 'total · periodo A'; });
+  btnB.addEventListener('click', function () { ctl.actualizar(B); btnB.classList.add('activo'); btnA.classList.remove('activo'); kpiNota.textContent = 'total · periodo B'; });
+  kpi.textContent = total(A);
+})();
+</script>
+</body>
+</html>

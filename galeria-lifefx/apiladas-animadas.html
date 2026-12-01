@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras apiladas animadas — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.seg{transition:y .7s ease,height .7s ease}
+.seg-lab{fill:#fff;font-size:11px;font-weight:600;text-anchor:middle;pointer-events:none}
+.total-lab{font-size:12px;font-weight:700;fill:var(--fg);text-anchor:middle}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:middle}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barras apiladas animadas</h1>
+  <p class="sub">Parte a todo: cada barra es un total dividido en segmentos. Los segmentos crecen en orden desde la base y, al cambiar de periodo, se reescalan sin perder su color. La variante 100% iguala todas las barras y muestra la proporción.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Barras apiladas por categoría"></svg>
+    <div class="controls">
+      <button type="button" data-modo="abs" aria-pressed="true">Absoluto</button>
+      <button type="button" data-modo="pct" aria-pressed="false">100%</button>
+      <span style="flex:1"></span>
+      <button type="button" data-per="0" aria-pressed="true">Periodo 1</button>
+      <button type="button" data-per="1" aria-pressed="false">Periodo 2</button>
+      <button type="button" data-per="2" aria-pressed="false">Periodo 3</button>
+    </div>
+    <div class="legend"><span><i style="background:#0f7f86"></i>Atendidas</span><span><i style="background:#f59e0b"></i>Demoradas</span><span><i style="background:#e11d48"></i>Abandonadas</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var CATS=['Cartera A','Cartera B','Cartera C','Cartera D','Cartera E','Cartera F'];
+  var SERIES=[{n:'Atendidas',c:'#0f7f86'},{n:'Demoradas',c:'#f59e0b'},{n:'Abandonadas',c:'#e11d48'}];
+  var DATA=[
+    [[120,18,6],[200,22,10],[150,30,12],[90,10,4],[170,25,8],[110,15,5]],
+    [[140,15,5],[210,28,9],[160,22,14],[100,12,3],[180,20,7],[120,18,6]],
+    [[160,20,7],[220,25,11],[170,28,10],[95,8,5],[190,30,9],[130,12,4]]
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=50, BASE=330, H=300, BW=64, STEP=104;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  var maxTot=0; DATA.forEach(function(p){p.forEach(function(d){var s=d[0]+d[1]+d[2]; if(s>maxTot)maxTot=s;});});
+  var cells=[];
+  CATS.forEach(function(cat,i){
+    var x=X0+i*STEP;
+    SERIES.forEach(function(s,j){
+      var r=el('rect',{x:x,y:BASE,width:BW,height:0,fill:s.c,class:'seg'});
+      var lab=el('text',{class:'seg-lab',x:x+BW/2,y:BASE}); lab.textContent='';
+      svg.appendChild(r); svg.appendChild(lab);
+      cells.push({r:r,lab:lab,cat:i,ser:j});
+    });
+    var tot=el('text',{class:'total-lab',x:x+BW/2,y:BASE-8}); svg.appendChild(tot);
+    var cl=el('text',{class:'cat-lab',x:x+BW/2,y:BASE+22}); cl.textContent=cat; svg.appendChild(cl);
+    cells.push({tot:tot,cat:i});
+  });
+  var modo='abs', per=0;
+  function render(animate){
+    var data=DATA[per];
+    CATS.forEach(function(cat,i){
+      var d=data[i], tot=d[0]+d[1]+d[2];
+      var scale = modo==='abs' ? H/maxTot : H/tot;
+      var y=BASE;
+      SERIES.forEach(function(s,j){
+        var h=d[j]*scale, cell=cells.filter(function(c){return c.cat===i&&c.ser===j;})[0];
+        cell.r.setAttribute('y', y-h);
+        cell.r.setAttribute('height', Math.max(0,h));
+        cell.lab.setAttribute('y', y-h/2+4);
+        cell.lab.textContent = h>18 ? (modo==='abs'? d[j] : Math.round(d[j]/tot*100)+'%') : '';
+        y-=h;
+      });
+      var tc=cells.filter(function(c){return c.cat===i&&c.tot;})[0];
+      tc.tot.setAttribute('y', y-8);
+      tc.tot.textContent = modo==='abs'? tot : '100%';
+    });
+  }
+  // entrada: crecer desde la base
+  render(false);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ render(true); }); });
+  document.querySelectorAll('[data-modo]').forEach(function(b){
+    b.addEventListener('click',function(){
+      modo=b.getAttribute('data-modo');
+      document.querySelectorAll('[data-modo]').forEach(function(x){x.setAttribute('aria-pressed', String(x===b));});
+      render(true);
+    });
+  });
+  document.querySelectorAll('[data-per]').forEach(function(b){
+    b.addEventListener('click',function(){
+      per=+b.getAttribute('data-per');
+      document.querySelectorAll('[data-per]').forEach(function(x){x.setAttribute('aria-pressed', String(x===b));});
+      render(true);
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de rutas · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.etiqueta{font:600 12px Inter,system-ui,sans-serif;fill:#142033;pointer-events:none}
+.parada{transition:opacity .4s ease}
+.onda{animation:onda 1.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes onda{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(3)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mapa de rutas</h1>
+  <p class="sub">Una ruta concreta de A a B con paradas: la ruta se dibuja punto por punto, con una partícula viajera y estela; al llegar a cada parada, el punto se ilumina.</p>
+  <div class="controles">
+    <button class="btn" id="btn-replay">↻ Repetir ruta</button>
+    <button class="btn" id="btn-pulso">Pulso por la ruta</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Ruta animada entre ciudades"></svg>
+  <div class="leyenda"><span>Ruta de ejemplo: Ciudad de México → Guadalajara → Monterrey → Nueva York → Londres → París</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Ruta de ejemplo inventada. Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause).</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  K.mapaBase(svg, '#eef2f6', '#ffffff');
+  var ciudad = {};
+  M.ciudades.forEach(function (c) { ciudad[c.n] = c; });
+  var RUTA = ['Ciudad de México', 'Guadalajara', 'Monterrey', 'Nueva York', 'Londres', 'París'];
+  var puntos = RUTA.map(function (n) { var c = ciudad[n]; return { n: n, xy: K.eq(c.lon, c.lat) }; });
+  // Ruta suavizada por los puntos (curva Catmull-Rom -> Bezier).
+  function suavizar(pts) {
+    var d = 'M' + pts[0].xy[0].toFixed(1) + ' ' + pts[0].xy[1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)].xy, p1 = pts[i].xy, p2 = pts[i + 1].xy, p3 = pts[Math.min(pts.length - 1, i + 2)].xy;
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    return d;
+  }
+  var gRuta = K.el('g', {}, svg);
+  var ruta = K.el('path', { d: suavizar(puntos), fill: 'none', stroke: '#0f7f86', 'stroke-width': 3, 'stroke-linecap': 'round' }, gRuta);
+  var LEN = 0;
+  try { LEN = ruta.getTotalLength(); } catch (e) { LEN = 2000; }
+  var gParadas = K.el('g', {}, svg);
+  var cajasParada = [];
+  var paradas = puntos.map(function (p, i) {
+    var g = K.el('g', { 'class': 'parada', opacity: 0 }, gParadas);
+    K.el('circle', { cx: p.xy[0], cy: p.xy[1], r: 7, fill: '#12355b', stroke: '#fff', 'stroke-width': 2 }, g);
+    // Etiqueta sin encimarse: prueba a la derecha, abajo y arriba.
+    var texto = (i + 1) + '. ' + p.n, w = texto.length * 7 + 4;
+    var candidatos = [
+      { x: p.xy[0] + 11, y: p.xy[1] + 4 },
+      { x: p.xy[0] - 8, y: p.xy[1] + 22 },
+      { x: p.xy[0] - 8, y: p.xy[1] - 14 }
+    ];
+    var pos = candidatos[0];
+    for (var ci = 0; ci < candidatos.length; ci++) {
+      var c = candidatos[ci];
+      if (!cajasParada.some(function (b) { return Math.abs(b.y - c.y) < 14 && c.x < b.x + b.w && c.x + w > b.x; })) { pos = c; break; }
+    }
+    cajasParada.push({ x: pos.x, y: pos.y, w: w });
+    var t = K.el('text', { 'class': 'etiqueta', x: pos.x, y: pos.y }, g);
+    t.textContent = texto;
+    g.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>Parada ' + (i + 1) + ': ' + p.n + '</b>');
+    });
+    g.addEventListener('mouseleave', K.ocultarTip);
+    return g;
+  });
+  var viajero = K.el('circle', { r: 6, fill: '#14b8d4', stroke: '#fff', 'stroke-width': 2, opacity: 0 }, svg);
+  var estela = [];
+  for (var s = 0; s < 5; s++) {
+    estela.push(K.el('circle', { r: 5 - s * 0.7, fill: '#14b8d4', opacity: 0 }, svg));
+  }
+  var ondas = [];
+  function animarRuta() {
+    if (K.reducido) {
+      ruta.style.strokeDasharray = 'none';
+      paradas.forEach(function (g) { g.style.opacity = 1; });
+      var fin = ruta.getPointAtLength(LEN);
+      viajero.setAttribute('cx', fin.x); viajero.setAttribute('cy', fin.y); viajero.setAttribute('opacity', 1);
+      return;
+    }
+    ruta.style.strokeDasharray = LEN;
+    ruta.style.strokeDashoffset = LEN;
+    paradas.forEach(function (g) { g.style.opacity = 0; });
+    viajero.setAttribute('opacity', 0);
+    var inicio = performance.now(), DUR = 5200;
+    (function paso(ts) {
+      var t = Math.min(1, (ts - inicio) / DUR);
+      ruta.style.strokeDashoffset = LEN * (1 - t);
+      var pt;
+      try { pt = ruta.getPointAtLength(t * LEN); } catch (e) { pt = { x: 0, y: 0 }; }
+      viajero.setAttribute('cx', pt.x.toFixed(1));
+      viajero.setAttribute('cy', pt.y.toFixed(1));
+      viajero.setAttribute('opacity', t > 0 ? 1 : 0);
+      estela.forEach(function (c, i) {
+        var tt = Math.max(0, t - (i + 1) * 0.012);
+        var p2;
+        try { p2 = ruta.getPointAtLength(tt * LEN); } catch (e) { p2 = pt; }
+        c.setAttribute('cx', p2.x.toFixed(1));
+        c.setAttribute('cy', p2.y.toFixed(1));
+        c.setAttribute('opacity', (0.5 * (1 - (i + 1) / 6) * (tt > 0 ? 1 : 0)).toFixed(2));
+      });
+      paradas.forEach(function (g, i) {
+        if (t >= (i + 1) / (paradas.length + 1) * 1.15 - 0.12) g.style.opacity = 1;
+      });
+      if (t < 1) requestAnimationFrame(paso);
+    })(inicio);
+  }
+  document.getElementById('btn-replay').addEventListener('click', animarRuta);
+  document.getElementById('btn-pulso').addEventListener('click', function () {
+    if (K.reducido) return;
+    var inicio = performance.now();
+    (function paso(ts) {
+      var t = ((ts - inicio) / 2400) % 1;
+      ondas.forEach(function (o) { o.remove(); });
+      ondas = [];
+      for (var i = 0; i < 3; i++) {
+        var tt = (t + i / 3) % 1;
+        var pt;
+        try { pt = ruta.getPointAtLength(tt * LEN); } catch (e) { continue; }
+        ondas.push(K.el('circle', { 'class': 'onda', cx: pt.x, cy: pt.y, r: 8, fill: 'none', stroke: '#14b8d4', 'stroke-width': 2 }, svg));
+      }
+      if (performance.now() - inicio < 7200) requestAnimationFrame(paso);
+      else ondas.forEach(function (o) { o.remove(); });
+    })(inicio);
+  });
+  animarRuta();
+})();
+</script>
+</body>
+</html>

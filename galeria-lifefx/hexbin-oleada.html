@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexbin en oleada — Galería LifeFX</title>
+<meta name="description" content="La densidad de llamadas (espera contra duración) agrupada en hexágonos: donde hay más llamadas, el hexágono es más oscuro. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl label { font-size: 13px; font-weight: 600; }
+.ctrl select { font: 500 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 10px; }
+.ctrl .total { font-size: 13px; color: #586579; font-variant-numeric: tabular-nums; }
+.escala { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #586579; margin-top: 10px; }
+.escala .barra { width: 140px; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #e6f4f5, #7fc9cd, #0f7f86, #0b4f54); }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes entra { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+.hex { animation: entra .5s cubic-bezier(.2,.7,.3,1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes late { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+.hex--denso { animation: entra .5s cubic-bezier(.2,.7,.3,1) both, late 2.4s ease-in-out 1s infinite; transform-box: fill-box; transform-origin: center; }
+body.noanim .hex, body.noanim .hex--denso { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Hexbin en oleada (densidad en hexágonos)</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">La densidad de llamadas en un plano: x = espera en segundos, y = duración de la llamada. Cada hexágono agrupa las llamadas que caen en su zona; donde hay más llamadas, el hexágono es más oscuro. Efecto LifeFX: hexbin-oleada (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Densidad de llamadas en hexágonos">
+      <h2>¿Dónde se concentran las llamadas?</h2>
+      <p class="card-sub">520 llamadas de ejemplo. Los hexágonos aparecen en oleada desde el centro y los más densos laten suave.</p>
+      <div style="position:relative">
+        <svg id="hex" viewBox="0 0 760 380" role="img" aria-label="Hexbin: espera contra duración de llamadas.">
+          <g id="ejes"></g>
+          <g id="celdas"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="ctrl">
+        <label for="area">Área:</label>
+        <select id="area">
+          <option value="todas">Todas las áreas</option>
+          <option value="Ventas">Ventas</option>
+          <option value="Soporte">Soporte</option>
+          <option value="Cobranza">Cobranza</option>
+        </select>
+        <span class="total" id="total"></span>
+      </div>
+      <div class="escala"><span>Pocas llamadas</span><span class="barra"></span><span>Muchas llamadas</span></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Hexbin en oleada: los hexágonos aparecen en oleada desde el centro (los del centro primero) y los 3 más densos laten suave. Al cambiar de área, los hexágonos se reordenan con transición. El color es proporcional al dato: más llamadas, hexágono más oscuro.</p>
+      <p><strong>Verificación aritmética:</strong> la suma de llamadas de todos los hexágonos es igual al total mostrado (520 en «Todas»). Hexágono de 14 px, rejilla de punta plana.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Hexbin en oleada (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  var W = 760, H = 380, L = 56, R = 16, T = 18, B = 336;
+  var XMIN = 0, XMAX = 120, YMIN = 0, YMAX = 900;
+  function sx(v) { return L + (v - XMIN) / (XMAX - XMIN) * (W - L - R); }
+  function sy(v) { return B - (v - YMIN) / (YMAX - YMIN) * (B - T); }
+
+  var gEjes = document.getElementById('ejes'), gCel = document.getElementById('celdas');
+  for (var gx = 0; gx <= 120; gx += 30) {
+    el('line', { x1: sx(gx), y1: T, x2: sx(gx), y2: B, stroke: '#eef2f6' }, gEjes);
+    var t = el('text', { x: sx(gx), y: B + 16, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); t.textContent = gx + ' s';
+  }
+  for (var gy = 0; gy <= 900; gy += 180) {
+    el('line', { x1: L, y1: sy(gy), x2: W - R, y2: sy(gy), stroke: '#eef2f6' }, gEjes);
+    var t2 = el('text', { x: L - 8, y: sy(gy) + 4, 'text-anchor': 'end', fill: '#586579', 'font-size': 11 }, gEjes); t2.textContent = gy + ' s';
+  }
+  var tx = el('text', { x: (L + W - R) / 2, y: B + 32, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); tx.textContent = 'Espera (s) →';
+  var ty = el('text', { x: 14, y: (T + B) / 2, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11, transform: 'rotate(-90 14 ' + ((T + B) / 2) + ')' }, gEjes); ty.textContent = 'Duración (s) →';
+
+  /* --- Llamadas simuladas por área (distribuciones distintas) --- */
+  var PERFILES = {
+    todas: { n: 520, espera: 26, dur: 420, seed: 11 },
+    Ventas: { n: 210, espera: 18, dur: 300, seed: 22 },
+    Soporte: { n: 180, espera: 38, dur: 560, seed: 33 },
+    Cobranza: { n: 130, espera: 22, dur: 480, seed: 44 }
+  };
+  function generar(p) {
+    var rnd = mulberry32(p.seed * 1000 + 7), pts = [];
+    for (var i = 0; i < p.n; i++) {
+      var u = rnd(), espera = -Math.log(1 - u) * p.espera;
+      var dur = p.dur * (0.35 + rnd() * 1.3) + espera * 1.2;
+      pts.push({ x: Math.min(119, espera), y: Math.min(895, dur) });
+    }
+    return pts;
+  }
+
+  /* --- Hexbin de punta plana, tamaño 14 --- */
+  var S = 14, ANCHO = Math.sqrt(3) * S, ALTO = 1.5 * S;
+  function hexPath(cx, cy) {
+    var p = [];
+    for (var k = 0; k < 6; k++) {
+      var ang = Math.PI / 180 * (60 * k);
+      p.push((cx + S * Math.cos(ang)).toFixed(1) + ',' + (cy + S * Math.sin(ang)).toFixed(1));
+    }
+    return 'M' + p.join(' L') + ' Z';
+  }
+  function colorPor(n, max) {
+    var k = n / max;
+    if (k < 0.2) return '#e6f4f5';
+    if (k < 0.4) return '#b5e0e2';
+    if (k < 0.6) return '#7fc9cd';
+    if (k < 0.8) return '#2ba3a8';
+    return '#0b4f54';
+  }
+
+  var tip = document.getElementById('tip');
+  function dibujar(area) {
+    var pts = generar(PERFILES[area]);
+    var bins = {};
+    pts.forEach(function (p) {
+      var px = sx(p.x), py = sy(p.y);
+      var col = Math.round((px - L) / ANCHO), fila = Math.round((py - T) / ALTO);
+      var ox = (fila % 2 !== 0) ? ANCHO / 2 : 0;
+      col = Math.round((px - L - ox) / ANCHO);
+      var key = col + ',' + fila;
+      if (!bins[key]) bins[key] = { col: col, fila: fila, n: 0 };
+      bins[key].n++;
+    });
+    var lista = Object.keys(bins).map(function (k) { return bins[k]; });
+    var max = Math.max.apply(null, lista.map(function (b) { return b.n; }));
+    var cx0 = (L + W - R) / 2, cy0 = (T + B) / 2;
+    var top = lista.slice().sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
+    gCel.innerHTML = '';
+    lista.forEach(function (b) {
+      var ox = (b.fila % 2 !== 0) ? ANCHO / 2 : 0;
+      var cx = L + b.col * ANCHO + ox, cy = T + b.fila * ALTO;
+      if (cx < L - 4 || cx > W - R + 4 || cy < T - 4 || cy > B + 4) return;
+      var d = Math.hypot(cx - cx0, cy - cy0) / 380;
+      var denso = top.indexOf(b) !== -1;
+      var h = el('path', {
+        d: hexPath(cx, cy), fill: colorPor(b.n, max), stroke: '#fff', 'stroke-width': 1,
+        class: denso ? 'hex--denso' : 'hex',
+        style: RM ? '' : 'animation-delay:' + (d * 0.6).toFixed(2) + 's;cursor:pointer'
+      }, gCel);
+      h.addEventListener('mouseenter', function () {
+        tip.textContent = b.n + ' llamadas en este hexágono';
+        tip.style.opacity = 1;
+      });
+      h.addEventListener('mousemove', function (e) {
+        var r = document.getElementById('hex').getBoundingClientRect();
+        tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top - 10) + 'px';
+      });
+      h.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    });
+    var suma = lista.reduce(function (a, b) { return a + b.n; }, 0);
+    document.getElementById('total').textContent = suma + ' llamadas en ' + lista.length + ' hexágonos · máximo ' + max + ' por hexágono';
+  }
+  dibujar('todas');
+  document.getElementById('area').addEventListener('change', function (e) { dibujar(e.target.value); });
+})();
+</script>
+</body>
+</html>

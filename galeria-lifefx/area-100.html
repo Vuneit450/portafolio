@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área apilada 100 % — Mezcla · LifeFX</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f3f6f9;
+    color: #142033;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 24px 16px 32px;
+  }
+  .card {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(18, 53, 91, .08);
+    padding: 22px 22px 16px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    line-height: 1.25;
+    color: #12355b;
+  }
+  p.desc {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #42536a;
+  }
+  p.desc strong { color: #0f7f86; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffffff;
+    background: #0f7f86;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    cursor: pointer;
+  }
+  button:hover { background: #0c6b70; }
+  button:focus-visible { outline: 3px solid #14b8d4; outline-offset: 2px; }
+  .hint { font-size: 13px; color: #5b6b80; }
+  .chart-wrap { position: relative; }
+  svg { display: block; width: 100%; height: auto; animation: fadein .5s ease; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  .grid { stroke: #dfe6ee; stroke-width: 1; }
+  .axis { stroke: #b9c4d2; stroke-width: 1; }
+  .tick { font-size: 11px; fill: #5b6b80; font-family: inherit; }
+  .layer { transition: opacity .18s ease; cursor: pointer; }
+  .layer.dim { opacity: .25; }
+  .layer.active { opacity: 1; }
+  .guide { stroke: #12355b; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
+  .guide.on { opacity: .7; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 12px 2px 4px;
+    font-size: 13px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: #12355b;
+    color: #ffffff;
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 8px 10px;
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(18, 53, 91, .25);
+    opacity: 0;
+    transform: translate(-50%, -110%);
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .tooltip.on { opacity: 1; }
+  .tooltip b { color: #7fe3ea; }
+  .foot {
+    margin: 14px 2px 0;
+    font-size: 12px;
+    color: #8a97a8;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .layer { transition: none; }
+    svg { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Área apilada 100 % — Mezcla</h1>
+  <p class="desc">No se ve el volumen, sino la <strong>mezcla</strong>: qué parte del total es cada
+  categoría en cada punto. El total siempre suma <strong>100&nbsp;%</strong>; al cambiar la mezcla,
+  las fronteras entre capas se mueven y el total queda plano. Pasa el cursor sobre una capa
+  para ver su participación en ese punto.</p>
+
+  <div class="controls">
+    <button id="btn-mezcla" type="button">Cambiar mezcla</button>
+    <span class="hint">30 puntos · 5 categorías (A–E) · datos de ejemplo</span>
+  </div>
+
+  <div class="chart-wrap" id="wrap">
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Área apilada al 100 por ciento con 5 categorías a lo largo de 30 puntos">
+      <g id="grid"></g>
+      <g id="layers"></g>
+      <line id="guide" class="guide" y1="16" y2="326" x1="0" x2="0"></line>
+      <g id="xlabels"></g>
+    </svg>
+    <div class="tooltip" id="tip" role="status"></div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <p class="foot"><span>Datos de ejemplo, sin cifras reales.</span><span>BINATSA</span></p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var CATS = [
+    { name: "Categoría A", color: "#0f7f86" },
+    { name: "Categoría B", color: "#1baf7a" },
+    { name: "Categoría C", color: "#eda100" },
+    { name: "Categoría D", color: "#14b8d4" },
+    { name: "Categoría E", color: "#12355b" }
+  ];
+  var N = 30;                 // puntos
+  var W = 640, H = 360;
+  var ML = 46, MR = 14, MT = 16, MB = 34;
+  var PW = W - ML - MR, PH = H - MT - MB;
+
+  var reduced = window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var fmt = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 });
+  var fmtInt = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 });
+
+  /* Generador determinista (mulberry32) para que la mezcla inicial sea estable. */
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Una distribución suave por categoría: base + deriva senoidal + ruido; luego
+     se normaliza cada punto a 100 %. */
+  function makeMix(seed) {
+    var r = rng(seed);
+    var base = [], amp = [], ph = [], per = [];
+    for (var c = 0; c < 5; c++) {
+      base.push(0.12 + r() * 0.20);
+      amp.push(0.04 + r() * 0.10);
+      ph.push(r() * Math.PI * 2);
+      per.push(9 + r() * 14);
+    }
+    var mix = [];
+    for (var i = 0; i < N; i++) {
+      var raw = [], sum = 0, j;
+      for (j = 0; j < 5; j++) {
+        var v = base[j] + amp[j] * Math.sin(ph[j] + (i / per[j]) * Math.PI * 2)
+              + (r() - 0.5) * 0.05;
+        v = Math.max(0.02, v);
+        raw.push(v); sum += v;
+      }
+      var row = [];
+      for (j = 0; j < 5; j++) row.push(raw[j] / sum * 100);
+      mix.push(row);
+    }
+    return mix;
+  }
+
+  function x(i) { return ML + (i / (N - 1)) * PW; }
+  function y(pct) { return MT + PH * (1 - pct / 100); }
+
+  /* Fronteras acumuladas: bounds[k][i] = suma de las primeras k categorías. */
+  function boundsOf(mix) {
+    var b = [];
+    for (var k = 0; k <= 5; k++) {
+      var row = [];
+      for (var i = 0; i < N; i++) {
+        var s = 0;
+        for (var c = 0; c < k; c++) s += mix[i][c];
+        row.push(s);
+      }
+      b.push(row);
+    }
+    return b;
+  }
+
+  function layerPath(b, k) {
+    var d = "";
+    for (var i = 0; i < N; i++) d += (i ? " L" : " M") + x(i).toFixed(1) + " " + y(b[k + 1][i]).toFixed(1);
+    for (var i = N - 1; i >= 0; i--) d += " L" + x(i).toFixed(1) + " " + y(b[k][i]).toFixed(1);
+    return d + " Z";
+  }
+
+  var svg = document.getElementById("chart");
+  var NS = "http://www.w3.org/2000/svg";
+
+  /* Rejilla y eje Y (0–100 %). */
+  var grid = document.getElementById("grid");
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    var ln = document.createElementNS(NS, "line");
+    ln.setAttribute("class", "grid");
+    ln.setAttribute("x1", ML); ln.setAttribute("x2", W - MR);
+    ln.setAttribute("y1", y(v)); ln.setAttribute("y2", y(v));
+    grid.appendChild(ln);
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("class", "tick");
+    t.setAttribute("x", ML - 7); t.setAttribute("y", y(v) + 4);
+    t.setAttribute("text-anchor", "end");
+    t.textContent = fmtInt.format(v) + " %";
+    grid.appendChild(t);
+  });
+  var base = document.createElementNS(NS, "line");
+  base.setAttribute("class", "axis");
+  base.setAttribute("x1", ML); base.setAttribute("x2", W - MR);
+  base.setAttribute("y1", y(0)); base.setAttribute("y2", y(0));
+  grid.appendChild(base);
+
+  /* Etiquetas del eje X. */
+  var xl = document.getElementById("xlabels");
+  for (var i = 0; i < N; i += 5) {
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("class", "tick");
+    t.setAttribute("x", x(i)); t.setAttribute("y", H - 12);
+    t.setAttribute("text-anchor", "middle");
+    t.textContent = "Punto " + fmtInt.format(i + 1);
+    xl.appendChild(t);
+  }
+
+  /* Capas. */
+  var layersG = document.getElementById("layers");
+  var paths = CATS.map(function (cat, k) {
+    var p = document.createElementNS(NS, "path");
+    p.setAttribute("class", "layer");
+    p.setAttribute("fill", cat.color);
+    p.setAttribute("data-k", k);
+    layersG.appendChild(p);
+    return p;
+  });
+
+  /* Leyenda con participación media actual. */
+  var legend = document.getElementById("legend");
+  var legendVals = CATS.map(function (cat) {
+    var s = document.createElement("span");
+    var d = document.createElement("i");
+    d.className = "dot"; d.style.background = cat.color;
+    s.appendChild(d);
+    s.appendChild(document.createTextNode(cat.name + " "));
+    var b = document.createElement("b");
+    s.appendChild(b);
+    legend.appendChild(s);
+    return b;
+  });
+
+  function render(mix) {
+    var b = boundsOf(mix);
+    for (var k = 0; k < 5; k++) paths[k].setAttribute("d", layerPath(b, k));
+    for (var c = 0; c < 5; c++) {
+      var mean = 0;
+      for (var i = 0; i < N; i++) mean += mix[i][c];
+      legendVals[c].textContent = fmt.format(mean / N) + " %";
+    }
+  }
+
+  /* Estado final desde el primer pintado: la entrada es solo un fundido
+     (CSS) y la mezcla cambia con transición; si rAF no avanza, el gráfico
+     sigue visible con sus datos. */
+  var current = makeMix(20261130);
+  render(current);
+
+  var raf = null;
+  function animate(from, to, ms) {
+    if (raf) cancelAnimationFrame(raf);
+    if (reduced || ms <= 0) { current = to; render(current); return; }
+    var t0 = null;
+    function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function step(ts) {
+      if (t0 === null) t0 = ts;
+      var p = Math.min(1, (ts - t0) / ms);
+      var e = ease(p);
+      var mid = [];
+      for (var i = 0; i < N; i++) {
+        var row = [];
+        for (var c = 0; c < 5; c++) row.push(from[i][c] + (to[i][c] - from[i][c]) * e);
+        mid.push(row);
+      }
+      render(mid);
+      if (p < 1) raf = requestAnimationFrame(step);
+      else { current = to; raf = null; }
+    }
+    raf = requestAnimationFrame(step);
+  }
+
+
+  /* Cambiar mezcla: nueva distribución, transición suave; el total sigue en 100 %. */
+  var seed = 7;
+  document.getElementById("btn-mezcla").addEventListener("click", function () {
+    seed = (seed * 31 + 17) % 100000;
+    var next = makeMix(seed);
+    animate(current, next, 750);
+  });
+
+  /* Hover: resalta la capa bajo el cursor y muestra su % en ese punto. */
+  var tip = document.getElementById("tip");
+  var guide = document.getElementById("guide");
+  var wrap = document.getElementById("wrap");
+  var activeK = -1;
+
+  function setActive(k) {
+    if (k === activeK) return;
+    activeK = k;
+    paths.forEach(function (p, idx) {
+      p.classList.toggle("dim", k >= 0 && idx !== k);
+      p.classList.toggle("active", idx === k);
+    });
+  }
+
+  function onMove(evt) {
+    var rect = svg.getBoundingClientRect();
+    var mx = (evt.clientX - rect.left) * (W / rect.width);
+    var my = (evt.clientY - rect.top) * (H / rect.height);
+    if (mx < ML || mx > W - MR || my < MT || my > MT + PH) { onLeave(); return; }
+    var idx = Math.max(0, Math.min(N - 1, Math.round((mx - ML) / PW * (N - 1))));
+    var b = boundsOf(current);
+    /* ¿Bajo qué capa está el cursor? y crece hacia abajo: la capa k ocupa
+       entre y(b[k+1]) (arriba) y y(b[k]) (abajo). */
+    var k = -1;
+    for (var c = 0; c < 5; c++) {
+      if (my >= y(b[c + 1][idx]) && my <= y(b[c][idx])) { k = c; break; }
+    }
+    if (k < 0) { onLeave(); return; }
+    setActive(k);
+    guide.setAttribute("x1", x(idx)); guide.setAttribute("x2", x(idx));
+    guide.classList.add("on");
+    tip.innerHTML = "<b>" + CATS[k].name + "</b> · Punto " + fmtInt.format(idx + 1) +
+      "<br>" + fmt.format(current[idx][k]) + " % del total";
+    var wr = wrap.getBoundingClientRect();
+    tip.style.left = ((evt.clientX - wr.left) / wr.width * 100) + "%";
+    tip.style.top = ((evt.clientY - wr.top) / wr.height * 100) + "%";
+    tip.classList.add("on");
+  }
+
+  function onLeave() {
+    setActive(-1);
+    guide.classList.remove("on");
+    tip.classList.remove("on");
+  }
+
+  svg.addEventListener("pointermove", onMove);
+  svg.addEventListener("pointerleave", onLeave);
+})();
+</script>
+</body>
+</html>

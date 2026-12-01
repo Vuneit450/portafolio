@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras agrupadas — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bar{transform-box:fill-box;transform-origin:center bottom;animation:crece .7s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.grp{transition:opacity .25s}
+.grp.dim{opacity:.25}
+.val-lab{font-size:11px;font-weight:700;fill:var(--fg);text-anchor:middle}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:middle}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barras agrupadas</h1>
+  <p class="sub">Dos series lado a lado dentro de cada categoría, para compararlas directamente. Entrada escalonada en oleada; al pasar el cursor sobre un grupo, el resto se atenúa.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Barras agrupadas por categoría, periodo actual contra anterior"></svg>
+    <div class="legend"><span><i style="background:#0f7f86"></i>Periodo actual</span><span><i style="background:#14B8D4"></i>Periodo anterior</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var CATS=['Cartera A','Cartera B','Cartera C','Cartera D','Cartera E','Cartera F'];
+  var SERIES=[{n:'Actual',c:'#0f7f86'},{n:'Anterior',c:'#14B8D4'}];
+  var DATA=[[82,74],[91,85],[76,80],[88,70],[64,59],[95,88]]; // % por categoría, serie actual y anterior
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=50, BASE=330, H=290, BW=38, GAP=6, STEP=104;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  CATS.forEach(function(cat,i){
+    var g=el('g',{class:'grp'});
+    var gx=X0+i*STEP;
+    SERIES.forEach(function(s,j){
+      var v=DATA[i][j], h=v/100*H, x=gx+j*(BW+GAP);
+      var r=el('rect',{x:x,y:BASE-h,width:BW,height:h,rx:5,fill:s.c,class:'bar'});
+      r.style.animationDelay=(i*0.12+j*0.08)+'s';
+      var lab=el('text',{class:'val-lab',x:x+BW/2,y:BASE-h-8}); lab.textContent=v+'%';
+      g.appendChild(r); g.appendChild(lab);
+    });
+    var cl=el('text',{class:'cat-lab',x:gx+(BW*2+GAP)/2,y:BASE+22}); cl.textContent=cat;
+    g.appendChild(cl); svg.appendChild(g);
+    g.addEventListener('mouseenter',function(){
+      svg.querySelectorAll('.grp').forEach(function(o){o.classList.toggle('dim', o!==g);});
+    });
+    g.addEventListener('mouseleave',function(){
+      svg.querySelectorAll('.grp').forEach(function(o){o.classList.remove('dim');});
+    });
+  });
+  // eje base
+  var eje=el('line',{x1:36,x2:700,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1});
+  svg.insertBefore(eje, svg.firstChild);
+})();
+</script>
+</body>
+</html>

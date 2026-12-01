@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · explosion-entrada — Entrada por explosión</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+@keyframes fxExplosion{0%{transform:translate(var(--fxDx,0px),var(--fxDy,0px)) rotate(var(--fxRot,0deg)) scale(.35);opacity:0}55%{opacity:1}78%{transform:translate(0,0) rotate(0deg) scale(1.06)}100%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1}}
+@keyframes fxExplosionOut{0%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1}100%{transform:translate(var(--fxDx,0px),var(--fxDy,0px)) rotate(var(--fxRot,0deg)) scale(.35);opacity:0}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Entrada por explosión <code>explosion-entrada</code></h1>
+<p class="desc">Todos los elementos aparecen dispersos, rotados y en posiciones aleatorias, y vuelan hasta su sitio con un pequeño rebote al aterrizar; al salir, se dispersan de vuelta. Es la entrada inversa de <code>crece-bloque</code> (que crece desde el centro en oleadas).</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Burbujas de ejemplo que entran por explosión">
+  <g id="burbujas" font-family="inherit" font-size="12" fill="#fff" text-anchor="middle">
+    <circle cx="100" cy="220" r="34" fill="#0d2340"/><text x="100" y="224">A</text>
+    <circle cx="200" cy="120" r="44" fill="#14466b"/><text x="200" y="124">B</text>
+    <circle cx="310" cy="200" r="28" fill="#14b8d4"/><text x="310" y="204">C</text>
+    <circle cx="400" cy="90"  r="38" fill="#2a78d6"/><text x="400" y="94">D</text>
+    <circle cx="490" cy="210" r="30" fill="#5b8fd6"/><text x="490" y="214">E</text>
+    <circle cx="570" cy="120" r="24" fill="#8fb8e8"/><text x="570" y="124">F</text>
+    <circle cx="150" cy="260" r="22" fill="#14466b"/><text x="150" y="264">G</text>
+    <circle cx="350" cy="250" r="26" fill="#0d2340"/><text x="350" y="254">H</text>
+    <circle cx="520" cy="60"  r="20" fill="#14b8d4"/><text x="520" y="64">I</text>
+    <circle cx="60"  cy="90"  r="26" fill="#2a78d6"/><text x="60"  y="94">J</text>
+    <circle cx="250" cy="60"  r="20" fill="#5b8fd6"/><text x="250" y="64">K</text>
+    <circle cx="450" cy="150" r="22" fill="#8fb8e8"/><text x="450" y="154">L</text>
+  </g>
+</svg>
+</div>
+<div class="ctrl"><button id="entrar">Entrar</button><button id="salir">Salir</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 12 burbujas: cada una parte de un desplazamiento aleatorio (±140 px) y una rotación (±120°), y aterriza con rebote. Muy vistoso para nubes de puntos y burbujas.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/explosion-entrada.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/explosion-entrada.js) ===== */
+// Entrada por explosión: cada marca parte dispersa, rotada y en posición
+// aleatoria, y vuela hasta su sitio con un pequeño rebote al aterrizar.
+// c.salir() dispersa de vuelta. Las etiquetas viajan con su marca.
+LifeFX.efecto('explosion-entrada', { titulo: 'Entrada por explosión', para: ['dispersion', 'burbujas', 'treemap', 'red'], costo: 'medio', descripcion: 'Todos los elementos aparecen dispersos, rotados y en posiciones aleatorias, y vuelan hasta su sitio con un pequeño rebote al aterrizar; al salir, se dispersan de vuelta.', aplicar: function (c) {
+  function dispersa(m) {
+    var ang = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 90;
+    m.style.setProperty('--fxDx', Math.round(Math.cos(ang) * dist) + 'px');
+    m.style.setProperty('--fxDy', Math.round(Math.sin(ang) * dist) + 'px');
+    m.style.setProperty('--fxRot', Math.round(Math.random() * 240 - 120) + 'deg');
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
+  }
+  function entrar() {
+    c.marks.forEach(function (m, i) {
+      dispersa(m);
+      m.style.animation = 'none';
+      void m.getBoundingClientRect();
+      m.style.animation = 'fxExplosion .8s cubic-bezier(.2,.9,.3,1.3) ' + (i * 0.04).toFixed(2) + 's both';
+    });
+  }
+  function salir() {
+    c.marks.forEach(function (m, i) {
+      dispersa(m);
+      m.style.animation = 'none';
+      void m.getBoundingClientRect();
+      m.style.animation = 'fxExplosionOut .45s ease-in ' + (i * 0.02).toFixed(2) + 's both';
+    });
+  }
+  entrar();
+  return { entrar: entrar, salir: salir };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 12 burbujas de ejemplo (etiquetas genéricas A–L). Cada burbuja es un
+   <g> con círculo + texto para que la etiqueta viaje con su marca. */
+(function () {
+  var svg = document.getElementById('demo');
+  var g = document.getElementById('burbujas');
+  // Agrupa círculo + texto por burbuja (el SVG de la demo los trae sueltos).
+  var circles = [].slice.call(g.querySelectorAll('circle'));
+  var texts = [].slice.call(g.querySelectorAll('text'));
+  var marks = circles.map(function (c, i) {
+    var wrap = LifeFX.u.mk('g', {});
+    var cx = +c.getAttribute('cx'), cy = +c.getAttribute('cy');
+    c.setAttribute('cx', 0); c.setAttribute('cy', 0);
+    var t = texts[i];
+    t.setAttribute('x', 0); t.setAttribute('y', 4);
+    wrap.appendChild(c); wrap.appendChild(t);
+    wrap.setAttribute('transform', 'translate(' + cx + ',' + cy + ')');
+    g.appendChild(wrap);
+    return wrap;
+  });
+  var ctl = LifeFX.efectos['explosion-entrada'].aplicar({
+    svg: svg, tipo: 'burbujas', marks: marks, ws: marks.map(function () { return 1; }),
+    shares: marks.map(function () { return 1 / marks.length; }), u: LifeFX.u, FX: LifeFX
+  });
+  document.getElementById('entrar').addEventListener('click', ctl.entrar);
+  document.getElementById('salir').addEventListener('click', ctl.salir);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Línea de tiempo de hitos — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .eje{stroke-dasharray:640;stroke-dashoffset:640;animation:traza 1.2s ease forwards}
+  @keyframes traza{to{stroke-dashoffset:0}}
+  .hito{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.2,1.4,.4,1) both;cursor:pointer}
+  @keyframes pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+  .hito:hover{filter:brightness(1.25)}
+  .hito.act circle{stroke:#142033;stroke-width:2.5}
+  .detalle{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px;background:#f8fafc}
+  .detalle b{color:var(--navy)}
+  .detalle .fecha{font-size:12px;color:var(--mut)}
+  .detalle p{margin:4px 0 0;font-size:13px;color:var(--mut)}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.eje{stroke-dashoffset:0;animation:none}.hito{animation:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Línea de tiempo de hitos<span class="tag">linea-tiempo · costo medio</span></h1>
+  <p class="desc">Eventos con fecha sobre una línea horizontal, con etiquetas alternadas arriba y abajo y burbujas de tamaño según importancia. La línea se traza y los hitos aparecen en orden cronológico; toca uno para ver su tarjeta.</p>
+  <div id="chart"></div>
+  <div class="detalle" id="detalle"><b>Toca un hito</b><p>Debajo de la línea corre la serie acumulada del periodo.</p></div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (hitos de un proyecto, fechas ilustrativas).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var HITOS=[
+    {f:'2026-01-12',t:'Arranque del proyecto',d:'Se define el alcance y los responsables de cada fase.',imp:2},
+    {f:'2026-02-20',t:'Primera versión',d:'Se publica la primera versión interna para pruebas.',imp:3},
+    {f:'2026-04-08',t:'Piloto con 2 equipos',d:'Dos equipos empiezan a trabajar con el tablero en vivo.',imp:2},
+    {f:'2026-06-15',t:'Revisión de mitad de año',d:'Se ajustan las metas con lo aprendido del piloto.',imp:3},
+    {f:'2026-08-03',t:'Lanzamiento general',d:'El tablero se abre a todos los equipos.',imp:4},
+    {f:'2026-10-19',t:'Nuevo módulo de misiones',d:'Se suman las misiones semanales con puntos por equipo.',imp:3},
+    {f:'2026-11-30',t:'Cierre de año',d:'Se publica la versión final del año con todos los módulos.',imp:2}
+  ];
+  function parse(s){ var p=s.split('-'); return new Date(+p[0],+p[1]-1,+p[2]); }
+  var INI=new Date(2026,0,1), FIN=new Date(2026,11,31);
+  var W=660,L=20,R=20,Y=110,H=210;
+  var x=function(f){ return L+(f-INI)/(FIN-INI)*(W-L-R); };
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Línea de tiempo con hitos'});
+  // serie acumulada (área tenue bajo la línea)
+  var pts=[]; for(var i=0;i<=24;i++){ var f=new Date(INI.getTime()+i*(FIN-INI)/24); pts.push([x(f),Y+52-30*Math.pow(i/24,1.4)-8*Math.sin(i/3)]); }
+  var area='M'+pts[0][0].toFixed(1)+','+(Y+52)+' L'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L')+' L'+pts[pts.length-1][0].toFixed(1)+','+(Y+52)+' Z';
+  svg.appendChild(el('path',{d:area,fill:'#2a78d6','fill-opacity':0.10}));
+  svg.appendChild(el('path',{d:'M'+pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L'),fill:'none',stroke:'#2a78d6','stroke-width':1.5,'stroke-opacity':0.5}));
+  svg.appendChild(el('text',{x:L,y:Y+72,'font-size':10.5},'Serie acumulada del periodo'));
+  // eje
+  svg.appendChild(el('line',{x1:L,x2:W-R,y1:Y,y2:Y,stroke:'#12355b','stroke-width':2.5,class:'eje'}));
+  // meses
+  for(var m=0;m<12;m++){ var fm=new Date(2026,m,1); svg.appendChild(el('text',{x:x(fm),y:Y+18,'font-size':10,'text-anchor':'middle'},MESES[m])); }
+  var detalle=document.getElementById('detalle');
+  HITOS.forEach(function(hito,i){
+    var f=parse(hito.f), cx=x(f), arriba=i%2===0;
+    var g=el('g',{class:'hito'});
+    g.style.animationDelay=(0.5+i*0.35)+'s';
+    var r=5+hito.imp*2;
+    g.appendChild(el('line',{x1:cx,x2:cx,y1:arriba?Y-r-22:Y+r+2,y2:arriba?Y-r:Y+r,stroke:'#a3acbf'}));
+    g.appendChild(el('circle',{cx:cx,cy:Y,r:r,fill:['#2a78d6','#1baf7a','#eda100','#6250d6'][i%4],stroke:'#fff','stroke-width':1.5}));
+    var tx=el('text',{x:cx,y:arriba?Y-r-28:Y+r+18,'font-size':11.5,'text-anchor':'middle',fill:'#142033','font-weight':600},hito.t);
+    g.appendChild(tx);
+    g.appendChild(el('text',{x:cx,y:arriba?Y-r-28+13:Y+r+18+13,'font-size':10,'text-anchor':'middle'},f.getDate()+' '+MESES[f.getMonth()]+' '+f.getFullYear()));
+    g.addEventListener('click',function(){
+      document.querySelectorAll('.hito').forEach(function(h){h.classList.remove('act');});
+      g.classList.add('act');
+      detalle.innerHTML='<b>'+hito.t+'</b> <span class="fecha">'+f.getDate()+' de '+MESES[f.getMonth()]+' de '+f.getFullYear()+'</span><p>'+hito.d+'</p>';
+    });
+    g.appendChild(el('title',{},hito.t+' — '+f.getDate()+' '+MESES[f.getMonth()]+' '+f.getFullYear()));
+    svg.appendChild(g);
+  });
+  document.getElementById('chart').appendChild(svg);
+})();
+</script>
+</body>
+</html>

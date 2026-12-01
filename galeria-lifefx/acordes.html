@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagrama de acordes — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.leyenda{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:10px;font-size:13px}
+.leyenda div{display:flex;align-items:center;gap:8px;border-radius:8px;padding:4px 6px;cursor:default}
+.leyenda .punto{width:10px;height:10px;border-radius:3px;flex:none}
+.leyenda b{margin-left:auto;font-variant-numeric:tabular-nums}
+.leyenda div.resalta{background:var(--line)}
+.cinta{transition:opacity .2s}
+.nodo{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Diagrama de acordes</h1>
+  <p class="lead">Flujos entre áreas en un círculo: cada área es un arco exterior y las cintas interiores unen origen y destino con grosor según el volumen. Las cintas aparecen por grosor y laten con el flujo; al pasar el cursor sobre un arco, solo sus cintas quedan visibles.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 400 400" width="100%" role="img" aria-label="Diagrama de acordes con transferencias entre cinco áreas, Soporte y Ventas las mayores"></svg>
+    <div class="leyenda" id="leyenda"></div>
+    <button id="repetir" type="button">Repetir animación</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var nodos = ['Ventas', 'Soporte', 'Cobranza', 'Retención', 'Calidad'];
+var colores = ['#0f7f86', '#12355b', '#14b8d4', '#f2a541', '#5aa469'];
+// Matriz simétrica de transferencias (ejemplo genérico)
+var matriz = [
+  [0, 42, 18, 9, 6],
+  [42, 0, 31, 14, 8],
+  [18, 31, 0, 22, 11],
+  [9, 14, 22, 0, 17],
+  [6, 8, 11, 17, 0]
+];
+var cx = 200, cy = 200, R = 128, PAD = 4;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function pt(aDeg, r){ var a = aDeg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+function arco(a0, a1, r){
+  var p0 = pt(a0, r), p1 = pt(a1, r);
+  var large = (a1 - a0) > 180 ? 1 : 0;
+  return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
+}
+var totales = matriz.map(function(fila){ return fila.reduce(function(s, v){ return s + v; }, 0); });
+var total = totales.reduce(function(s, v){ return s + v; }, 0) / 2;
+var escala = (360 - nodos.length * PAD) / total; // grados por unidad de flujo
+var arcoNodo = [], ang = -90;
+nodos.forEach(function(n, i){
+  var span = totales[i] * escala;
+  arcoNodo.push({ inicio: ang, fin: ang + span, mid: ang + span / 2 });
+  ang += span + PAD;
+});
+// Sub-arcos por flujo dentro de cada nodo
+var sub = {};
+nodos.forEach(function(n, i){
+  var cur = arcoNodo[i].inicio;
+  nodos.forEach(function(m, j){
+    if (i === j) return;
+    var f = matriz[i][j];
+    if (f > 0){ sub[i + '-' + j] = { a0: cur, a1: cur + f * escala }; cur += f * escala; }
+  });
+});
+function cintaPath(si, sj){
+  var A0 = pt(si.a0, R), A1 = pt(si.a1, R), B1 = pt(sj.a1, R), B0 = pt(sj.a0, R);
+  function ctrl(p){ return [cx + (p[0] - cx) * 0.35, cy + (p[1] - cy) * 0.35]; }
+  var c1 = ctrl(A1), c2 = ctrl(B1), c3 = ctrl(B0), c4 = ctrl(A0);
+  function f(p){ return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
+  return 'M' + f(A0) + ' A' + R + ' ' + R + ' 0 0 1 ' + f(A1) +
+         ' C' + f(c1) + ' ' + f(c2) + ' ' + f(B1) +
+         ' A' + R + ' ' + R + ' 0 0 0 ' + f(B0) +
+         ' C' + f(c3) + ' ' + f(c4) + ' ' + f(A0) + ' Z';
+}
+// Flujos ordenados por grosor (las cintas gruesas aparecen primero)
+var flujos = [];
+for (var i = 0; i < nodos.length; i++) for (var j = i + 1; j < nodos.length; j++){
+  if (matriz[i][j] > 0) flujos.push({ i: i, j: j, v: matriz[i][j] });
+}
+flujos.sort(function(a, b){ return b.v - a.v; });
+var cintas = [];
+var gCintas = el('g', {});
+svg.appendChild(gCintas);
+flujos.forEach(function(f, k){
+  var c = el('path', { d: cintaPath(sub[f.i + '-' + f.j], sub[f.j + '-' + f.i]),
+    fill: colores[f.i], opacity: 0, 'class': 'cinta' });
+  var titulo = el('title', {});
+  titulo.textContent = nodos[f.i] + ' ↔ ' + nodos[f.j] + ': ' + f.v;
+  c.appendChild(titulo);
+  gCintas.appendChild(c);
+  cintas.push({ el: c, i: f.i, j: f.j, v: f.v, delay: k * 0.09, dur: 0.5, fase: Math.random() * 6 });
+});
+// Arcos de nodo + etiquetas
+var arcosNodo = [];
+nodos.forEach(function(n, i){
+  var a = el('path', { d: arco(arcoNodo[i].inicio, arcoNodo[i].fin, R), fill: 'none',
+    stroke: colores[i], 'stroke-width': 16, 'class': 'nodo' });
+  svg.appendChild(a);
+  arcosNodo.push(a);
+  var lp = pt(arcoNodo[i].mid, R + 30);
+  var t = el('text', { x: lp[0], y: lp[1] + 4, 'text-anchor': 'middle', 'font-size': '12', 'font-weight': '600', fill: 'var(--fg)' });
+  t.textContent = n;
+  svg.appendChild(t);
+});
+svg.appendChild(el('circle', { cx: cx, cy: cy, r: 56, fill: 'var(--card)', opacity: .9 }));
+var centro = el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'font-size': '15', 'font-weight': '700', fill: 'var(--fg)' });
+centro.textContent = 'Transferencias';
+var centro2 = el('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', 'font-size': '12', fill: 'var(--mut)' });
+centro2.textContent = 'entre áreas · ejemplo';
+svg.appendChild(centro); svg.appendChild(centro2);
+// Leyenda + hover de nodo
+var ley = document.getElementById('leyenda');
+var filas = [];
+nodos.forEach(function(n, i){
+  var row = document.createElement('div');
+  row.innerHTML = '<span class="punto" style="background:' + colores[i] + '"></span><span>' + n + '</span><b>' + totales[i] + '</b>';
+  ley.appendChild(row); filas.push(row);
+  function resalta(on){
+    cintas.forEach(function(c){
+      c.el.style.opacity = on ? ((c.i === i || c.j === i) ? 0.85 : 0.06) : '';
+    });
+    row.classList.toggle('resalta', on);
+  }
+  row.addEventListener('mouseenter', function(){ resalta(true); });
+  row.addEventListener('mouseleave', function(){ resalta(false); });
+  arcosNodo[i].addEventListener('mouseenter', function(){ resalta(true); });
+  arcosNodo[i].addEventListener('mouseleave', function(){ resalta(false); });
+});
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+var t0 = null, raf = null, tPulso = 0, ultimoPulso = null;
+function entrada(t){
+  var p = t / 1000, todo = true;
+  cintas.forEach(function(c){
+    var q = Math.max(0, Math.min(1, (p - c.delay) / c.dur));
+    c.el.setAttribute('opacity', (0.55 * easeOutCubic(q)).toFixed(2));
+    if (q < 1) todo = false;
+  });
+  if (!todo) raf = requestAnimationFrame(function(ts){ entrada(ts - t0); });
+  else { ultimoPulso = null; raf = requestAnimationFrame(pulso); }
+}
+function pulso(ts){
+  if (ultimoPulso === null) ultimoPulso = ts;
+  var dt = Math.min(0.05, (ts - ultimoPulso) / 1000); ultimoPulso = ts;
+  tPulso += dt;
+  cintas.forEach(function(c){
+    if (c.el.style.opacity !== '') return; // en hover no late
+    var vel = 1.6 - c.v / 100; // cintas gruesas laten más despacio
+    c.el.setAttribute('opacity', (0.5 + 0.12 * Math.sin(tPulso * vel * 2 + c.fase)).toFixed(2));
+  });
+  raf = requestAnimationFrame(pulso);
+}
+function iniciar(){
+  if (raf) cancelAnimationFrame(raf);
+  cintas.forEach(function(c){ c.el.style.opacity = ''; c.el.setAttribute('opacity', 0); });
+  if (RM){ cintas.forEach(function(c){ c.el.setAttribute('opacity', 0.55); }); return; }
+  t0 = performance.now();
+  raf = requestAnimationFrame(function(ts){ entrada(ts - t0); });
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden){ if (raf) cancelAnimationFrame(raf); raf = null; }
+  else if (!RM && !raf){ ultimoPulso = null; raf = requestAnimationFrame(pulso); }
+});
+document.getElementById('repetir').addEventListener('click', iniciar);
+iniciar();
+})();
+</script>
+</body>
+</html>
