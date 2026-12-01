@@ -179,6 +179,20 @@
 
       /* ---------- misiones semanales en la ficha del asesor ---------- */
       .misiones-asesor .mision{font-size:.9rem}
+      /* Segmentador de misiones (orden Jonathan 2026-12-01): solo la
+         misión seleccionada se ve; cada segmento lleva su marca de
+         estado (✓/✗/–) y color, así el cumplimiento se ve ahí mismo.
+         [hidden] no sirve aquí (display:flex lo pisa): se usa .sel. */
+      .misiones-asesor .mision{display:none}
+      .misiones-asesor .mision.sel{display:flex}
+      .misiones-seg{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 2px}
+      .misiones-seg button{flex:1 1 0;min-width:0;padding:4px 2px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);color:var(--ink-2);font-family:inherit;font-size:.78rem;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .misiones-seg button .mk{display:block;font-size:.95rem;font-weight:800}
+      .misiones-seg button.ok{color:var(--ok);border-color:var(--ok)}
+      .misiones-seg button.no{color:var(--long);border-color:var(--long)}
+      .misiones-seg button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+      .misiones-seg button[aria-pressed="true"].ok{background:var(--ok);border-color:var(--ok);color:#fff}
+      .misiones-seg button[aria-pressed="true"].no{background:var(--long);border-color:var(--long);color:#fff}
 
       /* ---------- insignias y medallas (gamificación) ----------
          Fila dentro de "Misiones de la semana": medallón por nivel +
@@ -731,8 +745,9 @@ function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd><
    usuario; NS = contestadas ≤20 s / total contestadas). Si el JSON
    trae esos cuatro campos en null, se muestran como "sin dato".
    Recibidas, % atendidas y abandonadas NO existen por asesor
-   (la llamada abandonada no tiene login atribuible): se muestran
-   como "sin dato". Nunca estimado ni derivado. */
+   (la llamada abandonada no tiene login atribuible): por orden de
+   Jonathan (2026-12-01) ya NO se muestran en la ficha. Nunca
+   estimado ni derivado. */
 /* Composición del TMO: los segundos vienen redondeados de Tableau y
    pueden sumar 1 s menos que el TMO (Karen 376/377, Luis 360/361).
    El componente mayor absorbe la diferencia (máx 2 s, escala de
@@ -790,10 +805,18 @@ function contenidoMisionesAsesor(a){
   var ms=misionesAsesor(a);
   if(!ms) return '<div class="misiones-asesor"><h3>Misiones de la semana</h3><p class="empty">Sin dato semanal todavía: el JSON en vivo aún no trae la semana.</p>'+contenidoMedallasMes(a)+'</div>';
   var pts=0; ms.forEach(function(m){ if(m.val!==null&&m.ok) pts++; });
+  var corto={ns:'NS',tmo:'TMO',asa:'ASA',fcr:'FCR',nps:'NPS',enc:'ENC',at:'AT'};
   var h='<div class="misiones-asesor"><h3>Misiones de la semana · '+pts+' de '+ms.length+' · '+pts+(pts===1?' punto':' puntos')+'</h3>';
   h+=contenidoInsignias(a);
-  ms.forEach(function(m){
-    h+='<div class="mision"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
+  h+='<div class="misiones-seg" role="group" aria-label="Misiones de la semana">';
+  ms.forEach(function(m,i){
+    var est=m.val===null?'sindato':(m.ok?'ok':'no');
+    var mk=m.val===null?'–':(m.ok?'✓':'✕');
+    h+='<button type="button" data-mision-seg="'+i+'" class="'+est+'" aria-pressed="'+(i===0?'true':'false')+'">'+(corto[m.id]||m.id)+'<span class="mk">'+mk+'</span></button>';
+  });
+  h+='</div>';
+  ms.forEach(function(m,i){
+    h+='<div class="mision'+(i===0?' sel':'')+'" data-mision-det="'+i+'"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
   });
   h+='<p class="empty">Semana '+etiquetaSemana()+' · 1 punto por misión cumplida.</p></div>';
   return h;
@@ -807,11 +830,9 @@ function contenidoFicha(a){
   var h='<div class="ficha"><div class="who"><div class="avatar" style="background:'+c.css+'">'+iniciales(a.nombre)+'</div>'+
     '<div><h2>'+a.nombre+'</h2><div class="cart">'+c.nombre+' · Escritorio '+nEscritorio+' de la zona · noviembre 2026</div></div></div>'+
     (mot?'<div class="motivo-apoyo '+mot.rol+'">'+mot.txt+'</div>':'')+
+    contenidoMisionesAsesor(a)+
     '<dl class="kv">'+
-    filaKv('Recibidas', sindatoHtml())+
     filaKv('Atendidas', '<b class="mono">'+fmt(a.atendidas)+'</b>')+
-    filaKv('% atendidas', sindatoHtml())+
-    filaKv('Abandonadas', sindatoHtml())+
     filaKv('Demoradas', '<b class="mono">'+fmt(a.demoradas)+'</b>')+
     filaKv('Nivel de servicio', nsConN(a)||sindatoHtml())+
     filaKv('TMO', '<b class="mono">'+fmtTMO(a.tmo)+'</b>')+
@@ -824,7 +845,6 @@ function contenidoFicha(a){
     filaKv('FCR', a.fcr===null?sindatoHtml():('<b class="mono">'+fmtPct1(a.fcr.toFixed(1))+' %</b> (n='+fmt(a.fcrN)+')'))+
     filaKv('Ocupación', a.ocupacion===null?sindatoHtml():('<b class="mono">'+fmtPct1(a.ocupacion.toFixed(1))+' %</b>'))+
     '</dl>'+
-    contenidoMisionesAsesor(a)+
     '<h3>Composición del TMO</h3>';
   h+=composicionAjustada(f, a.tmo).map(function(p){
     return '<div class="tmo-row"><div class="tr-lab"><span>'+p[0]+'</span><b>'+fmtTMO(p[1])+' ('+fmtPct1(p[2].toFixed(1))+' %)</b></div><div class="tmo-bar"><i style="width:'+p[2]+'%"></i></div></div>';
@@ -842,6 +862,16 @@ function cablearFicha(cont,a){
   if(bE) bE.onclick=function(){ if(window.__enfocarAsesor) window.__enfocarAsesor(a.id); };
   var bC=cont.querySelector('[data-accion="cartera"]');
   if(bC) bC.onclick=function(){ setFiltro(a.cartera); };
+  var segs=cont.querySelectorAll('[data-mision-seg]');
+  segs.forEach(function(b){
+    b.onclick=function(){
+      var i=b.getAttribute('data-mision-seg');
+      segs.forEach(function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
+      cont.querySelectorAll('[data-mision-det]').forEach(function(d){
+        if(d.getAttribute('data-mision-det')===i) d.classList.add('sel'); else d.classList.remove('sel');
+      });
+    };
+  });
 }
 /* ---------- Ficha del asesor: overlay sobre el piso ----------
    Sin ficha abierta no hay overlay y el piso ocupa toda la
