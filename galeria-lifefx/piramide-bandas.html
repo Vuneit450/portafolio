@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pirámide — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .banda{transform-box:fill-box;transform-origin:center;animation:crece .7s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes crece{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .respira{animation:respira 3.2s ease-in-out infinite}
+  @keyframes respira{0%,100%{opacity:1}50%{opacity:.55}}
+  .barra{cursor:pointer;transition:filter .15s}
+  .barra:hover{filter:brightness(1.35)}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Pirámide · dos series enfrentadas</h1>
+  <p class="desc">Personas por banda de puntuación: a la izquierda bajo la meta, a la derecha en meta. Las barras crecen desde el eje central, banda por banda; la banda mayor respira.</p>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Pirámide de bandas">
+    <line x1="320" y1="20" x2="320" y2="360" stroke="#263445" stroke-width="1"/>
+    <text x="310" y="34" fill="#9aa9b9" font-size="12" text-anchor="end">Bajo la meta</text>
+    <text x="330" y="34" fill="#9aa9b9" font-size="12" text-anchor="start">En meta</text>
+    <g id="bandas"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var bandas=[
+    {et:'90 – 100', izq:4, der:22},
+    {et:'80 – 89',  izq:9, der:18},
+    {et:'70 – 79',  izq:14, der:11},
+    {et:'60 – 69',  izq:12, der:5},
+    {et:'Menos de 60', izq:8, der:2}
+  ];
+  var max=22, g=document.getElementById('bandas'), NS='http://www.w3.org/2000/svg';
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  bandas.forEach(function(b,i){
+    var y=52+i*58, h=40, wi=b.izq/max*260, wd=b.der/max*260;
+    function barra(x,w,color,txt){
+      var r=document.createElementNS(NS,'rect');
+      r.setAttribute('x',x); r.setAttribute('y',y); r.setAttribute('width',w); r.setAttribute('height',h);
+      r.setAttribute('rx',4); r.setAttribute('fill',color); r.setAttribute('class','barra banda');
+      if(!reduce) r.style.animationDelay=(i*0.18)+'s';
+      var t=document.createElementNS(NS,'title'); t.textContent=b.et+': '+txt+' personas';
+      r.appendChild(t); g.appendChild(r);
+    }
+    barra(320-wi, wi, '#e34948', b.izq);
+    barra(320, wd, '#1baf7a', b.der);
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',320); t.setAttribute('y',y+h/2+4); t.setAttribute('fill','#e6edf4');
+    t.setAttribute('font-size','12'); t.setAttribute('text-anchor','middle'); t.textContent=b.et;
+    g.appendChild(t);
+    var vi=document.createElementNS(NS,'text');
+    vi.setAttribute('x',316-wi); vi.setAttribute('y',y+h/2+4); vi.setAttribute('fill','#e6edf4');
+    vi.setAttribute('font-size','12'); vi.setAttribute('text-anchor','end'); vi.textContent=b.izq;
+    g.appendChild(vi);
+    var vd=document.createElementNS(NS,'text');
+    vd.setAttribute('x',324+wd); vd.setAttribute('y',y+h/2+4); vd.setAttribute('fill','#e6edf4');
+    vd.setAttribute('font-size','12'); vd.setAttribute('text-anchor','start'); vd.textContent=b.der;
+    g.appendChild(vd);
+  });
+  // la banda mayor (90-100 en meta) respira
+  var mayor=g.querySelectorAll('.barra')[1];
+  if(mayor && !reduce) mayor.classList.add('respira');
+})();
+</script>
+</body>
+</html>

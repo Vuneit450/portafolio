@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enjambre · Nivel de servicio</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: "Segoe UI", Arial, sans-serif; padding: 24px; }
+  .card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; max-width: 720px; margin: 0 auto; padding: 20px 22px 16px; }
+  h1 { font-size: 20px; color: #0D2340; font-weight: 700; }
+  .legend { font-size: 12px; color: #7a8ba0; margin-top: 4px; }
+  svg { width: 100%; height: auto; display: block; margin-top: 10px; }
+  .axis { stroke: #dbe4ef; stroke-width: 1; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; stroke-dasharray: 3 3; }
+  .tick { fill: #7a8ba0; font-size: 11px; }
+  .axis-label { fill: #33475b; font-size: 12px; font-weight: 600; }
+  .goal-line { stroke: #1baf7a; stroke-width: 2; stroke-dasharray: 6 4; }
+  .goal-label { fill: #1baf7a; font-size: 12px; font-weight: 700; }
+  .dot { cursor: pointer; transition: opacity .2s; }
+  .dot circle { stroke: #fff; stroke-width: 1.5; }
+  .dot.low circle { fill: #eb6834; }
+  .dot.mid circle { fill: #2a78d6; }
+  .dot.high circle { fill: #1baf7a; }
+  .dot.hover circle { stroke: #0D2340; stroke-width: 2.5; }
+  .tooltip { fill: #0D2340; font-size: 12px; font-weight: 600; }
+  .tooltip-bg { fill: #fff; stroke: #dbe4ef; rx: 6; }
+  .dense { animation: breathe 4s ease-in-out infinite; transform-origin: 0 0; }
+  @keyframes breathe { 0%,100% { opacity: .55; } 50% { opacity: .95; } }
+  .goal-pulse { animation: goalpulse 3s ease-in-out infinite; }
+  @keyframes goalpulse { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .dense, .goal-pulse { animation: none !important; }
+    .dot circle { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Enjambre · Nivel de servicio (%)</h1>
+  <p class="legend">Datos de ejemplo · BINATSA — 60 valores; cada punto es un agente</p>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Gráfico de enjambre de nivel de servicio">
+    <defs>
+      <radialGradient id="denseGrad" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#2a78d6" stop-opacity="0.25"/>
+        <stop offset="100%" stop-color="#2a78d6" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <g id="chart"></g>
+  </svg>
+</div>
+<script>
+(function () {
+  var W = 640, H = 360, L = 56, R = 24, AXIS_Y = 300, TOP = 40;
+  var X_MIN = 60, X_MAX = 100, GOAL = 90;
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // --- datos de ejemplo: 60 valores ~ N(88, 4.5) con algunos bajos ---
+  function randn() { var u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  var data = [];
+  for (var i = 0; i < 60; i++) {
+    var v = Math.round(88 + randn() * 4.5);
+    if (i % 12 === 7) v = 72 + Math.floor(Math.random() * 9); // algunos bajos
+    v = Math.max(60, Math.min(100, v));
+    data.push({ id: i + 1, label: 'Agente ' + String(i + 1).padStart(2, '0'), value: v });
+  }
+
+  var x = function (v) { return L + (v - X_MIN) / (X_MAX - X_MIN) * (W - L - R); };
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('chart');
+  function el(tag, attrs) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  // --- zona densa (respira) ---
+  var dense = el('ellipse', { cx: x(88), cy: AXIS_Y - 42, rx: 62, ry: 58, fill: 'url(#denseGrad)', 'class': 'dense' });
+  svg.appendChild(dense);
+
+  // --- rejilla + eje ---
+  [60, 70, 80, 90, 100].forEach(function (t) {
+    svg.appendChild(el('line', { x1: x(t), y1: TOP, x2: x(t), y2: AXIS_Y, 'class': 'grid' }));
+    var lab = el('text', { x: x(t), y: AXIS_Y + 22, 'text-anchor': 'middle', 'class': 'tick' });
+    lab.textContent = t + '%';
+    svg.appendChild(lab);
+  });
+  svg.appendChild(el('line', { x1: L, y1: AXIS_Y, x2: W - R, y2: AXIS_Y, 'class': 'axis' }));
+  var al = el('text', { x: (L + W - R) / 2, y: AXIS_Y + 42, 'text-anchor': 'middle', 'class': 'axis-label' });
+  al.textContent = 'Nivel de servicio (%)';
+  svg.appendChild(al);
+
+  // --- línea de meta ---
+  svg.appendChild(el('line', { x1: x(GOAL), y1: TOP, x2: x(GOAL), y2: AXIS_Y, 'class': 'goal-line goal-pulse' }));
+  var gl = el('text', { x: x(GOAL) + 6, y: TOP + 4, 'class': 'goal-label' });
+  gl.textContent = 'Meta 90 %';
+  svg.appendChild(gl);
+
+  // --- empaquetado: colisión por filas (sin traslapes) ---
+  var r = 7.5, gap = 2, rowH = 2 * r + gap;
+  var sorted = data.slice().sort(function (a, b) { return a.value - b.value; });
+  var placed = []; // {x, y, idx}
+  sorted.forEach(function (d) {
+    var cx = x(d.value);
+    var row = 0, cy;
+    while (true) {
+      cy = AXIS_Y - r - row * rowH;
+      var clash = placed.some(function (p) {
+        return Math.abs(p.y - cy) < rowH - 1 && Math.abs(p.x - cx) < 2 * r + gap - 1;
+      });
+      if (!clash) break;
+      row++;
+    }
+    placed.push({ x: cx, y: cy, d: d });
+  });
+
+  // --- tooltip ---
+  var tipBg = el('rect', { 'class': 'tooltip-bg', width: 118, height: 26, rx: 6, visibility: 'hidden' });
+  var tip = el('text', { 'class': 'tooltip', visibility: 'hidden' });
+  svg.appendChild(tipBg); svg.appendChild(tip);
+
+  // --- puntos: entrada en oleada (extremos primero), luego deslizamiento suave ---
+  var dots = [];
+  var maxDev = Math.max.apply(null, placed.map(function (p) { return Math.abs(p.d.value - 88); }));
+  placed.forEach(function (p) {
+    var cls = p.d.value < 80 ? 'low' : (p.d.value >= GOAL ? 'high' : 'mid');
+    var g = el('g', { 'class': 'dot ' + cls });
+    var c = el('circle', { cx: p.x, cy: AXIS_Y - r, r: r, opacity: 0 });
+    g.appendChild(c);
+    svg.appendChild(g);
+    dots.push({ g: g, c: c, p: p });
+
+    var delay = (1 - Math.abs(p.d.value - 88) / (maxDev || 1)) * 900; // extremos llegan primero
+    function arrive() {
+      c.setAttribute('opacity', 1);
+      if (!reduced) {
+        c.style.transition = 'cy 0.9s cubic-bezier(.34,1.56,.64,1), opacity .4s ease';
+        c.setAttribute('cy', p.y);
+      } else {
+        c.setAttribute('cy', p.y);
+      }
+    }
+    if (reduced) { c.setAttribute('opacity', 1); c.setAttribute('cy', p.y); }
+    else setTimeout(arrive, delay);
+
+    g.addEventListener('mouseenter', function () {
+      g.classList.add('hover');
+      var txt = p.d.label + ' · ' + p.d.value + '%';
+      tip.textContent = txt;
+      var tx = Math.min(Math.max(p.x - 59, 8), W - 126);
+      var ty = Math.max(p.y - 44, 8);
+      tipBg.setAttribute('x', tx); tipBg.setAttribute('y', ty); tipBg.setAttribute('visibility', 'visible');
+      tip.setAttribute('x', tx + 9); tip.setAttribute('y', ty + 17); tip.setAttribute('visibility', 'visible');
+    });
+    g.addEventListener('mouseleave', function () {
+      g.classList.remove('hover');
+      tipBg.setAttribute('visibility', 'hidden');
+      tip.setAttribute('visibility', 'hidden');
+    });
+  });
+})();
+</script>
+</body>
+</html>

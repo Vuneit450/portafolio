@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puntos de Cleveland — Nivel de servicio por equipo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f4f7fb;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #33475b;
+    padding: 24px;
+  }
+  .card {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #dbe4ef;
+    border-radius: 12px;
+    padding: 20px 24px 16px;
+  }
+  h1 { font-size: 19px; color: #0D2340; font-weight: 700; }
+  .legend { font-size: 12px; color: #7a8ba0; margin-top: 4px; }
+  .legend .sw { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 10px; vertical-align: baseline; }
+  .legend .sw:first-child { margin-left: 0; }
+  svg { width: 100%; height: auto; display: block; margin-top: 10px; }
+  .row-label { font-size: 11.5px; fill: #33475b; }
+  .row-value { font-size: 11.5px; font-weight: 700; fill: #0D2340; }
+  .guide { stroke: #e8eef6; stroke-width: 2; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .tick { font-size: 10px; fill: #7a8ba0; }
+  .goal-label { font-size: 10.5px; font-weight: 700; fill: #eda100; }
+  .goal-line { stroke: #eda100; stroke-width: 2; stroke-dasharray: 6 4; animation: goalPulse 2.4s ease-in-out infinite; }
+  @keyframes goalPulse {
+    0%, 100% { stroke-opacity: 1; }
+    50% { stroke-opacity: 0.35; }
+  }
+  .dot { stroke: #ffffff; stroke-width: 2; }
+  .dot.lowest { fill: #eb6834; animation: lowBlink 1.2s ease-in-out infinite; }
+  @keyframes lowBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .goal-line, .dot.lowest { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Puntos de Cleveland — Nivel de servicio por equipo</h1>
+    <p class="legend">Datos de ejemplo &middot; BINATSA
+      <span class="sw" style="background:#1baf7a"></span>Meta o m&aacute;s
+      <span class="sw" style="background:#2a78d6"></span>80&ndash;89 %
+      <span class="sw" style="background:#eda100"></span>Menos de 80 %
+      <span class="sw" style="background:#eb6834"></span>M&aacute;s bajo
+    </p>
+    <svg viewBox="0 0 640 360" role="img" aria-label="Dot plot de Cleveland: nivel de servicio por equipo, de 97 % a 71 %, meta 90 %">
+      <!-- rejilla vertical 60-100 -->
+      <g>
+        <line class="grid" x1="120" y1="14" x2="120" y2="322"></line>
+        <line class="grid" x1="220" y1="14" x2="220" y2="322"></line>
+        <line class="grid" x1="320" y1="14" x2="320" y2="322"></line>
+        <line class="grid" x1="420" y1="14" x2="420" y2="322"></line>
+        <line class="grid" x1="520" y1="14" x2="520" y2="322"></line>
+        <text class="tick" x="120" y="340" text-anchor="middle">60 %</text>
+        <text class="tick" x="220" y="340" text-anchor="middle">70 %</text>
+        <text class="tick" x="320" y="340" text-anchor="middle">80 %</text>
+        <text class="tick" x="420" y="340" text-anchor="middle">90 %</text>
+        <text class="tick" x="520" y="340" text-anchor="middle">100 %</text>
+      </g>
+      <!-- línea de meta 90 % -->
+      <line class="goal-line" x1="420" y1="14" x2="420" y2="322"></line>
+      <text class="goal-label" x="420" y="10" text-anchor="middle">META 90 %</text>
+      <g id="rows"></g>
+    </svg>
+  </div>
+<script>
+(function () {
+  var data = [
+    { equipo: "Equipo 01", ns: 97 },
+    { equipo: "Equipo 02", ns: 95 },
+    { equipo: "Equipo 03", ns: 94 },
+    { equipo: "Equipo 04", ns: 93 },
+    { equipo: "Equipo 05", ns: 92 },
+    { equipo: "Equipo 06", ns: 91 },
+    { equipo: "Equipo 07", ns: 90 },
+    { equipo: "Equipo 08", ns: 88 },
+    { equipo: "Equipo 09", ns: 86 },
+    { equipo: "Equipo 10", ns: 83 },
+    { equipo: "Equipo 11", ns: 78 },
+    { equipo: "Equipo 12", ns: 71 }
+  ];
+  var NS = "http://www.w3.org/2000/svg";
+  var x0 = 120, x1 = 520;           // 60 % -> 100 %
+  function x(v) { return x0 + (v - 60) / 40 * (x1 - x0); }
+  function color(v, i) {
+    if (i === data.length - 1) return "#eb6834";
+    if (v >= 90) return "#1baf7a";
+    if (v >= 80) return "#2a78d6";
+    return "#eda100";
+  }
+  var rows = document.getElementById("rows");
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var dots = [];
+  data.forEach(function (d, i) {
+    var y = 28 + i * 25.5;
+    var g = document.createElementNS(NS, "g");
+    var guide = document.createElementNS(NS, "line");
+    guide.setAttribute("class", "guide");
+    guide.setAttribute("x1", x0); guide.setAttribute("x2", x1);
+    guide.setAttribute("y1", y); guide.setAttribute("y2", y);
+    g.appendChild(guide);
+    var label = document.createElementNS(NS, "text");
+    label.setAttribute("class", "row-label");
+    label.setAttribute("x", "110"); label.setAttribute("y", y + 4);
+    label.setAttribute("text-anchor", "end");
+    label.textContent = d.equipo;
+    g.appendChild(label);
+    var dot = document.createElementNS(NS, "circle");
+    dot.setAttribute("class", "dot" + (i === data.length - 1 ? " lowest" : ""));
+    dot.setAttribute("cx", x(d.ns));
+    dot.setAttribute("cy", y);
+    dot.setAttribute("r", 7);
+    dot.setAttribute("fill", color(d.ns, i));
+    g.appendChild(dot);
+    dots.push({ el: dot, from: x0 - x(d.ns) });
+    var val = document.createElementNS(NS, "text");
+    val.setAttribute("class", "row-value");
+    val.setAttribute("x", x1 + 14); val.setAttribute("y", y + 4);
+    val.textContent = d.ns + " %";
+    g.appendChild(val);
+    rows.appendChild(g);
+  });
+  if (!reduced) {
+    dots.forEach(function (d, i) {
+      d.el.animate(
+        [{ transform: "translateX(" + d.from + "px)" }, { transform: "translateX(0px)" }],
+        { duration: 450, delay: 120 + i * 110, easing: "cubic-bezier(.22,.8,.3,1)", fill: "backwards" }
+      );
+    });
+  }
+})();
+</script>
+</body>
+</html>

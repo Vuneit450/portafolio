@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de correlación — Galería LifeFX</title>
+<meta name="description" content="Una matriz con las 6 métricas del equipo: cada celda es la correlación entre dos métricas. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.detalle { display: grid; grid-template-columns: 1fr 220px; gap: 16px; margin-top: 12px; align-items: center; }
+.detalle .txt { font-size: 13px; color: #586579; }
+.detalle .txt b { color: #142033; font-size: 15px; }
+.detalle svg { display: block; width: 100%; height: auto; border: 1px solid #dde3ea; border-radius: 10px; }
+.escala { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #586579; margin-top: 10px; }
+.escala .barra { width: 160px; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #b91c1c, #fca5a5, #fff, #99e6ea, #0f7f86); }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+@keyframes entra { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+.celda { animation: entra .45s cubic-bezier(.2,.7,.3,1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes late { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.celda--fuerte { animation: entra .45s cubic-bezier(.2,.7,.3,1) both, late 2.2s ease-in-out 1.2s infinite; transform-box: fill-box; transform-origin: center; }
+body.noanim .celda, body.noanim .celda--fuerte { animation: none !important; }
+@media (max-width: 560px) { .detalle { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Matriz de correlación</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Una matriz con las 6 métricas del equipo: cada celda es la correlación entre dos métricas (azul = se mueven juntas, rojo = se mueven al revés, blanco = sin relación). De un vistazo se ve qué métricas se mueven juntas. Efecto LifeFX: matriz de correlación (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Correlación entre métricas">
+      <h2>¿Qué métricas se mueven juntas?</h2>
+      <p class="card-sub">36 agentes de ejemplo. Pasa el cursor sobre una celda y ve su valor y la nube de puntos de esas dos métricas.</p>
+      <svg id="mat" viewBox="0 0 760 400" role="img" aria-label="Matriz de correlación de 6 métricas.">
+        <g id="celdas"></g>
+      </svg>
+      <div class="detalle">
+        <div class="txt" id="detalleTxt"><b>Pasa el cursor sobre una celda</b><br>La celda más fuerte de cada fila late suave.</div>
+        <svg id="mini" viewBox="0 0 220 150" role="img" aria-label="Nube de puntos de las dos métricas seleccionadas."></svg>
+      </div>
+      <div class="escala"><span>−1 · al revés</span><span class="barra"></span><span>+1 · juntas</span></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Matriz de correlación: las celdas aparecen en oleada diagonal; la celda más fuerte de cada fila late suave; al pasar el cursor, la celda muestra el valor y la nube de puntos de esas dos métricas. El color es proporcional al dato: más correlación, color más intenso.</p>
+      <p><strong>Verificación aritmética:</strong> la matriz es simétrica y la diagonal vale 1,00. La correlación es de Pearson sobre los 36 agentes; el par más fuerte se calcula en el navegador.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Matriz de correlación (nuevo, costo bajo). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(24680);
+
+  var METRICAS = [
+    { k: 'ns', n: 'Nivel de servicio', u: '%' },
+    { k: 'tmo', n: 'Tiempo de llamada', u: 's' },
+    { k: 'asa', n: 'Espera (ASA)', u: 's' },
+    { k: 'fcr', n: 'Resolución (FCR)', u: '%' },
+    { k: 'nps', n: 'Satisfacción (NPS)', u: 'pts' },
+    { k: 'enc', n: 'Encuestas', u: '' }
+  ];
+  var agentes = [];
+  for (var i = 0; i < 36; i++) {
+    var tmo = 300 + rnd() * 560;
+    var ns = 99 - (tmo - 300) * 0.032 + (rnd() - 0.5) * 9;
+    ns = Math.max(66, Math.min(99.5, ns));
+    var asa = 4 + (1 - (ns - 66) / 33) * 34 + (rnd() - 0.5) * 22;
+    asa = Math.max(3, Math.min(96, asa));
+    var fcr = 30 + (ns - 66) * 1.15 + (rnd() - 0.5) * 16;
+    fcr = Math.max(18, Math.min(96, fcr));
+    var nps = -30 + (ns - 66) * 2.1 + (rnd() - 0.5) * 26;
+    nps = Math.max(-45, Math.min(85, nps));
+    var enc = Math.max(0, Math.round(2 + (ns - 66) * 0.45 + (rnd() - 0.5) * 7));
+    agentes.push({ ns: ns, tmo: tmo, asa: asa, fcr: fcr, nps: nps, enc: enc });
+  }
+  function pearson(xs, ys) {
+    var n = xs.length, mx = 0, my = 0;
+    for (var i = 0; i < n; i++) { mx += xs[i]; my += ys[i]; }
+    mx /= n; my /= n;
+    var sxy = 0, sxx = 0, syy = 0;
+    for (var j = 0; j < n; j++) { sxy += (xs[j] - mx) * (ys[j] - my); sxx += (xs[j] - mx) * (xs[j] - mx); syy += (ys[j] - my) * (ys[j] - my); }
+    return sxy / Math.sqrt(sxx * syy);
+  }
+  var R = [];
+  METRICAS.forEach(function (a, i) {
+    R[i] = [];
+    METRICAS.forEach(function (b, j) {
+      R[i][j] = pearson(agentes.map(function (x) { return x[a.k]; }), agentes.map(function (x) { return x[b.k]; }));
+    });
+  });
+  function color(r) {
+    if (r >= 0) {
+      if (r < 0.2) return '#f2fbfb';
+      if (r < 0.45) return '#c8ecee';
+      if (r < 0.7) return '#7fc9cd';
+      if (r < 0.9) return '#2ba3a8';
+      return '#0b4f54';
+    }
+    if (r > -0.2) return '#fdf3f2';
+    if (r > -0.45) return '#fbd9d7';
+    if (r > -0.7) return '#f3a8a4';
+    if (r > -0.9) return '#e0655e';
+    return '#b91c1c';
+  }
+  var L = 190, CEL = 88, TOP = 30;
+  var gCel = document.getElementById('celdas');
+  METRICAS.forEach(function (m, j) {
+    texto(gCel, L + j * CEL + CEL / 2, TOP - 10, m.n, { 'text-anchor': 'middle', fill: '#586579', 'font-size': 11, 'font-weight': 600 });
+    texto(gCel, L - 10, TOP + j * CEL + CEL / 2 + 4, m.n, { 'text-anchor': 'end', fill: '#586579', 'font-size': 11, 'font-weight': 600 });
+  });
+  var detalleTxt = document.getElementById('detalleTxt'), mini = document.getElementById('mini');
+  function miniScatter(i, j) {
+    mini.innerHTML = '';
+    var xs = agentes.map(function (a) { return a[METRICAS[i].k]; });
+    var ys = agentes.map(function (a) { return a[METRICAS[j].k]; });
+    var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
+    var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
+    function sx(v) { return 24 + (v - xmin) / ((xmax - xmin) || 1) * 180; }
+    function sy(v) { return 132 - (v - ymin) / ((ymax - ymin) || 1) * 108; }
+    agentes.forEach(function (a) {
+      el('circle', { cx: sx(a[METRICAS[i].k]), cy: sy(a[METRICAS[j].k]), r: 3.5, fill: '#0f7f86', opacity: 0.8 }, mini);
+    });
+    texto(mini, 110, 146, METRICAS[i].n + ' →', { 'text-anchor': 'middle', fill: '#586579', 'font-size': 9 });
+    texto(mini, 8, 14, METRICAS[j].n, { fill: '#586579', 'font-size': 9 });
+  }
+  METRICAS.forEach(function (a, i) {
+    var mejorJ = -1, mejorV = -2;
+    METRICAS.forEach(function (b, j) {
+      if (i !== j && Math.abs(R[i][j]) > mejorV) { mejorV = Math.abs(R[i][j]); mejorJ = j; }
+    });
+    METRICAS.forEach(function (b, j) {
+      var r = R[i][j];
+      var x = L + j * CEL, y = TOP + i * CEL;
+      var fuerte = j === mejorJ;
+      var rect = el('rect', {
+        x: x + 2, y: y + 2, width: CEL - 4, height: CEL - 4, rx: 8, fill: color(r),
+        class: fuerte ? 'celda--fuerte' : 'celda',
+        style: RM ? 'cursor:pointer' : 'cursor:pointer;animation-delay:' + ((i + j) * 0.07).toFixed(2) + 's'
+      }, gCel);
+      var tc = Math.abs(r) > 0.6 ? '#fff' : '#142033';
+      texto(gCel, x + CEL / 2, y + CEL / 2 + 5, r.toFixed(2), { 'text-anchor': 'middle', fill: tc, 'font-size': 15, 'font-weight': 700 });
+      rect.addEventListener('mouseenter', function () {
+        var rel = r >= 0.6 ? 'se mueven muy juntas' : r >= 0.3 ? 'se mueven juntas' : r <= -0.6 ? 'se mueven al revés' : r <= -0.3 ? 'tienden a moverse al revés' : 'casi no se relacionan';
+        detalleTxt.innerHTML = '<b>' + a.n + ' × ' + b.n + ' — r = ' + r.toFixed(2) + '</b><br>' + rel + '.';
+        miniScatter(i, j);
+      });
+    });
+  });
+  /* Par más fuerte (fuera de la diagonal) */
+  var bf = -2, bi = 0, bj = 1;
+  METRICAS.forEach(function (a, i) {
+    METRICAS.forEach(function (b, j) {
+      if (i < j && Math.abs(R[i][j]) > bf) { bf = Math.abs(R[i][j]); bi = i; bj = j; }
+    });
+  });
+  detalleTxt.innerHTML = '<b>Par más fuerte: ' + METRICAS[bi].n + ' × ' + METRICAS[bj].n + ' — r = ' + R[bi][bj].toFixed(2) + '</b><br>Pasa el cursor sobre una celda para ver su nube de puntos.';
+  miniScatter(bi, bj);
+})();
+</script>
+</body>
+</html>

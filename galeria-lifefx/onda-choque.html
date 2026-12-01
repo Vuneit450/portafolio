@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · onda-choque — Ping al actualizar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.kpi{font-size:34px;font-weight:700;color:#0d2340;margin:0 0 6px}
+.kpi small{font-size:14px;color:#4a5a75;font-weight:400}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.fxPing{transform-box:fill-box;transform-origin:center;animation:fxPing .9s ease-out forwards}
+@keyframes fxPing{0%{opacity:.75;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Ping al actualizar <code>onda-choque</code></h1>
+<p class="desc">Cuando un valor cruza un umbral o se actualiza, un anillo se expande desde ese elemento y se desvanece (como el ping de un sonar, pero disparado por el evento, no en bucle). El cambio mayor emite el anillo más ancho.</p>
+<div class="demo">
+<p class="kpi"><span id="kpi">74</span> <small>· último valor actualizado (categoría D)</small></p>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Barras de ejemplo con ping al actualizar">
+  <line x1="30" y1="260" x2="620" y2="260" stroke="#dfe5ee" stroke-width="1"/>
+  <g font-family="inherit" font-size="12" fill="#4a5a75" text-anchor="middle">
+    <rect x="52"  y="159" width="56" height="101" rx="4" fill="#0d2340" data-v="42"/><text x="80"  y="280">A</text>
+    <rect x="152" y="97"  width="56" height="163" rx="4" fill="#14466b" data-v="68"/><text x="180" y="280">B</text>
+    <rect x="252" y="128" width="56" height="132" rx="4" fill="#14b8d4" data-v="55"/><text x="280" y="280">C</text>
+    <rect x="352" y="66"  width="56" height="194" rx="4" fill="#2a78d6" data-v="81"/><text x="380" y="280">D</text>
+    <rect x="452" y="109" width="56" height="151" rx="4" fill="#5b8fd6" data-v="63"/><text x="480" y="280">E</text>
+    <rect x="552" y="82"  width="56" height="178" rx="4" fill="#8fb8e8" data-v="74"/><text x="580" y="280">F</text>
+  </g>
+</svg>
+</div>
+<div class="ctrl"><button id="actualizar">Actualizar dato</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Cada clic actualiza una categoría al azar; si el valor nuevo cruza 80, el anillo es ámbar y más grande (umbral). Variante de <code>ondas-radiales</code> (anillos continuos desde el centro, en bucle): aquí el anillo es por evento y nace del elemento que cambió.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/onda-choque.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/onda-choque.js) ===== */
+// Ping al actualizar: cuando una marca cambia (o cruza un umbral), un anillo
+// se expande desde su centro y se desvanece. El cambio mayor emite el anillo
+// más ancho. c.ping(marca, magnitud, umbral) dispara el anillo a mano.
+LifeFX.efecto('onda-choque', { titulo: 'Ping al actualizar', para: ['cifras', 'barras-v', 'calor', 'burbujas'], costo: 'muy bajo', descripcion: 'Cuando un valor cruza un umbral o se actualiza, un anillo se expande desde ese elemento y se desvanece. El cambio mayor emite el anillo más ancho.', aplicar: function (c) {
+  var u = c.u, layer = u.layer(c.svg);
+  function ping(marca, magnitud, umbral) {
+    var k = u.center([marca], c.svg);
+    var r = Math.max(10, k[2] * (0.5 + Math.min(1, Math.abs(magnitud || 0) / 40)));
+    var ring = u.mk('circle', { cx: k[0], cy: k[1], r: r, fill: 'none', stroke: umbral ? '#d97706' : '#2a78d6', 'stroke-width': umbral ? 3 : 2, class: 'fxPing' });
+    layer.appendChild(ring);
+    setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 950);
+  }
+  c.ping = ping; // la app lo llama cuando actualiza un dato
+  if (c.disparar) c.marks.forEach(function (m, i) { ping(m, (c.ws[i] || 0) * 0.1, false); });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: "Actualizar dato" cambia una barra al azar y emite el ping. */
+(function () {
+  var svg = document.getElementById('demo');
+  var marks = [].slice.call(svg.querySelectorAll('rect'));
+  var ws = marks.map(function (r) { return +r.getAttribute('data-v'); });
+  var kpi = document.getElementById('kpi'), kpiNota = document.querySelector('.kpi small');
+  var nombres = ['A', 'B', 'C', 'D', 'E', 'F'], base = 260, esc = 2.4;
+  var ctx = { svg: svg, tipo: 'barras-v', marks: marks, ws: ws, shares: LifeFX.u.shares(ws), u: LifeFX.u, FX: LifeFX };
+  LifeFX.efectos['onda-choque'].aplicar(ctx);
+  document.getElementById('actualizar').addEventListener('click', function () {
+    var i = Math.floor(Math.random() * marks.length);
+    var viejo = ws[i], nuevo = 25 + Math.round(Math.random() * 65);
+    ws[i] = nuevo;
+    var m = marks[i], h = Math.round(nuevo * esc);
+    m.setAttribute('height', h); m.setAttribute('y', base - h);
+    ctx.ping(m, nuevo - viejo, nuevo >= 80);
+    kpi.textContent = nuevo;
+    kpiNota.textContent = '· último valor actualizado (categoría ' + nombres[i] + (nuevo >= 80 ? ' · cruzó 80' : '') + ')';
+  });
+})();
+</script>
+</body>
+</html>

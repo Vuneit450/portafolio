@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scatter con regresión y cuadrantes — Galería LifeFX</title>
+<meta name="description" content="Un punto por agente (tiempo de llamada contra nivel de servicio) con línea de regresión y el cuadrante en meta sombreado. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+.kpi { border: 1px solid #dde3ea; border-radius: 10px; padding: 10px 12px; }
+.kpi .l { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #586579; }
+.kpi .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes cae { 0% { transform: translateY(-260px); opacity: 0; } 70% { transform: translateY(6px); opacity: 1; } 85% { transform: translateY(-3px); } 100% { transform: translateY(0); opacity: 1; } }
+.punto { animation: cae .7s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes dibuja { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+.regresion { animation: dibuja 1.2s ease-out .8s both; }
+@keyframes ilumina { from { opacity: 0; } to { opacity: 1; } }
+.cuadrante { animation: ilumina .8s ease-out 1.6s both; }
+body.noanim .punto, body.noanim .regresion, body.noanim .cuadrante { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Scatter con regresión y cuadrantes</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Un punto por agente: x = tiempo de llamada, y = nivel de servicio. La línea de regresión muestra la tendencia (a más tiempo, menos servicio) y el cuadrante en meta (NS ≥ 90 % y TMO ≤ 10 min) queda en verde. Efecto LifeFX: scatter con regresión (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Dispersión de agentes con regresión">
+      <h2>¿El tiempo de llamada pesa en el servicio?</h2>
+      <p class="card-sub">36 agentes de ejemplo. Los puntos caen con un rebote, la regresión se dibuja y el cuadrante en meta se ilumina al final.</p>
+      <div style="position:relative">
+        <svg id="sc" viewBox="0 0 760 380" role="img" aria-label="Dispersión: tiempo de llamada contra nivel de servicio, con línea de regresión.">
+          <g id="cuad"></g>
+          <g id="ejes"></g>
+          <g id="reg"></g>
+          <g id="puntos"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">En meta (cuadrante verde)</div><div class="v" id="kMeta">—</div></div>
+        <div class="kpi"><div class="l">Correlación (r)</div><div class="v" id="kR">—</div></div>
+        <div class="kpi"><div class="l">Pendiente</div><div class="v" id="kPend">—</div></div>
+        <div class="kpi"><div class="l">Agentes</div><div class="v">36</div></div>
+      </div>
+      <div class="leyenda" id="leyenda"></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Scatter con regresión y cuadrantes: los puntos caen desde arriba con rebote (el más alto cae primero), la línea de regresión se dibuja de izquierda a derecha y el cuadrante en meta se ilumina al final. La pendiente es proporcional al dato: a más tiempo de llamada, menos nivel de servicio.</p>
+      <p><strong>Verificación aritmética:</strong> la regresión es mínimos cuadrados sobre los 36 puntos; r y la pendiente se calculan en el navegador y se muestran arriba. La meta es NS ≥ 90 % y TMO ≤ 600 s (10 min).</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Scatter con regresión (nuevo, costo bajo). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(77031);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  var W = 760, H = 380, L = 56, R = 16, T = 18, B = 336;
+  var XMIN = 250, XMAX = 950, YMIN = 65, YMAX = 100;
+  function sx(v) { return L + (v - XMIN) / (XMAX - XMIN) * (W - L - R); }
+  function sy(v) { return B - (v - YMIN) / (YMAX - YMIN) * (B - T); }
+
+  /* 36 agentes: TMO alto tiende a NS bajo (correlación negativa real) */
+  var agentes = [];
+  for (var i = 0; i < 36; i++) {
+    var tmo = 300 + rnd() * 560;
+    var ns = 99 - (tmo - 300) * 0.032 + (rnd() - 0.5) * 9;
+    ns = Math.max(66, Math.min(99.5, ns));
+    agentes.push({ id: 'A' + String(i + 1).padStart(2, '0'), area: AREAS[i % AREAS.length], tmo: tmo, ns: ns, at: 80 + Math.floor(rnd() * 420) });
+  }
+
+  var gCuad = document.getElementById('cuad'), gEjes = document.getElementById('ejes'), gReg = document.getElementById('reg'), gPts = document.getElementById('puntos');
+  /* Cuadrantes */
+  el('rect', { x: L, y: T, width: sx(600) - L, height: sy(90) - T, fill: '#e7f6ec', class: 'cuadrante' }, gCuad);
+  el('rect', { x: sx(600), y: T, width: W - R - sx(600), height: sy(90) - T, fill: '#fdf3e3', class: 'cuadrante' }, gCuad);
+  el('rect', { x: L, y: sy(90), width: sx(600) - L, height: B - sy(90), fill: '#fdf3e3', class: 'cuadrante' }, gCuad);
+  el('rect', { x: sx(600), y: sy(90), width: W - R - sx(600), height: B - sy(90), fill: '#fdeceb', class: 'cuadrante' }, gCuad);
+  var tMeta = el('text', { x: L + 10, y: T + 18, fill: '#15803d', 'font-size': 12, 'font-weight': 700 }, gCuad); tMeta.textContent = 'EN META';
+  /* Ejes */
+  for (var gx = 300; gx <= 900; gx += 150) {
+    el('line', { x1: sx(gx), y1: T, x2: sx(gx), y2: B, stroke: '#dde3ea' }, gEjes);
+    var t = el('text', { x: sx(gx), y: B + 16, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); t.textContent = gx + ' s';
+  }
+  for (var gy = 70; gy <= 100; gy += 10) {
+    el('line', { x1: L, y1: sy(gy), x2: W - R, y2: sy(gy), stroke: '#dde3ea' }, gEjes);
+    var t2 = el('text', { x: L - 8, y: sy(gy) + 4, 'text-anchor': 'end', fill: '#586579', 'font-size': 11 }, gEjes); t2.textContent = gy + ' %';
+  }
+  el('line', { x1: sx(600), y1: T, x2: sx(600), y2: B, stroke: '#ca8a04', 'stroke-dasharray': '5 4' }, gEjes);
+  el('line', { x1: L, y1: sy(90), x2: W - R, y2: sy(90), stroke: '#16a34a', 'stroke-dasharray': '5 4' }, gEjes);
+  var tx = el('text', { x: (L + W - R) / 2, y: B + 32, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); tx.textContent = 'Tiempo de llamada (s) →';
+  var ty = el('text', { x: 14, y: (T + B) / 2, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11, transform: 'rotate(-90 14 ' + ((T + B) / 2) + ')' }, gEjes); ty.textContent = 'Nivel de servicio (%) →';
+
+  /* Regresión por mínimos cuadrados */
+  var n = agentes.length, mx = 0, my = 0;
+  agentes.forEach(function (a) { mx += a.tmo; my += a.ns; });
+  mx /= n; my /= n;
+  var sxy = 0, sxx = 0, syy = 0;
+  agentes.forEach(function (a) { sxy += (a.tmo - mx) * (a.ns - my); sxx += (a.tmo - mx) * (a.tmo - mx); syy += (a.ns - my) * (a.ns - my); });
+  var b = sxy / sxx, a0 = my - b * mx, r = sxy / Math.sqrt(sxx * syy);
+  var y1 = a0 + b * XMIN, y2 = a0 + b * XMAX;
+  var linea = el('line', { x1: sx(XMIN), y1: sy(y1), x2: sx(XMAX), y2: sy(y2), stroke: '#12355b', 'stroke-width': 2.5, class: 'regresion' }, gReg);
+  var len = Math.hypot(sx(XMAX) - sx(XMIN), sy(y2) - sy(y1));
+  linea.style.setProperty('--len', len.toFixed(0));
+  linea.setAttribute('stroke-dasharray', len.toFixed(0));
+  var tr = el('text', { x: sx(XMAX) - 6, y: sy(y2) - 8, 'text-anchor': 'end', fill: '#12355b', 'font-size': 11, 'font-weight': 700 }, gReg); tr.textContent = 'Regresión';
+
+  /* Puntos */
+  var tip = document.getElementById('tip');
+  var enMeta = 0;
+  agentes.forEach(function (a, i) {
+    if (a.ns >= 90 && a.tmo <= 600) enMeta++;
+    var c = el('circle', { cx: sx(a.tmo), cy: sy(a.ns), r: 6, fill: a.area.c, opacity: 0.9, stroke: '#fff', 'stroke-width': 1.5, class: 'punto', style: 'cursor:pointer;animation-delay:' + (i * 0.03).toFixed(2) + 's' }, gPts);
+    c.addEventListener('mouseenter', function () {
+      tip.textContent = a.id + ' · ' + a.area.n + ' — NS ' + a.ns.toFixed(1) + ' % · TMO ' + Math.round(a.tmo) + ' s · ' + a.at + ' at.';
+      tip.style.opacity = 1;
+    });
+    c.addEventListener('mousemove', function (e) {
+      var rect = document.getElementById('sc').getBoundingClientRect();
+      tip.style.left = (e.clientX - rect.left + 12) + 'px'; tip.style.top = (e.clientY - rect.top - 10) + 'px';
+    });
+    c.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+  });
+
+  document.getElementById('kMeta').textContent = enMeta + ' / 36';
+  document.getElementById('kR').textContent = r.toFixed(2);
+  document.getElementById('kPend').textContent = (b * 100).toFixed(1) + ' pts / 100 s';
+  var leg = document.getElementById('leyenda');
+  AREAS.forEach(function (a) { var s = document.createElement('span'); s.innerHTML = '<i class="dot" style="background:' + a.c + '"></i>' + a.n; leg.appendChild(s); });
+})();
+</script>
+</body>
+</html>

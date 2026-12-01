@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apiladas ↔ agrupadas — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.seg-lab{fill:#fff;font-size:11px;font-weight:600;text-anchor:middle;pointer-events:none}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:middle}
+.controls{display:flex;gap:8px;margin-top:12px}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Apiladas ↔ agrupadas</h1>
+  <p class="sub">El mismo dato en dos lecturas: apilado (parte a todo) y agrupado (comparación directa). Al cambiar el modo, cada segmento se desliza hasta su nueva posición sin desaparecer: la transición misma explica que es el mismo dato.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Mismo dato apilado o agrupado, con interruptor"></svg>
+    <div class="controls">
+      <button type="button" data-modo="apilado" aria-pressed="true">Apilado</button>
+      <button type="button" data-modo="agrupado" aria-pressed="false">Agrupado</button>
+    </div>
+    <div class="legend"><span><i style="background:#0f7f86"></i>Atendidas</span><span><i style="background:#f59e0b"></i>Demoradas</span><span><i style="background:#e11d48"></i>Abandonadas</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var CATS=['Cartera A','Cartera B','Cartera C','Cartera D','Cartera E','Cartera F'];
+  var SERIES=[{n:'Atendidas',c:'#0f7f86'},{n:'Demoradas',c:'#f59e0b'},{n:'Abandonadas',c:'#e11d48'}];
+  var DATA=[[120,18,6],[200,22,10],[150,30,12],[90,10,4],[170,25,8],[110,15,5]];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=50, BASE=330, H=290, STEP=104, BW=64;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  var maxTot=0; DATA.forEach(function(d){maxTot=Math.max(maxTot,d[0]+d[1]+d[2]);});
+  var maxSer=0; DATA.forEach(function(d){d.forEach(function(v){maxSer=Math.max(maxSer,v);});});
+  // geometría de cada layout: {x,y,w,h}
+  function layout(modo){
+    var out=[];
+    CATS.forEach(function(cat,i){
+      var d=DATA[i];
+      if(modo==='apilado'){
+        var y=BASE, scale=H/maxTot;
+        SERIES.forEach(function(s,j){
+          var h=d[j]*scale;
+          out.push({x:X0+i*STEP, y:y-h, w:BW, h:h, cat:i, ser:j});
+          y-=h;
+        });
+      } else {
+        var bw=20, gap=4, scale=H/maxSer, gx=X0+i*STEP;
+        SERIES.forEach(function(s,j){
+          var h=d[j]*scale;
+          out.push({x:gx+j*(bw+gap), y:BASE-h, w:bw, h:h, cat:i, ser:j});
+        });
+      }
+    });
+    return out;
+  }
+  var cells=[];
+  layout('apilado').forEach(function(g){
+    var r=el('rect',{x:g.x,y:BASE,width:g.w,height:0,fill:SERIES[g.ser].c});
+    var lab=el('text',{class:'seg-lab',x:g.x+g.w/2,y:BASE}); lab.textContent='';
+    svg.appendChild(r); svg.appendChild(lab);
+    cells.push({r:r,lab:lab,cur:{x:g.x,y:BASE,w:g.w,h:0},g:g});
+  });
+  CATS.forEach(function(cat,i){
+    var cl=el('text',{class:'cat-lab',x:X0+i*STEP+BW/2,y:BASE+22}); cl.textContent=cat;
+    svg.appendChild(cl);
+  });
+  var eje=el('line',{x1:36,x2:700,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1});
+  svg.insertBefore(eje, svg.firstChild);
+  var modo='apilado', raf=null;
+  function ease(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;}
+  function morph(to){
+    if(raf) cancelAnimationFrame(raf);
+    var from=cells.map(function(c){return {x:c.cur.x,y:c.cur.y,w:c.cur.w,h:c.cur.h};});
+    var t0=performance.now(), DUR=700;
+    function step(now){
+      var k=Math.min(1,(now-t0)/DUR), e=ease(k);
+      cells.forEach(function(c,idx){
+        var a=from[idx], b=to[idx];
+        var x=a.x+(b.x-a.x)*e, y=a.y+(b.y-a.y)*e, w=a.w+(b.w-a.w)*e, h=a.h+(b.h-a.h)*e;
+        c.r.setAttribute('x',x); c.r.setAttribute('y',y);
+        c.r.setAttribute('width',w); c.r.setAttribute('height',Math.max(0,h));
+        c.lab.setAttribute('x',x+w/2); c.lab.setAttribute('y',y+h/2+4);
+        c.lab.textContent = (modo==='apilado' && h>18) ? DATA[c.g.cat][c.g.ser] : '';
+        c.cur={x:x,y:y,w:w,h:h};
+      });
+      if(k<1) raf=requestAnimationFrame(step);
+    }
+    raf=requestAnimationFrame(step);
+  }
+  // entrada: crecer desde la base
+  morph(layout('apilado'));
+  document.querySelectorAll('[data-modo]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      modo=btn.getAttribute('data-modo');
+      document.querySelectorAll('[data-modo]').forEach(function(x){x.setAttribute('aria-pressed', String(x===btn));});
+      morph(layout(modo));
+    });
+  });
+})();
+</script>
+</body>
+</html>

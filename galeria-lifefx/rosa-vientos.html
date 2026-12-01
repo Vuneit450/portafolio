@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosa de los vientos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.leyenda{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mut)}
+.leyenda span{display:flex;align-items:center;gap:6px}
+.leyenda .punto{width:10px;height:10px;border-radius:3px}
+.marcador{animation:marcador 1.8s ease-in-out infinite}
+@keyframes marcador{0%,100%{opacity:.55}50%{opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rosa de los vientos</h1>
+  <p class="lead">Dieciséis direcciones con pétalos apilados por intensidad. Los pétalos se abren desde el norte en sentido horario, cada capa se enciende por turnos y la dirección dominante lleva un marcador.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 360" width="100%" role="img" aria-label="Rosa de los vientos con llamadas por dirección, dominante noreste"></svg>
+    <div class="leyenda">
+      <span><span class="punto" style="background:#7cc7cb"></span>Baja</span>
+      <span><span class="punto" style="background:#0f7f86"></span>Media</span>
+      <span><span class="punto" style="background:#12355b"></span>Alta</span>
+    </div>
+    <button id="repetir" type="button">Repetir animación</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+// 16 direcciones; cada una: [baja, media, alta] (ejemplo genérico)
+var dirs = [
+  { etiqueta: 'N',   v: [14, 9, 5] }, { etiqueta: 'NNE', v: [11, 8, 4] },
+  { etiqueta: 'NE',  v: [18, 13, 9] }, { etiqueta: 'ENE', v: [12, 8, 3] },
+  { etiqueta: 'E',   v: [10, 7, 4] }, { etiqueta: 'ESE', v: [8, 5, 2] },
+  { etiqueta: 'SE',  v: [9, 6, 3] }, { etiqueta: 'SSE', v: [7, 4, 2] },
+  { etiqueta: 'S',   v: [8, 5, 2] }, { etiqueta: 'SSO', v: [6, 4, 1] },
+  { etiqueta: 'SO',  v: [7, 5, 2] }, { etiqueta: 'OSO', v: [6, 3, 1] },
+  { etiqueta: 'O',   v: [9, 6, 3] }, { etiqueta: 'ONO', v: [8, 5, 2] },
+  { etiqueta: 'NO',  v: [12, 8, 4] }, { etiqueta: 'NNO', v: [13, 9, 5] }
+];
+var cx = 180, cy = 180, RMAX = 118, SEP = 1.5, PASO = 22.5;
+var colores = ['#7cc7cb', '#0f7f86', '#12355b'];
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function pt(a, r){ var rad = a * Math.PI / 180; return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)]; }
+function sector(a0, a1, r0, r1){
+  if (r1 - r0 <= 0.5 || a1 - a0 <= 0.1) return '';
+  var p0 = pt(a0, r1), p1 = pt(a1, r1), p2 = pt(a1, r0), p3 = pt(a0, r0);
+  var large = (a1 - a0) > 180 ? 1 : 0;
+  return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + r1 + ' ' + r1 + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) +
+         ' L' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) + ' A' + r0 + ' ' + r0 + ' 0 ' + large + ' 0 ' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' Z';
+}
+var totales = dirs.map(function(d){ return d.v[0] + d.v[1] + d.v[2]; });
+var maxT = Math.max.apply(null, totales);
+var iDom = totales.indexOf(maxT);
+var segmentos = [];
+dirs.forEach(function(d, i){
+  var a0 = -90 + i * PASO + SEP, a1 = -90 + (i + 1) * PASO - SEP;
+  var acum = 0;
+  d.v.forEach(function(val, k){
+    var r0 = acum / maxT * RMAX, r1 = (acum + val) / maxT * RMAX;
+    acum += val;
+    var s = el('path', { d: '', fill: colores[k], stroke: 'var(--card)', 'stroke-width': 1, opacity: 0 });
+    svg.appendChild(s);
+    segmentos.push({ el: s, a0: a0, a1: a1, r0: r0, r1: r1, delay: i * 0.05 + k * 0.18, dur: 0.45 });
+  });
+  // Etiquetas de las 8 direcciones principales
+  if (i % 2 === 0){
+    var lp = pt(-90 + (i + 0.5) * PASO, RMAX + 16);
+    var t = el('text', { x: lp[0], y: lp[1] + 3, 'text-anchor': 'middle', 'font-size': '10', 'font-weight': '600', fill: 'var(--mut)' });
+    t.textContent = d.etiqueta;
+    svg.appendChild(t);
+  }
+});
+// Marcador de dirección dominante (NE)
+(function(){
+  var aMid = -90 + (iDom + 0.5) * PASO;
+  var p = pt(aMid, RMAX + 30);
+  var tri = el('polygon', { points: p[0] + ',' + (p[1] - 8) + ' ' + (p[0] - 6) + ',' + (p[1] + 4) + ' ' + (p[0] + 6) + ',' + (p[1] + 4),
+    fill: '#f2a541', 'class': 'marcador', transform: 'rotate(' + (aMid + 90) + ' ' + p[0] + ' ' + p[1] + ')' });
+  svg.appendChild(tri);
+  svg.appendChild(el('circle', { cx: cx, cy: cy, r: 38, fill: 'var(--card)', opacity: .93 }));
+  var t = el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'font-size': '10', fill: 'var(--mut)' });
+  t.textContent = 'Dominante';
+  svg.appendChild(t);
+  var t2 = el('text', { x: cx, y: cy + 16, 'text-anchor': 'middle', 'font-size': '16', 'font-weight': '700', fill: 'var(--fg)' });
+  t2.textContent = 'NE';
+  svg.appendChild(t2);
+})();
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+var t0 = null, raf = null;
+function dibujar(t){
+  var p = t / 1000, todo = true;
+  segmentos.forEach(function(s){
+    var q = Math.max(0, Math.min(1, (p - s.delay) / s.dur));
+    var r1 = s.r0 + (s.r1 - s.r0) * easeOutCubic(q);
+    s.el.setAttribute('d', sector(s.a0, s.a1, s.r0, r1));
+    s.el.setAttribute('opacity', q > 0 ? 1 : 0);
+    if (q < 1) todo = false;
+  });
+  if (!todo) raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+function iniciar(){
+  if (raf) cancelAnimationFrame(raf);
+  if (RM){ segmentos.forEach(function(s){ s.el.setAttribute('d', sector(s.a0, s.a1, s.r0, s.r1)); s.el.setAttribute('opacity', 1); }); return; }
+  t0 = performance.now();
+  raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+document.getElementById('repetir').addEventListener('click', iniciar);
+iniciar();
+})();
+</script>
+</body>
+</html>

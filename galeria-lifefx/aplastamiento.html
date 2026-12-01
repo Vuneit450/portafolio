@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · aplastamiento — Squash &amp; stretch</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+@keyframes fxAplast{0%{transform:scale(1.18,.72)}38%{transform:scale(.93,1.12)}62%{transform:scale(1.04,.96)}82%{transform:scale(.99,1.01)}100%{transform:scale(1,1)}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Squash &amp; stretch <code>aplastamiento</code></h1>
+<p class="desc">Al aterrizar o al cambiar de valor, la barra se aplasta (se ensancha y se acorta) y luego se estira de vuelta conservando su área, como un muelle de goma. Es el principio 1 de Disney aplicado al dato: el movimiento tiene peso, pero el valor final siempre es el exacto.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Barras de ejemplo con squash y stretch">
+  <line x1="30" y1="260" x2="620" y2="260" stroke="#dfe5ee" stroke-width="1"/>
+  <g font-family="inherit" font-size="12" fill="#4a5a75" text-anchor="middle">
+    <rect x="52"  y="159" width="56" height="101" rx="4" fill="#0d2340" data-v="42"/><text x="80"  y="280">A</text>
+    <rect x="152" y="97"  width="56" height="163" rx="4" fill="#14466b" data-v="68"/><text x="180" y="280">B</text>
+    <rect x="252" y="128" width="56" height="132" rx="4" fill="#14b8d4" data-v="55"/><text x="280" y="280">C</text>
+    <rect x="352" y="66"  width="56" height="194" rx="4" fill="#2a78d6" data-v="81"/><text x="380" y="280">D</text>
+    <rect x="452" y="109" width="56" height="151" rx="4" fill="#5b8fd6" data-v="63"/><text x="480" y="280">E</text>
+    <rect x="552" y="82"  width="56" height="178" rx="4" fill="#8fb8e8" data-v="74"/><text x="580" y="280">F</text>
+  </g>
+</svg>
+</div>
+<div class="ctrl"><button id="cambiar">Cambiar valores</button><button id="replay">Repetir</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Al cambiar de valor la altura se interpola en 300 ms y al aterrizar la barra se aplasta 400 ms. Variante de <code>resorte-barra</code>: ahí solo se sobrepasa la altura; aquí la forma se deforma (ancho ↔ alto) conservando el área.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/aplastamiento.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/aplastamiento.js) ===== */
+// Squash & stretch: al aterrizar (o al cambiar de valor) la marca se aplasta
+// —se ensancha y se acorta— y luego se estira de vuelta conservando su área.
+// La deformación es temporal: el valor dibujado al final es siempre el exacto.
+LifeFX.efecto('aplastamiento', { titulo: 'Squash & stretch', para: ['barras-v', 'burbujas'], costo: 'bajo', descripcion: 'Al aterrizar o al cambiar de valor, la barra se aplasta (se ensancha y se acorta) y luego se estira de vuelta conservando su área, como un muelle de goma.', aplicar: function (c) {
+  c.marks.forEach(function (m, i) {
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center bottom';
+    m.style.animation = 'fxAplast .45s ease-out ' + (i * 0.05).toFixed(2) + 's both';
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: barras verticales; "Cambiar valores" interpola la altura y al
+   aterrizar aplica el squash. */
+(function () {
+  var svg = document.getElementById('demo');
+  var marks = [].slice.call(svg.querySelectorAll('rect'));
+  var ws = marks.map(function (r) { return +r.getAttribute('data-v'); });
+  var base = 260, esc = 2.4;
+  function ctx() { return { svg: svg, tipo: 'barras-v', marks: marks, ws: ws, shares: LifeFX.u.shares(ws), u: LifeFX.u, FX: LifeFX }; }
+  function squash() {
+    marks.forEach(function (m) { m.style.animation = ''; });
+    void svg.offsetWidth;
+    LifeFX.efectos.aplastamiento.aplicar(ctx());
+  }
+  function cambiar() {
+    var nuevos = ws.map(function () { return 25 + Math.round(Math.random() * 60); });
+    var viejos = ws.slice();
+    var t0 = null, D = 300;
+    function f(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 3);
+      marks.forEach(function (m, i) {
+        var v = viejos[i] + (nuevos[i] - viejos[i]) * e, h = Math.round(v * esc);
+        m.setAttribute('height', h); m.setAttribute('y', base - h);
+      });
+      if (p < 1) requestAnimationFrame(f);
+      else { ws = nuevos; squash(); }
+    }
+    requestAnimationFrame(f);
+  }
+  document.getElementById('cambiar').addEventListener('click', cambiar);
+  document.getElementById('replay').addEventListener('click', squash);
+  squash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · carrera-barras — Carrera de barras</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.reloj{font-size:15px;font-weight:700;color:#0d2340;margin-left:6px}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Carrera de barras <code>carrera-barras</code></h1>
+<p class="desc">Las barras corren: cada periodo crecen, se adelantan y se reordenan con un deslizamiento corto en el momento del adelantamiento; el valor va escrito al final de cada barra y el periodo avanza como un reloj. Formato clásico de «bar chart race».</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Carrera de barras de ejemplo por periodo">
+  <g id="filas" font-family="inherit" font-size="13"></g>
+</svg>
+</div>
+<div class="ctrl">
+  <button id="play">▶ Reproducir</button>
+  <button id="restart">Reiniciar</button>
+  <span class="reloj" id="reloj">Periodo 1 / 6</span>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 5 zonas (Norte, Sur, Este, Oeste, Centro) en 6 periodos. Tope de 10 barras; cada paso interpola 800 ms entre periodos y el ranking se recalcula en cada fotograma.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/carrera-barras.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/carrera-barras.js) ===== */
+// Carrera de barras: entre dos periodos, cada barra interpola su valor y su
+// puesto; el reordenamiento se ve como un deslizamiento en el momento del
+// adelantamiento. Método Bostock: keyframes interpolados entre periodos.
+LifeFX.efecto('carrera-barras', { titulo: 'Carrera de barras', para: ['barras-h'], costo: 'medio', descripcion: 'Las barras corren: cada periodo crecen, se adelantan y se reordenan con un deslizamiento corto en el momento del adelantamiento; el valor va al final de cada barra y el periodo avanza como un reloj.', aplicar: function (c) {
+  var D = 800, u = c.u;
+  // c.carrera: { periodos: [[{nombre, valor, color}]...], fila: fn(nombre)->{g, rect, txt}, altoFila, anchoMax, onPeriodo(i) }
+  var k = c.carrera, per = k.periodos, idx = 0, t0 = null, jugando = false, raf = null;
+  function dibuja(vals) {
+    var orden = vals.slice().sort(function (a, b) { return b.valor - a.valor; });
+    var max = Math.max.apply(null, vals.map(function (v) { return v.valor; })) || 1;
+    orden.forEach(function (v, r) {
+      var f = k.fila(v.nombre);
+      f.g.setAttribute('transform', 'translate(0,' + (r * k.altoFila) + ')');
+      f.rect.setAttribute('width', Math.max(2, v.valor / max * k.anchoMax));
+      f.txt.setAttribute('x', Math.max(2, v.valor / max * k.anchoMax) + 8);
+      f.txt.textContent = v.nombre + ' · ' + Math.round(v.valor);
+    });
+  }
+  function paso(a, b, t) {
+    var mezcla = a.map(function (v, i) {
+      return { nombre: v.nombre, valor: v.valor + (b[i].valor - v.valor) * t, color: v.color };
+    });
+    dibuja(mezcla);
+  }
+  function tick(now) {
+    if (!jugando) return;
+    if (t0 == null) t0 = now;
+    var p = Math.min(1, (now - t0) / D), e = p; // lineal: la carrera no frena
+    paso(per[idx], per[Math.min(idx + 1, per.length - 1)], e);
+    if (p >= 1) {
+      idx++;
+      if (idx >= per.length - 1) { jugando = false; if (k.onFin) k.onFin(); return; }
+      t0 = null;
+      if (k.onPeriodo) k.onPeriodo(idx + 1);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  dibuja(per[0]);
+  return {
+    play: function () { if (jugando || idx >= per.length - 1) return; jugando = true; t0 = null; raf = requestAnimationFrame(tick); },
+    pausa: function () { jugando = false; if (raf) cancelAnimationFrame(raf); },
+    reinicia: function () { jugando = false; if (raf) cancelAnimationFrame(raf); idx = 0; dibuja(per[0]); if (k.onPeriodo) k.onPeriodo(1); }
+  };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 5 zonas en 6 periodos (valores genéricos). */
+(function () {
+  var svg = document.getElementById('demo'), g = document.getElementById('filas');
+  var zonas = [
+    { nombre: 'Norte', color: '#0d2340', vals: [180, 240, 260, 320, 380, 420] },
+    { nombre: 'Sur', color: '#14b8d4', vals: [300, 310, 290, 330, 350, 360] },
+    { nombre: 'Este', color: '#2a78d6', vals: [150, 210, 300, 340, 330, 390] },
+    { nombre: 'Oeste', color: '#5b8fd6', vals: [260, 250, 270, 260, 300, 310] },
+    { nombre: 'Centro', color: '#8fb8e8', vals: [200, 190, 220, 240, 280, 300] }
+  ];
+  var periodos = [];
+  for (var p = 0; p < 6; p++) periodos.push(zonas.map(function (z) { return { nombre: z.nombre, valor: z.vals[p], color: z.color }; }));
+  var filas = {};
+  zonas.forEach(function (z) {
+    var gg = LifeFX.u.mk('g', {});
+    var r = LifeFX.u.mk('rect', { x: 0, y: 8, height: 34, rx: 5, fill: z.color });
+    var t = LifeFX.u.mk('text', { x: 8, y: 30, fill: '#16203a' });
+    gg.appendChild(r); gg.appendChild(t); g.appendChild(gg);
+    filas[z.nombre] = { g: gg, rect: r, txt: t };
+  });
+  var reloj = document.getElementById('reloj'), playBtn = document.getElementById('play');
+  var ctl = LifeFX.efectos['carrera-barras'].aplicar({
+    svg: svg, tipo: 'barras-h', marks: [], ws: [], shares: [], u: LifeFX.u, FX: LifeFX,
+    carrera: {
+      periodos: periodos, altoFila: 56, anchoMax: 420,
+      fila: function (n) { return filas[n]; },
+      onPeriodo: function (i) { reloj.textContent = 'Periodo ' + i + ' / 6'; },
+      onFin: function () { playBtn.textContent = '▶ Reproducir'; }
+    }
+  });
+  playBtn.addEventListener('click', function () {
+    if (playBtn.textContent.indexOf('Pausa') >= 0) { ctl.pausa(); playBtn.textContent = '▶ Reproducir'; }
+    else { ctl.play(); playBtn.textContent = '❚❚ Pausa'; }
+  });
+  document.getElementById('restart').addEventListener('click', function () { ctl.reinicia(); playBtn.textContent = '▶ Reproducir'; });
+})();
+</script>
+</body>
+</html>

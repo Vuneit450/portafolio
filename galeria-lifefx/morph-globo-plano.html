@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morph globo → plano · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+svg.arrastrando{cursor:grabbing}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+input[type=range]{width:220px;accent-color:#0f7f86}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Morph globo → plano</h1>
+  <p class="sub">El mismo mapa en dos estados: primero como globo 3D que gira, luego se aplana hasta convertirse en mapa plano (y viceversa). La transición es el gráfico. Arrastra para girar el globo.</p>
+  <div class="controles">
+    <button class="btn activo" id="btn-globo">Globo</button>
+    <button class="btn" id="btn-plano">Plano</button>
+    <input type="range" id="slider" min="0" max="100" value="0" aria-label="Morph entre globo y plano">
+    <button class="btn" id="btn-auto">▶ Auto</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Morph entre globo terráqueo y mapa plano"></svg>
+  <div class="leyenda"><span>● Ciudades · Arcos: rutas entre sedes (se mantienen durante el morph)</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). Interpola las proyecciones (ortográfica ↔ equirectangular), con descarte de la cara trasera.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var R = 225, CX = 480, CY = 250;
+  var rotLon = -100, rotLat = 18, vel = 0, arrastrando = false, ultimoX = 0;
+  var t = 0, tDestino = 0, auto = false, pausaHasta = 0;
+  var gBase = K.el('g', {}, svg);
+  var disco = K.el('circle', { cx: CX, cy: CY, r: R, fill: '#dcebf5', stroke: '#b9d2e4', 'stroke-width': 1 }, gBase);
+  var gPaises = K.el('g', {}, gBase);
+  var paisPaths = M.paises.map(function (p) {
+    return K.el('path', { fill: '#f4f8fb', stroke: '#b9d2e4', 'stroke-width': 0.5 }, gPaises);
+  });
+  var gArcos = K.el('g', {}, svg);
+  var gPuntos = K.el('g', {}, svg);
+  var RUTAS = [
+    ['Ciudad de México', 'Nueva York'], ['Londres', 'Nueva York'],
+    ['São Paulo', 'Londres'], ['Mumbai', 'Dubái'], ['Tokio', 'Sídney']
+  ];
+  var ciudad = {};
+  M.ciudades.forEach(function (c) { ciudad[c.n] = c; });
+  var arcoPaths = RUTAS.map(function () {
+    return K.el('path', { fill: 'none', stroke: '#0f7f86', 'stroke-width': 1.6, opacity: 0.8 }, gArcos);
+  });
+  var puntoEls = M.ciudades.map(function (c) {
+    var el = K.el('circle', { r: 2 + 4 * (c.v / 100), fill: '#12355b', stroke: '#fff', 'stroke-width': 1 }, gPuntos);
+    el.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + c.n + '</b><br>Índice de actividad: ' + c.v + ' / 100');
+    });
+    el.addEventListener('mouseleave', K.ocultarTip);
+    return { el: el, c: c };
+  });
+
+  // Proyeccion mezclada: t=0 ortografica, t=1 equirectangular.
+  function mezclar(lon, lat) {
+    var o = K.ortho(lon, lat, rotLon, rotLat);
+    var e = K.eq(lon, lat);
+    var x = o.x + (e[0] - o.x) * t, y = o.y + (e[1] - o.y) * t;
+    return { x: x, y: y, vis: t > 0.6 ? true : o.vis };
+  }
+  function dibujar() {
+    disco.setAttribute('opacity', (1 - t).toFixed(2));
+    M.paises.forEach(function (p, i) {
+      var d = '';
+      (p.m ? p.m : [p.p]).forEach(function (anillo) {
+        var s = '';
+        anillo.forEach(function (pt) {
+          var q = mezclar(pt[0], pt[1]);
+          var x = q.x, y = q.y;
+          if (!q.vis) { var l = K.alLimbo({ x: x, y: y }); x = l.x; y = l.y; }
+          s += (s ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+        });
+        if (s) d += s + 'Z';
+      });
+      paisPaths[i].setAttribute('d', d);
+    });
+    RUTAS.forEach(function (r, i) {
+      var a = ciudad[r[0]], b = ciudad[r[1]];
+      var pts = K.granCirculo(a, b, 40), d = '';
+      pts.forEach(function (pt) {
+        var q = mezclar(pt[0], pt[1]);
+        if (!q.vis) { var l = K.alLimbo({ x: q.x, y: q.y }); q = { x: l.x, y: l.y }; }
+        d += (d ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+      });
+      arcoPaths[i].setAttribute('d', d);
+    });
+    puntoEls.forEach(function (o) {
+      var q = mezclar(o.c.lon, o.c.lat);
+      o.el.setAttribute('cx', q.x.toFixed(1));
+      o.el.setAttribute('cy', q.y.toFixed(1));
+      o.el.setAttribute('opacity', q.vis ? 1 : 0);
+    });
+  }
+
+  svg.addEventListener('pointerdown', function (e) {
+    arrastrando = true; ultimoX = e.clientX; vel = 0;
+    svg.classList.add('arrastrando'); svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!arrastrando) return;
+    var dx = e.clientX - ultimoX; ultimoX = e.clientX;
+    rotLon += dx * 0.35; vel = dx * 0.35;
+  });
+  function soltar() {
+    if (!arrastrando) return;
+    arrastrando = false; svg.classList.remove('arrastrando');
+    pausaHasta = performance.now() + 2000;
+  }
+  svg.addEventListener('pointerup', soltar);
+  svg.addEventListener('pointercancel', soltar);
+
+  var slider = document.getElementById('slider');
+  var bGlobo = document.getElementById('btn-globo'), bPlano = document.getElementById('btn-plano'), bAuto = document.getElementById('btn-auto');
+  function fijarDestino(dest) {
+    tDestino = dest;
+    slider.value = Math.round(dest * 100);
+    bGlobo.classList.toggle('activo', dest === 0);
+    bPlano.classList.toggle('activo', dest === 1);
+  }
+  bGlobo.addEventListener('click', function () { auto = false; bAuto.textContent = '▶ Auto'; fijarDestino(0); });
+  bPlano.addEventListener('click', function () { auto = false; bAuto.textContent = '▶ Auto'; fijarDestino(1); });
+  slider.addEventListener('input', function () {
+    auto = false; bAuto.textContent = '▶ Auto';
+    t = slider.value / 100; tDestino = t;
+    bGlobo.classList.toggle('activo', t === 0);
+    bPlano.classList.toggle('activo', t === 1);
+    dibujar();
+  });
+  bAuto.addEventListener('click', function () {
+    auto = !auto;
+    bAuto.textContent = auto ? '⏸ Auto' : '▶ Auto';
+    if (auto) { tDestino = t < 0.5 ? 1 : 0; }
+  });
+
+  var ultimo = 0, frame = 0;
+  function tick(ts) {
+    var dt = ultimo ? Math.min(0.05, (ts - ultimo) / 1000) : 0; ultimo = ts;
+    if (!document.hidden) {
+      if (!arrastrando) {
+        if (Math.abs(vel) > 0.01) { rotLon += vel; vel *= 0.95; }
+        else if (ts > pausaHasta && !K.reducido && t < 0.3) { rotLon += 0.12; }
+      }
+      if (auto && !K.reducido) {
+        // Ciclo: globo 3 s -> morph -> plano 3 s -> morph -> globo...
+        var ciclo = (ts / 1000) % 12;
+        tDestino = ciclo < 3 ? 0 : ciclo < 6 ? 1 : ciclo < 9 ? 1 : 0;
+        if (ciclo >= 3 && ciclo < 6) slider.value = Math.round(t * 100);
+        if (ciclo >= 9) slider.value = Math.round(t * 100);
+      }
+      if (Math.abs(tDestino - t) > 0.0005) {
+        t += (tDestino - t) * Math.min(1, dt * 2.2);
+        if (Math.abs(tDestino - t) < 0.002) t = tDestino;
+        slider.value = Math.round(t * 100);
+        bGlobo.classList.toggle('activo', t === 0);
+        bPlano.classList.toggle('activo', t === 1);
+      }
+      if (++frame % 2 === 0) dibujar();
+    }
+    requestAnimationFrame(tick);
+  }
+  dibujar();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

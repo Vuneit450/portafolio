@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gantt — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  .ctrl{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .ctrl button{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+  .ctrl button.act{background:var(--navy);color:#fff;border-color:var(--navy)}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .barra{transform-box:fill-box;transform-origin:left center;animation:crece .7s cubic-bezier(.2,.7,.3,1) both}
+  @keyframes crece{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .barra:hover{filter:brightness(1.15)}
+  .hoy{stroke:#e34948;stroke-width:1.6;stroke-dasharray:5 4}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;gap:14px;font-size:11.5px;color:var(--mut);margin-top:4px;flex-wrap:wrap}
+  .leyenda i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:4px;vertical-align:-1px}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.barra{animation:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Gantt<span class="tag">gantt · costo medio</span></h1>
+  <p class="desc">Tareas como barras sobre un eje de tiempo: inicio, fin, duración y estado. Las barras crecen hasta su fin y la línea de hoy avanza. Cambia de vista y las barras se re-escalan.</p>
+  <div class="ctrl" id="ctrl">
+    <button data-vista="mes" class="act">Mes (6 meses)</button>
+    <button data-vista="semana">Semana (4 semanas)</button>
+    <button data-vista="dia">Día (7 días)</button>
+  </div>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre una barra para ver su detalle.</p>
+  <div class="leyenda"><span><i style="background:#1baf7a"></i>Completada</span><span><i style="background:#2a78d6"></i>En curso</span><span><i style="background:#a3acbf"></i>Pendiente</span><span><i style="background:#e34948"></i>Hoy</span></div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (cronograma de un proyecto, fechas ilustrativas).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  function D(y,m,d){ return new Date(y,m-1,d); }
+  // Cronograma de ejemplo: 1 ene – 30 jun 2026
+  var TAREAS=[
+    {n:'Fase 1 · Diseño',ini:D(2026,1,5),fin:D(2026,2,6),est:'completada'},
+    {n:'Fase 2 · Desarrollo',ini:D(2026,2,2),fin:D(2026,4,17),est:'en curso'},
+    {n:'Fase 3 · Pruebas',ini:D(2026,3,23),fin:D(2026,5,15),est:'en curso'},
+    {n:'Fase 4 · Lanzamiento',ini:D(2026,5,11),fin:D(2026,6,5),est:'pendiente'},
+    {n:'Fase 5 · Formación',ini:D(2026,5,18),fin:D(2026,6,12),est:'pendiente'},
+    {n:'Fase 6 · Soporte',ini:D(2026,6,1),fin:D(2026,6,30),est:'pendiente'}
+  ];
+  var COL={completada:'#1baf7a','en curso':'#2a78d6',pendiente:'#a3acbf'};
+  var hoy=new Date(); hoy.setHours(0,0,0,0);
+  var RANGOS={
+    mes:{ini:D(2026,1,1),fin:D(2026,6,30),paso:'mes'},
+    semana:{ini:new Date(hoy.getTime()-21*864e5),fin:new Date(hoy.getTime()+7*864e5),paso:'semana'},
+    dia:{ini:new Date(hoy.getTime()-3*864e5),fin:new Date(hoy.getTime()+4*864e5),paso:'dia'}
+  };
+  var W=660,H=250,L=132,T=26,RH=32;
+  var lectura=document.getElementById('lectura');
+  function fmtFecha(f){ return f.getDate()+' '+MESES[f.getMonth()]+' '+f.getFullYear(); }
+  function diasEntre(a,b){ return Math.round((b-a)/864e5); }
+  function dibujar(vista){
+    var r=RANGOS[vista], total=diasEntre(r.ini,r.fin)+1;
+    var x=function(f){ return L+Math.max(0,Math.min(1,diasEntre(r.ini,f)/total))*(W-L-10); };
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Diagrama de Gantt'});
+    // rejilla y etiquetas de eje
+    var t=new Date(r.ini);
+    if(r.paso==='mes'){
+      for(var m=0;m<6;m++){ var f=D(2026,m+1,1); svg.appendChild(el('line',{x1:x(f),x2:x(f),y1:T-8,y2:H-14,stroke:'#dde3ea'})); svg.appendChild(el('text',{x:x(f)+3,y:14,'font-size':10},MESES[m])); }
+    } else if(r.paso==='semana'){
+      for(var s=0;s<=4;s++){ var fs=new Date(r.ini.getTime()+s*7*864e5); svg.appendChild(el('line',{x1:x(fs),x2:x(fs),y1:T-8,y2:H-14,stroke:'#dde3ea'})); svg.appendChild(el('text',{x:x(fs)+3,y:14,'font-size':10},fs.getDate()+' '+MESES[fs.getMonth()])); }
+    } else {
+      for(var dd=0;dd<=7;dd++){ var fd=new Date(r.ini.getTime()+dd*864e5); svg.appendChild(el('line',{x1:x(fd),x2:x(fd),y1:T-8,y2:H-14,stroke:'#dde3ea'})); svg.appendChild(el('text',{x:x(fd)+3,y:14,'font-size':10},fd.getDate()+' '+MESES[fd.getMonth()])); }
+    }
+    TAREAS.forEach(function(tarea,i){
+      var y=T+i*RH;
+      svg.appendChild(el('text',{x:0,y:y+17,'font-size':12},tarea.n));
+      var x1=x(tarea.ini), x2=x(tarea.fin);
+      if(x2<x1+2) x2=x1+2;
+      if(x2<L||x1>W-10){ svg.appendChild(el('text',{x:L+4,y:y+17,'font-size':11,fill:'#a3acbf'},'fuera de vista')); return; }
+      var b=el('rect',{x:x1.toFixed(1),y:y+5,width:Math.max(2,x2-x1).toFixed(1),height:16,rx:8,fill:COL[tarea.est],class:'barra'});
+      b.style.animationDelay=(i*120)+'ms';
+      b.addEventListener('mouseenter',function(){
+        lectura.innerHTML='<b>'+tarea.n+'</b> · '+fmtFecha(tarea.ini)+' → '+fmtFecha(tarea.fin)+' · '+(diasEntre(tarea.ini,tarea.fin)+1)+' días · '+tarea.est;
+      });
+      b.appendChild(el('title',{},tarea.n+': '+fmtFecha(tarea.ini)+' → '+fmtFecha(tarea.fin)+' ('+tarea.est+')'));
+      svg.appendChild(b);
+      // avance: completada 100 %, en curso hasta hoy, pendiente 0 %
+      var av=tarea.est==='completada'?1:(tarea.est==='en curso'?Math.max(0,Math.min(1,diasEntre(tarea.ini,hoy)/Math.max(1,diasEntre(tarea.ini,tarea.fin)))):0);
+      if(av>0&&av<1){
+        var aw=(x2-x1)*av;
+        var pb=el('rect',{x:x1.toFixed(1),y:y+5,width:Math.max(0,aw-0).toFixed(1),height:16,rx:8,fill:'#ffffff','fill-opacity':0.35});
+        svg.appendChild(pb);
+      }
+      svg.appendChild(el('text',{x:Math.min(x1+4,W-46),y:y+17,'font-size':10.5,fill:'#fff'},Math.round(av*100)+'%'));
+    });
+    // línea de hoy
+    if(hoy>=r.ini&&hoy<=r.fin){
+      svg.appendChild(el('line',{x1:x(hoy),x2:x(hoy),y1:T-8,y2:H-14,class:'hoy'}));
+      svg.appendChild(el('text',{x:x(hoy)+4,y:T-10,'font-size':10.5,fill:'#e34948'},'hoy'));
+    }
+    var c=document.getElementById('chart'); c.innerHTML=''; c.appendChild(svg);
+  }
+  document.getElementById('ctrl').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    document.querySelectorAll('#ctrl button').forEach(function(x){x.classList.remove('act');});
+    b.classList.add('act'); dibujar(b.getAttribute('data-vista'));
+  });
+  dibujar('mes');
+})();
+</script>
+</body>
+</html>

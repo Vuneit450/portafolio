@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slope chart — Pendientes antes / después · LifeFX</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f3f6f9;
+    color: #142033;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    max-width: 760px;
+    margin: 24px auto;
+    padding: 24px 24px 16px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(18, 53, 91, .10);
+  }
+  h1 { font-size: 20px; margin: 0 0 6px; color: #12355b; }
+  p.desc { font-size: 14px; line-height: 1.5; margin: 0 0 16px; color: #142033; }
+  p.desc strong { color: #0f7f86; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis-title { font-size: 13px; font-weight: 700; fill: #12355b; }
+  .axis-sub { font-size: 11px; fill: #5a6b7d; }
+  .axis-line { stroke: #12355b; stroke-width: 1.5; }
+  .grid-line { stroke: #dfe6ec; stroke-width: 1; }
+  .grid-label { font-size: 10px; fill: #8a97a5; }
+  .cat-label { font-size: 12px; font-weight: 600; fill: #142033; }
+  .val-label { font-size: 12px; font-weight: 700; }
+  .slope { fill: none; stroke-width: 2.5; stroke-linecap: round; cursor: pointer; }
+  .slope.up { stroke: #1baf7a; }
+  .slope.down { stroke: #e34948; }
+  .slope.dim { opacity: .18; }
+  .slope.hot { stroke-width: 4; }
+  .dot { cursor: pointer; }
+  .dot.up { fill: #1baf7a; }
+  .dot.down { fill: #e34948; }
+  .delta { font-size: 11px; font-weight: 700; }
+  .delta.up { fill: #1baf7a; }
+  .delta.down { fill: #e34948; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 10px 0 4px; font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+  .swatch.up { background: #1baf7a; }
+  .swatch.down { background: #e34948; }
+  .note { font-size: 12px; color: #5a6b7d; margin: 8px 0 0; }
+  .note b { color: #12355b; }
+  footer { text-align: center; font-size: 11px; color: #8a97a5; margin: 14px 0 4px; }
+  /* Entrada: las líneas se dibujan de izquierda a derecha */
+  .slope.draw {
+    stroke-dasharray: var(--len);
+    stroke-dashoffset: var(--len);
+    animation: draw 1s ease-out forwards;
+    animation-delay: var(--delay, 0s);
+  }
+  .dot, .val-label, .cat-label, .delta { opacity: 0; animation: fadein .4s ease-out forwards; animation-delay: var(--delay, 0s); }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fadein { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .slope.draw { stroke-dashoffset: 0; animation: none; }
+    .dot, .val-label, .cat-label, .delta { opacity: 1; animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Pendientes antes / después</h1>
+  <p class="desc">Slope chart: dos ejes verticales, una línea por categoría. La <strong>pendiente es el mensaje</strong>: si sube, mejora; si baja, empeora; y qué tanto cambia se lee en lo empinado de la línea. La categoría con el mayor cambio se dibuja al final y queda resaltada.</p>
+
+  <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Slope chart: valores antes y después para nueve categorías genéricas">
+    <defs>
+      <marker id="arrowUp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#1baf7a"></path>
+      </marker>
+      <marker id="arrowDown" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#e34948"></path>
+      </marker>
+    </defs>
+    <g id="grid"></g>
+    <g id="slopes"></g>
+    <g id="labels"></g>
+    <!-- Ejes -->
+    <line class="axis-line" x1="170" y1="36" x2="170" y2="308"></line>
+    <line class="axis-line" x1="470" y1="36" x2="470" y2="308"></line>
+    <text class="axis-title" x="170" y="22" text-anchor="middle">Antes</text>
+    <text class="axis-title" x="470" y="22" text-anchor="middle">Después</text>
+    <text class="axis-sub" x="170" y="330" text-anchor="middle">Periodo anterior</text>
+    <text class="axis-sub" x="470" y="330" text-anchor="middle">Periodo actual</text>
+  </svg>
+
+  <div class="legend">
+    <span><i class="swatch up"></i> Mejora (sube)</span>
+    <span><i class="swatch down"></i> Empeora (baja)</span>
+    <span><i class="swatch" style="background:#0f7f86"></i> Mayor cambio: Categoría A (+22)</span>
+  </div>
+  <p class="note">Pasa el cursor sobre una línea para resaltarla con sus dos valores. Datos de ejemplo genéricos, sin cifras reales.</p>
+  <footer>BINATSA · Galería LifeFX</footer>
+</main>
+
+<script>
+(function () {
+  var fmt = new Intl.NumberFormat('es-MX');
+  // Datos genéricos de ejemplo (índice 0–100). Sin nombres de proyectos ni clientes.
+  var data = [
+    { cat: 'Categoría A', antes: 62, despues: 84 },
+    { cat: 'Categoría B', antes: 78, despues: 71 },
+    { cat: 'Categoría C', antes: 55, despues: 69 },
+    { cat: 'Categoría D', antes: 88, despues: 92 },
+    { cat: 'Categoría E', antes: 41, despues: 58 },
+    { cat: 'Categoría F', antes: 70, despues: 63 },
+    { cat: 'Categoría G', antes: 83, despues: 79 },
+    { cat: 'Categoría H', antes: 48, despues: 66 },
+    { cat: 'Categoría I', antes: 91, despues: 87 }
+  ];
+  data.forEach(function (d) { d.cambio = d.despues - d.antes; d.dir = d.cambio >= 0 ? 'up' : 'down'; });
+
+  var X1 = 170, X2 = 470, Y_TOP = 44, Y_BOT = 300, V_MIN = 30, V_MAX = 100;
+  function y(v) { return Y_BOT - (v - V_MIN) / (V_MAX - V_MIN) * (Y_BOT - Y_TOP); }
+  function sgn(n) { return (n > 0 ? '+' : '') + fmt.format(n); }
+
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  // Rejilla de referencia (40, 60, 80, 100) — cifras al extremo derecho, fuera de las etiquetas
+  var grid = document.getElementById('grid');
+  [40, 60, 80, 100].forEach(function (v) {
+    grid.appendChild(el('line', { x1: X1, y1: y(v), x2: X2, y2: y(v), 'class': 'grid-line' }));
+    grid.appendChild(el('text', { x: 632, y: y(v) + 3, 'text-anchor': 'end', 'class': 'grid-label' })).textContent = fmt.format(v);
+  });
+
+  var slopesG = document.getElementById('slopes');
+  var labelsG = document.getElementById('labels');
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // La de mayor cambio se dibuja última (encima) y queda resaltada.
+  var order = data.slice().sort(function (a, b) { return Math.abs(a.cambio) - Math.abs(b.cambio); });
+  var biggest = order[order.length - 1];
+
+  // Etiquetas de una sola línea por lado + anti-solape vertical (mín. 16 px entre filas).
+  // Se recoge primero la posición deseada de cada etiqueta y luego se separan las que chocan.
+  var leftLabels = [], rightLabels = [];
+  order.forEach(function (d, i) {
+    var y1 = y(d.antes), y2 = y(d.despues);
+    var len = Math.hypot(X2 - X1, y2 - y1);
+    var delay = reduced ? 0 : (0.15 + i * 0.12);
+    var line = el('line', {
+      x1: X1, y1: y1, x2: X2, y2: y2,
+      'class': 'slope ' + d.dir + (d === biggest ? ' hot' : '') + (reduced ? '' : ' draw'),
+      'data-cat': d.cat
+    });
+    line.style.setProperty('--len', len.toFixed(1));
+    line.style.setProperty('--delay', delay + 's');
+    slopesG.appendChild(line);
+
+    [ { x: X1, y: y1 }, { x: X2, y: y2 } ].forEach(function (p) {
+      var dot = el('circle', { cx: p.x, cy: p.y, r: d === biggest ? 5 : 4, 'class': 'dot ' + d.dir, 'data-cat': d.cat });
+      dot.style.setProperty('--delay', (delay + 0.8) + 's');
+      slopesG.appendChild(dot);
+    });
+
+    leftLabels.push({ d: d, want: y1, delay: delay + 0.9 });
+    rightLabels.push({ d: d, want: y2, delay: delay + 0.9 });
+  });
+
+  function spread(list) {
+    list.sort(function (a, b) { return a.want - b.want; });
+    var GAP = 16;
+    list.forEach(function (it, i) {
+      it.y = i === 0 ? it.want : Math.max(it.want, list[i - 1].y + GAP);
+    });
+    // Si el último se sale por abajo, empuja hacia arriba en cadena.
+    var overflow = list[list.length - 1].y - (Y_BOT + 4);
+    if (overflow > 0) {
+      for (var i = list.length - 1; i >= 0; i--) {
+        list[i].y -= overflow;
+        if (i > 0) list[i - 1].y = Math.min(list[i - 1].y, list[i].y - GAP);
+      }
+    }
+    return list;
+  }
+  spread(leftLabels);
+  spread(rightLabels);
+
+  leftLabels.forEach(function (it) {
+    var t = el('text', { x: X1 - 12, y: it.y + 4, 'text-anchor': 'end', 'class': 'cat-label' });
+    t.style.setProperty('--delay', it.delay + 's');
+    t.textContent = it.d.cat + ' · ';
+    var v = el('tspan', { 'class': 'val-label', fill: it.d.dir === 'up' ? '#1baf7a' : '#e34948' });
+    v.textContent = fmt.format(it.d.antes);
+    t.appendChild(v);
+    labelsG.appendChild(t);
+  });
+  rightLabels.forEach(function (it) {
+    var t = el('text', { x: X2 + 12, y: it.y + 4, 'class': 'val-label' });
+    t.style.setProperty('--delay', it.delay + 's');
+    t.setAttribute('fill', it.d.dir === 'up' ? '#1baf7a' : '#e34948');
+    t.textContent = fmt.format(it.d.despues) + ' (' + sgn(it.d.cambio) + ')';
+    labelsG.appendChild(t);
+  });
+
+  // Hover: resalta la línea y atenúa las demás; título con ambos valores.
+  var all = slopesG.querySelectorAll('[data-cat]');
+  function highlight(cat) {
+    all.forEach(function (n) {
+      var on = !cat || n.getAttribute('data-cat') === cat;
+      n.classList.toggle('dim', !on);
+      if (n.classList.contains('slope')) n.classList.toggle('hot', on && !!cat);
+    });
+  }
+  all.forEach(function (n) {
+    n.addEventListener('mouseenter', function () { highlight(n.getAttribute('data-cat')); });
+    n.addEventListener('mouseleave', function () { highlight(null); });
+    n.addEventListener('focus', function () { highlight(n.getAttribute('data-cat')); });
+    n.addEventListener('blur', function () { highlight(null); });
+    n.setAttribute('tabindex', '0');
+    var d = data.filter(function (x) { return x.cat === n.getAttribute('data-cat'); })[0];
+    n.setAttribute('aria-label', d.cat + ': antes ' + fmt.format(d.antes) + ', después ' + fmt.format(d.despues) + ', cambio ' + sgn(d.cambio));
+  });
+})();
+</script>
+</body>
+</html>

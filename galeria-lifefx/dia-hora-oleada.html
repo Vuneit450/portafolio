@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de calor día × hora — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .celda{opacity:0;animation:entra .3s ease forwards;cursor:pointer}
+  @keyframes entra{to{opacity:1}}
+  .celda:hover{stroke:#142033;stroke-width:1.2}
+  .ahora{animation:entra .3s ease forwards,parp 1.4s ease-in-out infinite}
+  @keyframes parp{0%,100%{opacity:1}50%{opacity:.35}}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut);margin-top:4px}
+  .leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.celda,.ahora{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mapa de calor día × hora<span class="tag">día-hora · costo bajo</span></h1>
+  <p class="desc">168 celdas (7 días × 24 horas): el ritmo de la semana de un vistazo. Las celdas se encienden por columnas, como un día que avanza; la hora actual parpadea.</p>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre una celda para ver su valor.</p>
+  <div class="leyenda">Menos <i style="background:#eef2f7"></i><i style="background:#d6e6f8"></i><i style="background:#9cc3ec"></i><i style="background:#5b9bd5"></i><i style="background:#2a78d6"></i><i style="background:#14466b"></i> Más</div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (llamadas por día de la semana y hora, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var DIAS=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+  var DIASC=['lun','mar','mié','jue','vie','sáb','dom'];
+  function valor(dia,hora){
+    var pico=Math.exp(-Math.pow(hora-10.5,2)/14)+0.8*Math.exp(-Math.pow(hora-17,2)/8);
+    var base=8+pico*72;
+    if(dia>=5) base*=0.32;                 // fin de semana
+    if(hora<6||hora>21) base*=0.25;        // madrugada y noche
+    var v=Math.round(base+((Math.sin(dia*7.7+hora*3.1)*43758.5)%1)*9);
+    return Math.max(0,Math.min(98,v));
+  }
+  function color(v){ if(v<8) return '#eef2f7'; if(v<25) return '#d6e6f8'; if(v<45) return '#9cc3ec'; if(v<65) return '#5b9bd5'; if(v<85) return '#2a78d6'; return '#14466b'; }
+  var ahora=new Date(), diaHoy=(ahora.getDay()+6)%7, horaHoy=ahora.getHours();
+  var W=660,H=216,L=40,T=22,cw=25,rh=24;
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Mapa de calor de 7 días por 24 horas'});
+  for(var h=0;h<24;h+=2) svg.appendChild(el('text',{x:L+h*cw+2,y:12,'font-size':10},h+'h'));
+  DIAS.forEach(function(n,r){ svg.appendChild(el('text',{x:L-6,y:T+r*rh+16,'font-size':11,'text-anchor':'end'},DIASC[r])); });
+  var lectura=document.getElementById('lectura');
+  for(var d=0;d<7;d++) for(var hh=0;hh<24;hh++){
+    (function(d,hh){
+      var v=valor(d,hh), esAhora=(d===diaHoy&&hh===horaHoy);
+      var r=el('rect',{x:(L+hh*cw+1).toFixed(1),y:(T+d*rh+1).toFixed(1),width:cw-3,height:rh-3,rx:3,fill:color(v),class:'celda'+(esAhora?' ahora':'')});
+      r.style.animationDelay=(hh*55+d*8)+'ms';
+      r.addEventListener('mouseenter',function(){
+        lectura.innerHTML='<b>'+DIAS[d]+' · '+hh+':00</b> · '+fmt(v)+' llamadas'+(esAhora?' · <b>ahora</b>':'');
+      });
+      r.appendChild(el('title',{},DIAS[d]+' '+hh+':00 — '+v+' llamadas'));
+      svg.appendChild(r);
+    })(d,hh);
+  }
+  document.getElementById('chart').appendChild(svg);
+})();
+</script>
+</body>
+</html>

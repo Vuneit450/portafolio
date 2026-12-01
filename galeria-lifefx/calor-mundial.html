@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de calor geográfico · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+.mapa-wrap{position:relative}
+.mapa-wrap svg,.mapa-wrap canvas{display:block;width:100%;height:auto}
+.mapa-wrap canvas{position:absolute;left:0;top:0;pointer-events:none}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.rampa{width:120px;height:12px;border-radius:6px;background:linear-gradient(90deg,#30123b,#4145ab,#1e9ebd,#28cfa2,#96e83c,#fae832,#f98e09,#dc2f24)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mapa de calor geográfico</h1>
+  <p class="sub">Una superficie de densidad sobre el mapa: dónde se concentran los puntos, sin marcar puntos individuales. Las manchas respiran y las zonas calientes pulsan.</p>
+  <div class="controles">
+    <button class="btn activo" data-per="manana">Mañana</button>
+    <button class="btn" data-per="tarde">Tarde</button>
+    <button class="btn" data-per="noche">Noche</button>
+  </div>
+  <div class="mapa-wrap">
+    <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Mapa de calor geográfico"></svg>
+    <canvas id="calor" width="960" height="500"></canvas>
+  </div>
+  <div class="leyenda"><span>Frío</span><span class="rampa"></span><span>Caliente</span><span>· 1.500 puntos de ejemplo</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Puntos de ejemplo generados con semilla fija. Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). KDE en canvas 2D, sin WebGL.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var canvas = document.getElementById('calor');
+  var ctx = canvas.getContext('2d');
+  K.mapaBase(svg, '#eef2f6', '#ffffff');
+  var CLUSTERS = [
+    { c: 'Ciudad de México', manana: 12, tarde: 8, noche: 3 }, { c: 'Nueva York', manana: 10, tarde: 9, noche: 5 },
+    { c: 'São Paulo', manana: 8, tarde: 7, noche: 3 }, { c: 'Londres', manana: 9, tarde: 8, noche: 6 },
+    { c: 'París', manana: 7, tarde: 7, noche: 5 }, { c: 'Mumbai', manana: 9, tarde: 8, noche: 7 },
+    { c: 'Delhi', manana: 9, tarde: 7, noche: 6 }, { c: 'Shanghái', manana: 8, tarde: 9, noche: 4 },
+    { c: 'Tokio', manana: 8, tarde: 8, noche: 6 }, { c: 'Singapur', manana: 7, tarde: 7, noche: 3 },
+    { c: 'El Cairo', manana: 6, tarde: 5, noche: 4 }, { c: 'Johannesburgo', manana: 5, tarde: 5, noche: 3 }
+  ];
+  var ciudad = {};
+  M.ciudades.forEach(function (c) { ciudad[c.n] = c; });
+  function generar(periodo) {
+    var rnd = K.rng(7);
+    var pts = [];
+    CLUSTERS.forEach(function (cl) {
+      var c = ciudad[cl.c], n = Math.round(1500 * cl[periodo] / 100);
+      for (var i = 0; i < n; i++) {
+        var dl = (rnd() + rnd() + rnd() - 1.5) * 14, da = (rnd() + rnd() + rnd() - 1.5) * 10;
+        var xy = K.eq(c.lon + dl, c.lat + da);
+        pts.push({ x: xy[0], y: xy[1], w: 0.5 + rnd() * 0.5 });
+      }
+    });
+    return pts;
+  }
+  var periodo = 'manana', puntos = generar(periodo), calientes = [];
+  // KDE en dos pasadas: 1) acumular alfa en un canvas fuera de pantalla,
+  // 2) colorear el alfa con la rampa Turbo. Asi el calor es una superficie
+  // suave, no discos solidos. La respiracion solo cambia la opacidad al dibujar.
+  var off = document.createElement('canvas');
+  off.width = 960; off.height = 500;
+  var octx = off.getContext('2d');
+  var TURBO = [[48, 18, 59], [66, 77, 220], [30, 160, 210], [40, 200, 130], [150, 220, 60], [250, 210, 30], [250, 130, 20], [220, 40, 20]];
+  function renderKDE() {
+    octx.clearRect(0, 0, 960, 500);
+    octx.globalCompositeOperation = 'lighter';
+    puntos.forEach(function (p) {
+      var r = 22 * p.w;
+      var g = octx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.12)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      octx.fillStyle = g;
+      octx.beginPath(); octx.arc(p.x, p.y, r, 0, 6.2832); octx.fill();
+    });
+    var img = octx.getImageData(0, 0, 960, 500), d = img.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var a = d[i + 3] / 255;
+      if (a <= 0.01) { d[i + 3] = 0; continue; }
+      var f = Math.min(1, a * 1.3) * (TURBO.length - 1), j = Math.floor(f), u = f - j;
+      var A = TURBO[j], B = TURBO[Math.min(TURBO.length - 1, j + 1)];
+      d[i] = Math.round(A[0] + (B[0] - A[0]) * u);
+      d[i + 1] = Math.round(A[1] + (B[1] - A[1]) * u);
+      d[i + 2] = Math.round(A[2] + (B[2] - A[2]) * u);
+      d[i + 3] = Math.round(Math.min(255, a * 235));
+    }
+    octx.putImageData(img, 0, 0);
+  }
+  function topCalientes() {
+    // Zonas calientes = centros de cluster con más peso en el periodo.
+    calientes = CLUSTERS.slice().sort(function (a, b) { return b[periodo] - a[periodo]; }).slice(0, 3).map(function (cl) {
+      var xy = K.eq(ciudad[cl.c].lon, ciudad[cl.c].lat);
+      return { x: xy[0], y: xy[1], fase: Math.random() * 6.28 };
+    });
+  }
+  function dibujar(t) {
+    ctx.clearRect(0, 0, 960, 500);
+    ctx.globalAlpha = K.reducido ? 1 : 0.88 + 0.12 * Math.sin(t / 900);
+    ctx.drawImage(off, 0, 0);
+    ctx.globalAlpha = 1;
+    // Pulso en las zonas calientes.
+    if (!K.reducido) {
+      calientes.forEach(function (z) {
+        var u = ((t / 1600) + z.fase) % 1;
+        ctx.strokeStyle = 'rgba(220,47,36,' + (0.55 * (1 - u)).toFixed(2) + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(z.x, z.y, 12 + u * 42, 0, 6.2832); ctx.stroke();
+      });
+    }
+  }
+  topCalientes();
+  renderKDE();
+  dibujar(0);
+  if (!K.reducido) {
+    (function loop(ts) {
+      if (!document.hidden) dibujar(ts);
+      requestAnimationFrame(loop);
+    })(0);
+  }
+  document.querySelectorAll('[data-per]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('[data-per]').forEach(function (b) { b.classList.remove('activo'); });
+      btn.classList.add('activo');
+      periodo = btn.getAttribute('data-per');
+      puntos = generar(periodo);
+      topCalientes();
+      renderKDE();
+      dibujar(performance.now());
+    });
+  });
+})();
+</script>
+</body>
+</html>

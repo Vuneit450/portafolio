@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crestas / Ridgeline — LifeFX</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f3f6f9;
+    color: #142033;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    max-width: 720px;
+    margin: 24px auto;
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 20px 22px 14px;
+    box-shadow: 0 2px 10px rgba(18, 53, 91, .08);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    line-height: 1.25;
+    color: #12355b;
+  }
+  p.desc {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #142033;
+  }
+  .chart-wrap { position: relative; }
+  svg { display: block; width: 100%; height: auto; }
+  .ridge { cursor: pointer; transition: opacity .35s ease, transform .35s ease; transform-box: fill-box; transform-origin: center bottom; }
+  .ridge path.area { stroke-width: 1.6; }
+  .ridge .peak-dot { transform-box: fill-box; transform-origin: center; }
+  .ridge.enter { animation: rise .7s cubic-bezier(.22,.8,.3,1) both; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .peak-dot { animation: pulse 2.6s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: .95; }
+    50%      { transform: scale(1.55); opacity: .55; }
+  }
+  svg.hovering .ridge { opacity: .32; }
+  svg.hovering .ridge.active { opacity: 1; transform: translateY(-7px); }
+  .axis text, .glabel { font-size: 11px; fill: #142033; }
+  .axis line, .axis path { stroke: #c9d4de; }
+  .glabel { font-weight: 600; fill: #12355b; }
+  .peak-label { font-size: 10.5px; fill: #12355b; font-weight: 600; }
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: #12355b;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 7px 10px;
+    border-radius: 8px;
+    opacity: 0;
+    transition: opacity .15s ease;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(18,53,91,.35);
+    z-index: 2;
+  }
+  .tooltip.on { opacity: 1; }
+  .tooltip b { color: #14B8D4; }
+  .foot {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #e3e9ef;
+    font-size: 11px;
+    color: #5b6b7c;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .foot .brand { font-weight: 700; color: #0f7f86; letter-spacing: .04em; }
+  @media (prefers-reduced-motion: reduce) {
+    .ridge.enter { animation: none; opacity: 1; transform: none; }
+    .peak-dot { animation: none; }
+    .ridge, .tooltip { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Crestas / Ridgeline</h1>
+  <p class="desc">Curvas de densidad apiladas y solapadas, una por grupo. Comparan la <strong>forma de la distribución</strong> entre grupos en poco espacio vertical: dónde se concentra cada grupo, qué tan disperso está y dónde se cruzan.</p>
+  <div class="chart-wrap" id="wrap">
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Ridgeline con seis curvas de densidad, una por grupo de la A a la F">
+      <defs>
+        <linearGradient id="fadeA" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0f7f86" stop-opacity=".92"/>
+          <stop offset="1" stop-color="#0f7f86" stop-opacity=".55"/>
+        </linearGradient>
+      </defs>
+      <g id="ridges"></g>
+      <g id="axis" class="axis"></g>
+    </svg>
+    <div class="tooltip" id="tip" role="status"></div>
+  </div>
+  <div class="foot">
+    <span>Datos de ejemplo · Escala 0–100 · La cresta marca la moda de cada grupo</span>
+    <span class="brand">BINATSA</span>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // Formato es-MX manual (miles con punto, decimal con coma): no depende
+  // de los datos ICU del navegador, que en headless pueden ser mínimos.
+  function fmt(n) {
+    var parts = Number(n).toFixed(1).split(".");
+    return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + parts[1];
+  }
+
+  // Mezcla de gaussianas por grupo (datos genéricos de ejemplo, escala 0–100).
+  var grupos = [
+    { nombre: "Grupo A", color: "#0f7f86", comps: [[28, 7, .55], [52, 10, .45]] },
+    { nombre: "Grupo B", color: "#12355b", comps: [[58, 6, .70], [78, 9, .30]] },
+    { nombre: "Grupo C", color: "#1baf7a", comps: [[44, 5, 1.00]] },
+    { nombre: "Grupo D", color: "#eda100", comps: [[22, 6, .40], [66, 8, .60]] },
+    { nombre: "Grupo E", color: "#e34948", comps: [[74, 7, .65], [38, 12, .35]] },
+    { nombre: "Grupo F", color: "#14B8D4", comps: [[50, 14, 1.00]] }
+  ];
+
+  var W = 640, H = 360;
+  var x0 = 84, x1 = 624, top = 18, band = 50, ridgeH = 62;
+  var N = 160; // puntos por curva
+
+  function gauss(x, mu, sd) {
+    var z = (x - mu) / sd;
+    return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
+  }
+  function densidad(g, x) {
+    var s = 0;
+    for (var i = 0; i < g.comps.length; i++) {
+      var c = g.comps[i];
+      s += c[2] * gauss(x, c[0], c[1]);
+    }
+    return s;
+  }
+
+  var svgNS = "http://www.w3.org/2000/svg";
+  var ridgesG = document.getElementById("ridges");
+  var axisG = document.getElementById("axis");
+  var svg = document.getElementById("chart");
+  var tip = document.getElementById("tip");
+  var wrap = document.getElementById("wrap");
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Eje X: 0–100
+  var axisY = top + grupos.length * band + 8;
+  var axisLine = document.createElementNS(svgNS, "line");
+  axisLine.setAttribute("x1", x0); axisLine.setAttribute("x2", x1);
+  axisLine.setAttribute("y1", axisY); axisLine.setAttribute("y2", axisY);
+  axisG.appendChild(axisLine);
+  for (var t = 0; t <= 100; t += 20) {
+    var px = x0 + (t / 100) * (x1 - x0);
+    var tick = document.createElementNS(svgNS, "line");
+    tick.setAttribute("x1", px); tick.setAttribute("x2", px);
+    tick.setAttribute("y1", axisY); tick.setAttribute("y2", axisY + 5);
+    axisG.appendChild(tick);
+    var lab = document.createElementNS(svgNS, "text");
+    lab.setAttribute("x", px); lab.setAttribute("y", axisY + 18);
+    lab.setAttribute("text-anchor", "middle");
+    lab.textContent = fmt(t);
+    axisG.appendChild(lab);
+  }
+
+  // Densidades y escala común
+  var curvas = grupos.map(function (g) {
+    var pts = [], max = 0, modaX = 0, modaY = 0, suma = 0, sumaX = 0;
+    for (var i = 0; i <= N; i++) {
+      var x = (i / N) * 100;
+      var y = densidad(g, x);
+      pts.push([x, y]);
+      if (y > max) { max = y; modaX = x; modaY = y; }
+      suma += y; sumaX += x * y;
+    }
+    return { g: g, pts: pts, max: max, modaX: modaX, modaY: modaY, media: sumaX / suma };
+  });
+  var maxGlobal = Math.max.apply(null, curvas.map(function (c) { return c.max; }));
+
+  curvas.forEach(function (c, idx) {
+    var base = top + (idx + 1) * band;
+    var X = function (v) { return x0 + (v / 100) * (x1 - x0); };
+    var Y = function (d) { return base - (d / maxGlobal) * ridgeH; };
+
+    var d = "M " + X(0).toFixed(1) + " " + base;
+    c.pts.forEach(function (p) { d += " L " + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); });
+    d += " L " + X(100).toFixed(1) + " " + base + " Z";
+
+    var grp = document.createElementNS(svgNS, "g");
+    grp.setAttribute("class", "ridge" + (reduced ? "" : " enter"));
+    if (!reduced) grp.style.animationDelay = (idx * 0.16) + "s";
+
+    var area = document.createElementNS(svgNS, "path");
+    area.setAttribute("class", "area");
+    area.setAttribute("d", d);
+    area.setAttribute("fill", c.g.color);
+    area.setAttribute("fill-opacity", ".78");
+    area.setAttribute("stroke", c.g.color);
+    grp.appendChild(area);
+
+    // Punto del pico (moda) que late suave
+    var dot = document.createElementNS(svgNS, "circle");
+    dot.setAttribute("class", "peak-dot");
+    dot.setAttribute("cx", X(c.modaX).toFixed(1));
+    dot.setAttribute("cy", Y(c.modaY).toFixed(1));
+    dot.setAttribute("r", 4);
+    dot.setAttribute("fill", "#ffffff");
+    dot.setAttribute("stroke", c.g.color);
+    dot.setAttribute("stroke-width", "2");
+    if (!reduced) dot.style.animationDelay = (idx * 0.3) + "s";
+    grp.appendChild(dot);
+
+    // Etiqueta del grupo a la izquierda
+    var gl = document.createElementNS(svgNS, "text");
+    gl.setAttribute("class", "glabel");
+    gl.setAttribute("x", x0 - 10);
+    gl.setAttribute("y", base - 4);
+    gl.setAttribute("text-anchor", "end");
+    gl.textContent = c.g.nombre;
+    grp.appendChild(gl);
+
+    // Valor de la moda junto al pico
+    var pl = document.createElementNS(svgNS, "text");
+    pl.setAttribute("class", "peak-label");
+    pl.setAttribute("x", X(c.modaX).toFixed(1));
+    pl.setAttribute("y", (Y(c.modaY) - 10).toFixed(1));
+    pl.setAttribute("text-anchor", "middle");
+    pl.textContent = "Moda " + fmt(c.modaX);
+    grp.appendChild(pl);
+
+    grp.addEventListener("mouseenter", function () {
+      svg.classList.add("hovering");
+      grp.classList.add("active");
+      tip.innerHTML = "<b>" + c.g.nombre + "</b> · Moda: " + fmt(c.modaX) +
+        " · Media: " + fmt(c.media);
+      tip.classList.add("on");
+    });
+    grp.addEventListener("mousemove", function (ev) {
+      var r = wrap.getBoundingClientRect();
+      var tx = Math.min(ev.clientX - r.left + 12, r.width - 170);
+      tip.style.left = tx + "px";
+      tip.style.top = Math.max(ev.clientY - r.top - 34, 0) + "px";
+    });
+    grp.addEventListener("mouseleave", function () {
+      svg.classList.remove("hovering");
+      grp.classList.remove("active");
+      tip.classList.remove("on");
+    });
+    ridgesG.appendChild(grp);
+  });
+})();
+</script>
+</body>
+</html>

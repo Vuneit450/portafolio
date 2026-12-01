@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reloj radial 24 h — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .hora{transform-box:fill-box;transform-origin:center;animation:crece .5s cubic-bezier(.2,.7,.3,1) both;cursor:pointer}
+  @keyframes crece{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+  .hora:hover{filter:brightness(1.2)}
+  .pico{stroke:#eda100;stroke-width:2}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px;text-align:center}
+  .lectura b{color:var(--fg)}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.hora{animation:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Reloj radial 24 h<span class="tag">reloj-24h · costo bajo-medio</span></h1>
+  <p class="desc">Las 24 horas dobladas en un anillo (medianoche arriba, mediodía abajo). La distancia al centro es el valor; los picos del día se ven como bultos en el reloj. La manecilla de «ahora» gira en tiempo real y la hora pico se ilumina.</p>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre una hora para ver su valor.</p>
+  <footer>LifeFX · BINATSA — datos de ejemplo (llamadas por hora del día, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  function valor(h){
+    var v=6+74*Math.exp(-Math.pow(h-10.5,2)/13)+52*Math.exp(-Math.pow(h-17,2)/7);
+    if(h<6) v*=0.3;
+    return Math.max(2,Math.min(99,Math.round(v+((Math.sin(h*9.3)*43758.5)%1)*5)));
+  }
+  var CX=330,CY=175,R0=52,RMAX=138;
+  var W=660,H=360;
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Reloj radial de 24 horas'});
+  var vals=[]; for(var h=0;h<24;h++) vals.push(valor(h));
+  var pico=vals.indexOf(Math.max.apply(null,vals));
+  // círculos de referencia
+  [33,66,99].forEach(function(v){
+    var r=R0+(v/100)*(RMAX-R0);
+    svg.appendChild(el('circle',{cx:CX,cy:CY,r:r.toFixed(1),fill:'none',stroke:'#dde3ea'}));
+  });
+  // etiquetas de hora cada 3 h
+  for(var h2=0;h2<24;h2+=3){
+    var a=-Math.PI/2+h2/24*Math.PI*2;
+    var x=CX+Math.cos(a)*(RMAX+18), y=CY+Math.sin(a)*(RMAX+18)+4;
+    svg.appendChild(el('text',{x:x.toFixed(1),y:y.toFixed(1),'font-size':11,'text-anchor':'middle'},h2+'h'));
+  }
+  function arcPath(cx,cy,r0,r1,a0,a1){
+    var la=a1-a0>Math.PI?1:0, c=Math.cos, n=Math.sin;
+    return 'M'+(cx+r1*c(a0)).toFixed(1)+','+(cy+r1*n(a0)).toFixed(1)
+      +' A'+r1+','+r1+' 0 '+la+' 1 '+(cx+r1*c(a1)).toFixed(1)+','+(cy+r1*n(a1)).toFixed(1)
+      +' L'+(cx+r0*c(a1)).toFixed(1)+','+(cy+r0*n(a1)).toFixed(1)
+      +' A'+r0+','+r0+' 0 '+la+' 0 '+(cx+r0*c(a0)).toFixed(1)+','+(cy+r0*n(a0)).toFixed(1)+' Z';
+  }
+  var lectura=document.getElementById('lectura');
+  for(var h=0;h<24;h++){
+    (function(h){
+      var a0=-Math.PI/2+h/24*Math.PI*2, a1=-Math.PI/2+(h+0.86)/24*Math.PI*2;
+      var r1=R0+(vals[h]/100)*(RMAX-R0);
+      var p=el('path',{d:arcPath(CX,CY,R0,r1,a0,a1),fill:vals[h]>=70?'#2a78d6':(vals[h]>=40?'#5b9bd5':'#9cc3ec'),class:'hora'+(h===pico?' pico':'')});
+      p.style.animationDelay=(h*45)+'ms';
+      p.addEventListener('mouseenter',function(){
+        lectura.innerHTML='<b>'+h+':00 – '+(h+1)+':00</b> · '+fmt(vals[h])+' llamadas'+(h===pico?' · <b>hora pico</b>':'');
+      });
+      p.appendChild(el('title',{},h+':00 — '+vals[h]+' llamadas'));
+      svg.appendChild(p);
+    })(h);
+  }
+  // manecilla de ahora
+  var mano=el('g',{id:'mano'});
+  mano.appendChild(el('line',{x1:CX,y1:CY-26,x2:CX,y2:CY-RMAX-6,stroke:'#e34948','stroke-width':2.5,'stroke-linecap':'round'}));
+  mano.appendChild(el('circle',{cx:CX,cy:CY,r:6,fill:'#e34948'}));
+  svg.appendChild(mano);
+  var textoAhora=el('text',{x:CX,y:CY+6,'font-size':15,'text-anchor':'middle',fill:'#142033','font-weight':600,id:'ahoraTxt'});
+  svg.appendChild(textoAhora);
+  svg.appendChild(el('text',{x:CX,y:CY+24,'font-size':10.5,'text-anchor':'middle'},'ahora'));
+  svg.appendChild(el('text',{x:CX,y:H-8,'font-size':11.5,'text-anchor':'middle'},'hora pico: '+pico+':00 · '+fmt(vals[pico])+' llamadas'));
+  function tick(){
+    var n=new Date(), h=n.getHours()+n.getMinutes()/60+n.getSeconds()/3600;
+    var ang=h/24*360;
+    mano.setAttribute('transform','rotate('+ang.toFixed(2)+' '+CX+' '+CY+')');
+    textoAhora.textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+  }
+  tick(); setInterval(tick,1000);
+  document.getElementById('chart').appendChild(svg);
+})();
+</script>
+</body>
+</html>

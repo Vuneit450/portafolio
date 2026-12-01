@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tile grid mundial · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.cuadro{transition:opacity .45s ease,transform .15s ease;transform-box:fill-box;transform-origin:center;cursor:pointer}
+.cuadro:hover{transform:scale(1.12)}
+.pulso{animation:pulso 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulso{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Tile grid mundial</h1>
+  <p class="sub">Cada país es un cuadro del mismo tamaño, en su posición aproximada. Sin sesgo de área: cada país pesa lo mismo visualmente. Los cuadros entran en cascada por filas.</p>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Tile grid mundial por índice de actividad"></svg>
+  <div class="leyenda">
+    <span>Índice de actividad:</span>
+    <span><i class="sw" style="background:#dcebf5"></i>0–20</span>
+    <span><i class="sw" style="background:#a9cbe4"></i>20–40</span>
+    <span><i class="sw" style="background:#6ba3d2"></i>40–60</span>
+    <span><i class="sw" style="background:#2f7ab8"></i>60–80</span>
+    <span><i class="sw" style="background:#0d4a7a"></i>80–100</span>
+  </div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Posiciones aproximadas, versión reducida de 32 países.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  // [id ISO, columna, fila] — posiciones aproximadas en el mapa.
+  var REJILLA = [
+    ['124', 1, 0], ['352', 6, 0], ['578', 7, 0], ['752', 8, 0], ['246', 9, 0], ['643', 11, 0],
+    ['840', 1, 1], ['826', 6, 1], ['276', 8, 1], ['616', 9, 1], ['804', 10, 1], ['398', 11, 1], ['496', 12, 1],
+    ['484', 1, 2], ['724', 5, 2], ['250', 6, 2], ['380', 7, 2], ['300', 8, 2], ['792', 9, 2], ['364', 10, 2], ['156', 11, 2], ['392', 12, 2],
+    ['170', 2, 3], ['862', 3, 3], ['076', 4, 3], ['566', 6, 3], ['818', 7, 3], ['682', 8, 3], ['356', 10, 3], ['764', 11, 3],
+    ['604', 2, 4], ['404', 7, 4], ['360', 11, 4],
+    ['032', 3, 5], ['710', 7, 5], ['036', 11, 5], ['554', 12, 5]
+  ];
+  var porId = {};
+  M.paises.forEach(function (p) { porId[p.id] = p; });
+  var ABREV = { 'Indonesia': 'IDN' }; // India e Indonesia colisionan en "IND"
+  var LADO = 58, PASO = 66, OX = 60, OY = 40;
+  var cuadros = [];
+  REJILLA.forEach(function (r) {
+    var p = porId[r[0]]; if (!p) return;
+    var v = K.valorPais(p);
+    var x = OX + r[1] * PASO, y = OY + r[2] * PASO;
+    var g = K.el('g', { 'class': 'cuadro' }, svg);
+    g.style.opacity = 0;
+    K.el('rect', { x: x, y: y, width: LADO, height: LADO, rx: 8, fill: K.esc(v), stroke: '#ffffff', 'stroke-width': 2 }, g);
+    var colTexto = (v === null) ? '#586579' : '#ffffff'; // sin dato: texto oscuro sobre cuadro claro
+    var t = K.el('text', { x: x + LADO / 2, y: y + LADO / 2 - 2, 'text-anchor': 'middle', fill: colTexto, 'font-size': 15, 'font-weight': 700 }, g);
+    t.textContent = ABREV[p.n] || p.n.slice(0, 3).toUpperCase();
+    var tv = K.el('text', { x: x + LADO / 2, y: y + LADO / 2 + 17, 'text-anchor': 'middle', fill: colTexto, 'font-size': 12 }, g);
+    tv.textContent = (v === null ? '–' : v);
+    g.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + p.n + '</b><br>Índice de actividad: ' + (v === null ? 'sin dato' : v + ' / 100'));
+    });
+    g.addEventListener('mouseleave', K.ocultarTip);
+    cuadros.push({ g: g, fila: r[2], v: v, p: p });
+  });
+  // El valor más alto pulsa.
+  var top = cuadros.slice().sort(function (a, b) { return (b.v || 0) - (a.v || 0); })[0];
+  if (top) {
+    var c = top.g.querySelector('rect');
+    K.el('rect', { 'class': 'pulso', x: c.getAttribute('x'), y: c.getAttribute('y'), width: LADO, height: LADO, rx: 8, fill: 'none', stroke: '#0f7f86', 'stroke-width': 2 }, svg);
+  }
+  // Cascada por filas.
+  if (!K.reducido) {
+    requestAnimationFrame(function () {
+      cuadros.forEach(function (c) {
+        c.g.style.transitionDelay = (c.fila * 140) + 'ms';
+        c.g.style.opacity = 1;
+      });
+      setTimeout(function () { cuadros.forEach(function (c) { c.g.style.transitionDelay = '0ms'; }); }, 6 * 140 + 500);
+    });
+  } else {
+    cuadros.forEach(function (c) { c.g.style.opacity = 1; });
+  }
+})();
+</script>
+</body>
+</html>

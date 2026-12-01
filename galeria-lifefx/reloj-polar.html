@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reloj polar — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--pista:#e6ebf0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--pista:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.leyenda{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:10px;font-size:13px}
+.leyenda div{display:flex;align-items:center;gap:8px}
+.leyenda .punto{width:10px;height:10px;border-radius:50%;flex:none}
+.leyenda b{margin-left:auto;font-variant-numeric:tabular-nums}
+.late{animation:late 1.8s ease-in-out infinite}
+@keyframes late{0%,100%{opacity:1}50%{opacity:.55}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Reloj polar</h1>
+  <p class="lead">El tiempo como arcos: un anillo por unidad (segundos, minutos, horas, día, mes) que se llena con el paso del tiempo. El anillo de la hora actual late; al cambiar de hora se reinicia con un barrido.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 340" width="100%" role="img" aria-label="Reloj polar en tiempo real con anillos de segundos, minutos, horas, día y mes"></svg>
+    <div class="leyenda" id="leyenda"></div>
+  </div>
+  <footer>LifeFX · BINATSA — hora local del navegador, datos de ejemplo.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var unidades = [
+  { etiqueta: 'Segundos', color: '#14b8d4' },
+  { etiqueta: 'Minutos',  color: '#0f7f86' },
+  { etiqueta: 'Horas',    color: '#12355b' },
+  { etiqueta: 'Día',      color: '#f2a541' },
+  { etiqueta: 'Mes',      color: '#5aa469' }
+];
+var cx = 180, cy = 165, radios = [125, 105, 85, 65, 45], ancho = 13;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+var anillos = [];
+unidades.forEach(function(u, i){
+  var r = radios[i], c = 2 * Math.PI * r;
+  svg.appendChild(el('circle', { cx: cx, cy: cy, r: r, fill: 'none', stroke: 'var(--pista)', 'stroke-width': ancho }));
+  var a = el('circle', { cx: cx, cy: cy, r: r, fill: 'none', stroke: u.color, 'stroke-width': ancho,
+    'stroke-linecap': 'round', 'stroke-dasharray': c.toFixed(1), 'stroke-dashoffset': c.toFixed(1),
+    transform: 'rotate(-90 ' + cx + ' ' + cy + ')' });
+  svg.appendChild(a);
+  anillos.push({ el: a, circ: c });
+});
+// El anillo de la hora actual late
+anillos[2].el.classList.add('late');
+var tHora = el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'font-size': '26', 'font-weight': '700', fill: 'var(--fg)', 'font-variant-numeric': 'tabular-nums' });
+var tFecha = el('text', { x: cx, y: cy + 18, 'text-anchor': 'middle', 'font-size': '12', fill: 'var(--mut)' });
+svg.appendChild(tHora); svg.appendChild(tFecha);
+var ley = document.getElementById('leyenda');
+unidades.forEach(function(u, i){
+  var row = document.createElement('div');
+  row.innerHTML = '<span class="punto" style="background:' + u.color + '"></span><span>' + u.etiqueta + '</span><b id="val-' + i + '">–</b>';
+  ley.appendChild(row);
+});
+function dos(n){ return (n < 10 ? '0' : '') + n; }
+var diasMes = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function actualizar(){
+  var ahora = new Date();
+  var s = ahora.getSeconds() + ahora.getMilliseconds() / 1000;
+  var m = ahora.getMinutes() + s / 60;
+  var h = ahora.getHours() + m / 60;
+  var dias = diasMes[ahora.getMonth()];
+  if (ahora.getMonth() === 1 && ((ahora.getFullYear() % 4 === 0 && ahora.getFullYear() % 100 !== 0) || ahora.getFullYear() % 400 === 0)) dias = 29;
+  var d = (ahora.getDate() - 1) + h / 24;
+  var mes = ahora.getMonth() + d / dias;
+  var fracs = [s / 60, m / 60, h / 24, d / dias, mes / 12];
+  anillos.forEach(function(a, i){
+    a.el.setAttribute('stroke-dashoffset', (a.circ * (1 - fracs[i])).toFixed(1));
+  });
+  tHora.textContent = dos(ahora.getHours()) + ':' + dos(ahora.getMinutes()) + ':' + dos(ahora.getSeconds());
+  var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  tFecha.textContent = ahora.getDate() + ' ' + meses[ahora.getMonth()] + ' ' + ahora.getFullYear();
+  document.getElementById('val-0').textContent = Math.floor(s) + ' s';
+  document.getElementById('val-1').textContent = Math.floor(m) + ' min';
+  document.getElementById('val-2').textContent = Math.floor(h) + ' h';
+  document.getElementById('val-3').textContent = 'día ' + ahora.getDate() + ' / ' + dias;
+  document.getElementById('val-4').textContent = meses[ahora.getMonth()];
+}
+var raf = null;
+function bucle(){ actualizar(); if (!RM) raf = requestAnimationFrame(bucle); }
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden){ if (raf) cancelAnimationFrame(raf); raf = null; }
+  else if (!RM && !raf){ raf = requestAnimationFrame(bucle); }
+});
+if (RM){ actualizar(); } else { raf = requestAnimationFrame(bucle); }
+})();
+</script>
+</body>
+</html>

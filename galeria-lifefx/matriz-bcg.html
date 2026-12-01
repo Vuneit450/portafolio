@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz BCG — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .burbuja{cursor:pointer;transition:cx 1s cubic-bezier(.2,.8,.2,1),cy 1s cubic-bezier(.2,.8,.2,1),r .6s}
+  .burbuja:hover{stroke:#fff;stroke-width:2}
+  .cae{animation:cae 1s cubic-bezier(.34,1.56,.64,1) both}
+  @keyframes cae{from{transform:translateY(-260px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .destello{animation:destello 1.2s ease-out 2}
+  @keyframes destello{0%,100%{opacity:0}50%{opacity:.9}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz BCG · volumen contra calidad</h1>
+  <p class="desc">Ocho unidades en 4 cuadrantes: Estrellas (mucho volumen, buena calidad), Vacas, Interrogantes y Perros. El tamaño de la burbuja es el volumen. Las burbujas caen a su cuadrante; el botón cambia de periodo y migran.</p>
+  <button id="periodo">Ver periodo anterior</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Matriz BCG">
+    <rect x="40" y="30" width="280" height="160" fill="#14b8d4" opacity=".08"/>
+    <rect x="320" y="30" width="280" height="160" fill="#1baf7a" opacity=".08"/>
+    <rect x="40" y="190" width="280" height="160" fill="#e34948" opacity=".08"/>
+    <rect x="320" y="190" width="280" height="160" fill="#f5a623" opacity=".08"/>
+    <text x="180" y="52" fill="#14b8d4" font-size="13" font-weight="700" text-anchor="middle">INTERROGANTES</text>
+    <text x="460" y="52" fill="#1baf7a" font-size="13" font-weight="700" text-anchor="middle">ESTRELLAS</text>
+    <text x="180" y="212" fill="#e34948" font-size="13" font-weight="700" text-anchor="middle">PERROS</text>
+    <text x="460" y="212" fill="#f5a623" font-size="13" font-weight="700" text-anchor="middle">VACAS</text>
+    <line x1="320" y1="30" x2="320" y2="350" stroke="#263445" stroke-width="1" stroke-dasharray="4 4"/>
+    <line x1="40" y1="190" x2="600" y2="190" stroke="#263445" stroke-width="1" stroke-dasharray="4 4"/>
+    <text x="320" y="372" fill="#9aa9b9" font-size="12" text-anchor="middle">Volumen →</text>
+    <text x="24" y="190" fill="#9aa9b9" font-size="12" text-anchor="middle" transform="rotate(-90 24 190)">Calidad →</text>
+    <g id="capa"></g>
+    <rect id="flash" x="320" y="30" width="280" height="160" fill="#1baf7a" opacity="0"/>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // x: volumen 0-100, y: calidad 0-100, r: volumen relativo
+  var actual=[
+    {n:'Unidad A',x:78,y:86,r:22},{n:'Unidad B',x:64,y:74,r:18},{n:'Unidad C',x:88,y:62,r:26},
+    {n:'Unidad D',x:34,y:82,r:12},{n:'Unidad E',x:22,y:58,r:10},{n:'Unidad F',x:58,y:40,r:16},
+    {n:'Unidad G',x:30,y:30,r:9},{n:'Unidad H',x:70,y:52,r:14}
+  ];
+  var anterior=[
+    {n:'Unidad A',x:72,y:80,r:20},{n:'Unidad B',x:60,y:70,r:17},{n:'Unidad C',x:80,y:58,r:24},
+    {n:'Unidad D',x:40,y:78,r:13},{n:'Unidad E',x:28,y:60,r:11},{n:'Unidad F',x:52,y:44,r:15},
+    {n:'Unidad G',x:36,y:34,r:10},{n:'Unidad H',x:66,y:56,r:13}
+  ];
+  var capa=document.getElementById('capa'), NS='http://www.w3.org/2000/svg';
+  var X=function(v){return 40+v/100*560;}, Y=function(v){return 350-v/100*320;};
+  function color(u){ return (u.x>=50&&u.y>=50)?'#1baf7a':(u.x>=50?'#f5a623':(u.y>=50?'#14b8d4':'#e34948')); }
+  var nodos=[];
+  function dibujar(datos,animar){
+    capa.innerHTML=''; nodos=[];
+    datos.forEach(function(u,i){
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('cx',X(u.x)); c.setAttribute('cy',Y(u.y)); c.setAttribute('r',u.r);
+      c.setAttribute('fill',color(u)); c.setAttribute('fill-opacity','.75');
+      c.setAttribute('class','burbuja'+(animar&&!reduce?' cae':''));
+      if(animar&&!reduce) c.style.animationDelay=(i*0.12)+'s';
+      var t=document.createElementNS(NS,'title');
+      t.textContent=u.n+' · volumen '+u.x+' · calidad '+u.y;
+      c.appendChild(t); capa.appendChild(c);
+      var et=document.createElementNS(NS,'text');
+      et.setAttribute('x',X(u.x)); et.setAttribute('y',Y(u.y)+4); et.setAttribute('fill','#0d1620');
+      et.setAttribute('font-size','11'); et.setAttribute('font-weight','700'); et.setAttribute('text-anchor','middle');
+      et.textContent=u.n.replace('Unidad ',''); capa.appendChild(et);
+      nodos.push({c:c,et:et,u:u});
+    });
+  }
+  dibujar(actual,true);
+  var btn=document.getElementById('periodo'), enActual=true;
+  btn.addEventListener('click',function(){
+    enActual=!enActual;
+    btn.textContent=enActual?'Ver periodo anterior':'Ver periodo actual';
+    var datos=enActual?actual:anterior;
+    nodos.forEach(function(n,i){
+      var u=datos[i];
+      n.c.setAttribute('cx',X(u.x)); n.c.setAttribute('cy',Y(u.y)); n.c.setAttribute('r',u.r);
+      n.c.setAttribute('fill',color(u));
+      n.et.setAttribute('x',X(u.x)); n.et.setAttribute('y',Y(u.y)+4);
+      n.c.querySelector('title').textContent=u.n+' · volumen '+u.x+' · calidad '+u.y;
+    });
+    if(!reduce){
+      var f=document.getElementById('flash');
+      f.classList.remove('destello'); void f.getBBox; f.classList.add('destello');
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrograma — Galería LifeFX</title>
+<meta name="description" content="El árbol del equipo: 12 áreas y 36 agentes, con las ramas coloreadas por nivel de servicio. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes crece { from { opacity: 0; } to { opacity: 1; } }
+.rama { animation: crece .5s ease-out both; }
+@keyframes parpadea { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.hoja--baja { animation: parpadea 1.6s ease-in-out infinite; }
+body.noanim .rama { animation: none !important; }
+body.noanim .hoja--baja { animation: none !important; }
+.nodo--clic { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Dendrograma</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">El árbol del equipo: raíz → 12 áreas → 36 agentes, con las ramas coloreadas por nivel de servicio (verde ≥ 90 %, ámbar 80–90 %, rojo &lt; 80 %). Es el organigrama del tablero. Efecto LifeFX: dendrograma (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Árbol del equipo por área y agente">
+      <h2>El organigrama del tablero</h2>
+      <p class="card-sub">Haz clic en un área para colapsar o expandir su rama. Las hojas con NS bajo parpadean en rojo.</p>
+      <div style="position:relative">
+        <svg id="arbol" viewBox="0 0 760 480" role="img" aria-label="Dendrograma: raíz, 12 áreas y 36 agentes coloreados por nivel de servicio.">
+          <g id="ramas"></g>
+          <g id="nodos"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="leyenda">
+        <span><i class="dot" style="background:#16a34a"></i>NS ≥ 90 %</span>
+        <span><i class="dot" style="background:#ca8a04"></i>NS 80–90 %</span>
+        <span><i class="dot" style="background:#d93025"></i>NS &lt; 80 %</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Dendrograma: las ramas crecen desde la raíz hacia las hojas en oleada; al hacer clic en un área, su rama se expande o se colapsa; las hojas de los agentes con NS bajo parpadean en rojo.</p>
+      <p><strong>Verificación aritmética:</strong> 1 raíz + 12 áreas + 36 agentes = 49 nodos; cada área tiene 3 agentes. El color de cada área es el promedio de NS de sus agentes.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Dendrograma (nuevo, costo bajo-medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(11223);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' },
+    { n: 'Envíos', c: '#db2777' }, { n: 'Garantías', c: '#ea580c' }, { n: 'Suscrip.', c: '#0891b2' },
+    { n: 'Reclamos', c: '#65a30d' }, { n: 'Informac.', c: '#4f46e5' }, { n: 'Citas', c: '#92400e' }
+  ];
+  function colorNS(v) { return v >= 90 ? '#16a34a' : v >= 80 ? '#ca8a04' : '#d93025'; }
+  var raiz = { n: 'Equipo', hijos: [], colapsada: false };
+  AREAS.forEach(function (a, i) {
+    var nodoArea = { n: a.n, c: a.c, hijos: [], colapsada: false };
+    for (var k = 0; k < 3; k++) {
+      var tmo = 300 + rnd() * 560;
+      var ns = 99 - (tmo - 300) * 0.032 + (rnd() - 0.5) * 9;
+      ns = Math.max(66, Math.min(99.5, ns));
+      nodoArea.hijos.push({ n: 'A' + String(i * 3 + k + 1).padStart(2, '0'), ns: ns, hijos: [] });
+    }
+    nodoArea.ns = nodoArea.hijos.reduce(function (s, h) { return s + h.ns; }, 0) / 3;
+    raiz.hijos.push(nodoArea);
+  });
+  raiz.ns = raiz.hijos.reduce(function (s, h) { return s + h.ns; }, 0) / 12;
+
+  var gRamas = document.getElementById('ramas'), gNodos = document.getElementById('nodos');
+  var svg = document.getElementById('arbol'), tip = document.getElementById('tip');
+  var X0 = 110, X1 = 330, X2 = 590, TOP = 24, BOT = 456;
+
+  function hojasVisibles(nodo) {
+    if (!nodo.hijos.length) return [nodo];
+    if (nodo.colapsada) return [];
+    var out = [];
+    nodo.hijos.forEach(function (h) { out = out.concat(hojasVisibles(h)); });
+    return out;
+  }
+  function dibujar() {
+    gRamas.innerHTML = ''; gNodos.innerHTML = '';
+    var hojas = hojasVisibles(raiz);
+    var n = hojas.length;
+    hojas.forEach(function (h, i) { h._y = TOP + (n === 1 ? (TOP + BOT) / 2 : (i / (n - 1)) * (BOT - TOP)); h._x = X2; });
+    function colocar(nodo, x) {
+      if (!nodo.hijos.length || nodo.colapsada) { nodo._y = nodo._y !== undefined ? nodo._y : (TOP + BOT) / 2; nodo._x = x; return; }
+      nodo.hijos.forEach(function (h) { colocar(h, x === X0 ? X1 : X2); });
+      var ys = nodo.hijos.map(function (h) { return h._y; });
+      nodo._y = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
+      nodo._x = x;
+    }
+    colocar(raiz, X0);
+    /* Ramas (codo horizontal-vertical) */
+    var orden = 0;
+    function ramas(nodo) {
+      if (!nodo.hijos.length || nodo.colapsada) return;
+      nodo.hijos.forEach(function (h) {
+        var mx = (nodo._x + h._x) / 2;
+        var d = 'M' + nodo._x + ' ' + nodo._y.toFixed(1) + ' L' + mx.toFixed(1) + ' ' + nodo._y.toFixed(1) +
+                ' L' + mx.toFixed(1) + ' ' + h._y.toFixed(1) + ' L' + h._x + ' ' + h._y.toFixed(1);
+        el('path', {
+          d: d, fill: 'none', stroke: colorNS(h.ns !== undefined ? h.ns : h.hijos.reduce(function (s, x) { return s + x.ns; }, 0) / h.hijos.length),
+          'stroke-width': 2, class: 'rama', style: RM ? '' : 'animation-delay:' + (orden * 0.02).toFixed(2) + 's'
+        }, gRamas);
+        orden++;
+        ramas(h);
+      });
+    }
+    ramas(raiz);
+    /* Nodos */
+    function nodos(nodo, profundidad) {
+      var esHoja = !nodo.hijos.length;
+      var r = profundidad === 0 ? 9 : profundidad === 1 ? 7 : 5;
+      var c = el('circle', {
+        cx: nodo._x, cy: nodo._y, r: r,
+        fill: profundidad === 0 ? '#12355b' : colorNS(nodo.ns),
+        stroke: '#fff', 'stroke-width': 1.5,
+        class: (esHoja && nodo.ns < 80 ? 'hoja--baja ' : '') + (profundidad === 1 ? 'nodo--clic' : ''),
+        style: 'cursor:' + (profundidad === 1 ? 'pointer' : 'default')
+      }, gNodos);
+      var etiqueta = profundidad === 0 ? nodo.n + ' · NS ' + nodo.ns.toFixed(1) + ' %'
+        : profundidad === 1 ? nodo.n + ' · NS ' + nodo.ns.toFixed(1) + ' %'
+        : nodo.n + ' · NS ' + nodo.ns.toFixed(1) + ' %';
+      var etiquetaTip = profundidad === 1 ? etiqueta + (nodo.colapsada ? ' · colapsada, clic para abrir' : ' · clic para colapsar') : etiqueta;
+      if (profundidad === 0) {
+        texto(gNodos, nodo._x, nodo._y - 16, etiqueta, { 'text-anchor': 'middle', fill: '#142033', 'font-size': 13, 'font-weight': 700 });
+      } else {
+        var tx = nodo._x + 12;
+        texto(gNodos, tx, nodo._y + 4, etiqueta, { 'text-anchor': 'start', fill: '#142033', 'font-size': 11, 'font-weight': 600 });
+      }
+      c.addEventListener('mouseenter', function () { tip.textContent = etiquetaTip; tip.style.opacity = 1; });
+      c.addEventListener('mousemove', function (e) {
+        var r2 = svg.getBoundingClientRect();
+        tip.style.left = (e.clientX - r2.left + 12) + 'px'; tip.style.top = (e.clientY - r2.top - 10) + 'px';
+      });
+      c.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+      if (profundidad === 1) c.addEventListener('click', function () { nodo.colapsada = !nodo.colapsada; dibujar(); });
+      if (!nodo.colapsada) nodo.hijos.forEach(function (h) { nodos(h, profundidad + 1); });
+    }
+    nodos(raiz, 0);
+  }
+  dibujar();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexbin de densidad · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.hex{transition:fill .5s ease,opacity .5s ease}
+.pulso{animation:pulso 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulso{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.2)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Hexbin de densidad geográfica</h1>
+  <p class="sub">Miles de puntos con ubicación agregados en celdas hexagonales: el color es cuántos puntos cayeron ahí. Cambia el periodo y las celdas crecen o se encogen.</p>
+  <div class="controles">
+    <button class="btn activo" data-per="manana">Mañana</button>
+    <button class="btn" data-per="tarde">Tarde</button>
+    <button class="btn" data-per="noche">Noche</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Hexbin de densidad de puntos por zona"></svg>
+  <div class="leyenda"><span>Color = densidad de puntos en la celda (rampa Turbo) · 2.400 puntos de ejemplo</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Puntos de ejemplo generados con semilla fija (no cambian al recargar). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause).</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var gFondo = K.el('g', { opacity: 0.45 }, svg);
+  M.paises.forEach(function (p) {
+    K.el('path', { d: K.paisPath(p, K.eq), fill: '#e3e9ef', stroke: 'none' }, gFondo);
+  });
+  var gHex = K.el('g', {}, svg);
+  var R = 18;
+  // Centros de cluster (ciudades) con peso por periodo.
+  var CLUSTERS = [
+    { c: 'Ciudad de México', manana: 10, tarde: 7, noche: 3 }, { c: 'Nueva York', manana: 9, tarde: 8, noche: 4 },
+    { c: 'São Paulo', manana: 7, tarde: 6, noche: 3 }, { c: 'Londres', manana: 8, tarde: 7, noche: 5 },
+    { c: 'París', manana: 6, tarde: 6, noche: 4 }, { c: 'Madrid', manana: 5, tarde: 5, noche: 4 },
+    { c: 'Mumbai', manana: 8, tarde: 7, noche: 6 }, { c: 'Delhi', manana: 8, tarde: 6, noche: 5 },
+    { c: 'Shanghái', manana: 7, tarde: 8, noche: 4 }, { c: 'Tokio', manana: 7, tarde: 7, noche: 5 },
+    { c: 'Singapur', manana: 6, tarde: 6, noche: 3 }, { c: 'Sídney', manana: 4, tarde: 5, noche: 3 },
+    { c: 'El Cairo', manana: 5, tarde: 4, noche: 3 }, { c: 'Johannesburgo', manana: 4, tarde: 4, noche: 2 },
+    { c: 'Toronto', manana: 5, tarde: 5, noche: 2 }, { c: 'Buenos Aires', manana: 5, tarde: 4, noche: 3 }
+  ];
+  var ciudad = {};
+  M.ciudades.forEach(function (c) { ciudad[c.n] = c; });
+  function generar(periodo) {
+    var rnd = K.rng(42); // semilla fija: mismos puntos en cada carga
+    var pts = [];
+    CLUSTERS.forEach(function (cl) {
+      var c = ciudad[cl.c], peso = cl[periodo];
+      var n = Math.round(2400 * peso / 100);
+      for (var i = 0; i < n; i++) {
+        // dispersion gaussiana aproximada (suma de uniformes)
+        var dl = (rnd() + rnd() + rnd() - 1.5) * 9, da = (rnd() + rnd() + rnd() - 1.5) * 7;
+        pts.push([c.lon + dl, c.lat + da]);
+      }
+    });
+    return pts;
+  }
+  function agregar(pts) {
+    var bins = {};
+    pts.forEach(function (pt) {
+      var xy = K.eq(pt[0], pt[1]);
+      var q = Math.round(xy[0] / (R * Math.sqrt(3))), r = Math.round(xy[1] / (R * 1.5));
+      var key = q + ',' + r;
+      if (!bins[key]) {
+        var cx = q * R * Math.sqrt(3) + (r % 2 ? R * Math.sqrt(3) / 2 : 0), cy = r * R * 1.5;
+        bins[key] = { x: cx, y: cy, n: 0 };
+      }
+      bins[key].n++;
+    });
+    return Object.keys(bins).map(function (k) { return bins[k]; });
+  }
+  var hexEls = {}, pulsoEl = null;
+  function pintar(periodo) {
+    var bins = agregar(generar(periodo));
+    var max = Math.max.apply(null, bins.map(function (b) { return b.n; }));
+    var vistos = {};
+    bins.forEach(function (b) {
+      var key = Math.round(b.x) + ',' + Math.round(b.y);
+      vistos[key] = true;
+      var el = hexEls[key];
+      if (!el) {
+        el = K.el('path', { 'class': 'hex', d: K.hexPath(b.x, b.y, R - 1), stroke: '#ffffff', 'stroke-width': 0.8 }, gHex);
+        el.addEventListener('mousemove', function (e) {
+          K.mostrarTip(e.clientX, e.clientY, '<b>' + b.n + ' puntos</b><br>en esta celda');
+        });
+        el.addEventListener('mouseleave', K.ocultarTip);
+        hexEls[key] = el;
+      }
+      el.setAttribute('fill', K.turbo(b.n / max));
+      el._n = b.n; el._b = b;
+    });
+    Object.keys(hexEls).forEach(function (key) {
+      if (!vistos[key]) { hexEls[key].setAttribute('fill', '#eef2f6'); hexEls[key]._n = 0; }
+    });
+    if (pulsoEl) pulsoEl.remove();
+    var top = bins.slice().sort(function (a, b) { return b.n - a.n; })[0];
+    if (top) pulsoEl = K.el('path', { 'class': 'pulso', d: K.hexPath(top.x, top.y, R - 1), fill: 'none', stroke: '#0f7f86', 'stroke-width': 2 }, gHex);
+  }
+  pintar('manana');
+  // Entrada en oleada por densidad.
+  if (!K.reducido) {
+    var todos = Object.keys(hexEls).map(function (k) { return hexEls[k]; });
+    todos.forEach(function (h) { h.style.opacity = 0; });
+    requestAnimationFrame(function () {
+      todos.sort(function (a, b) { return (b._n || 0) - (a._n || 0); }).forEach(function (h, i) {
+        h.style.transitionDelay = Math.min(900, i * 6) + 'ms';
+        h.style.opacity = 1;
+      });
+      setTimeout(function () { todos.forEach(function (h) { h.style.transitionDelay = '0ms'; }); }, 1600);
+    });
+  }
+  document.querySelectorAll('[data-per]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('[data-per]').forEach(function (b) { b.classList.remove('activo'); });
+      btn.classList.add('activo');
+      pintar(btn.getAttribute('data-per'));
+    });
+  });
+})();
+</script>
+</body>
+</html>

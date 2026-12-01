@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Horizonte — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  .ctrl{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .ctrl button{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+  .ctrl button.act{background:var(--navy);color:#fff;border-color:var(--navy)}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .banda{animation:despliega .6s ease both}
+  @keyframes despliega{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .fila{cursor:pointer}
+  .fila:hover rect.fondo{fill:#f0f5fa}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.banda{animation:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Horizonte<span class="tag">horizonte · costo medio</span></h1>
+  <p class="desc">Una serie larga aplastada en bandas de color: la línea se corta en rebanadas y se apilan, así 6 series caben en pocos píxeles. Las bandas se despliegan al cargar; «Ver líneas» desdobla cada serie completa.</p>
+  <div class="ctrl" id="ctrl">
+    <button data-modo="bandas" class="act">Bandas</button>
+    <button data-modo="lineas">Ver líneas</button>
+  </div>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre una fila para ver su serie.</p>
+  <footer>LifeFX · BINATSA — datos de ejemplo (6 canales, 60 días, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var SERIES=[
+    {n:'Canal A',c:'#2a78d6'},{n:'Canal B',c:'#1baf7a'},{n:'Canal C',c:'#eda100'},
+    {n:'Canal D',c:'#6250d6'},{n:'Canal E',c:'#eb6834'},{n:'Canal F',c:'#0f7f86'}
+  ];
+  var N=60;
+  SERIES.forEach(function(s,si){
+    s.v=[]; var base=45+si*6;
+    for(var i=0;i<N;i++){
+      var v=base+18*Math.sin(i/6+si*1.4)+10*Math.sin(i/2.3+si)+((Math.sin(i*7.3+si*13.7)*43758.5)%1)*8;
+      s.v.push(Math.max(4,Math.min(100,Math.round(v))));
+    }
+  });
+  var BANDAS=3, HMAX=100, BH=HMAX/BANDAS;
+  function tono(hex,k){ // oscurece el color por banda (k=0 claro, k=2 oscuro)
+    var op=[0.30,0.62,1][k];
+    return {fill:hex,op:op};
+  }
+  var W=660,L=64,R=10;
+  var lectura=document.getElementById('lectura');
+  function areaPath(xs,ys,y0){
+    var d='M'+xs[0].toFixed(1)+','+y0;
+    for(var i=0;i<xs.length;i++) d+=' L'+xs[i].toFixed(1)+','+ys[i].toFixed(1);
+    d+=' L'+xs[xs.length-1].toFixed(1)+','+y0+' Z'; return d;
+  }
+  function linePath(xs,ys){
+    var d='M'+xs[0].toFixed(1)+','+ys[0].toFixed(1);
+    for(var i=1;i<xs.length;i++) d+=' L'+xs[i].toFixed(1)+','+ys[i].toFixed(1);
+    return d;
+  }
+  function dibujar(modo){
+    var FH=modo==='bandas'?38:74, GAP=6, T=8;
+    var H=T+SERIES.length*(FH+GAP);
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Gráfico de horizonte con 6 series'});
+    var xs=[]; for(var i=0;i<N;i++) xs.push(L+i*(W-L-R)/(N-1));
+    SERIES.forEach(function(s,si){
+      var y0=T+si*(FH+GAP);
+      var g=el('g',{class:'fila'});
+      g.appendChild(el('rect',{x:0,y:y0,width:W,height:FH,fill:'transparent',class:'fondo'}));
+      g.appendChild(el('text',{x:L-8,y:y0+FH/2+4,'font-size':12,'text-anchor':'end'},s.n));
+      if(modo==='bandas'){
+        for(var k=BANDAS-1;k>=0;k--){
+          var ys=s.v.map(function(v){ var vk=Math.max(0,Math.min(v-k*BH,BH)); return y0+FH-(vk/BH)*FH; });
+          var t=tono(s.c,k);
+          var p=el('path',{d:areaPath(xs,ys,y0+FH),fill:t.fill,'fill-opacity':t.op,class:'banda'});
+          p.style.animationDelay=(si*90+k*40)+'ms';
+          g.appendChild(p);
+        }
+      } else {
+        g.appendChild(el('line',{x1:L,x2:W-R,y1:y0+FH/2,y2:y0+FH/2,stroke:'#dde3ea'}));
+        var ys2=s.v.map(function(v){ return y0+FH-(v/HMAX)*FH; });
+        var lp=el('path',{d:linePath(xs,ys2),fill:'none',stroke:s.c,'stroke-width':2,class:'banda'});
+        lp.style.animationDelay=(si*90)+'ms';
+        g.appendChild(lp);
+        g.appendChild(el('text',{x:W-R-4,y:y0+14,'font-size':11,'text-anchor':'end',fill:s.c},'máx '+fmt(Math.max.apply(null,s.v))));
+      }
+      g.addEventListener('mouseenter',function(){
+        var ult=s.v[s.v.length-1], mx=Math.max.apply(null,s.v), mn=Math.min.apply(null,s.v);
+        lectura.innerHTML='<b>'+s.n+'</b> · último día: <b>'+fmt(ult)+'</b> · máx '+fmt(mx)+' · mín '+fmt(mn);
+      });
+      svg.appendChild(g);
+    });
+    var c=document.getElementById('chart'); c.innerHTML=''; c.appendChild(svg);
+  }
+  document.getElementById('ctrl').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    document.querySelectorAll('#ctrl button').forEach(function(x){x.classList.remove('act');});
+    b.classList.add('act'); dibujar(b.getAttribute('data-modo'));
+  });
+  dibujar('bandas');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crestas (ridgeline) · Tiempo de espera</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: "Segoe UI", Arial, sans-serif; padding: 24px; }
+  .card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; max-width: 720px; margin: 0 auto; padding: 20px 22px 16px; }
+  h1 { font-size: 20px; color: #0D2340; font-weight: 700; }
+  .legend { font-size: 12px; color: #7a8ba0; margin-top: 4px; }
+  svg { width: 100%; height: auto; display: block; margin-top: 10px; }
+  .axis { stroke: #dbe4ef; stroke-width: 1; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; stroke-dasharray: 3 3; }
+  .tick { fill: #7a8ba0; font-size: 11px; }
+  .axis-label { fill: #33475b; font-size: 12px; font-weight: 600; }
+  .group-label { fill: #33475b; font-size: 12px; font-weight: 700; }
+  .ridge { cursor: pointer; transition: opacity .25s ease, transform .55s cubic-bezier(.34,1.4,.64,1); opacity: 0; transform: translateY(24px); }
+  .ridge.in { opacity: 1; transform: translateY(0); }
+  .ridge path { stroke-width: 1.6; stroke-linejoin: round; }
+  .ridge .peak-dot { fill: #fff; stroke-width: 2; }
+  svg.hovering .ridge { opacity: .22; }
+  svg.hovering .ridge.active { opacity: 1; }
+  svg.hovering .ridge.active path { stroke-width: 2.6; }
+  .ridge.tallest.in path { filter: drop-shadow(0 0 6px rgba(42,120,214,.65)); animation: glow 2.4s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { filter: drop-shadow(0 0 3px rgba(42,120,214,.35)); } 50% { filter: drop-shadow(0 0 9px rgba(42,120,214,.8)); } }
+  .tooltip-bg { fill: #0D2340; rx: 6; }
+  .tooltip { fill: #fff; font-size: 12px; font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) {
+    .ridge { transition: none !important; transform: none !important; }
+    .ridge.tallest.in path { animation: none !important; filter: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Crestas · Tiempo de espera (s)</h1>
+  <p class="legend">Datos de ejemplo · BINATSA — densidad del tiempo de espera por grupo</p>
+  <svg id="chart-svg" viewBox="0 0 640 360" role="img" aria-label="Gráfico de crestas de la densidad del tiempo de espera por grupo">
+    <g id="chart"></g>
+  </svg>
+</div>
+<script>
+(function () {
+  var W = 640, H = 360, L = 58, R = 20, AXIS_Y = 312, TOP = 18;
+  var X_MIN = 0, X_MAX = 50, RIDGE_H = 62, STEP = 44;
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('chart');
+  var svgRoot = document.getElementById('chart-svg');
+  function el(tag, attrs) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  function x(v) { return L + (v - X_MIN) / (X_MAX - X_MIN) * (W - L - R); }
+
+  // --- RNG con semilla (datos reproducibles) ---
+  var seed = 20261130;
+  function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  function randn() { var u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  // --- datos de ejemplo: 6 grupos de tiempo de espera (s), formas distintas ---
+  var groups = [
+    { name: 'Grupo A', color: '#2a78d6', n: 90, sample: function () { return 11 + randn() * 3; } },
+    { name: 'Grupo B', color: '#1baf7a', n: 90, sample: function () { return 17 + randn() * 3.5; } },
+    { name: 'Grupo C', color: '#eda100', n: 90, sample: function () { return 29 + randn() * 5; } },
+    { name: 'Grupo D', color: '#6250d6', n: 90, sample: function () { return rnd() < 0.55 ? 22 + randn() * 3 : 38 + randn() * 3.5; } }, // bimodal
+    { name: 'Grupo E', color: '#eb6834', n: 90, sample: function () { return 26 + randn() * 6; } }, // ancha y baja
+    { name: 'Grupo F', color: '#14B8D4', n: 90, sample: function () { return 36 + randn() * 4; } }
+  ];
+  groups.forEach(function (g) {
+    g.data = [];
+    for (var i = 0; i < g.n; i++) g.data.push(Math.max(0, Math.min(50, g.sample())));
+  });
+
+  // --- KDE gaussiana ---
+  function kde(data, h, xs) {
+    var n = data.length, out = [], norm = 1 / (n * h * Math.sqrt(2 * Math.PI));
+    xs.forEach(function (v) {
+      var s = 0;
+      for (var i = 0; i < n; i++) { var z = (v - data[i]) / h; s += Math.exp(-0.5 * z * z); }
+      out.push(s * norm);
+    });
+    return out;
+  }
+  var xs = [];
+  for (var xv = X_MIN; xv <= X_MAX; xv += 0.5) xs.push(xv);
+  var H_BW = 2.2;
+
+  // --- rejilla + eje X ---
+  [0, 10, 20, 30, 40, 50].forEach(function (t) {
+    svg.appendChild(el('line', { x1: x(t), y1: TOP, x2: x(t), y2: AXIS_Y, 'class': 'grid' }));
+    var lab = el('text', { x: x(t), y: AXIS_Y + 22, 'text-anchor': 'middle', 'class': 'tick' });
+    lab.textContent = t;
+    svg.appendChild(lab);
+  });
+  svg.appendChild(el('line', { x1: L, y1: AXIS_Y, x2: W - R, y2: AXIS_Y, 'class': 'axis' }));
+  var al = el('text', { x: (L + W - R) / 2, y: AXIS_Y + 42, 'text-anchor': 'middle', 'class': 'axis-label' });
+  al.textContent = 'Tiempo de espera (s)';
+  svg.appendChild(al);
+
+  // --- tooltip ---
+  var tipBg = el('rect', { 'class': 'tooltip-bg', width: 168, height: 26, rx: 6, visibility: 'hidden' });
+  var tip = el('text', { 'class': 'tooltip', visibility: 'hidden' });
+  svg.appendChild(tipBg); svg.appendChild(tip);
+
+  // --- crestas: de abajo hacia arriba (A abajo, F arriba) ---
+  var rawMax = 0;
+  var computed = groups.map(function (g) {
+    var d = kde(g.data, H_BW, xs);
+    var m = Math.max.apply(null, d);
+    if (m > rawMax) rawMax = m;
+    return { g: g, dens: d, max: m, peakX: xs[d.indexOf(m)] };
+  });
+  var tallestIdx = 0;
+  computed.forEach(function (c, i) { if (c.max === rawMax) tallestIdx = i; });
+
+  function smoothPath(pts) {
+    var d = 'M ' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ' C ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    return d;
+  }
+
+  var ridgeEls = [];
+  computed.forEach(function (c, i) {
+    var base = AXIS_Y - i * STEP; // A abajo (312), F arriba (92)
+    var pts = xs.map(function (v, j) { return [x(v), base - (c.dens[j] / c.max) * RIDGE_H]; });
+    var g = el('g', { 'class': 'ridge' + (i === tallestIdx ? ' tallest' : '') });
+    var d = smoothPath(pts) + ' L ' + x(X_MAX).toFixed(1) + ' ' + base + ' L ' + x(X_MIN).toFixed(1) + ' ' + base + ' Z';
+    var path = el('path', { d: d, fill: c.g.color, 'fill-opacity': 0.85, stroke: c.g.color });
+    g.appendChild(path);
+    // punto del pico (moda)
+    var py = base - RIDGE_H;
+    g.appendChild(el('circle', { cx: x(c.peakX), cy: py, r: 3.5, 'class': 'peak-dot', stroke: c.g.color }));
+    var lab = el('text', { x: L - 8, y: base + 4, 'text-anchor': 'end', 'class': 'group-label' });
+    lab.textContent = c.g.name;
+    g.appendChild(lab);
+    svg.appendChild(g);
+    ridgeEls.push(g);
+
+    // entrada: se levantan una por una de abajo hacia arriba
+    if (reduced) { g.classList.add('in'); }
+    else { setTimeout(function () { g.classList.add('in'); }, 150 + i * 180); }
+
+    // hover: resalta esta cresta y atenúa las demás
+    g.addEventListener('mouseenter', function () {
+      svgRoot.classList.add('hovering');
+      g.classList.add('active');
+      var txt = c.g.name + ' · pico ≈ ' + c.peakX.toFixed(0) + ' s · n = ' + c.g.n;
+      tip.textContent = txt;
+      var tx = Math.min(Math.max(x(c.peakX) - 84, 8), W - 176);
+      var ty = Math.max(base - RIDGE_H - 34, 4);
+      tipBg.setAttribute('x', tx); tipBg.setAttribute('y', ty); tipBg.setAttribute('visibility', 'visible');
+      tip.setAttribute('x', tx + 9); tip.setAttribute('y', ty + 17); tip.setAttribute('visibility', 'visible');
+    });
+    g.addEventListener('mouseleave', function () {
+      svgRoot.classList.remove('hovering');
+      g.classList.remove('active');
+      tipBg.setAttribute('visibility', 'hidden');
+      tip.setAttribute('visibility', 'hidden');
+    });
+  });
+})();
+</script>
+</body>
+</html>

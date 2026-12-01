@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartograma continuo · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Cartograma continuo</h1>
+  <p class="sub">Los países conservan su forma pero se inflan o encogen según su valor: el país con más actividad se ve grande aunque sea chico en el mapa real. La deformación misma es la animación.</p>
+  <div class="controles">
+    <button class="btn activo" id="btn-real">Mapa real</button>
+    <button class="btn" id="btn-carto">Cartograma (área ∝ valor)</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Cartograma continuo por índice de actividad"></svg>
+  <div class="leyenda"><span>En el cartograma, el área de cada país es proporcional a su índice de actividad.</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). Aproximación de hoja de goma: cada país se escala desde su centroide según su valor (precalculada al cargar), no el algoritmo completo de Dougenik.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  // Geometria real y deformada por pais (anillos como listas de [lon, lat]).
+  var datos = M.paises.map(function (p) {
+    var v = K.valorPais(p);
+    var k = v === null ? 1 : Math.max(0.45, Math.min(2.1, Math.sqrt(v / 60)));
+    var c = K.centroide(p);
+    function deformar(anillos) {
+      return anillos.map(function (anillo) {
+        return anillo.map(function (pt) { return [c[0] + (pt[0] - c[0]) * k, c[1] + (pt[1] - c[1]) * k]; });
+      });
+    }
+    return { p: p, v: v, real: p.m ? p.m : [p.p], deformado: deformar(p.m ? p.m : [p.p]) };
+  });
+  var paths = datos.map(function (d) {
+    var path = K.el('path', { fill: K.esc(d.v), stroke: '#ffffff', 'stroke-width': 0.5 }, svg);
+    path.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + d.p.n + '</b><br>Índice de actividad: ' + (d.v === null ? 'sin dato' : d.v + ' / 100'));
+    });
+    path.addEventListener('mouseleave', K.ocultarTip);
+    return path;
+  });
+  function dibujar(t) {
+    // t=0 mapa real, t=1 cartograma. Interpola cada punto.
+    paths.forEach(function (path, i) {
+      var d = datos[i], s = '';
+      for (var a = 0; a < d.real.length; a++) {
+        for (var j = 0; j < d.real[a].length; j++) {
+          var pr = d.real[a][j], pd = d.deformado[a][j];
+          var lon = pr[0] + (pd[0] - pr[0]) * t, lat = pr[1] + (pd[1] - pr[1]) * t;
+          var xy = K.eq(lon, lat);
+          s += (j ? 'L' : 'M') + xy[0].toFixed(1) + ' ' + xy[1].toFixed(1);
+        }
+        s += 'Z';
+      }
+      path.setAttribute('d', s);
+    });
+  }
+  var tActual = 0, animando = false;
+  function morph(hasta) {
+    if (K.reducido) { tActual = hasta; dibujar(tActual); return; }
+    var desde = tActual, inicio = performance.now();
+    animando = true;
+    (function paso(ts) {
+      var u = Math.min(1, (ts - inicio) / 900);
+      var e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; // easeInOutQuad
+      tActual = desde + (hasta - desde) * e;
+      dibujar(tActual);
+      if (u < 1) requestAnimationFrame(paso); else animando = false;
+    })(inicio);
+  }
+  var bReal = document.getElementById('btn-real'), bCarto = document.getElementById('btn-carto');
+  bReal.addEventListener('click', function () { bReal.classList.add('activo'); bCarto.classList.remove('activo'); morph(0); });
+  bCarto.addEventListener('click', function () { bCarto.classList.add('activo'); bReal.classList.remove('activo'); morph(1); });
+  dibujar(0);
+})();
+</script>
+</body>
+</html>
