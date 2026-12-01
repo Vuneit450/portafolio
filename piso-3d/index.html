@@ -63,6 +63,32 @@
       .tbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
       .tbtn:hover{border-color:var(--accent)}
 
+      /* ---------- tooltip del asesor (hover + 1er toque) ---------- */
+      .tooltip-asesor{position:absolute;z-index:30;pointer-events:none;background:rgba(10,22,29,.93);color:#e8eff2;border-radius:8px;padding:7px 10px;font-size:.82rem;line-height:1.4;max-width:280px;box-shadow:var(--shadow);display:none}
+      .tooltip-asesor.on{display:block}
+      .tooltip-asesor.anclada{pointer-events:auto;cursor:pointer}
+      .tooltip-asesor .dot{vertical-align:-1px}
+      .tooltip-asesor .tt-x{float:right;margin-left:10px;font-weight:800;color:#9fb2bd;cursor:pointer;padding:0 2px}
+      .tooltip-asesor .tt-x:hover{color:#fff}
+
+      /* ---------- buscador bajo demanda (overlay sobre la escena) ---------- */
+      .buscador{position:absolute;z-index:35;top:10px;left:50%;transform:translateX(-50%);width:min(430px,calc(100% - 20px));background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:10px;display:none}
+      .buscador.on{display:block}
+      .busc-fila{display:flex;gap:8px}
+      .busc-fila input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel-2);color:var(--ink)}
+      .busc-lista{max-height:320px;overflow-y:auto;margin-top:8px}
+      .busc-titulo{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);padding:4px 2px}
+      .busc-vacio{font-size:.85rem;color:var(--ink-2);padding:8px 2px}
+      .busc-row{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;cursor:pointer}
+      .busc-row:hover{background:var(--panel-2)}
+      .busc-row.sel{background:var(--chip);outline:1px solid var(--accent)}
+      .busc-nombre{flex:1;min-width:0;font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .busc-meta{font-size:.78rem;color:var(--ink-2);white-space:nowrap}
+
+      /* ---------- línea de motivo de Apoyo en la ficha ---------- */
+      .motivo-apoyo{margin-top:10px;font-size:.85rem;font-weight:700;color:#b3261e;background:rgba(217,45,32,.08);border:1px solid rgba(217,45,32,.3);border-radius:8px;padding:6px 9px}
+      .motivo-apoyo.mejor{color:#7a5b00;background:rgba(255,209,102,.14);border-color:rgba(255,209,102,.6)}
+
 
       /* ---------- layout principal ---------- */
       .stage{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:12px;align-items:start}
@@ -177,6 +203,8 @@
       <div class="toolbar" role="toolbar" aria-label="Controles del piso 3D">
         <button class="tbtn" data-view="cenital" aria-pressed="true">Cenital</button>
         <button class="tbtn" id="btn-misiones" type="button" aria-pressed="false">Misiones</button>
+        <button class="tbtn" id="btn-apoyo" type="button" aria-pressed="false">Apoyo</button>
+        <button class="tbtn" id="btn-buscar" type="button" aria-label="Buscar asesor">🔍 Buscar</button>
       </div>
 
       <div class="stage sin-panel">
@@ -184,12 +212,17 @@
           <div class="webgl-fail" id="webgl-fail"><button type="button" id="webgl-fail-close" aria-label="Cerrar aviso">✕</button><span>WebGL no respondió en este equipo: se muestra el plano 2D cenital, con la misma información y el mismo clic por asesor.</span></div>
           <div class="scene-wrap" id="scene-wrap">
             <div class="fallback2d" id="fallback2d"><canvas id="canvas2d" width="900" height="620"></canvas></div>
-            <div class="legend" aria-label="Leyenda de estados">
+            <div class="legend" id="leyenda" aria-label="Leyenda de estados">
               <div><span class="dot" style="background:var(--ok)"></span>Disponible</div>
               <div><span class="dot" style="background:var(--call)"></span>En llamada</div>
               <div><span class="dot" style="background:var(--long)"></span>Llamada larga</div>
               <div><span class="dot" style="background:var(--acw)"></span>Poscierre</div>
               <div><span class="dot" style="background:var(--rest)"></span>Descanso</div>
+            </div>
+            <div class="tooltip-asesor" id="tooltip-asesor"></div>
+            <div class="buscador" id="buscador" role="dialog" aria-label="Buscar asesor">
+              <div class="busc-fila"><input id="busc-input" type="text" placeholder="Buscar asesor por nombre…" autocomplete="off" aria-label="Buscar asesor por nombre"><button class="tbtn" id="busc-cerrar" type="button" aria-label="Cerrar buscador">✕</button></div>
+              <div class="busc-lista" id="busc-resultados"></div>
             </div>
             <div class="scene-hint">Arrastra para girar · clic derecho para desplazar · rueda para zoom · toca un asesor para su ficha. Ahora en el piso: <b class="mono" id="now-counts">—</b></div>
           </div>
@@ -227,7 +260,7 @@ var TOTALES={recibidas:19401,atendidas:16305,ns:90.9}; /* foto fija (VDS libro 3
 
 var CARTERAS = [
   {id:'asistencias', nombre:'BRADESCARD ASISTENCIAS', corto:'Asistencias', color:0x0f766e, css:'#0f766e', n:33, ns:89.7, abandono:2, tmo:474, atendidas:8395, recibidas:9867},
-  {id:'crediauto', nombre:'CREDIAUTO', corto:'Crediauto', color:0x1d6fb8, css:'#1d6fb8', n:16, ns:98.6, abandono:1.1, tmo:709, atendidas:1959, recibidas:2414},
+  {id:'crediauto', nombre:'CREDIAUTO', corto:'Crediauto', color:0x1d6fb8, css:'#1d6fb8', n:17, ns:98.6, abandono:1.1, tmo:709, atendidas:1959, recibidas:2414},
   {id:'coppelvida', nombre:'COPPEL VIDA', corto:'Coppel Vida', color:0xa16207, css:'#a16207', n:12, ns:87.9, abandono:11.9, tmo:518, atendidas:3543, recibidas:4148},
   {id:'liverpool', nombre:'LIVERPOOL', corto:'Liverpool', color:0x9d174d, css:'#9d174d', n:5, ns:93.4, abandono:0.4, tmo:545, atendidas:244, recibidas:276},
   {id:'lala', nombre:'LALA', corto:'Lala', color:0xdb2777, css:'#db2777', n:4, ns:93.6, abandono:1.7, tmo:507, atendidas:203, recibidas:236},
@@ -341,7 +374,8 @@ var ASESORES_DATOS = [
 {"n":"JOANY CELESTE CRUZ ALVARADO","c":"jac","at":6,"dem":1,"tmo":214,"nps":null,"enc":2,"tr":2,"trPct":33.3,"fcr":100.0,"fcrN":2,"ocu":51.2,"comp":{"p":[3,1.4],"c":[143,66.8],"e":[23,10.7],"a":[45,21.0]},"rep":{"JAC":5,"EMPLEADOS":1}},
 {"n":"FANY ARELI LOPEZ ROSALES","c":"crediauto","at":4,"dem":2,"tmo":651,"nps":null,"enc":1,"tr":1,"trPct":25.0,"fcr":100.0,"fcrN":1,"ocu":92.7,"comp":{"p":[44,6.8],"c":[505,77.6],"e":[72,11.1],"a":[30,4.6]},"rep":{"CREDIAUTO":2,"EMPLEADOS":1,"JAC":1}},
 {"n":"ALEJANDRO BELLO MARTINEZ","c":"jac","at":1,"dem":0,"tmo":867,"nps":null,"enc":0,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":90.2,"comp":{"p":[3,0.3],"c":[847,97.7],"e":[0,0.0],"a":[17,2.0]},"rep":{"JAC":1}},
-{"n":"JONATHAN ARMANDO CAMERO LOAIZA","c":"coppelvida","at":1,"dem":0,"tmo":669,"nps":null,"enc":0,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":26.1,"comp":{"p":[2,0.3],"c":[535,80.0],"e":[131,19.6],"a":[1,0.1]},"rep":{"COPPEL VIDA":1}}
+{"n":"JONATHAN ARMANDO CAMERO LOAIZA","c":"coppelvida","at":1,"dem":0,"tmo":669,"nps":null,"enc":0,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":26.1,"comp":{"p":[2,0.3],"c":[535,80.0],"e":[131,19.6],"a":[1,0.1]},"rep":{"COPPEL VIDA":1}},
+{"n":"STEPHANIE CIPRES ROSAS","c":"crediauto","at":4,"dem":0,"tmo":670,"nps":null,"enc":3,"tr":4,"trPct":100.0,"fcr":66.7,"fcrN":3,"ocu":43.0,"comp":{"p":[2,0.3],"c":[499,74.5],"e":[97,14.5],"a":[72,10.7]},"rep":{"CREDIAUTO":4}}
 ];
 var ASESORES=ASESORES_DATOS.map(function(r,i){
   return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, pctEspera:null, ns:null, asa:null, esperaMedia:null, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, login:null, logins:null, estado:'disponible'};
@@ -364,10 +398,10 @@ var ASESORES=ASESORES_DATOS.map(function(r,i){
    (mismo id, mismo escritorio, misma zona): la escena 3D ya está
    construida y guarda referencias a estos objetos (AG3), así que
    reemplazar el array rompería el sincronizado de estados. El
-   emparejamiento es por nombre exacto (los 78 nombres del JSON son
+   emparejamiento es por nombre exacto (los 79 nombres del JSON son
    los mismos del fallback, mismo orden por atendidas desc). Una fila
    sin coincidencia y con dominante con zona se agrega sin escritorio
-   (defensivo: no ocurre con los 78 actuales; sin zona se omite, no
+   (defensivo: no ocurre con los 79 actuales; sin zona se omite, no
    se inventa una); un registro del fallback sin fila en el JSON
    conserva sus valores. Si el JSON no trae por_asesor, no se toca
    nada y sigue el fallback. */
@@ -505,6 +539,71 @@ function setFiltro(id){
   if(!id && window.__vistaGeneral) window.__vistaGeneral();
 }
 
+/* ============ APOYO: 5 peores + 5 mejores por NS ============
+   El NS viene del JSON en vivo (a.ns); si ningún asesor lo trae,
+   el modo no resalta a nadie y la leyenda lo dice — NUNCA se
+   calcula el NS en la página (1 − dem/at) disfrazado de dato.
+   Guardarraíl de muestra chica (atendidas < 20): el asesor entra
+   en el top 5 por valor, pero su anillo es hueco (cifra frágil).
+   Sin dato en NS: sin anillo, atenuado como el resto, nunca rojo. */
+var modoApoyo=false, apoyoClasif=null, apoyoIds={}, apoyoRol={};
+function clasificarApoyo(){
+  var conNs=ASESORES.filter(function(a){ return a.ns!==null && a.ns!==undefined; });
+  if(!conNs.length) return null;
+  function porNsAsc(x,y){ if(x.ns!==y.ns) return x.ns-y.ns; return (y.atendidas||0)-(x.atendidas||0); }
+  function porNsDesc(x,y){ if(x.ns!==y.ns) return y.ns-x.ns; return (y.atendidas||0)-(x.atendidas||0); }
+  var peores=conNs.slice().sort(porNsAsc).slice(0,5).map(function(a,i){ return {id:a.id, ns:a.ns, at:a.atendidas||0, chica:(a.atendidas||0)<20, pos:i+1}; });
+  var idsPeores={}; peores.forEach(function(p){ idsPeores[p.id]=true; });
+  var mejores=conNs.slice().sort(porNsDesc).filter(function(a){ return !idsPeores[a.id]; }).slice(0,5).map(function(a,i){ return {id:a.id, ns:a.ns, at:a.atendidas||0, chica:(a.atendidas||0)<20, pos:i+1}; });
+  return {peores:peores, mejores:mejores, sinDato:ASESORES.length-conNs.length};
+}
+function motivoApoyo(a){
+  if(!modoApoyo || !apoyoClasif) return null;
+  var i, p=null, rol=null;
+  for(i=0;i<apoyoClasif.peores.length;i++) if(apoyoClasif.peores[i].id===a.id){ p=apoyoClasif.peores[i]; rol='peor'; break; }
+  if(!p) for(i=0;i<apoyoClasif.mejores.length;i++) if(apoyoClasif.mejores[i].id===a.id){ p=apoyoClasif.mejores[i]; rol='mejor'; break; }
+  if(!p) return null;
+  var txt;
+  if(rol==='peor') txt='NS '+fmtPct1(p.ns.toFixed(1))+' % · '+(p.pos===1?'el más bajo del piso':('el '+p.pos+'.º más bajo del piso'));
+  else txt='NS '+fmtPct1(p.ns.toFixed(1))+' % · entre los 5 mejores del piso';
+  if(p.chica) txt+=' · muestra chica';
+  return {txt:txt, rol:rol};
+}
+function leyendaApoyoHtml(){
+  if(!apoyoClasif) return '<div>NS sin dato en el JSON</div>';
+  var h='<div><span class="dot" style="background:#d92d20"></span>necesita apoyo</div>'+
+        '<div><span class="dot" style="background:#ffd166"></span>ejemplo</div>'+
+        '<div><span class="dot" style="background:#8a97a0"></span>resto atenuado</div>';
+  if(apoyoClasif.sinDato>0) h+='<div><span class="dot" style="background:#5b6b76"></span>sin dato ('+apoyoClasif.sinDato+')</div>';
+  return h;
+}
+function repintarApoyo(){
+  var leg=document.getElementById('leyenda');
+  if(modoApoyo){
+    apoyoClasif=clasificarApoyo();
+    apoyoIds={}; apoyoRol={};
+    if(apoyoClasif){
+      apoyoClasif.peores.forEach(function(p){ apoyoIds[p.id]=true; apoyoRol[p.id]={rol:'peor', chica:p.chica}; });
+      apoyoClasif.mejores.forEach(function(p){ apoyoIds[p.id]=true; apoyoRol[p.id]={rol:'mejor', chica:p.chica}; });
+    }
+    if(leg){
+      if(!leg.getAttribute('data-orig')) leg.setAttribute('data-orig', leg.innerHTML);
+      leg.innerHTML=leyendaApoyoHtml();
+    }
+  } else {
+    apoyoClasif=null; apoyoIds={}; apoyoRol={};
+    if(leg && leg.getAttribute('data-orig')){ leg.innerHTML=leg.getAttribute('data-orig'); leg.removeAttribute('data-orig'); }
+  }
+  if(window.__aplicarApoyo) window.__aplicarApoyo();
+  if(seleccionado!==null && typeof mostrarFicha==='function') mostrarFicha(seleccionado);
+}
+function setApoyo(on){
+  modoApoyo=!!on;
+  var b=document.getElementById('btn-apoyo');
+  if(b) b.setAttribute('aria-pressed', modoApoyo?'true':'false');
+  repintarApoyo();
+}
+
 function fmtNPS(n){ if(n===null||n===undefined) return null; return (n>=0?'+':'-')+Math.abs(n).toFixed(1).replace('.',','); }
 function fmtPct1(n){ return String(n).replace('.',','); }
 function sindatoHtml(){ return '<span class="sindato">sin dato</span>'; }
@@ -541,9 +640,11 @@ function contenidoFicha(a){
   var c=CARTERAS.filter(function(x){return x.id===a.cartera})[0];
   var nEscritorio=a.desk?(ZONAS[a.desk.zona].desks.findIndex(function(d){return d.asesor===a.id})+1):'—';
   var nps=fmtNPS(a.nps);
+  var mot=modoApoyo?motivoApoyo(a):null;
   var f={tmo:{conversacion:a.comp.c, espera:a.comp.e, poscierre:a.comp.a, pendiente:a.comp.p}};
   var h='<div class="ficha"><div class="who"><div class="avatar" style="background:'+c.css+'">'+iniciales(a.nombre)+'</div>'+
     '<div><h2>'+a.nombre+'</h2><div class="cart">'+c.nombre+' · Escritorio '+nEscritorio+' de la zona · noviembre 2026</div></div></div>'+
+    (mot?'<div class="motivo-apoyo '+mot.rol+'">'+mot.txt+'</div>':'')+
     '<dl class="kv">'+
     filaKv('Recibidas', sindatoHtml())+
     filaKv('Atendidas', '<b class="mono">'+fmt(a.atendidas)+'</b>')+
@@ -588,6 +689,9 @@ function cablearFicha(cont,a){
 function fichaAbierta(){ return seleccionado!==null; }
 function mostrarFicha(id){
   var a=ASESORES[id]; if(!a) return;
+  recientes=recientes.filter(function(x){ return x!==id; });
+  recientes.unshift(id);
+  recientes=recientes.slice(0,5);
   var body=$('#ficha-body');
   body.innerHTML=contenidoFicha(a);
   cablearFicha(body,a);
@@ -625,9 +729,18 @@ function cerrarFicha(){
 }
 document.getElementById('ficha-close').onclick=function(){ cerrarFicha(); };
 document.addEventListener('keydown',function(ev){
-  if(ev.key!=='Escape') return;
-  if(misionesAbiertas()) cerrarMisiones();
-  else if(fichaAbierta()) cerrarFicha();
+  if(ev.key==='Escape'){
+    if(buscadorAbierto()){ cerrarBuscador(); return; }
+    if(modoApoyo){ setApoyo(false); return; }
+    if(misionesAbiertas()) cerrarMisiones();
+    else if(fichaAbierta()) cerrarFicha();
+    return;
+  }
+  if((ev.key==='/'||(ev.key==='k'&&ev.ctrlKey)) && !buscadorAbierto()){
+    var ae=document.activeElement;
+    if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')) return;
+    ev.preventDefault(); abrirBuscador();
+  }
 });
 
 /* ============ MISIONES por campaña ============ */
@@ -739,6 +852,154 @@ document.getElementById('misiones-close').onclick=function(){ cerrarMisiones(); 
 document.getElementById('btn-misiones').onclick=function(){
   if(misionesAbiertas()) cerrarMisiones(); else mostrarMisiones();
 };
+document.getElementById('btn-apoyo').onclick=function(){ setApoyo(!modoApoyo); };
+
+/* ============ TOOLTIP al hover + etiqueta al 1er toque ============
+   Una sola pastilla flotante: en escritorio sigue al cursor
+   (pointer-events:none, nunca tapa el clic); en táctil se ancla al
+   icono y un 2º toque (en el icono o en la etiqueta) abre la ficha.
+   Contenido: nombre + cartera + atendidas + NS (si lo hay; si no,
+   TMO). La pastilla solo existe mientras se apunta: el piso sigue
+   sin nombres permanentes. */
+var recientes=[], tooltipModo=null, etiquetaId=null;
+function carteraDe(id){
+  for(var i=0;i<CARTERAS.length;i++) if(CARTERAS[i].id===id) return CARTERAS[i];
+  return CARTERAS[0];
+}
+function tooltipHtml(a){
+  var c=carteraDe(a.cartera);
+  var seg=(a.ns===null||a.ns===undefined)?(' · TMO '+fmtTMO(a.tmo)):(' · NS '+fmtPct1(a.ns.toFixed(1))+' %');
+  return '<b>'+a.nombre+'</b><br><span class="dot" style="background:'+c.css+'"></span> '+c.corto+' · '+fmt(a.atendidas)+' at.'+seg;
+}
+function posicionarTooltip(div,x,y){
+  var wrap=document.getElementById('scene-wrap');
+  var w=wrap.clientWidth, h=wrap.clientHeight;
+  x=Math.max(4,Math.min(x,w-290)); y=Math.max(4,Math.min(y,h-84));
+  div.style.left=x+'px'; div.style.top=y+'px';
+}
+function mostrarTooltip(a,cx,cy){
+  var div=document.getElementById('tooltip-asesor'); if(!div) return;
+  var wrap=document.getElementById('scene-wrap');
+  var r=wrap.getBoundingClientRect();
+  div.innerHTML=tooltipHtml(a);
+  div.classList.remove('anclada');
+  div.classList.add('on');
+  tooltipModo='hover';
+  posicionarTooltip(div,cx-r.left+14,cy-r.top+16);
+}
+function mostrarEtiqueta(a,px,py){
+  var div=document.getElementById('tooltip-asesor'); if(!div) return;
+  div.innerHTML='<span class="tt-x" data-x="1">✕</span>'+tooltipHtml(a);
+  div.classList.add('anclada');
+  div.classList.add('on');
+  tooltipModo='toque'; etiquetaId=a.id;
+  posicionarTooltip(div,px,py-64);
+}
+function ocultarTooltip(){
+  if(tooltipModo!=='hover') return;
+  var div=document.getElementById('tooltip-asesor');
+  if(div) div.classList.remove('on');
+  tooltipModo=null;
+}
+function ocultarEtiqueta(){
+  if(tooltipModo!=='toque') return;
+  var div=document.getElementById('tooltip-asesor');
+  if(div) div.classList.remove('on');
+  tooltipModo=null; etiquetaId=null;
+}
+document.getElementById('tooltip-asesor').addEventListener('click',function(ev){
+  if(tooltipModo!=='toque') return;
+  var t=ev.target;
+  if(t.getAttribute&&t.getAttribute('data-x')){ ocultarEtiqueta(); return; }
+  var id=etiquetaId;
+  ocultarEtiqueta();
+  if(id!==null && id!==seleccionado) seleccionar(id,false);
+});
+
+/* ============ BUSCADOR bajo demanda ============
+   Overlay sobre la escena (dentro de .scene-wrap, no empuja nada):
+   botón 🔍 o `/` / Ctrl+K → escribir → Enter o tocar el resultado
+   → la cámara vuela al escritorio (750 ms) y se abre su ficha.
+   3 pasos, siempre. Con el campo vacío muestra los recientes
+   (últimos 5 asesores abiertos). Búsqueda insensible a acentos,
+   por cualquier palabra del nombre (también por login); homónimos
+   desambiguados con cartera + atendidas. Esc cierra el buscador
+   antes que la ficha o Misiones. */
+var buscSel=-1, buscItems=[];
+function normalizarTexto(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function buscadorAbierto(){ var b=document.getElementById('buscador'); return !!b&&b.classList.contains('on'); }
+function abrirBuscador(){
+  var b=document.getElementById('buscador'); if(!b) return;
+  b.classList.add('on');
+  var inp=document.getElementById('busc-input');
+  inp.value=''; pintarBuscador(); inp.focus();
+}
+function cerrarBuscador(){
+  var b=document.getElementById('buscador'); if(!b) return;
+  b.classList.remove('on');
+  var inp=document.getElementById('busc-input');
+  if(inp) inp.blur();
+}
+function pintarBuscador(){
+  var inp=document.getElementById('busc-input');
+  var q=normalizarTexto(inp.value||'');
+  var lista=document.getElementById('busc-resultados');
+  var items, titulo;
+  if(!q){
+    items=recientes.map(function(id){ return ASESORES[id]; }).filter(function(a){ return !!a; });
+    titulo='Recientes';
+  } else {
+    var palabras=q.split(/\s+/).filter(function(w){ return !!w; });
+    items=ASESORES.filter(function(a){
+      var h=normalizarTexto(a.nombre+' '+(a.login||''));
+      for(var i=0;i<palabras.length;i++) if(h.indexOf(palabras[i])<0) return false;
+      return true;
+    }).sort(function(x,y){ return (y.atendidas||0)-(x.atendidas||0); }).slice(0,8);
+    titulo='Resultados';
+  }
+  buscItems=items;
+  buscSel=items.length?0:-1;
+  var h=items.length?'<div class="busc-titulo">'+titulo+'</div>':'<div class="busc-vacio">'+(q?'Sin resultados':'Escribe un nombre para buscar')+'</div>';
+  h+=items.map(function(a,i){
+    var c=carteraDe(a.cartera);
+    return '<div class="busc-row'+(i===buscSel?' sel':'')+'" data-id="'+a.id+'"><span class="dot" style="background:'+c.css+'"></span><span class="busc-nombre">'+a.nombre+'</span><span class="busc-meta">'+c.corto+' · '+fmt(a.atendidas)+' at.</span></div>';
+  }).join('');
+  lista.innerHTML=h;
+  var filas=lista.querySelectorAll('.busc-row');
+  for(var i=0;i<filas.length;i++){
+    filas[i].onclick=function(){ elegirAsesor(+this.getAttribute('data-id')); };
+  }
+}
+function elegirAsesor(id){
+  var a=ASESORES[id]; if(!a) return;
+  cerrarBuscador();
+  if(id===seleccionado){
+    mostrarFicha(id);
+    if(a.desk && window.__enfocarAsesor) window.__enfocarAsesor(id);
+  } else if(a.desk){
+    seleccionar(id,true);
+  } else {
+    seleccionar(id,false);
+  }
+}
+document.getElementById('busc-input').addEventListener('input',function(){ pintarBuscador(); });
+document.getElementById('busc-input').addEventListener('keydown',function(ev){
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){
+    ev.preventDefault();
+    if(!buscItems.length) return;
+    buscSel=ev.key==='ArrowDown'?Math.min(buscItems.length-1,buscSel+1):Math.max(0,buscSel-1);
+    var filas=document.getElementById('busc-resultados').querySelectorAll('.busc-row');
+    for(var i=0;i<filas.length;i++) filas[i].classList.toggle('sel',i===buscSel);
+  } else if(ev.key==='Enter'){
+    ev.preventDefault();
+    if(buscSel>=0&&buscItems[buscSel]) elegirAsesor(buscItems[buscSel].id);
+  } else if(ev.key==='Escape'){
+    ev.stopPropagation();
+    cerrarBuscador();
+  }
+});
+document.getElementById('busc-cerrar').onclick=function(){ cerrarBuscador(); };
+document.getElementById('btn-buscar').onclick=function(){ abrirBuscador(); };
 
 function pintarContadores(){
   var en=ASESORES.filter(function(a){return a.estado==='llamada'||a.estado==='larga'}).length;
@@ -800,27 +1061,61 @@ pintarContadores();
         ctx.globalAlpha=1;
         z.desks.forEach(function(d){
           var a=ASESORES[d.asesor];
+          var esApoyo=modoApoyo&&apoyoClasif&&apoyoIds[a.id];
+          var dimApoyo=modoApoyo&&apoyoClasif&&!esApoyo;
+          ctx.globalAlpha=dimApoyo?0.13:1;
           ctx.fillStyle='#0d161c'; ctx.fillRect(mx(d.x)-11,mz(d.z)-6,22,12);
           ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,6,0,7);
           ctx.fillStyle=ESTADOS[a.estado].css; ctx.fill();
-          if(seleccionado===a.id){ ctx.strokeStyle='#ffd166'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,10,0,7); ctx.stroke(); }
+          if(esApoyo){
+            var rol=apoyoRol[a.id]||{rol:'peor',chica:false};
+            ctx.globalAlpha=rol.chica?0.55:0.95;
+            ctx.strokeStyle=rol.rol==='peor'?'#d92d20':'#ffd166'; ctx.lineWidth=2.5;
+            if(rol.chica) ctx.setLineDash([4,3]);
+            ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,11,0,7); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          if(seleccionado===a.id){ ctx.globalAlpha=1; ctx.strokeStyle='#ffd166'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,10,0,7); ctx.stroke(); }
+          ctx.globalAlpha=1;
         });
       });
     }
+    var cvPointerType='mouse';
+    cv.addEventListener('pointerdown',function(ev){ cvPointerType=ev.pointerType||'mouse'; });
     cv.addEventListener('click',function(ev){
       var r=cv.getBoundingClientRect();
       var wx=(ev.clientX-r.left)/r.width*900, wz=(ev.clientY-r.top)/r.height*620;
       var best=null,bd=1e9;
       ASESORES.forEach(function(a){ if(!a.desk) return; var dx=mx(a.desk.x)-wx, dz=mz(a.desk.z)+11-wz, d=dx*dx+dz*dz; if(d<bd){bd=d;best=a;} });
-      if(best&&bd<900) seleccionar(best.id,false);
-      else if(seleccionado!==null){ cerrarFicha(); }
+      if(best&&bd<900){
+        if(cvPointerType==='touch'){
+          if(etiquetaId===best.id){ ocultarEtiqueta(); if(best.id!==seleccionado) seleccionar(best.id,false); }
+          else mostrarEtiqueta(best,ev.clientX-r.left,ev.clientY-r.top);
+        } else { ocultarEtiqueta(); seleccionar(best.id,false); }
+      }
+      else {
+        ocultarEtiqueta();
+        if(typeof setApoyo==='function' && modoApoyo) setApoyo(false);
+        if(seleccionado!==null){ cerrarFicha(); }
+      }
     });
+    /* Tooltip al hover en el plano 2D (mismo patrón que en 3D). */
+    cv.addEventListener('mousemove',function(ev){
+      var r=cv.getBoundingClientRect();
+      var wx=(ev.clientX-r.left)/r.width*900, wz=(ev.clientY-r.top)/r.height*620;
+      var best=null,bd=1e9;
+      ASESORES.forEach(function(a){ if(!a.desk) return; var dx=mx(a.desk.x)-wx, dz=mz(a.desk.z)+11-wz, d=dx*dx+dz*dz; if(d<bd){bd=d;best=a;} });
+      if(best&&bd<625) mostrarTooltip(best,ev.clientX,ev.clientY);
+      else ocultarTooltip();
+    });
+    cv.addEventListener('mouseleave',function(){ ocultarTooltip(); });
     window.__onFiltro=draw2D; window.__onSeleccion=draw2D;
     window.__onDatosVivo=draw2D; /* repinta el plano 2D con NS/abandono en vivo */
+    window.__aplicarApoyo=function(){ draw2D(); };
     window.__enfocarAsesor=function(){ draw2D(); };
     window.__enfocarZona=function(){ draw2D(); };
     window.__vistaGeneral=function(){ draw2D(); };
-    document.querySelectorAll('[data-view]').forEach(function(b){ b.onclick=function(){ document.querySelectorAll('[data-view]').forEach(function(x){x.setAttribute('aria-pressed','false')}); b.setAttribute('aria-pressed','true'); }; });
+    document.querySelectorAll('[data-view]').forEach(function(b){ b.onclick=function(){ document.querySelectorAll('[data-view]').forEach(function(x){x.setAttribute('aria-pressed','false')}); b.setAttribute('aria-pressed','true'); if(b.dataset.view==='cenital'&&typeof setApoyo==='function'&&modoApoyo) setApoyo(false); }; });
     draw2D();
     return;
   }
@@ -973,54 +1268,90 @@ pintarContadores();
     var t=new THREE.CanvasTexture(cv2); t.anisotropy=4; return t;
   }
 
-  var AG3=[], zoneGroups={}, zoneMats={}, clickables=[];
+  var AG3=[], zoneGroups={}, clickables=[];
   var zoneLabelMeshes={}; /* etiqueta de suelo por operación, para repintar su NS en vivo */
   ZONAS.forEach(function(z){
     var grp=new THREE.Group(); scene.add(grp); zoneGroups[z.cartera.id]=grp;
-    var mats=[];
     var carpetMat=new THREE.MeshStandardMaterial({color:z.cartera.color,roughness:0.92,transparent:true});
     carpetMat.userData.baseColor=new THREE.Color(z.cartera.color);
-    mats.push(carpetMat); z.carpetMat=carpetMat;
+    z.carpetMat=carpetMat;
     var carpet=new THREE.Mesh(new THREE.PlaneGeometry(z.w,z.d),carpetMat);
     carpet.rotation.x=-Math.PI/2; carpet.position.set(z.x,0.02,z.z); carpet.receiveShadow=true; grp.add(carpet);
     var label=new THREE.Mesh(new THREE.PlaneGeometry(11,2.25),new THREE.MeshBasicMaterial({map:textoZona(z.cartera),transparent:true}));
-    label.rotation.x=-Math.PI/2; label.position.set(z.x,0.05,z.z-z.d/2+1.7); grp.add(label); mats.push(label.material);
+    label.rotation.x=-Math.PI/2; label.position.set(z.x,0.05,z.z-z.d/2+1.7); grp.add(label);
     zoneLabelMeshes[z.cartera.id]=label;
-    var deskMat=new THREE.MeshStandardMaterial({color:0xd8dde0,roughness:0.6,transparent:true}); mats.push(deskMat);
-    var legMat=new THREE.MeshStandardMaterial({color:0x8d979e,roughness:0.7,transparent:true}); mats.push(legMat);
-    var shirtMat=new THREE.MeshStandardMaterial({color:z.cartera.color,roughness:0.75,transparent:true}); mats.push(shirtMat);
-    var chairMat=matChair.clone(); chairMat.transparent=true; mats.push(chairMat);
 
     z.desks.forEach(function(d){
       var a=ASESORES[d.asesor];
       var gAg=new THREE.Group(); gAg.position.set(d.x,0,d.z); grp.add(gAg);
-      var top=new THREE.Mesh(geoDeskTop,deskMat); top.position.y=0.82; top.castShadow=true; gAg.add(top);
-      var leg=new THREE.Mesh(geoDeskLeg,legMat); leg.position.y=0.4; gAg.add(leg);
+      /* Materiales POR ASESOR (clones): el atenuado de Apoyo es por
+         asesor, no por zona — con materiales compartidos por zona no
+         se podría atenuar a uno sin atenuar a toda su cartera. Los
+         clones no añaden llamadas de dibujo (mismo programa). */
+      var dMat=new THREE.MeshStandardMaterial({color:0xd8dde0,roughness:0.6,transparent:true});
+      var lMat=new THREE.MeshStandardMaterial({color:0x8d979e,roughness:0.7,transparent:true});
+      var sMat=new THREE.MeshStandardMaterial({color:z.cartera.color,roughness:0.75,transparent:true});
+      var cMat=matChair.clone(); cMat.transparent=true;
+      var top=new THREE.Mesh(geoDeskTop,dMat); top.position.y=0.82; top.castShadow=true; gAg.add(top);
+      var leg=new THREE.Mesh(geoDeskLeg,lMat); leg.position.y=0.4; gAg.add(leg);
       var mon=new THREE.Mesh(geoMon,matMonFrame); mon.position.set(0,1.55,-0.45); gAg.add(mon); /* sin sombra: el monitor es pequeño y su sombra no se lee */
       var mbase=new THREE.Mesh(geoMonBase,matMonFrame); mbase.position.set(0,1.05,-0.45); gAg.add(mbase);
       var screenMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true});
-      var screen=new THREE.Mesh(geoScreen,screenMat); screen.position.set(0,1.55,-0.405); gAg.add(screen); mats.push(screenMat);
-      var seat=new THREE.Mesh(geoChairSeat,chairMat); seat.position.set(0,0.48,0.72); gAg.add(seat); /* sin sombra: la silla queda bajo el escritorio y su sombra no se lee */
-      var back=new THREE.Mesh(geoChairBack,chairMat); back.position.set(0,0.95,1.14); gAg.add(back);
+      var screen=new THREE.Mesh(geoScreen,screenMat); screen.position.set(0,1.55,-0.405); gAg.add(screen);
+      var seat=new THREE.Mesh(geoChairSeat,cMat); seat.position.set(0,0.48,0.72); gAg.add(seat); /* sin sombra: la silla queda bajo el escritorio y su sombra no se lee */
+      var back=new THREE.Mesh(geoChairBack,cMat); back.position.set(0,0.95,1.14); gAg.add(back);
       /* Persona */
-      var body=new THREE.Mesh(geoBody,shirtMat); body.position.set(0,1.02,0.68); body.castShadow=true; gAg.add(body);
-      var pielMat=pieles[a.id%pieles.length].clone(); pielMat.transparent=true; mats.push(pielMat);
+      var body=new THREE.Mesh(geoBody,sMat); body.position.set(0,1.02,0.68); body.castShadow=true; gAg.add(body);
+      var pielMat=pieles[a.id%pieles.length].clone(); pielMat.transparent=true;
       var head=new THREE.Mesh(geoHead,pielMat); head.position.set(0,1.78,0.68); head.castShadow=true; gAg.add(head);
       /* Anillo de estado */
       var ringMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true,opacity:0.9,side:THREE.DoubleSide});
-      var ring=new THREE.Mesh(geoRing,ringMat); ring.rotation.x=-Math.PI/2; ring.position.set(0,0.04,0.68); gAg.add(ring); mats.push(ringMat);
+      var ring=new THREE.Mesh(geoRing,ringMat); ring.rotation.x=-Math.PI/2; ring.position.set(0,0.04,0.68); gAg.add(ring);
       /* Proxy invisible para el raycast. material.visible=false lo saca
          de la lista de render (sin draw call) pero el raycast lo sigue
          encontrando: en three r128 el raycast solo mira layers, no la
          visibilidad del material (verificado en el fuente de r128). */
       var proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.4,8),new THREE.MeshBasicMaterial({visible:false}));
       proxy.position.set(0,1.2,0.45); proxy.userData.asesor=a.id; gAg.add(proxy); clickables.push(proxy);
-      AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id});
+      AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id,mats:[dMat,lMat,sMat,cMat,screenMat,pielMat,ringMat]});
     });
-    zoneMats[z.cartera.id]=mats;
   });
   /* Halo de selección */
   var halo=new THREE.Mesh(geoHalo,matHalo); halo.rotation.x=-Math.PI/2; halo.position.y=0.06; halo.visible=false; scene.add(halo);
+
+  /* Anillos exteriores de Apoyo (máx. 10, solo mientras el modo está
+     activo): geometría compartida, sin coste por asesor. El anillo de
+     estado no se toca: el resaltado vive en su propio canal (anillo
+     exterior + pulso para los peores, dorado fijo para los mejores).
+     Muestra chica (atendidas < 20): arco discontinuo, misma idea que
+     el anillo hueco de la propuesta. */
+  var geoRingExt=new THREE.RingGeometry(0.84,1.24,32);
+  var geoRingHueco=new THREE.RingGeometry(0.84,1.24,32,1,0,Math.PI*1.5);
+  var anillosApoyo=[];
+  for(var ia=0; ia<10; ia++){
+    var ma=new THREE.Mesh(geoRingExt,new THREE.MeshBasicMaterial({color:0xd92d20,transparent:true,opacity:0.95,side:THREE.DoubleSide}));
+    ma.rotation.x=-Math.PI/2; ma.visible=false; scene.add(ma);
+    anillosApoyo.push({mesh:ma, rol:null, chica:false});
+  }
+  window.__aplicarApoyo=function(){
+    var c=(typeof apoyoClasif!=='undefined')?apoyoClasif:null;
+    anillosApoyo.forEach(function(o){ o.mesh.visible=false; o.rol=null; o.chica=false; });
+    if(c){
+      var lista=[];
+      c.peores.forEach(function(p){ lista.push({id:p.id,rol:'peor',chica:p.chica}); });
+      c.mejores.forEach(function(p){ lista.push({id:p.id,rol:'mejor',chica:p.chica}); });
+      lista.forEach(function(it,i){
+        var a=ASESORES[it.id]; if(!a||!a.desk) return;
+        var o=anillosApoyo[i]; if(!o) return;
+        o.mesh.visible=true; o.rol=it.rol; o.chica=it.chica;
+        o.mesh.position.set(a.desk.x,0.06,a.desk.z+0.68);
+        o.mesh.material.color.setHex(it.rol==='peor'?0xd92d20:0xffd166);
+        o.mesh.material.opacity=it.chica?0.55:0.95;
+        o.mesh.geometry=it.chica?geoRingHueco:geoRingExt;
+      });
+    }
+    aplicarFiltro();
+  };
 
   /* Personas caminando por el pasillo central (ambiente) */
   var walkers=[];
@@ -1043,13 +1374,21 @@ pintarContadores();
       o.screenMat.color.setHex(ESTADOS[o.a.estado].hex);
     });
   }
+  /* Atenuado por asesor: el filtro por cartera y el modo Apoyo se
+     componen — un asesor se atenúa a 0,13 si su zona no es la
+     filtrada O si Apoyo está encendido y no está entre los 10
+     resaltados. La alfombra solo la toca el filtro por cartera. */
   function aplicarFiltro(){
     ZONAS.forEach(function(z){
       var esF=filtro===z.cartera.id, hay=!!filtro;
       zoneGroups[z.cartera.id].visible = !(hay&&!esF&&modo==='aislar');
-      var op=(!hay||esF)?1:0.13;
-      zoneMats[z.cartera.id].forEach(function(m){ m.opacity=op; });
       z.carpetMat.opacity=(!hay||esF)?0.92:0.25;
+    });
+    AG3.forEach(function(o){
+      var op=1;
+      if(filtro && o.a.cartera!==filtro) op=0.13;
+      if(typeof modoApoyo!=='undefined' && modoApoyo && apoyoClasif && !apoyoIds[o.a.id]) op=0.13;
+      o.mats.forEach(function(m){ m.opacity=op; });
     });
   }
   window.__onFiltro=aplicarFiltro;
@@ -1059,7 +1398,8 @@ pintarContadores();
     halo.position.x=a.desk.x; halo.position.z=a.desk.z+0.68;
   };
   /* Repintado en vivo: muro de Dirección + textos de zona con el NS
-     en vivo. */
+     en vivo. Si Apoyo está encendido, el top 5 se recalcula con el
+     JSON que acaba de llegar. */
   window.__onDatosVivo=function(){
     var d=window.__datosVivoDatos;
     if(d) pintarMuro(d.nsTxt,d.recTxt,d.tmoTxt,d.abTxt,d.asaTxt);
@@ -1067,6 +1407,7 @@ pintarContadores();
       var m=zoneLabelMeshes[z.cartera.id]; if(!m) return;
       var old=m.material.map; m.material.map=textoZona(z.cartera); m.material.needsUpdate=true; if(old) old.dispose();
     });
+    if(typeof repintarApoyo==='function') repintarApoyo();
   };
 
   /* Cámara: tween por TIEMPO (750 ms), no por fotogramas. Antes el
@@ -1095,22 +1436,47 @@ pintarContadores();
     b.onclick=function(){
       document.querySelectorAll('[data-view]').forEach(function(x){x.setAttribute('aria-pressed','false')});
       b.setAttribute('aria-pressed','true');
-      if(b.dataset.view==='cenital'){ aplicarEncuadre(true); }
+      if(b.dataset.view==='cenital'){
+        if(typeof setApoyo==='function' && modoApoyo) setApoyo(false);
+        aplicarEncuadre(true);
+      }
     };
   });
-  /* Raycast: clic sin arrastre */
+  /* Raycast: clic sin arrastre. En táctil, el 1er toque muestra la
+     etiqueta del asesor y el 2º abre su ficha; en escritorio el clic
+     abre la ficha directo. Picar suelo vacío apaga Apoyo y cierra. */
   var ray=new THREE.Raycaster(), mouse=new THREE.Vector2(), downPos=null;
-  renderer.domElement.addEventListener('pointerdown',function(e){ downPos=[e.clientX,e.clientY]; });
+  var mouseClient={x:0,y:0}, arrastrando=false;
+  renderer.domElement.addEventListener('pointerdown',function(e){ downPos=[e.clientX,e.clientY]; arrastrando=true; ocultarTooltip(); });
   renderer.domElement.addEventListener('pointerup',function(e){
     if(!downPos) return;
     var dx=e.clientX-downPos[0], dy=e.clientY-downPos[1]; downPos=null;
+    arrastrando=false;
     if(dx*dx+dy*dy>36){ vistaGeneral=false; return; }
     var r=renderer.domElement.getBoundingClientRect();
     mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1;
     ray.setFromCamera(mouse,camera);
     var hits=ray.intersectObjects(clickables.filter(function(p){ return p.parent.parent.visible; }));
-    if(hits.length) seleccionar(hits[0].object.userData.asesor,false);
-    else if(seleccionado!==null){ cerrarFicha(); }
+    if(hits.length){
+      var hid=hits[0].object.userData.asesor;
+      if(e.pointerType==='touch'){
+        if(etiquetaId===hid){
+          ocultarEtiqueta();
+          if(hid!==seleccionado) seleccionar(hid,false);
+        } else {
+          var av=new THREE.Vector3(ASESORES[hid].desk.x,2.4,ASESORES[hid].desk.z);
+          av.project(camera);
+          mostrarEtiqueta(ASESORES[hid],(av.x*0.5+0.5)*wrap.clientWidth,(-av.y*0.5+0.5)*wrap.clientHeight);
+        }
+      } else {
+        ocultarEtiqueta();
+        seleccionar(hid,false);
+      }
+    } else {
+      ocultarEtiqueta();
+      if(typeof setApoyo==='function' && modoApoyo) setApoyo(false);
+      if(seleccionado!==null){ cerrarFicha(); }
+    }
   });
   /* El raycast del hover se hace 1 vez por frame (en animate), no en
      cada evento pointermove: mover el mouse no debe costar un raycast
@@ -1119,8 +1485,11 @@ pintarContadores();
   renderer.domElement.addEventListener('pointermove',function(e){
     var r=renderer.domElement.getBoundingClientRect();
     mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+    mouseClient={x:e.clientX,y:e.clientY};
     pointerDirty=true;
+    if(e.buttons) ocultarTooltip();
   });
+  renderer.domElement.addEventListener('pointerleave',function(){ ocultarTooltip(); });
 
   /* Rueda = zoom manual: deja de ser vista general (resize ya no
      reencuadra solo, para no quitarle su zoom al abrir/cerrar la ficha). */
@@ -1154,6 +1523,13 @@ pintarContadores();
       if(o.a.estado==='larga'){ var s=1+Math.sin(t*4.5)*0.16; o.ring.scale.set(s,s,1); }
       else o.ring.scale.set(1,1,1);
     });
+    /* Anillos de Apoyo: solo los 5 peores pulsan (urgencia); los 5
+       mejores quedan fijos. El anillo de estado no se toca. */
+    anillosApoyo.forEach(function(o){
+      if(!o.mesh.visible) return;
+      if(o.rol==='peor'){ var ps=1+Math.sin(t*4.5)*0.08; o.mesh.scale.set(ps,ps,1); }
+      else o.mesh.scale.set(1,1,1);
+    });
     if(halo.visible){ var hs=1+Math.sin(t*3)*0.07; halo.scale.set(hs,hs,1); }
     walkers.forEach(function(w){
       w.t+=w.speed*w.dir*0.016*10;
@@ -1167,6 +1543,12 @@ pintarContadores();
       ray.setFromCamera(mouse,camera);
       var hoverHits=ray.intersectObjects(clickables);
       renderer.domElement.style.cursor=hoverHits.length?'pointer':'grab';
+      /* Tooltip al hover: nombre + cartera + atendidas + NS del
+         asesor bajo el cursor. No se muestra mientras se arrastra. */
+      if(!arrastrando){
+        if(hoverHits.length) mostrarTooltip(ASESORES[hoverHits[0].object.userData.asesor],mouseClient.x,mouseClient.y);
+        else ocultarTooltip();
+      }
     }
     renderer.render(scene,camera);
   }
@@ -1333,6 +1715,9 @@ pintarContadores();
       } catch(e){ porAsesorOk=false; }
     }
     if(porAsesorOk && seleccionado!==null && typeof mostrarFicha==='function') mostrarFicha(seleccionado);
+    /* Apoyo: si el modo está encendido, recalcular el top 5 con los
+       datos en vivo que acaban de llegar (puede cambiar con el JSON). */
+    if(typeof repintarApoyo==='function') repintarApoyo();
     /* Nota de cortes en vivo: el total global incluye las campañas
        sin zona del extracto actual. */
     (function(){
