@@ -750,7 +750,11 @@ function num(v){ var n = Number(v); return isNaN(n) ? null : n; }
 function fmtInt(n){ if(n==null||isNaN(n)) return "sin dato"; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function fmtPct1(v){ if(v==null||isNaN(v)) return "sin dato"; return Number(v).toFixed(1).replace(".", ",") + " %"; }
 function fmtMMSS(s){ if(s==null||isNaN(s)) return "sin dato"; var m=Math.floor(s/60), r=Math.round(s%60); return m + ":" + (r<10?"0":"") + r; }
-function fmtNPS(v){ if(v==null) return "sin dato"; if(typeof v==="number") return (v>0?"+":"") + String(v).replace(".", ","); return v; }
+function fmtNPS(v){ if(v==null) return "sin dato"; if(typeof v==="number") return (v>0?"+":"") + v.toFixed(1).replace(".", ","); return v; }
+/* NPS a 1 decimal (W3-C1): antes String(v) dejaba el valor sin redondear
+   (+21,7126… en semana). El NPS de mes ya viene con 1 decimal ("+35,9").
+   toFixed+replace como fmtPct1 de este IIFE (no toLocaleString: el
+   headless-shell no trae ICU es-MX y daría "21.7"). */
 var MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 var MESES_LARGO = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 function nombreMes(mesISO){
@@ -810,14 +814,17 @@ function cargarVivo(){
     });
 }
 
-/* ---------- misiones ---------- */
+/* ---------- misiones ----------
+   Guarda de muestra (Jonathan 2026-12-01, igual que medallas y Apoyo):
+   la misión NS ≥ 90 % exige atendidas ≥ 20 del mismo ámbito (aquí el
+   mes); con menos muestra el NS es ruido y no da el punto. */
 function misionesAsesor(a){
   var sem = null;
   (D().por_asesor_semana || []).forEach(function(s){
     if(s.login === a.login || (s.logins || []).indexOf(a.login) >= 0) sem = s;
   });
   var m = [
-    { n: "NS ≥ 90 %", ok: a.ns != null && a.ns >= 90, v: a.ns == null ? "sin dato" : fmtPct1(a.ns) },
+    { n: "NS ≥ 90 %", ok: a.ns != null && a.ns >= 90 && (a.atendidas || 0) >= 20, v: a.ns == null ? "sin dato" : ((a.atendidas || 0) < 20 ? "–" : fmtPct1(a.ns)) },
     { n: "TMO ≤ 10 min", ok: a.tmo_seg != null && a.tmo_seg <= 600, v: fmtMMSS(a.tmo_seg) },
     { n: "ASA ≤ 20 s", ok: a.asa_seg != null && a.asa_seg <= 20, v: a.asa_seg == null ? "sin dato" : a.asa_seg + " s" },
     { n: "FCR ≥ 50 %", ok: a.fcr != null && a.fcr >= 50, v: a.fcr == null ? "sin dato" : fmtPct1(a.fcr) },
@@ -1198,9 +1205,19 @@ function totalesSemana(){
   var ps = D().por_asesor_semana || [];
   if(!ps.length) return null;
   var sum = function(f){ return ps.reduce(function(a,x){ return a + (num(x[f]) || 0); }, 0); };
-  var wavg = function(f, w){
+  var wavg = function(f, w, excluirNulos){
     var s = 0, sw = 0;
-    ps.forEach(function(x){ var v = num(x[f]), ww = num(x[w]); if(v != null && ww){ s += v * ww; sw += ww; } });
+    ps.forEach(function(x){
+      /* null es faltante, no 0 (W3-C1): num(null)===0 porque Number(null) es 0,
+         así que los asesores sin dato entraban como ceros con peso y
+         arrastraban el promedio. Con excluirNulos la fila se salta antes de
+         promediar. Solo se usa para el FCR: el NPS de semana conserva su
+         convención actual (null→0, +21,7 con el JSON 07:11); si se aplicara
+         aquí pasaría a +31,4 (21 asesores con NPS null y 61 encuestas) —
+         queda como decisión pendiente del coordinador. */
+      if(excluirNulos && x[f] == null) return;
+      var v = num(x[f]), ww = num(x[w]); if(v != null && ww){ s += v * ww; sw += ww; }
+    });
     return sw ? s / sw : null;
   };
   var ate0 = sum("atendidas"), dem = sum("demoradas");
@@ -1232,7 +1249,7 @@ function totalesSemana(){
     asa: wavg("asa_seg", "atendidas"),
     atencion: (ate && rec) ? ate / rec * 100 : null,
     encuestas: sum("encuestas"),
-    fcr: wavg("fcr", "atendidas"),
+    fcr: wavg("fcr", "atendidas", true),
     asesores: ps.length,
     carteras: carteras,
     ns: ate ? (1 - dem / ate) * 100 : null
@@ -1252,6 +1269,17 @@ function aplicarVista(vista){
       var el = $(m.id);
       mesSnapshot[m.id] = {v: el ? el.textContent : "", s: el && el.parentNode.querySelector(".s") ? el.parentNode.querySelector(".s").textContent : ""};
     });
+    /* Anillo NS (W3-C1): se guarda su estado del mes para restaurarlo al volver. */
+    var progMes = document.getElementById("ring-prog");
+    var anilloMes = progMes ? progMes.closest(".ring") : null;
+    var tituloMes = document.querySelector(".ring-note .t");
+    mesSnapshot.ring = {
+      valor: $("ns-valor") ? $("ns-valor").textContent : "",
+      offset: progMes ? progMes.getAttribute("stroke-dashoffset") : "",
+      detalle: $("ns-detalle") ? $("ns-detalle").textContent : "",
+      aria: anilloMes ? anilloMes.getAttribute("aria-label") : "",
+      titulo: tituloMes ? tituloMes.textContent : ""
+    };
     var setV = function(id, texto){ var el = $(id); if(el) el.textContent = texto; };
     var setS = function(id, texto){ var el = $(id); if(el){ var s = el.parentNode.querySelector(".s"); if(s) s.textContent = texto; } };
     setV("m-recibidas", fmtInt(tot.recibidas)); setV("m-atendidas", fmtInt(tot.atendidas));
@@ -1260,6 +1288,26 @@ function aplicarVista(vista){
     setV("m-atencion", fmtPct1(tot.atencion)); setV("m-encuestas", fmtInt(tot.encuestas));
     setV("m-fcr", fmtPct1(tot.fcr)); setV("m-asesores", fmtInt(tot.asesores)); setV("m-carteras", fmtInt(tot.carteras));
     METRICAS.forEach(function(m){ setS(m.id, SEMANA_SUBS[m.id] || ""); });
+    /* Anillo NS en vista semana (W3-C1): aplicarVista no lo tocaba y seguía
+       en el NS del mes (91,3 %). Ahora muestra el NS de semana (93,5 % con
+       el JSON 07:11): valor, arco, detalle y título. CIRC vive en el otro
+       IIFE, así que el arco se calcula desde el stroke-dasharray del SVG. */
+    if(tot.ns != null){
+      setV("ns-valor", fmtPct1(tot.ns));
+      var prog = document.getElementById("ring-prog");
+      if(prog){
+        var circ = parseFloat(prog.getAttribute("stroke-dasharray")) || 502.65;
+        prog.setAttribute("stroke-dashoffset", (circ * (1 - tot.ns / 100)).toFixed(1));
+        var anillo = prog.closest(".ring");
+        if(anillo) anillo.setAttribute("aria-label", "Nivel de servicio " + fmtPct1(tot.ns).replace(/\s*%/, "") + " por ciento, meta 90 por ciento");
+      }
+      var det = $("ns-detalle");
+      if(det && tot.atendidas != null && tot.recibidas != null){
+        det.textContent = fmtInt(tot.atendidas) + " atendidas de " + fmtInt(tot.recibidas) + " recibidas · " + (tot.atencion != null ? fmtPct1(tot.atencion) : "—") + " de atención";
+      }
+      var tit = document.querySelector(".ring-note .t");
+      if(tit) tit.textContent = "La semana va " + (tot.ns >= 90 ? "arriba" : "abajo") + " de la meta";
+    }
     var sem = D().semana || SNAPSHOT.semana;
     if(nota) nota.textContent = " · totales de la semana en curso (" + (sem.etiqueta || "") + ")";
     vistaActual = "semana";
@@ -1274,6 +1322,19 @@ function aplicarVista(vista){
           if(s) s.textContent = mesSnapshot[m.id].s;
         }
       });
+      /* Anillo NS de vuelta al mes (W3-C1): restaura valor, arco, detalle,
+         aria-label y título guardados al entrar a semana. */
+      if(mesSnapshot.ring){
+        var rr = mesSnapshot.ring;
+        var nv = $("ns-valor"); if(nv) nv.textContent = rr.valor;
+        var pr = document.getElementById("ring-prog");
+        if(pr && rr.offset !== "") pr.setAttribute("stroke-dashoffset", rr.offset);
+        var nd = $("ns-detalle"); if(nd) nd.textContent = rr.detalle;
+        var an = pr ? pr.closest(".ring") : null;
+        if(an && rr.aria) an.setAttribute("aria-label", rr.aria);
+        var tt = document.querySelector(".ring-note .t");
+        if(tt) tt.textContent = rr.titulo;
+      }
     }
     if(nota) nota.textContent = "";
     vistaActual = "mes";
