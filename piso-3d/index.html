@@ -430,8 +430,8 @@ var ASESORES=ASESORES_DATOS.map(function(r,i){
    (mismo id, mismo escritorio, misma zona): la escena 3D ya está
    construida y guarda referencias a estos objetos (AG3), así que
    reemplazar el array rompería el sincronizado de estados. El
-   emparejamiento es por nombre exacto (los 79 nombres del JSON son
-   los mismos del fallback, mismo orden por atendidas desc). Una fila
+   emparejamiento es por login (asesorPorFila: login, nombre exacto
+   o iniciales derivadas; ver el bloque LOGIN_A_NOMBRE). Una fila
    sin coincidencia y con dominante con zona se agrega sin escritorio
    (defensivo: no ocurre con los 79 actuales; sin zona se omite, no
    se inventa una); un registro del fallback sin fila en el JSON
@@ -473,6 +473,145 @@ function normalizarAsesorJSON(r){
     logins:Array.isArray(r.logins)?r.logins:null
   };
 }
+/* ============ EMPAREJAMIENTO JSON → ASESOR ============
+   La corrida 19:53 del publicador emite "nombre" como INICIALES
+   (KFCP, NGS, CJRG…) en por_asesor Y por_asesor_semana, no el nombre
+   completo de la 19:08. Las iniciales NO se derivan con seguridad
+   del nombre completo (CJRG = Cristóbal de Jesús Razo Flores,
+   JDJP = Joshua de Jesús Pérez, JCMOS = Juan José Ramos Morales:
+   la regla de "de" no es consistente), así que el emparejamiento
+   es por LOGIN — la llave estable del publicador — con dos
+   respaldos: nombre exacto (filas con nombre completo, como la
+   19:08, y HJNM) e iniciales derivadas (asesores nuevos sin login
+   en el mapa). LOGIN_A_NOMBRE sale del JSON 19:08 (79 prefijos,
+   80 logins; NOE SIERRA PEREZ tiene 2 logins con el mismo prefijo
+   nsp). Verificado contra la muestra real 19:53: 78/78 mensuales
+   y 57/57 semanales resuelven por login.
+   La ficha CONSERVA el nombre completo del fallback: la fila del
+   JSON nunca sobrescribe a.nombre cuando trae iniciales. */
+var LOGIN_A_NOMBRE={
+  "aala": "ANGELICA ALEXANDRA LOPEZ ALVARADO",
+  "abm": "ALEJANDRO BELLO MARTINEZ",
+  "aboc": "ANGELES BERENICE OLIVARES COLIN",
+  "acm": "ANTONIO CASTELAN MEJIA",
+  "adrl": "ARTURO DAVID RAMIREZ LEYTE",
+  "agh": "ALDO GARCIA HERNANDEZ",
+  "akrj": "ANA KAREN REYES JACOBO",
+  "arb": "ABIGAIL RAMIREZ BERNAL",
+  "asbm": "ALONDRA SHANTAL BECERRIL MONTA\u00d1O",
+  "ascl": "ASTRID SOFIA CASTILLO LEDEZMA",
+  "asm": "ARIEL SERRANO MEDRANO",
+  "asra": "ASTRID SOFIA RAMIREZ ALVARADO",
+  "atf": "ALVARO TOVAR FRANCO",
+  "auga": "ABNER ULICES GONZALEZ ALCANTARA",
+  "avng": "ANA VIANEY NAJERA HERRERA",
+  "blch": "BRISA LISSET CAMARENA HERNANDEZ",
+  "cdag": "CARLOS DAVID AVENDANO GUZMAN",
+  "cegb": "CLAUDIA ELENA GARCIA BEDOLLA",
+  "cjrg": "CRISTOBAL DE JESUS RAZO FLORES",
+  "clfa": "CLAUDIA LETICIA FLORES ARELLANO",
+  "dmmh": "DIANA MAKZELL MARTINEZ HUERTA",
+  "dsp": "DANIEL SANCHEZ PEREZ",
+  "dssm": "DAYLAN SAJID SANCHEZ MOHEDANO",
+  "ese": "ERNESTO SERVIN ESQUIVAL",
+  "falr": "FANY ARELI LOPEZ ROSALES",
+  "fgl": "FRANCISCO GUERRERO LOPEZ",
+  "gavm": "GABRIEL ALBERTO VAZQUEZ MORA",
+  "haam": "HUNABKU ADAN ALDAMA MOLINOS",
+  "hjnm": "HJNM",
+  "jacl": "JONATHAN ARMANDO CAMERO LOAIZA",
+  "jacp": "JOSEFINA ABIGAIL COLIN POLO",
+  "jarl": "JOSE ALBERTO RANGEL LARA",
+  "jarr": "JOSE ANTONIO ROJAS RODRIGUEZ",
+  "jcca": "JOANY CELESTE CRUZ ALVARADO",
+  "jcl": "JUAN CRUZ LOZANO",
+  "jcmos": "JUAN JOS\u00c9 RAMOS MORALES",
+  "jcsl": "JUAN CARLOS SANTOS LOPEZ",
+  "jdjp": "JOSHUA DE JESUS PEREZ",
+  "jfcv": "JORGE FELIPE CHAVEZ VELASCO",
+  "jfhr": "JARED FRANCISCO HERNANDEZ RIOS",
+  "jltc": "JORGE LUIS TENORIO CAMPUZANO",
+  "jm": "JOAQUIN MONDRAGON",
+  "jmrv": "JUAN MANUEL RIVERA DEL VALLE",
+  "kacg": "KAREN ADRIANA CAMARENA GALVEZ",
+  "katv": "KARLA ANAIS TREILHARD VALDEZ",
+  "kfcp": "KAREN FERNANDA CARRIZOSA PALACIOS",
+  "kgr": "KEVIN GABRIEL RIVERA",
+  "lar": "LUIS ANGELES RODRIGUEZ",
+  "lfaa": "LUIS FERNANDO ALONSO ALEJO",
+  "lflf": "LUIS FERNANDO LAGUNA FLORES",
+  "lgrm": "LAURA GISELLE ROBLES MEJIA",
+  "lpb": "LESLY PALMA BARAJAS",
+  "lpga": "LINDA PAMELA GUERRERO ALANIZ",
+  "lpm": "LETICIA PEREZ MUNOZ",
+  "mbt": "MELANY BELIO TREJO",
+  "mcb": "MELANIE CASIO BUENROSTRO",
+  "mcm": "MARCOS CARMONA MIRANDA",
+  "mdaa": "MARIO DANIEL ACUNA ALZATE",
+  "megg": "MARIA ELENA GARNICA GONZALEZ",
+  "mlal": "MIRIAM LIZBETH ALVARADO LOPEZ",
+  "mlf": "MARIANA LOYOLA FALCON",
+  "mnm": "MARIA NURIA MORERAS",
+  "ngs": "NOEMI GARDUNO SANCHEZ",
+  "nsp": "NOE SIERRA PEREZ",
+  "olt": "OLIVIA LUNA TOLEDO",
+  "rivv": "ROSA ITZEL VELASCO VAZQUEZ",
+  "rlfm": "ROCIO DE LOURDES RAMIREZ MARTOS",
+  "scr": "STEPHANIE CIPRES ROSAS",
+  "semj": "SERGIO ENRIQUE MENDIETA JIMENEZ",
+  "sgm": "SEBASTIAN GUZMAN MARTINEZ",
+  "sizn": "SHADANY ITZEL ZAPATA NUNEZ",
+  "slr": "SALVADOR LARA RODRIGUEZ",
+  "srm": "SERGIO RODRIGUEZ MARTINEZ",
+  "srs": "SAMUEL RODRIGUEZ SANTOS",
+  "ujgg": "URIEL JOSUE GUZMAN GOMEZ",
+  "vac": "VIANEY ALBARRAN CRUCES",
+  "varr": "VERONICA ALEJANDRINA ROMERO RAMOS",
+  "vbg": "VERONICA BARRERA GOMEZ",
+  "yam": "YAJAIRA ARIZMENDI MENDOZA",
+};
+function inicialesDe(nombre){
+  var s=(nombre||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  var stop={de:1,del:1,la:1,los:1,las:1,y:1};
+  var ini='';
+  s.split(/\s+/).forEach(function(w){ if(w && !stop[w]) ini+=w[0]; });
+  return ini.toUpperCase();
+}
+var POR_NOMBRE={}, POR_LOGIN={}, POR_INICIALES={};
+ASESORES.forEach(function(a){
+  POR_NOMBRE[a.nombre]=a;
+  if(a.nombre.indexOf(' ')>=0){
+    var ini=inicialesDe(a.nombre);
+    if(!POR_INICIALES[ini]) POR_INICIALES[ini]=a; /* iniciales únicas en los 79 (verificado) */
+  }
+});
+Object.keys(LOGIN_A_NOMBRE).forEach(function(pref){
+  var a=POR_NOMBRE[LOGIN_A_NOMBRE[pref]];
+  if(a) POR_LOGIN[pref]=a;
+});
+function loginPrefijo(login){
+  if(typeof login!=='string') return null;
+  return login.toLowerCase().split('@')[0];
+}
+function asesorPorFila(r){
+  if(!r) return null;
+  var pref=loginPrefijo(r.login);
+  if(pref && POR_LOGIN[pref]) return POR_LOGIN[pref];
+  if(Array.isArray(r.logins)){
+    for(var i=0;i<r.logins.length;i++){
+      var p2=loginPrefijo(r.logins[i]);
+      if(p2 && POR_LOGIN[p2]) return POR_LOGIN[p2];
+    }
+  }
+  if(typeof r.nombre==='string'){
+    if(POR_NOMBRE[r.nombre]) return POR_NOMBRE[r.nombre];
+    if(r.nombre.indexOf(' ')<0){
+      var ini=r.nombre.toUpperCase();
+      if(POR_INICIALES[ini]) return POR_INICIALES[ini];
+    }
+  }
+  return null;
+}
 function aplicarPorAsesor(lista){
   if(!Array.isArray(lista)||!lista.length) return {actualizados:0, nuevos:0};
   var porNombre={};
@@ -482,14 +621,18 @@ function aplicarPorAsesor(lista){
     var n=normalizarAsesorJSON(r);
     if(!n || n.atendidas===null) return;
     suma+=n.atendidas;
-    var a=porNombre[n.nombre];
+    var a=asesorPorFila(r)||porNombre[n.nombre];
     if(a){
       /* En su lugar: se conservan id, estado y desk (la escena 3D
          apunta a este mismo objeto). La cartera solo cambia si el
          JSON trae una dominante con zona; sin zona conocida se
          conserva la del fallback para no dejar al asesor sin sitio. */
       var cartera=n.cartera||a.cartera;
-      a.nombre=n.nombre; a.cartera=cartera; a.atendidas=n.atendidas;
+      /* La fila puede traer iniciales (KFCP): la ficha conserva el
+         nombre completo del fallback; solo se adopta el nombre de
+         la fila si trae nombre completo (con espacios). */
+      if(n.nombre.indexOf(' ')>=0) a.nombre=n.nombre;
+      a.cartera=cartera; a.atendidas=n.atendidas;
       a.demoradas=n.demoradas; a.pctEspera=n.pctEspera; a.ns=n.ns; a.asa=n.asa;
       a.esperaMedia=n.esperaMedia; a.tmo=n.tmo; a.nps=n.nps;
       a.encuestas=n.encuestas; a.transferidas=n.transferidas;
@@ -2171,12 +2314,10 @@ pintarContadores();
     ASESORES.forEach(function(a){ a.semana=null; });
     if(Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length){
       try {
-        var porNombreS={};
-        ASESORES.forEach(function(a){ porNombreS[a.nombre]=a; });
         d.por_asesor_semana.forEach(function(r){
           var n=normalizarAsesorJSON(r);
           if(!n) return;
-          var a=porNombreS[n.nombre];
+          var a=asesorPorFila(r);
           if(a){ a.semana=n; nSem++; }
         });
       } catch(e){ nSem=0; }
