@@ -1872,8 +1872,9 @@ window.addEventListener("load", iniciarBinoPersonajes);
      - El módulo elige la acción de catálogo; el puente no puede forzarla. La
        clave muestreada en elegirAparicion() es el equivalente estadístico v2;
        el sin-repetir real del catálogo lo garantiza el módulo (usadasHoy).
-     - En turnos de catálogo Bino no se mueve a la tarjeta (el relleno del
-       módulo no trae ancla); el movimiento a la tarjeta vive en alerta/jugar.
+     - En turnos de catálogo Bino se mueve a la tarjeta del ancla que trae el
+       módulo (relleno.ancla; v2AlMostrar + anclaATarjeta); alertas y jugar
+       mueven igual que antes.
    La respuesta de las preguntas ya NO va dentro de la burbuja: se guarda y se
    muestra solo al picar el bocadillo (v2 exacto). */
 var REDUCED = false;
@@ -2038,6 +2039,16 @@ function moverBinoA(el){
   wrapEl.style.left = left + "px"; wrapEl.style.top = top + "px";
   wrapEl.style.right = "auto"; wrapEl.style.bottom = "auto";
 }
+
+/* Resuelve el ancla del módulo a su tarjeta en la Portada. 'ns-ring' es el
+   anillo de NS (no una .metric); el resto son ids de tarjeta del grid. */
+function anclaATarjeta(ancla){
+  if(!ancla || !ancla.id) return null;
+  if(ancla.id === "ns-ring") return document.querySelector(".ring");
+  var el = $(ancla.id);
+  if(!el) return null;
+  return el.classList.contains("metric") ? el : (el.closest(".metric") || el);
+}
 function devolverBino(){
   wrapEl.style.left = ""; wrapEl.style.top = ""; wrapEl.style.right = ""; wrapEl.style.bottom = "";
 }
@@ -2157,10 +2168,17 @@ var V2_GESTO = { baila:"bailar", brinca:"saltar", corre:"correr", corre_circulos
   vuela:"flotar", patina:"correr", quieto:null };
 function v2AlMostrar(accion, relleno){
   if(!accion) return;
-  v2TurnoActual = { tipo:"catalogo", accion:accion, respuesta:(relleno && relleno.respuesta) || null };
+  v2TurnoActual = { tipo:"catalogo", accion:accion, respuesta:(relleno && relleno.respuesta) || null, ancla:(relleno && relleno.ancla) || null };
   var bubble = $("bino-bubble"), boca = $("bino-bocadillo");
   if(!bubble || !boca) return;
   limpiarGesto();
+  /* [ANCLA] En turnos de catálogo, Bino se mueve a la tarjeta del ancla que
+     trae el módulo (relleno.ancla, biblioteca 3d234476): la tarjeta de la
+     métrica de la acción (m-tmo, ns-ring...) o la de la entidad (m-carteras /
+     m-asesores). Sin ancla (chistes, #281, #289) se queda donde está. Al
+     terminar el turno, v2LimpiarTurno() lo devuelve con devolverBino(). */
+  var anclaEl = anclaATarjeta(relleno && relleno.ancla);
+  if(anclaEl) moverBinoA(anclaEl);
   if(!REDUCED){
     var g = V2_GESTO[accion.movimiento];
     if(g) bubble.classList.add("g-" + g);
