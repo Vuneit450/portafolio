@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de Eisenhower — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  .rejilla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cuadrante{border:1px solid #263445;border-radius:10px;padding:10px;min-height:170px;transition:background .2s,border-color .2s}
+  .cuadrante.destino{background:rgba(20,184,212,.12);border-color:#14b8d4}
+  .cuadrante h2{font-size:13px;margin:0 0 2px}
+  .cuadrante .sub{font-size:11px;color:#9aa9b9;margin:0 0 8px}
+  .cuadrante .contador{float:right;font-size:12px;color:#14b8d4;font-weight:700}
+  .tarjeta{background:#0d1620;border:1px solid #263445;border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:12px;cursor:grab;user-select:none;touch-action:none;animation:entrar .5s ease-out both}
+  .tarjeta:active{cursor:grabbing}
+  .tarjeta .esf{float:right;color:#9aa9b9;font-size:11px}
+  .tarjeta.arrastrando{position:fixed;z-index:10;pointer-events:none;opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.5);margin:0}
+  @keyframes entrar{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz de Eisenhower · urgente × importante</h1>
+  <p class="desc">12 tareas en 4 cuadrantes. Arrastra una tarjeta a otro cuadrante y el contador se actualiza solo.</p>
+  <div class="rejilla" id="rejilla">
+    <div class="cuadrante" data-q="hacer" style="border-top:3px solid #e34948">
+      <span class="contador" id="c-hacer"></span><h2>Hacer</h2><p class="sub">Urgente · Importante</p>
+    </div>
+    <div class="cuadrante" data-q="planificar" style="border-top:3px solid #1baf7a">
+      <span class="contador" id="c-planificar"></span><h2>Planificar</h2><p class="sub">Importante · No urgente</p>
+    </div>
+    <div class="cuadrante" data-q="delegar" style="border-top:3px solid #eda100">
+      <span class="contador" id="c-delegar"></span><h2>Delegar</h2><p class="sub">Urgente · No importante</p>
+    </div>
+    <div class="cuadrante" data-q="eliminar" style="border-top:3px solid #5f7285">
+      <span class="contador" id="c-eliminar"></span><h2>Eliminar</h2><p class="sub">Ni urgente · Ni importante</p>
+    </div>
+  </div>
+  <div class="lectura" id="lectura">12 tareas repartidas: 3 en Hacer, 3 en Planificar, 3 en Delegar y 3 en Eliminar.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var tareas=[
+    {t:'Resolver caída del servidor',h:4,q:'hacer'},
+    {t:'Entregar reporte mensual',h:3,q:'hacer'},
+    {t:'Revisar contrato clave',h:2,q:'hacer'},
+    {t:'Plan de capacitación',h:6,q:'planificar'},
+    {t:'Documentar procesos',h:5,q:'planificar'},
+    {t:'Revisar metas del trimestre',h:2,q:'planificar'},
+    {t:'Responder correos pendientes',h:1,q:'delegar'},
+    {t:'Agendar reuniones',h:1,q:'delegar'},
+    {t:'Actualizar lista de contactos',h:2,q:'delegar'},
+    {t:'Revisar redes sociales',h:1,q:'eliminar'},
+    {t:'Ordenar archivos viejos',h:3,q:'eliminar'},
+    {t:'Reunión sin agenda',h:2,q:'eliminar'}
+  ];
+  var NOMBRES={hacer:'Hacer',planificar:'Planificar',delegar:'Delegar',eliminar:'Eliminar'};
+  var rejilla=document.getElementById('rejilla'), lectura=document.getElementById('lectura');
+  var cuadrantes={};
+  document.querySelectorAll('.cuadrante').forEach(function(c){
+    cuadrantes[c.dataset.q]=c;
+  });
+  function contar(){
+    Object.keys(cuadrantes).forEach(function(q){
+      var n=cuadrantes[q].querySelectorAll('.tarjeta').length;
+      document.getElementById('c-'+q).textContent=n+' tareas';
+    });
+  }
+  tareas.forEach(function(t,i){
+    var d=document.createElement('div');
+    d.className='tarjeta';
+    d.style.animationDelay=(i*0.06)+'s';
+    d.innerHTML='<span class="esf">'+t.h+' h</span>'+t.t;
+    d.dataset.q=t.q;
+    cuadrantes[t.q].appendChild(d);
+    d.addEventListener('pointerdown',function(e){
+      e.preventDefault();
+      var rect=d.getBoundingClientRect();
+      var dx=e.clientX-rect.left, dy=e.clientY-rect.top;
+      d.classList.add('arrastrando');
+      d.style.width=rect.width+'px';
+      d.style.left=(e.clientX-dx)+'px';
+      d.style.top=(e.clientY-dy)+'px';
+      document.body.appendChild(d);
+      var destino=null;
+      function mover(ev){
+        d.style.left=(ev.clientX-dx)+'px';
+        d.style.top=(ev.clientY-dy)+'px';
+        destino=null;
+        Object.keys(cuadrantes).forEach(function(q){
+          var r=cuadrantes[q].getBoundingClientRect();
+          var dentro=ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom;
+          cuadrantes[q].classList.toggle('destino',dentro);
+          if(dentro) destino=q;
+        });
+      }
+      function soltar(ev){
+        document.removeEventListener('pointermove',mover);
+        document.removeEventListener('pointerup',soltar);
+        d.classList.remove('arrastrando');
+        d.style.width=''; d.style.left=''; d.style.top='';
+        Object.keys(cuadrantes).forEach(function(q){cuadrantes[q].classList.remove('destino');});
+        if(destino&&destino!==d.dataset.q){
+          cuadrantes[destino].appendChild(d);
+          var antes=d.dataset.q; d.dataset.q=destino;
+          lectura.textContent='«'+t.t+'» pasó de '+NOMBRES[antes]+' a '+NOMBRES[destino]+' ('+t.h+' h).';
+        }
+        contar();
+      }
+      document.addEventListener('pointermove',mover);
+      document.addEventListener('pointerup',soltar);
+    });
+  });
+  contar();
+})();
+</script>
+</body>
+</html>

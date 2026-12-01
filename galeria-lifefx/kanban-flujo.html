@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · kanban-flujo — Tablero Kanban con movimiento</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button:disabled{background:#9fb0c4;cursor:default}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.estado{font-size:14px;color:#14466b;margin:10px 0 0;font-weight:600}
+.tablero{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.col{background:#f4f6f9;border:2px solid #dfe5ee;border-radius:10px;padding:8px;min-height:180px}
+.col h3{margin:2px 0 8px;font-size:13px;color:#14466b}
+.col h3 span{color:#6b7a94;font-weight:400}
+.col.limite{border-color:#d92d20;animation:parpadeo .5s ease-in-out 3}
+@keyframes parpadeo{50%{border-color:#eda100}}
+.tarjeta{background:#fff;border:1px solid #dfe5ee;border-left:4px solid #14b8d4;border-radius:6px;padding:7px 8px;margin-bottom:8px;font-size:13px;box-shadow:0 1px 4px rgba(13,35,64,.08)}
+.tarjeta small{display:block;color:#6b7a94;font-size:11.5px;margin-top:2px}
+.tarjeta.moviendo{transition:transform .28s ease,opacity .28s ease;transform:translateX(14px);opacity:.35}
+body.noanim *{animation:none!important;transition:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de flujo</span></header>
+<main>
+<h1>Tablero Kanban con movimiento <code>kanban-flujo</code></h1>
+<p class="desc">Columnas por etapa con tarjetas que representan casos: al avanzar, la tarjeta se desliza a la siguiente columna; si una columna supera su límite de trabajo en curso, su borde parpadea en rojo.</p>
+<div class="demo">
+<div class="tablero" id="tablero">
+<div class="col" data-col="0"><h3>Por hacer <span id="c0"></span></h3><div class="cards"></div></div>
+<div class="col" data-col="1"><h3>En curso <span id="c1"></span></h3><div class="cards"></div></div>
+<div class="col" data-col="2"><h3>En revisión <span id="c2"></span></h3><div class="cards"></div></div>
+<div class="col" data-col="3"><h3>Hecho <span id="c3"></span></h3><div class="cards"></div></div>
+</div>
+<p class="estado" id="estado">8 casos en el tablero · ninguno hecho todavía</p>
+</div>
+<div class="ctrl"><button id="btnAvanzar">Avanzar un caso</button><button id="btnPlay">Reproducir</button><button id="btnReset">Reiniciar</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Límite de trabajo en curso: En curso 3, En revisión 2; Por hacer y Hecho no tienen límite.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/kanban-flujo.js) ===== */
+// Tablero Kanban con movimiento: desliza una tarjeta a la siguiente columna
+// y avisa si la columna destino supera su límite de trabajo en curso.
+// c = { tarjeta, destino, limite, nombre, estado }.
+LifeFX.efecto('kanban-flujo', { titulo: 'Tablero Kanban con movimiento', para: ['flujo', 'proceso'], costo: 'bajo', descripcion: 'Columnas por etapa con tarjetas que representan casos: al avanzar, la tarjeta se desliza a la siguiente columna; si una columna supera su límite de trabajo en curso, su borde parpadea en rojo.', aplicar: function (c) {
+  var t = c.tarjeta, dest = c.destino;
+  function mover() {
+    if (!t.isConnected) return; // la tarjeta se reconstruyó con Reiniciar
+    dest.querySelector('.cards').appendChild(t);
+    t.classList.remove('moviendo');
+    if (c.limite && dest.querySelectorAll('.tarjeta').length > c.limite) {
+      dest.classList.remove('limite'); void dest.offsetWidth; dest.classList.add('limite');
+      if (c.estado) c.estado.textContent = 'Límite de trabajo en curso en ' + c.nombre + ' (' + c.limite + ') · la tarjeta entró de todos modos';
+    } else if (c.estado) {
+      c.estado.textContent = c.mensaje || '';
+    }
+    if (c.done) c.done();
+  }
+  if (document.body.classList.contains('noanim')) { mover(); return; }
+  t.classList.add('moviendo');
+  setTimeout(mover, 300);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 8 casos, cuatro etapas, avance aleatorio con límites WIP. */
+(function () {
+  var WIP = [null, 3, 2, null];
+  var NOMBRES = ['Por hacer', 'En curso', 'En revisión', 'Hecho'];
+  var CASOS = [
+    ['Caso A', 'Revisión de datos'], ['Caso B', 'Alta de registro'], ['Caso C', 'Cambio de plan'],
+    ['Caso D', 'Aclaración'], ['Caso E', 'Seguimiento'], ['Caso F', 'Validación'],
+    ['Caso G', 'Cierre de ciclo'], ['Caso H', 'Encuesta final']
+  ];
+  var INICIO = [0, 0, 0, 0, 0, 1, 1, 2];
+  var estado = document.getElementById('estado');
+  var btnAv = document.getElementById('btnAvanzar');
+  var btnPlay = document.getElementById('btnPlay');
+  var btnReset = document.getElementById('btnReset');
+  var timer = null, moviendo = false;
+  function cols() { return Array.prototype.slice.call(document.querySelectorAll('.col')); }
+  function pintar() {
+    cols().forEach(function (col, i) {
+      var n = col.querySelectorAll('.tarjeta').length;
+      document.getElementById('c' + i).textContent = '· ' + n + (WIP[i] ? ' / máx ' + WIP[i] : '');
+    });
+    var hechos = cols()[3].querySelectorAll('.tarjeta').length;
+    if (!estado.dataset.forzado) estado.textContent = hechos === CASOS.length ? 'Tablero vacío: todo hecho · 8 de 8' : hechos + ' de 8 casos hechos';
+    estado.dataset.forzado = '';
+    btnAv.disabled = moviendo || hechos === CASOS.length;
+    if (hechos === CASOS.length) parar();
+  }
+  function armar() {
+    cols().forEach(function (col) { col.querySelector('.cards').innerHTML = ''; col.classList.remove('limite'); });
+    CASOS.forEach(function (c, i) {
+      var d = document.createElement('div');
+      d.className = 'tarjeta'; d.innerHTML = '<b>' + c[0] + '</b><small>' + c[1] + '</small>';
+      cols()[INICIO[i]].querySelector('.cards').appendChild(d);
+    });
+    estado.dataset.forzado = '1';
+    estado.textContent = '8 casos en el tablero · ninguno hecho todavía';
+    pintar();
+  }
+  function parar() { if (timer) { clearInterval(timer); timer = null; btnPlay.textContent = 'Reproducir'; } }
+  function avanzar() {
+    if (moviendo) return;
+    var cs = cols();
+    var origen = -1;
+    for (var i = 0; i < 3; i++) { if (cs[i].querySelectorAll('.tarjeta').length) { origen = i; break; } }
+    if (origen < 0) return;
+    var tarjetas = cs[origen].querySelectorAll('.tarjeta');
+    var t = tarjetas[Math.floor(Math.random() * tarjetas.length)];
+    var dest = cs[origen + 1];
+    moviendo = true; btnAv.disabled = true;
+    LifeFX.efectos['kanban-flujo'].aplicar({
+      tarjeta: t, destino: dest, limite: WIP[origen + 1], nombre: NOMBRES[origen + 1],
+      mensaje: t.querySelector('b').textContent + ' pasó a ' + NOMBRES[origen + 1],
+      estado: estado, done: function () { moviendo = false; pintar(); }
+    });
+  }
+  btnAv.addEventListener('click', avanzar);
+  btnPlay.addEventListener('click', function () {
+    if (timer) { parar(); return; }
+    btnPlay.textContent = 'Pausar';
+    timer = setInterval(avanzar, 1100);
+  });
+  btnReset.addEventListener('click', function () { parar(); armar(); });
+  armar();
+})();
+</script>
+</body>
+</html>

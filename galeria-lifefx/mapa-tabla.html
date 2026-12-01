@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa + tabla — Galería LifeFX</title>
+<meta name="description" content="El mapa coroplético de México por estado; al picar un estado, la tabla muestra sus indicadores. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; }
+tbody tr:hover { background: #f3f6f9; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; margin-top: 10px; color: #586579; }
+.leyenda .muestra { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl button.activo { background: #0f7f86; color: #fff; border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.estado { cursor: pointer; transition: fill .5s ease, opacity .25s; }
+body.noanim .estado { transition: none; }
+@keyframes pulso-mapa { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.estado.sel { animation: pulso-mapa 1.1s ease-in-out infinite; stroke: #142033; stroke-width: 2; }
+body.noanim .estado.sel { animation: none; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Mapa + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">El mapa coroplético de México por estado; al picar un estado, la tabla muestra sus indicadores. Cambiar el indicador recolorea el mapa. Efecto LifeFX: mapa + tabla de indicadores (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Mapa coroplético de México con tabla de indicadores">
+      <h2>Indicadores por estado</h2>
+      <p class="card-sub">Pica un estado y la tabla muestra sus números. Pasa el cursor por una fila de la tabla y ese estado pulsa en el mapa. Cambia el indicador y el mapa se recolorea estado por estado.</p>
+      <div class="combo">
+        <div>
+          <svg id="mapa" viewBox="0 0 760 500" role="img" aria-label="Mapa coroplético de México por estado."></svg>
+          <div class="leyenda" id="leyenda"></div>
+        </div>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Indicadores del estado</div>
+          <table id="tabla">
+            <thead><tr><th>Indicador</th><th class="num">Valor</th><th class="num">Posición nacional</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <span class="sel">Colorear por:</span>
+        <button type="button" data-ind="ns" class="activo">NS</button>
+        <button type="button" data-ind="ll">Volumen</button>
+        <button type="button" data-ind="tmo">TMO</button>
+        <button type="button" data-ind="asa">ASA</button>
+        <span class="sel" id="sel">Ningún estado seleccionado</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Mapa coroplético + tabla sincronizada en los dos sentidos: clic en un estado → la tabla muestra sus filas (indicador, valor, posición nacional); pasar el cursor por una fila hace pulsar ese estado; ordenar por un indicador recolorea el mapa estado por estado con transición de color.</p>
+      <p><strong>Verificación aritmética:</strong> 32 estados. NS entre 80 % y 98 % (meta 90 %); el volumen total de los 32 estados suma 640,000 casos; la posición nacional de cada estado se calcula ordenando por el indicador activo.</p>
+      <p><strong>Fuente:</strong> geometría de estados: LiveCharts2 / Natural Earth 10m (CC0). Datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Mapa + tabla (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code>. · BINATSA</p>
+</div>
+
+<script src="datos/mexico-estados.js"></script>
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(1616);
+
+  /* Métricas derivadas deterministas por estado (el archivo trae ns y ll) */
+  var estados = MX.estados.map(function (e, i) {
+    var r = mulberry32(1616 + i * 97);
+    return {
+      n: e.n, c: e.c, g: e.g,
+      ns: e.ns, ll: e.ll,
+      tmo: +(4 + r() * 7).toFixed(1),
+      asa: Math.floor(6 + r() * 30),
+      enc: Math.floor(e.ll * (0.25 + r() * 0.25))
+    };
+  });
+  var totalVol = estados.reduce(function (a, e) { return a + e.ll; }, 0);
+  /* Normalizar el volumen para que el total sea 640,000 */
+  estados.forEach(function (e) { e.ll = Math.round(e.ll / totalVol * 640000); });
+  totalVol = estados.reduce(function (a, e) { return a + e.ll; }, 0);
+
+  var IND = {
+    ns: { nombre: 'NS', fmt: function (v) { return v + ' %'; }, mejor: 'max', min: 80, max: 98, escala: ['#e34948', '#eda100', '#1baf7a'] },
+    ll: { nombre: 'Volumen', fmt: function (v) { return v.toLocaleString('es-MX'); }, mejor: 'max', min: 0, max: 60000, escala: ['#dbeafe', '#60a5fa', '#0f7f86'] },
+    tmo: { nombre: 'TMO', fmt: function (v) { return v + ' min'; }, mejor: 'min', min: 4, max: 11, escala: ['#1baf7a', '#eda100', '#e34948'] },
+    asa: { nombre: 'ASA', fmt: function (v) { return v + ' s'; }, mejor: 'min', min: 6, max: 36, escala: ['#1baf7a', '#eda100', '#e34948'] }
+  };
+  function mezclar(h1, h2, t) {
+    var a = parseInt(h1.slice(1), 16), b = parseInt(h2.slice(1), 16);
+    var r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+    var g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+    var bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+    return 'rgb(' + r + ',' + g + ',' + bl + ')';
+  }
+  function colorInd(key, v) {
+    var cfg = IND[key];
+    var t = Math.max(0, Math.min(1, (v - cfg.min) / (cfg.max - cfg.min)));
+    return t < 0.5 ? mezclar(cfg.escala[0], cfg.escala[1], t * 2) : mezclar(cfg.escala[1], cfg.escala[2], (t - 0.5) * 2);
+  }
+  function posicion(key, idx) {
+    var cfg = IND[key];
+    var ord = estados.map(function (e, i) { return { v: e[key], i: i }; });
+    ord.sort(function (a, b) { return cfg.mejor === 'max' ? b.v - a.v : a.v - b.v; });
+    return ord.findIndex(function (o) { return o.i === idx; }) + 1;
+  }
+
+  var VB = { w: 760, h: 500, pad: 16 };
+  var _P = null;
+  function proj() {
+    if (_P) return _P;
+    var xs = [], ys = [];
+    estados.forEach(function (e) {
+      var ps = e.g.type === 'MultiPolygon' ? e.g.coordinates : [e.g.coordinates];
+      ps.forEach(function (p) { p.forEach(function (r) { r.forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); }); });
+    });
+    var mnx = Math.min.apply(null, xs), mxx = Math.max.apply(null, xs), mny = Math.min.apply(null, ys), mxy = Math.max.apply(null, ys);
+    var s = Math.min((VB.w - 2 * VB.pad) / ((mxx - mnx) * 0.921), (VB.h - 2 * VB.pad) / (mxy - mny));
+    var ox = VB.pad + ((VB.w - 2 * VB.pad) - (mxx - mnx) * 0.921 * s) / 2, oy = VB.pad + ((VB.h - 2 * VB.pad) - (mxy - mny) * s) / 2;
+    _P = { x: function (lon) { return (lon - mnx) * 0.921 * s + ox; }, y: function (lat) { return (mxy - lat) * s + oy; } };
+    return _P;
+  }
+  function pathD(g) {
+    var P = proj();
+    var ps = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
+    var d = '';
+    ps.forEach(function (p) { p.forEach(function (r) { r.forEach(function (pt, i) { d += (i === 0 ? 'M' : 'L') + P.x(pt[0]).toFixed(1) + ' ' + P.y(pt[1]).toFixed(1) + ' '; }); d += 'Z '; }); });
+    return d;
+  }
+
+  var svg = document.getElementById('mapa');
+  var indicador = 'ns';
+  var seleccionado = null;
+  var paths = estados.map(function (e, i) {
+    var p = el('path', { d: pathD(e.g), fill: colorInd(indicador, e[indicador]), stroke: '#fff', 'stroke-width': 1.2, class: 'estado', 'data-idx': i }, svg);
+    var t = document.createElementNS(NS, 'title');
+    t.textContent = e.n + ' · NS ' + e.ns + ' % · ' + e.ll.toLocaleString('es-MX') + ' casos';
+    p.appendChild(t);
+    p.addEventListener('click', function () { seleccionar(i); });
+    return p;
+  });
+  function pintarLeyenda() {
+    var cfg = IND[indicador];
+    var leg = document.getElementById('leyenda');
+    leg.innerHTML = '<span><i class="muestra" style="background:' + cfg.escala[0] + '"></i>' + cfg.nombre + ' bajo</span><span><i class="muestra" style="background:' + cfg.escala[1] + '"></i>Medio</span><span><i class="muestra" style="background:' + cfg.escala[2] + '"></i>Alto</span><span>Meta NS: 90 %</span>';
+  }
+  function recolorear() {
+    paths.forEach(function (p, i) { p.setAttribute('fill', colorInd(indicador, estados[i][indicador])); });
+    pintarLeyenda();
+    document.querySelectorAll('.ctrl button[data-ind]').forEach(function (b) { b.classList.toggle('activo', b.getAttribute('data-ind') === indicador); });
+    if (seleccionado !== null) pintarTabla(seleccionado);
+  }
+  function pintarTabla(i) {
+    var e = estados[i];
+    var filas = [
+      { n: 'NS', v: e.ns + ' %', pos: posicion('ns', i) },
+      { n: 'Volumen', v: e.ll.toLocaleString('es-MX') + ' casos', pos: posicion('ll', i) },
+      { n: 'TMO', v: e.tmo + ' min', pos: posicion('tmo', i) },
+      { n: 'ASA', v: e.asa + ' s', pos: posicion('asa', i) },
+      { n: 'Encuestas', v: e.enc.toLocaleString('es-MX'), pos: '—' }
+    ];
+    document.getElementById('tabla-titulo').textContent = e.n + ' (' + e.c + ') — ' + (e.ll / totalVol * 100).toFixed(1) + ' % del volumen nacional';
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    filas.forEach(function (f, k) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + f.n + '</td><td class="num">' + f.v + '</td><td class="num">' + (f.pos === '—' ? '—' : f.pos + ' / 32') + '</td>';
+      tr.addEventListener('mouseenter', function () {
+        if (!RM) { paths[i].classList.remove('sel'); void paths[i].getBBox(); paths[i].classList.add('sel'); }
+      });
+      tr.addEventListener('mouseleave', function () { if (seleccionado !== i) paths[i].classList.remove('sel'); });
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, k * 55); }
+      tb.appendChild(tr);
+    });
+  }
+  function seleccionar(i) {
+    seleccionado = i;
+    paths.forEach(function (p, k) { p.classList.toggle('sel', k === i); p.setAttribute('stroke-width', k === i ? 2 : 1.2); });
+    pintarTabla(i);
+    document.getElementById('sel').textContent = estados[i].n + ' — NS ' + estados[i].ns + ' % · posición ' + posicion('ns', i) + ' / 32';
+  }
+  document.querySelectorAll('.ctrl button[data-ind]').forEach(function (b) {
+    b.addEventListener('click', function () { indicador = b.getAttribute('data-ind'); recolorear(); });
+  });
+  pintarLeyenda();
+  seleccionar(13); /* Jalisco */
+})();
+</script>
+</body>
+</html>

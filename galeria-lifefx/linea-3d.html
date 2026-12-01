@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Línea 3D</h1>
+  <p class="sub">Una trayectoria que recorre el espacio: los tres ejes son tres variables y el recorrido es el tiempo. El tubo se dibuja de principio a fin y una partícula lo recorre en bucle.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Trayectoria 3D: tres variables a lo largo del tiempo"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:250,s:44,theta0:-0.35});
+  /* puntos de control (espacio 0..6 × 0..5 × 0..2.8) y curva de Catmull-Rom */
+  var CTRL=[[0.6,0.8,0.5],[1.6,2.2,1.1],[2.6,1.4,1.8],[3.4,3.2,1.2],[4.4,2.4,2.2],[5.2,4.0,1.6],[5.8,3.0,2.5]];
+  function catmull(p0,p1,p2,p3,u){
+    var u2=u*u, u3=u2*u;
+    return [0.5*((2*p1[0])+(-p0[0]+p2[0])*u+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*u2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*u3),
+            0.5*((2*p1[1])+(-p0[1]+p2[1])*u+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u3),
+            0.5*((2*p1[2])+(-p0[2]+p2[2])*u+(2*p0[2]-5*p1[2]+4*p2[2]-p3[2])*u2+(-p0[2]+3*p1[2]-3*p2[2]+p3[2])*u3)];
+  }
+  var SAMP=[];
+  for(var s=0;s<CTRL.length-1;s++){
+    var p0=CTRL[Math.max(0,s-1)], p1=CTRL[s], p2=CTRL[s+1], p3=CTRL[Math.min(CTRL.length-1,s+2)];
+    for(var u=0;u<10;u++) SAMP.push(catmull(p0,p1,p2,p3,u/10));
+  }
+  SAMP.push(CTRL[CTRL.length-1].slice());
+  var N=SAMP.length, samples=[];
+  function draw(now,t){
+    var frac=sc.reduced?1:Math.min(1,t/2.2);
+    var shown=Math.max(2,Math.floor(N*frac));
+    sc.clear();
+    var O=sc.proj(0,0,0);
+    [['X · Var A',6,0,0],['Y · Var B',0,5,0],['Z · Var C',0,0,2.8]].forEach(function(ax){
+      var q=sc.proj(ax[1],ax[2],ax[3]);
+      svg.appendChild(sc.el('line',{x1:O[0],y1:O[1],x2:q[0],y2:q[1],stroke:'#94a3b8','stroke-width':'1.2'}));
+      var tx=sc.el('text',{x:q[0]+4,y:q[1]-4,'font-weight':'600',fill:'#142033'});
+      tx.textContent=ax[0]; svg.appendChild(tx);
+    });
+    var suelo=sc.poly([sc.proj(-0.4,-0.4,0),sc.proj(6.4,-0.4,0),sc.proj(6.4,5.4,0),sc.proj(-0.4,5.4,0)],'#e8eef3');
+    svg.insertBefore(suelo,svg.firstChild);
+    samples=[];
+    for(var i=0;i<shown;i++){
+      var q=sc.proj(SAMP[i][0],SAMP[i][1],SAMP[i][2]);
+      samples.push({x:q[0],y:q[1],depth:q[2],i:i});
+    }
+    /* tubo: tramos ordenados por profundidad, grosor según cercanía */
+    var segs=[];
+    for(var j=0;j<samples.length-1;j++) segs.push({a:samples[j],b:samples[j+1],depth:(samples[j].depth+samples[j+1].depth)/2,i:j});
+    segs.sort(function(a,b){return a.depth-b.depth;});
+    segs.forEach(function(sg){
+      var w=2+((sg.depth+6)/12)*4;
+      var ln=sc.el('line',{x1:sg.a.x,y1:sg.a.y,x2:sg.b.x,y2:sg.b.y,
+        stroke:FX3.ramp(sg.i/N),'stroke-width':w.toFixed(1),'stroke-linecap':'round',opacity:0.95});
+      svg.appendChild(ln);
+    });
+    /* partícula en bucle */
+    var pi=Math.floor((t*14)%N);
+    if(!sc.reduced && shown>=N){
+      var pq=sc.proj(SAMP[pi][0],SAMP[pi][1],SAMP[pi][2]);
+      svg.appendChild(sc.el('circle',{cx:pq[0],cy:pq[1],r:9,fill:'#eb6834',opacity:0.25}));
+      svg.appendChild(sc.el('circle',{cx:pq[0],cy:pq[1],r:5,fill:'#eb6834',stroke:'#fff','stroke-width':'1.5'}));
+    }
+    /* puntos de control */
+    CTRL.forEach(function(cp,ci){
+      var cq=sc.proj(cp[0],cp[1],cp[2]);
+      svg.appendChild(sc.el('circle',{cx:cq[0],cy:cq[1],r:4,fill:'#0D2340',stroke:'#fff','stroke-width':'1.5'}));
+    });
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(samples,sp[0],sp[1],30);
+    if(best){
+      var p=SAMP[best.i];
+      sc.showTip(best.x,best.y,'Paso '+(best.i+1)+' · A '+Math.round(p[0]*17)+' · B '+Math.round(p[1]*20)+' · C '+Math.round(p[2]*36),sp[2]);
+    } else tip.style.opacity=0;
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

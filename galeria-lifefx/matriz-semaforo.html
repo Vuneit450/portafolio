@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz semáforo — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px;margin-right:8px}
+  button:hover{filter:brightness(1.1)}
+  .celda{stroke:#0d1620;stroke-width:2;cursor:pointer}
+  .celda:hover{filter:brightness(1.25)}
+  .fila{animation:entrar .5s ease-out both}
+  @keyframes entrar{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  .parpadeo{animation:parpadear 1s ease-out 1}
+  @keyframes parpadear{0%,100%{opacity:1}50%{opacity:.25}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz semáforo · carteras × KPIs</h1>
+  <p class="desc">Cada celda es un semáforo por umbral (verde ≥ meta, ámbar cerca, rojo bajo umbral) con su valor dentro. La última columna resume cuántos rojos tiene cada cartera.</p>
+  <button id="peor">Ordenar de peor a mejor</button>
+  <button id="alfa">Orden alfabético</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Matriz semáforo">
+    <g id="lienzo"></g>
+  </svg>
+  <div class="lectura" id="lectura">2 carteras con 5 rojos (Cartera C y Cartera G) · 1 cartera con 2 rojos (Cartera E) · 5 carteras sin rojos.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var KPIS=[
+    {n:'NS %',um:function(v){return v>=90?'v':v>=80?'a':'r';},fmt:function(v){return v+' %';}},
+    {n:'TMO s',um:function(v){return v<=600?'v':v<=660?'a':'r';},fmt:function(v){return v+' s';}},
+    {n:'ASA s',um:function(v){return v<=20?'v':v<=30?'a':'r';},fmt:function(v){return v+' s';}},
+    {n:'NPS',um:function(v){return v>=0?'v':v>=-20?'a':'r';},fmt:function(v){return (v>0?'+':'')+v;}},
+    {n:'FCR %',um:function(v){return v>=50?'v':v>=40?'a':'r';},fmt:function(v){return v+' %';}}
+  ];
+  var COLOR={v:'#1baf7a',a:'#eda100',r:'#e34948'};
+  var datos=[
+    {n:'Cartera A',v:[92,540,12,28,62]},
+    {n:'Cartera B',v:[87,620,24,-8,48]},
+    {n:'Cartera C',v:[78,700,38,-25,35]},
+    {n:'Cartera D',v:[91,590,18,12,55]},
+    {n:'Cartera E',v:[83,680,33,-15,41]},
+    {n:'Cartera F',v:[95,510,9,42,68]},
+    {n:'Cartera G',v:[76,720,45,-32,30]},
+    {n:'Cartera H',v:[88,640,28,-5,44]}
+  ];
+  function rojos(d){return d.v.filter(function(v,i){return KPIS[i].um(v)==='r';}).length;}
+  var lienzo=document.getElementById('lienzo'), lectura=document.getElementById('lectura');
+  var X0=110,Y0=50,CW=82,CH=40;
+  function dibujar(lista){
+    lienzo.innerHTML='';
+    KPIS.forEach(function(k,i){
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('x',X0+i*CW+CW/2); t.setAttribute('y',Y0-8);
+      t.setAttribute('fill','#9aa9b9'); t.setAttribute('font-size','12'); t.setAttribute('font-weight','700'); t.setAttribute('text-anchor','middle');
+      t.textContent=k.n; lienzo.appendChild(t);
+    });
+    var tr=document.createElementNS(NS,'text');
+    tr.setAttribute('x',X0+5*CW+CW/2); tr.setAttribute('y',Y0-8);
+    tr.setAttribute('fill','#e34948'); tr.setAttribute('font-size','12'); tr.setAttribute('font-weight','700'); tr.setAttribute('text-anchor','middle');
+    tr.textContent='Rojos'; lienzo.appendChild(tr);
+    lista.forEach(function(d,fi){
+      var g=document.createElementNS(NS,'g');
+      g.setAttribute('class',reduce?'':'fila');
+      if(!reduce) g.style.animationDelay=(fi*0.08)+'s';
+      var lab=document.createElementNS(NS,'text');
+      lab.setAttribute('x',X0-8); lab.setAttribute('y',Y0+fi*CH+CH/2+4);
+      lab.setAttribute('fill','#e6edf4'); lab.setAttribute('font-size','12'); lab.setAttribute('text-anchor','end');
+      lab.textContent=d.n; g.appendChild(lab);
+      d.v.forEach(function(v,ci){
+        var st=KPIS[ci].um(v);
+        var r=document.createElementNS(NS,'rect');
+        r.setAttribute('x',X0+ci*CW); r.setAttribute('y',Y0+fi*CH);
+        r.setAttribute('width',CW-2); r.setAttribute('height',CH-2);
+        r.setAttribute('fill',COLOR[st]); r.setAttribute('fill-opacity','.85');
+        r.setAttribute('class','celda'+(st==='r'&&!reduce?' parpadeo':''));
+        var tt=document.createElementNS(NS,'title');
+        tt.textContent=d.n+' · '+KPIS[ci].n+' = '+KPIS[ci].fmt(v)+' · '+(st==='v'?'verde':st==='a'?'ámbar':'rojo');
+        r.appendChild(tt);
+        g.appendChild(r);
+        var tv=document.createElementNS(NS,'text');
+        tv.setAttribute('x',X0+ci*CW+CW/2); tv.setAttribute('y',Y0+fi*CH+CH/2+4);
+        tv.setAttribute('fill','#0d1620'); tv.setAttribute('font-size','12'); tv.setAttribute('font-weight','700'); tv.setAttribute('text-anchor','middle');
+        tv.textContent=KPIS[ci].fmt(v); g.appendChild(tv);
+      });
+      var rc=rojos(d);
+      var tc=document.createElementNS(NS,'text');
+      tc.setAttribute('x',X0+5*CW+CW/2); tc.setAttribute('y',Y0+fi*CH+CH/2+5);
+      tc.setAttribute('fill',rc?'#e34948':'#1baf7a'); tc.setAttribute('font-size','16'); tc.setAttribute('font-weight','700'); tc.setAttribute('text-anchor','middle');
+      tc.textContent=rc; g.appendChild(tc);
+      lienzo.appendChild(g);
+    });
+  }
+  dibujar(datos);
+  document.getElementById('peor').addEventListener('click',function(){
+    var ord=datos.slice().sort(function(a,b){return rojos(b)-rojos(a)||a.n.localeCompare(b.n);});
+    dibujar(ord);
+    lectura.textContent='Orden de peor a mejor: '+ord.map(function(d){return d.n+' ('+rojos(d)+' rojos)';}).join(' · ');
+  });
+  document.getElementById('alfa').addEventListener('click',function(){
+    dibujar(datos);
+    lectura.textContent='Orden alfabético restaurado.';
+  });
+})();
+</script>
+</body>
+</html>

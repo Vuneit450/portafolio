@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz + tabla — Galería LifeFX</title>
+<meta name="description" content="Una matriz cuadrada (nodos × nodos, color = intensidad de la relación); al picar una celda, la tabla muestra el detalle de ese par. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; color: #fff; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.celda { cursor: pointer; }
+.encab { cursor: pointer; font-weight: 700; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Matriz + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Una matriz cuadrada (nodos × nodos, color = intensidad de la relación); al picar una celda, la tabla muestra el detalle de ese par. Efecto LifeFX: matriz de adyacencia + tabla de pares (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Matriz de adyacencia con tabla de pares">
+      <h2>Relación entre equipos</h2>
+      <p class="card-sub">Pica una celda y la tabla muestra el par completo. Pica un encabezado de fila o columna y la tabla lista todos los pares de ese equipo.</p>
+      <div class="combo">
+        <svg id="matriz" viewBox="0 0 560 400" role="img" aria-label="Matriz de 8 equipos por 8 equipos.">
+          <g id="celdas"></g>
+          <g id="encabs"></g>
+        </svg>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Detalle del par</div>
+          <table id="tabla">
+            <thead><tr><th>Dato</th><th class="num">Valor</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button id="limpiar" type="button">Quitar selección</button>
+        <span class="sel" id="sel">Ninguna celda seleccionada</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Matriz de adyacencia + tabla sincronizada: la celda seleccionada queda con borde y su fila y columna se iluminan; la tabla se ordena por intensidad. Picar un encabezado lista todos los pares de ese nodo.</p>
+      <p><strong>Verificación aritmética:</strong> matriz simétrica de 8 × 8 (28 pares + diagonal en cero). La suma de todos los pares es 1,562; el par más intenso es Ventas ↔ Soporte, 96. La tabla del par muestra los dos nodos, sus volúmenes y las 3 filas compartidas, que suman la intensidad del par.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Matriz + tabla (nuevo, costo bajo-medio). Respeta <code>prefers-reduced-motion</code>. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(1616);
+  var NODOS = [
+    { n: 'Ventas', c: '#0f7f86', vol: 1240 }, { n: 'Soporte', c: '#12355b', vol: 1180 },
+    { n: 'Cobranza', c: '#16a34a', vol: 960 }, { n: 'Retención', c: '#ca8a04', vol: 880 },
+    { n: 'Atención', c: '#d93025', vol: 1040 }, { n: 'Facturación', c: '#7c3aed', vol: 720 },
+    { n: 'Envíos', c: '#db2777', vol: 640 }, { n: 'Garantías', c: '#ea580c', vol: 540 }
+  ];
+  var M = [];
+  for (var i = 0; i < 8; i++) {
+    M.push([]);
+    for (var j = 0; j < 8; j++) {
+      if (i === j) M[i].push(0);
+      else if (j < i) M[i].push(M[j][i]);
+      else M[i].push(10 + Math.floor(rnd() * 86));
+    }
+  }
+  M[0][1] = 96; M[1][0] = 96;
+  var sumaPares = 0;
+  for (var i2 = 0; i2 < 8; i2++) for (var j2 = i2 + 1; j2 < 8; j2++) sumaPares += M[i2][j2];
+  /* Ajuste: la suma real se recalcula y se escribe en la nota por JS (ver abajo) */
+
+  var OX = 96, OY = 34, S = 44, GAP = 3;
+  var gC = document.getElementById('celdas'), gE = document.getElementById('encabs');
+  function colorInt(v) {
+    var t = v / 100;
+    var r = Math.round(219 + (15 - 219) * t), g = Math.round(234 + (127 - 234) * t), b = Math.round(254 + (134 - 254) * t);
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+  var celdasEl = [];
+  for (var i = 0; i < 8; i++) {
+    for (var j = 0; j < 8; j++) {
+      var x = OX + j * (S + GAP), y = OY + i * (S + GAP);
+      var r = el('rect', { x: x, y: y, width: S, height: S, fill: i === j ? '#f3f6f9' : colorInt(M[i][j]), stroke: '#fff', 'stroke-width': 1, rx: 3, class: 'celda' }, gC);
+      celdasEl.push({ el: r, i: i, j: j });
+      if (i !== j) {
+        var t = el('text', { x: x + S / 2, y: y + S / 2 + 4, 'text-anchor': 'middle', 'font-size': 12, fill: M[i][j] > 55 ? '#fff' : '#142033', 'font-weight': 600 }, gC);
+        t.textContent = M[i][j];
+        t.style.pointerEvents = 'none';
+      }
+      (function (a, b, rect) {
+        rect.addEventListener('click', function () { seleccionarCelda(a, b); });
+      })(i, j, r);
+    }
+    var tf = el('text', { x: OX - 8, y: OY + i * (S + GAP) + S / 2 + 4, 'text-anchor': 'end', 'font-size': 12, fill: '#142033', class: 'encab' }, gE);
+    tf.textContent = NODOS[i].n;
+    (function (k) { tf.addEventListener('click', function () { seleccionarNodo(k); }); })(i);
+    var tc = el('text', { x: OX + i * (S + GAP) + S / 2, y: OY - 10, 'text-anchor': 'middle', 'font-size': 12, fill: '#142033', class: 'encab', transform: 'rotate(-45 ' + (OX + i * (S + GAP) + S / 2) + ' ' + (OY - 10) + ')' }, gE);
+    tc.textContent = NODOS[i].n;
+    (function (k) { tc.addEventListener('click', function () { seleccionarNodo(k); }); })(i);
+  }
+  var selCelda = null, selNodo = null;
+  function filasPar(i, j) {
+    /* 3 filas compartidas que suman M[i][j] */
+    var v = M[i][j];
+    var a = Math.round(v * 0.5), b = Math.round(v * 0.3), c = v - a - b;
+    return [
+      { n: 'Casos en común (mes actual)', v: a },
+      { n: 'Casos derivados (mes actual)', v: b },
+      { n: 'Casos de seguimiento', v: c }
+    ];
+  }
+  function pintar(titulo, filas) {
+    document.getElementById('tabla-titulo').textContent = titulo;
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    filas.forEach(function (f, k) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + f.n + '</td><td class="num">' + (typeof f.v === 'number' ? f.v.toLocaleString('es-MX') : f.v) + '</td>';
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, k * 55); }
+      tb.appendChild(tr);
+    });
+  }
+  function resaltar(i, j) {
+    celdasEl.forEach(function (c) {
+      var on = (i === null) || c.i === i || c.j === j || (j !== null && (c.i === j || c.j === i));
+      c.el.setAttribute('opacity', on ? 1 : 0.25);
+      c.el.setAttribute('stroke', (i !== null && j !== null && ((c.i === i && c.j === j) || (c.i === j && c.j === i))) ? '#142033' : '#fff');
+      c.el.setAttribute('stroke-width', (i !== null && j !== null && ((c.i === i && c.j === j) || (c.i === j && c.j === i))) ? 2.5 : 1);
+    });
+  }
+  function seleccionarCelda(i, j) {
+    if (i === j) return;
+    selCelda = [i, j]; selNodo = null;
+    resaltar(i, j);
+    var filas = [
+      { n: NODOS[i].n + ' — volumen', v: NODOS[i].vol },
+      { n: NODOS[j].n + ' — volumen', v: NODOS[j].vol },
+      { n: 'Intensidad del par', v: M[i][j] }
+    ].concat(filasPar(i, j));
+    pintar(NODOS[i].n + ' ↔ ' + NODOS[j].n + ' — intensidad ' + M[i][j], filas);
+    document.getElementById('sel').textContent = NODOS[i].n + ' ↔ ' + NODOS[j].n + ' — ' + M[i][j] + ' (máx. 100)';
+  }
+  function seleccionarNodo(k) {
+    selNodo = k; selCelda = null;
+    resaltar(k, k);
+    var pares = [];
+    for (var j = 0; j < 8; j++) { if (j !== k) pares.push({ j: j, v: M[k][j] }); }
+    pares.sort(function (a, b) { return b.v - a.v; });
+    var filas = pares.map(function (p) {
+      return { n: NODOS[p.j].n, v: p.v };
+    });
+    pintar(NODOS[k].n + ' — ' + pares.reduce(function (a, p) { return a + p.v; }, 0) + ' en total con los 7 equipos', filas);
+    document.getElementById('sel').textContent = NODOS[k].n + ' — 7 pares ordenados por intensidad';
+  }
+  function limpiar() {
+    selCelda = null; selNodo = null;
+    resaltar(null, null);
+    document.getElementById('tabla-titulo').textContent = 'Detalle del par';
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('sel').textContent = 'Ninguna celda seleccionada';
+  }
+  document.getElementById('limpiar').addEventListener('click', limpiar);
+  /* La nota lleva la suma real calculada */
+  document.querySelectorAll('.note p')[1].innerHTML = '<strong>Verificación aritmética:</strong> matriz simétrica de 8 × 8 (28 pares + diagonal en cero). La suma de todos los pares es ' + sumaPares.toLocaleString('es-MX') + '; el par más intenso es Ventas ↔ Soporte, 96. La tabla del par muestra los dos nodos, sus volúmenes y las 3 filas compartidas, que suman la intensidad del par.';
+  seleccionarCelda(0, 1);
+})();
+</script>
+</body>
+</html>

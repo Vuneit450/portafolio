@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea + área + marcadores de eventos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100;--red:#d92d20}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.area{animation:despliega 1.2s ease-out both}
+@keyframes despliega{from{opacity:0}to{opacity:1}}
+.trazo{stroke-dasharray:1400;stroke-dashoffset:1400;animation:dibuja 1.6s ease-out .3s forwards}
+@keyframes dibuja{to{stroke-dashoffset:0}}
+.marcador{animation:cae .5s cubic-bezier(.2,.9,.3,1.2) both;cursor:pointer}
+@keyframes cae{from{transform:translateY(-24px);opacity:0}to{transform:translateY(0);opacity:1}}
+.marcador text{font-weight:700;fill:#12355b}
+.nota{margin-top:12px;background:#f3f6f9;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--fg);display:none}
+.nota b{color:var(--navy)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Línea + área + marcadores de eventos</h1>
+  <p class="sub">Una serie en el tiempo con los hechos que la explican marcados encima: cada caída o subida tiene su motivo visible. Pica un marcador para leer su nota.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Serie diaria de 30 días con cuatro marcadores de eventos"></svg>
+    <div class="nota" id="nota"></div>
+    <div class="legend">
+      <span><i style="background:rgba(20,184,212,.3)"></i>Serie diaria</span>
+      <span><i style="background:#eda100"></i>Evento (pica el marcador)</span>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var SERIE=[82,84,81,86,88,85,90,87,84,79,76,80,83,86,89,91,88,85,82,78,81,84,87,90,92,89,86,88,91,93];
+  var EVENTOS=[
+    {dia:4,  titulo:'Cambio de regla', nota:'Se ajustó la regla de medición: a partir de este día la tasa se calcula con la ventana nueva. La serie sube 4 puntos la semana siguiente.'},
+    {dia:10, titulo:'Fin de semana largo', nota:'Tres días con menos personal: la tasa cae a 76 %, su mínimo del mes. Se recupera en cuanto vuelve el equipo completo.'},
+    {dia:18, titulo:'Republicación', nota:'Se republicó el tablero con los datos corregidos: el salto del día 18 al 19 es de datos, no de operación.'},
+    {dia:24, titulo:'Festivo', nota:'Día festivo con operación reducida: la tasa se mantiene alta (92 %) porque el volumen también bajó.'}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card'), nota=document.getElementById('nota');
+  var X0=56, X1=684, BASE=330, TOP=44, STEP=(X1-X0)/30, H=BASE-TOP;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return BASE-((v-60)/40)*H;}
+  function smooth(pts){
+    if(pts.length<2) return '';
+    var d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+    for(var i=0;i<pts.length-1;i++){
+      var p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
+      var c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6;
+      var c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
+      d+=' C'+c1x.toFixed(1)+' '+c1y.toFixed(1)+' '+c2x.toFixed(1)+' '+c2y.toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  [60,70,80,90,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:yV(v),y2:yV(v),stroke:'#eef1f5','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v+'%'; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  [1,10,20,30].forEach(function(d){
+    var t=el('text',{x:X0+(d-0.5)*STEP,y:BASE+20,'text-anchor':'middle'}); t.textContent='Día '+d; svg.appendChild(t);
+  });
+  var pts=SERIE.map(function(v,i){return [X0+(i+0.5)*STEP, yV(v)];});
+  var gSerie=el('g',{});
+  gSerie.appendChild(el('path',{d:smooth(pts)+' L'+pts[29][0]+' '+BASE+' L'+pts[0][0]+' '+BASE+' Z',fill:'rgba(20,184,212,.25)',class:RM?'':'area'}));
+  gSerie.appendChild(el('path',{d:smooth(pts),fill:'none',stroke:'#0f7f86','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round',class:RM?'':'trazo'}));
+  svg.appendChild(gSerie);
+  // velos para atenuar fuera del tramo del evento
+  var veloI=el('rect',{x:X0,y:TOP,width:0,height:H,fill:'rgba(255,255,255,.62)',display:'none'});
+  var veloD=el('rect',{x:X1,y:TOP,width:0,height:H,fill:'rgba(255,255,255,.62)',display:'none'});
+  svg.appendChild(veloI); svg.appendChild(veloD);
+  var selDia=-1;
+  EVENTOS.forEach(function(ev,ei){
+    var x=X0+(ev.dia-0.5)*STEP;
+    var g=el('g',{class:'marcador'});
+    if(!RM) g.style.animationDelay=(1.2+ei*0.35)+'s';
+    g.appendChild(el('line',{x1:x,x2:x,y1:TOP+8,y2:BASE,stroke:'#eda100','stroke-width':2,'stroke-dasharray':'5 4'}));
+    g.appendChild(el('circle',{cx:x,cy:yV(SERIE[ev.dia-1]),r:6,fill:'#eda100',stroke:'#fff','stroke-width':2}));
+    var t=el('text',{x:x,y:TOP-4,'text-anchor':'middle'}); t.textContent=ev.titulo; g.appendChild(t);
+    g.addEventListener('click',function(){
+      if(selDia===ev.dia){
+        selDia=-1; nota.style.display='none';
+        veloI.setAttribute('display','none'); veloD.setAttribute('display','none');
+        return;
+      }
+      selDia=ev.dia;
+      nota.innerHTML='<b>Día '+ev.dia+' · '+ev.titulo+':</b> '+ev.nota;
+      nota.style.display='block';
+      var bx0=Math.max(X0,x-STEP*2.5), bx1=Math.min(X1,x+STEP*2.5);
+      veloI.setAttribute('x',X0); veloI.setAttribute('width',bx0-X0); veloI.setAttribute('display','');
+      veloD.setAttribute('x',bx1); veloD.setAttribute('width',X1-bx1); veloD.setAttribute('display','');
+    });
+    g.addEventListener('mouseenter',function(e2){
+      tip.innerHTML='<b>Día '+ev.dia+' · '+ev.titulo+'</b><br>Tasa: '+SERIE[ev.dia-1]+'% — pica para leer la nota';
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(e2.clientX-rc.left+12,rc.width-220)+'px';
+      tip.style.top=Math.max(e2.clientY-rc.top-10,8)+'px';
+    });
+    g.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+    svg.appendChild(g);
+  });
+})();
+</script>
+</body>
+</html>

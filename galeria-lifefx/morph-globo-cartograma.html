@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morph globo → cartograma · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+svg.arrastrando{cursor:grabbing}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Morph globo → cartograma</h1>
+  <p class="sub">El mundo como globo 3D que gira; al picar el botón, la esfera se despliega en plano <b>y a la vez</b> cada país se infla o encoge según su valor: dos transformaciones en una. Arrastra para girar el globo.</p>
+  <div class="controles">
+    <button class="btn activo" id="btn-a">Globo</button>
+    <button class="btn" id="btn-b">Cartograma</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Morph entre globo terráqueo y cartograma continuo"></svg>
+  <div class="leyenda">
+    <span>En el cartograma, el área de cada país es proporcional a su índice de actividad:</span>
+    <span><i class="sw" style="background:#dcebf5"></i>0–20</span>
+    <span><i class="sw" style="background:#a9cbe4"></i>20–40</span>
+    <span><i class="sw" style="background:#6ba3d2"></i>40–60</span>
+    <span><i class="sw" style="background:#2f7ab8"></i>60–80</span>
+    <span><i class="sw" style="background:#0d4a7a"></i>80–100</span>
+  </div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). Aproximación de hoja de goma: cada país se escala desde su centroide según su valor (precalculada al cargar), no el algoritmo completo de Dougenik.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var R = 225, CX = 480, CY = 250;
+  var rotLon = -100, rotLat = 18, vel = 0, arrastrando = false, ultimoX = 0;
+  var t = 0, tDestino = 0, animDesde = 0, animInicio = 0, animando = false, pausaHasta = 0;
+  var disco = K.el('circle', { cx: CX, cy: CY, r: R, fill: '#dcebf5', stroke: '#b9d2e4', 'stroke-width': 1 }, svg);
+  var gPaises = K.el('g', {}, svg);
+
+  // Geometria real y deformada por pais (anillos como listas de [lon, lat]).
+  var datos = M.paises.map(function (p) {
+    var v = K.valorPais(p);
+    var k = v === null ? 1 : Math.max(0.45, Math.min(2.1, Math.sqrt(v / 60)));
+    var c = K.centroide(p);
+    function deformar(anillos) {
+      return anillos.map(function (anillo) {
+        return anillo.map(function (pt) { return [c[0] + (pt[0] - c[0]) * k, c[1] + (pt[1] - c[1]) * k]; });
+      });
+    }
+    return { p: p, v: v, real: p.m ? p.m : [p.p], deformado: deformar(p.m ? p.m : [p.p]) };
+  });
+  var paths = datos.map(function (d) {
+    var path = K.el('path', { fill: K.esc(d.v), stroke: '#ffffff', 'stroke-width': 0.5 }, gPaises);
+    path.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + d.p.n + '</b><br>Índice de actividad: ' + (d.v === null ? 'sin dato' : d.v + ' / 100'));
+    });
+    path.addEventListener('mouseleave', K.ocultarTip);
+    return path;
+  });
+
+  // t=0: ortografica sobre la geometria real. t=1: equirectangular sobre la deformada.
+  // Cada vertice interpola con el mismo t: despliegue + distorsion a la vez.
+  function dibujar() {
+    disco.setAttribute('opacity', (1 - t).toFixed(2));
+    datos.forEach(function (d, i) {
+      var s = '', sumCos = 0, nCos = 0;
+      for (var a = 0; a < d.real.length; a++) {
+        for (var j = 0; j < d.real[a].length; j++) {
+          var pr = d.real[a][j], pd = d.deformado[a][j];
+          var o = K.ortho(pr[0], pr[1], rotLon, rotLat);
+          sumCos += o.cos; nCos++;
+          var e = K.eq(pd[0], pd[1]);
+          var x = o.x + (e[0] - o.x) * t, y = o.y + (e[1] - o.y) * t;
+          var vis = t > 0.6 ? true : o.vis;
+          if (!vis) { var l = K.alLimbo({ x: x, y: y }); x = l.x; y = l.y; }
+          s += (j ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+        }
+        s += 'Z';
+      }
+      paths[i].setAttribute('d', s);
+      var base = 0.3 + 0.7 * Math.max(0, Math.min(1, sumCos / Math.max(1, nCos)));
+      paths[i].setAttribute('opacity', (base + (1 - base) * t).toFixed(2));
+    });
+  }
+
+  svg.addEventListener('pointerdown', function (e) {
+    arrastrando = true; ultimoX = e.clientX; vel = 0;
+    svg.classList.add('arrastrando'); svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!arrastrando) return;
+    var dx = e.clientX - ultimoX; ultimoX = e.clientX;
+    rotLon += dx * 0.35; vel = dx * 0.35;
+  });
+  function soltar() {
+    if (!arrastrando) return;
+    arrastrando = false; svg.classList.remove('arrastrando');
+    pausaHasta = performance.now() + 2000;
+  }
+  svg.addEventListener('pointerup', soltar);
+  svg.addEventListener('pointercancel', soltar);
+
+  var bA = document.getElementById('btn-a'), bB = document.getElementById('btn-b');
+  function morph(hasta) {
+    tDestino = hasta;
+    bA.classList.toggle('activo', hasta === 0);
+    bB.classList.toggle('activo', hasta === 1);
+    if (K.reducido) { t = hasta; animando = false; dibujar(); return; }
+    animDesde = t; animInicio = performance.now(); animando = true;
+  }
+  bA.addEventListener('click', function () { morph(0); });
+  bB.addEventListener('click', function () { morph(1); });
+
+  var ultimo = 0, frame = 0;
+  function tick(ts) {
+    var dt = ultimo ? Math.min(0.05, (ts - ultimo) / 1000) : 0; ultimo = ts;
+    if (!document.hidden) {
+      if (!arrastrando) {
+        if (Math.abs(vel) > 0.01) { rotLon += vel; vel *= 0.95; }
+        else if (ts > pausaHasta && !K.reducido && t < 0.3) { rotLon += 0.12; }
+      }
+      if (animando) {
+        var u = Math.min(1, (ts - animInicio) / 800);
+        var e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        t = animDesde + (tDestino - animDesde) * e;
+        if (u >= 1) { t = tDestino; animando = false; }
+      }
+      if (animando || arrastrando || Math.abs(vel) > 0.01 || t < 0.3 || ++frame % 2 === 0) dibujar();
+    }
+    requestAnimationFrame(tick);
+  }
+  dibujar();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
