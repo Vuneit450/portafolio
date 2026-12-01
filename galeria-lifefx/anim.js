@@ -1,4 +1,4 @@
-// LifeFX v1.1 · build 2026-12-01 16:19 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
+// LifeFX v1.1 · build 2026-12-01 18:37 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
 // ===== LifeFX · biblioteca de animaciones para data apps (BINATSA) =====
 // Núcleo: utilidades, motor de partículas, registro de efectos, clasificación de gráficas y ciclo de animación.
 // Cada efecto vive en efectos/*.js y se registra con LifeFX.efecto(nombre, { para, descripcion, costo, aplicar(ctx) }).
@@ -11256,6 +11256,18 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
     if (min < 60) return 'hace ' + min + ' min';
     return 'hace ' + Math.floor(min / 60) + ' h ' + (min % 60) + ' min';
   }
+  // Mes del JSON («2026-11») en texto («noviembre 2026»); null si no es válido.
+  // El título del panel se pone con este mes al llegar el dato, en vez de un
+  // «(mes en curso)» fijo que no coincide cuando el dato es de otro mes.
+  var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function mesNombre(mes) {
+    if (!mes) return null;
+    var m = /^(\d{4})-(\d{1,2})$/.exec(String(mes));
+    if (!m) return null;
+    var mm = +m[2];
+    if (mm < 1 || mm > 12) return null;
+    return MESES[mm - 1] + ' ' + m[1];
+  }
   // Formato español de cifras (decisión 5): miles con punto, decimal con coma.
   // (Intl 'es-MX' formatea anglosajón — "12,345.6" — así que no se usa.)
   function fmtES(n, dec) {
@@ -11301,6 +11313,17 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
   function render(panel, datos) {
     if (!panel || !datos) return;
     panel.__vivoDatos = datos;
+    // Título con el mes real del JSON: solo los paneles de INTER ATC (título
+    // que empieza por «Datos en vivo · INTER ATC»); el mockup de ejemplo
+    // («Global Datos en vivo · Dirección») no se toca.
+    var mesTxt = mesNombre(datos.mes);
+    if (mesTxt) {
+      var h2 = panel.querySelector('.ficha h2');
+      if (h2 && h2.firstChild && h2.firstChild.nodeType === 3 &&
+          h2.firstChild.textContent.indexOf('Datos en vivo · INTER ATC') === 0) {
+        h2.firstChild.textContent = 'Datos en vivo · INTER ATC — ' + mesTxt + ' ';
+      }
+    }
     var kpis = panel.querySelector('[data-vivo-kpis]');
     if (kpis) {
       kpis.textContent = '';
