@@ -649,6 +649,7 @@
 "use strict";
 var API_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json";
 var EXAMEN_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen";
+var CHAT_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-chat";
 
 /* Foto de respaldo (JSON 22:06 del 30 nov 2026, regla del libro). Si hay conexión,
    Bino usa los datos en vivo de la API y esta foto solo queda de respaldo. */
@@ -1001,18 +1002,76 @@ function addMsg(html, quien){
   $("bino-messages").appendChild(div);
   scrollAbajo();
 }
+/* ---------- chat con IA (endpoint /api/bino-chat, con respaldo local) ----------
+   preguntar() prueba primero la IA (Workers AI con el dato en vivo); si el
+   endpoint falla, tarda más de 10 s o no hay conexión, contesta el comparador
+   local responder() — el mismo de antes, sin tocar. El historial (últimos 6
+   intercambios, texto plano) viaja en cada llamada para que la IA mantenga
+   el hilo y responda seguimientos ("¿y el segundo peor?"). */
+var CHAT_HISTORIAL = [];  /* [{rol:'usuario'|'bino', texto}] — texto plano */
+function chatHistorial(){ return CHAT_HISTORIAL.slice(-12); }
+function chatGuardar(rol, texto){
+  if(!texto) return;
+  var plano = String(texto).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if(plano) CHAT_HISTORIAL.push({rol: rol, texto: plano});
+  if(CHAT_HISTORIAL.length > 12) CHAT_HISTORIAL = CHAT_HISTORIAL.slice(-12);
+}
+function chatFormatoIA(respuesta){
+  /* La IA devuelve texto plano con **negritas** y saltos de línea: se escapa,
+     se convierten los saltos y se marcan las negritas. Sin HTML del modelo. */
+  var h = esc(respuesta || "");
+  h = h.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  h = h.replace(/\n/g, "<br>");
+  return h;
+}
+function preguntarIA(texto, historial, listo){
+  /* Llama al endpoint y devuelve el HTML por `listo(html)`, o null si hay que
+     usar el respaldo local. Timeout 10 s. */
+  var ctl = null;
+  try { ctl = new AbortController(); } catch (e) { ctl = null; }
+  var hecho = false;
+  function terminar(html){
+    if(hecho) return;
+    hecho = true;
+    clearTimeout(timer);
+    listo(html);
+  }
+  var timer = setTimeout(function(){
+    if(ctl && ctl.abort) { try { ctl.abort(); } catch (e) {} }
+    else terminar(null);
+  }, 10000);
+  var opts = { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mensaje: texto, historial: historial }) };
+  if(ctl) opts.signal = ctl.signal;
+  fetch(CHAT_URL, opts).then(function(r){
+    if(!r.ok) throw new Error("http " + r.status);
+    return r.json();
+  }).then(function(j){
+    if(j && typeof j.respuesta === "string" && j.respuesta.trim()) terminar(chatFormatoIA(j.respuesta));
+    else terminar(null);
+  }).catch(function(){ terminar(null); });
+}
 function preguntar(texto){
   if(!texto || !texto.trim()) return;
   addMsg(esc(texto), "yo");
+  var hist = chatHistorial();
+  chatGuardar("usuario", texto);
   var t = document.createElement("div");
   t.className = "msg bino escribiendo";
   t.innerHTML = "<i></i><i></i><i></i>";
   $("bino-messages").appendChild(t);
   scrollAbajo();
-  setTimeout(function(){
+  preguntarIA(texto, hist, function(html){
     if(t.parentNode) t.parentNode.removeChild(t);
-    addMsg(responder(texto), "bino");
-  }, 380 + Math.random() * 250);
+    if(html){
+      addMsg(html, "bino");
+      chatGuardar("bino", html);
+    } else {
+      var local = responder(texto);
+      addMsg(local, "bino");
+      chatGuardar("bino", local);
+    }
+  });
 }
 function saludar(){
   if(state.saludado) return;
