@@ -170,6 +170,22 @@
       /* ---------- misiones semanales en la ficha del asesor ---------- */
       .misiones-asesor .mision{font-size:.9rem}
 
+      /* ---------- insignias y medallas (gamificación) ----------
+         Fila dentro de "Misiones de la semana": medallón por nivel +
+         barra de progreso al siguiente nivel + medallas por categoría.
+         Sin secciones nuevas: todo vive dentro de la ficha existente. */
+      .insignia-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px;font-size:.92rem;font-weight:700}
+      .insignia-row .medallon{width:26px;height:26px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;border:2px solid}
+      .insignia-row .medallon.bronce{background:#b0793f;border-color:#7a4d22;color:#fff}
+      .insignia-row .medallon.plata{background:#c7ced4;border-color:#8a97a0;color:#16222b}
+      .insignia-row .medallon.oro{background:#ffd166;border-color:#a67c00;color:#3a2c00}
+      .insignia-row .sig{font-weight:600;color:var(--ink-2);font-size:.85rem}
+      .insignia-prog{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin:4px 0 2px}
+      .insignia-prog i{display:block;height:100%;background:var(--accent)}
+      .medallas-row{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;font-size:.9rem;font-weight:700}
+      .medallas-row span{white-space:nowrap}
+      .proy-insignias{font-size:1.4rem;font-weight:800;color:#ffd166;margin-top:6px}
+
       /* ---------- proyección (TV): ficha en grande, sin panel ----------
          Overlay fijo sobre toda la pantalla (transparente en el medio
          para que se vea el piso y la cámara volando; la ficha grande
@@ -791,11 +807,46 @@ function composicionAjustada(f, tmoSeg){
    "sin dato semanal todavía" y no muestra puntos. Las cifras de la
    ficha (atendidas, NS, TMO…) siguen siendo mensuales; solo esta
    sección es semanal. */
+/* ---------- Insignia + medallas en la ficha del asesor ----------
+   Vive DENTRO de "Misiones de la semana" (sin secciones nuevas).
+   Insignia: medallón con los puntos + barra de progreso al siguiente
+   nivel. Medallas: una por categoría ganada (🥇/🥈/🥉 + nombre).
+   Sin fila semanal no hay insignia; las medallas solo aparecen si
+   el JSON no trae semana en absoluto (entonces son del mes y se
+   etiquetan como mes). */
+var MEDALLA_EMOJI={1:'🥇',2:'🥈',3:'🥉'};
+function contenidoInsignias(a){
+  var ins=insigniaDe(a);
+  if(!ins) return '';
+  var h='';
+  if(ins.nombre){
+    h+='<div class="insignia-row"><span class="medallon '+ins.nivel+'">'+ins.puntos+'</span><span>'+ins.nombre+' · '+ins.puntos+' puntos</span>';
+    h+= ins.siguiente?('<span class="sig">'+ins.falta+(ins.falta===1?' punto':' puntos')+' para '+ins.siguiente.nombre+'</span>'):'<span class="sig">Nivel máximo</span>';
+    h+='</div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
+  } else {
+    h+='<div class="insignia-row"><span class="sig">Sin insignia todavía · '+ins.puntos+' de 3 puntos para Bronce</span></div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
+  }
+  var meds=medallasDe(a);
+  if(meds.length){
+    h+='<div class="medallas-row">'+meds.map(function(m){ return '<span>'+MEDALLA_EMOJI[m.rango]+' '+m.etiqueta+'</span>'; }).join('')+'</div>';
+  }
+  return h;
+}
+function contenidoMedallasMes(a){
+  /* Respaldo mensual: solo cuando el JSON no trae semana en absoluto
+     (MEDALLAS.fuente==='mes'). Con semana en el JSON, un asesor sin
+     fila semanal no tiene medalla. */
+  if(!MEDALLAS||MEDALLAS.fuente!=='mes') return '';
+  var meds=medallasDe(a);
+  if(!meds.length) return '';
+  return '<div class="medallas-row">'+meds.map(function(m){ return '<span>'+MEDALLA_EMOJI[m.rango]+' '+m.etiqueta+'</span>'; }).join('')+'</div><p class="empty">Medallas del mes de noviembre (sin dato semanal todavía).</p>';
+}
 function contenidoMisionesAsesor(a){
   var ms=misionesAsesor(a);
-  if(!ms) return '<div class="misiones-asesor"><h3>Misiones de la semana</h3><p class="empty">Sin dato semanal todavía: el JSON en vivo aún no trae la semana.</p></div>';
+  if(!ms) return '<div class="misiones-asesor"><h3>Misiones de la semana</h3><p class="empty">Sin dato semanal todavía: el JSON en vivo aún no trae la semana.</p>'+contenidoMedallasMes(a)+'</div>';
   var pts=0; ms.forEach(function(m){ if(m.val!==null&&m.ok) pts++; });
   var h='<div class="misiones-asesor"><h3>Misiones de la semana · '+pts+' de '+ms.length+' · '+pts+(pts===1?' punto':' puntos')+'</h3>';
+  h+=contenidoInsignias(a);
   ms.forEach(function(m){
     h+='<div class="mision"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
   });
@@ -1106,6 +1157,156 @@ function top5Puntos(){
   return lista.slice(0,5);
 }
 
+/* ============ GAMIFICACIÓN: INSIGNIAS POR PUNTOS + MEDALLAS ============
+   Reglas completas en piso-3d-insignias/INSIGNIAS.md (staging).
+   Insignia: puntos SEMANALES de misionesAsesor/puntosAsesor (reúso,
+   no se reescriben): 3–4 Bronce, 5–6 Plata, 7 Oro. Sin fila semanal
+   no hay insignia: la mensual NUNCA se usa como semanal (MISIONES.md).
+   Medallas: top 3 por categoría sobre la SEMANA; si el JSON no trae
+   semana en absoluto, sobre el MES (etiquetado como mes en la ficha).
+   1º oro, 2º plata, 3º bronce. Guardas: atendidas >= 20 en todas;
+   FCR además fcrN >= 3; NPS además encuestas >= 5. Desempate:
+   métrica, luego más atendidas, luego login ascendente. Todo
+   determinista desde el JSON en vivo. */
+var NIVELES_INSIGNIA=[{min:3,nivel:'bronce',nombre:'Bronce'},{min:5,nivel:'plata',nombre:'Plata'},{min:7,nivel:'oro',nombre:'Oro'}];
+function insigniaDe(a){
+  var p=puntosAsesor(a); if(p===null) return null;
+  var niv=null, i;
+  for(i=0;i<NIVELES_INSIGNIA.length;i++){ if(p>=NIVELES_INSIGNIA[i].min) niv=NIVELES_INSIGNIA[i]; }
+  var sig=null;
+  if(!niv) sig=NIVELES_INSIGNIA[0];
+  else if(niv!==NIVELES_INSIGNIA[NIVELES_INSIGNIA.length-1]) sig=NIVELES_INSIGNIA[NIVELES_INSIGNIA.indexOf(niv)+1];
+  return {puntos:p, nivel:niv?niv.nivel:null, nombre:niv?niv.nombre:null,
+    siguiente:sig, progreso:sig?(p/sig.min):1, falta:sig?(sig.min-p):0};
+}
+var CATEGORIAS_MEDALLA=[
+  {id:'tmo', campo:'tmo', sentido:'min', etiqueta:'Mejor TMO'},
+  {id:'ns', campo:'ns', sentido:'max', etiqueta:'Mejor NS'},
+  {id:'asa', campo:'asa', sentido:'min', etiqueta:'Mejor ASA'},
+  {id:'fcr', campo:'fcr', sentido:'max', etiqueta:'Mejor FCR'},
+  {id:'nps', campo:'nps', sentido:'max', etiqueta:'Mejor NPS'},
+  {id:'encuestas', campo:'encuestas', sentido:'max', etiqueta:'Más encuestas'},
+  {id:'atendidas', campo:'atendidas', sentido:'max', etiqueta:'Más atendidas'}
+];
+var MEDALLAS=null; /* {fuente:'semana'|'mes', porAsesor:{id:[{cat,rango,etiqueta}]}} */
+function guardaMedalla(cat, f){
+  if(!f) return false;
+  function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
+  var at=num(f.atendidas);
+  if(cat.id==='atendidas') return at!==null;
+  /* NPS: tasa sobre encuestas, no sobre atendidas — su guarda es la
+     base de encuestas (>= 5), no las atendidas >= 20. */
+  if(cat.id==='nps'){ var nps=num(f.nps), enc=num(f.encuestas); return nps!==null&&enc!==null&&enc>=5; }
+  if(at===null||at<20) return false;
+  if(cat.id==='fcr'){ var fcr=num(f.fcr), fn=num(f.fcrN); return fcr!==null&&fn!==null&&fn>=3; }
+  if(cat.id==='tmo'){ var t=num(f.tmo); return t!==null&&t!==0; }
+  return num(f[cat.campo])!==null;
+}
+function calcularMedallas(){
+  var fuente=(window.__semanaAsesores>0)?'semana':'mes';
+  var porAsesor={};
+  CATEGORIAS_MEDALLA.forEach(function(cat){
+    var lista=ASESORES.map(function(a){
+      var f=(fuente==='semana')?a.semana:a;
+      if(!guardaMedalla(cat,f)) return null;
+      return {a:a, v:f[cat.campo], at:(typeof f.atendidas==='number'?f.atendidas:0), login:(a.login||a.nombre||'')};
+    }).filter(function(x){ return x!==null; });
+    lista.sort(function(x,y){
+      if(x.v!==y.v) return cat.sentido==='min'?(x.v-y.v):(y.v-x.v);
+      if(y.at!==x.at) return y.at-x.at;
+      return x.login<y.login?-1:(x.login>y.login?1:0);
+    });
+    lista.slice(0,3).forEach(function(x,i){
+      (porAsesor[x.a.id]=porAsesor[x.a.id]||[]).push({cat:cat.id, rango:i+1, etiqueta:cat.etiqueta});
+    });
+  });
+  var res={fuente:fuente, porAsesor:porAsesor};
+  if(ASESORES.length) MEDALLAS=res; /* sin asesores aún: no cachear vacío */
+  return res;
+}
+function medallasDe(a){
+  if(!MEDALLAS) calcularMedallas();
+  return (MEDALLAS&&MEDALLAS.porAsesor[a.id])||[];
+}
+function mejorMedalla(a){
+  var ms=medallasDe(a); if(!ms.length) return null;
+  var mejor=ms[0]; ms.forEach(function(m){ if(m.rango<mejor.rango) mejor=m; });
+  return mejor;
+}
+/* Lectura para verificación (pruebas): insignias y medallas tal como
+   las calcula la página, por asesor. */
+window.__gamificacion=function(){
+  if(!MEDALLAS) calcularMedallas();
+  return {fuente:MEDALLAS?MEDALLAS.fuente:null, asesores:ASESORES.map(function(a){
+    var ins=insigniaDe(a);
+    return {id:a.id, login:a.login||null, nombre:a.nombre,
+      puntos:ins?ins.puntos:null, nivel:ins?ins.nivel:null,
+      medallas:medallasDe(a)};
+  })};
+};
+
+/* ---------- Medallón y estrella en el piso 3D ----------
+   Texturas canvas 2D compartidas por nivel/rango; cada sprite lleva
+   su propio material (clon) para que el atenuado por asesor (filtro
+   / Apoyo) lo atenúe con el resto. Los sprites flotan SOBRE la cabeza
+   (y≈2.55): nunca tapan pelo, ropa ni diadema. */
+var _texMedallon={}, _texEstrella={};
+var COLORES_INSIGNIA={bronce:{fondo:'#b0793f',borde:'#7a4d22',texto:'#ffffff'},plata:{fondo:'#c7ced4',borde:'#8a97a0',texto:'#16222b'},oro:{fondo:'#ffd166',borde:'#a67c00',texto:'#3a2c00'}};
+var COLORES_MEDALLA={1:{fondo:'#ffd166',borde:'#a67c00'},2:{fondo:'#d7dde2',borde:'#8a97a0'},3:{fondo:'#c98a4b',borde:'#7a4d22'}};
+function texturaMedallon(nivel,puntos){
+  var k=nivel+'-'+puntos;
+  if(_texMedallon[k]) return _texMedallon[k];
+  var c=COLORES_INSIGNIA[nivel];
+  var cv=document.createElement('canvas'); cv.width=128; cv.height=128;
+  var x=cv.getContext('2d');
+  x.beginPath(); x.arc(64,64,58,0,7); x.fillStyle=c.fondo; x.fill();
+  x.lineWidth=8; x.strokeStyle=c.borde; x.stroke();
+  x.fillStyle=c.texto; x.font='800 62px Archivo, sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  x.fillText(String(puntos),64,68);
+  var t=new THREE.CanvasTexture(cv); _texMedallon[k]=t; return t;
+}
+function texturaEstrella(rango){
+  if(_texEstrella[rango]) return _texEstrella[rango];
+  var c=COLORES_MEDALLA[rango];
+  var cv=document.createElement('canvas'); cv.width=128; cv.height=128;
+  var x=cv.getContext('2d');
+  x.beginPath();
+  for(var i=0;i<10;i++){
+    var r=i%2?26:56, ang=-Math.PI/2+i*Math.PI/5;
+    var px=64+r*Math.cos(ang), py=64+r*Math.sin(ang);
+    if(i===0) x.moveTo(px,py); else x.lineTo(px,py);
+  }
+  x.closePath(); x.fillStyle=c.fondo; x.fill();
+  x.lineWidth=6; x.strokeStyle=c.borde; x.stroke();
+  var t=new THREE.CanvasTexture(cv); _texEstrella[rango]=t; return t;
+}
+function refrescarSpriteInsignia(o,a){
+  var ins=insigniaDe(a);
+  if(ins&&ins.nivel){ o.badge.visible=true; o.badgeMat.map=texturaMedallon(ins.nivel,ins.puntos); o.badgeMat.needsUpdate=true; }
+  else o.badge.visible=false;
+  var mm=mejorMedalla(a);
+  if(mm){ o.star.visible=true; o.starMat.map=texturaEstrella(mm.rango); o.starMat.needsUpdate=true; }
+  else o.star.visible=false;
+  /* Con un solo icono va centrado; con dos, lado a lado. */
+  var n=(o.badge.visible?1:0)+(o.star.visible?1:0);
+  o.badge.position.x=(n===2)?-0.5:0;
+  o.star.position.x=(n===2)?0.5:0;
+}
+function crearSpriteInsignia(a){
+  var bm=new THREE.SpriteMaterial({map:texturaMedallon('bronce',3),transparent:true});
+  var badge=new THREE.Sprite(bm); badge.scale.set(1.05,1.05,1); badge.position.set(0,2.55,0.68);
+  var sm=new THREE.SpriteMaterial({map:texturaEstrella(1),transparent:true});
+  var star=new THREE.Sprite(sm); star.scale.set(0.8,0.8,1); star.position.set(0,2.55,0.68);
+  var grp=new THREE.Group(); grp.add(badge); grp.add(star);
+  var o={grp:grp,badge:badge,star:star,badgeMat:bm,starMat:sm,mats:[bm,sm]};
+  refrescarSpriteInsignia(o,a);
+  return o;
+}
+function actualizarInsignias3D(){
+  if(typeof AG3==='undefined') return;
+  AG3.forEach(function(o){ if(o.insignia) refrescarSpriteInsignia(o.insignia,o.a); });
+}
+
 /* ============ PROYECCIÓN (TV) ============ */
 /* Botón ▶ Proyección: pantalla completa y loop infinito por los
    asesores del JSON (78 en la publicación 22:06), 10 s por asesor,
@@ -1147,6 +1348,13 @@ function contenidoProyeccion(a){
   } else {
     h+='<div class="proy-puntos">Misiones de la semana · sin dato semanal todavía</div>';
   }
+  /* Insignia + medallas del asesor (una línea; en respaldo mensual
+     las medallas son del mes, como en la ficha). */
+  var trofeos=[];
+  var insP=insigniaDe(a);
+  if(insP&&insP.nombre) trofeos.push('🏅 '+insP.nombre+' · '+insP.puntos+' puntos');
+  medallasDe(a).forEach(function(m){ trofeos.push(MEDALLA_EMOJI[m.rango]+' '+m.etiqueta); });
+  if(trofeos.length) h+='<div class="proy-insignias">'+trofeos.join(' · ')+'</div>';
   h+='<div class="proy-mets">'+
     metProy('Atendidas', '<b class="mono">'+fmt(src.atendidas)+'</b>')+
     metProy('Nivel de servicio', src.ns===null||src.ns===undefined?'sin dato':'<b class="mono">'+fmtPct1(src.ns.toFixed(1))+' %</b>')+
@@ -1176,7 +1384,8 @@ function contenidoProyeccionTop5(){
   h+='<div style="margin-top:16px">';
   top.forEach(function(x,i){
     var c=carteraDe(x.a.cartera);
-    h+='<div class="proy-top5-row"><span class="r">'+(i+1)+'.</span><span>'+x.a.nombre+'</span><span class="c">'+c.corto+'</span><span class="p">'+x.p+(x.p===1?' punto':' puntos')+'</span></div>';
+    var insT=insigniaDe(x.a);
+    h+='<div class="proy-top5-row"><span class="r">'+(i+1)+'.</span><span>'+x.a.nombre+'</span><span class="c">'+c.corto+(insT&&insT.nombre?' · 🏅 '+insT.nombre:'')+'</span><span class="p">'+x.p+(x.p===1?' punto':' puntos')+'</span></div>';
   });
   h+='</div>';
   return h;
@@ -1502,6 +1711,25 @@ window.__construirEscena=function(){
           ctx.fillStyle='#0d161c'; ctx.fillRect(mx(d.x)-11,mz(d.z)-6,22,12);
           ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,6,0,7);
           ctx.fillStyle=ESTADOS[a.estado].css; ctx.fill();
+          /* Insignia (medallón con puntos, arriba a la derecha) +
+             estrella de la mejor medalla (arriba a la izquierda). */
+          var ins2D=insigniaDe(a);
+          if(ins2D&&ins2D.nivel){
+            var colIns={bronce:'#b0793f',plata:'#c7ced4',oro:'#ffd166'}[ins2D.nivel];
+            ctx.globalAlpha=dimApoyo?0.13:1;
+            ctx.beginPath(); ctx.arc(mx(d.x)+17,mz(d.z)-13,8,0,7); ctx.fillStyle=colIns; ctx.fill();
+            ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1; ctx.stroke();
+            ctx.fillStyle=(ins2D.nivel==='plata')?'#16222b':'#fff'; ctx.font='800 10px Archivo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.fillText(String(ins2D.puntos),mx(d.x)+17,mz(d.z)-13);
+          }
+          var mm2D=mejorMedalla(a);
+          if(mm2D){
+            ctx.globalAlpha=dimApoyo?0.13:1;
+            ctx.fillStyle={1:'#ffd166',2:'#d7dde2',3:'#c98a4b'}[mm2D.rango];
+            ctx.font='bold 14px Archivo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.fillText('★',mx(d.x)-17,mz(d.z)-13);
+          }
+          ctx.globalAlpha=dimApoyo?0.13:1;
           if(esApoyo){
             var rol=apoyoRol[a.id]||{rol:'peor',chica:false};
             ctx.globalAlpha=rol.chica?0.55:0.95;
@@ -1899,13 +2127,16 @@ window.__construirEscena=function(){
       /* Anillo de estado */
       var ringMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true,opacity:0.9,side:THREE.DoubleSide});
       var ring=new THREE.Mesh(geoRing,ringMat); ring.rotation.x=-Math.PI/2; ring.position.set(0,0.04,0.68); gAg.add(ring);
+      /* Insignia (medallón con puntos) + estrella de la mejor medalla:
+         sprites flotando sobre la cabeza, sin tapar el avatar. */
+      var sprIns=crearSpriteInsignia(a); gAg.add(sprIns.grp);
       /* Proxy invisible para el raycast. material.visible=false lo saca
          de la lista de render (sin draw call) pero el raycast lo sigue
          encontrando: en three r128 el raycast solo mira layers, no la
          visibilidad del material (verificado en el fuente de r128). */
       var proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.4,8),new THREE.MeshBasicMaterial({visible:false}));
       proxy.position.set(0,1.2,0.45); proxy.userData.asesor=a.id; gAg.add(proxy); clickables.push(proxy);
-      AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id,persona:persona,headGrp:headGrp,body:body,fase:esp.fase,velResp:esp.velResp,velCabeza:esp.velCabeza,ampCabeza:esp.ampCabeza,mats:[dMat,lMat,sMat,cMat,screenMat,pielMat,ringMat,hairMat,darkMat],aspecto:{id:a.id,semilla:esp.semilla,pelo:esp.pelo,colorPelo:esp.colorPelo,ropa:esp.ropa,silueta:esp.silueta,diadema:esp.diadema,piel:a.id%pieles.length}});
+      AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id,persona:persona,headGrp:headGrp,body:body,fase:esp.fase,velResp:esp.velResp,velCabeza:esp.velCabeza,ampCabeza:esp.ampCabeza,insignia:sprIns,mats:[dMat,lMat,sMat,cMat,screenMat,pielMat,ringMat,hairMat,darkMat].concat(sprIns.mats),aspecto:{id:a.id,semilla:esp.semilla,pelo:esp.pelo,colorPelo:esp.colorPelo,ropa:esp.ropa,silueta:esp.silueta,diadema:esp.diadema,piel:a.id%pieles.length}});
     });
   });
   /* Áreas de campaña (fila inferior): cuarto neutro con su nombre
@@ -2036,6 +2267,9 @@ window.__construirEscena=function(){
       var old=m.material.map; m.material.map=textoZona(z.cartera); m.material.needsUpdate=true; if(old) old.dispose();
     });
     if(typeof repintarApoyo==='function') repintarApoyo();
+    /* Insignias/medallas: si el JSON refrescó, los sprites 3D se
+       actualizan con los nuevos puntos y medallas. */
+    if(typeof actualizarInsignias3D==='function') actualizarInsignias3D();
   };
 
   /* Cámara: tween por TIEMPO (750 ms), no por fotogramas. Antes el
@@ -2238,6 +2472,9 @@ window.__construirEscena=function(){
   /* Aspecto de cada avatar (verificación de determinismo y variedad):
      solo datos de aspecto derivados de la semilla, nunca cifras. */
   window.__avatarAspecto=function(){ return AG3.map(function(o){ return o.aspecto; }); };
+  /* Sprites de insignia/medalla visibles (verificación): cuántos
+     medallones y estrellas pinta el piso, por asesor. */
+  window.__spritesInsignia=function(){ return AG3.map(function(o){ return {id:o.a.id, badge:o.insignia?o.insignia.badge.visible:false, star:o.insignia?o.insignia.star.visible:false}; }); };
   animate();
 };</script>
 
@@ -2414,6 +2651,10 @@ window.__construirEscena=function(){
     }
     window.__semanaAsesores = nSem;
     window.__porCarteraSemanaVivo = (Array.isArray(d.por_cartera_semana) && d.por_cartera_semana.length) ? d.por_cartera_semana : null;
+    /* Gamificación: medallas calculadas una vez por carga del JSON
+       (semana, o mes si no hay semana). La insignia es por asesor y
+       se calcula al vuelo desde puntosAsesor. */
+    if (typeof calcularMedallas === 'function') calcularMedallas();
     /* Layout y escena (3D o plano 2D, según WebGL). */
     if (typeof calcularLayout === 'function') calcularLayout();
     if (typeof window.__construirEscena === 'function') window.__construirEscena();
