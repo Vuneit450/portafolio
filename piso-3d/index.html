@@ -1658,6 +1658,8 @@ window.__construirEscena=function(){
     }
     function draw2D(){
       ctx.clearRect(0,0,900,620);
+      var cajas2D=[]; /* verificación: cajas 2D por asesor (placa, medallón, estrella, punto, escritorio) */
+      var zonas2D=[]; /* verificación: rótulos de zona/área en 2D */
       ctx.fillStyle='#16242d'; ctx.fillRect(0,0,900,620);
       AREAS_POS.forEach(function(ap){
         var ax=mx(ap.x-ap.w/2), ay=mz(ap.z-ap.d/2), aw=ap.w/MUNDO.w*880, ah=ap.d/MUNDO.d*600;
@@ -1665,8 +1667,9 @@ window.__construirEscena=function(){
         ctx.globalAlpha=0.9; ctx.fillStyle='#33454f'; ctx.fillRect(ax,ay,aw,ah);
         ctx.globalAlpha=1; ctx.strokeStyle='#5b6b76'; ctx.lineWidth=2; ctx.strokeRect(ax,ay,aw,ah);
         if(areaSeleccionada===ap.area.id){ ctx.strokeStyle='#ffd166'; ctx.lineWidth=3; ctx.strokeRect(ax,ay,aw,ah); }
-        ctx.fillStyle='#fff'; ctx.font='bold 13px Archivo, sans-serif'; ctx.textAlign='left';
-        ctx.fillText(ap.area.nombre.toUpperCase(), ax+6, ay+16);
+        ctx.fillStyle='#fff'; ctx.font='bold 13px Archivo, sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+        ctx.fillText(ap.area.nombre.toUpperCase(), ax+6, ay+14);
+        zonas2D.push({id:ap.area.id, titulo:{x:ax+6, y:ay+5, w:ctx.measureText(ap.area.nombre.toUpperCase()).width, h:9}});
       });
       ZONAS.forEach(function(z){
         var dim = filtro && filtro!==z.cartera.id;
@@ -1677,8 +1680,9 @@ window.__construirEscena=function(){
         ctx.globalAlpha = (dim&&modo==='aislar')?0.06:(dim?0.35:1);
         ctx.strokeStyle=base; ctx.lineWidth=2;
         ctx.strokeRect(mx(z.x-z.w/2),mz(z.z-z.d/2),(z.w)/128*880,(z.d)/88*600);
-        ctx.fillStyle='#fff'; ctx.font='bold 13px Archivo, sans-serif'; ctx.textAlign='left';
-        ctx.fillText(z.cartera.corto.toUpperCase(), mx(z.x-z.w/2)+6, mz(z.z-z.d/2)+16);
+        ctx.fillStyle='#fff'; ctx.font='bold 13px Archivo, sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+        ctx.fillText(z.cartera.corto.toUpperCase(), mx(z.x-z.w/2)+6, mz(z.z-z.d/2)+14);
+        zonas2D.push({id:z.cartera.id, titulo:{x:mx(z.x-z.w/2)+6, y:mz(z.z-z.d/2)+5, w:ctx.measureText(z.cartera.corto.toUpperCase()).width, h:9}});
         ctx.globalAlpha=1;
         z.desks.forEach(function(d){
           var a=ASESORES[d.asesor];
@@ -1689,32 +1693,62 @@ window.__construirEscena=function(){
           ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,6,0,7);
           ctx.fillStyle=ESTADOS[a.estado].css; ctx.fill();
           /* Insignia (medallón con puntos, arriba a la derecha) +
-             estrella de la mejor medalla (arriba a la izquierda). */
+             estrella de la mejor medalla (arriba a la izquierda).
+             Ambos subidos 12 px (centro mz-25) para que quepa la
+             plaquita con el primer nombre entre los iconos y el
+             escritorio (2026-12-01). */
           var ins2D=insigniaDe(a);
           if(ins2D&&ins2D.nivel){
             var colIns={bronce:'#b0793f',plata:'#c7ced4',oro:'#ffd166'}[ins2D.nivel];
             ctx.globalAlpha=dimApoyo?0.13:1;
-            ctx.beginPath(); ctx.arc(mx(d.x)+17,mz(d.z)-13,8,0,7); ctx.fillStyle=colIns; ctx.fill();
+            ctx.beginPath(); ctx.arc(mx(d.x)+17,mz(d.z)-25,8,0,7); ctx.fillStyle=colIns; ctx.fill();
             ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1; ctx.stroke();
             ctx.fillStyle=(ins2D.nivel==='plata')?'#16222b':'#fff'; ctx.font='800 10px Archivo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-            ctx.fillText(String(ins2D.puntos),mx(d.x)+17,mz(d.z)-13);
+            ctx.fillText(String(ins2D.puntos),mx(d.x)+17,mz(d.z)-25);
           }
           var mm2D=mejorMedalla(a);
           if(mm2D){
             ctx.globalAlpha=dimApoyo?0.13:1;
             ctx.fillStyle={1:'#ffd166',2:'#d7dde2',3:'#c98a4b'}[mm2D.rango];
             ctx.font='bold 14px Archivo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-            ctx.fillText('★',mx(d.x)-17,mz(d.z)-13);
+            ctx.fillText('★',mx(d.x)-14,mz(d.z)-25);
           }
-          /* Plaquita 2D con el primer nombre: RETIRADA antes del push
-             (ver INSIGNIAS.md, «2D: pendiente de decisión»). La posición
-             decidida (centrada bajo el punto, mz+23) cae justo sobre el
-             medallón/estrella de la fila de abajo: las filas están a
-             37,8 px en 2D, no a 55 px; 17/78 píldoras quedaban con el
-             nombre truncado («NOEM», «KARL», «FRANCIS»). El código
-             completo queda guardado en
-             ~/workspace/piso-3d-placas/index-con-placa-2d.html por si
-             Jonathan acepta ese compromiso o elige otra posición. */
+          /* Plaquita con el primer nombre (2026-12-01, decisión de
+             Jonathan: «acomoda la placa para que quepan las medallas»).
+             La placa NO va bajo el punto (ahí cae sobre el medallón /
+             estrella de la fila de abajo: filas a 37,8 px) ni a la
+             derecha del medallón (tapa la estrella del vecino:
+             escritorios a 47,3 px). Va en la banda entre los iconos
+             y el escritorio: el medallón y la estrella suben 12 px
+             (centro mz-25) y la placa va centrada en (mx, mz-11,5),
+             alto 10 px, fuente 8 px (baja a 7 y a 6 si el nombre no
+             cabe), ancho tope 46 px. La estrella va 3 px a la derecha
+             (mx-14) para que su tinta no roce el medallón del vecino.
+             Respeta el atenuado de Apoyo como el medallón. */
+          var pn2D=primerNombre(a);
+          if(pn2D){
+            ctx.globalAlpha=dimApoyo?0.13:1;
+            var pcx=mx(d.x), pcy=mz(d.z)-11.5, ph=10, ppad=3;
+            var pfs=8;
+            ctx.font='800 '+pfs+'px Archivo, sans-serif';
+            var ptw=ctx.measureText(pn2D).width, pw=ptw+ppad*2;
+            while(pw>46&&pfs>6){ pfs--; ctx.font='800 '+pfs+'px Archivo, sans-serif'; ptw=ctx.measureText(pn2D).width; pw=ptw+ppad*2; }
+            if(pw>46) pw=46;
+            var px0=pcx-pw/2, py0=pcy-ph/2, pr=5;
+            ctx.beginPath();
+            ctx.moveTo(px0+pr,py0); ctx.arcTo(px0+pw,py0,px0+pw,py0+ph,pr); ctx.arcTo(px0+pw,py0+ph,px0,py0+ph,pr);
+            ctx.arcTo(px0,py0+ph,px0,py0,pr); ctx.arcTo(px0,py0,px0+pw,py0,pr); ctx.closePath();
+            ctx.fillStyle='#ffffff'; ctx.fill();
+            ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=1; ctx.stroke();
+            ctx.fillStyle='#16222b'; ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.fillText(pn2D,pcx,pcy+0.5);
+          }
+          cajas2D.push({id:a.id, nombre:pn2D,
+            desk:{x:mx(d.x)-11,y:mz(d.z)-6,w:22,h:12},
+            punto:{x:mx(d.x)-6,y:mz(d.z)+5,w:12,h:12},
+            medallon:(ins2D&&ins2D.nivel)?{x:mx(d.x)+9,y:mz(d.z)-33,w:16,h:16}:null,
+            estrella:mm2D?{x:mx(d.x)-21,y:mz(d.z)-32,w:14,h:14}:null,
+            placa:pn2D?{x:pcx-pw/2,y:pcy-ph/2,w:pw,h:ph}:null});
           ctx.globalAlpha=dimApoyo?0.13:1;
           if(esApoyo){
             var rol=apoyoRol[a.id]||{rol:'peor',chica:false};
@@ -1728,6 +1762,7 @@ window.__construirEscena=function(){
           ctx.globalAlpha=1;
         });
       });
+      window.__cajas2D=cajas2D; window.__zonas2D=zonas2D;
     }
     var cvPointerType='mouse';
     cv.addEventListener('pointerdown',function(ev){ cvPointerType=ev.pointerType||'mouse'; });
