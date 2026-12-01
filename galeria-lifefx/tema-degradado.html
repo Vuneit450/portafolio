@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema de degradado — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#f97316;--navy:#12355b;--grid:#e6ebf0;
+  --a1:#f97316;--a2:#ec4899;--b1:#fbbf24;--b2:#f97316;--c1:#f472b6;--c2:#db2777}
+body[data-ambiente="oceano"]{--accent:#0284c7;--a1:#06b6d4;--a2:#2563eb;--b1:#38bdf8;--b2:#1d4ed8;--c1:#67e8f9;--c2:#0ea5e9}
+body[data-ambiente="bosque"]{--accent:#16a34a;--a1:#22c55e;--a2:#16a34a;--b1:#84cc16;--b2:#65a30d;--c1:#4ade80;--c2:#15803d}
+body[data-ambiente="monocromo"]{--accent:#475569;--a1:#cbd5e1;--a2:#64748b;--b1:#94a3b8;--b2:#475569;--c1:#e2e8f0;--c2:#334155}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;transition:background-color .6s ease,color .6s ease}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px;transition:color .6s ease}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px;transition:color .6s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:background-color .6s ease,border-color .6s ease}
+.segmentado{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.segmentado button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:0;transition:border-color .3s ease,background-color .6s ease,color .6s ease}
+.segmentado button.activa{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg path{transition:fill .6s ease,stroke .6s ease}
+svg text{transition:fill .6s ease}
+svg line{transition:stroke .6s ease}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)} .t-grid{stroke:var(--grid)}
+.l-a{stroke:var(--a1)} .l-b{stroke:var(--b1)} .l-c{stroke:var(--c1)}
+.s-a1{stop-color:var(--a1);stop-opacity:.85} .s-a2{stop-color:var(--a2);stop-opacity:.45}
+.s-b1{stop-color:var(--b1);stop-opacity:.85} .s-b2{stop-color:var(--b2);stop-opacity:.45}
+.s-c1{stop-color:var(--c1);stop-opacity:.85} .s-c2{stop-color:var(--c2);stop-opacity:.45}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-ambiente="atardecer">
+<div class="wrap">
+  <h1>Tema de degradado <code>tema-degradado</code></h1>
+  <p class="lead">La misma área apilada de tres series con otro ambiente: atardecer, océano, bosque o monocromo. Solo cambia el degradado, el dato es el mismo.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Área apilada de tres series con degradado"></svg>
+    <div class="segmentado" id="segmentado"></div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+var series=[
+  [18,22,20,26,24,28,30,27,32,30,34,36],
+  [12,14,13,16,15,18,17,19,18,20,21,22],
+  [8,9,10,9,11,10,12,11,13,12,14,13]
+];
+var x0=46,x1=620,base=300,top=36,ymax=75;
+function X(i){return x0+(x1-x0)*i/11;}
+function Y(v){return base-v/ymax*(base-top);}
+[0,25,50,75].forEach(function(v){
+  var l=el('line',{x1:x0,x2:x1,y1:Y(v),y2:Y(v)});l.setAttribute('class','t-grid');svg.appendChild(l);
+  var t=el('text',{x:x0-8,y:Y(v)+4,'text-anchor':'end','font-size':'11'});t.setAttribute('class','t-mut');
+  t.textContent=v;svg.appendChild(t);
+});
+var defs=el('defs',{});
+['a','b','c'].forEach(function(k){
+  var g=el('linearGradient',{id:'g'+k,x1:'0',y1:'0',x2:'0',y2:'1'});
+  var s1=el('stop',{offset:'0'});s1.setAttribute('class','s-'+k+'1');
+  var s2=el('stop',{offset:'1'});s2.setAttribute('class','s-'+k+'2');
+  g.appendChild(s1);g.appendChild(s2);defs.appendChild(g);
+});
+svg.appendChild(defs);
+var acum=[0,0,0,0,0,0,0,0,0,0,0,0];
+var keys=['a','b','c'];
+series.forEach(function(s,si){
+  var sup=acum.map(function(a,i){return a+s[i];});
+  var d='M'+X(0).toFixed(1)+' '+Y(acum[0]).toFixed(1)+' '+
+    sup.map(function(v,i){return 'L'+X(i).toFixed(1)+' '+Y(v).toFixed(1);}).join(' ')+' '+
+    sup.slice().reverse().map(function(v,i){return 'L'+X(11-i).toFixed(1)+' '+Y(acum[11-i]).toFixed(1);}).join(' ')+' Z';
+  var area=el('path',{d:d,fill:'url(#g'+keys[si]+')'});
+  svg.appendChild(area);
+  var dl='M'+sup.map(function(v,i){return X(i).toFixed(1)+' '+Y(v).toFixed(1);}).join(' L');
+  var line=el('path',{d:dl,fill:'none','stroke-width':2,'stroke-linejoin':'round'});
+  line.setAttribute('class','l-'+keys[si]);svg.appendChild(line);
+  acum=sup;
+});
+meses.forEach(function(m,i){
+  var t=el('text',{x:X(i),y:base+20,'text-anchor':'middle','font-size':'11'});
+  t.setAttribute('class','t-mut');t.textContent=m;svg.appendChild(t);
+});
+var ambientes=[
+  {id:'atardecer',nombre:'Atardecer'},
+  {id:'oceano',nombre:'Océano'},
+  {id:'bosque',nombre:'Bosque'},
+  {id:'monocromo',nombre:'Monocromo'}
+];
+var box=document.getElementById('segmentado');
+ambientes.forEach(function(a){
+  var b=document.createElement('button');
+  b.type='button';b.textContent=a.nombre;
+  if(a.id==='atardecer')b.classList.add('activa');
+  b.addEventListener('click',function(){
+    document.body.setAttribute('data-ambiente',a.id);
+    box.querySelectorAll('button').forEach(function(x){x.classList.remove('activa');});
+    b.classList.add('activa');
+  });
+  box.appendChild(b);
+});
+})();
+</script>
+</body>
+</html>

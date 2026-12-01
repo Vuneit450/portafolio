@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:8px 6px 0 0}
+button[aria-pressed="true"]{background:#12355b;color:#fff;border-color:#12355b}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Wireframe</h1>
+  <p class="sub">La misma superficie, solo en líneas: la vista «rayos X» — se ve a través de ella y los vértices llevan su valor. Arrastra para girar; cambia la densidad de la malla o muestra los puntos.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Wireframe 3D: malla alámbrica de la superficie"></svg>
+    <div class="tip" id="tip"></div>
+    <button id="btnPuntos" type="button" aria-pressed="true">Puntos</button>
+    <button id="btnDensidad" type="button" aria-pressed="true">Malla fina</button>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:245,s:24,theta0:-0.35});
+  var M=FX3.matrizA(), COLS=12, ROWS=7, H=2.6;
+  var showPts=true, fine=true, verts=[];
+  var btnP=document.getElementById('btnPuntos'), btnD=document.getElementById('btnDensidad');
+  btnP.addEventListener('click',function(){showPts=!showPts;btnP.setAttribute('aria-pressed',showPts);});
+  btnD.addEventListener('click',function(){fine=!fine;btnD.setAttribute('aria-pressed',fine);btnD.textContent=fine?'Malla fina':'Malla gruesa';});
+  function zAt(c,r,g){return M[r][c]/100*H*g;}
+  function draw(now,t){
+    var g=sc.reduced?1:Math.min(1,t/1.2);
+    g=g*g*(3-2*g);
+    sc.clear();
+    var p0=sc.proj(-0.6,-0.6,0), p1=sc.proj(COLS+0.6,-0.6,0), p2=sc.proj(COLS+0.6,ROWS+0.6,0), p3=sc.proj(-0.6,ROWS+0.6,0);
+    svg.appendChild(sc.poly([p0,p1,p2,p3],'#e8eef3'));
+    var step=fine?1:2;
+    var lines=[];
+    for(var r=0;r<ROWS;r+=step){
+      var pts=[]; for(var c=0;c<COLS;c++) pts.push(sc.proj(c,r,zAt(c,r,g)));
+      lines.push({pts:pts,depth:pts.reduce(function(s,q){return s+q[2];},0)/pts.length});
+    }
+    for(var c2=0;c2<COLS;c2+=step){
+      var pts2=[]; for(var r2=0;r2<ROWS;r2++) pts2.push(sc.proj(c2,r2,zAt(c2,r2,g)));
+      lines.push({pts:pts2,depth:pts2.reduce(function(s,q){return s+q[2];},0)/pts2.length});
+    }
+    lines.sort(function(a,b){return a.depth-b.depth;});
+    lines.forEach(function(ln){
+      var path=sc.el('path',{d:'M'+ln.pts.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1);}).join(' L '),
+        fill:'none',stroke:'#2a78d6','stroke-width':'1.4','stroke-linejoin':'round'});
+      svg.appendChild(path);
+    });
+    verts=[];
+    for(var r3=0;r3<ROWS;r3++)for(var c3=0;c3<COLS;c3++){
+      var q=sc.proj(c3,r3,zAt(c3,r3,g));
+      verts.push({x:q[0],y:q[1],c:c3,r:r3,v:M[r3][c3]});
+      if(showPts){
+        var dot=sc.el('circle',{cx:q[0],cy:q[1],r:2.6,fill:'#0D2340',stroke:'#fff','stroke-width':'0.8'});
+        svg.appendChild(dot);
+      }
+    }
+    for(var c4=0;c4<COLS;c4+=2){
+      var pa=sc.proj(c4+0.5,-0.95,0);
+      var tx=sc.el('text',{x:pa[0],y:pa[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      tx.textContent='M'+(c4+1); svg.appendChild(tx);
+    }
+    for(var r4=0;r4<ROWS;r4++){
+      var pb=sc.proj(-0.95,r4+0.5,0);
+      var ty=sc.el('text',{x:pb[0]-6,y:pb[1]+4,'text-anchor':'end','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      ty.textContent='D'+(r4+1); svg.appendChild(ty);
+    }
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(verts,sp[0],sp[1],34);
+    if(best) sc.showTip(best.x,best.y,'Mes '+(best.c+1)+' · Día '+(best.r+1)+' · '+best.v,sp[2]);
+    else tip.style.opacity=0;
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

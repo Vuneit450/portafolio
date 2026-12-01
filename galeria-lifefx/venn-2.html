@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · venn-2 — Venn de 2 conjuntos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button.activo{background:#14b8d4;color:#0d2340;font-weight:700}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.leyenda{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#4a5a75;margin:10px 0 0}
+.leyenda i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>diagrama de conjuntos</span></header>
+<main>
+<h1>Venn de 2 conjuntos <code>venn-2</code></h1>
+<p class="desc">Dos círculos con áreas proporcionales al tamaño de cada conjunto; la lente central es la intersección, con su conteo y su % del total. El botón cambia el par de conjuntos y los círculos se re-escalan con transición.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Diagrama de Venn de dos conjuntos">
+  <g id="venn" font-family="inherit">
+    <circle id="cA" fill="#0d2340" fill-opacity=".55" stroke="#0d2340" stroke-width="2"/>
+    <circle id="cB" fill="#14b8d4" fill-opacity=".55" stroke="#14b8d4" stroke-width="2"/>
+    <text id="lA" text-anchor="middle" font-size="15" font-weight="700" fill="#0d2340"></text>
+    <text id="lB" text-anchor="middle" font-size="15" font-weight="700" fill="#14466b"></text>
+    <text id="lI" text-anchor="middle" font-size="15" font-weight="700" fill="#16203a"></text>
+    <text id="lIt" text-anchor="middle" font-size="12" fill="#4a5a75"></text>
+  </g>
+</svg>
+<div class="leyenda"><span><i style="background:#0d2340"></i><span id="legA">Web</span></span><span><i style="background:#14b8d4"></i><span id="legB">Teléfono</span></span><span>Intersección = clientes que usan ambos canales</span></div>
+</div>
+<div class="ctrl">
+<button data-par="0" class="activo">Web · Teléfono</button>
+<button data-par="1">Web · Tienda</button>
+<button data-par="2">Web · App</button>
+<button data-par="3">Teléfono · App</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Canales de contacto (Web, Teléfono, Tienda, App) con conteos inventados. Las áreas son proporcionales: el radio es √tamaño y la distancia entre centros se calcula para que el área de la lente sea la intersección real.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/venn-2.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/venn-2.js) ===== */
+// Venn de 2 conjuntos con áreas proporcionales: radio = k·√tamaño y la
+// distancia entre centros se resuelve por bisección para que el área de la
+// lente sea exactamente la intersección. Entrada: los círculos crecen desde
+// su centro con count-up en las etiquetas.
+LifeFX.efecto('venn-2', { titulo: 'Venn de 2 conjuntos', para: ['conjuntos'], costo: 'bajo', descripcion: 'Dos círculos con áreas proporcionales al tamaño de cada conjunto; la lente central es la intersección, con su conteo y su % del total.', aplicar: function (c) {
+  var D = 650, u = c.u;
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  // c.circulos: [{el, r}] — cada círculo crece desde 0 hasta su radio.
+  (c.circulos || []).forEach(function (m, i) {
+    var r = +m.el.getAttribute('r') || 0, t0 = null, retraso = i * 120;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - retraso) / D));
+      m.el.setAttribute('r', (r * ease(p)).toFixed(1));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.setAttribute('r', 0);
+    requestAnimationFrame(f);
+  });
+  // c.contadores: [{el, valor}] — count-up del número.
+  (c.contadores || []).forEach(function (m) {
+    var v = m.valor, t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D);
+      m.el.textContent = Math.round(v * ease(p));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.textContent = '0';
+    requestAnimationFrame(f);
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 4 pares de canales; áreas proporcionales con distancia por bisección. */
+(function () {
+  var K = 5.6, CY = 180, CX = 320; // r = K·√n; área = π·K²·n
+  var pares = [
+    { a: 'Web', b: 'Teléfono', na: 520, nb: 415, inter: 215 },
+    { a: 'Web', b: 'Tienda', na: 520, nb: 240, inter: 125 },
+    { a: 'Web', b: 'App', na: 520, nb: 355, inter: 180 },
+    { a: 'Teléfono', b: 'App', na: 415, nb: 355, inter: 150 }
+  ];
+  var cA = document.getElementById('cA'), cB = document.getElementById('cB');
+  var lA = document.getElementById('lA'), lB = document.getElementById('lB');
+  var lI = document.getElementById('lI'), lIt = document.getElementById('lIt');
+  var legA = document.getElementById('legA'), legB = document.getElementById('legB');
+
+  function lente(r1, r2, d) { // área de la lente de dos círculos a distancia d
+    if (d >= r1 + r2) return 0;
+    if (d <= Math.abs(r1 - r2)) return Math.PI * Math.min(r1, r2) * Math.min(r1, r2);
+    var d1 = (d * d + r1 * r1 - r2 * r2) / (2 * d), d2 = d - d1;
+    return r1 * r1 * Math.acos(d1 / r1) - d1 * Math.sqrt(r1 * r1 - d1 * d1)
+         + r2 * r2 * Math.acos(d2 / r2) - d2 * Math.sqrt(r2 * r2 - d2 * d2);
+  }
+  function distancia(r1, r2, objetivo) { // bisección: lente(d) = objetivo
+    var lo = Math.abs(r1 - r2) + 0.01, hi = r1 + r2 - 0.01;
+    for (var i = 0; i < 40; i++) {
+      var mid = (lo + hi) / 2;
+      if (lente(r1, r2, mid) > objetivo) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  function pintar(p, animar) {
+    var rA = K * Math.sqrt(p.na), rB = K * Math.sqrt(p.nb);
+    var d = distancia(rA, rB, Math.PI * K * K * p.inter);
+    var xA = CX - d / 2, xB = CX + d / 2;
+    var soloA = p.na - p.inter, soloB = p.nb - p.inter, total = p.na + p.nb - p.inter;
+    function fija() {
+      cA.setAttribute('cx', xA); cA.setAttribute('cy', CY); cA.setAttribute('r', rA.toFixed(1));
+      cB.setAttribute('cx', xB); cB.setAttribute('cy', CY); cB.setAttribute('r', rB.toFixed(1));
+      lA.setAttribute('x', xA - rA * 0.45); lA.setAttribute('y', CY - 6);
+      lA.textContent = p.a + ' · ' + soloA;
+      lB.setAttribute('x', xB + rB * 0.45); lB.setAttribute('y', CY - 6);
+      lB.textContent = p.b + ' · ' + soloB;
+      lI.setAttribute('x', CX); lI.setAttribute('y', CY - 6); lI.textContent = p.inter;
+      lIt.setAttribute('x', CX); lIt.setAttribute('y', CY + 14);
+      lIt.textContent = Math.round(100 * p.inter / total) + '% del total';
+      legA.textContent = p.a; legB.textContent = p.b;
+    }
+    if (!animar) { fija(); return; }
+    // Transición: interpola centros y radios desde el estado actual.
+    var a0 = { x: +cA.getAttribute('cx') || xA, r: +cA.getAttribute('r') || 0 };
+    var b0 = { x: +cB.getAttribute('cx') || xB, r: +cB.getAttribute('r') || 0 };
+    var t0 = null, D = 650;
+    function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function f(now) {
+      if (t0 == null) t0 = now;
+      var q = Math.min(1, (now - t0) / D), e = ease(q);
+      cA.setAttribute('cx', (a0.x + (xA - a0.x) * e).toFixed(1));
+      cA.setAttribute('cy', CY);
+      cA.setAttribute('r', (a0.r + (rA - a0.r) * e).toFixed(1));
+      cB.setAttribute('cx', (b0.x + (xB - b0.x) * e).toFixed(1));
+      cB.setAttribute('cy', CY);
+      cB.setAttribute('r', (b0.r + (rB - b0.r) * e).toFixed(1));
+      lA.setAttribute('x', (+cA.getAttribute('cx') - (+cA.getAttribute('r')) * 0.45).toFixed(1)); lA.setAttribute('y', CY - 6);
+      lB.setAttribute('x', (+cB.getAttribute('cx') + (+cB.getAttribute('r')) * 0.45).toFixed(1)); lB.setAttribute('y', CY - 6);
+      lI.setAttribute('x', CX); lI.setAttribute('y', CY - 6);
+      lIt.setAttribute('x', CX); lIt.setAttribute('y', CY + 14);
+      if (q < 1) requestAnimationFrame(f);
+      else { lA.textContent = p.a + ' · ' + soloA; lB.textContent = p.b + ' · ' + soloB; lI.textContent = p.inter; lIt.textContent = Math.round(100 * p.inter / total) + '% del total'; legA.textContent = p.a; legB.textContent = p.b; }
+    }
+    lA.textContent = p.a + ' · ' + soloA; lB.textContent = p.b + ' · ' + soloB;
+    lI.textContent = p.inter; lIt.textContent = Math.round(100 * p.inter / total) + '% del total';
+    legA.textContent = p.a; legB.textContent = p.b;
+    requestAnimationFrame(f);
+  }
+
+  var actual = 0;
+  pintar(pares[0], false);
+  // Entrada: los círculos crecen y los números hacen count-up (efecto registrado).
+  LifeFX.efectos['venn-2'].aplicar({
+    svg: document.getElementById('demo'), u: LifeFX.u,
+    circulos: [{ el: cA }, { el: cB }],
+    contadores: [{ el: lI, valor: pares[0].inter }]
+  });
+  // El count-up del efecto pisa lI; lo restauramos con el texto final.
+  setTimeout(function () { lI.textContent = pares[0].inter; }, 900);
+  document.querySelectorAll('.ctrl button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.ctrl button').forEach(function (b) { b.classList.remove('activo'); });
+      btn.classList.add('activo');
+      actual = +btn.getAttribute('data-par');
+      pintar(pares[actual], true);
+    });
+  });
+})();
+</script>
+</body>
+</html>

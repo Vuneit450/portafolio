@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nube de sentimiento · color divergente — LifeFX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+.card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+h1{font-size:18px;margin:0 0 4px}
+.desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+svg{width:100%;height:auto;display:block}
+.nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin:0 6px 12px 0}
+button:hover{filter:brightness(1.1)}
+button.activo{background:#e6edf4}
+input[type=range]{width:100%;margin:0 0 12px;accent-color:#14b8d4}
+.leyenda{font-size:12px;color:#9aa9b9;margin:0 0 10px}
+.leyenda b{font-weight:600}
+text{transform-box:fill-box;transform-origin:center}
+.entrada{animation:entrada .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes entrada{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+.flota{animation:flota 3.2s ease-in-out infinite}
+@keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.burbuja{transform-box:fill-box;transform-origin:center;transition:transform .25s}
+.burbuja:hover{transform:scale(1.12)}
+.crece{stroke-dasharray:100;animation:crece .9s ease-out both}
+@keyframes crece{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.fundido{transition:opacity .25s}
+body.pausado *{animation-play-state:paused!important}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Nube de sentimiento · color divergente</h1>
+<p class="desc">Color divergente por sentimiento (verde positivo → rojo negativo), tamaño por frecuencia, con eje de sentimiento y leyenda.</p>
+<p class="leyenda">Color = sentimiento de la palabra · tamaño = frecuencia</p>
+<svg id="lienzo" viewBox="0 0 640 360" role="img" aria-label="Nube de sentimiento · color divergente"></svg>
+<p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+/* ===== EFECTO (extraer a efectos/nube-sentimiento.js) ===== */
+var NS='http://www.w3.org/2000/svg';
+var REDUCE=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var PAUSADO=false;
+document.addEventListener('visibilitychange',function(){PAUSADO=document.hidden;document.body.classList.toggle('pausado',PAUSADO);});
+var CAT={servicio:'#14b8d4',espera:'#eda100',pago:'#9b8cf0',producto:'#1baf7a'};
+var MC=document.createElement('canvas').getContext('2d');
+function ancho(txt,px,peso){MC.font=(peso||700)+' '+px+'px system-ui, sans-serif';return MC.measureText(txt).width;}
+function pxDe(f,max){return Math.round(12+Math.pow(f/max,0.8)*34);}
+function empaquetar(items,W,H,x0,y0,x1,y1,dentro,r0Fn){
+  var cx=(x0+x1)/2, cy=(y0+y1)/2, puestos=[], out=[];
+  for(var k=0;k<items.length;k++){
+    var it=items[k];
+    var w=ancho(it.t,it.px)*1.06+6, h=it.px*1.18+6, ok=false, bx=0, by=0, x=cx, y=cy;
+    var r0=r0Fn?r0Fn(k):0;
+    for(var i=0;i<8000;i++){
+      var a=i*0.28, r=r0+3.4*Math.sqrt(i);
+      x=cx+Math.cos(a)*r; y=cy+Math.sin(a)*r*0.82;
+      bx=x-w/2; by=y-h/2;
+      if(bx<x0+2||by<y0+2||bx+w>x1-2||by+h>y1-2) continue;
+      if(dentro && !dentro(x,y,w,h)) continue;
+      var choca=false;
+      for(var j=0;j<puestos.length;j++){var c=puestos[j];
+        if(bx<c.x+c.w&&bx+w>c.x&&by<c.y+c.h&&by+h>c.y){choca=true;break;}}
+      if(!choca){ok=true;break;}
+    }
+    if(!ok){
+      // barrido por rejilla: encuentra huecos que la espiral salta
+      for(var gy=y0+2; gy+h<=y1-2 && !ok; gy+=6){
+        for(var gx=x0+2; gx+w<=x1-2 && !ok; gx+=6){
+          x=gx+w/2; y=gy+h/2; bx=gx; by=gy;
+          if(dentro && !dentro(x,y,w,h)) continue;
+          var choca2=false;
+          for(var j=0;j<puestos.length;j++){var c=puestos[j];
+            if(bx<c.x+c.w&&bx+w>c.x&&by<c.y+c.h&&by+h>c.y){choca2=true;break;}}
+          if(!choca2){ok=true;}
+        }
+      }
+    }
+    if(ok){puestos.push({x:bx,y:by,w:w,h:h});out.push({t:it.t,px:it.px,x:x,y:y,w:w,h:h,extra:it.extra});}
+  }
+  return out;
+}
+function texto(svg,it,fill,cls,delay){
+  var t=document.createElementNS(NS,'text');
+  t.setAttribute('x',it.x.toFixed(1)); t.setAttribute('y',it.y.toFixed(1));
+  t.setAttribute('text-anchor','middle'); t.setAttribute('dominant-baseline','central');
+  t.setAttribute('font-size',it.px); t.setAttribute('font-weight','700');
+  t.setAttribute('fill',fill); t.textContent=it.t;
+  if(cls) t.setAttribute('class',cls);
+  if(delay!=null) t.style.animationDelay=delay+'ms';
+  svg.appendChild(t); return t;
+}
+function mezcla(a,b,k){
+  function p(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+  var A=p(a),B=p(b),c=A.map(function(v,i){return Math.round(v+(B[i]-v)*k);});
+  return 'rgb('+c[0]+','+c[1]+','+c[2]+')';
+}
+
+var SENT=[
+{t:'atención',f:98,s:0.6},{t:'amable',f:86,s:0.9},{t:'rápido',f:81,s:0.8},
+{t:'espera',f:74,s:-0.7},{t:'claro',f:69,s:0.7},{t:'pago',f:64,s:0.1},
+{t:'cita',f:58,s:0.3},{t:'resuelve',f:54,s:0.8},{t:'cordial',f:49,s:0.9},
+{t:'lento',f:47,s:-0.8},{t:'cobro',f:44,s:-0.2},{t:'fila',f:41,s:-0.6},
+{t:'útil',f:38,s:0.6},{t:'confuso',f:35,s:-0.7},{t:'puntual',f:33,s:0.7},
+{t:'caro',f:31,s:-0.6},{t:'fácil',f:29,s:0.6},{t:'demora',f:27,s:-0.8},
+{t:'seguro',f:25,s:0.5},{t:'atento',f:23,s:0.8},{t:'factura',f:21,s:-0.1},
+{t:'horario',f:19,s:0.2},{t:'precio',f:17,s:-0.4},{t:'sencillo',f:15,s:0.5},
+{t:'turno',f:13,s:-0.3},{t:'escucha',f:12,s:0.7},{t:'trámite',f:11,s:0.0},
+{t:'cobertura',f:9,s:0.4},{t:'envío',f:8,s:0.3}];
+var svg=document.getElementById('lienzo');
+var items=SENT.slice().sort(function(a,b){return b.f-a.f;}).map(function(p){
+  return {t:p.t,px:pxDe(p.f,98),s:p.s};
+});
+var base=empaquetar(items,640,360,0,0,640,318);
+base.forEach(function(it,i){
+  var p=SENT.find(function(q){return q.t===it.t;});
+  var col=p.s>=0?mezcla('#9aa9b9','#1baf7a',p.s):mezcla('#9aa9b9','#eb6834',-p.s);
+  texto(svg,it,col,REDUCE?'':'entrada',REDUCE?null:i*50);
+});
+// eje de sentimiento
+var defs=document.createElementNS(NS,'defs');
+defs.innerHTML='<linearGradient id="gradSent" x1="0" x2="1"><stop offset="0" stop-color="#eb6834"/><stop offset="0.5" stop-color="#9aa9b9"/><stop offset="1" stop-color="#1baf7a"/></linearGradient>';
+svg.appendChild(defs);
+var eje=document.createElementNS(NS,'rect');
+eje.setAttribute('x',120); eje.setAttribute('y',332); eje.setAttribute('width',400); eje.setAttribute('height',8);
+eje.setAttribute('rx',4); eje.setAttribute('fill','url(#gradSent)');
+svg.appendChild(eje);
+[['−1 · negativo',120,'start'],['0 · neutro',320,'middle'],['+1 · positivo',520,'end']].forEach(function(l){
+  var t=document.createElementNS(NS,'text');
+  t.setAttribute('x',l[1]); t.setAttribute('y',356); t.setAttribute('text-anchor',l[2]);
+  t.setAttribute('font-size','11'); t.setAttribute('fill','#9aa9b9'); t.textContent=l[0];
+  svg.appendChild(t);
+});
+
+/* ===== FIN EFECTO ===== */
+})();
+</script>
+</body>
+</html>

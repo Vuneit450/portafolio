@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · radar-paralelas-morph — Radar ↔ coordenadas paralelas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de escala</span></header>
+<main>
+<h1>Radar ↔ coordenadas paralelas <code>radar-paralelas-morph</code></h1>
+<p class="desc">El mismo perfil multivariado en dos geometrías: en Radar es una telaraña cerrada que se lee como forma; al picar Paralelas cada eje gira, se endereza en vertical y las líneas se estiran hasta cruzarlo. Las paralelas son la versión lineal del radar.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Perfiles que cambian de radar a coordenadas paralelas"></svg></div>
+<div class="ctrl">
+<button data-modo="radar" class="activo" aria-pressed="true">Radar</button>
+<button data-modo="paralelas" aria-pressed="false">Paralelas</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 4 grupos × 5 métricas normalizadas 0–100. El morph dura 600 ms; con movimiento reducido el cambio es instantáneo. <b>BINATSA</b></p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/radar-paralelas-morph.js) ===== */
+// Morph radar ↔ coordenadas paralelas: cada eje gira desde su posición en
+// círculo hasta enderezarse en vertical, y cada punto de datos viaja con él.
+// El morph deja ver que es el mismo dato en dos geometrías.
+LifeFX.efecto('radar-paralelas-morph', { titulo: 'Radar ↔ coordenadas paralelas', para: ['radar', 'paralelas'], costo: 'medio', descripcion: 'El mismo perfil multivariado se despliega de telaraña a ejes paralelos: el radar se lee como forma, las paralelas como comparación por métrica.', aplicar: function (c) {
+  var D = c.dur || 600;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  if (document.body.classList.contains('noanim')) { c.render(1); if (c.alFinal) c.alFinal(); return; }
+  var t0 = null;
+  function f(now) {
+    if (t0 == null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    c.render(ease(p));
+    if (p < 1) requestAnimationFrame(f); else if (c.alFinal) c.alFinal();
+  }
+  requestAnimationFrame(f);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 4 grupos × 5 métricas (0–100). */
+(function () {
+  var u = LifeFX.u, svg = document.getElementById('demo');
+  var MET = ['Calidad', 'Rapidez', 'Cobertura', 'Precisión', 'Atención'];
+  var DAT = [[82, 64, 91, 73, 88], [65, 88, 72, 81, 60], [90, 71, 66, 58, 77], [58, 79, 84, 90, 69]];
+  var COLS = ['#0d2340', '#14b8d4', '#eda100', '#6250d6'];
+  var GRUPOS = ['Grupo A', 'Grupo B', 'Grupo C', 'Grupo D'];
+  var CX = 250, CY = 185, R = 125;
+  var AX = [90, 200, 310, 420, 530], PY0 = 40, PY1 = 320;
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function ang(i) { return (-90 + i * 72) * Math.PI / 180; }
+  function pRadar(i, v) { var r = R * (v / 100); return [CX + r * Math.cos(ang(i)), CY + r * Math.sin(ang(i))]; }
+  function pPar(i, v) { return [AX[i], PY1 - (v / 100) * (PY1 - PY0)]; }
+  function pLabRadar(i) { var p = pRadar(i, 118); return p; }
+  // Ejes radar: radios + anillos pentagonales.
+  var gRadar = u.mk('g', { fill: 'none', stroke: '#dfe5ee' });
+  [25, 50, 75, 100].forEach(function (f) {
+    var pts = MET.map(function (_, i) { var p = pRadar(i, f); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    gRadar.appendChild(u.mk('polygon', { points: pts }));
+  });
+  MET.forEach(function (_, i) {
+    var p = pRadar(i, 100);
+    gRadar.appendChild(u.mk('line', { x1: CX, y1: CY, x2: p[0], y2: p[1] }));
+  });
+  svg.appendChild(gRadar);
+  // Ejes paralelas: 5 verticales + rejilla 0/25/50/75/100.
+  var gPar = u.mk('g', { fill: 'none', stroke: '#dfe5ee', opacity: 0 });
+  AX.forEach(function (x) { gPar.appendChild(u.mk('line', { x1: x, y1: PY0, x2: x, y2: PY1 })); });
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    var y = PY1 - (v / 100) * (PY1 - PY0);
+    gPar.appendChild(u.mk('line', { x1: AX[0], x2: AX[4], y1: y, y2: y, stroke: '#eef2f7' }));
+    var t = u.mk('text', { x: AX[4] + 8, y: y + 4, fill: '#6b7a94', stroke: 'none', 'font-size': 11 }); t.textContent = v; gPar.appendChild(t);
+  });
+  svg.appendChild(gPar);
+  // Etiquetas de métrica (viajan de la corona del radar a la parte superior).
+  var labs = MET.map(function (m, i) {
+    var t = u.mk('text', { 'font-size': 12, fill: '#4a5a75', 'text-anchor': 'middle' });
+    t.textContent = m; svg.appendChild(t); return t;
+  });
+  // Polígonos / polilíneas de datos.
+  var polys = DAT.map(function (row, j) {
+    var p = u.mk('polygon', { fill: COLS[j], 'fill-opacity': 0.14, stroke: COLS[j], 'stroke-width': 2, 'stroke-linejoin': 'round' });
+    svg.appendChild(p); return p;
+  });
+  var dots = DAT.map(function (row, j) {
+    return row.map(function () { var c = u.mk('circle', { r: 3.5, fill: COLS[j] }); svg.appendChild(c); return c; });
+  });
+  var gLeg = u.mk('g', { 'font-size': 12, fill: '#4a5a75' });
+  GRUPOS.forEach(function (g, j) {
+    gLeg.appendChild(u.mk('rect', { x: 330 + j * 78, y: 6, width: 10, height: 10, fill: COLS[j], rx: 2 }));
+    var t = u.mk('text', { x: 344 + j * 78, y: 15 }); t.textContent = g; gLeg.appendChild(t);
+  });
+  svg.appendChild(gLeg);
+  var actual = 'radar';
+  function pintar(p) {
+    DAT.forEach(function (row, j) {
+      var pts = row.map(function (v, i) {
+        var a = pRadar(i, v), b = pPar(i, v);
+        return lerp(a[0], b[0], p).toFixed(1) + ',' + lerp(a[1], b[1], p).toFixed(1);
+      }).join(' ');
+      polys[j].setAttribute('points', pts);
+      polys[j].setAttribute('fill-opacity', (0.14 * (1 - p)).toFixed(2));
+      row.forEach(function (v, i) {
+        var a = pRadar(i, v), b = pPar(i, v);
+        dots[j][i].setAttribute('cx', lerp(a[0], b[0], p));
+        dots[j][i].setAttribute('cy', lerp(a[1], b[1], p));
+      });
+    });
+    MET.forEach(function (_, i) {
+      var a = pLabRadar(i), b = [AX[i], PY0 - 10];
+      labs[i].setAttribute('x', lerp(a[0], b[0], p));
+      labs[i].setAttribute('y', lerp(a[1], b[1], p));
+    });
+    gRadar.setAttribute('opacity', (1 - p).toFixed(2));
+    gPar.setAttribute('opacity', p.toFixed(2));
+  }
+  function irA(modo) {
+    if (modo === actual) return;
+    var aRadar = actual === 'radar';
+    var btns = document.querySelectorAll('.ctrl button');
+    btns.forEach(function (b) { var on = b.dataset.modo === modo; b.classList.toggle('activo', on); b.setAttribute('aria-pressed', on); });
+    LifeFX.efectos['radar-paralelas-morph'].aplicar({
+      render: function (p) { pintar(aRadar ? p : 1 - p); },
+      alFinal: function () { pintar(modo === 'paralelas' ? 1 : 0); actual = modo; }
+    });
+  }
+  pintar(0);
+  document.querySelectorAll('.ctrl button').forEach(function (b) {
+    b.addEventListener('click', function () { irA(b.dataset.modo); });
+  });
+})();
+</script>
+</body>
+</html>

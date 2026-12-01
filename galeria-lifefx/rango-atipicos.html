@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rango con atípicos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.barra{transform-box:fill-box;transform-origin:center;animation:abre .7s ease-out both}
+@keyframes abre{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.atipico{animation:cae .5s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes cae{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:translateY(0)}}
+.extremo{animation:parpadeo .6s ease-in-out 1.6s 2}
+@keyframes parpadeo{0%,100%{opacity:1}50%{opacity:.3}}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:end}
+.val{font-size:12px;font-weight:700;fill:var(--navy)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pausado svg *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rango con atípicos — p5–p95 + puntos fuera</h1>
+  <p class="sub">La barra flotante cubre del percentil 5 al 95 (el rango habitual) y los valores extremos aparecen como PUNTOS fuera de la barra, a cada lado. Se ve el rango normal y quién se sale de él, sin la caja de cuartiles del boxplot.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Rango con atípicos"></svg>
+    <div class="legend"><span><i style="background:#2a78d6"></i>Rango habitual p5–p95</span><span><i style="background:#eda100"></i>Atípico</span><span><i style="background:#e11d48"></i>El más extremo</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  var DATA=[
+    {n:'Cartera A',p5:60,p95:86,at:[46,97]},
+    {n:'Cartera B',p5:58,p95:82,at:[44]},
+    {n:'Cartera C',p5:66,p95:90,at:[98]},
+    {n:'Cartera D',p5:50,p95:76,at:[38,88]},
+    {n:'Cartera E',p5:70,p95:92,at:[99]},
+    {n:'Cartera F',p5:56,p95:80,at:[42,94]},
+    {n:'Cartera G',p5:74,p95:93,at:[45]},
+    {n:'Cartera H',p5:52,p95:78,at:[90]}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=110, W=520, ROW=44, TOP=16, MIN=30, MAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function x(v){return X0+(v-MIN)/(MAX-MIN)*W;}
+  [30,50,70,90,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:x(v),y1:TOP-6,x2:x(v),y2:TOP+DATA.length*ROW,stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:x(v),y:TOP+DATA.length*ROW+22,'text-anchor':'middle'}); t.textContent=v;
+    svg.appendChild(t);
+  });
+  DATA.forEach(function(d,i){
+    var y=TOP+i*ROW, cy=y+ROW/2;
+    var g=el('g',{});
+    var tit=el('title'); tit.textContent=d.n+': p5 '+d.p5+' · p95 '+d.p95+' · atípicos '+d.at.join(', ');
+    g.appendChild(tit);
+    var lab=el('text',{class:'cat-lab',x:X0-10,y:cy+4}); lab.textContent=d.n; g.appendChild(lab);
+    var bar=el('rect',{class:'barra',x:x(d.p5),y:cy-8,width:x(d.p95)-x(d.p5),height:16,rx:8,fill:'#2a78d6'});
+    bar.style.animationDelay=(i*0.09)+'s'; g.appendChild(bar);
+    var ext=Math.max.apply(null,d.at.map(function(v){return Math.max(v-d.p95,d.p5-v);}));
+    d.at.forEach(function(v,j){
+      var esExtremo=Math.max(v-d.p95,d.p5-v)===ext;
+      var p=el('circle',{class:'atipico'+(esExtremo?' extremo':''),cx:x(v),cy:cy,r:6,fill:esExtremo?'#e11d48':'#eda100',stroke:'#fff','stroke-width':1.5});
+      p.style.animationDelay=(0.5+i*0.09+j*0.18)+'s';
+      var tp=el('title'); tp.textContent='Atípico: '+v; p.appendChild(tp);
+      g.appendChild(p);
+    });
+    var val=el('text',{class:'val',x:x(d.p95)+10,y:cy+4}); val.textContent='p5–p95: '+d.p5+'–'+d.p95; g.appendChild(val);
+    svg.appendChild(g);
+  });
+})();
+</script>
+</body>
+</html>

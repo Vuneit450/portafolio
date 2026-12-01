@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-duelo — Duelo entre dos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.marcador{display:flex;gap:10px;align-items:center;justify-content:center;margin-bottom:10px}
+.marcador .eq{font-size:15px;font-weight:700;padding:8px 14px;border-radius:8px;color:#fff}
+.marcador .eq.a{background:#0d2340}.marcador .eq.b{background:#14b8d4}
+.marcador .res{font-size:22px;font-weight:800;color:#0d2340}
+#stage{transition:opacity .45s ease}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-current="true"]{background:#14b8d4;color:#0d2340;font-weight:700}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim #stage{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Duelo entre dos <code>relato-duelo</code></h1>
+<p class="desc">Una comparación cara a cara contada como combate por asaltos: cada asalto cambia la forma del gráfico (barras → líneas → radar → tabla → tarjeta) y el marcador se actualiza arriba.</p>
+<div class="demo">
+<div class="marcador"><span class="eq a">Cartera A</span><span class="res" id="marcador">0 – 0</span><span class="eq b">Cartera B</span></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Duelo entre la Cartera A y la Cartera B en 5 asaltos">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Asalto anterior">←</button>
+  <button data-paso="0" aria-current="true">1 · Marcador</button>
+  <button data-paso="1">2 · Series</button>
+  <button data-paso="2">3 · Por métrica</button>
+  <button data-paso="3">4 · Desempate</button>
+  <button data-paso="4">5 · Veredicto</button>
+  <button class="flecha" id="sig" aria-label="Asalto siguiente">→</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> A gana en volumen, B gana en NS; el desempate lo decide el abandono.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-duelo.js) ===== */
+LifeFX.efecto('relato-duelo', { titulo: 'Duelo entre dos', para: ['barras-v', 'lineas', 'radar', 'tabla'], costo: 'medio', descripcion: 'Comparación cara a cara contada como combate por asaltos: el gráfico cambia de forma en cada asalto (barras, series, radar, tabla, veredicto) y el marcador se actualiza.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), frase = c.frase, marcador = c.marcador;
+  var A = '#0d2340', B = '#14b8d4';
+  var MET = [['Volumen', 420, 380, 'A'], ['NS', 88, 92, 'B'], ['TMO (min)', 8, 9, 'A'], ['Abandono', 2, 4, 'A'], ['NPS', 32, 28, 'A']];
+  var FRASES = [
+    'Asalto 1 — El marcador inicial: A lleva <b>420 atenciones</b> contra 380 de B.',
+    'Asalto 2 — Sus series en el tiempo: A lideró casi todo el mes, B remontó la última semana.',
+    'Asalto 3 — El duelo por métrica: A gana en volumen, TMO y NPS; B gana en NS.',
+    'Asalto 4 — El desempate: A gana <b>4 de 5 métricas</b>; solo el NS es de B.',
+    'Asalto 5 — Veredicto: <b>gana A por volumen y abandono</b>, pero B tiene el mejor NS del mes.'
+  ];
+  function txt(x, y, s, a, f, sz, w) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); if (sz) t.setAttribute('font-size', sz); if (w) t.setAttribute('font-weight', w); t.textContent = s; return t; }
+  function dibuja(p) {
+    stage.innerHTML = '';
+    if (p === 0) {
+      [420, 380].forEach(function (v, i) {
+        var h = v * 0.45, x = i === 0 ? 140 : 400;
+        stage.appendChild(u.mk('rect', { x: x, y: 250 - h, width: 100, height: h, rx: 6, fill: i === 0 ? A : B }));
+        stage.appendChild(txt(x + 50, 240 - h, String(v), 'middle', null, 22, '700'));
+        stage.appendChild(txt(x + 50, 270, i === 0 ? 'Cartera A' : 'Cartera B'));
+      });
+    } else if (p === 1) {
+      var sa = [30, 34, 38, 42, 46, 44, 48, 52, 50, 54, 58, 56, 60, 62, 60, 64, 62, 66, 64, 68, 70, 68, 72, 74, 72, 76, 74, 78, 76, 80];
+      var sb = [26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68, 70, 72, 74, 76, 78, 80, 82, 84];
+      [sa, sb].forEach(function (s, k) {
+        var pts = s.map(function (v, i) { return [40 + i * (560 / 29), 250 - v * 2.4]; });
+        stage.appendChild(u.mk('polyline', { points: pts.map(function (q) { return q.join(','); }).join(' '), fill: 'none', stroke: k === 0 ? A : B, 'stroke-width': 3 }));
+      });
+      stage.appendChild(txt(320, 20, 'Atenciones por día · A (azul oscuro) vs B (cian)'));
+      stage.appendChild(txt(320, 285, 'B remonta la última semana, pero no alcanza'));
+    } else if (p === 2) {
+      // Radar simplificado: 5 ejes, polígono por cartera (valores normalizados 0–100).
+      var cx = 320, cy = 150, R = 100, norm = [[100, 88, 92, 96, 96], [90, 92, 88, 92, 88]];
+      var ejes = ['Volumen', 'NS', 'TMO', 'Abandono', 'NPS'];
+      ejes.forEach(function (e, i) {
+        var ang = -Math.PI / 2 + i * 2 * Math.PI / 5;
+        var x = cx + Math.cos(ang) * R, y = cy + Math.sin(ang) * R;
+        stage.appendChild(u.mk('line', { x1: cx, y1: cy, x2: x, y2: y, stroke: '#e4eaf2' }));
+        stage.appendChild(txt(cx + Math.cos(ang) * (R + 22), cy + Math.sin(ang) * (R + 22), e));
+      });
+      norm.forEach(function (vals, k) {
+        var pts = vals.map(function (v, i) { var ang = -Math.PI / 2 + i * 2 * Math.PI / 5; return [cx + Math.cos(ang) * R * v / 100, cy + Math.sin(ang) * R * v / 100]; });
+        stage.appendChild(u.mk('polygon', { points: pts.map(function (q) { return q.join(','); }).join(' '), fill: k === 0 ? A : B, opacity: 0.35, stroke: k === 0 ? A : B, 'stroke-width': 2 }));
+      });
+      stage.appendChild(txt(320, 285, 'Radar por métrica (normalizado)'));
+    } else if (p === 3) {
+      MET.forEach(function (m, i) {
+        var y = 60 + i * 44;
+        stage.appendChild(u.mk('rect', { x: 60, y: y - 16, width: 520, height: 34, rx: 6, fill: i % 2 ? '#f4f6f9' : '#eef2f7' }));
+        stage.appendChild(txt(80, y + 5, m[0], 'start'));
+        stage.appendChild(txt(330, y + 5, String(m[1]) + (m[0] === 'TMO (min)' ? ' min' : m[0] === 'NS' ? ' %' : m[0] === 'Abandono' ? ' %' : '')));
+        stage.appendChild(txt(430, y + 5, String(m[2]) + (m[0] === 'TMO (min)' ? ' min' : m[0] === 'NS' ? ' %' : m[0] === 'Abandono' ? ' %' : '')));
+        var g = txt(540, y + 5, 'Gana ' + m[3], 'middle', m[3] === 'A' ? A : B, null, '700'); stage.appendChild(g);
+      });
+      stage.appendChild(txt(320, 30, 'Quién gana cada métrica'));
+    } else {
+      stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: A }));
+      var a = txt(320, 120, 'Gana la Cartera A'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '26'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+      var b = txt(320, 150, '4 – 1 en métricas · volumen +40, abandono −2 pts'); b.setAttribute('fill', '#14b8d4'); stage.appendChild(b);
+      var d = txt(320, 190, 'Pero B tiene el mejor NS del mes (92 %)'); d.setAttribute('fill', '#fff'); stage.appendChild(d);
+      stage.appendChild(txt(320, 285, 'Veredicto'));
+    }
+  }
+  var paso = 0, MARC = ['0 – 0', '1 – 0', '2 – 1', '4 – 1', '4 – 1'];
+  function ir(p) {
+    paso = Math.max(0, Math.min(4, p));
+    if (document.body.classList.contains('noanim')) { dibuja(paso); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { dibuja(paso); stage.style.opacity = 1; }, 220);
+    }
+    frase.innerHTML = FRASES[paso];
+    marcador.textContent = MARC[paso];
+    c.btns.forEach(function (b) { b.setAttribute('aria-current', String(+b.dataset.paso === paso)); });
+  }
+  c.btns.forEach(function (b) { b.addEventListener('click', function () { ir(+b.dataset.paso); }); });
+  c.ant.addEventListener('click', function () { ir(paso - 1); });
+  c.sig.addEventListener('click', function () { ir(paso + 1); });
+  dibuja(0); frase.innerHTML = FRASES[0];
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-duelo'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  marcador: document.getElementById('marcador'),
+  btns: Array.prototype.slice.call(document.querySelectorAll('[data-paso]')),
+  ant: document.getElementById('ant'), sig: document.getElementById('sig'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

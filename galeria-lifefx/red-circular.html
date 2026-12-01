@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · red-circular — Grafo en anillo (circular layout)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;outline:2px solid #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.nodo{cursor:pointer}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>red radial · grafo en anillo</span></header>
+<main>
+<h1>Grafo en anillo (circular layout) <code>red-circular</code></h1>
+<p class="desc">Cada persona es un punto sobre un círculo y las relaciones son líneas dentro de él. Es la red ordenada: sin física, la posición de cada nodo es fija y legible. El botón reordena el anillo por grupo o por volumen.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Grafo en anillo de ejemplo"></svg></div>
+<div class="ctrl"><button id="orden" aria-pressed="false">Ordenar por volumen</button><button id="replay">Repetir entrada</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Red de 40 personas en 4 áreas. Pasa el cursor sobre un punto para ver solo sus relaciones; el resto se atenúa. <b>BINATSA</b>.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/red-circular.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/red-circular.js) ===== */
+// Grafo en anillo: los puntos aparecen en oleada alrededor del círculo y las
+// aristas se dibujan después; al reordenar, cada punto desliza a su nuevo lugar.
+LifeFX.efecto('red-circular', { titulo: 'Grafo en anillo (circular layout)', para: ['red'], costo: 'medio', descripcion: 'Cada nodo es un punto sobre un círculo y las relaciones son líneas dentro de él. La posición es determinista y legible, sin física: se reordena por grupo o por volumen con una transición.', aplicar: function (c) {
+  var marks = c.marks || [], edges = c.edges || [];
+  marks.forEach(function (m, i) { m.style.opacity = '0'; m.style.transition = 'opacity .3s ease ' + (i * 15) + 'ms'; requestAnimationFrame(function () { m.style.opacity = '1'; }); });
+  edges.forEach(function (e, i) { try { var L = e.getTotalLength(); e.style.strokeDasharray = L; e.style.strokeDashoffset = L; e.style.transition = 'stroke-dashoffset .45s ease ' + (300 + i * 6) + 'ms'; requestAnimationFrame(function () { e.style.strokeDashoffset = '0'; }); } catch (x) {} });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: red genérica de 40 personas en anillo, con reorden por botón. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg', CX = 320, CY = 180, R = 148;
+  function mk(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+  var GRUPOS = [{ n: 'Ventas', c: '#2a78d6', p: 'V' }, { n: 'Soporte', c: '#1baf7a', p: 'S' }, { n: 'Operaciones', c: '#eda100', p: 'O' }, { n: 'Calidad', c: '#6250d6', p: 'C' }];
+  var NODOS = [];
+  GRUPOS.forEach(function (g, gi) { for (var i = 0; i < 10; i++) NODOS.push({ id: g.p + '-' + ('0' + (i + 1)).slice(-2), g: gi, v: Math.round(10 + rnd() * 90) }); });
+  var ARISTAS = [];
+  function arco(a, b) { if (a === b) return; for (var i = 0; i < ARISTAS.length; i++) if (ARISTAS[i].a === a && ARISTAS[i].b === b) return; ARISTAS.push({ a: a, b: b }); }
+  for (var k = 0; k < 55; k++) { var a = Math.floor(rnd() * 40), b; if (rnd() < 0.6) { var g = NODOS[a].g; b = g * 10 + Math.floor(rnd() * 10); } else b = Math.floor(rnd() * 40); arco(a, b); }
+  NODOS.forEach(function (n, i) { var ok = ARISTAS.some(function (e) { return e.a === i || e.b === i; }); if (!ok) arco(i, (i + 7) % 40); });
+  var gAristas = mk('g', {}), gAnillo = mk('g', {}), gNodos = mk('g', {});
+  svg.appendChild(gAristas); svg.appendChild(gAnillo); svg.appendChild(gNodos);
+  gAnillo.appendChild(mk('circle', { cx: CX, cy: CY, r: R, fill: 'none', stroke: '#e3e9f2', 'stroke-width': 1.5 }));
+  function ordenGrupo() { return NODOS.map(function (n, i) { return i; }).sort(function (a, b) { return NODOS[a].g - NODOS[b].g || NODOS[b].v - NODOS[a].v; }); }
+  function ordenVolumen() { return NODOS.map(function (n, i) { return i; }).sort(function (a, b) { return NODOS[b].v - NODOS[a].v; }); }
+  var porVolumen = false;
+  function posDe(orden) {
+    var p = [];
+    orden.forEach(function (idx, k) {
+      var a = -Math.PI / 2 + (k / orden.length) * Math.PI * 2;
+      p[idx] = { x: CX + R * Math.cos(a), y: CY + R * Math.sin(a) };
+    });
+    return p;
+  }
+  var cur = posDe(ordenGrupo());
+  function curva(a, b, P) {
+    var p1 = P[a], p2 = P[b];
+    var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    var cx = CX + (mx - CX) * 0.25, cy = CY + (my - CY) * 0.25;
+    return 'M' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+  }
+  var aristaEls = ARISTAS.map(function (e) {
+    var p = mk('path', { d: curva(e.a, e.b, cur), fill: 'none', stroke: GRUPOS[NODOS[e.a].g].c, 'stroke-width': 0.9, opacity: 0.45 });
+    p._e = e;
+    gAristas.appendChild(p);
+    return p;
+  });
+  var nodoEls = NODOS.map(function (n, i) {
+    var g = mk('g', { 'class': 'nodo' });
+    var c = mk('circle', { cx: cur[i].x, cy: cur[i].y, r: 3.5 + n.v / 45, fill: GRUPOS[n.g].c, stroke: '#fff', 'stroke-width': 1.5 });
+    var t = mk('title', {});
+    t.textContent = n.id + ' · ' + GRUPOS[n.g].n + ' · vol. ' + n.v;
+    g.appendChild(c); g.appendChild(t);
+    g.addEventListener('mouseenter', function () { aislar(i); });
+    g.addEventListener('mouseleave', function () { aislar(-1); });
+    gNodos.appendChild(g);
+    return { g: g, c: c };
+  });
+  function aislar(i) {
+    aristaEls.forEach(function (p) { p.style.opacity = i < 0 ? 0.45 : (p._e.a === i || p._e.b === i ? 0.95 : 0.05); });
+    nodoEls.forEach(function (ne, j) { ne.g.style.opacity = i < 0 ? 1 : (ARISTAS.some(function (e) { return (e.a === i || e.b === i) && (e.a === j || e.b === j); }) || j === i ? 1 : 0.2); });
+  }
+  function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  var animId = 0;
+  function reordenar() {
+    porVolumen = !porVolumen;
+    var btn = document.getElementById('orden');
+    btn.textContent = porVolumen ? 'Ordenar por grupo' : 'Ordenar por volumen';
+    btn.setAttribute('aria-pressed', porVolumen ? 'true' : 'false');
+    var desde = cur.map(function (p) { return { x: p.x, y: p.y }; });
+    var hasta = posDe(porVolumen ? ordenVolumen() : ordenGrupo());
+    var miAnim = ++animId, t0 = null;
+    function paso(t) {
+      if (miAnim !== animId) return;
+      if (t0 === null) t0 = t;
+      var p = Math.min(1, (t - t0) / 600), e = ease(p);
+      cur = hasta.map(function (h, i) { return { x: desde[i].x + (h.x - desde[i].x) * e, y: desde[i].y + (h.y - desde[i].y) * e }; });
+      nodoEls.forEach(function (ne, i) { ne.c.setAttribute('cx', cur[i].x.toFixed(1)); ne.c.setAttribute('cy', cur[i].y.toFixed(1)); });
+      aristaEls.forEach(function (pe, ei) { pe.setAttribute('d', curva(ARISTAS[ei].a, ARISTAS[ei].b, cur)); });
+      if (p < 1 && !document.body.classList.contains('noanim')) requestAnimationFrame(paso);
+    }
+    if (document.body.classList.contains('noanim')) {
+      cur = hasta;
+      nodoEls.forEach(function (ne, i) { ne.c.setAttribute('cx', cur[i].x.toFixed(1)); ne.c.setAttribute('cy', cur[i].y.toFixed(1)); });
+      aristaEls.forEach(function (pe, ei) { pe.setAttribute('d', curva(ARISTAS[ei].a, ARISTAS[ei].b, cur)); });
+    } else requestAnimationFrame(paso);
+  }
+  document.getElementById('orden').addEventListener('click', reordenar);
+  document.getElementById('replay').addEventListener('click', function () {
+    LifeFX.efectos['red-circular'].aplicar({ svg: svg, marks: nodoEls.map(function (ne) { return ne.g; }), edges: aristaEls, u: LifeFX.u, FX: LifeFX });
+  });
+  LifeFX.efectos['red-circular'].aplicar({ svg: svg, marks: nodoEls.map(function (ne) { return ne.g; }), edges: aristaEls, u: LifeFX.u, FX: LifeFX });
+  window.__probe = function () {
+    var n = nodoEls[0].c;
+    return 'orden=' + (porVolumen ? 'vol' : 'grupo') + '|cx=' + n.getAttribute('cx') + '|op=' + (window.getComputedStyle(nodoEls[0].g).opacity);
+  };
+})();
+</script>
+</body>
+</html>

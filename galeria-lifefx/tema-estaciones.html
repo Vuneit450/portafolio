@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema de estaciones — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#16a34a;--navy:#12355b;--grid:#e6ebf0}
+body[data-estacion="verano"]{--accent:#c2410c}
+body[data-estacion="otono"]{--accent:#991b1b}
+body[data-estacion="invierno"]{--accent:#1e40af}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;transition:background-color .6s ease,color .6s ease}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px;transition:color .6s ease}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px;transition:color .6s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:background-color .6s ease,border-color .6s ease}
+.segmentado{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.segmentado button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:0;transition:border-color .3s ease,background-color .6s ease,color .6s ease}
+.segmentado button.activa{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--accent)}
+.leyenda-grad{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;color:var(--mut)}
+.leyenda-grad .barra{flex:1;height:10px;border-radius:5px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg rect.celda{transition:fill .6s ease}
+svg text{transition:fill .6s ease}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-estacion="primavera">
+<div class="wrap">
+  <h1>Tema de estaciones <code>tema-estaciones</code></h1>
+  <p class="lead">El mismo heatmap de calendario con la paleta de la estación: primavera, verano, otoño o invierno. Al cambiar, cada celda recolorea en oleada de izquierda a derecha.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Heatmap de calendario por estación"></svg>
+    <div class="leyenda-grad"><span>Bajo</span><div class="barra" id="barra-leyenda"></div><span>Alto</span></div>
+    <div class="segmentado" id="segmentado"></div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+var vals=[
+  [42,55,38,61,47,58,66,52,71,59,64,78],
+  [51,47,63,44,58,66,49,60,55,67,53,61],
+  [38,62,49,57,66,44,59,52,63,48,70,57],
+  [57,44,60,52,49,63,55,66,47,59,54,68]
+];
+var paletas={
+  primavera:{claro:'#dcfce7',oscuro:'#15803d',nombre:'Primavera'},
+  verano:{claro:'#fef9c3',oscuro:'#c2410c',nombre:'Verano'},
+  otono:{claro:'#fef3c7',oscuro:'#991b1b',nombre:'Otoño'},
+  invierno:{claro:'#dbeafe',oscuro:'#1e40af',nombre:'Invierno'}
+};
+function hex2rgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+function mezcla(a,b,t){
+  var ca=hex2rgb(a),cb=hex2rgb(b);
+  return 'rgb('+Math.round(ca[0]+(cb[0]-ca[0])*t)+','+Math.round(ca[1]+(cb[1]-ca[1])*t)+','+Math.round(ca[2]+(cb[2]-ca[2])*t)+')';
+}
+var x0=64,x1=620,y0=44,cw=(x1-x0)/12,ch=52,gap=4;
+meses.forEach(function(m,i){
+  var t=el('text',{x:x0+cw*i+cw/2,y:30,'text-anchor':'middle','font-size':'11'});
+  t.setAttribute('class','t-mut');t.textContent=m;svg.appendChild(t);
+});
+['Semana 1','Semana 2','Semana 3','Semana 4'].forEach(function(s,r){
+  var t=el('text',{x:x0-8,y:y0+ch*r+ch/2+4,'text-anchor':'end','font-size':'11'});
+  t.setAttribute('class','t-mut');t.textContent=s;svg.appendChild(t);
+});
+var celdas=[];
+vals.forEach(function(fila,r){
+  fila.forEach(function(v,c){
+    var rect=el('rect',{x:(x0+cw*c+gap/2).toFixed(1),y:(y0+ch*r+gap/2).toFixed(1),width:(cw-gap).toFixed(1),height:(ch-gap).toFixed(1),rx:6});
+    rect.setAttribute('class','celda');
+    svg.appendChild(rect);
+    var t=el('text',{x:x0+cw*c+cw/2,y:y0+ch*r+ch/2+4,'text-anchor':'middle','font-size':'11','font-weight':'600'});
+    t.setAttribute('class','t-fg');t.textContent=v;svg.appendChild(t);
+    celdas.push({rect:rect,valor:v,col:c});
+  });
+});
+var barraLey=document.getElementById('barra-leyenda');
+function aplicar(est){
+  var p=paletas[est];
+  celdas.forEach(function(cd){
+    cd.rect.style.fill=mezcla(p.claro,p.oscuro,cd.valor/100);
+    if(!RM)cd.rect.style.transitionDelay=(cd.col*55)+'ms';
+  });
+  barraLey.style.background='linear-gradient(90deg,'+p.claro+','+p.oscuro+')';
+  if(!RM)setTimeout(function(){celdas.forEach(function(cd){cd.rect.style.transitionDelay='0ms';});},900);
+}
+aplicar('primavera');
+var orden=['primavera','verano','otono','invierno'],idx=0;
+var box=document.getElementById('segmentado');
+orden.forEach(function(id){
+  var b=document.createElement('button');
+  b.type='button';b.textContent=paletas[id].nombre;b.dataset.est=id;
+  if(id==='primavera')b.classList.add('activa');
+  b.addEventListener('click',function(){
+    idx=orden.indexOf(id);
+    document.body.setAttribute('data-estacion',id);
+    aplicar(id);
+    box.querySelectorAll('button').forEach(function(x){x.classList.remove('activa');});
+    b.classList.add('activa');
+  });
+  box.appendChild(b);
+});
+var ciclar=document.createElement('button');
+ciclar.type='button';ciclar.textContent='Ciclar estación →';
+ciclar.addEventListener('click',function(){
+  idx=(idx+1)%orden.length;
+  var id=orden[idx];
+  document.body.setAttribute('data-estacion',id);
+  aplicar(id);
+  box.querySelectorAll('button[data-est]').forEach(function(x){x.classList.toggle('activa',x.dataset.est===id);});
+});
+box.appendChild(ciclar);
+})();
+</script>
+</body>
+</html>

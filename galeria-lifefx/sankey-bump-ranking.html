@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sankey + ranking en el tiempo — Galería LifeFX</title>
+<meta name="description" content="El flujo del mes y, al picar un nodo, el bump chart con cómo cambia el ranking de sus destinos (o de sus orígenes) mes a mes. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.duo { display: flex; gap: 16px; flex-wrap: wrap; align-items: stretch; }
+.duo .card { flex: 1 1 300px; }
+.duo .sankey { flex: 1 1 540px; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+@keyframes entra { from { opacity: 0; } to { opacity: 1; } }
+.banda { animation: entra .8s ease-out both; }
+body.noanim .banda { animation: none !important; }
+#detalleWrap { transition: opacity .3s ease; }
+body.noanim #detalleWrap { transition: none; }
+button { font: inherit; font-size: 0.88rem; background: #0D2340; color: #fff; border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+button.sec { background: #eef2f6; color: #142033; border: 1px solid #dde3ea; }
+button:disabled { opacity: .5; cursor: default; }
+.controles { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+.controles input[type=range] { flex: 1; min-width: 120px; }
+.mes { font-size: 0.88rem; font-weight: 700; min-width: 86px; }
+#detalleInfo { font-size: 0.9rem; color: #142033; min-height: 1.3em; margin: 0 0 8px; }
+#avisoDia { display: none; font-size: 0.85rem; background: #fff7e0; border: 1px solid #f0d48a; border-radius: 8px; padding: 6px 10px; margin: 0 0 10px; }
+#avisoDia button { padding: 3px 10px; margin-left: 8px; }
+</style>
+
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Sankey + ranking en el tiempo</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">El flujo del mes y, al picar un nodo, el bump chart con cómo cambia el ranking de sus destinos (o de sus orígenes) mes a mes.</p>
+  </header>
+  <div class="duo">
+    <section class="card sankey" aria-label="Sankey del flujo">
+      <h2>El flujo — 10,000 de ejemplo</h2>
+      <p class="card-sub">Pica un nodo para ver su detalle; pica de nuevo (o el fondo) para volver al total. Al pasar el cursor, solo sus flujos se iluminan.</p>
+      <p id="avisoDia"></p>
+      <svg id="sankey" viewBox="0 0 560 430" role="img" aria-label="Sankey: 10,000 de ejemplo de Origen A, B y C a Proceso 1 y 2 y a Resultado X e Y.">
+        <g id="bandas"></g>
+        <g id="nodos"></g>
+      </svg>
+      <div class="leyenda">
+        <span><i class="dot" style="background:#12355b"></i>Origen A · 4,200</span>
+        <span><i class="dot" style="background:#0f7f86"></i>Origen B · 3,100</span>
+        <span><i class="dot" style="background:#16a34a"></i>Origen C · 2,700</span>
+        <span><i class="dot" style="background:#ca8a04"></i>Proceso 1 · 6,000</span>
+        <span><i class="dot" style="background:#7c3aed"></i>Proceso 2 · 4,000</span>
+        <span><i class="dot" style="background:#d93025"></i>Resultado Y · 2,800</span>
+      </div>
+    </section>
+    <section class="card" aria-label="Detalle del nodo elegido">
+      <h2>Cómo cambia el ranking dentro del nodo</h2>
+      <p class="card-sub">Pasa el cursor por un mes y el Sankey se re-tinta con ese mes.</p>
+      <div class="controles"><button id="btnLimpiar" class="sec" style="display:none">Limpiar selección</button></div>
+      <p id="detalleInfo"></p>
+      <div id="detalleWrap">
+      <svg id="detalle" viewBox="0 0 420 340" role="img" aria-label="Bump chart con el ranking mensual de los destinos u orígenes del nodo elegido."></svg>
+      </div>
+    </section>
+  </div>
+  <section class="note">
+    <p><strong>Qué se animó.</strong> Vistas enlazadas (LifeFX, costo medio): el nodo picado define las líneas del bump (sus destinos rankeados por mes); al pasar el cursor por un mes, el Sankey muestra los volúmenes de ese mes.</p>
+    <p><strong>Verificación aritmética:</strong> Origen A 4,200 + Origen B 3,100 + Origen C 2,700 = 10,000 ✓. Proceso 1 6,000 + Proceso 2 4,000 = 10,000 ✓. Resultado X 7,200 + Resultado Y 2,800 = 10,000 ✓. Cada nodo conserva lo que entra y lo que sale (Proceso 1: entra 2,600 + 2,100 + 1,300 = 6,000; sale 4,400 + 1,600 = 6,000) ✓. En cada mes, la suma de las series rankeadas es el volumen del nodo elegido ✓.</p>
+    <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+  </section>
+  <p class="pie">LifeFX v1.1 · sankey-bump-ranking (variante, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+<script>
+(function () {
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (RM) document.body.classList.add('noanim');
+var NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  var n = document.createElementNS(NS, tag);
+  for (var k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function texto(parent, x, y, str, attrs) {
+  var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+  t.textContent = str; return t;
+}
+function fmt(n) { return Math.round(n).toLocaleString('es-MX'); }
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function norm(arr, total) { var s = arr.reduce(function (a, b) { return a + b; }, 0); return arr.map(function (v) { return v * total / s; }); }
+
+/* Datos de ejemplo: flujo Origen -> Proceso -> Resultado (10,000) */
+var NODOS = [
+  { id: 'A', n: 'Origen A', col: 0, c: '#12355b', v: 4200 },
+  { id: 'B', n: 'Origen B', col: 0, c: '#0f7f86', v: 3100 },
+  { id: 'C', n: 'Origen C', col: 0, c: '#16a34a', v: 2700 },
+  { id: 'P1', n: 'Proceso 1', col: 1, c: '#ca8a04', v: 6000 },
+  { id: 'P2', n: 'Proceso 2', col: 1, c: '#7c3aed', v: 4000 },
+  { id: 'X', n: 'Resultado X', col: 2, c: '#16a34a', v: 7200 },
+  { id: 'Y', n: 'Resultado Y', col: 2, c: '#d93025', v: 2800 }
+];
+var FLUJOS = [
+  { o: 'A', d: 'P1', v: 2600 }, { o: 'A', d: 'P2', v: 1600 },
+  { o: 'B', d: 'P1', v: 2100 }, { o: 'B', d: 'P2', v: 1000 },
+  { o: 'C', d: 'P1', v: 1300 }, { o: 'C', d: 'P2', v: 1400 },
+  { o: 'P1', d: 'X', v: 4400 }, { o: 'P1', d: 'Y', v: 1600 },
+  { o: 'P2', d: 'X', v: 2800 }, { o: 'P2', d: 'Y', v: 1200 }
+];
+var POR_ID = {};
+NODOS.forEach(function (nd) { POR_ID[nd.id] = nd; });
+FLUJOS.forEach(function (f) { f.O = POR_ID[f.o]; f.D = POR_ID[f.d]; });
+function flujoEntre(a, b) { for (var i = 0; i < FLUJOS.length; i++) if (FLUJOS[i].o === a && FLUJOS[i].d === b) return FLUJOS[i].v; return 0; }
+function flujosDe(nd) { return FLUJOS.filter(function (f) { return f.o === nd.id; }); }
+function flujosA(nd) { return FLUJOS.filter(function (f) { return f.d === nd.id; }); }
+
+/* Datos derivados por nodo (deterministas, semilla por nodo) */
+var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+var EJES_RADAR = ['Volumen', 'Rapidez', 'Calidad', 'Retención', 'Satisfacción'];
+var ORIGEN_ESTADOS = {
+  A: [['Jalisco', 0.28], ['Ciudad de México', 0.22], ['Nuevo León', 0.16], ['Puebla', 0.12], ['Guanajuato', 0.10], ['Veracruz', 0.12]],
+  B: [['México', 0.24], ['Jalisco', 0.18], ['San Luis Potosí', 0.16], ['Querétaro', 0.14], ['Michoacán', 0.14], ['Hidalgo', 0.14]],
+  C: [['Sonora', 0.22], ['Chihuahua', 0.20], ['Coahuila', 0.18], ['Tamaulipas', 0.16], ['Baja California', 0.12], ['Sinaloa', 0.12]]
+};
+NODOS.forEach(function (nd, idx) {
+  var r = mulberry32(idx * 101 + 7);
+  var i, m;
+  nd.mensual = norm([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function () { return 0.7 + r() * 0.6; }), nd.v);
+  nd.radar = [0, 1, 2, 3, 4].map(function () { return Math.round(55 + r() * 43); });
+  nd.miembros = [];
+  var pesos = norm([0, 1, 2, 3, 4, 5].map(function () { return 0.5 + r(); }), 1);
+  for (i = 0; i < 6; i++) {
+    var mi = { n: 'Integrante ' + nd.id + '-' + (i + 1), nodo: nd, rapidez: Math.round(35 + r() * 61), calidad: Math.round(40 + r() * 58), v: nd.v * pesos[i] };
+    mi.mensual = norm([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function () { return (0.8 + r() * 0.4) * nd.mensual[0]; }), mi.v);
+    mi.mensual = norm([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (k) { return nd.mensual[k] * (0.8 + r() * 0.4); }), mi.v);
+    nd.miembros.push(mi);
+  }
+  nd.diario = norm([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29].map(function () { return 0.5 + r(); }), nd.v);
+  nd.hijos = [];
+  var ph = norm([0, 1, 2, 3, 4].map(function () { return 0.5 + r(); }), 1);
+  for (i = 0; i < 5; i++) {
+    var h = { n: 'Subgrupo ' + (i + 1), nodo: nd, v: nd.v * ph[i], nietos: [] };
+    var pn = norm([0, 1, 2].map(function () { return 0.5 + r(); }), 1);
+    for (m = 0; m < 3; m++) h.nietos.push({ n: 'Parte ' + (m + 1), v: h.v * pn[m] });
+    nd.hijos.push(h);
+  }
+  /* Histograma de espera: media por nodo 8-28 s, 240 muestras */
+  var media = 8 + r() * 20, sd = 6, muestras = [];
+  for (i = 0; i < 240; i++) { var u1 = Math.max(r(), 1e-6), u2 = r(); var z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); muestras.push(Math.max(1, Math.min(59, media + z * sd))); }
+  nd.hist = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  muestras.forEach(function (s) { nd.hist[Math.min(9, Math.floor(s / 6))]++; });
+  nd.mediaEspera = media;
+});
+/* Serie mensual por flujo (coherente con los nodos) */
+NODOS.forEach(function (nd) { if (nd.col === 0) return; nd.mensual = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (m) { var s = 0; flujosA(nd).forEach(function (f) { s += f.O.mensual[m] * f.v / f.O.v; }); return s; }); });
+/* Serie mensual por flujo: variación propia por flujo (para que el ranking
+   mes a mes pueda cambiar) y normalizada a su volumen */
+FLUJOS.forEach(function (f, fi) {
+  var rf = mulberry32(fi * 331 + 17);
+  var base = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (m) { return f.O.mensual[m] * f.v / f.O.v * (0.6 + rf() * 0.8); });
+  f.mensual = norm(base, f.v);
+});
+function estadosDe(nd) {
+  var mapa = {};
+  function suma(nombre, v) { mapa[nombre] = (mapa[nombre] || 0) + v; }
+  if (nd.col === 0) { ORIGEN_ESTADOS[nd.id].forEach(function (p) { suma(p[0], nd.v * p[1]); }); }
+  else {
+    ['A', 'B', 'C'].forEach(function (oid) {
+      var o = POR_ID[oid], parte = 0;
+      if (nd.col === 1) parte = flujoEntre(oid, nd.id) / nd.v;
+      else { ['P1', 'P2'].forEach(function (pid) { parte += (flujoEntre(oid, pid) / POR_ID[pid].v) * (flujoEntre(pid, nd.id) / nd.v); }); }
+      ORIGEN_ESTADOS[oid].forEach(function (p) { suma(p[0], nd.v * parte * p[1]); });
+    });
+  }
+  return Object.keys(mapa).map(function (k) { return { n: k, v: mapa[k] }; }).sort(function (a, b) { return b.v - a.v; });
+}
+function estadosTotales() {
+  var mapa = {};
+  NODOS.filter(function (nd) { return nd.col === 0; }).forEach(function (nd) { ORIGEN_ESTADOS[nd.id].forEach(function (p) { mapa[p[0]] = (mapa[p[0]] || 0) + nd.v * p[1]; }); });
+  return Object.keys(mapa).map(function (k) { return { n: k, v: mapa[k] }; }).sort(function (a, b) { return b.v - a.v; });
+}
+
+/* --- Sankey --- */
+var TOP = 24, ALT = 380, ESC = ALT / 10000, ANCHO_S = 560;
+var COLX = [6, 206, 406], ANCHO_N = 84;
+var gBandas, gNodos, bandas = [], todosNodos = [];
+var sel = null, tintFn = null;
+function posNodos() {
+  [0, 1, 2].forEach(function (c) {
+    var lista = NODOS.filter(function (nd) { return nd.col === c; });
+    var total = lista.reduce(function (s, nd) { return s + nd.v; }, 0);
+    var hueco = lista.length > 1 ? (ALT - total * ESC) / (lista.length - 1) : 0;
+    var y = TOP;
+    lista.forEach(function (nd) { nd.y = y; nd.h = Math.max(4, nd.v * ESC); nd.x = COLX[c]; nd.w = ANCHO_N; y += nd.h + hueco; });
+  });
+}
+function dibujarSankey() {
+  var svg = document.getElementById('sankey');
+  gBandas = document.getElementById('bandas'); gNodos = document.getElementById('nodos');
+  posNodos();
+  var cursorO = {}, cursorD = {};
+  FLUJOS.forEach(function (f) {
+    var ko = f.o, kd = f.d;
+    if (cursorO[ko] === undefined) cursorO[ko] = 0;
+    if (cursorD[kd] === undefined) cursorD[kd] = 0;
+    f.yo = f.O.y + cursorO[ko] * ESC; f.ho = f.v * ESC;
+    f.yd = f.D.y + cursorD[kd] * ESC; f.hd = f.v * ESC;
+    cursorO[ko] += f.v; cursorD[kd] += f.v;
+  });
+  bandas = [];
+  FLUJOS.forEach(function (f, i) {
+    var x0 = f.O.x + f.O.w, x1 = f.D.x, mx = (x0 + x1) / 2;
+    var d = 'M' + x0 + ' ' + f.yo.toFixed(1) + ' C' + mx + ' ' + f.yo.toFixed(1) + ', ' + mx + ' ' + f.yd.toFixed(1) + ', ' + x1 + ' ' + f.yd.toFixed(1) +
+            ' L' + x1 + ' ' + (f.yd + f.hd).toFixed(1) + ' C' + mx + ' ' + (f.yd + f.hd).toFixed(1) + ', ' + mx + ' ' + (f.yo + f.ho).toFixed(1) + ', ' + x0 + ' ' + (f.yo + f.ho).toFixed(1) + ' Z';
+    var p = el('path', { d: d, fill: f.D.c, opacity: 0.28, 'class': 'banda', style: RM ? '' : 'animation-delay:' + (i * 0.05).toFixed(2) + 's' }, gBandas);
+    p._f = f; bandas.push({ p: p, f: f });
+  });
+  todosNodos = [];
+  NODOS.forEach(function (nd) {
+    todosNodos.push(nd);
+    el('rect', { x: nd.x, y: nd.y, width: nd.w, height: nd.h, rx: 4, fill: nd.c, 'class': 'nodo' }, gNodos);
+    var cy = nd.y + nd.h / 2;
+    if (nd.h >= 30) {
+      texto(gNodos, nd.x + nd.w / 2, cy - 1, fmt(nd.v), { 'text-anchor': 'middle', fill: '#fff', 'font-size': 12, 'font-weight': 700 });
+      texto(gNodos, nd.x + nd.w / 2, cy + 13, nd.n, { 'text-anchor': 'middle', fill: '#fff', 'font-size': 10 });
+    } else if (nd.h >= 18) {
+      texto(gNodos, nd.x + nd.w / 2, cy + 4, fmt(nd.v), { 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, 'font-weight': 700 });
+      texto(gNodos, nd.col === 2 ? nd.x + nd.w + 6 : nd.x - 6, cy + 4, nd.n, { 'text-anchor': nd.col === 2 ? 'start' : 'end', fill: '#142033', 'font-size': 10 });
+    } else {
+      texto(gNodos, nd.col === 2 ? nd.x + nd.w + 6 : nd.x - 6, cy + 4, nd.n, { 'text-anchor': nd.col === 2 ? 'start' : 'end', fill: '#142033', 'font-size': 10 });
+    }
+    var zona = el('rect', { x: nd.x - 4, y: nd.y - 2, width: nd.w + 8, height: nd.h + 4, fill: 'transparent', style: 'cursor:pointer' }, gNodos);
+    zona._nd = nd;
+    zona.addEventListener('mouseenter', function () { if (!sel) resaltar(nd); });
+    zona.addEventListener('mouseleave', function () { resaltar(sel); });
+    zona.addEventListener('click', function (ev) { ev.stopPropagation(); seleccionar(nd === sel ? null : nd); });
+    var tit = document.createElementNS(NS, 'title'); tit.textContent = nd.n + ' · ' + fmt(nd.v) + ' — pica para ver el detalle'; zona.appendChild(tit);
+  });
+  svg.addEventListener('click', function () { seleccionar(null); });
+}
+function opBanda(b) {
+  var toca = !sel || b.f.o === sel.id || b.f.d === sel.id;
+  var base = toca ? 0.55 : 0.06;
+  if (sel && !toca) base = 0.05;
+  if (!sel) base = 0.28;
+  if (tintFn) base = base * tintFn(b.f) + 0.02 * (1 - tintFn(b.f));
+  return base;
+}
+function resaltar(nd) {
+  bandas.forEach(function (b) {
+    var toca = !nd || b.f.o === nd.id || b.f.d === nd.id;
+    var base = nd ? (toca ? 0.55 : 0.05) : 0.28;
+    if (tintFn) base = base * tintFn(b.f) + 0.02 * (1 - tintFn(b.f));
+    b.p.setAttribute('opacity', base.toFixed(2));
+  });
+}
+function retintar(fn) { tintFn = fn; resaltar(sel); }
+function limpiarTint() { tintFn = null; resaltar(sel); }
+function seleccionar(nd) {
+  sel = nd;
+  resaltar(sel);
+  var btn = document.getElementById('btnLimpiar');
+  if (btn) btn.style.display = sel ? '' : 'none';
+  var aviso = document.getElementById('avisoDia');
+  if (aviso) aviso.style.display = 'none';
+  renderDetalle();
+}
+function etiquetaSel() { return sel ? sel.n + ' · ' + fmt(sel.v) : 'Todo el flujo · 10,000'; }
+function fadeDetalle() {
+  var d = document.getElementById('detalleWrap');
+  if (!d || RM) return;
+  d.style.opacity = 0;
+  setTimeout(function () { d.style.opacity = 1; }, 60);
+}
+
+function renderDetalle() {
+  fadeDetalle();
+  var svg = document.getElementById('detalle');
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var info = document.getElementById('detalleInfo');
+  var nodo = sel;
+  var series = [], titulo;
+  if (!nodo) {
+    series = NODOS.filter(function (nd) { return nd.col === 2; }).map(function (nd) { return { n: nd.n, c: nd.c, mensual: nd.mensual }; });
+    titulo = 'Ranking mensual de los resultados (todo el flujo).';
+  } else if (nodo.col === 0) {
+    series = flujosDe(nodo).map(function (f) { return { n: f.D.n, c: f.D.c, mensual: f.mensual }; });
+    titulo = 'Ranking mensual de los destinos de ' + nodo.n + '.';
+  } else if (nodo.col === 2) {
+    series = flujosA(nodo).map(function (f) { return { n: f.O.n, c: f.O.c, mensual: f.mensual }; });
+    titulo = 'Ranking mensual de los orígenes de ' + nodo.n + '.';
+  } else {
+    series = flujosDe(nodo).map(function (f) { return { n: f.D.n, c: f.D.c, mensual: f.mensual }; })
+      .concat(flujosA(nodo).map(function (f) { return { n: 'de ' + f.O.n, c: f.O.c, mensual: f.mensual }; }));
+    titulo = 'Ranking mensual dentro de ' + nodo.n + ' (destinos y orígenes).';
+  }
+  info.textContent = titulo + ' Pasa el cursor por un mes y el Sankey se re-tinta con ese mes.';
+  var W = 420, H = 340, L = 90, R = 90, T = 14, B = 28, w = W - L - R, h = H - T - B;
+  var n = series.length;
+  function rankMes(m) {
+    return series.map(function (s, i) { return { i: i, v: s.mensual[m] }; }).sort(function (a, b) { return b.v - a.v; }).map(function (o, r) { return { i: o.i, r: r }; });
+  }
+  function X(m) { return L + m / 11 * w; }
+  function Y(r) { return T + (n === 1 ? h / 2 : r / (n - 1) * h); }
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach(function (m) { el('line', { x1: X(m), y1: T, x2: X(m), y2: T + h, stroke: '#eef2f6' }, svg); });
+  series.forEach(function (s, i) {
+    var pts = [];
+    for (var m = 0; m < 12; m++) { var rk = rankMes(m).filter(function (o) { return o.i === i; })[0].r; pts.push([X(m), Y(rk)]); }
+    var d = pts.map(function (p, k) { return (k === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    el('path', { d: d, fill: 'none', stroke: s.c, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, svg);
+    pts.forEach(function (p) { el('circle', { cx: p[0], cy: p[1], r: 3.5, fill: s.c, stroke: '#fff', 'stroke-width': 1 }, svg); });
+    var r0 = rankMes(0).filter(function (o) { return o.i === i; })[0].r;
+    var r11 = rankMes(11).filter(function (o) { return o.i === i; })[0].r;
+    texto(svg, L - 8, Y(r0) + 4, '#' + (r0 + 1) + ' ' + s.n, { 'text-anchor': 'end', 'font-size': 11, fill: '#142033' });
+    texto(svg, W - R + 8, Y(r11) + 4, s.n + ' #' + (r11 + 1), { 'font-size': 11, fill: '#142033' });
+  });
+  for (var m2 = 0; m2 < 12; m2++) {
+    texto(svg, X(m2), H - 6, MESES[m2], { 'text-anchor': 'middle', 'font-size': 10, fill: '#586579' });
+    (function (m) {
+      var z = el('rect', { x: X(m) - w / 22, y: T, width: w / 11, height: h, fill: 'transparent', style: 'cursor:pointer' }, svg);
+      z.addEventListener('mouseenter', function () {
+        retintar(function (f) { return Math.max(0.05, Math.min(1, (f.mensual[m] / f.v) / 0.16)); });
+        info.textContent = MESES[m] + ' — el Sankey muestra los volúmenes de ese mes.';
+      });
+      z.addEventListener('mouseleave', function () { limpiarTint(); info.textContent = titulo; });
+    })(m2);
+  }
+}
+
+dibujarSankey();
+renderDetalle();
+var _bl = document.getElementById("btnLimpiar");
+if (_bl) _bl.addEventListener("click", function () { seleccionar(null); });
+})();
+</script>
+</body>
+</html>

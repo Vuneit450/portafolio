@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema de impresión — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--grid:#e6ebf0;
+  --s0:#2a78d6;--s1:#14b8d4;--s2:#eb6834;--s3:#1baf7a}
+body[data-tema="impresion"]{--accent:#374151}
+body[data-tema="impresion"] .s0{fill:#e5e7eb}
+body[data-tema="impresion"] .s1{fill:url(#pat-rayas)}
+body[data-tema="impresion"] .s2{fill:url(#pat-puntos)}
+body[data-tema="impresion"] .s3{fill:url(#pat-cruz)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;transition:background-color .6s ease,color .6s ease}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px;transition:color .6s ease}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px;transition:color .6s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:background-color .6s ease,border-color .6s ease}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px;transition:border-color .3s ease,background-color .6s ease,color .6s ease}
+button:hover{border-color:var(--accent)}
+button.activa{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--accent)}
+.leyenda{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.leyenda div{display:flex;align-items:center;gap:8px}
+.leyenda .muestra{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid var(--line)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg rect.seg{transition:fill .6s ease}
+svg text{transition:fill .6s ease}
+svg line{transition:stroke .6s ease}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)} .t-grid{stroke:var(--grid)}
+.s0{fill:var(--s0)} .s1{fill:var(--s1)} .s2{fill:var(--s2)} .s3{fill:var(--s3)}
+.p-gris{fill:#6b7280} .p-claro{fill:#e5e7eb} .p-blanco{fill:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-tema="color">
+<div class="wrap">
+  <h1>Tema de impresión <code>tema-impresion</code></h1>
+  <p class="lead">Las mismas barras apiladas en color completo y en vista de impresión: escala de grises con tramas distintas por serie, lista para imprimir o exportar en blanco y negro.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Barras apiladas en color o en vista de impresión"></svg>
+    <div class="leyenda" id="leyenda"></div>
+    <button id="impresion-btn" type="button">Vista de impresión</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var cats=['Ene','Feb','Mar','Abr','May','Jun'];
+var seriesNombres=['Serie A','Serie B','Serie C','Serie D'];
+var datos=[
+  [30,18,12,8],[34,20,10,9],[28,22,14,7],[36,16,12,10],[32,21,11,9],[38,19,13,8]
+];
+var x0=46,x1=620,base=300,ymax=80,gw=(x1-x0)/6,bw=52;
+var defs=el('defs',{});
+function patron(id,contenido){
+  var p=el('pattern',{id:id,width:'8',height:'8',patternUnits:'userSpaceOnUse'});
+  contenido.forEach(function(c){p.appendChild(c);});
+  return p;
+}
+var rBg=el('rect',{width:'8',height:'8'});rBg.setAttribute('class','p-claro');
+var rLn=el('rect',{width:'2.5',height:'8'});rLn.setAttribute('class','p-gris');
+defs.appendChild(patron('pat-rayas',[rBg,rLn]));
+var pBg=el('rect',{width:'8',height:'8'});pBg.setAttribute('class','p-claro');
+var pDot=el('circle',{cx:'4',cy:'4',r:'1.7'});pDot.setAttribute('class','p-gris');
+defs.appendChild(patron('pat-puntos',[pBg,pDot]));
+var cBg=el('rect',{width:'8',height:'8'});cBg.setAttribute('class','p-claro');
+var cL1=el('rect',{width:'1.6',height:'8'});cL1.setAttribute('class','p-gris');
+var cL2=el('rect',{width:'8',height:'1.6'});cL2.setAttribute('class','p-gris');
+defs.appendChild(patron('pat-cruz',[cBg,cL1,cL2]));
+svg.appendChild(defs);
+[0,20,40,60,80].forEach(function(v){
+  var y=base-v/ymax*240;
+  var l=el('line',{x1:x0,x2:x1,y1:y,y2:y});l.setAttribute('class','t-grid');svg.appendChild(l);
+  var t=el('text',{x:x0-8,y:y+4,'text-anchor':'end','font-size':'11'});t.setAttribute('class','t-mut');
+  t.textContent=v;svg.appendChild(t);
+});
+datos.forEach(function(fila,ci){
+  var acc=0;
+  fila.forEach(function(v,si){
+    var h=Math.round(v/ymax*240);
+    var r=el('rect',{x:(x0+gw*ci+gw/2-bw/2).toFixed(1),y:base-acc-h,width:bw,height:h});
+    r.setAttribute('class','seg s'+si);
+    svg.appendChild(r);
+    acc+=h;
+  });
+  var t=el('text',{x:x0+gw*ci+gw/2,y:base+20,'text-anchor':'middle','font-size':'12'});
+  t.setAttribute('class','t-mut');t.textContent=cats[ci];svg.appendChild(t);
+});
+var ley=document.getElementById('leyenda');
+var colores=['#2a78d6','#14b8d4','#eb6834','#1baf7a'];
+function pintarLeyenda(impresion){
+  ley.innerHTML='';
+  seriesNombres.forEach(function(n,si){
+    var row=document.createElement('div');
+    var sw=document.createElement('span');sw.className='muestra';
+    if(!impresion){sw.style.background=colores[si];}
+    else if(si===0){sw.style.background='#e5e7eb';}
+    else if(si===1){sw.style.background='repeating-linear-gradient(45deg,#6b7280 0 2px,#e5e7eb 2px 5px)';}
+    else if(si===2){sw.style.background='radial-gradient(circle at 4px 4px,#6b7280 1.5px,#e5e7eb 1.6px)';sw.style.backgroundSize='8px 8px';}
+    else{sw.style.background='repeating-linear-gradient(0deg,#6b7280 0 1.5px,#e5e7eb 1.5px 6px),repeating-linear-gradient(90deg,#6b7280 0 1.5px,transparent 1.5px 6px)';}
+    row.appendChild(sw);
+    var tx=document.createElement('span');tx.textContent=n;row.appendChild(tx);
+    ley.appendChild(row);
+  });
+}
+pintarLeyenda(false);
+var btn=document.getElementById('impresion-btn');
+btn.addEventListener('click',function(){
+  var imp=document.body.getAttribute('data-tema')!=='impresion';
+  document.body.setAttribute('data-tema',imp?'impresion':'color');
+  pintarLeyenda(imp);
+  btn.textContent=imp?'Volver a color':'Vista de impresión';
+  btn.classList.toggle('activa',imp);
+});
+})();
+</script>
+</body>
+</html>

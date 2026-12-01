@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rango con traslape — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.g1{animation:entraI .7s ease-out both}
+.g2{animation:entraD .7s ease-out both}
+@keyframes entraI{from{opacity:0;transform:translateX(-30px)}to{opacity:.65;transform:translateX(0)}}
+@keyframes entraD{from{opacity:0;transform:translateX(30px)}to{opacity:.65;transform:translateX(0)}}
+.zona{animation:enciende .6s ease-out both}
+@keyframes enciende{from{opacity:0}to{opacity:.9}}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:end}
+.val{font-size:12px;font-weight:700;fill:var(--navy)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pausado svg *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rango con traslape — dos grupos, una zona común</h1>
+  <p class="sub">Por categoría, dos rangos flotantes superpuestos con transparencia: la zona donde se TRASLAPAN queda más brillante. Se ve dónde coinciden los grupos y dónde se separan.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Rango con traslape"></svg>
+    <div class="legend"><span><i style="background:#2a78d6"></i>Grupo 1</span><span><i style="background:#eb6834"></i>Grupo 2</span><span><i style="background:#6250d6"></i>Traslape</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  var DATA=[
+    {n:'Cartera A',g1:{min:58,max:80},g2:{min:70,max:90}},
+    {n:'Cartera B',g1:{min:62,max:86},g2:{min:55,max:74}},
+    {n:'Cartera C',g1:{min:66,max:84},g2:{min:78,max:95}},
+    {n:'Cartera D',g1:{min:48,max:70},g2:{min:60,max:82}},
+    {n:'Cartera E',g1:{min:72,max:94},g2:{min:68,max:88}},
+    {n:'Cartera F',g1:{min:54,max:72},g2:{min:66,max:84}},
+    {n:'Cartera G',g1:{min:76,max:92},g2:{min:70,max:86}},
+    {n:'Cartera H',g1:{min:50,max:68},g2:{min:64,max:80}}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=110, W=520, ROW=44, TOP=16, MIN=40, MAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function x(v){return X0+(v-MIN)/(MAX-MIN)*W;}
+  [40,55,70,85,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:x(v),y1:TOP-6,x2:x(v),y2:TOP+DATA.length*ROW,stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:x(v),y:TOP+DATA.length*ROW+22,'text-anchor':'middle'}); t.textContent=v;
+    svg.appendChild(t);
+  });
+  DATA.forEach(function(d,i){
+    var y=TOP+i*ROW, cy=y+ROW/2;
+    var g=el('g',{});
+    var tit=el('title'); tit.textContent=d.n+': Grupo 1 '+d.g1.min+'–'+d.g1.max+' · Grupo 2 '+d.g2.min+'–'+d.g2.max;
+    g.appendChild(tit);
+    var lab=el('text',{class:'cat-lab',x:X0-10,y:cy+4}); lab.textContent=d.n; g.appendChild(lab);
+    var b1=el('rect',{class:'g1',x:x(d.g1.min),y:cy-14,width:x(d.g1.max)-x(d.g1.min),height:11,rx:5.5,fill:'#2a78d6'});
+    b1.style.animationDelay=(i*0.09)+'s'; g.appendChild(b1);
+    var b2=el('rect',{class:'g2',x:x(d.g2.min),y:cy+3,width:x(d.g2.max)-x(d.g2.min),height:11,rx:5.5,fill:'#eb6834'});
+    b2.style.animationDelay=(0.2+i*0.09)+'s'; g.appendChild(b2);
+    var oMin=Math.max(d.g1.min,d.g2.min), oMax=Math.min(d.g1.max,d.g2.max);
+    if(oMax>oMin){
+      var z=el('rect',{class:'zona',x:x(oMin),y:cy-14,width:x(oMax)-x(oMin),height:28,rx:5,fill:'#6250d6'});
+      z.style.animationDelay=(0.8+i*0.09)+'s'; g.appendChild(z);
+      var zv=el('text',{class:'val',x:x(oMax)+10,y:cy+4});
+      zv.textContent='traslape '+(oMax-oMin); g.appendChild(zv);
+    }
+    svg.appendChild(g);
+  });
+})();
+</script>
+</body>
+</html>

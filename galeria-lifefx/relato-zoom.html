@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-zoom — Zoom progresivo narrado</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.nivel{font-size:12.5px;color:#6b7a94;margin-top:8px}
+.nivel b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-current="true"]{background:#14b8d4;color:#0d2340;font-weight:700}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+@keyframes brillo{0%,100%{opacity:1}50%{opacity:.35}}
+.brilla{animation:brillo 1.1s ease-in-out infinite}
+body.noanim .brilla{animation:none!important}
+@media (prefers-reduced-motion: reduce){.brilla{animation:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Zoom progresivo narrado <code>relato-zoom</code></h1>
+<p class="desc">Un hallazgo contado bajando de nivel en nivel: del contexto completo al caso individual y de vuelta. La "cámara" hace zoom suave entre pasos, sin cortes.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Zoom progresivo: de todas las regiones a un solo día">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<p class="nivel" id="nivel"></p>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Nivel anterior">←</button>
+  <button data-paso="0" aria-current="true">1 · Contexto</button>
+  <button data-paso="1">2 · Región</button>
+  <button data-paso="2">3 · Equipo</button>
+  <button data-paso="3">4 · Día</button>
+  <button data-paso="4">5 · Vuelta</button>
+  <button class="flecha" id="sig" aria-label="Nivel siguiente">→</button>
+  <button class="flecha" id="contexto">↺ Contexto</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> La cámara es el viewBox del SVG: se interpola entre niveles para que el zoom sea suave.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-zoom.js) ===== */
+LifeFX.efecto('relato-zoom', { titulo: 'Zoom progresivo narrado', para: ['barras-v', 'mapas'], costo: 'medio', descripcion: 'Hallazgo contado bajando de nivel: contexto completo, zona con el peor valor, grupo, caso individual y vuelta al contexto con el hallazgo brillando. La cámara (viewBox) hace zoom suave entre pasos.', aplicar: function (c) {
+  var u = c.u, svg = c.svg, stage = svg.querySelector('#stage'), frase = c.frase, nivel = c.nivel;
+  var COL = ['#0d2340', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6'];
+  // Escena completa en coordenadas 0 0 640 300: 6 regiones (barras), dentro la región C
+  // con sus 5 equipos, dentro el Equipo 3 con sus 7 días.
+  var FRASES = [
+    'Nivel 1 — El contexto: <b>todas las regiones</b>. La espera media más alta está en la Región C.',
+    'Nivel 2 — Zoom a la <b>Región C</b>: 5 equipos; el Equipo 3 tiene la espera más alta.',
+    'Nivel 3 — Zoom al <b>Equipo 3</b>: 7 días; el lunes 12 se dispara.',
+    'Nivel 4 — El caso: <b>lunes 12, 41 s de espera</b>, el doble que cualquier otro día.',
+    'Nivel 5 — Vuelta al contexto: el hallazgo queda <b>brillando</b> en el mapa completo.'
+  ];
+  var NIVELES = ['Nivel 1 de 5 · Contexto', 'Nivel 2 de 5 · Región C', 'Nivel 3 de 5 · Equipo 3', 'Nivel 4 de 5 · Lunes 12', 'Nivel 5 de 5 · Contexto con hallazgo'];
+  var VB = [[0, 0, 640, 300], [300, 40, 260, 220], [330, 90, 130, 110], [370, 120, 60, 50], [0, 0, 640, 300]];
+  function txt(x, y, s, a, f, sz) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); if (sz) t.setAttribute('font-size', sz); t.textContent = s; return t; }
+  function dibujaEscena() {
+    stage.innerHTML = '';
+    // Regiones (barras grandes).
+    var REG = [['A', 22], ['B', 24], ['C', 38], ['D', 26], ['E', 23], ['F', 21]];
+    REG.forEach(function (d, i) {
+      var h = d[1] * 5, x = 60 + i * 95;
+      stage.appendChild(u.mk('rect', { x: x, y: 250 - h, width: 60, height: h, rx: 4, fill: i === 2 ? '#eb6834' : COL[i % COL.length] }));
+      stage.appendChild(txt(x + 30, 270, 'Región ' + d[0]));
+      stage.appendChild(txt(x + 30, 240 - h, d[1] + ' s'));
+    });
+    // Equipos dentro de la Región C (mini-barras sobre su barra).
+    var EQ = [['Eq 1', 30], ['Eq 2', 32], ['Eq 3', 41], ['Eq 4', 28], ['Eq 5', 31]];
+    EQ.forEach(function (d, i) {
+      var x = 315 + i * 24, h = d[1] * 2.4;
+      stage.appendChild(u.mk('rect', { x: x, y: 250 - h, width: 18, height: h, rx: 2, fill: i === 2 ? '#eb6834' : '#14b8d4', stroke: '#fff', 'stroke-width': 1 }));
+    });
+    // Días del Equipo 3 (puntos sobre su mini-barra).
+    var DIAS = [20, 22, 21, 24, 23, 41, 25];
+    DIAS.forEach(function (v, i) {
+      var x = 368 + i * 7, y = 250 - v * 2.4;
+      stage.appendChild(u.mk('circle', { cx: x, cy: y, r: 3, fill: i === 5 ? '#eb6834' : '#0d2340', stroke: '#fff', 'stroke-width': 1, class: i === 5 ? 'brilla' : '' }));
+    });
+    stage.appendChild(txt(320, 20, 'Espera media por región (segundos)'));
+  }
+  function zoomA(vb, done) {
+    if (document.body.classList.contains('noanim')) { svg.setAttribute('viewBox', vb.join(' ')); if (done) done(); return; }
+    var cur = svg.getAttribute('viewBox').split(' ').map(Number), t0 = null;
+    (function anim(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / 600), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      var v = cur.map(function (a, i) { return (a + (vb[i] - a) * e).toFixed(1); });
+      svg.setAttribute('viewBox', v.join(' '));
+      if (p < 1) requestAnimationFrame(anim); else if (done) done();
+    })(performance.now());
+  }
+  var paso = 0;
+  function ir(p) {
+    paso = Math.max(0, Math.min(4, p));
+    zoomA(VB[paso]);
+    frase.innerHTML = FRASES[paso];
+    nivel.innerHTML = '<b>' + NIVELES[paso] + '</b> · la cámara se mueve suave; en el paso 5 el lunes 12 brilla en el mapa completo.';
+    c.btns.forEach(function (b) { b.setAttribute('aria-current', String(+b.dataset.paso === paso)); });
+  }
+  c.btns.forEach(function (b) { b.addEventListener('click', function () { ir(+b.dataset.paso); }); });
+  c.ant.addEventListener('click', function () { ir(paso - 1); });
+  c.sig.addEventListener('click', function () { ir(paso + 1); });
+  c.contexto.addEventListener('click', function () { ir(0); });
+  dibujaEscena(); frase.innerHTML = FRASES[0]; nivel.innerHTML = '<b>' + NIVELES[0] + '</b>';
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-zoom'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  nivel: document.getElementById('nivel'),
+  btns: Array.prototype.slice.call(document.querySelectorAll('[data-paso]')),
+  ant: document.getElementById('ant'), sig: document.getElementById('sig'), contexto: document.getElementById('contexto'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morph mapa → círculos · México · LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+.controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.leyenda .muestra{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.estado{min-height:20px;margin:10px 2px 0;font-size:13.5px;color:var(--fg)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Morph mapa → círculos</h1>
+  <p class="sub">México por estado como coroplético; al picar Círculos, cada estado se encoge hasta ser un círculo Dorling que se acomoda cerca de su sitio sin solaparse. El mapa desaparece y quedan solo los círculos: el color viaja con cada estado.</p>
+  <div class="controles">
+    <button class="btn activo" id="btn-a">Mapa</button>
+    <button class="btn" id="btn-b">Círculos</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Morph entre mapa de México y círculos Dorling"></svg>
+  <div class="leyenda"><span><i class="muestra" style="background:#e34948"></i>NS 80–85 %</span><span><i class="muestra" style="background:#eda100"></i>NS 86–91 %</span><span><i class="muestra" style="background:#1baf7a"></i>NS 92–98 %</span><span>Meta: 90 %</span><span>Tamaño del círculo = llamadas de ejemplo</span></div>
+  <p class="estado" id="estado">Pasa el cursor sobre un estado para ver su valor.</p>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (genéricos, inventados). Geometría: LiveCharts2 / Natural Earth 10m (CC0).</p>
+</div>
+<script src="datos/mexico-estados.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var MX = window.MX, K = window.MAPKIT;
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (s) { return document.querySelector(s); };
+  function hex2rgb(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+  function mix(c1, c2, t) { var a = hex2rgb(c1), b = hex2rgb(c2); return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(',') + ')'; }
+  function colorNS(ns) { if (ns < 88) return mix('#e34948', '#eda100', (ns - 80) / 8); return mix('#eda100', '#1baf7a', Math.min(1, (ns - 88) / 8)); }
+  var VB = { w: 960, h: 500, pad: 16 }, _P = null;
+  function proj() {
+    if (_P) return _P;
+    var xs = [], ys = [];
+    MX.estados.forEach(function (e) { var ps = e.g.type === 'MultiPolygon' ? e.g.coordinates : [e.g.coordinates]; ps.forEach(function (p) { p.forEach(function (r) { r.forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); }); }); });
+    var mnx = Math.min.apply(null, xs), mxx = Math.max.apply(null, xs), mny = Math.min.apply(null, ys), mxy = Math.max.apply(null, ys);
+    var s = Math.min((VB.w - 2 * VB.pad) / ((mxx - mnx) * 0.921), (VB.h - 2 * VB.pad) / (mxy - mny));
+    var ox = VB.pad + ((VB.w - 2 * VB.pad) - (mxx - mnx) * 0.921 * s) / 2, oy = VB.pad + ((VB.h - 2 * VB.pad) - (mxy - mny) * s) / 2;
+    _P = { x: function (lon) { return (lon - mnx) * 0.921 * s + ox; }, y: function (lat) { return (mxy - lat) * s + oy; }, s: s };
+    return _P;
+  }
+  function pathD(g) { var P = proj(); var ps = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]; var d = ''; ps.forEach(function (p) { p.forEach(function (r) { r.forEach(function (pt, i) { d += (i === 0 ? 'M' : 'L') + P.x(pt[0]).toFixed(1) + ' ' + P.y(pt[1]).toFixed(1) + ' '; }); d += 'Z '; }); }); return d; }
+  function pt(lon, lat) { var P = proj(); return [P.x(lon), P.y(lat)]; }
+  function el(n, at, padre) { var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); if (padre) padre.appendChild(e); return e; }
+  function fmt(n) { return n.toLocaleString('es-MX'); }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function ease(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+
+  var svg = $('#mapa'), estado = $('#estado');
+  var bA = $('#btn-a'), bB = $('#btn-b');
+
+  // Relajación anti-solape (misma que mapa-dorling.html), precalculada una vez.
+  var maxLL = Math.max.apply(null, MX.estados.map(function (e) { return e.ll; }));
+  function radio(e) { return 3 + Math.sqrt(e.ll / maxLL) * 30; }
+  function layout() {
+    var nodos = MX.estados.map(function (e) { var c = pt(e.ct[0], e.ct[1]); return { e: e, x: c[0], y: c[1], ax: c[0], ay: c[1], r: radio(e) }; });
+    for (var it = 0; it < 90; it++) {
+      for (var i = 0; i < nodos.length; i++) for (var j = i + 1; j < nodos.length; j++) {
+        var a = nodos[i], b = nodos[j];
+        var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01;
+        var min = a.r + b.r + 2;
+        if (d < min) { var push = (min - d) / 2, ux = dx / d, uy = dy / d; a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; }
+      }
+      nodos.forEach(function (n) { n.x += (n.ax - n.x) * 0.04; n.y += (n.ay - n.y) * 0.04; });
+    }
+    nodos.forEach(function (n) { n.x = Math.max(n.r + 4, Math.min(956 - n.r, n.x)); n.y = Math.max(n.r + 4, Math.min(496 - n.r, n.y)); });
+    return nodos;
+  }
+  var nodos = layout();
+
+  var items = nodos.map(function (n) {
+    var e = n.e;
+    var g = el('g', {}, svg);
+    var p = el('path', { d: pathD(e.g), fill: colorNS(e.ns), stroke: '#fff', 'stroke-width': 1.2 }, g);
+    var ti = document.createElementNS(NS, 'title');
+    ti.textContent = e.n + ' · ' + fmt(e.ll) + ' llamadas · NS ' + e.ns + '%';
+    p.appendChild(ti);
+    var c = el('circle', { cx: n.ax, cy: n.ay, r: 0, fill: colorNS(e.ns), opacity: 0, stroke: '#fff', 'stroke-width': 1.5 }, g);
+    var ti2 = document.createElementNS(NS, 'title');
+    ti2.textContent = e.n + ' · ' + fmt(e.ll) + ' llamadas · NS ' + e.ns + '%';
+    c.appendChild(ti2);
+    var lab = null;
+    if (n.r >= 15) {
+      lab = el('text', { x: n.x, y: n.y + 3, 'text-anchor': 'middle', 'font-size': Math.max(8, Math.min(11, n.r * 0.45)), 'font-weight': 700, fill: '#fff', opacity: 0, 'pointer-events': 'none' }, g);
+      lab.textContent = e.c;
+    }
+    var info = e.n + ' — ' + fmt(e.ll) + ' llamadas de ejemplo · NS ' + e.ns + '%. Tamaño = llamadas.';
+    [p, c].forEach(function (n2) { n2.addEventListener('mouseenter', function () { estado.textContent = info; }); });
+    return { e: e, ax: n.ax, ay: n.ay, x: n.x, y: n.y, r: n.r, p: p, c: c, lab: lab };
+  });
+
+  function dibujar(t) {
+    var e = ease(t);
+    items.forEach(function (it) {
+      var s = 1 - 0.95 * e;
+      var cx2 = lerp(it.ax, it.x, e), cy2 = lerp(it.ay, it.y, e);
+      it.p.setAttribute('transform', 'translate(' + (cx2 - s * it.ax).toFixed(1) + ' ' + (cy2 - s * it.ay).toFixed(1) + ') scale(' + s.toFixed(3) + ')');
+      it.p.setAttribute('opacity', (1 - e).toFixed(3));
+      it.c.setAttribute('cx', cx2.toFixed(1));
+      it.c.setAttribute('cy', cy2.toFixed(1));
+      it.c.setAttribute('r', Math.max(0, it.r * e).toFixed(1));
+      it.c.setAttribute('opacity', (0.9 * e).toFixed(3));
+      if (it.lab) {
+        it.lab.setAttribute('x', cx2.toFixed(1));
+        it.lab.setAttribute('y', (cy2 + 3).toFixed(1));
+        it.lab.setAttribute('opacity', e.toFixed(3));
+      }
+    });
+  }
+
+  var REDUCIDO = K.reducido;
+  var DUR = 750, t = 0, tDest = 0, rafId = 0;
+  function irA(dest) {
+    tDest = dest;
+    bA.classList.toggle('activo', dest === 0);
+    bB.classList.toggle('activo', dest === 1);
+    if (REDUCIDO) { t = dest; dibujar(t); return; }
+    if (rafId) cancelAnimationFrame(rafId);
+    var inicio = performance.now(), desde = t, ultimo = inicio;
+    function paso(now) {
+      var gap = now - ultimo; ultimo = now;
+      if (gap > 250) inicio += gap; // pestaña oculta: congelar la animación
+      if (document.hidden) { rafId = requestAnimationFrame(paso); return; }
+      var k = Math.max(0, Math.min(1, (now - inicio) / DUR));
+      t = desde + (tDest - desde) * ease(k);
+      dibujar(t);
+      if (k < 1) rafId = requestAnimationFrame(paso);
+      else { rafId = 0; t = tDest; dibujar(t); }
+    }
+    rafId = requestAnimationFrame(paso);
+  }
+  bA.addEventListener('click', function () { irA(0); });
+  bB.addEventListener('click', function () { irA(1); });
+  dibujar(0);
+})();
+</script>
+</body>
+</html>

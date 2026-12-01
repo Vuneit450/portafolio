@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progreso por etapas — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.5;cursor:default}
+  .seg{transition:fill .5s, opacity .5s}
+  .late{animation:late 1.4s ease-in-out infinite}
+  @keyframes late{0%,100%{opacity:1}50%{opacity:.45}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Progreso por etapas · voy en la 4 de 5</h1>
+  <p class="desc">Una barra dividida en etapas con nombre: cada segmento se llena solo cuando esa etapa se completa. La etapa en curso late y las completadas quedan en verde con su visto.</p>
+  <button id="avanzar">Completar la etapa en curso</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Progreso por etapas: 3 completas, 1 en curso, 1 pendiente">
+    <g id="segmentos"></g>
+    <g id="nombres" font-size="12" fill="#9aa9b9" text-anchor="middle"></g>
+    <g font-size="13" fill="#e6edf4">
+      <text id="estado" x="320" y="280" text-anchor="middle" font-size="20" font-weight="700">Etapa 4 de 5 · Revisión en curso</text>
+      <text id="resumen" x="320" y="308" text-anchor="middle" fill="#9aa9b9">3 completas · 1 en curso · 1 pendiente</text>
+    </g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var etapas=[
+    {nombre:'Plan', estado:'completa'},
+    {nombre:'Captura', estado:'completa'},
+    {nombre:'Revisión', estado:'completa'},
+    {nombre:'Aprobación', estado:'curso'},
+    {nombre:'Publicación', estado:'pendiente'}
+  ];
+  var x0=40, w=560, y=150, h=34, gap=8;
+  var segW=(w-gap*(etapas.length-1))/etapas.length;
+  var gSeg=document.getElementById('segmentos'), gNom=document.getElementById('nombres');
+  var rects=[], textos=[];
+  etapas.forEach(function(e,i){
+    var x=x0+i*(segW+gap);
+    var r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',x); r.setAttribute('y',y);
+    r.setAttribute('width',segW); r.setAttribute('height',h); r.setAttribute('rx',6);
+    r.setAttribute('fill','#263445'); r.setAttribute('class','seg');
+    gSeg.appendChild(r); rects.push(r);
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x+segW/2); t.setAttribute('y',y+h+22);
+    t.textContent=e.nombre; gNom.appendChild(t); textos.push(t);
+    var chk=document.createElementNS(NS,'text');
+    chk.setAttribute('x',x+segW/2); chk.setAttribute('y',y+h/2+5);
+    chk.setAttribute('font-size','16'); chk.setAttribute('fill','#0d1620');
+    chk.setAttribute('text-anchor','middle'); chk.setAttribute('class','chk');
+    chk.textContent=''; gSeg.appendChild(chk);
+  });
+  var estado=document.getElementById('estado'), resumen=document.getElementById('resumen');
+  function pintar(){
+    var comp=0, cur=-1;
+    etapas.forEach(function(e,i){
+      var r=rects[i], t=textos[i];
+      r.classList.remove('late');
+      if(e.estado==='completa'){
+        comp++;
+        r.setAttribute('fill','#1baf7a');
+        t.setAttribute('fill','#1baf7a');
+        t.setAttribute('text-decoration','line-through');
+        gSeg.querySelectorAll('.chk')[i].textContent='✓';
+      } else if(e.estado==='curso'){
+        cur=i;
+        r.setAttribute('fill','#eda100');
+        if(!reduce) r.classList.add('late');
+        t.setAttribute('fill','#eda100');
+        t.setAttribute('text-decoration','none');
+        gSeg.querySelectorAll('.chk')[i].textContent='';
+      } else {
+        r.setAttribute('fill','#263445');
+        t.setAttribute('fill','#9aa9b9');
+        t.setAttribute('text-decoration','none');
+        gSeg.querySelectorAll('.chk')[i].textContent='';
+      }
+    });
+    var pend=etapas.length-comp-(cur>=0?1:0);
+    if(cur<0){
+      estado.textContent='¡Las 5 etapas completas! ✓';
+      estado.setAttribute('fill','#1baf7a');
+      resumen.textContent='Misión terminada · 5 de 5';
+    } else {
+      estado.textContent='Etapa '+(cur+1)+' de '+etapas.length+' · '+etapas[cur].nombre+' en curso';
+      estado.setAttribute('fill','#e6edf4');
+      resumen.textContent=comp+' completas · 1 en curso · '+pend+' pendiente'+(pend===1?'':'s');
+    }
+  }
+  document.getElementById('avanzar').addEventListener('click',function(){
+    var cur=etapas.findIndex(function(e){ return e.estado==='curso'; });
+    if(cur<0){ this.disabled=true; return; }
+    etapas[cur].estado='completa';
+    if(cur+1<etapas.length) etapas[cur+1].estado='curso';
+    if(etapas.every(function(e){ return e.estado==='completa'; })){
+      this.disabled=true; this.textContent='Misión terminada ✓';
+    }
+    pintar();
+  });
+  pintar();
+  // encendido inicial en orden
+  if(!reduce){
+    rects.forEach(function(r,i){
+      r.setAttribute('opacity','0');
+      setTimeout(function(){ r.setAttribute('opacity','1'); }, 200+i*250);
+    });
+  }
+})();
+</script>
+</body>
+</html>

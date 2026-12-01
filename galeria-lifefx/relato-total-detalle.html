@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-total-detalle — Del total al detalle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.rail{height:6px;background:#e4eaf2;border-radius:3px;overflow:hidden;margin:0 0 10px}
+.rail i{display:block;height:100%;background:#14b8d4;transition:width .45s ease}
+#stage{transition:opacity .45s ease}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-current="true"]{background:#14b8d4;color:#0d2340;font-weight:700}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim #stage,body.noanim .rail i{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage,.rail i{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Del total al detalle <code>relato-total-detalle</code></h1>
+<p class="desc">Una sola cifra que se abre por capas hasta el caso concreto: total → reparto → grupo → serie en el tiempo → conclusión. Cada paso morphosea el gráfico anterior en el siguiente, sin recargar.</p>
+<div class="demo">
+<div class="rail" aria-hidden="true"><i id="barra" style="width:20%"></i></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Historia del total al detalle en 5 pasos">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Paso anterior">←</button>
+  <button data-paso="0" aria-current="true">1 · Total</button>
+  <button data-paso="1">2 · Reparto</button>
+  <button data-paso="2">3 · Grupo</button>
+  <button data-paso="3">4 · Serie</button>
+  <button data-paso="4">5 · Conclusión</button>
+  <button class="flecha" id="sig" aria-label="Paso siguiente">→</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Total de atenciones del mes: 1.650. Teclas ← → para avanzar. Con movimiento reducido, los pasos cambian sin transición.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-total-detalle.js) ===== */
+LifeFX.efecto('relato-total-detalle', { titulo: 'Del total al detalle', para: ['barras-v', 'treemap', 'lineas'], costo: 'medio', descripcion: 'Una cifra se abre por capas hasta el caso concreto: total, reparto por categoría, treemap del grupo, serie en el tiempo y conclusión con la acción sugerida.', aplicar: function (c) {
+  var u = c.u, svg = c.svg, stage = svg.querySelector('#stage'), frase = c.frase;
+  var COL = ['#0d2340', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6'];
+  var CAR = [['A', 420], ['B', 380], ['C', 310], ['D', 240], ['E', 180], ['F', 120]];
+  var EQU = [['Equipo 1', 90], ['Equipo 2', 80], ['Equipo 3', 70], ['Equipo 4', 40], ['Equipo 5', 30]];
+  var SEM = [['Sem 1', 12], ['Sem 2', 15], ['Sem 3', 18], ['Sem 4', 25]];
+  var FRASES = [
+    'Paso 1 — <b>1.650 atenciones</b> en el mes. ¿De dónde salen?',
+    'Paso 2 — El total se reparte en 6 carteras: la A es la más grande, la F la más chica.',
+    'Paso 3 — La Cartera C se abre por equipo: el <b>Equipo 3</b> concentra el mayor volumen.',
+    'Paso 4 — El Equipo 3 crece semana a semana: de 12 a 25 atenciones.',
+    'Paso 5 — Conclusión: <b>el Equipo 3 explica 4 de cada 10 casos</b> de la Cartera C. Acción: revisar su cola.'
+  ];
+  function txt(x, y, s, a) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); t.textContent = s; return t; }
+  function ejeY() { for (var v = 0; v <= 400; v += 200) { var y = 250 - v * 0.5; stage.appendChild(u.mk('line', { x1: 50, y1: y, x2: 620, y2: y, stroke: '#e4eaf2' })); stage.appendChild(txt(44, y + 4, String(v), 'end')); } }
+  function dibuja(p) {
+    stage.innerHTML = '';
+    if (p === 0) {
+      stage.appendChild(u.mk('rect', { x: 220, y: 50, width: 200, height: 200, rx: 8, fill: COL[0] }));
+      stage.appendChild(txt(320, 140, '1.650', 'middle')).setAttribute('fill', '#fff');
+      stage.appendChild(txt(320, 165, 'atenciones', 'middle')).setAttribute('fill', '#14b8d4');
+      var t = txt(320, 285, 'Total del mes', 'middle'); stage.appendChild(t);
+    } else if (p === 1) {
+      ejeY();
+      CAR.forEach(function (d, i) {
+        var h = d[1] * 0.5, x = 70 + i * 95;
+        stage.appendChild(u.mk('rect', { x: x, y: 250 - h, width: 60, height: h, rx: 4, fill: COL[i] }));
+        stage.appendChild(txt(x + 30, 270, 'Cartera ' + d[0]));
+        stage.appendChild(txt(x + 30, 240 - h, String(d[1])));
+      });
+    } else if (p === 2) {
+      // Treemap simple de la Cartera C por equipo (áreas proporcionales).
+      var tot = 310, x = 50, y = 30, W = 540, H = 220, acc = 0;
+      EQU.forEach(function (d, i) {
+        var w = Math.round(W * d[1] / tot);
+        stage.appendChild(u.mk('rect', { x: x + acc, y: y, width: w - 4, height: H, rx: 4, fill: COL[i] }));
+        var t1 = txt(x + acc + w / 2, y + H / 2 - 4, d[0]); t1.setAttribute('fill', '#fff'); stage.appendChild(t1);
+        var t2 = txt(x + acc + w / 2, y + H / 2 + 16, String(d[1])); t2.setAttribute('fill', '#fff'); stage.appendChild(t2);
+        acc += w;
+      });
+      stage.appendChild(txt(320, 285, 'Cartera C · 310 atenciones por equipo'));
+    } else if (p === 3) {
+      ejeY();
+      var pts = SEM.map(function (d, i) { return [70 + i * 170, 250 - d[1] * 8]; });
+      stage.appendChild(u.mk('polyline', { points: pts.map(function (q) { return q.join(','); }).join(' '), fill: 'none', stroke: COL[1], 'stroke-width': 3 }));
+      pts.forEach(function (q, i) {
+        stage.appendChild(u.mk('circle', { cx: q[0], cy: q[1], r: 6, fill: COL[1], stroke: '#fff', 'stroke-width': 2 }));
+        stage.appendChild(txt(q[0], q[1] - 12, String(SEM[i][1])));
+        stage.appendChild(txt(q[0], 270, SEM[i][0]));
+      });
+      stage.appendChild(txt(320, 20, 'Equipo 3 · atenciones por semana'));
+    } else {
+      stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: '#0d2340' }));
+      var a = txt(320, 120, '4 de cada 10 casos'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '26'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+      var b = txt(320, 150, 'los explica el Equipo 3 (Cartera C)'); b.setAttribute('fill', '#14b8d4'); stage.appendChild(b);
+      var d = txt(320, 190, 'Acción: revisar su cola y su carga de la semana 4'); d.setAttribute('fill', '#fff'); stage.appendChild(d);
+      stage.appendChild(txt(320, 285, 'Conclusión'));
+    }
+  }
+  var paso = 0, barra = c.barra, btns = c.btns;
+  function ir(p) {
+    paso = Math.max(0, Math.min(4, p));
+    if (document.body.classList.contains('noanim')) { dibuja(paso); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { dibuja(paso); stage.style.opacity = 1; }, 220);
+    }
+    frase.innerHTML = FRASES[paso];
+    barra.style.width = ((paso + 1) / 5 * 100) + '%';
+    btns.forEach(function (b) { b.setAttribute('aria-current', String(+b.dataset.paso === paso)); });
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { ir(+b.dataset.paso); }); });
+  c.ant.addEventListener('click', function () { ir(paso - 1); });
+  c.sig.addEventListener('click', function () { ir(paso + 1); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') ir(paso + 1);
+    if (e.key === 'ArrowLeft') ir(paso - 1);
+  });
+  dibuja(0); frase.innerHTML = FRASES[0];
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-total-detalle'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  barra: document.getElementById('barra'),
+  btns: Array.prototype.slice.call(document.querySelectorAll('[data-paso]')),
+  ant: document.getElementById('ant'), sig: document.getElementById('sig'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

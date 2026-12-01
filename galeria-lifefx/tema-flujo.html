@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema en flujo — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.leyenda{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:10px;font-size:13px}
+.leyenda div{display:flex;align-items:center;gap:8px}
+.leyenda .punto{width:10px;height:10px;border-radius:3px;flex:none}
+.leyenda b{margin-left:auto;font-variant-numeric:tabular-nums}
+.controles{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--mut)}
+.controles input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+#graf path{transition:none}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tema en flujo <code>tema-flujo</code></h1>
+  <p class="lead">Una dona de cinco segmentos cuya paleta rota en continuo, como una rueda de color viva, sin cambiar el dato. Pausa el flujo para «cazar» la combinación que te guste.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Dona de reparto con paleta en flujo continuo"></svg>
+    <div class="leyenda" id="leyenda"></div>
+    <div class="controles">
+      <button id="play" type="button">⏸ Pausar flujo</button>
+      <label for="vel">Velocidad</label>
+      <input id="vel" type="range" min="0.5" max="3" step="0.5" value="1">
+      <output id="vel-out" for="vel">1×</output>
+    </div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var datos=[
+  {etiqueta:'Serie A',valor:38},{etiqueta:'Serie B',valor:27},{etiqueta:'Serie C',valor:16},
+  {etiqueta:'Serie D',valor:11},{etiqueta:'Serie E',valor:8}
+];
+var cx=320,cy=180,r1=110,r0=72;
+function donutPath(a0,a1){
+  if(a1-a0<=0.001)return '';
+  var x0=cx+r1*Math.cos(a0),y0=cy+r1*Math.sin(a0);
+  var x1=cx+r1*Math.cos(a1),y1=cy+r1*Math.sin(a1);
+  var x2=cx+r0*Math.cos(a1),y2=cy+r0*Math.sin(a1);
+  var x3=cx+r0*Math.cos(a0),y3=cy+r0*Math.sin(a0);
+  var large=(a1-a0)>Math.PI?1:0;
+  return 'M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r1+' '+r1+' 0 '+large+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1)+
+         ' L'+x2.toFixed(1)+' '+y2.toFixed(1)+' A'+r0+' '+r0+' 0 '+large+' 0 '+x3.toFixed(1)+' '+y3.toFixed(1)+' Z';
+}
+var total=datos.reduce(function(s,d){return s+d.valor;},0);
+var paths=[],ang=-Math.PI/2;
+datos.forEach(function(d){
+  var span=d.valor/total*Math.PI*2;
+  var p=el('path',{});
+  p.setAttribute('d',donutPath(ang,ang+span));
+  svg.appendChild(p);paths.push(p);
+  ang+=span;
+});
+var centroNum=el('text',{x:cx,y:cy-2,'text-anchor':'middle','font-size':'34','font-weight':'700'});
+centroNum.setAttribute('class','t-fg');centroNum.textContent='100';
+var centroLab=el('text',{x:cx,y:cy+20,'text-anchor':'middle','font-size':'12'});
+centroLab.setAttribute('class','t-mut');centroLab.textContent='reparto total';
+svg.appendChild(centroNum);svg.appendChild(centroLab);
+var ley=document.getElementById('leyenda');
+var puntos=[];
+datos.forEach(function(d){
+  var row=document.createElement('div');
+  var pt=document.createElement('span');pt.className='punto';row.appendChild(pt);puntos.push(pt);
+  var nm=document.createElement('span');nm.textContent=d.etiqueta;row.appendChild(nm);
+  var b=document.createElement('b');b.textContent=d.valor+' %';row.appendChild(b);
+  ley.appendChild(row);
+});
+var hue=200,corriendo=!RM,vel=1,ultimo=null,raf=null;
+function color(i){return 'hsl('+Math.round((hue+i*72)%360)+',70%,55%)';}
+function pintar(){
+  paths.forEach(function(p,i){p.style.fill=color(i);puntos[i].style.background=color(i);});
+}
+function loop(t){
+  if(!corriendo){ultimo=null;raf=requestAnimationFrame(loop);return;}
+  if(ultimo===null)ultimo=t;
+  var dt=Math.min(0.1,(t-ultimo)/1000);ultimo=t;
+  if(!document.hidden){hue=(hue+dt*vel*30)%360;pintar();}
+  raf=requestAnimationFrame(loop);
+}
+var btn=document.getElementById('play');
+if(RM){btn.textContent='▶ Flujo en pausa (movimiento reducido)';btn.disabled=true;}
+btn.addEventListener('click',function(){
+  corriendo=!corriendo;
+  btn.textContent=corriendo?'⏸ Pausar flujo':'▶ Reanudar flujo';
+});
+document.getElementById('vel').addEventListener('input',function(e){
+  vel=+e.target.value;
+  document.getElementById('vel-out').textContent=vel.toFixed(1).replace('.',',')+'×';
+});
+pintar();
+raf=requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

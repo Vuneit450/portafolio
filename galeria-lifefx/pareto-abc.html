@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto ABC — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--amber:#eda100;--orange:#eb6834}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.tira{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.tira span{font-size:13px;font-weight:700;border-radius:8px;padding:6px 10px}
+.tira .a{background:#0D2340;color:#fff}
+.tira .b{background:#fdeec7;color:#7a5b00}
+.tira .c{background:#eef2f6;color:#586579}
+.barA{fill:var(--navy)}
+.barB{fill:var(--amber)}
+.barC{fill:#c3d0dc}
+.linea{fill:none;stroke:var(--orange);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.punto{fill:#fff;stroke:var(--orange);stroke-width:2.5}
+.nota{margin-top:12px;font-size:14px}
+.nota b{color:var(--navy)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto ABC</h1>
+  <p class="sub">Clasificación ABC: las barras se colorean por clase — A son los vitales, B las intermedias y C el resto — con la tira resumen de cada clase.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Pareto con clasificación ABC por clase"></svg>
+    <div class="tira" id="tira"></div>
+    <p class="nota" id="nota"></p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[
+    {n:'Retraso',v:148},{n:'Pieza falt.',v:112},{n:'Error reg.',v:86},{n:'Daño',v:64},
+    {n:'Stock',v:41},{n:'Doc.',v:29},{n:'Transporte',v:18},{n:'Otros',v:11}
+  ];
+  var total=DATA.reduce(function(s,d){return s+d.v;},0);
+  var cum=[], acc=0; DATA.forEach(function(d){acc+=d.v; cum.push(acc/total*100);});
+  // Clase por acumulada: A hasta 80 %, B hasta 95 %, C el resto
+  function clase(c){return c<=80?'A':(c<=95?'B':'C');}
+  var clases={A:{n:0,v:0},B:{n:0,v:0},C:{n:0,v:0}};
+  DATA.forEach(function(d,i){var cl=clase(cum[i]); clases[cl].n++; clases[cl].v+=d.v;});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=56, X1=660, Y0=20, Y1=340, BW=58, GAP=14;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return Y1-(v/160)*(Y1-Y0);}
+  function yP(p){return Y1-(p/100)*(Y1-Y0);}
+  var step=(X1-X0)/DATA.length, path='';
+  [0,40,80,120,160].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,y1:yV(v),x2:X1,y2:yV(v),stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  [0,25,50,75,100].forEach(function(p){
+    var t=el('text',{x:X1+8,y:yP(p)+4}); t.textContent=p+'%'; svg.appendChild(t);
+  });
+  DATA.forEach(function(d,i){
+    var x=X0+i*step+GAP/2, y=yV(d.v), cl=clase(cum[i]);
+    svg.appendChild(el('rect',{x:x,y:y,width:BW,height:Y1-y,rx:3,class:'bar'+cl}));
+    var vl=el('text',{x:x+BW/2,y:y-6,'text-anchor':'middle','font-weight':'700',fill:'#142033'}); vl.textContent=d.v; svg.appendChild(vl);
+    var lab=el('text',{x:x+BW/2,y:Y1+16,'text-anchor':'middle'}); lab.textContent=d.n; svg.appendChild(lab);
+    var cl2=el('text',{x:x+BW/2,y:Y1+32,'text-anchor':'middle','font-weight':'700',fill:cl==='C'?'#586579':(cl==='B'?'#b97f00':'#0D2340')}); cl2.textContent='Clase '+cl; svg.appendChild(cl2);
+    var cx=x+BW/2;
+    path+=(i===0?'M ':' L ')+cx+' '+yP(cum[i]);
+  });
+  svg.appendChild(el('path',{d:path,class:'linea'}));
+  DATA.forEach(function(d,i){
+    var cx=X0+i*step+GAP/2+BW/2;
+    svg.appendChild(el('circle',{cx:cx,cy:yP(cum[i]),r:4.5,class:'punto'}));
+  });
+  var tira=document.getElementById('tira');
+  ['A','B','C'].forEach(function(cl){
+    var s=document.createElement('span'); s.className=cl.toLowerCase();
+    s.textContent='Clase '+cl+': '+clases[cl].n+' categorías · '+(clases[cl].v/total*100).toFixed(1)+' %';
+    tira.appendChild(s);
+  });
+  document.getElementById('nota').innerHTML='La clase <b>A ('+clases.A.n+' categorías)</b> concentra el <b>'+(clases.A.v/total*100).toFixed(1)+' %</b> del total: ahí va el esfuerzo. '+
+    'La clase C son '+clases.C.n+' categorías que juntas apenas suman el <b>'+(clases.C.v/total*100).toFixed(1)+' %</b>.';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · red-anillo-doble — Red bipartita en dos anillos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.nodo{cursor:pointer}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>red radial · bipartita en dos anillos</span></header>
+<main>
+<h1>Red bipartita en dos anillos <code>red-anillo-doble</code></h1>
+<p class="desc">Dos anillos concéntricos: el interior con los grupos (áreas) y el exterior con las personas; cada persona se une con su grupo por una línea radial, y las relaciones entre personas de grupos distintos se dibujan como arcos en el anillo exterior. Se ven a la vez la pertenencia y las relaciones.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Red bipartita en dos anillos de ejemplo"></svg></div>
+<div class="ctrl"><button id="resaltar">Resaltar siguiente grupo</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 4 grupos y 40 personas. Pasa el cursor sobre un grupo para ver solo sus personas y sus arcos. <b>BINATSA</b>.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/red-anillo-doble.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/red-anillo-doble.js) ===== */
+// Red en dos anillos: el anillo interior aparece primero y el exterior se
+// despliega después; las líneas radiales grupo→persona se dibujan en oleada.
+LifeFX.efecto('red-anillo-doble', { titulo: 'Red bipartita en dos anillos', para: ['red'], costo: 'medio', descripcion: 'Dos anillos concéntricos: el interior con los grupos y el exterior con las personas. Cada persona se une con su grupo por una línea radial y las relaciones entre grupos distintos son arcos exteriores.', aplicar: function (c) {
+  var marks = c.marks || [], edges = c.edges || [];
+  marks.forEach(function (m, i) { m.style.opacity = '0'; m.style.transition = 'opacity .3s ease ' + (i * 14) + 'ms'; requestAnimationFrame(function () { m.style.opacity = '1'; }); });
+  edges.forEach(function (e, i) { try { var L = e.getTotalLength(); e.style.strokeDasharray = L; e.style.strokeDashoffset = L; e.style.transition = 'stroke-dashoffset .45s ease ' + (200 + i * 10) + 'ms'; requestAnimationFrame(function () { e.style.strokeDashoffset = '0'; }); } catch (x) {} });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: red bipartita genérica, grupos dentro y personas fuera. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg', CX = 320, CY = 180, RI = 58, RE = 148;
+  function mk(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+  var GRUPOS = [{ n: 'Ventas', c: '#2a78d6', p: 'V' }, { n: 'Soporte', c: '#1baf7a', p: 'S' }, { n: 'Operaciones', c: '#eda100', p: 'O' }, { n: 'Calidad', c: '#6250d6', p: 'C' }];
+  var NODOS = [];
+  GRUPOS.forEach(function (g, gi) { for (var i = 0; i < 10; i++) NODOS.push({ id: g.p + '-' + ('0' + (i + 1)).slice(-2), g: gi, v: Math.round(10 + rnd() * 90) }); });
+  var ARISTAS = [];
+  function arco(a, b) { if (a === b) return; for (var i = 0; i < ARISTAS.length; i++) if (ARISTAS[i].a === a && ARISTAS[i].b === b) return; ARISTAS.push({ a: a, b: b }); }
+  for (var k = 0; k < 55; k++) { var a = Math.floor(rnd() * 40), b; if (rnd() < 0.6) { var g = NODOS[a].g; b = g * 10 + Math.floor(rnd() * 10); } else b = Math.floor(rnd() * 40); arco(a, b); }
+  NODOS.forEach(function (n, i) { var ok = ARISTAS.some(function (e) { return e.a === i || e.b === i; }); if (!ok) arco(i, (i + 7) % 40); });
+  var gArcos = mk('g', {}), gRadiales = mk('g', {}), gAnillos = mk('g', {}), gNodos = mk('g', {});
+  svg.appendChild(gArcos); svg.appendChild(gRadiales); svg.appendChild(gAnillos); svg.appendChild(gNodos);
+  gAnillos.appendChild(mk('circle', { cx: CX, cy: CY, r: RI, fill: 'none', stroke: '#e3e9f2', 'stroke-width': 1.5 }));
+  gAnillos.appendChild(mk('circle', { cx: CX, cy: CY, r: RE, fill: 'none', stroke: '#e3e9f2', 'stroke-width': 1.5 }));
+  var posG = GRUPOS.map(function (g, gi) {
+    var a = -Math.PI / 2 + gi * Math.PI / 2;
+    return { x: CX + RI * Math.cos(a), y: CY + RI * Math.sin(a) };
+  });
+  var orden = NODOS.map(function (n, i) { return i; }).sort(function (a, b) { return NODOS[a].g - NODOS[b].g || NODOS[b].v - NODOS[a].v; });
+  var posP = [];
+  orden.forEach(function (idx, k) {
+    var a = -Math.PI / 2 + (k / 40) * Math.PI * 2;
+    posP[idx] = { x: CX + RE * Math.cos(a), y: CY + RE * Math.sin(a) };
+  });
+  var radialEls = NODOS.map(function (n, i) {
+    var l = mk('line', { x1: posG[n.g].x, y1: posG[n.g].y, x2: posP[i].x, y2: posP[i].y, stroke: GRUPOS[n.g].c, 'stroke-width': 1, opacity: 0.55 });
+    l._g = n.g;
+    gRadiales.appendChild(l);
+    return l;
+  });
+  var cruzadas = ARISTAS.filter(function (e) { return NODOS[e.a].g !== NODOS[e.b].g; }).slice(0, 26);
+  var arcoEls = cruzadas.map(function (e) {
+    var p1 = posP[e.a], p2 = posP[e.b];
+    var mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    var cx = CX + (mx - CX) * 0.3, cy = CY + (my - CY) * 0.3;
+    var p = mk('path', { d: 'M' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1), fill: 'none', stroke: GRUPOS[NODOS[e.a].g].c, 'stroke-width': 1.1, opacity: 0.6 });
+    p._e = e;
+    gArcos.appendChild(p);
+    return p;
+  });
+  var nodoEls = [];
+  GRUPOS.forEach(function (g, gi) {
+    var gr = mk('g', { 'class': 'nodo' });
+    var c = mk('circle', { cx: posG[gi].x, cy: posG[gi].y, r: 12, fill: g.c, stroke: '#fff', 'stroke-width': 2 });
+    var t = mk('title', {});
+    t.textContent = g.n + ' · 10 personas';
+    gr.appendChild(c); gr.appendChild(t);
+    var lab = mk('text', { x: posG[gi].x, y: posG[gi].y + 3.5, 'text-anchor': 'middle', 'font-size': 9, fill: '#fff', 'font-weight': 700 });
+    lab.textContent = g.p;
+    gr.appendChild(lab);
+    gr.addEventListener('mouseenter', function () { resaltar(gi); });
+    gr.addEventListener('mouseleave', function () { resaltar(-1); });
+    gNodos.appendChild(gr);
+    nodoEls.push(gr);
+  });
+  NODOS.forEach(function (n, i) {
+    var g = mk('g', { 'class': 'nodo' });
+    var c = mk('circle', { cx: posP[i].x, cy: posP[i].y, r: 3.5 + n.v / 45, fill: GRUPOS[n.g].c, stroke: '#fff', 'stroke-width': 1.5 });
+    var t = mk('title', {});
+    t.textContent = n.id + ' · ' + GRUPOS[n.g].n + ' · vol. ' + n.v;
+    g.appendChild(c); g.appendChild(t);
+    g._g = n.g;
+    gNodos.appendChild(g);
+    nodoEls.push(g);
+  });
+  function resaltar(gi) {
+    radialEls.forEach(function (l) { l.style.opacity = gi < 0 ? 0.55 : (l._g === gi ? 0.95 : 0.06); });
+    arcoEls.forEach(function (p) { p.style.opacity = gi < 0 ? 0.6 : ((NODOS[p._e.a].g === gi || NODOS[p._e.b].g === gi) ? 0.95 : 0.05); });
+    nodoEls.forEach(function (g, i) {
+      if (i < 4) { g.style.opacity = gi < 0 || i === gi ? 1 : 0.3; return; }
+      g.style.opacity = gi < 0 || g._g === gi ? 1 : 0.2;
+    });
+  }
+  var actual = -1;
+  document.getElementById('resaltar').addEventListener('click', function () {
+    actual = (actual + 1) % 4;
+    resaltar(actual);
+  });
+  LifeFX.efectos['red-anillo-doble'].aplicar({ svg: svg, marks: nodoEls, edges: radialEls.concat(arcoEls), u: LifeFX.u, FX: LifeFX });
+  window.__probe = function () {
+    return 'grupo=' + actual + '|radial=' + (radialEls[0] ? radialEls[0].style.strokeDashoffset || '0' : '?') + '|n=' + nodoEls.length;
+  };
+})();
+</script>
+</body>
+</html>
