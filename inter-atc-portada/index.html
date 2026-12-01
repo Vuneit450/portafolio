@@ -2138,7 +2138,10 @@ function lanzarExamen(forzado){
     input.focus();
     var empezar = function(){
       nombre = input.value.trim();
-      if(!nombre){ $("ex-err").classList.add("on"); input.focus(); return; }
+      /* F2-1 (2026-12-01): un nombre de solo símbolos ("@#$%") pasa el trim
+         pero norm() lo deja sin tokens y la clave salía "nombre:|cartera:…"
+         (vacía; dos nombres así colisionan y comparten los 2 intentos). */
+      if(!nombre || !tokensNombre(nombre).length){ $("ex-err").classList.add("on"); input.focus(); return; }
       var btn = $("ex-empezar");
       btn.disabled = true; btn.textContent = "Cargando datos en vivo…";
       refrescarDatosExamen().then(function(res){
@@ -2179,7 +2182,10 @@ function lanzarExamen(forzado){
       "<h2>Examen con Bino</h2>" +
       "<p class='ex-sub'>No te encontré en el tablero con ese nombre. Dime tu cartera para distinguirte:</p>" +
       "<label for='ex-cartera'>Tu cartera</label>" +
-      "<select id='ex-cartera'>" + carts.map(function(c){ return "<option value='" + esc(c) + "'>" + esc(c) + "</option>"; }).join("") + "</select>" +
+      /* F2-2 (2026-12-01): sin placeholder, la primera cartera (BIMBO) quedaba
+         preseleccionada y la validación "Elige tu cartera" nunca podía
+         disparar; quien no se fijaba examinaba con cartera BIMBO. */
+      "<select id='ex-cartera'><option value='' selected>— Elige tu cartera —</option>" + carts.map(function(c){ return "<option value='" + esc(c) + "'>" + esc(c) + "</option>"; }).join("") + "</select>" +
       "<div class='ex-err' id='ex-err'>Elige tu cartera para empezar.</div>" +
       "<button class='ex-btn' type='button' id='ex-empezar-2'>Empezar el examen</button>" +
       "<button class='ex-btn sec' type='button' id='ex-volver-nombre'>Cambiar el nombre</button>";
