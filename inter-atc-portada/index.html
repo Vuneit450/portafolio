@@ -109,6 +109,14 @@
   }
   @media (max-width:640px){
     .topbar{padding:8px 16px;flex-wrap:wrap}
+    /* W1-A2 (16/27): a 390 la marca + píldora no caben con el subtítulo;
+       sin él la barra queda en 2 líneas (marca+píldora / en vivo+versión). */
+    .brand small{display:none}
+    /* W1-A2 (27): el botón fijo de Bino (62 px, right:16) tapa el contenido
+       del hero que llega hasta el borde derecho; la nota del anillo y la
+       ilustración se acortan para que terminen antes de su huella. */
+    .ring-note{max-width:calc(100% - 110px)}
+    .hero-art{max-width:calc(100% - 110px)}
     .hero-in,.nav-band,.stats,.foot-in{padding-left:16px;padding-right:16px}
     .nav-grid{grid-template-columns:1fr 1fr}
     .metrics{grid-template-columns:1fr 1fr}
@@ -162,7 +170,9 @@
      120 px y su movimiento 'corre' lo desplaza hasta 38 % + rotación
      (≈49 px) hacia la izquierda; 186 = 120 + 49 + 17 de holgura. En móvil
      (≤640 px) right:148px y ancho 210 px: 96 + 39 + 13. Sin scroll: el
-     texto completo cabe porque la burbuja crece en alto, nunca se recorta. */
+     texto completo cabe porque la burbuja crece en alto, nunca se recorta.
+     W1-A1: moverBinoA() ya tiene en cuenta estos 476/358 px al elegir el
+     lado y al clampar (antes solo garantizaba el botón de 62 px). */
   /* La burbuja de texto la muestra/oculta el módulo con .bino-oculto (no con .on). */
   #bino-bocadillo:not(.bino-oculto){display:block}
   #bino-bocadillo .bino-quien{font-weight:700;color:#14466B}
@@ -171,7 +181,7 @@
   #bino-bocadillo b{color:#14466B}
   #bino-bocadillo .dato{display:block;margin-top:6px;font-size:12px;color:#475467;font-weight:600}
   #bino-bocadillo .dato b{color:#0e94ab}
-  #bino-bocadillo .pista{display:block;margin-top:6px;font-size:11.5px;color:#98A2B3}
+  #bino-bocadillo .pista{display:block;margin-top:6px;font-size:11.5px;color:#475467}
   #bino-bocadillo .zzz{position:absolute;top:-26px;right:6px;font-size:15px;font-weight:800;color:#14466B;animation:zzz 2.2s ease-in-out infinite}
   @keyframes zzz{0%{opacity:0;transform:translateY(6px)}30%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 
@@ -184,7 +194,20 @@
   /* Gestos del ciclo (clases sobre #bino-bubble) */
   @keyframes g-bailar{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg) translateY(-3px)}75%{transform:rotate(9deg) translateY(-3px)}}
   @keyframes g-saltar{0%,100%{transform:translateY(0)}40%{transform:translateY(-16px)}60%{transform:translateY(-16px)}}
-  @keyframes g-correr{0%{transform:translateX(-14px) rotate(-6deg)}50%{transform:translateX(14px) rotate(6deg)}100%{transform:translateX(-14px) rotate(-6deg)}}
+  @keyframes g-correr{0%{transform:translateX(-10px) rotate(-6deg)}50%{transform:translateX(10px) rotate(6deg)}100%{transform:translateX(-10px) rotate(-6deg)}}
+  /* W1-A1 (2026-12-01): bino.css (biblioteca) define bino-corre / bino-circulos /
+     bino-patina con ±38 % / ±26 % hacia la DERECHA; con el wrap en el borde
+     derecho el arte visible salía ~19 px (390) y ~29–31 px (escritorio). Esta
+     hoja inline carga DESPUÉS del <link> a bino.css, así que estos @keyframes
+     con el mismo nombre mandan (no se toca bino.css). La excursión a la
+     IZQUIERDA se conserva intacta (-38 % / -26 %): es la que deja el hueco
+     burbuja↔personaje de 13,12 px (390) / 17,40 px (escritorio) medido en
+     S-12; solo se recorta la excursión a la DERECHA a +6 % (≈7 px escritorio,
+     ≈6 px móvil) + rotación, dentro del margen que deja moverBinoA. Si se
+     toca bino-corre, re-correr el barrido de solape (ítem 23). */
+  @keyframes bino-corre{0%{transform:translateX(-38%) rotate(-4deg)}25%{transform:translateX(-8%) rotate(3deg) translateY(-4px)}50%{transform:translateX(4%) rotate(-3deg)}75%{transform:translateX(6%) rotate(3deg) translateY(-4px)}100%{transform:translateX(-38%) rotate(-4deg)}}
+  @keyframes bino-circulos{0%{transform:translate(0,0) rotate(0deg)}25%{transform:translate(6%,-14%) rotate(8deg)}50%{transform:translate(0,-22%) rotate(0deg)}75%{transform:translate(-26%,-14%) rotate(-8deg)}100%{transform:translate(0,0) rotate(0deg)}}
+  @keyframes bino-patina{0%{transform:translateX(-26%) rotate(-6deg)}50%{transform:translateX(6%) rotate(6deg)}100%{transform:translateX(-26%) rotate(-6deg)}}
   @keyframes g-reir{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg) scale(1.05)}75%{transform:rotate(7deg) scale(1.05)}}
   @keyframes g-sacudir{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
   @keyframes g-flotar{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
@@ -802,6 +825,10 @@ function misionesAsesor(a){
 }
 
 /* ---------- búsquedas ---------- */
+/* Palabras que no identifican a nadie (W1-A4): sin ellas, "qué es el ns" caía
+   en buscarAsesor porque "que" aparece en ENRIQUE, VAZQUEZ... (3 asesores) y
+   el chat devolvía la lista de asesores en vez de la definición del NS. */
+var STOPWORDS = ["que","como","cual","cuales","cuando","donde","quien","quienes","para","con","por","los","las","del","una","unos","unas","este","esta","estos","estas","eso","esa","esos","son","hay","mas","cada","sobre","entre","hasta","desde","sin","sus","mis","tus"];
 function buscarAsesor(q){
   var lista = D().por_asesor || [];
   if(!lista.length){
@@ -817,7 +844,7 @@ function buscarAsesor(q){
     if(nom.indexOf(nq2) >= 0 || log.indexOf(nq2) >= 0) return true;
     var partes = nom.split(" ");
     if(partes.indexOf(nq2) >= 0) return true;
-    var palabras = nq2.split(" ").filter(function(w){ return w.length >= 3; });
+    var palabras = nq2.split(" ").filter(function(w){ return w.length >= 3 && STOPWORDS.indexOf(w) < 0; });
     return palabras.length > 0 && palabras.every(function(w){ return nom.indexOf(w) >= 0; });
   });
 }
@@ -1171,7 +1198,7 @@ function totalesSemana(){
     ps.forEach(function(x){ var v = num(x[f]), ww = num(x[w]); if(v != null && ww){ s += v * ww; sw += ww; } });
     return sw ? s / sw : null;
   };
-  var ate = sum("atendidas"), dem = sum("demoradas");
+  var ate0 = sum("atendidas"), dem = sum("demoradas");
   var pcs = D().por_cartera_semana || [];
   var carteras = pcs.length;
   if(!carteras){
@@ -1179,15 +1206,26 @@ function totalesSemana(){
     ps.forEach(function(x){ if(x.campana_dominante || x.campana) seen[x.campana_dominante || x.campana] = true; });
     carteras = Object.keys(seen).length || null;
   }
+  /* Volúmenes (recibidas/atendidas/abandonadas) desde por_cartera_semana:
+     por asesor NO existen — sonda Q-CD: las abandonadas no traen usuario
+     (239.717 de 239.947 en nov 2026), así que recibidas/abandonadas no son
+     atribuibles por asesor y por_asesor_semana no las trae. Por cartera sí
+     se publican y cuadran (rec = ate + ab). Sin por_cartera_semana (JSON
+     viejo / respaldo) se conserva el comportamiento anterior. */
+  var sumC = function(f){ return pcs.reduce(function(a,x){ return a + (num(x[f]) || 0); }, 0); };
+  var tieneCartera = pcs.length && pcs[0].recibidas != null;
+  var rec = tieneCartera ? sumC("recibidas") : ((ps[0] && ps[0].recibidas != null) ? sum("recibidas") : null);
+  var ate = tieneCartera ? sumC("atendidas") : ate0;
+  var ab = tieneCartera ? sumC("abandonadas") : ((ps[0] && ps[0].abandonadas != null) ? sum("abandonadas") : null);
   return {
-    recibidas: (ps[0] && ps[0].recibidas != null) ? sum("recibidas") : null,
+    recibidas: rec,
     atendidas: ate,
-    abandonadas: (ps[0] && ps[0].abandonadas != null) ? sum("abandonadas") : null,
+    abandonadas: ab,
     demoradas: dem,
     tmo: wavg("tmo_seg", "atendidas"),
     nps: wavg("nps", "encuestas"),
     asa: wavg("asa_seg", "atendidas"),
-    atencion: (ate && sum("recibidas")) ? ate / sum("recibidas") * 100 : null,
+    atencion: (ate && rec) ? ate / rec * 100 : null,
     encuestas: sum("encuestas"),
     fcr: wavg("fcr", "atendidas"),
     asesores: ps.length,
@@ -1259,11 +1297,14 @@ function candidatasExamen(){
   }
   /* clave: estable por pregunta (tipo + sujeto); vista: gráfico que la responde.
      El peso ordena la ronda; la ronda 1 (sin excluir nada) es la de siempre. */
-  function q(peso, clave, vista, pregunta, correcta, distractores){
+  /* correctas: respuestas válidas (empate en el extremo: p. ej. dos carteras
+     con el mismo peor NS). Sin empate es null y solo vale `correcta`. */
+  function q(peso, clave, vista, pregunta, correcta, distractores, correctas){
     if(correcta == null) return;
     var ops = unica4([correcta].concat(distractores || []));
     if(ops.length < 4) return;
-    cands.push({peso: peso, clave: clave, vista: vista, pregunta: pregunta, opciones: shuffle(ops), correcta: String(correcta)});
+    cands.push({peso: peso, clave: clave, vista: vista, pregunta: pregunta, opciones: shuffle(ops), correcta: String(correcta),
+      correctas: (correctas && correctas.length > 1) ? correctas.map(function(c){ return String(c); }) : null});
   }
   function tmoC(c){ return c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg; }
   var RANGO_PEOR = ["peor", "segundo peor", "tercer peor"];
@@ -1273,7 +1314,7 @@ function candidatasExamen(){
      El 1.º de cada familia conserva el peso de siempre (100/95/90/85/80/75/70)
      para que la ronda 1 sea exactamente la de antes; el 2.º y 3.º van por
      debajo de 80, así no se cuelan en la ronda 1. */
-  function top3(lista, pesos, clavePref, vista, textoFn){
+  function top3(lista, pesos, clavePref, vista, textoFn, valorFn){
     if(lista.length < 4) return;
     for(var i = 0; i < 3; i++){
       var s = lista[i];
@@ -1282,7 +1323,16 @@ function candidatasExamen(){
       for(var j = 0; j < lista.length && dist.length < 3; j++){
         if(j !== i) dist.push(lista[j].nombre || lista[j].cartera);
       }
-      q(pesos[i], clavePref + ":" + nom, vista, textoFn(i), nom, dist);
+      /* Empate en el 1.º (p. ej. peor NS 89,8 en dos carteras): todas las
+         empatadas en el extremo son respuesta válida, no solo la primera
+         que deja el sort. Solo el rango 1: el 2.º/3.º con empate es ambiguo. */
+      var correctas = null;
+      if(i === 0 && valorFn){
+        var v0 = valorFn(lista[0]);
+        var emp = lista.filter(function(x){ return valorFn(x) === v0; });
+        if(emp.length > 1) correctas = emp.map(function(x){ return x.nombre || x.cartera; });
+      }
+      q(pesos[i], clavePref + ":" + nom, vista, textoFn(i), nom, dist, correctas);
     }
   }
   var mesNombre = nombreMes(d.mes);
@@ -1297,35 +1347,43 @@ function candidatasExamen(){
     /* NS por cartera: 3 peores (100/99/98) y 3 mejores (55/54/53) */
     var porNS = cart.filter(function(c){ return c.ns != null; }).sort(function(a,b){ return a.ns - b.ns; });
     top3(porNS, [100, 69, 68], "ns-peor", "ns-cartera", function(i){
-      return "¿Qué cartera tiene el " + RANGO_PEOR[i] + " NS en " + mesNombre + "?"; });
+      return "¿Qué cartera tiene el " + RANGO_PEOR[i] + " NS en " + mesNombre + "?"; },
+      function(c){ return c.ns; });
     var porNSMejor = porNS.slice().reverse();
     top3(porNSMejor, [55, 54, 53], "ns-mejor", "ns-cartera-mejor", function(i){
-      return "¿Qué cartera tiene el " + RANGO_MEJOR[i] + " NS en " + mesNombre + "?"; });
+      return "¿Qué cartera tiene el " + RANGO_MEJOR[i] + " NS en " + mesNombre + "?"; },
+      function(c){ return c.ns; });
     /* TMO por cartera: 3 peores (95/94/93) y 3 mejores (52/51/50) */
     var porTMO = cart.filter(function(c){ return tmoC(c) != null; }).sort(function(a,b){ return tmoC(b) - tmoC(a); });
     top3(porTMO, [95, 67, 66], "tmo-peor", "tmo-cartera", function(i){
-      return "¿Cuál es la cartera con el " + RANGO_PEOR[i] + " TMO en " + mesNombre + "?"; });
+      return "¿Cuál es la cartera con el " + RANGO_PEOR[i] + " TMO en " + mesNombre + "?"; },
+      function(c){ return tmoC(c); });
     var porTMOMejor = porTMO.slice().reverse();
     top3(porTMOMejor, [52, 51, 49], "tmo-mejor", "tmo-cartera-mejor", function(i){
-      return "¿Cuál es la cartera con el " + RANGO_MEJOR[i] + " TMO en " + mesNombre + "?"; });
+      return "¿Cuál es la cartera con el " + RANGO_MEJOR[i] + " TMO en " + mesNombre + "?"; },
+      function(c){ return tmoC(c); });
     /* FCR más bajo por cartera (muestra fcrN ≥ 100; si no alcanza, cualquier fcr) — 90/89/88 */
     var conFCR = cart.filter(function(c){ return c.fcr != null && (c.fcrN || 0) >= 100; });
     if(conFCR.length < 4) conFCR = cart.filter(function(c){ return c.fcr != null; });
     var porFCR = conFCR.sort(function(a,b){ return a.fcr - b.fcr; });
     top3(porFCR, [90, 65, 64], "fcr-bajo", "fcr-cartera", function(i){
-      return "¿Qué cartera tiene " + ["el FCR más bajo", "el segundo FCR más bajo", "el tercer FCR más bajo"][i] + " en " + mesNombre + "?"; });
-    /* 0 encuestas: una pregunta por cartera con 0 (85/84/83); si quedan menos
-       de 3, se suma la de menos encuestas con > 0 (62). Sin ningún 0, las 3
-       de menos encuestas (55/54/53). Los distractores nunca tienen 0. */
+      return "¿Qué cartera tiene " + ["el FCR más bajo", "el segundo FCR más bajo", "el tercer FCR más bajo"][i] + " en " + mesNombre + "?"; },
+      function(c){ return c.fcr; });
+    /* 0 encuestas: UNA pregunta (85) que acepta CUALQUIER cartera con 0 y
+       cuyas opciones cubren TODAS las de 0 (antes: una por cartera y la
+       pregunta tomaba solo la de más atendidas; MODERNA ni aparecía como
+       opción). Los distractores que sobran son las de menos encuestas > 0.
+       Si quedan menos de 3 con 0, se suma la de menos encuestas con > 0 (62).
+       Sin ningún 0, las 3 de menos encuestas (55/54/53). */
     var ceroEnc = cart.filter(function(c){ return c.encuestas === 0; });
     var pocasEnc = cart.filter(function(c){ return c.encuestas > 0; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
     if(ceroEnc.length){
       ceroEnc.sort(function(a,b){ return (b.atendidas || 0) - (a.atendidas || 0); });
-      for(var z = 0; z < Math.min(3, ceroEnc.length); z++){
-        q([85, 63, 62][z], "encuestas-0:" + ceroEnc[z].cartera, "encuestas-cartera",
-          "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
-          ceroEnc[z].cartera, pocasEnc.slice(0, 3).map(function(c){ return c.cartera; }));
-      }
+      var todasCero = ceroEnc.map(function(c){ return c.cartera; });
+      var distCero = todasCero.slice(1).concat(pocasEnc.map(function(c){ return c.cartera; }));
+      q(85, "encuestas-0:" + ceroEnc[0].cartera, "encuestas-cartera",
+        "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
+        ceroEnc[0].cartera, distCero.slice(0, 3), todasCero);
       if(ceroEnc.length < 3 && pocasEnc.length >= 4){
         q(62, "encuestas-menos:" + pocasEnc[0].cartera, "encuestas-cartera",
           "¿Qué cartera lleva menos encuestas en " + mesNombre + " (sin contar las de 0)?",
@@ -1334,7 +1392,8 @@ function candidatasExamen(){
     } else {
       var porEnc = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
       top3(porEnc, [55, 54, 53], "encuestas-menos", "encuestas-cartera", function(i){
-        return "¿Qué cartera lleva " + ["menos encuestas", "la segunda menor cantidad de encuestas", "la tercera menor cantidad de encuestas"][i] + " en " + mesNombre + "?"; });
+        return "¿Qué cartera lleva " + ["menos encuestas", "la segunda menor cantidad de encuestas", "la tercera menor cantidad de encuestas"][i] + " en " + mesNombre + "?"; },
+        function(c){ return c.encuestas; });
     }
     /* Más encuestas por cartera (46) y más atendidas por cartera (47) */
     var porEncMas = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return b.encuestas - a.encuestas; });
@@ -1372,10 +1431,12 @@ function candidatasExamen(){
     var porASA = ases.filter(function(a){ return a.asa_seg != null && (a.atendidas || 0) >= 20; })
       .sort(function(a,b){ return b.asa_seg - a.asa_seg; });
     top3(porASA, [80, 61, 60], "asa-alto", "asa-asesor", function(i){
-      return "¿Quién " + ["tarda más en contestar (ASA)", "es el segundo que más tarda en contestar (ASA)", "es el tercero que más tarda en contestar (ASA)"][i] + "?"; });
+      return "¿Quién " + ["tarda más en contestar (ASA)", "es el segundo que más tarda en contestar (ASA)", "es el tercero que más tarda en contestar (ASA)"][i] + "?"; },
+      function(a){ return a.asa_seg; });
     var porASAMejor = porASA.slice().reverse();
     top3(porASAMejor, [41, 39, 38], "asa-bajo", "asa-asesor-mejor", function(i){
-      return "¿Quién " + ["tarda menos en contestar (ASA)", "es el segundo que menos tarda en contestar (ASA)", "es el tercero que menos tarda en contestar (ASA)"][i] + "?"; });
+      return "¿Quién " + ["tarda menos en contestar (ASA)", "es el segundo que menos tarda en contestar (ASA)", "es el tercero que menos tarda en contestar (ASA)"][i] + "?"; },
+      function(a){ return a.asa_seg; });
   }
   if(serie && serie.length >= 2){
     /* Cambio del NS vs el mes anterior: los 3 pares de meses más recientes (75/57/56) */
@@ -1402,7 +1463,8 @@ function candidatasExamen(){
       return { cartera: c.cartera, fails: fails, ns: c.ns };
     }).sort(function(a,b){ return (b.fails - a.fails) || ((a.ns || 0) - (b.ns || 0)); });
     if(riesgos.length >= 4 && riesgos[0].fails > 0) top3(riesgos, [70, 59, 58], "riesgo-semana", "misiones-semana", function(i){
-      return "¿Qué cartera " + ["tiene más misiones en riesgo esta semana", "tiene la segunda mayor cantidad de misiones en riesgo esta semana", "tiene la tercera mayor cantidad de misiones en riesgo esta semana"][i] + "?"; });
+      return "¿Qué cartera " + ["tiene más misiones en riesgo esta semana", "tiene la segunda mayor cantidad de misiones en riesgo esta semana", "tiene la tercera mayor cantidad de misiones en riesgo esta semana"][i] + "?"; },
+      function(r){ return r.fails; });
   }
   if(!cart){
     /* Modo foto (sin por_cartera en vivo): mismas alertas desde la foto y la
@@ -1613,7 +1675,14 @@ function graficoPregunta(p){
       var porNS = cart.filter(function(c){ return c.ns != null; }).sort(function(a,b){ return a.ns - b.ns; });
       if(p.vista === "ns-cartera-mejor") porNS.reverse();
       tit = "NS por cartera · " + mesNombre + (p.vista === "ns-cartera" ? " (peor arriba)" : " (mejor arriba)");
+      /* Empate en el extremo: se dice explícito, no solo con dos barras iguales. */
+      var notaEmpNS = "";
+      if(porNS.length >= 2 && porNS[0].ns === porNS[1].ns){
+        var empNS = porNS.filter(function(c){ return c.ns === porNS[0].ns; }).map(function(c){ return c.cartera; });
+        notaEmpNS = "<div class='ex-gfuente'>Empate en " + (p.vista === "ns-cartera" ? "el peor" : "el mejor") + " NS: " + esc(empNS.join(" y ")) + " (" + fmtPct1(porNS[0].ns) + ")</div>";
+      }
       return barras(tit, porNS.map(function(c){ return {et: c.cartera, v: c.ns, txt: fmtPct1(c.ns)}; }), 0, 100) +
+        notaEmpNS +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "tmo-cartera":
@@ -1637,7 +1706,12 @@ function graficoPregunta(p){
       if(!cart) return tablaGlobal() + pie();
       var porEnc = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
       var fEnc = porEnc.map(function(c){ return {et: c.cartera, v: c.encuestas, txt: fmtInt(c.encuestas)}; });
+      /* Más de una cartera con 0: se listan todas, para que el empate se vea. */
+      var cerosEnc = porEnc.filter(function(c){ return c.encuestas === 0; }).map(function(c){ return c.cartera; });
+      var notaCero = cerosEnc.length > 1
+        ? "<div class='ex-gfuente'>Carteras con 0 encuestas: " + esc(cerosEnc.join(" y ")) + "</div>" : "";
       return barras("Encuestas por cartera · " + mesNombre + " (menos arriba)", fEnc, 0, maxDe(fEnc)) +
+        notaCero +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "asa-asesor":
@@ -1920,14 +1994,17 @@ function lanzarExamen(forzado){
     botones.forEach(function(b){
       b.addEventListener("click", function(){
         var elegida = p.opciones[Number(b.getAttribute("data-i"))];
-        var ok = elegida === p.correcta;
+        /* Empate: vale cualquiera de las empatadas (p.correctas); sin empate,
+           solo p.correcta. */
+        var ok = p.correctas ? p.correctas.indexOf(elegida) >= 0 : elegida === p.correcta;
         respuestas.push({pregunta:p.pregunta, opcion:elegida, correcta:ok,
-          correctaTexto:p.correcta, clave:p.clave, consultoGrafico: !!consulto[idx]});
+          correctaTexto:(p.correctas && p.correctas.length > 1) ? p.correctas.join(" o ") : p.correcta, clave:p.clave, consultoGrafico: !!consulto[idx]});
         botones.forEach(function(x){ x.disabled = true; });
         b.classList.add(ok ? "ok" : "mal");
         if(!ok){
           botones.forEach(function(x){
-            if(p.opciones[Number(x.getAttribute("data-i"))] === p.correcta) x.classList.add("ok");
+            var opx = p.opciones[Number(x.getAttribute("data-i"))];
+            if(p.correctas ? p.correctas.indexOf(opx) >= 0 : opx === p.correcta) x.classList.add("ok");
           });
         }
         setTimeout(function(){
@@ -2247,13 +2324,51 @@ function lanzarConfeti(){
     setTimeout((function(el){ return function(){ if(el.parentNode) el.parentNode.removeChild(el); }; })(p), 3200);
   }
 }
+/* W1-A1 (2026-12-01): el CONJUNTO entero (botón 62 px + personaje + burbuja)
+   debe quedar dentro del viewport. Antes solo se garantizaba el botón: la
+   burbuja se extiende 476 px (escritorio: right 186 + ancho 290) / 358 px
+   (móvil: right 148 + ancho 210) a la izquierda del borde derecho del wrap y
+   se cortaba en alertas/jugar (390: 6/6 fuera, left −98…−156; 1366: 4/6;
+   1920: 3/6). Además la tarjeta puede estar bajo el fold (viewport corto):
+   se centra ANTES de medir; si no, Bino queda en y=830 y la flecha en
+   y≈934–963, fuera de pantalla (S-14 P1, viewport 900 px). */
 function moverBinoA(el){
   if(!el || REDUCED) return;
+  /* 1) Traer la tarjeta a la vista, centrada. 'instant' (o 'auto' sin
+     scroll-behavior:smooth en el CSS) para que el rect medido después ya sea
+     el final: con desplazamiento animado la flecha de los 500 ms caería a
+     mitad de scroll. No se restaura el scroll al devolver a Bino: devolverBino
+     solo suelta left/top para no sacudir la página dos veces. */
+  try{ el.scrollIntoView({block:"center", behavior:"instant"}); }catch(e){}
   var r = el.getBoundingClientRect();
+  var vw = window.innerWidth, vh = window.innerHeight;
+  var movil = vw <= 640; /* mismo corte que el CSS de la burbuja */
   var bw = 62, bh = 62;
+  /* 2) Extensión de la burbuja a la izquierda del borde derecho del wrap:
+     right + ancho (con su max-width, igual que el CSS). */
+  var bocaW = movil ? Math.min(210, vw - 172) : Math.min(290, vw - 210);
+  var burbujaExt = (movil ? 148 : 186) + bocaW;
+  /* 3) Excursión máxima del conjunto a la derecha del borde derecho del wrap:
+     el botón con g-correr (±10 px + rotación ≈ 3 px) manda sobre el personaje
+     (corre/circulos/patina recortados a +6 % ≈ 8 px + rotación). */
+  var DER_MAX = 14;
+  var minLeft = 8 + burbujaExt - bw;   /* burbuja dentro por la izquierda */
+  var maxLeft = vw - bw - 8 - DER_MAX; /* botón/personaje dentro por la derecha */
+  /* 4) Lado: a la izquierda de la tarjeta si cabe la burbuja; si no, a la
+     derecha (rama que ya existía). El clamp final deja el conjunto dentro
+     aunque la tarjeta esté pegada a un borde (a 390 el intervalo es [304,306]:
+     el wrap queda pegado al borde derecho y la burbuja puede tapar parte de
+     la tarjeta — el texto de la alerta sigue legible, que es lo que manda). */
   var left = r.left - bw - 14;
-  if(left < 8) left = Math.min(r.right + 14, window.innerWidth - bw - 8);
-  var top = Math.max(8, Math.min(r.top + r.height / 2 - bh / 2, window.innerHeight - bh - 8));
+  if(left < minLeft) left = r.right + 14;
+  left = Math.max(minLeft, Math.min(left, maxLeft));
+  /* 5) Arriba: el personaje flota sobre el botón (móvil: 190 px + 72 px de
+     alto + hasta ~28 px de salto vertical; escritorio: 70 px + 90 px + ~35 px)
+     y la burbuja crece hacia arriba. Con la tarjeta centrada el wrap cae a
+     mitad de pantalla y sobra; este clamp es la red de seguridad para el caso
+     en que centrar no alcance (tarjeta cerca del borde superior del documento). */
+  var arribaNeed = movil ? 245 : 150;
+  var top = Math.max(arribaNeed, Math.min(r.top + r.height / 2 - bh / 2, vh - bh - 8));
   wrapEl.style.left = left + "px"; wrapEl.style.top = top + "px";
   wrapEl.style.right = "auto"; wrapEl.style.bottom = "auto";
 }
@@ -2505,10 +2620,24 @@ function runSelfTest(){
     check("panel visible", !$("bino-panel").hidden);
     check("saludo presente", $("bino-messages").textContent.indexOf("Bino") >= 0);
     check("chips presentes", $("bino-chips").children.length >= 5);
+    /* Expectativas DINÁMICAS (W1-A4): el NS y el peor NS se calculan del dato
+       vigente (vivo o foto) en el momento del check, para que el self-test no
+       se vuelva a pudrir con cada publicación. La comparación es sin
+       acentos/mayúsculas porque el vivo trae los nombres en mayúsculas
+       ("CRISTOBAL...") y la foto en título ("Cristóbal..."). "qué es el ns"
+       sigue esperando "demoradas": la definición no es un dato; su fallo era
+       de enrutado (buscarAsesor tragaba "que") y se arregló con STOPWORDS. */
+    function peorApoyo(){
+      var lista = (D().por_asesor || []).filter(function(a){ return a.atendidas >= 20 && a.ns != null; })
+        .sort(function(a, b){ return a.ns - b.ns; });
+      if(lista.length) return primerNombre(lista[0].nombre);
+      var ap = (SNAPSHOT.apoyo || []).slice().sort(function(a, b){ return a.ns - b.ns; });
+      return ap.length ? primerNombre(ap[0].nombre) : "";
+    }
     var pruebas = [
       ["hola", "Bino"],
-      ["cómo va el ns", "91,4"],
-      ["quién necesita apoyo", "Cristóbal"],
+      ["cómo va el ns", function(){ return fmtPct1(D().kpis.ns).replace(" %", ""); }],
+      ["quién necesita apoyo", peorApoyo],
       ["karen", "KAREN FERNANDA"],
       ["qué es el ns", "demoradas"],
       ["bradescard", "BRADESCARD"],
@@ -2523,7 +2652,8 @@ function runSelfTest(){
     ];
     pruebas.forEach(function(p){
       var r = responder(p[0]);
-      check("«" + p[0] + "» → " + p[1], typeof r === "string" && r.length > 20 && r.indexOf(p[1]) >= 0);
+      var esperado = (typeof p[1] === "function") ? p[1]() : p[1];
+      check("«" + p[0] + "» → " + esperado, typeof r === "string" && r.length > 20 && norm(r).indexOf(norm(esperado)) >= 0);
     });
     check("datos cargados", !!state.data && !!state.data.kpis);
     /* módulo Bino con los 4 personajes */
@@ -2539,12 +2669,26 @@ function runSelfTest(){
         {nombre:"Asesor 100", atendidas:8, demoradas:0, tmo_seg:420, asa_seg:8, nps:40, encuestas:2, fcr:80, campana_dominante:"LALA"}
       ];
     }
+    /* Suma esperada DINÁMICA (W1-A4 + fusión W2-A7 con W2-A3): con dato de
+       semana es la suma que muestra la vista semana — desde por_cartera_semana
+       (816 con el JSON 07:11) cuando existe, porque totalesSemana() suma los
+       volúmenes por cartera (W2-A3); sin ella, la suma por asesor (811) y sin
+       dato de semana, los 20 sintéticos que se inyectan arriba. Antes el check
+       pedía siempre 20 y fallaba en vivo. */
+    var pcSem = state.data.por_cartera_semana || [];
+    var psSem = state.data.por_asesor_semana || [];
+    var esperadoSemana = (pcSem.length && pcSem[0].recibidas != null)
+      ? fmtInt(pcSem.reduce(function(a, x){ return a + (x.atendidas || 0); }, 0))
+      : (psSem.length
+        ? fmtInt(psSem.reduce(function(a, x){ return a + (x.atendidas || 0); }, 0))
+        : "20");
+    var esperadoSemanaPlano = esperadoSemana.replace(/\./g, "");
     aplicarVista("semana");
     check("vista semana: chip dice semana", $("vista-chip").textContent.indexOf("semana") >= 0);
-    check("vista semana: atendidas suman 20", $("m-atendidas").textContent.replace(/\./g, "") === "20");
+    check("vista semana: atendidas suman " + esperadoSemana, $("m-atendidas").textContent.replace(/\./g, "") === esperadoSemanaPlano);
     aplicarVista("mes");
     check("vista mes: chip dice mes", $("vista-chip").textContent.indexOf("mes") >= 0);
-    check("vista mes: atendidas restauradas", $("m-atendidas").textContent.replace(/\./g, "") !== "20");
+    check("vista mes: atendidas restauradas", $("m-atendidas").textContent.replace(/\./g, "") !== esperadoSemanaPlano);
     state.data.por_asesor_semana = respaldoSemana || [];
     /* examen */
     var preg = generarPreguntas();
