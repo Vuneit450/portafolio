@@ -317,6 +317,28 @@
   #bino-examen .ex-gfila b{flex:0 0 auto;color:#0D2340;font-size:12.5px}
   #bino-examen .ex-gfuente{margin-top:8px;font-size:11.5px;font-weight:600;color:#667085}
   #bino-examen .ex-consulto{color:#0E7490;font-weight:700;white-space:nowrap}
+  /* Ver gráfico del tablero (Fase 1, 2026-12-01): el gráfico que se consulta
+     es el componente del tablero clonado dentro del modal (el modal cubre el
+     tablero, así que no se puede apuntar al de detrás). Barras: crecen al
+     abrirse (transition + ancho fijado tras el pintado). Anillo: barre con
+     transition + conteo del valor. Tarjetas: entrada escalonada. */
+  #bino-examen .ex-gbar i{transition:width .6s ease}
+  #bino-examen .ring{width:140px;height:140px}
+  #bino-examen .ring svg{width:140px;height:140px}
+  #bino-examen .ring .track{stroke:#EAECF0}
+  #bino-examen .ring .prog{transition:stroke-dashoffset .8s ease}
+  #bino-examen .ring .center .v{font-size:30px;color:#0D2340}
+  #bino-examen .ring .center .l{color:#5b6b7f}
+  #bino-examen .ring .center .m{color:#98a2b3}
+  #bino-examen .ex-ring{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  #bino-examen .ex-ring-note .t{font-size:14px;font-weight:700;color:#0D2340}
+  #bino-examen .ex-ring-note .d{font-size:13px;line-height:1.5;color:#475467;margin-top:4px}
+  #bino-examen .ex-metric{animation:ex-metric-in .45s ease both}
+  @keyframes ex-metric-in{from{opacity:0;transform:translateY(6px)}}
+  #bino-examen .ex-donde{margin-top:10px;font-size:12px;line-height:1.5;color:#475467}
+  #bino-examen .ex-donde b{color:#0D2340}
+  #bino-examen .ex-ver-tablero{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:700;color:#0E7490;text-decoration:none}
+  #bino-examen .ex-ver-tablero:hover{text-decoration:underline}
 
   #selftest{position:fixed;left:0;top:0;z-index:10001;background:#fff;color:#000;font-size:11px;white-space:pre-wrap;max-width:100vw}
   @media (max-width:640px){
@@ -329,6 +351,8 @@
     .metric.bino-juega .v,#bino-flecha.on,#bino-bocadillo .zzz,.confeti-pieza{animation:none !important}
     #bino-wrap{transition:none}
     .metric.bino-alerta{box-shadow:0 0 0 3px #D92D20}
+    #bino-examen .ex-gbar i,#bino-examen .ring .prog{transition:none !important}
+    #bino-examen .ex-metric{animation:none !important}
   }
 </style>
 </head>
@@ -1441,6 +1465,106 @@ function generarPreguntas(excluir){
   }
   return elegidas;
 }
+/* ---------- Ver gráfico del tablero (Fase 1, 2026-12-01) ----------
+   El modal del examen cubre el tablero, así que el gráfico se renderiza
+   DENTRO del modal: donde la Portada tiene el componente (anillo NS del
+   hero, tarjetas de «El mes en números»), se clona con animación; donde el
+   desglose solo existe en Tableau (por cartera / por asesor / serie /
+   misiones), se animan las barras del examen con el mismo dato y se dice
+   dónde vive en el tablero, con enlace secundario a la vista Tableau.
+   La Portada NO tiene gráfico por cartera: ese gráfico vive en Tableau. */
+var EX_CIRC = 502.65; /* 2*pi*80, igual que CIRC del hero (otro IIFE) */
+var VISTAS_TABLERO = {
+  direccion: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin",
+  operacion: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Operacin",
+  asesores: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Asesores",
+  analisis: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Anlisis",
+  piso3d: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Piso3D"
+};
+/* Etiqueta «dónde vive» + enlace secundario a la vista Tableau (vistaKey
+   es una clave de VISTAS_TABLERO; sin ella solo va la etiqueta). */
+function dondeHtml(texto, vistaKey){
+  var h = "<div class='ex-donde'>" + texto + "</div>";
+  var url = vistaKey && VISTAS_TABLERO[vistaKey];
+  if(url) h += "<a class='ex-ver-tablero' target='_top' rel='noopener' href='" + url + "'>Ver en el tablero ↗</a>";
+  return h;
+}
+/* Clon del anillo NS del hero: mismo SVG, mismo CSS .ring/.prog. Se pinta
+   vacío (dashoffset = EX_CIRC) y animarPanelGrafico lo barre al valor con
+   transition + conteo del número. Sin ids: el hero ya usa ring-prog/ns-valor. */
+function anilloNSHtml(ns, vsTxt, detalleTxt){
+  var off = (EX_CIRC * (1 - ns / 100)).toFixed(1);
+  var h = "<div class='ex-ring'><div class='ring' role='img' aria-label='Nivel de servicio " + esc(fmtPct1(ns)) + ", meta 90 por ciento'>" +
+    "<svg width='140' height='140' viewBox='0 0 196 196'>" +
+    "<circle class='track' cx='98' cy='98' r='80'></circle>" +
+    "<circle class='prog' cx='98' cy='98' r='80' stroke-dasharray='502.65' stroke-dashoffset='502.65' data-off='" + off + "'></circle></svg>" +
+    "<div class='center'><span class='v ex-ring-valor' data-contar='" + ns + "' data-formato='pct1'>" + esc(fmtPct1(ns)) + "</span>" +
+    "<span class='l'>NIVEL DE SERVICIO</span><span class='m'>META 90&nbsp;%</span></div></div>";
+  h += "<div class='ex-ring-note'>";
+  if(vsTxt) h += "<div class='t'>" + esc(vsTxt) + "</div>";
+  if(detalleTxt) h += "<div class='d'>" + esc(detalleTxt) + "</div>";
+  h += "</div></div>";
+  return h;
+}
+/* Clon de una tarjeta de «El mes en números»: misma clase .metric del tablero. */
+function tarjetaHtml(k, v, s, delay){
+  var d = delay ? " style='animation-delay:" + delay + "ms'" : "";
+  return "<div class='metric ex-metric'" + d + "><div class='k'>" + esc(k) + "</div>" +
+    "<div class='v'>" + esc(v) + "</div><div class='s'>" + esc(s) + "</div></div>";
+}
+/* Anima el panel ya abierto: las barras crecen (ancho final en data-w, con
+   delay escalonado por fila), el anillo barre (dashoffset final en data-off)
+   y el valor del anillo cuenta de 0 al final. Con reduced-motion, todo va
+   al valor final de golpe. Se llama al abrir el panel, no al pintarlo. */
+function animarPanelGrafico(panel){
+  if(!panel) return;
+  var barrasEl = panel.querySelectorAll(".ex-gbar i");
+  var progEl = panel.querySelector(".ring .prog");
+  var valorEl = panel.querySelector("[data-contar]");
+  var fijar = function(){
+    barrasEl.forEach(function(el, i){
+      el.style.transitionDelay = (i * 60) + "ms";
+      el.style.width = el.getAttribute("data-w") + "%";
+    });
+    if(progEl) progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
+  };
+  if(REDUCED){ fijar(); return; }
+  /* Reapertura: volver a 0 sin transición, para que vuelva a crecer. */
+  barrasEl.forEach(function(el){ el.style.transition = "none"; el.style.width = "0%"; });
+  if(progEl){ progEl.style.transition = "none"; progEl.style.strokeDashoffset = "502.65"; }
+  void panel.offsetWidth; /* reflow: el 0 se pinta antes de fijar el final */
+  barrasEl.forEach(function(el){ el.style.transition = ""; });
+  if(progEl) progEl.style.transition = "";
+  /* Doble rAF: el estado 0 tiene que pintarse antes de fijar el final,
+     si no la transición no se ve. */
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      fijar();
+      if(valorEl){
+        var fin = parseFloat(valorEl.getAttribute("data-contar"));
+        var fmt = valorEl.getAttribute("data-formato") || "pct1";
+        var formatear = function(v){
+          if(fmt === "pct1") return fmtPct1(v);
+          if(fmt === "int") return fmtInt(v);
+          if(fmt === "mmss") return fmtMMSS(v);
+          return String(v);
+        };
+        if(!isNaN(fin)){
+          var t0 = null;
+          valorEl.textContent = formatear(0);
+          var paso = function(ts){
+            if(t0 == null) t0 = ts;
+            var k = Math.min(1, (ts - t0) / 800);
+            valorEl.textContent = formatear(fin * k);
+            if(k < 1) requestAnimationFrame(paso);
+            else valorEl.textContent = formatear(fin);
+          };
+          requestAnimationFrame(paso);
+        }
+      }
+    });
+  });
+}
 /* Gráfico de una pregunta del examen (desde la ronda 2): el mismo JSON vivo
    del examen, en barras/tabla HTML simple, sin librerías. Las filas van
    ordenadas por la métrica de la pregunta, así la respuesta se lee del gráfico.
@@ -1460,8 +1584,10 @@ function graficoPregunta(p){
     var h = "<div class='ex-gtit'>" + esc(titulo) + "</div>";
     filas.forEach(function(f){
       var w = (maxV > minV) ? Math.max(4, Math.round((f.v - minV) / (maxV - minV) * 100)) : 50;
+      /* La barra se pinta en 0: animarPanelGrafico fija el ancho final
+         (data-w) tras el pintado, con delay escalonado por fila, así crece. */
       h += "<div class='ex-gfila'><span class='ex-get'>" + esc(f.et) + "</span>" +
-        "<span class='ex-gbar'><i style='width:" + w + "%'></i></span><b>" + esc(f.txt) + "</b></div>";
+        "<span class='ex-gbar'><i data-w='" + w + "' style='width:0%'></i></span><b>" + esc(f.txt) + "</b></div>";
     });
     return h;
   }
@@ -1487,7 +1613,8 @@ function graficoPregunta(p){
       var porNS = cart.filter(function(c){ return c.ns != null; }).sort(function(a,b){ return a.ns - b.ns; });
       if(p.vista === "ns-cartera-mejor") porNS.reverse();
       tit = "NS por cartera · " + mesNombre + (p.vista === "ns-cartera" ? " (peor arriba)" : " (mejor arriba)");
-      return barras(tit, porNS.map(function(c){ return {et: c.cartera, v: c.ns, txt: fmtPct1(c.ns)}; }), 0, 100) + pie();
+      return barras(tit, porNS.map(function(c){ return {et: c.cartera, v: c.ns, txt: fmtPct1(c.ns)}; }), 0, 100) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "tmo-cartera":
     case "tmo-cartera-mejor": {
@@ -1496,19 +1623,22 @@ function graficoPregunta(p){
       if(p.vista === "tmo-cartera-mejor") porTMO.reverse();
       tit = "TMO por cartera · " + mesNombre + (p.vista === "tmo-cartera" ? " (peor arriba)" : " (mejor arriba)");
       var fTMO = porTMO.map(function(c){ return {et: c.cartera, v: tmoC(c), txt: fmtMMSS(tmoC(c))}; });
-      return barras(tit, fTMO, 0, maxDe(fTMO)) + pie();
+      return barras(tit, fTMO, 0, maxDe(fTMO)) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "fcr-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porFCR = cart.filter(function(c){ return c.fcr != null; }).sort(function(a,b){ return a.fcr - b.fcr; });
       return barras("FCR por cartera · " + mesNombre + " (más bajo arriba)",
-        porFCR.map(function(c){ return {et: c.cartera, v: c.fcr, txt: fmtPct1(c.fcr)}; }), 0, 100) + pie();
+        porFCR.map(function(c){ return {et: c.cartera, v: c.fcr, txt: fmtPct1(c.fcr)}; }), 0, 100) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "encuestas-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porEnc = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
       var fEnc = porEnc.map(function(c){ return {et: c.cartera, v: c.encuestas, txt: fmtInt(c.encuestas)}; });
-      return barras("Encuestas por cartera · " + mesNombre + " (menos arriba)", fEnc, 0, maxDe(fEnc)) + pie();
+      return barras("Encuestas por cartera · " + mesNombre + " (menos arriba)", fEnc, 0, maxDe(fEnc)) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "asa-asesor":
     case "asa-asesor-mejor": {
@@ -1519,17 +1649,22 @@ function graficoPregunta(p){
       porASA = porASA.slice(0, 8);
       tit = "ASA por asesor · " + mesNombre + (p.vista === "asa-asesor" ? " (más tarda arriba)" : " (menos tarda arriba)");
       var fASA = porASA.map(function(a){ return {et: a.nombre, v: a.asa_seg, txt: a.asa_seg + " s"}; });
-      return barras(tit, fASA, 0, maxDe(fASA)) + pie();
+      return barras(tit, fASA, 0, maxDe(fASA)) +
+        dondeHtml("El detalle por asesor vive en <b>Asesores</b> del tablero; aquí se anima con los mismos datos.", "asesores") + pie();
     }
     case "ns-cambio": {
       if(!serie || serie.length < 2) return tablaGlobal() + pie();
       var ult6 = serie.slice(-6);
       var fSer = ult6.map(function(s){ return {et: nombreMes(s.mes), v: s.ns, txt: fmtPct1(s.ns)}; });
       var ultM = serie[serie.length - 1], antM = serie[serie.length - 2];
+      if(ultM.ns == null || antM.ns == null) return tablaGlobal() + pie();
       var deltaTxt = "De " + nombreMes(antM.mes) + " a " + nombreMes(ultM.mes) + ": " +
         fmtDelta(Math.round((ultM.ns - antM.ns) * 10) / 10);
-      return barras("NS por mes", fSer, 0, 100) +
-        "<div class='ex-gfuente'>" + esc(deltaTxt) + "</div>" + pie();
+      var vsTxt = fmtDelta(Math.round((ultM.ns - antM.ns) * 10) / 10) + " vs " + nombreMes(antM.mes) + " (" + fmtPct1(antM.ns) + ")";
+      return anilloNSHtml(ultM.ns, vsTxt, null) +
+        barras("NS por mes", fSer, 0, 100) +
+        "<div class='ex-gfuente'>" + esc(deltaTxt) + "</div>" +
+        dondeHtml("El anillo es el del tablero; la serie completa por mes vive en <b>Operación</b> (el panorama del mes, en Dirección).", "operacion") + pie();
     }
     case "misiones-semana": {
       if(!semC) return tablaGlobal() + pie();
@@ -1542,43 +1677,125 @@ function graficoPregunta(p){
         if(at != null && at <= 90) fails++;
         return {et: c.cartera, v: fails, txt: fails + " en riesgo · NS " + fmtPct1(c.ns)};
       }).sort(function(a,b){ return b.v - a.v; });
-      return barras("Misiones en riesgo esta semana (más arriba)", riesgos, 0, 4) + pie();
+      return barras("Misiones en riesgo esta semana (más arriba)", riesgos, 0, 4) +
+        dondeHtml("Las misiones se ven en la ficha de cada asesor en el <b>Piso 3D</b>.", "piso3d") + pie();
     }
     case "nps-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porNPS = cart.filter(function(c){ return npsNum(c) != null; }).sort(function(a,b){ return npsNum(b) - npsNum(a); });
       var fNPS = porNPS.map(function(c){ return {et: c.cartera, v: npsNum(c), txt: fmtNPS(c.nps)}; });
       var minN = Math.min.apply(null, fNPS.map(function(f){ return f.v; }));
-      return barras("NPS por cartera · " + mesNombre + " (más alto arriba)", fNPS, Math.min(0, minN), maxDe(fNPS)) + pie();
+      return barras("NPS por cartera · " + mesNombre + " (más alto arriba)", fNPS, Math.min(0, minN), maxDe(fNPS)) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "abandono-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porAb = cart.filter(function(c){ return c.abandono_gt5 != null; }).sort(function(a,b){ return b.abandono_gt5 - a.abandono_gt5; });
       var fAb = porAb.map(function(c){ return {et: c.cartera, v: c.abandono_gt5, txt: fmtPct1(c.abandono_gt5)}; });
-      return barras("Abandono > 5 s por cartera · " + mesNombre + " (más arriba)", fAb, 0, maxDe(fAb)) + pie();
+      return barras("Abandono > 5 s por cartera · " + mesNombre + " (más arriba)", fAb, 0, maxDe(fAb)) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "demoradas-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porDem = cart.filter(function(c){ return c.demoradas != null; }).sort(function(a,b){ return b.demoradas - a.demoradas; });
       var fDem = porDem.map(function(c){ return {et: c.cartera, v: c.demoradas, txt: fmtInt(c.demoradas)}; });
-      return barras("Demoradas por cartera · " + mesNombre + " (más arriba)", fDem, 0, maxDe(fDem)) + pie();
+      return barras("Demoradas por cartera · " + mesNombre + " (más arriba)", fDem, 0, maxDe(fDem)) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "atendidas-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porAte = cart.filter(function(c){ return c.atendidas != null; }).sort(function(a,b){ return b.atendidas - a.atendidas; });
       var fAte = porAte.map(function(c){ return {et: c.cartera, v: c.atendidas, txt: fmtInt(c.atendidas)}; });
-      return barras("Atendidas por cartera · " + mesNombre + " (más arriba)", fAte, 0, maxDe(fAte)) + pie();
+      return barras("Atendidas por cartera · " + mesNombre + " (más arriba)", fAte, 0, maxDe(fAte)) +
+        dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "atendidas-asesor": {
       if(!ases) return tablaGlobal() + pie();
       var porTop = ases.slice().sort(function(a,b){ return (b.atendidas || 0) - (a.atendidas || 0); }).slice(0, 8);
       var fTop = porTop.map(function(a){ return {et: a.nombre, v: a.atendidas || 0, txt: fmtInt(a.atendidas)}; });
-      return barras("Más atendidas por asesor · " + mesNombre, fTop, 0, maxDe(fTop)) + pie();
+      return barras("Más atendidas por asesor · " + mesNombre, fTop, 0, maxDe(fTop)) +
+        dondeHtml("El detalle por asesor vive en <b>Asesores</b> del tablero; aquí se anima con los mismos datos.", "asesores") + pie();
     }
     case "apoyo": {
-      var apoyo = (SNAPSHOT.apoyo || []).slice().sort(function(a,b){ return a.ns - b.ns; });
-      return barras("NS más bajo por asesor (foto del 30 nov)",
-        apoyo.map(function(a){ return {et: a.nombre, v: a.ns, txt: fmtPct1(a.ns)}; }), 0, 100) + pie();
+      /* Estilo listaApoyo(): en vivo, los 5 de NS más bajo con 20+ atendidas;
+         en foto, la lista de respaldo del 30 nov. */
+      var listaAp = null, tituloAp = "NS más bajo por asesor (foto del 30 nov)";
+      if(ases && ases.length){
+        listaAp = ases.filter(function(a){ return (a.atendidas || 0) >= 20 && a.ns != null; })
+          .sort(function(a,b){ return a.ns - b.ns; }).slice(0, 5);
+        tituloAp = "NS más bajo por asesor · " + mesNombre;
+      } else {
+        listaAp = (SNAPSHOT.apoyo || []).slice().sort(function(a,b){ return a.ns - b.ns; });
+      }
+      var hAp = "";
+      if(p.clave && p.clave.indexOf("asa-foto") === 0){
+        /* La pregunta es el ASA de Laura: la lista de NS no la responde;
+           va la tarjeta con su ASA de respaldo. */
+        var laura = null;
+        (SNAPSHOT.apoyo || []).forEach(function(a){ if(a.ns === ALERTAS_RESPALDO.ns_laura) laura = a; });
+        hAp += "<div class='ex-gtit'>ASA · " + esc(mesNombre) + " (foto del 30 nov)</div>" +
+          tarjetaHtml("ASA · " + (laura ? laura.nombre : "Laura"), ALERTAS_RESPALDO.asa_laura + " s", "espera media para contestar · foto del 30 nov");
+      }
+      hAp += barras(tituloAp,
+        listaAp.map(function(a){ return {et: a.nombre, v: a.ns, txt: fmtPct1(a.ns)}; }), 0, 100);
+      hAp += dondeHtml("La lista de apoyo es la del botón «Apoyo» del <b>Piso 3D</b>.", "piso3d");
+      return hAp + pie();
+    }
+    case "global": {
+      /* Globales: el componente clonado del tablero (anillo NS, tarjetas de
+         «El mes en números») o, en foto, la tarjeta con el dato de respaldo.
+         La clave decide cuál: no hay otras preguntas con vista «global». */
+      var kg = d.kpis || {}, eg = d.extras || {};
+      if(p.clave === "ns-global"){
+        var nsG = kg.ns != null ? kg.ns : SNAPSHOT.kpis.ns;
+        var vsG = "", detG = "";
+        if(serie && serie.length >= 2){
+          var ug = serie[serie.length - 1], ag = serie[serie.length - 2];
+          if(ug.ns != null && ag.ns != null)
+            vsG = fmtDelta(Math.round((ug.ns - ag.ns) * 10) / 10) + " vs " + nombreMes(ag.mes) + " (" + fmtPct1(ag.ns) + ")";
+        }
+        if(kg.recibidas != null && kg.atendidas != null)
+          detG = fmtInt(kg.atendidas) + " atendidas de " + fmtInt(kg.recibidas) + " recibidas · " + fmtPct1(eg.nivel_atencion) + " de atención";
+        return "<div class='ex-gtit'>Nivel de servicio · " + esc(mesNombre) + "</div>" +
+          anilloNSHtml(nsG, vsG, detG) +
+          dondeHtml("Este es el <b>anillo de NS del tablero</b>, el del encabezado de la Portada.") + pie();
+      }
+      if(p.clave === "recibidas-global"){
+        return "<div class='ex-gtit'>Recibidas · " + esc(mesNombre) + "</div>" +
+          tarjetaHtml("Recibidas", fmtInt(kg.recibidas != null ? kg.recibidas : SNAPSHOT.kpis.recibidas), "llamadas en el mes") +
+          dondeHtml("Esta es la <b>tarjeta de Recibidas del tablero</b> («El mes en números»).") + pie();
+      }
+      if(p.clave === "tmo-global"){
+        return "<div class='ex-gtit'>TMO · " + esc(mesNombre) + "</div>" +
+          tarjetaHtml("TMO", fmtMMSS(kg.tmo_seg != null ? kg.tmo_seg : SNAPSHOT.kpis.tmo_seg), "tiempo medio de operación") +
+          dondeHtml("Esta es la <b>tarjeta de TMO del tablero</b> («El mes en números»).") + pie();
+      }
+      if(p.clave === "fcr-global"){
+        return "<div class='ex-gtit'>FCR · " + esc(mesNombre) + "</div>" +
+          tarjetaHtml("FCR", fmtPct1(eg.fcr != null ? eg.fcr : SNAPSHOT.extras.fcr), "resolución al primer contacto") +
+          dondeHtml("Esta es la <b>tarjeta de FCR del tablero</b> («El mes en números»).") + pie();
+      }
+      if(p.clave === "misiones-por-asesor"){
+        return "<div class='ex-gtit'>Misiones por asesor</div>" +
+          tarjetaHtml("Misiones", "7", "por asesor") +
+          dondeHtml("Son las 7 misiones de la ficha de cada asesor en el <b>Piso 3D</b>.", "piso3d") + pie();
+      }
+      if(p.clave && p.clave.indexOf("tmo-peor-foto") === 0){
+        return "<div class='ex-gtit'>TMO por cartera · " + esc(mesNombre) + " (foto del 30 nov)</div>" +
+          tarjetaHtml("TMO · CREDIAUTO", fmtMMSS(ALERTAS_RESPALDO.tmo_crediauto), "peor TMO del mes · foto del 30 nov") +
+          dondeHtml("Sin conexión: solo la foto del 30 nov. El desglose por cartera vive en <b>Análisis</b> del tablero.", "analisis") + pie();
+      }
+      if(p.clave && p.clave.indexOf("fcr-foto") === 0){
+        return "<div class='ex-gtit'>FCR · " + esc(mesNombre) + " (foto del 30 nov)</div>" +
+          tarjetaHtml("FCR · BRADESCARD ASISTENCIAS", fmtPct1(ALERTAS_RESPALDO.fcr_bradescard), "resolución al primer contacto · foto del 30 nov") +
+          dondeHtml("Sin conexión: solo la foto del 30 nov. El desglose por cartera vive en <b>Análisis</b> del tablero.", "analisis") + pie();
+      }
+      if(p.clave && p.clave.indexOf("encuestas-0-foto") === 0){
+        return "<div class='ex-gtit'>Encuestas por cartera · " + esc(mesNombre) + " (foto del 30 nov)</div>" +
+          tarjetaHtml("Encuestas · COPPEL VIDA", "0", "respuestas en el mes · foto del 30 nov") +
+          dondeHtml("Sin conexión: solo la foto del 30 nov. El desglose por cartera vive en <b>Análisis</b> del tablero.", "analisis") + pie();
+      }
+      return tablaGlobal() + pie();
     }
     default:
       return tablaGlobal() + pie();
@@ -1690,6 +1907,7 @@ function lanzarExamen(forzado){
         if(panel.hidden){
           if(!panel.innerHTML) panel.innerHTML = graficoPregunta(p);
           panel.hidden = false;
+          animarPanelGrafico(panel);
           consulto[idx] = true;
           btnGraf.textContent = "Ocultar gráfico";
         } else {
@@ -2353,6 +2571,8 @@ function runSelfTest(){
 
 /* ---------- ganchos de prueba (examen) ---------- */
 window.__binoGenerarPreguntas = generarPreguntas;
+window.__binoGraficoPregunta = graficoPregunta;
+window.__binoAnimarGrafico = animarPanelGrafico;
 window.__binoPoolExamen = function(){ return candidatasExamen().map(function(c){ return c.clave; }); };
 window.__binoRefrescarExamen = refrescarDatosExamen;
 window.__binoSetDatos = function(j){ state.data = adaptar(j); state.live = true; return true; };
