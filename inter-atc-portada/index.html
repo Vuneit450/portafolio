@@ -2147,13 +2147,30 @@ function lanzarExamen(forzado){
       refrescarDatosExamen().then(function(res){
         examenFuente = res;
         var matches = resolverIdentidad(nombre);
-        if(matches.length === 1) arrancarConIdentidad(identidadDeLogin(matches[0]));
+        if(matches.length === 1) pasoConfirmar(matches[0]);
         else if(matches.length > 1) pasoSelector(matches);
         else pasoSinCoincidencia();
       });
     };
     $("ex-empezar").addEventListener("click", empezar);
     input.addEventListener("keydown", function(ev){ if(ev.key === "Enter") empezar(); });
+  }
+  /* Coincidencia única: confirmar que es esa persona antes de atar el
+     examen a su login. Sin confirmación, un homónimo no dado de alta
+     quedaba atado al login del asesor y consumía sus intentos. La
+     confirmación no consume intento ni crea registros: solo se registra
+     al empezar el examen, como hoy. */
+  function pasoConfirmar(a){
+    var cartera = a.campana_dominante || a.campana || "";
+    card.innerHTML =
+      "<h2>¿Eres " + esc(a.nombre) + "?</h2>" +
+      "<p class='ex-sub'>Te encontré en el tablero" + (cartera ? " en " + esc(cartera) : "") + ". Confirma que eres tú para empezar con tus intentos.</p>" +
+      "<button class='ex-btn' type='button' id='ex-si-soy'>Sí, soy yo</button>" +
+      "<button class='ex-btn sec' type='button' id='ex-no-soy'>No soy yo</button>";
+    var si = $("ex-si-soy");
+    if(si) si.focus();
+    $("ex-si-soy").addEventListener("click", function(){ arrancarConIdentidad(identidadDeLogin(a)); });
+    $("ex-no-soy").addEventListener("click", function(){ pasoSinCoincidencia(); });
   }
   /* Varios asesores con ese nombre: el usuario elige cuál es, por nombre + cartera. */
   function pasoSelector(matches){
