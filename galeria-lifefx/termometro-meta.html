@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Termómetro de meta — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .mercurio{transition:height 1.6s cubic-bezier(.2,.8,.2,1),y 1.6s cubic-bezier(.2,.8,.2,1)}
+  .hito{transition:fill .4s}
+  .burbuja{animation:sube 1.6s ease-in infinite}
+  @keyframes sube{from{transform:translateY(0);opacity:.9}to{transform:translateY(-46px);opacity:0}}
+  .destella{animation:destella 1s ease-in-out infinite}
+  @keyframes destella{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Termómetro de meta · un número, una meta</h1>
+  <p class="desc">Avance hacia la meta del mes: el mercurio sube desde el bulbo, los hitos 25 / 50 / 75 / 100 % se encienden al cruzarlos y al llegar a la meta el bulbo hierve.</p>
+  <button id="meta">Completar la meta (100 %)</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Termómetro de meta">
+    <!-- tubo -->
+    <rect x="300" y="30" width="40" height="280" rx="20" fill="#0d1620" stroke="#3fc1c7" stroke-width="2"/>
+    <rect id="mercurio" class="mercurio" x="306" y="290" width="28" height="14" rx="14" fill="#e34948"/>
+    <circle cx="320" cy="330" r="34" fill="#0d1620" stroke="#3fc1c7" stroke-width="2"/>
+    <circle id="bulbo" cx="320" cy="330" r="26" fill="#e34948"/>
+    <g id="burbujas"></g>
+    <!-- hitos -->
+    <g font-size="12" fill="#9aa9b9">
+      <circle id="h25" class="hito" cx="352" cy="250" r="5" fill="#263445"/><text x="364" y="254">25 %</text>
+      <circle id="h50" class="hito" cx="352" cy="190" r="5" fill="#263445"/><text x="364" y="194">50 %</text>
+      <circle id="h75" class="hito" cx="352" cy="130" r="5" fill="#263445"/><text x="364" y="134">75 %</text>
+      <circle id="h100" class="hito" cx="352" cy="70" r="5" fill="#263445"/><text x="364" y="74">100 % · meta</text>
+    </g>
+    <text id="cifra" x="470" y="180" fill="#e6edf4" font-size="46" font-weight="700" text-anchor="middle">0 %</text>
+    <text x="470" y="210" fill="#9aa9b9" font-size="13" text-anchor="middle">de la meta del mes</text>
+    <text x="470" y="240" fill="#9aa9b9" font-size="13" text-anchor="middle">Meta: 1.000 unidades</text>
+    <text id="avance" x="470" y="270" fill="#3fc1c7" font-size="13" text-anchor="middle">920 de 1.000</text>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var tuboTop=36, tuboBot=304; // y del mercurio: 304 (0%) -> 36 (100%)
+  function yDe(p){ return tuboBot-(tuboBot-tuboTop)*p/100; }
+  function pintar(p){
+    var m=document.getElementById('mercurio');
+    m.setAttribute('y',yDe(p)); m.setAttribute('height',tuboBot-yDe(p)+6);
+    document.getElementById('cifra').textContent=p+' %';
+    document.getElementById('avance').textContent=Math.round(p*10)+' de 1.000';
+    [['h25',25],['h50',50],['h75',75],['h100',100]].forEach(function(h){
+      document.getElementById(h[0]).setAttribute('fill', p>=h[1] ? '#f5a623' : '#263445');
+    });
+    var b=document.getElementById('bulbo');
+    b.setAttribute('fill', p>=100 ? '#1baf7a' : '#e34948');
+    var cif=document.getElementById('cifra');
+    cif.setAttribute('fill', p>=100 ? '#1baf7a' : '#e6edf4');
+    cif.classList.toggle('destella', p>=100 && !reduce);
+  }
+  function hervir(){
+    var g=document.getElementById('burbujas'); g.innerHTML='';
+    if(reduce) return;
+    for(var i=0;i<7;i++){
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('cx',306+Math.random()*28); c.setAttribute('cy',336);
+      c.setAttribute('r',2+Math.random()*2.5); c.setAttribute('fill','#fff');
+      c.setAttribute('class','burbuja'); c.style.animationDelay=(Math.random()*1.4)+'s';
+      g.appendChild(c);
+    }
+  }
+  var p=0, objetivo=92, t0=null;
+  function animar(ts){
+    if(reduce){ pintar(objetivo); return; }
+    if(!t0) t0=ts;
+    var k=Math.min(1,(ts-t0)/1600), e=1-Math.pow(1-k,3);
+    pintar(Math.round(objetivo*e));
+    if(k<1) requestAnimationFrame(animar);
+  }
+  requestAnimationFrame(animar);
+  document.getElementById('meta').addEventListener('click',function(){
+    objetivo=100; t0=null;
+    var self=this; self.disabled=true; self.textContent='Meta alcanzada ✓';
+    requestAnimationFrame(animar);
+    setTimeout(hervir, 1400);
+  });
+})();
+</script>
+</body>
+</html>

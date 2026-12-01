@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minilíneas · Sparklines — Galería LifeFX</title>
+<style>
+  :root{
+    --fondo:#f3f6f9;
+    --tarjeta:#ffffff;
+    --texto:#142033;
+    --acento:#0f7f86;
+    --marino:#12355b;
+    --verde:#1baf7a;
+    --rojo:#e34948;
+    --ambar:#eda100;
+    --cian:#14B8D4;
+    --borde:#dfe6ec;
+    --muted:#5a6b7c;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:var(--fondo);
+    color:var(--texto);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    line-height:1.45;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:28px 18px 40px}
+  .card{
+    background:var(--tarjeta);
+    border:1px solid var(--borde);
+    border-radius:14px;
+    padding:26px 26px 18px;
+    box-shadow:0 2px 10px rgba(18,53,91,.06);
+  }
+  h1{
+    margin:0 0 6px;
+    font-size:26px;
+    line-height:1.2;
+    color:var(--marino);
+  }
+  h1 .tag{
+    display:inline-block;
+    vertical-align:middle;
+    margin-left:8px;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--acento);
+    border:1px solid var(--acento);
+    border-radius:999px;
+    padding:3px 9px;
+  }
+  .desc{margin:0 0 20px;color:var(--muted);font-size:15px;max-width:64ch}
+  .desc strong{color:var(--texto)}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  thead th{
+    text-align:left;
+    font-size:12px;
+    letter-spacing:.07em;
+    text-transform:uppercase;
+    color:var(--muted);
+    padding:8px 10px;
+    border-bottom:2px solid var(--marino);
+  }
+  thead th.num, td.num{text-align:right}
+  tbody tr{border-bottom:1px solid var(--borde);transition:background .15s ease}
+  tbody tr:last-child{border-bottom:none}
+  tbody tr:hover{background:#eef7f7}
+  td{padding:9px 10px;vertical-align:middle}
+  .cat{font-weight:600;color:var(--marino);white-space:nowrap}
+  .valor{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .cambio{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .cambio.subida{color:var(--verde)}
+  .cambio.bajada{color:var(--rojo)}
+  .cambio.plano{color:var(--ambar)}
+  .flecha{font-size:12px;margin-right:2px}
+  td.spark-cell{width:150px}
+  .spark-wrap{
+    position:relative;
+    display:inline-block;
+    width:120px;
+    height:36px;
+    vertical-align:middle;
+    transition:transform .18s ease;
+  }
+  tbody tr:hover .spark-wrap{transform:scale(1.55);transform-origin:left center;z-index:2}
+  .spark{display:block;width:120px;height:36px;overflow:visible}
+  .spark .area{opacity:.14}
+  .spark .linea{
+    fill:none;
+    stroke-width:2;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+    stroke-dasharray:var(--len);
+    stroke-dashoffset:var(--len);
+    animation:dibuja .7s ease-out forwards;
+    animation-delay:var(--retardo);
+  }
+  .spark .punto{opacity:0;animation:aparece .3s ease-out forwards;animation-delay:calc(var(--retardo) + .6s)}
+  @keyframes dibuja{to{stroke-dashoffset:0}}
+  @keyframes aparece{to{opacity:1}}
+  /* La fila con el peor cambio late en rojo */
+  tr.peor .spark .linea{stroke:var(--rojo)}
+  tr.peor .spark .area{fill:var(--rojo)}
+  tr.peor .spark-wrap{animation:late 1.6s ease-in-out infinite;animation-delay:1.6s}
+  @keyframes late{
+    0%,100%{filter:drop-shadow(0 0 0 rgba(227,73,72,0))}
+    50%{filter:drop-shadow(0 0 6px rgba(227,73,72,.75))}
+  }
+  tr.peor .cat::after{
+    content:"peor cambio";
+    display:inline-block;
+    margin-left:8px;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:#fff;
+    background:var(--rojo);
+    border-radius:999px;
+    padding:2px 7px;
+    vertical-align:middle;
+  }
+  /* Valor que aparece al pasar el cursor sobre la fila */
+  .spark-valor{
+    position:absolute;
+    left:calc(100% + 10px);
+    top:50%;
+    transform:translateY(-50%) translateX(-4px);
+    background:var(--marino);
+    color:#fff;
+    font-size:12px;
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    padding:3px 8px;
+    border-radius:6px;
+    white-space:nowrap;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .15s ease,transform .15s ease;
+  }
+  tbody tr:hover .spark-valor{opacity:1;transform:translateY(-50%) translateX(0)}
+  .nota{
+    margin:18px 0 0;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .nota b{color:var(--acento)}
+  footer{
+    margin-top:16px;
+    text-align:center;
+    font-size:12px;
+    color:var(--muted);
+  }
+  footer b{color:var(--marino);letter-spacing:.12em}
+  @media (max-width:640px){
+    .card{padding:18px 14px 12px}
+    h1{font-size:21px}
+    table{font-size:13px}
+    td.spark-cell{width:110px}
+    .spark-wrap{width:96px;height:30px}
+    .spark{width:96px;height:30px}
+    tbody tr:hover .spark-wrap{transform:scale(1.35)}
+    .spark-valor{display:none}
+    thead th:nth-child(3), td.cambio{display:none}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .spark .linea{animation:none;stroke-dashoffset:0}
+    .spark .punto{animation:none;opacity:1}
+    tr.peor .spark-wrap{animation:none}
+    tbody tr:hover .spark-wrap{transform:none}
+    .spark-valor{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="card">
+    <h1>Minilíneas · Sparklines <span class="tag">Líneas y áreas</span></h1>
+    <p class="desc">Líneas diminutas <strong>sin ejes ni etiquetas</strong>, del tamaño de una palabra: una por fila. No se lee el número, se escanea la <strong>forma de la tendencia</strong> de muchas series a la vez. Pasa el cursor sobre una fila para agrandar su minilínea y ver su valor.</p>
+
+    <table aria-label="Tabla de categorías con su tendencia de 20 puntos">
+      <thead>
+        <tr>
+          <th>Categoría</th>
+          <th class="num">Valor actual</th>
+          <th class="num">Cambio</th>
+          <th>Tendencia · 20 puntos</th>
+        </tr>
+      </thead>
+      <tbody id="filas"></tbody>
+    </table>
+
+    <p class="nota"><b>Cómo se lee:</b> la pendiente es el mensaje — sube, baja o se mantiene. La fila en rojo es la de peor cambio y late para llamar la atención.</p>
+  </main>
+  <footer>Datos de ejemplo · <b>BINATSA</b></footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Formato es-MX descrito en la galería: miles con punto, decimal con coma */
+  function fmt(n, dec){
+    var s = n.toFixed(dec === undefined ? 0 : dec);
+    var partes = s.split(".");
+    partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return dec ? partes.join(",") : partes[0];
+  }
+
+  /* Generador determinista (semilla fija): datos de ejemplo genéricos */
+  function mulberry32(a){
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  var N = 20;                 /* puntos por sparkline */
+  var W = 120, H = 36, PAD = 3;
+  var NS = "http://www.w3.org/2000/svg";
+  var letras = "ABCDEFGHIJKL".split("");
+
+  /* Tendencia base por categoría: -1 baja, 0 plana, 1 sube */
+  var tendencias = [1, 1, 0, 1, -1, 1, 0, -1, 1, -1, 1, 0];
+  var bases = [4820, 3150, 7640, 1290, 5980, 2410, 8930, 1740, 4270, 3560, 6810, 2180];
+
+  var filas = letras.map(function(letra, i){
+    var rnd = mulberry32(1000 + i * 77);
+    var base = bases[i], pend = tendencias[i];
+    var serie = [], v = base * (1 - pend * 0.06);
+    for (var k = 0; k < N; k++){
+      v += pend * base * 0.012 + (rnd() - 0.5) * base * 0.05;
+      v = Math.max(v, base * 0.4);
+      serie.push(Math.round(v));
+    }
+    var actual = serie[N - 1];
+    var cambio = (actual - serie[0]) / serie[0] * 100;
+    return { nombre: "Categoría " + letra, serie: serie, actual: actual, cambio: cambio };
+  });
+
+  /* Peor cambio = el más negativo */
+  var peor = 0;
+  filas.forEach(function(f, i){ if (f.cambio < filas[peor].cambio) peor = i; });
+
+  function puntos(serie){
+    var min = Math.min.apply(null, serie), max = Math.max.apply(null, serie);
+    var rango = (max - min) || 1;
+    return serie.map(function(v, k){
+      var x = PAD + k * (W - 2 * PAD) / (N - 1);
+      var y = H - PAD - (v - min) / rango * (H - 2 * PAD);
+      return [x.toFixed(1), y.toFixed(1)];
+    });
+  }
+
+  var tbody = document.getElementById("filas");
+
+  filas.forEach(function(f, i){
+    var pts = puntos(f.serie);
+    var dLinea = "M" + pts.map(function(p){ return p.join(" "); }).join(" L");
+    var dArea = dLinea + " L" + pts[N - 1][0] + " " + (H - PAD) + " L" + pts[0][0] + " " + (H - PAD) + " Z";
+
+    var subida = f.cambio > 1, bajada = f.cambio < -1;
+    var color = subida ? "#1baf7a" : (bajada ? "#e34948" : "#eda100");
+    var claseCambio = subida ? "subida" : (bajada ? "bajada" : "plano");
+    var flecha = subida ? "▲" : (bajada ? "▼" : "▬");
+    var signo = f.cambio > 0 ? "+" : "";
+
+    var tr = document.createElement("tr");
+    if (i === peor) tr.className = "peor";
+
+    var tdCat = document.createElement("td");
+    tdCat.className = "cat";
+    tdCat.textContent = f.nombre;
+    tr.appendChild(tdCat);
+
+    var tdVal = document.createElement("td");
+    tdVal.className = "num valor";
+    tdVal.textContent = fmt(f.actual);
+    tr.appendChild(tdVal);
+
+    var tdCam = document.createElement("td");
+    tdCam.className = "num cambio " + claseCambio;
+    tdCam.innerHTML = "";
+    var sp = document.createElement("span");
+    sp.className = "flecha";
+    sp.textContent = flecha;
+    tdCam.appendChild(sp);
+    tdCam.appendChild(document.createTextNode(signo + fmt(f.cambio, 1) + " %"));
+    tr.appendChild(tdCam);
+
+    var tdSpark = document.createElement("td");
+    tdSpark.className = "spark-cell";
+    var wrap = document.createElement("span");
+    wrap.className = "spark-wrap";
+
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "spark");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Tendencia de " + f.nombre + ": " + (subida ? "al alza" : bajada ? "a la baja" : "estable") + ", cambio " + signo + fmt(f.cambio, 1) + " por ciento");
+
+    var area = document.createElementNS(NS, "path");
+    area.setAttribute("class", "area");
+    area.setAttribute("d", dArea);
+    area.setAttribute("fill", color);
+    svg.appendChild(area);
+
+    var linea = document.createElementNS(NS, "path");
+    linea.setAttribute("class", "linea");
+    linea.setAttribute("d", dLinea);
+    linea.setAttribute("stroke", color);
+    linea.style.setProperty("--retardo", (i * 0.09).toFixed(2) + "s");
+    svg.appendChild(linea);
+
+    /* Longitud real del trazo para el dibujo en cascada */
+    var len = linea.getTotalLength();
+    linea.style.setProperty("--len", len.toFixed(1));
+
+    var punto = document.createElementNS(NS, "circle");
+    punto.setAttribute("class", "punto");
+    punto.setAttribute("cx", pts[N - 1][0]);
+    punto.setAttribute("cy", pts[N - 1][1]);
+    punto.setAttribute("r", "3");
+    punto.setAttribute("fill", color);
+    punto.style.setProperty("--retardo", (i * 0.09).toFixed(2) + "s");
+    svg.appendChild(punto);
+
+    wrap.appendChild(svg);
+
+    var etiqueta = document.createElement("span");
+    etiqueta.className = "spark-valor";
+    etiqueta.textContent = fmt(f.actual) + "  (" + signo + fmt(f.cambio, 1) + " %)";
+    wrap.appendChild(etiqueta);
+
+    tdSpark.appendChild(wrap);
+    tr.appendChild(tdSpark);
+
+    tbody.appendChild(tr);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// LifeFX v1.1 · build 2026-12-01 00:18 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
+// LifeFX v1.1 · build 2026-12-01 06:19 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
 // ===== LifeFX · biblioteca de animaciones para data apps (BINATSA) =====
 // Núcleo: utilidades, motor de partículas, registro de efectos, clasificación de gráficas y ciclo de animación.
 // Cada efecto vive en efectos/*.js y se registra con LifeFX.efecto(nombre, { para, descripcion, costo, aplicar(ctx) }).
@@ -298,6 +298,103 @@
   };
 })();
 
+// ---- efectos/acordes-pulso.js ----
+// NUEVO · Acordes con pulso: las cintas entran en abanico de la más gruesa a
+// la más fina y la cinta más gruesa late.
+// Tipo 'acordes': mismo tipo que 'acordes' del tema circulares — el DRAW lo
+// aporta esa integración (este tema NO añade DRAW['acordes']). El clasificador
+// NO detecta este tipo, así que solo se activa con data-fx explícito:
+// data-fx="acordes:acordes-pulso". Contrato con el DRAW: cada cinta marcada con
+// data-acorde="cinta" y class 'hit' (la demo de circulares usa class 'cinta';
+// se acepta como respaldo). El pulso viajero por la cinta queda solo en la
+// página demo; aquí la cinta más gruesa late en opacidad.
+LifeFX.efecto('acordes-pulso', { titulo: 'Acordes con pulso', para: ['acordes'], costo: 'medio', descripcion: 'Las cintas entran en abanico de la más gruesa a la más fina; la más gruesa late.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxAcordes) return; svg.__fxAcordes = 1;
+  var cintas = [].slice.call(svg.querySelectorAll('[data-acorde="cinta"]'));
+  if (!cintas.length) cintas = [].slice.call(svg.querySelectorAll('path.cinta'));
+  if (!cintas.length) cintas = [].slice.call(svg.querySelectorAll('path.hit')).filter(function (p) { return (p.getAttribute('fill') || 'none') !== 'none'; });
+  if (!cintas.length) return;
+  var conArea = cintas.map(function (p, i) { var a = 1; try { var b = p.getBBox(); a = Math.max(1, b.width * b.height); } catch (e) { a = 1; } return { p: p, a: a, i: i }; });
+  conArea.sort(function (x, y) { return y.a - x.a; });
+  conArea.forEach(function (o, rango) {
+    o.p.style.animation = (rango === 0 ? 'lifeAcordeEntra .6s ease-out both, lifeAcordeLate 2.2s ease-in-out 1s infinite' : 'lifeAcordeEntra .6s ease-out both');
+    o.p.style.animationDelay = (rango * 0.05).toFixed(2) + 's, 1s';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeAcordeEntra{from{opacity:0}to{opacity:1}}@keyframes lifeAcordeLate{0%,100%{opacity:.45}50%{opacity:.85}}'; document.head.appendChild(s); })();
+
+// ---- efectos/acordes.js ----
+// Diagrama de acordes: las cintas aparecen por grosor, de la más gruesa
+// a la más fina, y laten con el flujo; las gruesas laten más despacio.
+// Es el mismo tipo de diagrama que el 'chord' del tema dispersión, con
+// otro slug ('acordes'); el merge resuelve cuál queda.
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  var vivos = [];
+  LifeFX.efecto('acordes', { titulo: 'Diagrama de acordes', para: ['acordes'], costo: 'bajo', descripcion: 'Las cintas aparecen por grosor, de la más gruesa a la más fina, y laten con el flujo; las gruesas laten más despacio.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxAcordes) return; svg.__fxAcordes = 1;
+    if (c.FX.reducido) return;
+    var cintas = [];
+    [].forEach.call(svg.querySelectorAll('path[data-acorde="cinta"]'), function (el) {
+      cintas.push({ el: el, v: +el.getAttribute('data-vol') || 0, fase: Math.random() * 6 });
+      el.setAttribute('opacity', 0);
+    });
+    if (!cintas.length) return;
+    cintas.sort(function (a, b) { return b.v - a.v; });
+    cintas.forEach(function (x, k) { x.delay = k * 0.09; x.dur = 0.5; });
+    vivos.push({ svg: svg, u: c.u, cintas: cintas, t: 0, tPulso: 0, entrada: true });
+  } });
+  function final(a) { a.cintas.forEach(function (x) { x.el.setAttribute('opacity', 0.55); }); }
+  LifeFX.tick(function (dt) {
+    for (var i = vivos.length - 1; i >= 0; i--) {
+      var a = vivos[i];
+      if (!a.svg.isConnected) { vivos.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      if (a.entrada) {
+        var todo = false;
+        a.cintas.forEach(function (x) {
+          var q = Math.max(0, Math.min(1, (a.t - x.delay) / x.dur));
+          x.el.setAttribute('opacity', (0.55 * easeOutCubic(q)).toFixed(2));
+          if (q < 1) todo = true;
+        });
+        if (!todo) a.entrada = false;
+      } else {
+        a.tPulso += dt;
+        a.cintas.forEach(function (x) {
+          var vel = 1.6 - x.v / 100;
+          x.el.setAttribute('opacity', (0.5 + 0.12 * Math.sin(a.tPulso * vel * 2 + x.fase)).toFixed(2));
+        });
+      }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; vivos.forEach(function (a) { final(a); }); vivos.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/agrupadas.js ----
+// Barras agrupadas: entrada escalonada en oleada; al pasar el cursor sobre un
+// grupo, el resto se atenúa (como el demo: hover ilumina el grupo).
+LifeFX.efecto('agrupadas', { titulo: 'Entrada en oleada', para: ['barras-agrupadas'], costo: 'bajo', descripcion: 'Las barras entran en oleada, grupo a grupo; al pasar el cursor, el resto se atenúa.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxAgrupadas) return; svg.__fxAgrupadas = 1;
+  [].forEach.call(svg.querySelectorAll('[data-agrupada="barra"]'), function (r) {
+    var i = +r.getAttribute('data-cat') || 0, j = +r.getAttribute('data-ser') || 0;
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center bottom';
+    r.style.animation = 'lifeAgrupada .7s cubic-bezier(.2,.9,.3,1.2) ' + (i * 0.12 + j * 0.08).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-grupo]'), function (g) {
+    g.addEventListener('mouseenter', function () { [].forEach.call(svg.querySelectorAll('[data-grupo]'), function (o) { o.style.opacity = o === g ? '1' : '.25'; }); });
+    g.addEventListener('mouseleave', function () { [].forEach.call(svg.querySelectorAll('[data-grupo]'), function (o) { o.style.opacity = '1'; }); });
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeAgrupada{from{transform:scaleY(0)}to{transform:scaleY(1)}}[data-grupo]{transition:opacity .25s}'; document.head.appendChild(s); })();
+
 // ---- efectos/aguja-medidor.js ----
 // Aguja del medidor: barre desde 0 hasta el valor con sobreimpulso y el arco de valor se ilumina.
 // El sobreimpulso (≈10% del recorrido, easeOutBack) es ∝ al valor: a más valor, más rebasa la
@@ -310,7 +407,7 @@
     c.marks.forEach(function (m) { if (m.hasAttribute('data-fx-aguja')) aguja = m; else if (m.tagName === 'path' && /A/.test(m.getAttribute('d') || '')) arco = m; });
     if (!aguja || !arco) return;
     var pts = [], piv = null, tip = null, b;
-    if (aguja.tagName === 'polygon') { (aguja.getAttribute('points') || '').trim().split(/\s+/).forEach(function (s) { var q = s.split(','); if (q.length === 2) pts.push([+q[0], +q[1]]); }); if (pts.length >= 3) { tip = pts[0]; piv = [(pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2]; } }
+    if (aguja.tagName === 'polygon') { (aguja.getAttribute('points') || '').trim().split(/\s+/).forEach(function (s) { var q = s.split(','); if (q.length === 2) pts.push([+q[0], +q[1]]); }); if (pts.length >= 3) { piv = pts[0]; tip = [(pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2]; } }
     else if (aguja.tagName === 'line') { tip = [+aguja.getAttribute('x1'), +aguja.getAttribute('y1')]; piv = [+aguja.getAttribute('x2'), +aguja.getAttribute('y2')]; }
     if (!piv || !tip) { b = aguja.getBBox(); piv = [b.x + b.width / 2, b.y + b.height]; tip = [b.x + b.width / 2, b.y]; }
     var f = parseFloat(arco.getAttribute('data-valor'));
@@ -386,6 +483,210 @@ LifeFX.efecto('alarma-numero', { titulo: 'Alarma de número', para: ['cifras'], 
 } });
 (function () { var s = document.createElement('style'); s.textContent = '.lifeAlarma{animation:lifeAlarma 1.6s ease-in-out infinite}@keyframes lifeAlarma{0%,100%{text-shadow:0 0 var(--la0,2px) rgba(227,73,72,.3)}50%{text-shadow:0 0 var(--la1,14px) rgba(227,73,72,.85),0 0 var(--la2,26px) rgba(227,73,72,.45)}}'; document.head.appendChild(s); })();
 
+// ---- efectos/anillo-progreso.js ----
+// Anillos de progreso: los anillos se llenan por turnos, más rápido el
+// de mayor valor, y dan un pulso al llegar.
+// El pulso es de OPACIDAD, nunca de escala: los anillos llevan el
+// atributo SVG transform="rotate(-90 cx cy)" y cualquier
+// transform-origin/transform-box CSS los desplaza fuera de la vista
+// (lección de anillo-progreso en la NOTA del tema).
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  var anims = [];
+  (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeAnilloPulso{0%,100%{opacity:1}50%{opacity:.55}}'; document.head.appendChild(s); })();
+  LifeFX.efecto('anillo-progreso', { titulo: 'Anillos de progreso', para: ['anillo'], costo: 'bajo', descripcion: 'Los anillos se llenan por turnos, más rápido el de mayor valor, y dan un pulso al llegar.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxAnillo) return; svg.__fxAnillo = 1;
+    if (c.FX.reducido) return;
+    var anillos = [];
+    [].forEach.call(svg.querySelectorAll('circle[data-anillo="valor"]'), function (el) {
+      var circ = parseFloat(el.getAttribute('data-circ') || '0') || 2 * Math.PI * (+el.getAttribute('r') || 0);
+      var frac = parseFloat(el.getAttribute('data-frac') || '0');
+      anillos.push({ el: el, circ: circ, frac: frac, delay: anillos.length * 0.18, dur: 1.25 - 0.45 * frac, hecho: false });
+      el.setAttribute('stroke-dashoffset', circ.toFixed(1));
+    });
+    if (!anillos.length) return;
+    anims.push({ svg: svg, u: c.u, anillos: anillos, t: 0 });
+  } });
+  function final(a) { a.anillos.forEach(function (r) { r.el.setAttribute('stroke-dashoffset', (r.circ * (1 - r.frac)).toFixed(1)); r.el.style.animation = ''; }); }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var todo = false;
+      a.anillos.forEach(function (r) {
+        var q = Math.max(0, Math.min(1, (a.t - r.delay) / r.dur));
+        r.el.setAttribute('stroke-dashoffset', (r.circ * (1 - easeOutCubic(q) * r.frac)).toFixed(1));
+        if (q >= 1 && !r.hecho) { r.hecho = true; r.el.style.animation = 'lifeAnilloPulso .6s ease'; }
+        if (q < 1) todo = true;
+      });
+      if (!todo) anims.splice(i, 1);
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/apiladas-agrupadas.js ----
+// Apiladas ↔ agrupadas: el mismo dato se desliza entre los dos layouts, en
+// ciclos; la transición misma explica que es el mismo dato (como el demo).
+(function () {
+  var morphs = [];
+  function ease(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  LifeFX.efecto('apiladas-agrupadas', { titulo: 'Apilado ↔ agrupado', para: ['barras-apiladas'], costo: 'bajo', descripcion: 'El mismo dato se desliza entre apilado y agrupado, en ciclos; cada segmento llega a su sitio sin desaparecer.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxApilAgrup) return; svg.__fxApilAgrup = 1;
+    var segs = [].slice.call(svg.querySelectorAll('[data-apilada="seg"]'));
+    if (!segs.length) return;
+    var labs = {}, tots = {};
+    [].forEach.call(svg.querySelectorAll('[data-apilada="lab"]'), function (t) { labs[t.getAttribute('data-cat') + ':' + t.getAttribute('data-ser')] = t; });
+    [].forEach.call(svg.querySelectorAll('[data-apilada="tot"]'), function (t) { tots[t.getAttribute('data-cat')] = t; });
+    var cats = {};
+    segs.forEach(function (r) {
+      var ci = r.getAttribute('data-cat');
+      (cats[ci] = cats[ci] || []).push(r);
+    });
+    var maxSeg = 0, H = 0;
+    Object.keys(cats).forEach(function (ci) {
+      var tot = 0;
+      cats[ci].forEach(function (r) { var h = u.num(r, 'height'); maxSeg = Math.max(maxSeg, h); tot += h; });
+      H = Math.max(H, tot);
+    });
+    function geom(modo) {
+      var out = {};
+      Object.keys(cats).forEach(function (ci) {
+        var list = cats[ci].slice().sort(function (a, b) { return +a.getAttribute('data-ser') - +b.getAttribute('data-ser'); });
+        var base = Math.max.apply(null, list.map(function (r) { return u.num(r, 'y') + u.num(r, 'height'); }));
+        var x0 = u.num(list[0], 'x'), w0 = u.num(list[0], 'width');
+        if (modo === 'apilado') {
+          list.forEach(function (r) { out[ci + ':' + r.getAttribute('data-ser')] = { x: u.num(r, 'x'), y: u.num(r, 'y'), w: u.num(r, 'width'), h: u.num(r, 'height') }; });
+        } else {
+          var gap = 3, bw = (w0 - 2 * gap) / 3, ox = x0 + (w0 - (3 * bw + 2 * gap)) / 2;
+          list.forEach(function (r, j) {
+            var h = u.num(r, 'height') / maxSeg * H;
+            out[ci + ':' + r.getAttribute('data-ser')] = { x: ox + j * (bw + gap), y: base - h, w: bw, h: h };
+          });
+        }
+      });
+      return out;
+    }
+    var A = geom('apilado'), B = geom('agrupado');
+    morphs.push({ svg: svg, u: u, segs: segs, labs: labs, tots: tots, A: A, B: B, modo: 'apilado', t: 0, mt: 0, morphing: false, from: null, to: null });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = morphs.length - 1; i >= 0; i--) {
+      var q = morphs[i]; if (!q.segs[0].isConnected) { morphs.splice(i, 1); continue; } if (!q.u.vis(q.svg)) continue;
+      q.t += dt;
+      if (!q.morphing && q.t >= 2.8) {
+        q.morphing = true; q.mt = 0; q.t = 0;
+        q.from = q.modo === 'apilado' ? q.A : q.B; q.to = q.modo === 'apilado' ? q.B : q.A;
+        q.modo = q.modo === 'apilado' ? 'agrupado' : 'apilado';
+      }
+      if (q.morphing) {
+        q.mt += dt; var k = Math.min(1, q.mt / 0.7), e = ease(k);
+        q.segs.forEach(function (r) {
+          var key = r.getAttribute('data-cat') + ':' + r.getAttribute('data-ser'), a = q.from[key], b = q.to[key];
+          var x = a.x + (b.x - a.x) * e, y = a.y + (b.y - a.y) * e, w = a.w + (b.w - a.w) * e, h = a.h + (b.h - a.h) * e;
+          r.setAttribute('x', x.toFixed(1)); r.setAttribute('y', y.toFixed(1)); r.setAttribute('width', w.toFixed(1)); r.setAttribute('height', Math.max(0, h).toFixed(1));
+          var lab = q.labs[key];
+          if (lab) { lab.setAttribute('x', (x + w / 2).toFixed(1)); lab.setAttribute('y', (y + h / 2 + 4).toFixed(1)); lab.setAttribute('opacity', q.modo === 'apilado' ? e : 1 - e); }
+        });
+        Object.keys(q.tots).forEach(function (ci) { q.tots[ci].setAttribute('opacity', q.modo === 'apilado' ? e : 1 - e); });
+        if (k >= 1) q.morphing = false;
+      }
+    }
+  });
+})();
+
+// ---- efectos/apiladas-animadas.js ----
+// Barras apiladas: los segmentos crecen en orden desde la base, en ciclos;
+// el segmento con más peso crece más (participación ∝ altura).
+LifeFX.efecto('apiladas-animadas', { titulo: 'Segmentos en orden', para: ['barras-apiladas'], costo: 'bajo', descripcion: 'Los segmentos crecen en orden desde la base, en ciclos; el más grande crece más.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxApiladas) return; svg.__fxApiladas = 1;
+  [].forEach.call(svg.querySelectorAll('[data-apilada="seg"]'), function (r, k) {
+    var i = +r.getAttribute('data-cat') || 0, j = +r.getAttribute('data-ser') || 0;
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center bottom';
+    r.style.animation = 'lifeApilada 5s ease-in-out ' + (-(i * 3 + j) * 0.35).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeApilada{0%{transform:scaleY(0)}14%{transform:scaleY(1)}100%{transform:scaleY(1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/aplastamiento.js ----
+// Efecto aplastamiento — extraído verbatim de build-movimiento/aplastamiento.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Squash & stretch: al aterrizar (o al cambiar de valor) la marca se aplasta
+// —se ensancha y se acorta— y luego se estira de vuelta conservando su área.
+// La deformación es temporal: el valor dibujado al final es siempre el exacto.
+LifeFX.efecto('aplastamiento', { titulo: 'Squash & stretch', para: ['barras-v', 'burbujas'], costo: 'bajo', descripcion: 'Al aterrizar o al cambiar de valor, la barra se aplasta (se ensancha y se acorta) y luego se estira de vuelta conservando su área, como un muelle de goma.', aplicar: function (c) {
+  c.marks.forEach(function (m, i) {
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center bottom';
+    m.style.animation = 'fxAplast .45s ease-out ' + (i * 0.05).toFixed(2) + 's both';
+  });
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxAplast{0%{transform:scale(1.18,.72)}38%{transform:scale(.93,1.12)}62%{transform:scale(1.04,.96)}82%{transform:scale(.99,1.01)}100%{transform:scale(1,1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/arbol-plegable.js ----
+// NEGOCIO · Árbol plegable: ramas que se despliegan desde el padre; clic para
+// plegar/desplegar (el clic vive solo en la página demo); el peor late en rojo, el mejor
+// destella en verde.
+// Tipo 'arbol': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como red),
+// así que solo se activa con data-fx explícito: data-fx="arbol:arbol-plegable".
+// El DRAW de la galería marca cada nodo con data-arbol="nodo" y data-prof="0..n"
+// (profundidad), cada enlace con data-arbol="enlace"; el peor lleva data-destaca="peor"
+// y el mejor data-destaca="mejor".
+LifeFX.efecto('arbol-plegable', { titulo: 'Árbol plegable', para: ['arbol'], costo: 'bajo', descripcion: 'Ramas que se despliegan desde el padre; clic para plegar/desplegar; el peor late en rojo, el mejor destella en verde.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxArbol) return; svg.__fxArbol = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var nodos = svg.querySelectorAll('[data-arbol="nodo"]');
+  if (!nodos.length) nodos = svg.querySelectorAll('circle.hit');
+  [].forEach.call(nodos, function (n) {
+    var prof = +n.getAttribute('data-prof') || 0;
+    n.style.transformBox = 'fill-box'; n.style.transformOrigin = 'center';
+    n.style.animation = 'lifeArbolPop .5s cubic-bezier(.34,1.56,.64,1) ' + (prof * 0.25).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-arbol="enlace"]'), function (e) {
+    var prof = +e.getAttribute('data-prof') || 0;
+    e.style.animation = 'lifeArbolEnlace .5s ease-out ' + (prof * 0.25).toFixed(2) + 's both';
+  });
+  var peor = svg.querySelector('[data-destaca="peor"]');
+  if (peor) peor.style.animation = 'lifeArbolPop .5s cubic-bezier(.34,1.56,.64,1) both, lifeArbolLate 1.6s ease-in-out .6s infinite';
+  var mejor = svg.querySelector('[data-destaca="mejor"]');
+  if (mejor) mejor.style.animation = 'lifeArbolPop .5s cubic-bezier(.34,1.56,.64,1) both, lifeArbolDestella 1.6s ease-in-out .6s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeArbolPop{from{transform:scale(0)}to{transform:scale(1)}}@keyframes lifeArbolEnlace{from{opacity:0}to{opacity:1}}@keyframes lifeArbolLate{0%,100%{opacity:1}50%{opacity:.4}}@keyframes lifeArbolDestella{0%,100%{opacity:1}50%{opacity:.35}}'; document.head.appendChild(s); })();
+
+// ---- efectos/area-100.js ----
+// Área apilada 100 %: se ve la mezcla, no el volumen — el total queda plano en 100 %
+// mientras las fronteras entre capas se mueven. Las capas entran en cascada y la de
+// mayor participación respira. Difiere de ola-area (volúmenes absolutos, no
+// participaciones). El DRAW marca cada capa con data-capa100="capa" y la de mayor
+// participación media con data-capa100="mayor".
+LifeFX.efecto('area-100', { titulo: 'Área apilada 100 %', para: ['area-100'], costo: 'bajo', descripcion: 'Las capas entran en cascada y la de mayor participación respira; el total queda plano en 100 %.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxArea100) return; svg.__fxArea100 = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var capas = svg.querySelectorAll('[data-capa100="capa"]');
+  if (!capas.length) capas = c.marks;
+  [].forEach.call(capas, function (p, i) {
+    p.style.opacity = '0';
+    p.style.animation = 'lifeArea100Entra .6s ease-out ' + (i * 0.1).toFixed(2) + 's forwards';
+  });
+  var mayor = svg.querySelector('[data-capa100="mayor"]');
+  if (mayor) mayor.style.animation = 'lifeArea100Entra .6s ease-out forwards, lifeArea100Respira 3.4s ease-in-out 1s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeArea100Entra{from{opacity:0}to{opacity:1}}@keyframes lifeArea100Respira{0%,100%{opacity:.85}50%{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/area-apilada.js ----
 // NUEVO · Área apilada: el borde superior de cada área ondula leve; la capa superior respira.
 // Tipo 'area-apilada': el clasificador de nucleo-lifefx.js NO detecta este tipo (las áreas con
@@ -403,6 +704,204 @@ LifeFX.efecto('ola-area', { titulo: 'Ola de área', para: ['area-apilada'], cost
   if (top) top.style.animation = 'lifeOlaRespira 3.6s ease-in-out infinite';
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeOlaBorde{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}@keyframes lifeOlaRespira{0%,100%{opacity:.85}50%{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/area-gradiente.js ----
+// Área con gradiente: la línea se dibuja primero y después baja el área, tramo a
+// tramo; el gradiente respira en el último dato y la línea de meta pulsa. El DRAW
+// marca las áreas con data-grad="area", las líneas con data-grad="trazo", la meta
+// con data-grad="meta" y el halo del último dato con data-grad="halo".
+LifeFX.efecto('area-gradiente', { titulo: 'Área con gradiente', para: ['area-gradiente'], costo: 'bajo', descripcion: 'La línea se dibuja primero y después baja el área, tramo a tramo; el gradiente respira en el último dato.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxAreaGrad) return; svg.__fxAreaGrad = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  [].forEach.call(svg.querySelectorAll('[data-grad="trazo"]'), function (p) {
+    var len = 100;
+    try { len = p.getTotalLength(); } catch (e) { len = 100; }
+    p.style.strokeDasharray = String(len); p.style.strokeDashoffset = String(len);
+    p.style.animation = 'lifeGradTrazo 1.4s ease-out forwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-grad="area"]'), function (p, i) {
+    p.style.opacity = '0'; p.style.transform = 'translateY(10px)';
+    p.style.animation = 'lifeGradSube .7s ease-out ' + (1.35 + i * 0.06).toFixed(2) + 's forwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-grad="marca"]'), function (p, i) {
+    p.style.opacity = '0';
+    p.style.animation = 'lifeGradMarca .4s ease-out ' + (1.3 + i * 0.045).toFixed(2) + 's forwards';
+  });
+  var halo = svg.querySelector('[data-grad="halo"]');
+  if (halo) { halo.style.transformBox = 'fill-box'; halo.style.transformOrigin = 'center'; halo.style.animation = 'lifeGradRespira 2.2s ease-in-out 2.2s infinite'; }
+  var meta = svg.querySelector('[data-grad="meta"]');
+  if (meta) meta.style.animation = 'lifeGradMeta 1.6s ease-out 2s 3';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeGradTrazo{to{stroke-dashoffset:0}}@keyframes lifeGradSube{to{opacity:1;transform:translateY(0)}}@keyframes lifeGradMarca{to{opacity:1}}@keyframes lifeGradRespira{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.9;transform:scale(1.9)}}@keyframes lifeGradMeta{0%,100%{opacity:.55}50%{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/area-umbral.js ----
+// Área de umbral: el área verde crece donde se cumple la meta y la roja donde no; la
+// línea de meta parpadea cuando la serie la cruza y el tramo actual late si está
+// debajo. El DRAW marca las áreas con data-umbral="encima" / "debajo", los cruces
+// con data-umbral="cruce", la meta con data-umbral="meta" y el último punto con
+// data-umbral="actual".
+LifeFX.efecto('area-umbral', { titulo: 'Área de umbral', para: ['area-umbral'], costo: 'bajo', descripcion: 'El área verde crece donde se cumple la meta y la roja donde no; los cruces con la meta destellan.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxUmbral) return; svg.__fxUmbral = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var areas = svg.querySelectorAll('[data-umbral="encima"], [data-umbral="debajo"]');
+  if (!areas.length) areas = c.marks;
+  [].forEach.call(areas, function (p) {
+    p.style.clipPath = 'inset(0 100% 0 0)';
+    p.style.transition = 'clip-path 1.8s cubic-bezier(.4,0,.2,1)';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { p.style.clipPath = 'inset(0 0 0 0)'; }); });
+  });
+  [].forEach.call(svg.querySelectorAll('[data-umbral="cruce"]'), function (p) {
+    p.style.animation = 'lifeUmbralCruce 1.6s ease-in-out infinite';
+  });
+  var meta = svg.querySelector('[data-umbral="meta"]');
+  if (meta) meta.style.animation = 'lifeUmbralMeta .6s ease-in-out 3';
+  var actual = svg.querySelector('[data-umbral="actual"]');
+  if (actual) actual.style.animation = 'lifeUmbralActual 1.2s ease-in-out infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeUmbralCruce{0%,100%{opacity:.95}50%{opacity:.25}}@keyframes lifeUmbralMeta{0%,100%{opacity:1}50%{opacity:.25}}@keyframes lifeUmbralActual{0%,100%{opacity:1}50%{opacity:.3}}'; document.head.appendChild(s); })();
+
+// ---- efectos/banda-confianza.js ----
+// Banda de confianza: la banda y la línea se despliegan de izquierda a derecha; en
+// la parte de pronóstico la línea pasa a punteada y la banda se abre como abanico.
+// El DRAW marca la banda observada con data-banda="banda", la de pronóstico con
+// data-banda="abanico", la línea con data-banda="linea" y el pronóstico con
+// data-banda="pronostico".
+LifeFX.efecto('banda-confianza', { titulo: 'Banda de confianza', para: ['banda-confianza'], costo: 'bajo', descripcion: 'La banda y la línea se despliegan de izquierda a derecha; el pronóstico se abre como abanico.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBanda) return; svg.__fxBanda = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var reveal = svg.querySelectorAll('[data-banda="banda"], [data-banda="linea"]');
+  if (!reveal.length) reveal = c.marks;
+  [].forEach.call(reveal, function (p) {
+    p.style.clipPath = 'inset(0 100% 0 0)';
+    p.style.transition = 'clip-path 1.4s cubic-bezier(.4,0,.2,1)';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { p.style.clipPath = 'inset(0 0 0 0)'; }); });
+  });
+  [].forEach.call(svg.querySelectorAll('[data-banda="abanico"], [data-banda="pronostico"]'), function (p) {
+    p.style.opacity = '0'; p.style.transition = 'opacity .9s ease .9s';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { p.style.opacity = '1'; }); });
+  });
+  [].forEach.call(svg.querySelectorAll('[data-banda="punto"]'), function (p) {
+    p.style.opacity = '0'; p.style.transition = 'opacity .8s ease 1.2s';
+    requestAnimationFrame(function () { requestAnimationFrame(function () { p.style.opacity = '1'; }); });
+  });
+} });
+
+// ---- efectos/barras-3d.js ----
+// Barras 3D: las cajas crecen con sobreimpulso al entrar, en oleada, y la
+// escena se balancea despacio como el giro automático del demo.
+LifeFX.efecto('barras-3d', { titulo: 'Cajas que crecen', para: ['barras-3d'], costo: 'bajo', descripcion: 'Las cajas crecen con sobreimpulso al entrar y la escena se balancea despacio.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBarras3d) return; svg.__fxBarras3d = 1;
+  [].forEach.call(svg.querySelectorAll('[data-3d="caja"]'), function (g) {
+    var i = +g.getAttribute('data-i') || 0, j = +g.getAttribute('data-j') || 0;
+    g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center bottom';
+    g.style.animation = 'lifeCaja3d .9s cubic-bezier(.3,.7,.3,1) ' + ((i + j) * 0.07).toFixed(2) + 's both';
+  });
+  var esc = svg.querySelector('[data-3d="escena"]');
+  if (esc) { esc.style.transformBox = 'fill-box'; esc.style.transformOrigin = 'center'; esc.style.animation = 'lifeSway3d 9s ease-in-out infinite'; }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCaja3d{0%{transform:scaleY(0)}60%{transform:scaleY(1.08)}100%{transform:scaleY(1)}}@keyframes lifeSway3d{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/barras-radiales.js ----
+// Barras radiales: los arcos crecen por turnos, de mayor a menor, y el
+// más largo deja una estela.
+// La muestra es el DRAW 'radial' de la galería (12 sectores cuyo radio
+// es el valor): aquí el crecimiento es radial — el sector crece desde
+// su radio interior hasta el final —, no en longitud de arco como en
+// la demo, donde cada mes es un arco concéntrico cuya longitud es el
+// valor. El orden mayor→menor y la estela del mayor se conservan.
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function sector(cx, cy, r0, r1, a0, a1) {
+    if (a1 - a0 <= 0.001 || r1 <= 0) return '';
+    var la = (a1 - a0) > Math.PI ? 1 : 0;
+    function p(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1); }
+    if (r0 <= 0.5) return 'M' + cx + ',' + cy + ' L' + p(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + p(r1, a1) + ' Z';
+    return 'M' + p(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + p(r1, a1) + ' L' + p(r0, a1) + ' A' + r0 + ',' + r0 + ' 0 ' + la + ' 0 ' + p(r0, a0) + ' Z';
+  }
+  function parseSector(d) {
+    var m = /M([\d.e-]+),([\d.e-]+) A([\d.e-]+),[\d.e-]+ 0 \d 1 ([\d.e-]+),([\d.e-]+) L([\d.e-]+),([\d.e-]+) A([\d.e-]+),/.exec(d || '');
+    if (!m) return null;
+    return { x0: +m[1], y0: +m[2], r1: +m[3], x1: +m[4], y1: +m[5], r0: +m[8] };
+  }
+  var anims = [];
+  LifeFX.efecto('barras-radiales', { titulo: 'Barras radiales', para: ['radial'], costo: 'bajo', descripcion: 'Los arcos crecen por turnos, de mayor a menor, y el más largo deja una estela.', aplicar: function (c) {
+    var u = c.u, svg = c.svg;
+    if (svg.__fxBarrasRadiales) return; svg.__fxBarrasRadiales = 1;
+    if (c.FX.reducido) return;
+    var ctr = u.center(c.marks, svg), cx = ctr[0], cy = ctr[1], arcos = [];
+    c.marks.forEach(function (m) {
+      var p = parseSector(m.getAttribute('d')); if (!p) return;
+      var a0 = Math.atan2(p.y0 - cy, p.x0 - cx), a1 = Math.atan2(p.y1 - cy, p.x1 - cx);
+      if (a1 <= a0) a1 += Math.PI * 2;
+      arcos.push({ m: m, d0: m.getAttribute('d'), cx: cx, cy: cy, r0: p.r0, r1: p.r1, a0: a0, a1: a1, tam: p.r1 - p.r0 });
+      m.setAttribute('d', '');
+    });
+    if (!arcos.length) return;
+    arcos.sort(function (a, b) { return b.tam - a.tam; });
+    arcos.forEach(function (a, i) { a.delay = i * 0.07; a.dur = 0.8; });
+    var mayor = arcos[0], estela = null;
+    if (mayor && mayor.m.parentNode) {
+      estela = u.mk('path', { d: mayor.d0, fill: mayor.m.getAttribute('fill') || '#0f7f86', opacity: 0.18 });
+      mayor.m.parentNode.insertBefore(estela, mayor.m);
+    }
+    anims.push({ svg: svg, u: u, arcos: arcos, t: 0 });
+  } });
+  function final(a) { a.arcos.forEach(function (g) { g.m.setAttribute('d', g.d0); }); }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var todo = false;
+      a.arcos.forEach(function (g) {
+        var q = Math.max(0, Math.min(1, (a.t - g.delay) / g.dur));
+        var r1 = g.r0 + (g.r1 - g.r0) * easeOutCubic(q);
+        g.m.setAttribute('d', sector(g.cx, g.cy, g.r0, r1, g.a0, g.a1));
+        if (q < 1) todo = true;
+      });
+      if (!todo) { final(a); anims.splice(i, 1); }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/beeswarm.js ----
+// NUEVO · Beeswarm (enjambre): los puntos caen y se acomodan en el enjambre
+// en oleada; los peores llevan un anillo rojo que late.
+// Tipo 'beeswarm' (NUEVO): el clasificador NO lo detecta, así que solo se activa
+// con data-fx explícito: data-fx="beeswarm:beeswarm". El DRAW de la galería dibuja
+// cada punto como <g transform="translate(x,y)" data-bee="punto"> con un <g>
+// interior para la caída (la animación CSS no debe tocar el <g> posicionado,
+// porque taparía su transform) y marca los peores con data-bee="peor".
+// Alias en distribución: 'enjambre' (mismo tipo, otro nombre; el merge unifica).
+LifeFX.efecto('beeswarm', { titulo: 'Beeswarm (enjambre)', para: ['beeswarm'], costo: 'medio', descripcion: 'Los puntos caen y se acomodan en el enjambre; los peores llevan anillo rojo que late.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBeeswarm) return; svg.__fxBeeswarm = 1;
+  var puntos = [].slice.call(svg.querySelectorAll('[data-bee="punto"]'));
+  if (!puntos.length) return;
+  puntos.sort(function (a, b) { var ma = /translate\(([\d.]+)/.exec(a.getAttribute('transform') || ''); var mb = /translate\(([\d.]+)/.exec(b.getAttribute('transform') || ''); return (+(ma && ma[1]) || 0) - (+(mb && mb[1]) || 0); });
+  puntos.forEach(function (g, i) {
+    var dentro = g.firstChild;
+    if (dentro) {
+      dentro.style.transformBox = 'fill-box'; dentro.style.transformOrigin = 'center';
+      dentro.style.animation = 'lifeBeeCae .6s cubic-bezier(.2,.7,.3,1) ' + (i * 0.02).toFixed(2) + 's both';
+    }
+  });
+  [].forEach.call(svg.querySelectorAll('[data-bee="peor"]'), function (r) {
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center';
+    r.style.animation = 'lifeBeePeor 1.6s ease-in-out infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBeeCae{from{opacity:0;transform:translateY(-60px)}to{opacity:1;transform:translateY(0)}}@keyframes lifeBeePeor{0%,100%{opacity:1}50%{opacity:.35}}'; document.head.appendChild(s); })();
 
 // ---- efectos/boxplot.js ----
 // NUEVO · Caja y bigotes: la línea de la mediana late suave; los valores atípicos parpadean.
@@ -485,11 +984,206 @@ LifeFX.efecto('bala-meta', { titulo: 'Bala contra la meta', para: ['bullet'], co
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBalaLlena{0%{transform:scaleX(0)}45%,100%{transform:scaleX(1)}}@keyframes lifeBalaMeta{0%,100%{opacity:1}50%{opacity:.3}}'; document.head.appendChild(s); })();
 
+// ---- efectos/bump-chart.js ----
+// NEGOCIO · Bump chart de ranking: las líneas se dibujan de izquierda a derecha; al pasar
+// el cursor sobre una serie se aíslan las demás.
+// Tipo 'bump': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como lineas),
+// así que solo se activa con data-fx explícito: data-fx="bump:bump-chart".
+// OJO: el slug NO es 'bump-ranking': ese es el efecto del tema líneas; este es 'bump-chart'.
+// El DRAW de la galería marca cada línea con data-bump="linea" y cada punto con
+// data-bump="punto", ambos con data-serie="0..n".
+LifeFX.efecto('bump-chart', { titulo: 'Bump chart de ranking', para: ['bump'], costo: 'bajo', descripcion: 'Las líneas se dibujan de izquierda a derecha; al pasar el cursor sobre una serie se aíslan las demás.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBump) return; svg.__fxBump = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var lineas = svg.querySelectorAll('[data-bump="linea"]');
+  if (!lineas.length) lineas = svg.querySelectorAll('path.hit');
+  [].forEach.call(lineas, function (p, i) {
+    var L = 0; try { L = p.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      p.style.setProperty('--fxlen', L.toFixed(1));
+      p.style.strokeDasharray = L.toFixed(1);
+      p.style.animation = 'lifeBumpDibuja 1.6s ease-out ' + (i * 0.15).toFixed(2) + 's forwards';
+    }
+  });
+  [].forEach.call(svg.querySelectorAll('[data-bump="punto"]'), function (pt, i) {
+    pt.style.animation = 'lifeBumpPunto .4s ease-out ' + (0.4 + i * 0.06).toFixed(2) + 's both';
+  });
+  svg.addEventListener('mouseover', function (e) {
+    var s = e.target.getAttribute && e.target.getAttribute('data-serie');
+    if (s == null) return;
+    [].forEach.call(svg.querySelectorAll('[data-serie]'), function (el) { el.style.opacity = el.getAttribute('data-serie') === s ? '1' : '0.15'; });
+  });
+  svg.addEventListener('mouseout', function () {
+    [].forEach.call(svg.querySelectorAll('[data-serie]'), function (el) { el.style.opacity = ''; });
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBumpDibuja{to{stroke-dashoffset:0}}@keyframes lifeBumpPunto{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/bump-ranking-lineas.js ----
+// Bump chart de ranking. SLUG CON SUFIJO: 'bump-ranking' ya lo usa el tema negocio
+// (build-negocio/bump-chart.html, tipo 'bump'); este efecto es el de líneas y áreas.
+// Las líneas se dibujan periodo a periodo; la del líder queda gruesa y cada
+// adelantamiento destella. El DRAW marca las líneas con data-bump="linea", los
+// puntos con data-bump="punto" y los cruces con data-bump="cruce".
+LifeFX.efecto('bump-ranking-lineas', { titulo: 'Bump chart de ranking', para: ['bump-ranking'], costo: 'bajo', descripcion: 'Las líneas se dibujan periodo a periodo; la del líder queda gruesa y cada adelantamiento destella.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBumpRanking) return; svg.__fxBumpRanking = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var lineas = svg.querySelectorAll('[data-bump="linea"]');
+  if (!lineas.length) lineas = c.marks;
+  [].forEach.call(lineas, function (p, i) {
+    p.setAttribute('pathLength', '100');
+    p.style.strokeDasharray = '100'; p.style.strokeDashoffset = '100';
+    p.style.animation = 'lifeBumpTrazo 1s ease-out ' + (i * 0.12).toFixed(2) + 's forwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-bump="punto"]'), function (p, i) {
+    p.style.opacity = '0';
+    p.style.animation = 'lifeBumpPunto .35s ease-out ' + (0.5 + i * 0.08).toFixed(2) + 's forwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-bump="cruce"]'), function (p, i) {
+    p.style.animation = 'lifeBumpDestello 1s ease-out ' + (0.9 + i * 0.15).toFixed(2) + 's both';
+  });
+  var lider = svg.querySelector('[data-bump="lider"]');
+  if (lider) lider.style.animation = 'lifeBumpTrazo 1s ease-out forwards, lifeBumpLider 2.4s ease-in-out 1.2s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBumpTrazo{to{stroke-dashoffset:0}}@keyframes lifeBumpPunto{to{opacity:1}}@keyframes lifeBumpDestello{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(1.6)}}@keyframes lifeBumpLider{0%,100%{opacity:1}50%{opacity:.75}}'; document.head.appendChild(s); })();
+
 // ---- efectos/burbujas-barra.js ----
 // Burbujas que suben dentro de cada barra vertical (efervescencia). Tasa ∝ altura de la barra.
 LifeFX.efecto('burbujas-barra', { titulo: 'Efervescencia', para: ['barras-v'], costo: 'medio', descripcion: 'Burbujas suben dentro de cada barra; las altas burbujean más.', aplicar: function (c) {
   c.marks.forEach(function (m, i) { var em = c.u.emisor(c.svg, m, 'rise', { col: '#ffffff' }); if (em) em.rate = 0.4 + 9 * c.shares[i]; });
 } });
+
+// ---- efectos/burbujas-mundial.js ----
+// NUEVO · Mapa de burbujas mundial: las burbujas crecen desde cero, las
+// grandes primero; las de nivel bajo parpadean (como en la demo). El DRAW
+// marca cada burbuja con data-mapa="burbuja", data-v y data-nivel.
+LifeFX.efecto('burbujas-mundial', { titulo: 'Burbujas mundiales', para: ['burbujas-mundial'], costo: 'bajo', descripcion: 'Las burbujas crecen en orden, las grandes primero; las de nivel bajo parpadean.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBurbujasMundial) return; svg.__fxBurbujasMundial = 1;
+  var burbujas = [].slice.call(svg.querySelectorAll('[data-mapa="burbuja"]'));
+  if (!burbujas.length) return;
+  burbujas.sort(function (a, b) { return (+b.getAttribute('data-v') || 0) - (+a.getAttribute('data-v') || 0); });
+  burbujas.forEach(function (b, i) {
+    b.style.transformBox = 'fill-box'; b.style.transformOrigin = 'center';
+    var anim = 'lifeBurbujasMundialIn .7s cubic-bezier(.34,1.56,.64,1) ' + (i * 0.1).toFixed(2) + 's both';
+    if (b.getAttribute('data-nivel') === 'bajo') anim += ', lifeBurbujasMundialParpadeo 2.4s ease-in-out 1s infinite';
+    b.style.animation = anim;
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBurbujasMundialIn{from{transform:scale(0)}to{transform:scale(1)}}@keyframes lifeBurbujasMundialParpadeo{0%,100%{opacity:.85}50%{opacity:.35}}'; document.head.appendChild(s); })();
+
+// ---- efectos/burbujas-tiempo.js ----
+// NUEVO · Burbujas en el tiempo (Gapminder): cada burbuja desliza en una órbita
+// lenta y su radio respira (el tamaño es las atendidas, que cambian mes a mes).
+// Tipo 'burbujas': el DRAW de la galería marca cada burbuja con class 'hit'.
+// Se diferencia de 'nube-dispersion' (deriva de puntos) y de 'flota-burbuja'
+// (flotación vertical): aquí la burbuja recorre el plano y cambia de tamaño.
+// Como nube-dispersion, sustituye la animación de entrada ('anPop ... both'
+// dejaría un scale(1) final que taparía el translate) y el tick mueve la burbuja.
+(function () {
+  var enjambres = [];
+  LifeFX.efecto('burbujas-tiempo', { titulo: 'Burbujas en el tiempo', para: ['burbujas'], costo: 'medio', descripcion: 'Cada burbuja desliza por el plano y su radio respira, como mes a mes en el tiempo.', aplicar: function (c) {
+    var u = c.u, svg = c.svg;
+    if (svg.__fxBurbujasTiempo) return; svg.__fxBurbujasTiempo = 1;
+    var burbujas = [];
+    c.marks.forEach(function (m) {
+      var r = u.num(m, 'r') || 10;
+      m.style.animation = 'none';
+      burbujas.push({ m: m, r: r, cx: u.num(m, 'cx'), cy: u.num(m, 'cy'), amp: 2 + r * 0.45, wx: 0.25 + Math.random() * 0.35, wy: 0.2 + Math.random() * 0.3, px: Math.random() * 6.28, py: Math.random() * 6.28, wr: 0.3 + Math.random() * 0.4, pr: Math.random() * 6.28 });
+    });
+    if (burbujas.length) enjambres.push({ svg: svg, burbujas: burbujas, t: Math.random() * 10, u: u });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = enjambres.length - 1; i >= 0; i--) {
+      var q = enjambres[i]; if (!q.burbujas[0].m.isConnected) { enjambres.splice(i, 1); continue; } if (!q.u.vis(q.svg)) continue;
+      q.t += dt;
+      q.burbujas.forEach(function (b) {
+        b.m.style.transform = 'translate(' + (b.amp * Math.sin(q.t * b.wx + b.px)).toFixed(2) + 'px,' + (b.amp * Math.cos(q.t * b.wy + b.py)).toFixed(2) + 'px)';
+        b.m.setAttribute('r', (b.r * (1 + 0.12 * Math.sin(q.t * b.wr + b.pr))).toFixed(1));
+      });
+    }
+  });
+})();
+
+// ---- efectos/caida-gravedad.js ----
+// Efecto caida-gravedad — extraído verbatim de build-movimiento/caida-gravedad.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Caída con gravedad: cada marca cae desde arriba con aceleración y aterriza
+// con 2–3 rebotes cada vez más bajos. El rebote es mayor cuanto mayor es el
+// peso (share) de la marca. Equivalente a `bounce.out`.
+LifeFX.efecto('caida-gravedad', { titulo: 'Caída con gravedad', para: ['barras-v', 'cifras', 'tarjetas'], costo: 'bajo', descripcion: 'Los elementos caen desde arriba con aceleración y aterrizan con 2–3 rebotes cada vez más bajos, como una pelota; la barra pesada rebota más fuerte.', aplicar: function (c) {
+  c.marks.forEach(function (m, i) {
+    var peso = (c.shares[i] || 0) * 1.6; // 0–~1.6: el rebote crece con el peso
+    var rebote = Math.round(22 + peso * 22);
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center bottom';
+    m.style.setProperty('--fxReb', rebote + 'px');
+    m.style.animation = 'fxCaida .9s cubic-bezier(.3,.7,.4,1) ' + (i * 0.09).toFixed(2) + 's both';
+  });
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxCaida{0%{transform:translateY(-250px)}52%{transform:translateY(0)}66%{transform:translateY(calc(var(--fxReb,30px)*-1))}78%{transform:translateY(0)}87%{transform:translateY(calc(var(--fxReb,30px)*-.4))}94%{transform:translateY(0)}97%{transform:translateY(calc(var(--fxReb,30px)*-.15))}100%{transform:translateY(0)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/caja-muesca.js ----
+// Caja con muesca: las cajas crecen desde la mediana y la banda de la muesca late; los atípicos aparecen al final.
+// Tipo 'boxplot' (EXISTE: reutiliza el DRAW de la galería, sin DRAW nuevo). El clasificador
+// NO detecta este tipo (lo vería como 'cascada'), así que solo se activa con data-fx
+// explícito: data-fx="boxplot:caja-muesca". El DRAW marca las cajas con data-box="caja",
+// las medianas con data-box="mediana" y los atípicos con data-box="atipico". La banda
+// que late representa el intervalo de confianza de la muesca (mediana ± 1,58·IQR/√n);
+// en la muestra de la galería la caja es un rectángulo sin muesca dibujada, así que la
+// banda se dibuja como rectángulo centrado en la mediana. Distinto de 'caja-pulso',
+// que solo late la mediana y parpadea los atípicos.
+LifeFX.efecto('caja-muesca', { titulo: 'Caja con muesca', para: ['boxplot'], costo: 'bajo', descripcion: 'Las cajas crecen desde la mediana y la banda de la muesca late; los atípicos aparecen al final.', aplicar: function (c) {
+  var svg = c.svg, u = c.u;
+  if (svg.__fxCajaMuesca) return; svg.__fxCajaMuesca = 1;
+  var cajas = [].slice.call(svg.querySelectorAll('[data-box="caja"]'));
+  var meds = [].slice.call(svg.querySelectorAll('[data-box="mediana"]'));
+  cajas.forEach(function (r, i) {
+    var med = meds[i], my = null, cx = u.num(r, 'x') + u.num(r, 'width') / 2;
+    if (med) my = u.num(med, 'y1');
+    if (my == null || !my) { try { var b = r.getBBox(); my = b.y + b.height / 2; } catch (e) { my = 0; } }
+    r.style.transformBox = 'view-box'; r.style.transformOrigin = cx.toFixed(1) + 'px ' + my.toFixed(1) + 'px';
+    r.style.animation = 'lifeMuescaCaja 1s cubic-bezier(.22,1,.36,1) ' + (i * 0.12).toFixed(2) + 's both';
+    var band = u.mk('rect', { x: u.num(r, 'x'), y: my - 6, width: u.num(r, 'width'), height: 12, fill: r.getAttribute('fill') || '#2a78d6', 'fill-opacity': 0.35, rx: 2, 'pointer-events': 'none' });
+    band.style.animation = 'lifeMuescaBanda 2.2s ease-in-out ' + (1.1 + i * 0.25).toFixed(2) + 's infinite';
+    svg.appendChild(band);
+  });
+  meds.forEach(function (m, i) {
+    m.style.animation = 'lifeMuescaMediana .5s ease-out ' + (0.9 + i * 0.12).toFixed(2) + 's both, lifeMuescaMedianaPulso 2s ease-in-out 1.6s infinite';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-box="atipico"]'), function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeMuescaAtipico .5s ease-out ' + (1.4 + i * 0.2).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMuescaCaja{from{opacity:0;transform:scaleY(.02)}to{opacity:1;transform:scaleY(1)}}@keyframes lifeMuescaBanda{0%,100%{opacity:.55}50%{opacity:1}}@keyframes lifeMuescaMediana{from{opacity:0}to{opacity:1}}@keyframes lifeMuescaMedianaPulso{0%,100%{opacity:1}50%{opacity:.45}}@keyframes lifeMuescaAtipico{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/calendario-cascada.js ----
+// NUEVO · Calendario heatmap: las celdas se encienden en cascada, semana a semana, de enero a diciembre; la celda de hoy late.
+// Tipo 'calendario': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como calor),
+// así que solo se activa con data-fx explícito: data-fx="calendario:calendario-cascada".
+// El DRAW de la galería marca cada celda con data-dia="celda|hoy|peor"; un calendario real
+// debe marcarlas igual para que el efecto las encuentre. Reutiliza el DRAW 'calendario' existente.
+LifeFX.efecto('calendario-cascada', { titulo: 'Cascada de calendario', para: ['calendario'], costo: 'bajo', descripcion: 'Las celdas se encienden en cascada semana a semana; la celda de hoy late.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxCalCascada) return; svg.__fxCalCascada = 1;
+  var celdas = [].slice.call(svg.querySelectorAll('[data-dia]'));
+  celdas.sort(function (a, b) { var dx = (+a.getAttribute('x')) - (+b.getAttribute('x')); return dx || ((+a.getAttribute('y')) - (+b.getAttribute('y'))); });
+  celdas.forEach(function (r, i) {
+    r.style.animation = 'lifeCalEntra .45s ease ' + (i * 0.018).toFixed(3) + 's both';
+  });
+  var hoy = svg.querySelector('[data-dia="hoy"]');
+  if (hoy) {
+    hoy.style.transformBox = 'fill-box'; hoy.style.transformOrigin = 'center';
+    hoy.style.animation = 'lifeCalEntra .45s ease both, lifeCalHoy 2s ease-in-out .6s infinite';
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCalEntra{from{opacity:0}to{opacity:1}}@keyframes lifeCalHoy{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/calendario.js ----
 // NUEVO · Calendario de calor: la celda de hoy late; el peor día destella en ámbar.
@@ -507,6 +1201,27 @@ LifeFX.efecto('dia-pulso', { titulo: 'Día que late', para: ['calendario'], cost
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDiaHoy{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}@keyframes lifeDiaPeor{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6) saturate(1.2)}}'; document.head.appendChild(s); })();
 
+// ---- efectos/calor-mundial.js ----
+// NUEVO · Mapa de calor mundial: las manchas respiran (opacidad) y la zona
+// más caliente lleva anillo de pulso. El DRAW marca cada mancha con
+// data-mapa="mancha" y data-calor (0..1); la demo completa usa KDE en canvas.
+LifeFX.efecto('calor-mundial', { titulo: 'Calor mundial', para: ['calor-mundial'], costo: 'bajo', descripcion: 'Las manchas de calor respiran y las zonas calientes pulsan.', aplicar: function (c) {
+  var svg = c.svg, u = c.u;
+  if (svg.__fxCalorMundial) return; svg.__fxCalorMundial = 1;
+  var manchas = [].slice.call(svg.querySelectorAll('[data-mapa="mancha"]'));
+  if (!manchas.length) return;
+  manchas.forEach(function (m, i) {
+    var t = parseFloat(m.getAttribute('data-calor') || '0.5') || 0.5;
+    m.style.animation = 'lifeCalorMundial ' + (2.6 + 1.4 * (1 - t)).toFixed(2) + 's ease-in-out ' + (i * 0.3).toFixed(2) + 's infinite';
+  });
+  var top = manchas.slice().sort(function (a, b) { return parseFloat(b.getAttribute('data-calor') || 0) - parseFloat(a.getAttribute('data-calor') || 0); })[0];
+  if (top) {
+    var cx = u.num(top, 'cx'), cy = u.num(top, 'cy');
+    u.layer(svg).appendChild(u.mk('circle', { cx: cx, cy: cy, r: 12, fill: 'none', stroke: '#dc2f24', 'stroke-width': 2, class: 'lifePulse' }));
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCalorMundial{0%,100%{opacity:.55}50%{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/calor-onda.js ----
 // NUEVO · Mapa de calor: una onda diagonal recorre las celdas; brillan más las celdas de mayor intensidad.
 LifeFX.efecto('calor-onda', { titulo: 'Onda de calor', para: ['calor'], costo: 'muy bajo', descripcion: 'Onda diagonal de brillo; las celdas más intensas brillan más.', aplicar: function (c) {
@@ -518,6 +1233,185 @@ LifeFX.efecto('calor-onda', { titulo: 'Onda de calor', para: ['calor'], costo: '
   });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHeat{0%,78%,100%{filter:none}88%{filter:brightness(var(--fxg,1.2)) saturate(1.25)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/carrera-barras.js ----
+// Efecto carrera-barras — extraído verbatim de build-movimiento/carrera-barras.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Carrera de barras: entre dos periodos, cada barra interpola su valor y su
+// puesto; el reordenamiento se ve como un deslizamiento en el momento del
+// adelantamiento. Método Bostock: keyframes interpolados entre periodos.
+LifeFX.efecto('carrera-barras', { titulo: 'Carrera de barras', para: ['barras-h'], costo: 'medio', descripcion: 'Las barras corren: cada periodo crecen, se adelantan y se reordenan con un deslizamiento corto en el momento del adelantamiento; el valor va al final de cada barra y el periodo avanza como un reloj.', aplicar: function (c) {
+  var D = 800, u = c.u;
+  // c.carrera: { periodos: [[{nombre, valor, color}]...], fila: fn(nombre)->{g, rect, txt}, altoFila, anchoMax, onPeriodo(i) }
+  var k = c.carrera, per = k.periodos, idx = 0, t0 = null, jugando = false, raf = null;
+  function dibuja(vals) {
+    var orden = vals.slice().sort(function (a, b) { return b.valor - a.valor; });
+    var max = Math.max.apply(null, vals.map(function (v) { return v.valor; })) || 1;
+    orden.forEach(function (v, r) {
+      var f = k.fila(v.nombre);
+      f.g.setAttribute('transform', 'translate(0,' + (r * k.altoFila) + ')');
+      f.rect.setAttribute('width', Math.max(2, v.valor / max * k.anchoMax));
+      f.txt.setAttribute('x', Math.max(2, v.valor / max * k.anchoMax) + 8);
+      f.txt.textContent = v.nombre + ' · ' + Math.round(v.valor);
+    });
+  }
+  function paso(a, b, t) {
+    var mezcla = a.map(function (v, i) {
+      return { nombre: v.nombre, valor: v.valor + (b[i].valor - v.valor) * t, color: v.color };
+    });
+    dibuja(mezcla);
+  }
+  function tick(now) {
+    if (!jugando) return;
+    if (t0 == null) t0 = now;
+    var p = Math.min(1, (now - t0) / D), e = p; // lineal: la carrera no frena
+    paso(per[idx], per[Math.min(idx + 1, per.length - 1)], e);
+    if (p >= 1) {
+      idx++;
+      if (idx >= per.length - 1) { jugando = false; if (k.onFin) k.onFin(); return; }
+      t0 = null;
+      if (k.onPeriodo) k.onPeriodo(idx + 1);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  dibuja(per[0]);
+  return {
+    play: function () { if (jugando || idx >= per.length - 1) return; jugando = true; t0 = null; raf = requestAnimationFrame(tick); },
+    pausa: function () { jugando = false; if (raf) cancelAnimationFrame(raf); },
+    reinicia: function () { jugando = false; if (raf) cancelAnimationFrame(raf); idx = 0; dibuja(per[0]); if (k.onPeriodo) k.onPeriodo(1); }
+  };
+} });
+
+// ---- efectos/carrera-ranking.js ----
+// Carrera de ranking: las barras horizontales intercambian sus valores periodo
+// a periodo y se reordenan (como el demo: crecen, se adelantan y cambian de
+// lugar; la escala se reajusta al líder). Los valores se leen de las etiquetas
+// de la muestra; el ticker marca el periodo (Mes 1–3, en ciclos).
+// Slug 'carrera-ranking': 'carrera-barras' ya lo usa el tema movimiento.
+(function () {
+  var carreras = [];
+  function smooth(x) { return x * x * (3 - 2 * x); }
+  function fmt(v) { return v.toFixed(1).replace('.', ',') + ' %'; }
+  LifeFX.efecto('carrera-ranking', { titulo: 'Carrera de ranking', para: ['barras-h'], costo: 'medio', descripcion: 'Las barras intercambian sus valores periodo a periodo y se reordenan; la escala se reajusta al líder.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxCarreraRanking) return; svg.__fxCarreraRanking = 1;
+    var marks = c.marks.slice().sort(function (a, b) { return u.num(a, 'y') - u.num(b, 'y'); });
+    if (marks.length < 2) return;
+    var texts = [].slice.call(svg.querySelectorAll('text'));
+    var rows = marks.map(function (r) {
+      var x = u.num(r, 'x'), y = u.num(r, 'y'), w = u.num(r, 'width'), h = u.num(r, 'height'), cy = y + h / 2, lab = null, val = null, v = w;
+      texts.forEach(function (t) {
+        var tx = u.num(t, 'x'), ty = u.num(t, 'y');
+        if (Math.abs(ty - cy) > h / 2 + 1) return;
+        if (tx < x && t.getAttribute('text-anchor') === 'end') lab = t;
+        else if (tx > x) { val = t; var n = parseFloat((t.textContent || '').replace(',', '.')); if (isFinite(n)) v = n; }
+      });
+      return { r: r, lab: lab, val: val, x: x, y: y, w: w, h: h, v: v, pct: !!val, cur: v, curY: y,
+        labY: lab ? u.num(lab, 'y') : 0, valY: val ? u.num(val, 'y') : 0 };
+    });
+    var W = rows.reduce(function (a, o) { return a + o.w / Math.max(1, o.v) * 100; }, 0) / rows.length;
+    var y0 = rows[0].y, slotH = (rows[rows.length - 1].y - y0) / (rows.length - 1);
+    var tick = u.mk('text', { x: (u.num(svg, 'width') || 300) - 8, y: 16, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700, fill: '#12355b' });
+    tick.textContent = 'Mes 1'; u.layer(svg).appendChild(tick);
+    carreras.push({ svg: svg, u: u, rows: rows, W: W, y0: y0, slotH: slotH, orig: rows.map(function (o) { return o.v; }), phase: 0, t: 0, mt: 0, morphing: false, from: null, to: null, fromY: null, toY: null, ticker: tick });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = carreras.length - 1; i >= 0; i--) {
+      var q = carreras[i]; if (!q.rows[0].r.isConnected) { carreras.splice(i, 1); continue; } if (!q.u.vis(q.svg)) continue;
+      q.t += dt;
+      if (!q.morphing && q.t >= 2.6) {
+        var n = q.rows.length, p = q.phase, np = (p + 1) % 3;
+        q.from = q.rows.map(function (o) { return o.cur; });
+        q.to = q.rows.map(function (o, k) { return q.orig[(k + np) % n]; });
+        q.fromY = q.rows.map(function (o) { return o.curY; });
+        var order = q.rows.map(function (o, k) { return k; }).sort(function (a, b) { return q.to[b] - q.to[a]; });
+        q.toY = q.rows.map(function () { return 0; });
+        order.forEach(function (k, rank) { q.toY[k] = q.y0 + rank * q.slotH; });
+        q.morphing = true; q.mt = 0; q.t = 0; q.phase = np;
+        q.ticker.textContent = 'Mes ' + (np + 1);
+      }
+      if (q.morphing) {
+        q.mt += dt; var k = Math.min(1, q.mt / 2.0), e = smooth(k);
+        q.rows.forEach(function (o, idx) {
+          o.cur = q.from[idx] + (q.to[idx] - q.from[idx]) * e;
+          o.curY = q.fromY[idx] + (q.toY[idx] - q.fromY[idx]) * e;
+          var w = Math.max(2, o.cur / 100 * q.W), dy = o.curY - o.y;
+          // Posición por atributo y (no por transform): la entrada global deja
+          // una animación anGrowX con fill both en las barras y su transform
+          // CSS taparía el translateY del atributo.
+          o.r.setAttribute('width', w.toFixed(1));
+          o.r.setAttribute('y', o.curY.toFixed(1));
+          if (o.lab) o.lab.setAttribute('y', (o.labY + dy).toFixed(1));
+          if (o.val) { o.val.setAttribute('y', (o.valY + dy).toFixed(1)); o.val.setAttribute('x', (o.x + w + 6).toFixed(1)); o.val.textContent = o.pct ? fmt(o.cur) : String(Math.round(o.cur)); }
+        });
+        if (k >= 1) q.morphing = false;
+      }
+    }
+  });
+})();
+
+// ---- efectos/carta-control.js ----
+// Carta de control: el trazo avanza punto a punto como un feed en vivo; el punto fuera de límite parpadea y la racha se subraya.
+// Tipo 'carta-control': el clasificador NO detecta este tipo (lo vería como 'lineas'),
+// así que solo se activa con data-fx explícito: data-fx="carta-control". El DRAW marca el
+// trazo con data-control="trazo", los puntos con data-control="punto", la racha con
+// data-control="racha" (subrayado data-control="racha-sub"), la alarma con
+// data-control="alarma", la central con data-control="central" y los límites con
+// data-control="limite". No confundir con el 'control-shewhart' de negocio (tipo 'control').
+LifeFX.efecto('carta-control', { titulo: 'Carta en vivo', para: ['carta-control'], costo: 'bajo', descripcion: 'El trazo avanza punto a punto como un feed en vivo; el punto fuera de límite parpadea en rojo y la racha se subraya en ámbar.', aplicar: function (c) {
+  var svg = c.svg, u = c.u;
+  if (svg.__fxCarta) return; svg.__fxCarta = 1;
+  [].forEach.call(svg.querySelectorAll('[data-control="central"], [data-control="limite"]'), function (l, i) {
+    try {
+      var len = l.getTotalLength(), orig = l.getAttribute('stroke-dasharray') || '';
+      l.style.strokeDasharray = len.toFixed(1); l.style.strokeDashoffset = len.toFixed(1);
+      l.style.animation = 'lifeCartaLinea .8s ease-out ' + (i * 0.1).toFixed(2) + 's both';
+      setTimeout(function () { l.style.animation = 'none'; l.style.strokeDasharray = orig; l.style.strokeDashoffset = '0'; }, i * 100 + 900);
+    } catch (e) { /* sin geometría, queda fija */ }
+  });
+  var trazo = svg.querySelector('[data-control="trazo"]');
+  if (trazo) {
+    try {
+      var len = trazo.getTotalLength();
+      trazo.style.strokeDasharray = len.toFixed(1); trazo.style.strokeDashoffset = len.toFixed(1);
+      trazo.style.animation = 'lifeCartaTrazo 2.2s linear .9s both';
+    } catch (e) { /* sin geometría, queda fijo */ }
+  }
+  var pts = svg.querySelectorAll('[data-control="punto"], [data-control="racha"], [data-control="alarma"]');
+  [].forEach.call(pts, function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeCartaPunto .35s ease-out ' + (0.9 + i * 0.11).toFixed(2) + 's both';
+  });
+  var alarma = svg.querySelector('[data-control="alarma"]');
+  if (alarma) {
+    var ring = u.mk('circle', { cx: alarma.getAttribute('cx'), cy: alarma.getAttribute('cy'), r: 11, fill: 'none', stroke: '#e34948', 'stroke-width': 2, 'pointer-events': 'none' });
+    ring.style.transformBox = 'fill-box'; ring.style.transformOrigin = 'center';
+    ring.style.animation = 'lifeCartaAlarma 1s ease-in-out 3.4s infinite, lifeCartaPunto .35s ease-out 3.2s both';
+    svg.appendChild(ring);
+  }
+  var sub = svg.querySelector('[data-control="racha-sub"]');
+  if (sub) sub.style.animation = 'lifeCartaSub .6s ease-out 3.4s both';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCartaLinea{to{stroke-dashoffset:0}}@keyframes lifeCartaTrazo{to{stroke-dashoffset:0}}@keyframes lifeCartaPunto{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}@keyframes lifeCartaAlarma{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(1.15)}}@keyframes lifeCartaSub{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/cartograma-continuo.js ----
+// NUEVO · Cartograma continuo: cada país respira entre su tamaño real y su
+// tamaño deformado (data-k = escala según su valor, como la demo). El DRAW
+// marca cada país con data-mapa="pais" y data-k.
+LifeFX.efecto('cartograma-continuo', { titulo: 'Morph cartograma', para: ['cartograma-continuo'], costo: 'medio', descripcion: 'Cada país se infla o encoge según su valor, respirando alrededor de su tamaño real.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxCartoContinuo) return; svg.__fxCartoContinuo = 1;
+  var paises = [].slice.call(svg.querySelectorAll('[data-mapa="pais"]'));
+  if (!paises.length) return;
+  paises.forEach(function (p, i) {
+    var k = parseFloat(p.getAttribute('data-k') || '1') || 1;
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.setProperty('--fxk', k.toFixed(2));
+    p.style.animation = 'lifeCartoContinuo 4.5s ease-in-out ' + (i * 0.35).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCartoContinuo{0%,100%{transform:scale(1)}50%{transform:scale(var(--fxk,1.2))}}'; document.head.appendChild(s); })();
 
 // ---- efectos/celebracion.js ----
 // NUEVO global · Tarjetas en verde (en meta) sueltan destellos de celebración de vez en cuando.
@@ -662,6 +1556,84 @@ LifeFX.efecto('contorno-vivo', { titulo: 'Contorno vivo', para: ['arcos', 'radia
 } });
 (function () { var s = document.createElement('style'); s.textContent = '.fxEdge{animation:fxEdge 2s linear infinite}@keyframes fxEdge{to{stroke-dashoffset:-100}}'; document.head.appendChild(s); })();
 
+// ---- efectos/control-shewhart.js ----
+// NEGOCIO · Gráfico de control Shewhart: la línea se dibuja punto a punto; fuera de límite
+// con anillo rojo parpadeante; racha larga subrayada en ámbar.
+// Tipo 'control': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como lineas),
+// así que solo se activa con data-fx explícito: data-fx="control:control-shewhart".
+// OJO: no confundir con 'carta-control' del tema distribución: este es 'control-shewhart'.
+// El DRAW de la galería marca la serie con data-control="linea", cada punto con
+// data-control="punto", el fuera de límite con data-control="fuera" y la racha con
+// data-control="racha".
+LifeFX.efecto('control-shewhart', { titulo: 'Gráfico de control Shewhart', para: ['control'], costo: 'bajo', descripcion: 'La línea se dibuja punto a punto; fuera de límite con anillo rojo parpadeante; racha larga subrayada en ámbar.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxControl) return; svg.__fxControl = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var linea = svg.querySelector('[data-control="linea"]');
+  if (linea) {
+    var L = 0; try { L = linea.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      linea.style.setProperty('--fxlen', L.toFixed(1));
+      linea.style.strokeDasharray = L.toFixed(1);
+      linea.style.animation = 'lifeControlDibuja 2s ease-out forwards';
+    }
+  }
+  [].forEach.call(svg.querySelectorAll('[data-control="punto"]'), function (p, i) {
+    p.style.animation = 'lifeControlPunto .4s ease-out ' + (i * 0.06).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-control="fuera"]'), function (p) {
+    p.style.animation = 'lifeControlParpadea 1.2s ease-in-out infinite';
+  });
+  var racha = svg.querySelector('[data-control="racha"]');
+  if (racha) racha.style.animation = 'lifeControlAviso 2s ease-in-out infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeControlDibuja{to{stroke-dashoffset:0}}@keyframes lifeControlPunto{from{opacity:0}to{opacity:1}}@keyframes lifeControlParpadea{0%,100%{opacity:1}50%{opacity:.25}}@keyframes lifeControlAviso{0%,100%{opacity:.9}50%{opacity:.3}}'; document.head.appendChild(s); })();
+
+// ---- efectos/coordenadas-paralelas.js ----
+// NUEVO · Coordenadas paralelas: las líneas se dibujan de izquierda a derecha
+// al cargar; la del peor agente queda en rojo fijo.
+// Tipo 'coordenadas-paralelas' (NUEVO): el clasificador NO lo detecta (lo vería
+// como líneas), así que solo se activa con data-fx explícito:
+// data-fx="coordenadas-paralelas:coordenadas-paralelas". El DRAW de la galería
+// marca cada línea con data-pc="linea" (y la del peor con data-pc="peor"); una
+// gráfica real debe marcarlas igual. El brush por eje queda solo en la demo.
+LifeFX.efecto('coordenadas-paralelas', { titulo: 'Coordenadas paralelas', para: ['coordenadas-paralelas'], costo: 'medio', descripcion: 'Las líneas se dibujan de izquierda a derecha; la del peor agente queda en rojo fijo.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxCoordPar) return; svg.__fxCoordPar = 1;
+  var lineas = [].slice.call(svg.querySelectorAll('[data-pc="linea"], [data-pc="peor"]'));
+  if (!lineas.length) lineas = [].slice.call(svg.querySelectorAll('path.hit')).filter(function (p) { return (p.getAttribute('fill') || 'none') === 'none' && p.getAttribute('stroke'); });
+  if (!lineas.length) return;
+  lineas.forEach(function (p, i) {
+    var L = 0; try { L = p.getTotalLength(); } catch (e) { L = 0; }
+    if (L <= 0) return;
+    p.style.setProperty('--fxlen', L.toFixed(1));
+    p.style.setProperty('stroke-dasharray', L.toFixed(1));
+    p.style.animation = 'lifePcDibuja 1.1s ease-out ' + (i * 0.05).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifePcDibuja{from{stroke-dashoffset:var(--fxlen,400)}to{stroke-dashoffset:0}}'; document.head.appendChild(s); })();
+
+// ---- efectos/coropletico-mundial.js ----
+// NUEVO · Coroplético mundial: los países se encienden en oleada de oeste a
+// este (los de más valor, antes); el país con más valor lleva anillo de pulso.
+// El DRAW marca los países con data-mapa="pais" y el máximo con data-mapa="pulso".
+LifeFX.efecto('coropletico-mundial', { titulo: 'Oleada coroplética', para: ['coropletico-mundial'], costo: 'bajo', descripcion: 'Los países se encienden en oleada de oeste a este; los de más valor, antes y más fuerte.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxCoroMundial) return; svg.__fxCoroMundial = 1;
+  var paises = [].slice.call(svg.querySelectorAll('[data-mapa="pais"]'));
+  if (!paises.length) return;
+  var x0 = 1e9, x1 = -1e9;
+  paises.forEach(function (p) { var b; try { b = p.getBBox(); } catch (e) { return; } x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x + b.width); });
+  paises.forEach(function (p) {
+    var b; try { b = p.getBBox(); } catch (e) { return; }
+    var d = x1 > x0 ? (b.x + b.width / 2 - x0) / (x1 - x0) : 0;
+    p.style.animation = 'lifeCoroMundial 4s ease-in-out ' + (d * 1.6).toFixed(2) + 's infinite';
+  });
+  var pulso = svg.querySelector('[data-mapa="pulso"]');
+  if (pulso) pulso.setAttribute('class', 'lifePulse');
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCoroMundial{0%,100%{filter:none}12%{filter:brightness(1.45) saturate(1.35)}}'; document.head.appendChild(s); })();
+
 // ---- efectos/crece-bloque.js ----
 // Crece-bloque: los bloques crecen desde su centro hasta su tamaño real en
 // oleadas ordenadas por tamaño (el más grande primero). La velocidad de
@@ -684,6 +1656,50 @@ LifeFX.efecto('crece-bloque', { titulo: 'Crece por tamaño', para: ['treemap'], 
   });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCreceBloque{0%{transform:scale(var(--fxs,.5))}16%{transform:scale(1)}100%{transform:scale(1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/crestas-ridgeline.js ----
+// Ridgeline / crestas: las crestas aparecen en cascada de arriba a abajo y el pico
+// (moda) de cada cresta late suave. El DRAW marca cada cresta con data-ridge="cresta"
+// y su punto de pico con data-ridge="pico".
+LifeFX.efecto('crestas-ridgeline', { titulo: 'Crestas (ridgeline)', para: ['crestas-ridgeline'], costo: 'bajo', descripcion: 'Las crestas aparecen en cascada de arriba a abajo y el pico de cada cresta late suave.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxRidge) return; svg.__fxRidge = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var crestas = svg.querySelectorAll('[data-ridge="cresta"]');
+  if (!crestas.length) crestas = c.marks;
+  [].forEach.call(crestas, function (g, i) {
+    g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center bottom';
+    g.style.animation = 'lifeRidgeEntra .7s cubic-bezier(.22,.8,.3,1) ' + (i * 0.16).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-ridge="pico"]'), function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeRidgePico 2.6s ease-in-out ' + (i * 0.3).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRidgeEntra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}@keyframes lifeRidgePico{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.55);opacity:.55}}'; document.head.appendChild(s); })();
+
+// ---- efectos/crestas.js ----
+// Crestas: se levantan una por una de abajo arriba; la más alta brilla.
+// Tipo 'crestas': el clasificador NO detecta este tipo (las áreas con relleno no son
+// líneas ni rectángulos), así que solo se activa con data-fx explícito: data-fx="crestas".
+// El DRAW marca cada cresta con data-cresta="cresta" (la más alta lleva data-alta="1"),
+// el borde con trazo con data-cresta="borde" (da al clasificador el grupo 'lineas') y
+// el pico con data-cresta="pico".
+LifeFX.efecto('crestas', { titulo: 'Crestas que se levantan', para: ['crestas'], costo: 'bajo', descripcion: 'Las crestas se levantan una por una de abajo arriba; la más alta brilla.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxCrestas) return; svg.__fxCrestas = 1;
+  [].forEach.call(svg.querySelectorAll('[data-cresta="cresta"]'), function (p, i) {
+    var d = (0.15 + i * 0.18).toFixed(2);
+    p.style.animation = 'lifeCrestaIn .7s cubic-bezier(.34,1.4,.64,1) ' + d + 's both' + (p.hasAttribute('data-alta') ? ', lifeCrestaGlow 2.4s ease-in-out 1.6s infinite' : '');
+  });
+  [].forEach.call(svg.querySelectorAll('[data-cresta="borde"]'), function (p, i) {
+    p.style.animation = 'lifeCrestaIn .7s cubic-bezier(.34,1.4,.64,1) ' + (0.15 + i * 0.18).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-cresta="pico"]'), function (p, i) {
+    p.style.animation = 'lifeCrestaPico .5s ease-out ' + (0.8 + i * 0.18).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCrestaIn{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@keyframes lifeCrestaPico{from{opacity:0}to{opacity:1}}@keyframes lifeCrestaGlow{0%,100%{filter:drop-shadow(0 0 3px rgba(42,120,214,.35))}50%{filter:drop-shadow(0 0 9px rgba(42,120,214,.8))}}'; document.head.appendChild(s); })();
 
 // ---- efectos/cursor-luz.js ----
 // NUEVO global · Luz que sigue al cursor sobre cada panel (efecto linterna), sin tapar el dato.
@@ -858,6 +1874,136 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
   new MutationObserver(function (list) { list.forEach(function (mu) { [].forEach.call(mu.addedNodes, scan); }); })
     .observe(document.body, { childList: true, subtree: true });
 } });
+
+// ---- efectos/dendrograma.js ----
+// NUEVO · Dendrograma: las ramas crecen desde la raíz hacia las hojas en oleada
+// y las hojas con NS bajo parpadean en rojo.
+// Tipo 'dendrograma' (NUEVO): el clasificador NO lo detecta, así que solo se
+// activa con data-fx explícito: data-fx="dendrograma:dendrograma". El DRAW de la
+// galería marca cada rama con data-dendro="rama" y data-prof="0|1", cada hoja
+// con data-dendro="hoja" y las de NS bajo con data-dendro="hoja-baja"; una
+// gráfica real debe marcarlas igual. Colapsar/expandir ramas queda en la demo.
+LifeFX.efecto('dendrograma', { titulo: 'Dendrograma', para: ['dendrograma'], costo: 'bajo', descripcion: 'Las ramas crecen desde la raíz en oleada; las hojas con NS bajo parpadean en rojo.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxDendro) return; svg.__fxDendro = 1;
+  var ramas = [].slice.call(svg.querySelectorAll('[data-dendro="rama"]'));
+  ramas.forEach(function (r, i) {
+    var prof = +(r.getAttribute('data-prof') || 0);
+    r.style.animation = 'lifeDendroCrece .5s ease-out ' + (prof * 0.4 + i * 0.03).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-dendro="hoja-baja"]'), function (h) {
+    h.style.animation = 'lifeDendroParpadea 1.6s ease-in-out infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDendroCrece{from{opacity:0}to{opacity:1}}@keyframes lifeDendroParpadea{0%,100%{opacity:1}50%{opacity:.25}}'; document.head.appendChild(s); })();
+
+// ---- efectos/densidad-kde.js ----
+// Densidad KDE: las curvas se dibujan de izquierda a derecha y el área respira.
+// Tipo 'densidad-kde': el clasificador NO detecta este tipo (lo vería como 'lineas'),
+// así que solo se activa con data-fx explícito: data-fx="densidad-kde". El DRAW marca
+// las curvas con data-kde="linea", las áreas con data-kde="area" y la zona sobre la
+// meta con data-kde="meta".
+LifeFX.efecto('densidad-kde', { titulo: 'Densidad que se dibuja', para: ['densidad-kde'], costo: 'bajo', descripcion: 'Las curvas se dibujan de izquierda a derecha y el área respira; la zona sobre la meta queda marcada.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxDensidadKde) return; svg.__fxDensidadKde = 1;
+  [].forEach.call(svg.querySelectorAll('[data-kde="linea"]'), function (p, i) {
+    try {
+      var len = p.getTotalLength();
+      p.style.strokeDasharray = len.toFixed(1); p.style.strokeDashoffset = len.toFixed(1);
+      p.style.animation = 'lifeKdeTrazo 1.4s ease-out ' + (i * 0.2).toFixed(2) + 's both';
+    } catch (e) { /* sin geometría, queda fija */ }
+  });
+  [].forEach.call(svg.querySelectorAll('[data-kde="area"]'), function (p, i) {
+    p.style.animation = 'lifeKdeArea 1s ease-out ' + (0.9 + i * 0.2).toFixed(2) + 's both, lifeKdeRespira 3s ease-in-out 2s infinite alternate';
+  });
+  var meta = svg.querySelector('[data-kde="meta"]');
+  if (meta) meta.style.animation = 'lifeKdeMeta 1s ease-out 1.2s both';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeKdeTrazo{to{stroke-dashoffset:0}}@keyframes lifeKdeArea{from{opacity:0}to{opacity:1}}@keyframes lifeKdeRespira{from{opacity:1}to{opacity:.55}}@keyframes lifeKdeMeta{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/deslizamiento-periodo.js ----
+// Efecto deslizamiento-periodo — extraído verbatim de build-movimiento/deslizamiento-periodo.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Cambio de periodo: la capa vieja se desliza y sale, la nueva entra desde el
+// lado contrario, como pasar una página; el eje y el título se quedan quietos.
+// Ir hacia atrás invierte el sentido. c.ir(i, dir) cambia a la capa i.
+LifeFX.efecto('deslizamiento-periodo', { titulo: 'Cambio de periodo', para: ['barras-v', 'barras-h', 'lineas', 'cifras'], costo: 'bajo', descripcion: 'Al cambiar de periodo, la gráfica vieja se desliza hacia la izquierda y sale, y la nueva entra desde la derecha, como pasar una página; el eje y el título se quedan quietos.', aplicar: function (c) {
+  var capas = c.capas, actual = 0, ancho = 70;
+  function muestra(i) { capas.forEach(function (g, j) { g.style.transform = 'translateX(0)'; g.style.opacity = j === i ? 1 : 0; g.style.pointerEvents = j === i ? '' : 'none'; }); }
+  function ir(i, dir) {
+    if (i === actual || i < 0 || i >= capas.length) return;
+    var viejo = capas[actual], nuevo = capas[i], haciaAdelante = dir !== 'atras';
+    nuevo.style.transition = 'none';
+    nuevo.style.transform = 'translateX(' + (haciaAdelante ? ancho : -ancho) + 'px)';
+    nuevo.style.opacity = 0; nuevo.style.pointerEvents = '';
+    void nuevo.getBoundingClientRect(); // reinicia la transición
+    nuevo.style.transition = ''; viejo.style.transition = '';
+    nuevo.style.transform = 'translateX(0)'; nuevo.style.opacity = 1;
+    viejo.style.transform = 'translateX(' + (haciaAdelante ? -ancho : ancho) + 'px)';
+    viejo.style.opacity = 0; viejo.style.pointerEvents = 'none';
+    actual = i;
+    if (c.onPeriodo) c.onPeriodo(i);
+  }
+  muestra(0);
+  return { ir: ir, actual: function () { return actual; } };
+} });
+
+// ---- efectos/dia-hora-oleada.js ----
+// NUEVO · Mapa de calor día × hora: una ola de brillo barre las columnas de izquierda a derecha, como un día que avanza; la hora actual parpadea.
+// Tipo 'dia-hora': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como calor),
+// así que solo se activa con data-fx explícito: data-fx="dia-hora:dia-hora-oleada".
+// El DRAW de la galería marca cada celda con data-dia-hora="celda" (data-col = columna de 2 h,
+// data-fila = día) y la hora actual con data-dia-hora="ahora"; un mapa real debe marcarlas igual.
+LifeFX.efecto('dia-hora-oleada', { titulo: 'Oleada día × hora', para: ['dia-hora'], costo: 'bajo', descripcion: 'Una ola de brillo barre las columnas como un día que avanza; la hora actual parpadea.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxDiaHora) return; svg.__fxDiaHora = 1;
+  [].forEach.call(svg.querySelectorAll('[data-dia-hora="celda"]'), function (r) {
+    var col = +r.getAttribute('data-col') || 0;
+    r.style.animation = 'lifeDiaHoraOla 10s ease-in-out ' + (-(col * 0.7)).toFixed(2) + 's infinite';
+  });
+  var ahora = svg.querySelector('[data-dia-hora="ahora"]');
+  if (ahora) ahora.style.animation = 'lifeDiaHoraOla 10s ease-in-out ' + (-((+ahora.getAttribute('data-col') || 0) * 0.7)).toFixed(2) + 's infinite, lifeDiaHoraAhora 1.4s ease-in-out infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDiaHoraOla{0%,100%{filter:brightness(1)}10%{filter:brightness(1.55) saturate(1.15)}}@keyframes lifeDiaHoraAhora{0%,100%{opacity:1}50%{opacity:.35}}'; document.head.appendChild(s); })();
+
+// ---- efectos/diagrama-arco.js ----
+// NUEVO · Diagrama de arco: los arcos se dibujan en abanico del más grueso al
+// más fino y un pulso viaja por el arco más grueso.
+// Tipo 'diagrama-arco' (NUEVO): el clasificador NO lo detecta (lo vería como
+// líneas), así que solo se activa con data-fx explícito:
+// data-fx="diagrama-arco:diagrama-arco". El DRAW de la galería marca cada arco
+// con data-arco="arco" y data-v="volumen" (el más grueso, data-arco="mayor") y
+// cada nodo con data-arco="nodo"; una gráfica real debe marcarlos igual.
+(function () {
+  var pulsos = [];
+  LifeFX.efecto('diagrama-arco', { titulo: 'Diagrama de arco', para: ['diagrama-arco'], costo: 'medio', descripcion: 'Los arcos se dibujan en abanico del más grueso al más fino; un pulso viaja por el más grueso.', aplicar: function (c) {
+    var u = c.u, svg = c.svg;
+    if (svg.__fxArco) return; svg.__fxArco = 1;
+    var arcos = [].slice.call(svg.querySelectorAll('[data-arco="arco"], [data-arco="mayor"]'));
+    if (!arcos.length) return;
+    arcos.sort(function (a, b) { return (+b.getAttribute('data-v') || 0) - (+a.getAttribute('data-v') || 0); });
+    arcos.forEach(function (p, i) {
+      p.style.animation = 'lifeArcoEntra .5s ease-out ' + (i * 0.06).toFixed(2) + 's both';
+    });
+    var mayor = arcos[0];
+    var len = 0; try { len = mayor.getTotalLength(); } catch (e) { len = 0; }
+    if (len > 0) {
+      var bola = u.mk('circle', { r: 4, fill: '#fff', stroke: mayor.getAttribute('stroke') || '#0f7f86', 'stroke-width': 2 });
+      u.layer(svg).appendChild(bola);
+      pulsos.push({ svg: svg, guia: mayor, len: len, bola: bola, t: Math.random(), u: u });
+    }
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = pulsos.length - 1; i >= 0; i--) {
+      var q = pulsos[i]; if (!q.guia.isConnected) { pulsos.splice(i, 1); continue; } if (!q.u.vis(q.svg)) continue;
+      q.t = (q.t + dt * 0.22) % 1;
+      var pt = q.guia.getPointAtLength(q.t * q.len);
+      q.bola.setAttribute('cx', pt.x.toFixed(1)); q.bola.setAttribute('cy', pt.y.toFixed(1));
+    }
+  });
+})();
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeArcoEntra{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
 
 // ---- efectos/direccion.js ----
 // NUEVO · Paquete para Dirección (pieza 3 del TOP 3): delta y meta bajo la cifra, ranking por
@@ -1137,6 +2283,131 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
   }
 })();
 
+// ---- efectos/divergentes.js ----
+// Barras divergentes: cada lado crece desde la línea central hacia fuera, en
+// oleada de arriba abajo (como el demo).
+LifeFX.efecto('divergentes', { titulo: 'Desde el centro', para: ['barras-divergentes'], costo: 'bajo', descripcion: 'Cada lado crece desde la línea central hacia fuera; el balance se lee de un vistazo.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxDivergentes) return; svg.__fxDivergentes = 1;
+  [].forEach.call(svg.querySelectorAll('[data-divergente]'), function (r) {
+    var i = +r.getAttribute('data-i') || 0, izq = r.getAttribute('data-divergente') === 'izq';
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = izq ? 'right center' : 'left center';
+    r.style.animation = 'lifeDivergente .8s cubic-bezier(.3,.7,.3,1) ' + (i * 0.1).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDivergente{from{transform:scaleX(0)}to{transform:scaleX(1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/dona-barrido.js ----
+// Dona con barrido: las rebanadas se dibujan en barrido escalonado y el
+// número del centro cuenta hasta su valor.
+// La muestra es el DRAW 'arcos' de la galería (dona de 4 rebanadas); la
+// geometría de cada rebanada se lee de su 'd' (formato de arc()).
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function sector(cx, cy, r0, r1, a0, a1) {
+    if (a1 - a0 <= 0.001 || r1 <= 0) return '';
+    var la = (a1 - a0) > Math.PI ? 1 : 0;
+    function p(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1); }
+    if (r0 <= 0.5) return 'M' + cx + ',' + cy + ' L' + p(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + p(r1, a1) + ' Z';
+    return 'M' + p(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + p(r1, a1) + ' L' + p(r0, a1) + ' A' + r0 + ',' + r0 + ' 0 ' + la + ' 0 ' + p(r0, a0) + ' Z';
+  }
+  function parseSector(d) {
+    var m = /M([\d.e-]+),([\d.e-]+) A([\d.e-]+),[\d.e-]+ 0 \d 1 ([\d.e-]+),([\d.e-]+) L([\d.e-]+),([\d.e-]+) A([\d.e-]+),/.exec(d || '');
+    if (!m) return null;
+    return { x0: +m[1], y0: +m[2], r1: +m[3], x1: +m[4], y1: +m[5], r0: +m[8] };
+  }
+  var anims = [];
+  LifeFX.efecto('dona-barrido', { titulo: 'Barrido de dona', para: ['arcos'], costo: 'bajo', descripcion: 'Las rebanadas se dibujan en barrido escalonado y el número del centro cuenta hasta su valor.', aplicar: function (c) {
+    var u = c.u, svg = c.svg;
+    if (svg.__fxDonaBarrido) return; svg.__fxDonaBarrido = 1;
+    if (c.FX.reducido) return;
+    var ctr = u.center(c.marks, svg), cx = ctr[0], cy = ctr[1], gajos = [];
+    c.marks.forEach(function (m, i) {
+      var p = parseSector(m.getAttribute('d')); if (!p) return;
+      var a0 = Math.atan2(p.y0 - cy, p.x0 - cx), a1 = Math.atan2(p.y1 - cy, p.x1 - cx);
+      if (a1 <= a0) a1 += Math.PI * 2;
+      gajos.push({ m: m, d0: m.getAttribute('d'), cx: cx, cy: cy, r0: p.r0, r1: p.r1, a0: a0, a1: a1, delay: i * 0.12, dur: 0.9 });
+      m.setAttribute('d', '');
+    });
+    if (!gajos.length) return;
+    var num = null, total = 0;
+    [].forEach.call(svg.querySelectorAll('text'), function (t) {
+      var fs = parseFloat(t.getAttribute('font-size') || '0'), m2 = /^(\d+(?:[.,]\d+)?)\s*%?$/.exec((t.textContent || '').trim());
+      if (fs >= 18 && m2 && !num) { num = t; total = parseFloat(m2[1].replace(',', '.')); }
+    });
+    if (num) num.textContent = '0 %';
+    anims.push({ svg: svg, u: u, gajos: gajos, num: num, total: total, t: 0 });
+  } });
+  function final(a) {
+    a.gajos.forEach(function (g) { g.m.setAttribute('d', g.d0); });
+    if (a.num) a.num.textContent = (a.total % 1 ? a.total.toFixed(1).replace('.', ',') : String(a.total)) + ' %';
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var todo = false;
+      a.gajos.forEach(function (g) {
+        var q = Math.max(0, Math.min(1, (a.t - g.delay) / g.dur));
+        g.m.setAttribute('d', sector(g.cx, g.cy, g.r0, g.r1, g.a0, g.a0 + (g.a1 - g.a0) * easeOutCubic(q)));
+        if (q < 1) todo = true;
+      });
+      if (a.num) a.num.textContent = (a.total * easeOutCubic(Math.min(1, a.t / 1.3))).toFixed(a.total % 1 ? 1 : 0).replace('.', ',') + ' %';
+      if (!todo) { final(a); anims.splice(i, 1); }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/dorling-mundial.js ----
+// NUEVO · Cartograma de Dorling: los círculos crecen desde cero, los grandes
+// primero, y el mayor respira. El DRAW marca cada círculo con
+// data-mapa="nodo" y data-v; el anillo del mayor lleva data-mapa="pulso".
+LifeFX.efecto('dorling-mundial', { titulo: 'Dorling creciente', para: ['dorling-mundial'], costo: 'bajo', descripcion: 'Los círculos crecen desde cero, los grandes primero; el mayor respira.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxDorlingMundial) return; svg.__fxDorlingMundial = 1;
+  var nodos = [].slice.call(svg.querySelectorAll('[data-mapa="nodo"]'));
+  if (!nodos.length) return;
+  nodos.sort(function (a, b) { return (+b.getAttribute('data-v') || 0) - (+a.getAttribute('data-v') || 0); });
+  nodos.forEach(function (n, i) {
+    n.style.transformBox = 'fill-box'; n.style.transformOrigin = 'center';
+    n.style.animation = 'lifeDorlingMundialIn .7s cubic-bezier(.34,1.56,.64,1) ' + (i * 0.12).toFixed(2) + 's both';
+  });
+  var mayor = nodos[0];
+  if (mayor) mayor.style.animation += ', lifeDorlingMundialRespira 3.2s ease-in-out 1s infinite';
+  var pulso = svg.querySelector('[data-mapa="pulso"]');
+  if (pulso) pulso.setAttribute('class', 'lifePulse');
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDorlingMundialIn{from{transform:scale(0)}to{transform:scale(1)}}@keyframes lifeDorlingMundialRespira{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/dumbbell.js ----
+// Dumbbell: la línea se dibuja de antes a ahora y los dos puntos aparecen en
+// orden; las filas con más cambio se dibujan primero (como el demo).
+LifeFX.efecto('dumbbell', { titulo: 'Línea que se estira', para: ['dumbbell'], costo: 'bajo', descripcion: 'La línea se dibuja de antes a ahora y los puntos aparecen en orden; más cambio, antes.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxDumbbell) return; svg.__fxDumbbell = 1;
+  [].forEach.call(svg.querySelectorAll('[data-dumbbell="linea"]'), function (l) {
+    var i = +l.getAttribute('data-i') || 0;
+    l.style.strokeDasharray = '100'; l.style.strokeDashoffset = '100';
+    l.style.animation = 'lifeDumbLinea 1s ease-out ' + (i * 0.12).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-dumbbell="antes"]'), function (p) {
+    var i = +p.getAttribute('data-i') || 0;
+    p.style.opacity = '0'; p.style.animation = 'lifeDumbPunto .4s ease-out ' + (0.15 + i * 0.12).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-dumbbell="ahora"]'), function (p) {
+    var i = +p.getAttribute('data-i') || 0;
+    p.style.opacity = '0'; p.style.animation = 'lifeDumbPunto .4s ease-out ' + (0.45 + i * 0.12).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDumbLinea{to{stroke-dashoffset:0}}@keyframes lifeDumbPunto{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/eco-linea.js ----
 // Ecos fantasma de la línea: copias tenues de un tramo de la serie aparecen y se
 // apagan en secuencia, derivando levemente hacia arriba. Las zonas de mayor valor
@@ -1187,6 +2458,30 @@ LifeFX.global('datos-vivo', { descripcion: 'Sello "Actualizado HH:MM · hace X m
   });
 })();
 
+// ---- efectos/embudo-perdida.js ----
+// NEGOCIO · Embudo con pérdida: las etapas caen en cascada; la etiqueta de pérdida se
+// despliega entre etapas; dos embudos lado a lado (actual vs anterior).
+// Tipo 'embudo': YA EXISTE en TIPOS y el clasificador sí detecta el embudo, así que este
+// efecto se activa con data-fx="embudo:embudo-perdida" o por el tipo. NO necesita DRAW
+// nuevo: reutiliza DRAW['embudo'] de la galería.
+// Las etapas llegan en c.marks (paths del embudo); si la gráfica marca las etiquetas de
+// pérdida con data-embudo="perdida" (como la demo), estas se despliegan con retraso.
+LifeFX.efecto('embudo-perdida', { titulo: 'Embudo con pérdida', para: ['embudo'], costo: 'bajo', descripcion: 'Las etapas caen en cascada; la etiqueta de pérdida se despliega entre etapas; dos embudos lado a lado (actual vs anterior).', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxEmbudoPerdida) return; svg.__fxEmbudoPerdida = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var etapas = svg.querySelectorAll('[data-embudo="etapa"]');
+  if (!etapas.length) etapas = c.marks;
+  [].forEach.call(etapas, function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeEmbudoCae .6s cubic-bezier(.2,.8,.2,1) ' + (i * 0.25).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-embudo="perdida"]'), function (t) {
+    t.style.animation = 'lifeEmbudoPerdida .5s ease-out 1.9s both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeEmbudoCae{from{transform:translateY(-24px);opacity:0}to{transform:translateY(0);opacity:1}}@keyframes lifeEmbudoPerdida{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/en-vivo.js ----
 // Indicador "EN VIVO · consultado HH:MM (hace N min)" junto al subtítulo (#sub). Los datos no se refrescan solos.
 LifeFX.global('en-vivo', { descripcion: 'Punto verde que late con la hora de la consulta.', iniciar: function () {
@@ -1200,6 +2495,30 @@ LifeFX.global('en-vivo', { descripcion: 'Punto verde que late con la hora de la 
     '.kpi .spark circle,.scc .scsp circle{transform-box:fill-box;transform-origin:center;animation:lifeBeat 1.6s ease-in-out infinite}@keyframes lifeBeat{0%,100%{transform:scale(1)}50%{transform:scale(1.8)}}';
   document.head.appendChild(s);
 } });
+
+// ---- efectos/enjambre.js ----
+// Enjambre: los puntos entran en oleada, extremos primero; la zona densa respira y la meta late.
+// Tipo 'enjambre': el clasificador NO detecta este tipo (lo vería como 'dispersion'),
+// así que solo se activa con data-fx explícito: data-fx="enjambre". El DRAW marca los
+// puntos con data-enjambre="punto" (data-valor), la zona densa con data-enjambre="densa"
+// y la meta con data-enjambre="meta".
+LifeFX.efecto('enjambre', { titulo: 'Enjambre en oleada', para: ['enjambre'], costo: 'bajo', descripcion: 'Los puntos entran en oleada, extremos primero; la zona densa respira y la meta late.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxEnjambre) return; svg.__fxEnjambre = 1;
+  var pts = [].slice.call(svg.querySelectorAll('[data-enjambre="punto"]'));
+  var maxDev = 1;
+  pts.forEach(function (p) { var d = Math.abs((+p.getAttribute('data-valor') || 88) - 88); if (d > maxDev) maxDev = d; });
+  pts.forEach(function (p) {
+    var dev = Math.abs((+p.getAttribute('data-valor') || 88) - 88);
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeEnjambreIn .55s cubic-bezier(.34,1.56,.64,1) ' + ((1 - dev / maxDev) * 0.7).toFixed(2) + 's both';
+  });
+  var densa = svg.querySelector('[data-enjambre="densa"]');
+  if (densa) densa.style.animation = 'lifeEnjambreRespira 4s ease-in-out 1s infinite';
+  var meta = svg.querySelector('[data-enjambre="meta"]');
+  if (meta) meta.style.animation = 'lifeEnjambreMeta 3s ease-in-out 1s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeEnjambreIn{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}@keyframes lifeEnjambreRespira{0%,100%{opacity:.55}50%{opacity:.95}}@keyframes lifeEnjambreMeta{0%,100%{opacity:.5}50%{opacity:1}}'; document.head.appendChild(s); })();
 
 // ---- efectos/entrada.js ----
 // Animaciones de entrada para todas las gráficas SVG y cifras del data app.
@@ -1359,6 +2678,61 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
   start();
 } });
 
+// ---- efectos/escalon-acumulado.js ----
+// Escalón acumulado: la escalera se construye escalón a escalón y el marcador recorre los percentiles.
+// Tipo 'escalon-acumulado': el clasificador NO detecta este tipo (lo vería como 'lineas'),
+// así que solo se activa con data-fx explícito: data-fx="escalon-acumulado". El DRAW marca
+// la escalera con data-ecdf="escalera", las guías p50/p90 con data-ecdf="guia" y el
+// marcador con data-ecdf="marcador".
+LifeFX.efecto('escalon-acumulado', { titulo: 'Escalera acumulada', para: ['escalon-acumulado'], costo: 'bajo', descripcion: 'La escalera se construye escalón a escalón y el marcador recorre los percentiles p50 y p90.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxEcdf) return; svg.__fxEcdf = 1;
+  var esc = svg.querySelector('[data-ecdf="escalera"]');
+  if (esc) {
+    try {
+      var len = esc.getTotalLength();
+      esc.style.strokeDasharray = len.toFixed(1); esc.style.strokeDashoffset = len.toFixed(1);
+      esc.style.animation = 'lifeEcdfTrazo 1.6s linear both';
+    } catch (e) { /* sin geometría, queda fija */ }
+  }
+  [].forEach.call(svg.querySelectorAll('[data-ecdf="guia"]'), function (g, i) {
+    g.style.animation = 'lifeEcdfGuia .6s ease-out ' + (1.2 + i * 0.15).toFixed(2) + 's both';
+  });
+  var mk = svg.querySelector('[data-ecdf="marcador"]');
+  if (mk) {
+    mk.style.transformBox = 'fill-box'; mk.style.transformOrigin = 'center';
+    mk.style.animation = 'lifeEcdfMarcador .5s cubic-bezier(.34,1.56,.64,1) 1.6s both, lifeEcdfPulso 1.6s ease-in-out 2.2s infinite';
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeEcdfTrazo{to{stroke-dashoffset:0}}@keyframes lifeEcdfGuia{from{opacity:0}to{opacity:1}}@keyframes lifeEcdfMarcador{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}@keyframes lifeEcdfPulso{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/escalonado.js ----
+// Efecto escalonado — extraído verbatim de build-movimiento/escalonado.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Entrada en cascada: cada marca entra con el mismo movimiento, una tras otra
+// con retardo fijo en orden de lectura; la cascada completa no pasa de ~500 ms.
+LifeFX.efecto('escalonado', { titulo: 'Entrada en cascada', para: ['barras-v', 'barras-h', 'treemap', 'calor', 'dispersion'], costo: 'muy bajo', descripcion: 'Cada elemento entra con el mismo movimiento, uno tras otro con retardo fijo en orden de lectura; la cascada completa no pasa de ~500 ms.', aplicar: function (c) {
+  var gap = 0.06, tope = 0.5;
+  c.marks.forEach(function (m, i) {
+    var tag = m.tagName.toLowerCase(), d = Math.min(i * gap, tope).toFixed(2) + 's';
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
+    if (tag === 'rect') {
+      var horiz = c.u.num(m, 'width') > c.u.num(m, 'height') * 1.6;
+      m.style.transformOrigin = horiz ? 'left center' : 'center bottom';
+      m.style.animation = (horiz ? 'fxEscX' : 'fxEscY') + ' .55s cubic-bezier(.2,.9,.25,1.15) ' + d + ' both';
+    } else if (tag === 'circle') {
+      m.style.animation = 'fxEscPop .5s cubic-bezier(.3,1.6,.5,1) ' + d + ' both';
+    } else {
+      m.style.animation = 'fxEscFade .5s ease-out ' + d + ' both';
+    }
+  });
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxEscY{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes fxEscX{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes fxEscPop{0%{transform:scale(0);opacity:0}60%{opacity:1}100%{transform:scale(1)}}@keyframes fxEscFade{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/escaner.js ----
 // Línea de escaneo que barre la gráfica e ilumina la barra que toca.
 // En barras-v es una línea horizontal que baja de arriba abajo e ilumina la
@@ -1390,6 +2764,22 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
     }
   });
 })();
+
+// ---- efectos/espiral-dibuja.js ----
+// NUEVO · Espiral de tiempo: la espiral se dibuja de dentro hacia fuera, mes a mes; los días de valor alto palpitan.
+// Tipo 'espiral-tiempo': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como radial),
+// así que solo se activa con data-fx explícito: data-fx="espiral-tiempo:espiral-dibuja".
+// El DRAW de la galería marca cada segmento con data-espiral="seg" y los de valor alto con
+// data-pico="1"; una espiral real debe marcarlos igual para que el efecto los encuentre.
+LifeFX.efecto('espiral-dibuja', { titulo: 'Espiral que se dibuja', para: ['espiral-tiempo'], costo: 'medio', descripcion: 'La espiral se dibuja de dentro hacia fuera, mes a mes; los días de valor alto palpitan.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxEspiral) return; svg.__fxEspiral = 1;
+  [].forEach.call(svg.querySelectorAll('[data-espiral="seg"]'), function (p, i) {
+    p.style.animation = 'lifeEspEntra .25s ease ' + (i * 0.004).toFixed(3) + 's both';
+    if (p.getAttribute('data-pico') === '1') p.style.animation += ', lifeEspPico 2.2s ease-in-out .8s infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeEspEntra{from{opacity:0}to{opacity:1}}@keyframes lifeEspPico{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6) saturate(1.2)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/estalla-burbuja.js ----
 // Las burbujas destellan por turnos: una estrella blanca de 4 puntas aparece
@@ -1425,6 +2815,45 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
   });
 })();
 
+// ---- efectos/explosion-entrada.js ----
+// Efecto explosion-entrada — extraído verbatim de build-movimiento/explosion-entrada.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Entrada por explosión: cada marca parte dispersa, rotada y en posición
+// aleatoria, y vuela hasta su sitio con un pequeño rebote al aterrizar.
+// c.salir() dispersa de vuelta. Las etiquetas viajan con su marca.
+LifeFX.efecto('explosion-entrada', { titulo: 'Entrada por explosión', para: ['dispersion', 'burbujas', 'treemap', 'red'], costo: 'medio', descripcion: 'Todos los elementos aparecen dispersos, rotados y en posiciones aleatorias, y vuelan hasta su sitio con un pequeño rebote al aterrizar; al salir, se dispersan de vuelta.', aplicar: function (c) {
+  function dispersa(m) {
+    var ang = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 90;
+    m.style.setProperty('--fxDx', Math.round(Math.cos(ang) * dist) + 'px');
+    m.style.setProperty('--fxDy', Math.round(Math.sin(ang) * dist) + 'px');
+    m.style.setProperty('--fxRot', Math.round(Math.random() * 240 - 120) + 'deg');
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
+  }
+  function entrar() {
+    c.marks.forEach(function (m, i) {
+      dispersa(m);
+      m.style.animation = 'none';
+      void m.getBoundingClientRect();
+      m.style.animation = 'fxExplosion .8s cubic-bezier(.2,.9,.3,1.3) ' + (i * 0.04).toFixed(2) + 's both';
+    });
+  }
+  function salir() {
+    c.marks.forEach(function (m, i) {
+      dispersa(m);
+      m.style.animation = 'none';
+      void m.getBoundingClientRect();
+      m.style.animation = 'fxExplosionOut .45s ease-in ' + (i * 0.02).toFixed(2) + 's both';
+    });
+  }
+  entrar();
+  return { entrar: entrar, salir: salir };
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxExplosion{0%{transform:translate(var(--fxDx,0px),var(--fxDy,0px)) rotate(var(--fxRot,0deg)) scale(.35);opacity:0}55%{opacity:1}78%{transform:translate(0,0) rotate(0deg) scale(1.06)}100%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1}}@keyframes fxExplosionOut{0%{transform:translate(0,0) rotate(0deg) scale(1);opacity:1}100%{transform:translate(var(--fxDx,0px),var(--fxDy,0px)) rotate(var(--fxRot,0deg)) scale(.35);opacity:0}}'; document.head.appendChild(s); })();
+
 // ---- efectos/fiebre-calor.js ----
 // Fiebre de calor: un velo luminoso pulsa sobre cada celda; las más calientes laten más fuerte y más rápido.
 // Mecanismo distinto a los demás de calor: no toca el filtro ni la opacidad de la celda de datos; dibuja
@@ -1440,6 +2869,50 @@ LifeFX.efecto('fiebre-calor', { titulo: 'Fiebre de calor', para: ['calor'], cost
   });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeFiebre{0%,100%{opacity:0}50%{opacity:var(--fxa,.2)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/flip-clock.js ----
+// NUEVO · Flip clock: cada segundo, la mitad superior del dígito de segundos se pliega y aparece el nuevo valor; los demás dígitos cambian en silencio al rodar.
+// Tipo 'flip-clock': no es un SVG (son paneles split-flap) y el clasificador no lo detecta,
+// así que solo se activa con data-fx explícito: data-fx="flip-clock:flip-clock".
+// El DRAW de la galería dibuja 4 unidades en SVG y marca cada una con data-flip="unidad"
+// (data-unidad = dias|horas|min|seg, data-valor = valor inicial), la solapa superior de
+// segundos con data-flip="flap" y el texto de cada unidad con data-flip="texto".
+// La cuenta atrás llega al 1º del mes siguiente en hora LOCAL: no es un fallo.
+(function () {
+  var relojes = [];
+  LifeFX.efecto('flip-clock', { titulo: 'Flip clock', para: ['flip-clock'], costo: 'bajo', descripcion: 'Cada segundo, la mitad superior del dígito de segundos se pliega y aparece el nuevo valor.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxFlip) return; svg.__fxFlip = 1;
+    var unidades = {};
+    [].forEach.call(svg.querySelectorAll('[data-flip="unidad"]'), function (g) {
+      var u = g.getAttribute('data-unidad');
+      unidades[u] = { g: g, txt: g.querySelector('[data-flip="texto"]'), val: g.getAttribute('data-valor') };
+    });
+    var flap = svg.querySelector('[data-flip="flap"]');
+    if (flap) { flap.style.transformBox = 'fill-box'; flap.style.transformOrigin = 'bottom'; flap.style.backfaceVisibility = 'hidden'; }
+    if (Object.keys(unidades).length) relojes.push({ svg: svg, u: unidades, flap: flap, flapTxt: svg.querySelector('[data-flip="flap-texto"]'), acc: 0, ultimo: null });
+  } });
+  function pad(n) { return String(n).padStart(2, '0'); }
+  LifeFX.tick(function (dt) {
+    for (var i = relojes.length - 1; i >= 0; i--) {
+      var q = relojes[i]; if (!q.svg.isConnected) { relojes.splice(i, 1); continue; }
+      q.acc += dt; if (q.acc < 1) continue; q.acc = 0;
+      var ahora = new Date(), fin = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1, 0, 0, 0), ms = fin - ahora;
+      var vals = { dias: pad(Math.floor(ms / 864e5)), horas: pad(Math.floor(ms % 864e5 / 36e5)), min: pad(Math.floor(ms % 36e5 / 6e4)), seg: pad(Math.floor(ms % 6e4 / 1e3)) };
+      if (q.ultimo === vals.seg) continue;
+      var cambioSeg = q.ultimo !== null;
+      if (cambioSeg && q.flapTxt) q.flapTxt.textContent = q.ultimo; // la solapa guarda el dígito viejo
+      q.ultimo = vals.seg;
+      Object.keys(vals).forEach(function (k) { if (q.u[k] && q.u[k].txt && q.u[k].val !== vals[k]) { q.u[k].txt.textContent = vals[k]; q.u[k].val = vals[k]; } });
+      if (cambioSeg && q.flap) {
+        q.flap.classList.remove('lifeFlipCambia');
+        void q.flap.getBoundingClientRect(); // reinicia la animación
+        q.flap.classList.add('lifeFlipCambia');
+      }
+    }
+  });
+  var s = document.createElement('style'); s.textContent = '.lifeFlipCambia{animation:lifeFlipPliega .28s ease-in forwards}@keyframes lifeFlipPliega{from{transform:rotateX(0)}to{transform:rotateX(-90deg)}}'; document.head.appendChild(s);
+})();
 
 // ---- efectos/flota-burbuja.js ----
 // Cada burbuja flota: sube y baja con deriva lateral suave; la amplitud ∝ su tamaño (r²).
@@ -1480,6 +2953,74 @@ LifeFX.efecto('fiebre-calor', { titulo: 'Fiebre de calor', para: ['calor'], cost
   });
 })();
 
+// ---- efectos/flujo-mundial.js ----
+// NUEVO · Mapa de flujo mundial: las bandas entran en orden (más volumen
+// primero) y las partículas viajan de origen a destino; más volumen, más
+// partículas. El DRAW marca cada banda con data-flow="xa,ya,xb,yb,h" (como el
+// sankey de la galería) y data-v con el volumen.
+(function () {
+  var bandas = [];
+  LifeFX.efecto('flujo-mundial', { titulo: 'Flujo mundial', para: ['flujo-mundial'], costo: 'medio', descripcion: 'Las bandas entran en orden y las partículas viajan de origen a destino; más volumen, más partículas.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxFlujoMundial) return; svg.__fxFlujoMundial = 1;
+    var paths = [].slice.call(svg.querySelectorAll('path[data-flow]'));
+    if (!paths.length) return;
+    paths.sort(function (a, b) { return (+b.getAttribute('data-v') || 0) - (+a.getAttribute('data-v') || 0); });
+    paths.forEach(function (p, i) {
+      p.style.animation = 'lifeFlujoMundialIn .8s ease ' + (i * 0.25).toFixed(2) + 's both';
+      var f = p.getAttribute('data-flow').split(',').map(Number);
+      var vol = +p.getAttribute('data-v') || 50;
+      var n = Math.max(1, Math.round(vol / 60));
+      for (var k = 0; k < n; k++) {
+        var el = u.mk('circle', { r: 2.6, fill: '#14b8d4', opacity: 0 });
+        u.layer(svg).appendChild(el);
+        bandas.push({ svg: svg, el: el, xa: f[0], ya: f[1], xb: f[2], yb: f[3], h: f[4], vol: vol, t: Math.random(), vel: 0.14 + 0.10 * (vol / 120) });
+      }
+    });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = bandas.length - 1; i >= 0; i--) {
+      var b = bandas[i];
+      if (!b.el.isConnected) { bandas.splice(i, 1); continue; }
+      b.t += b.vel * dt; if (b.t > 1) b.t -= 1;
+      var mx = (b.xa + b.xb) / 2, ya = b.ya + b.h / 2, yb = b.yb + b.h / 2;
+      // Curva cúbica como la del DRAW: (xa,ya) -> (xb,yb) con controles en mx.
+      var t = b.t, u2 = 1 - t;
+      var x = u2 * u2 * u2 * b.xa + 3 * u2 * u2 * t * mx + 3 * u2 * t * t * mx + t * t * t * b.xb;
+      var y = u2 * u2 * u2 * ya + 3 * u2 * u2 * t * ya + 3 * u2 * t * t * yb + t * t * t * yb;
+      b.el.setAttribute('cx', x.toFixed(1));
+      b.el.setAttribute('cy', y.toFixed(1));
+      b.el.setAttribute('opacity', (Math.min(1, t * 8, (1 - t) * 8) * 0.95).toFixed(2));
+    }
+  });
+  var s = document.createElement('style'); s.textContent = '@keyframes lifeFlujoMundialIn{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s);
+})();
+
+// ---- efectos/franjas-tiempo.js ----
+// NUEVO · Franjas de calentamiento: las franjas aparecen una a una, de izquierda a derecha, y al final se revela la línea de tendencia.
+// Tipo 'franjas-tiempo': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como barras-v),
+// así que solo se activa con data-fx explícito: data-fx="franjas-tiempo:franjas-tiempo".
+// El DRAW de la galería marca cada franja con data-franja="dia" y la tendencia con
+// data-franja="tendencia"; unas franjas reales deben marcarlas igual para que el efecto las encuentre.
+// Slug distinto del efecto 'franjas' (barras-h): no hay colisión en el catálogo.
+LifeFX.efecto('franjas-tiempo', { titulo: 'Franjas de calentamiento', para: ['franjas-tiempo'], costo: 'muy bajo', descripcion: 'Las franjas aparecen una a una y al final se revela la línea de tendencia.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxFranjasT) return; svg.__fxFranjasT = 1;
+  [].forEach.call(svg.querySelectorAll('[data-franja="dia"]'), function (r, i) {
+    r.style.animation = 'lifeFrEntra .3s ease ' + (i * 0.045).toFixed(3) + 's both';
+  });
+  var tend = svg.querySelector('[data-franja="tendencia"]');
+  if (tend) {
+    var L = 0; try { L = tend.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      tend.style.setProperty('--fxlen', L.toFixed(1));
+      tend.style.setProperty('stroke-dasharray', L.toFixed(1)); // en estilo, no en atributo: así no la toma lifeAnts
+      tend.style.animation = 'lifeFrTrazo 1.4s ease .9s forwards';
+    }
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeFrEntra{from{opacity:0}to{opacity:1}}@keyframes lifeFrTrazo{from{stroke-dashoffset:var(--fxlen,400)}to{stroke-dashoffset:0}}'; document.head.appendChild(s); })();
+
 // ---- efectos/franjas.js ----
 // Franjas diagonales teñidas con el color de cada barra, que avanzan dentro
 // de cada barra horizontal (barra de progreso). Se leen como textura de la
@@ -1498,6 +3039,160 @@ LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo',
     u.layer(c.svg).appendChild(u.mk('rect', { x: r.getAttribute('x'), y: r.getAttribute('y'), width: r.getAttribute('width'), height: r.getAttribute('height'), rx: r.getAttribute('rx') || 0, fill: 'url(#' + id + ')' }));
   });
 } });
+
+// ---- efectos/gantt-crece.js ----
+// NUEVO · Gantt: las barras crecen desde su inicio hasta su fin, una tras otra; la línea de hoy fluye.
+// Tipo 'gantt': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como barras-h),
+// así que solo se activa con data-fx explícito: data-fx="gantt:gantt-crece".
+// El DRAW de la galería marca cada barra con data-gantt="barra", su avance con data-gantt="avance"
+// y la línea de hoy con data-gantt="hoy"; un Gantt real debe marcarlas igual.
+// La línea «hoy» solo existe cuando hoy cae dentro de la vista: no es un fallo del efecto.
+LifeFX.efecto('gantt-crece', { titulo: 'Barras que crecen', para: ['gantt'], costo: 'medio', descripcion: 'Las barras crecen desde su inicio hasta su fin, una tras otra; la línea de hoy fluye.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxGantt) return; svg.__fxGantt = 1;
+  [].forEach.call(svg.querySelectorAll('[data-gantt="barra"]'), function (r, i) {
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'left center';
+    r.style.animation = 'lifeGanttCrece .7s cubic-bezier(.2,.7,.3,1) ' + (i * 0.12).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-gantt="avance"]'), function (r, i) {
+    r.style.animation = 'lifeGanttAvance .5s ease ' + (i * 0.12 + 0.55).toFixed(2) + 's both';
+  });
+  var hoy = svg.querySelector('[data-gantt="hoy"]');
+  if (hoy) hoy.style.animation = 'lifeGanttHoy 1.6s linear infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeGanttCrece{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes lifeGanttAvance{from{opacity:0}to{opacity:1}}@keyframes lifeGanttHoy{to{stroke-dashoffset:-18}}'; document.head.appendChild(s); })();
+
+// ---- efectos/gantt-turnos.js ----
+// NEGOCIO · Gantt de turnos: las barras se extienden según su duración; la línea «ahora»
+// recorre el día; el turno en curso late.
+// Tipo 'gantt': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como barras-h),
+// así que solo se activa con data-fx explícito: data-fx="gantt:gantt-turnos".
+// OJO: el slug NO es 'gantt': el tema tiempo ya trae un gantt; este es 'gantt-turnos'.
+// El DRAW de la galería marca cada tramo con data-gantt="barra" (el tramo en curso lleva
+// data-en-curso="1") y la línea de ahora con data-gantt="ahora".
+LifeFX.efecto('gantt-turnos', { titulo: 'Gantt de turnos', para: ['gantt'], costo: 'bajo', descripcion: 'Las barras se extienden según su duración; la línea «ahora» recorre el día; el turno en curso late.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxGanttTurnos) return; svg.__fxGanttTurnos = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var barras = svg.querySelectorAll('[data-gantt="barra"]');
+  if (!barras.length) barras = c.marks;
+  [].forEach.call(barras, function (r, i) {
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'left center';
+    r.style.animation = 'lifeGanttExtiende .9s cubic-bezier(.2,.8,.2,1) ' + (i * 0.08).toFixed(2) + 's both';
+  });
+  var curso = svg.querySelector('[data-gantt="barra"][data-en-curso="1"]');
+  if (curso) curso.style.animation = 'lifeGanttExtiende .9s cubic-bezier(.2,.8,.2,1) both, lifeGanttLate 2.4s ease-in-out 1s infinite';
+  var ahora = svg.querySelector('[data-gantt="ahora"]');
+  if (ahora) ahora.style.animation = 'lifeGanttRecorre 60s linear infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeGanttExtiende{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes lifeGanttLate{0%,100%{opacity:1}50%{opacity:.55}}@keyframes lifeGanttRecorre{from{transform:translateX(0)}to{transform:translateX(20px)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/gauge-arcos.js ----
+// Gauge de arcos apilados: los arcos se dibujan de dentro hacia fuera,
+// uno tras otro; el KPI más bajo parpadea para pedir atención.
+// La muestra es el DRAW 'gauge-apilado' (4 arcos de 270°). El parpadeo
+// es de opacidad, nunca de escala.
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function arcoStroke(cx, cy, r, frac) {
+    if (frac <= 0.001) return '';
+    var a0 = 135, a1 = 135 + 270 * frac;
+    function pt(a) { var rad = a * Math.PI / 180; return (cx + r * Math.cos(rad)).toFixed(1) + ' ' + (cy + r * Math.sin(rad)).toFixed(1); }
+    return 'M' + pt(a0) + ' A' + r + ' ' + r + ' 0 ' + ((a1 - a0) > 180 ? 1 : 0) + ' 1 ' + pt(a1);
+  }
+  var anims = [];
+  (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeGaugeAtencion{0%,100%{opacity:1}50%{opacity:.55}}'; document.head.appendChild(s); })();
+  LifeFX.efecto('gauge-arcos', { titulo: 'Gauge de arcos apilados', para: ['gauge-apilado'], costo: 'bajo', descripcion: 'Los arcos se dibujan de dentro hacia fuera, uno tras otro; el KPI más bajo parpadea para pedir atención.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxGaugeArcos) return; svg.__fxGaugeArcos = 1;
+    if (c.FX.reducido) return;
+    var arcos = [];
+    [].forEach.call(svg.querySelectorAll('path[data-gauge="arco"]'), function (el) {
+      var frac = parseFloat(el.getAttribute('data-frac') || '0');
+      arcos.push({ el: el, frac: frac, cx: +el.getAttribute('data-cx'), cy: +el.getAttribute('data-cy'), r: +el.getAttribute('data-r'), delay: arcos.length * 0.22, dur: 0.9, dFinal: el.getAttribute('d') });
+      el.setAttribute('d', '');
+    });
+    if (!arcos.length) return;
+    var min = arcos.reduce(function (m, a) { return a.frac < m.frac ? a : m; }, arcos[0]);
+    anims.push({ svg: svg, u: c.u, arcos: arcos, min: min, t: 0 });
+  } });
+  function final(a) {
+    a.arcos.forEach(function (r) { r.el.setAttribute('d', r.dFinal); });
+    a.min.el.style.animation = 'lifeGaugeAtencion 1.6s ease-in-out infinite';
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var todo = false;
+      a.arcos.forEach(function (r) {
+        var q = Math.max(0, Math.min(1, (a.t - r.delay) / r.dur));
+        r.el.setAttribute('d', arcoStroke(r.cx, r.cy, r.r, easeOutCubic(q) * r.frac));
+        if (q < 1) todo = true;
+      });
+      if (!todo) { final(a); anims.splice(i, 1); }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/gauge-liquido.js ----
+// Gauge líquido: el círculo se llena de líquido hasta el valor con dos
+// olas; la ola es más rápida cuanto mayor es el valor y el texto cambia
+// de color al cruzar el agua. La ola no se recorta con clipPath con id:
+// la geometría ya es la intersección de la ola con el círculo.
+// Distinto de 'liquido' (olas en la punta de barras verticales).
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function olaD(cx, cy, r, nivel, fase, amp, wl, cresta) {
+    function yTop(x) { var dx = x - cx, dentro = Math.sqrt(Math.max(0, r * r - dx * dx)); return Math.max(nivel + Math.sin(fase + x / wl * Math.PI * 2) * amp, cy - dentro); }
+    var x0 = cx - r, x1 = cx + r, d = 'M ' + x0.toFixed(1) + ' ' + yTop(x0).toFixed(1), x;
+    for (x = x0 + 8; x <= x1; x += 8) d += ' L ' + x.toFixed(1) + ' ' + yTop(x).toFixed(1);
+    if (cresta) return d;
+    return d + ' A' + r + ' ' + r + ' 0 0 1 ' + cx.toFixed(1) + ' ' + (cy + r).toFixed(1) + ' A' + r + ' ' + r + ' 0 0 1 ' + x0.toFixed(1) + ' ' + cy.toFixed(1) + ' Z';
+  }
+  var vivos = [];
+  LifeFX.efecto('gauge-liquido', { titulo: 'Gauge líquido', para: ['gauge-liquido'], costo: 'bajo', descripcion: 'El círculo se llena de líquido hasta el valor con dos olas; la ola es más rápida cuanto mayor es el valor y el texto cambia de color al cruzar el agua.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxGaugeLiquido) return; svg.__fxGaugeLiquido = 1;
+    if (c.FX.reducido) return;
+    var ola = svg.querySelector('path[data-liquido="ola"]');
+    if (!ola) return;
+    var cx = +ola.getAttribute('data-cx'), cy = +ola.getAttribute('data-cy'), r = +ola.getAttribute('data-r'), frac = parseFloat(ola.getAttribute('data-frac') || '0.7');
+    vivos.push({ svg: svg, u: c.u, ola: ola, atras: svg.querySelector('path[data-liquido="ola-atras"]'), cresta: svg.querySelector('path[data-liquido="cresta"]'), texto: svg.querySelector('text[data-liquido="texto"]'), cx: cx, cy: cy, r: r, frac: frac, nivelFinal: cy + r - frac * 2 * r, velocidad: 0.6 + frac * 1.4, t: 0, fase: 0 });
+  } });
+  function final(a) {
+    var n = a.nivelFinal;
+    if (a.atras) a.atras.setAttribute('d', olaD(a.cx, a.cy, a.r, n + 6, 1.5, 6, 140, false));
+    a.ola.setAttribute('d', olaD(a.cx, a.cy, a.r, n, 0, 8, 110, false));
+    if (a.cresta) a.cresta.setAttribute('d', olaD(a.cx, a.cy, a.r, n, 0, 8, 110, true));
+    if (a.texto) a.texto.setAttribute('fill', '#ffffff');
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = vivos.length - 1; i >= 0; i--) {
+      var a = vivos[i];
+      if (!a.svg.isConnected) { vivos.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt; a.fase += dt * a.velocidad;
+      var p = Math.min(1, a.t / 1.3), nivel = a.cy + a.r - easeOutCubic(p) * a.frac * 2 * a.r;
+      if (a.atras) a.atras.setAttribute('d', olaD(a.cx, a.cy, a.r, nivel + 6, a.fase * 0.7 + 1.5, 6, 140, false));
+      a.ola.setAttribute('d', olaD(a.cx, a.cy, a.r, nivel, a.fase, 8, 110, false));
+      if (a.cresta) a.cresta.setAttribute('d', olaD(a.cx, a.cy, a.r, nivel, a.fase, 8, 110, true));
+      if (a.texto) a.texto.setAttribute('fill', nivel < a.cy ? '#ffffff' : '#142033');
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; vivos.forEach(function (a) { final(a); }); vivos.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
 
 // ---- efectos/giro-dona.js ----
 // La dona gira lentamente en vaivén y cada rebanada se inclina levemente al pasar por arriba; la ondulación es mayor en la rebanada más grande.
@@ -1531,6 +3226,61 @@ LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo',
         var prox = Math.max(0, Math.cos(a + Math.PI / 2)); // 1 en la parte superior, 0 abajo
         var wob = (0.6 + s.share * 4.5) * prox * Math.sin(p.t * 2.2 + s.ang * 2); // inclinación ∝ participación
         s.m.setAttribute('transform', 'rotate(' + g.toFixed(2) + ' ' + p.cx.toFixed(1) + ' ' + p.cy.toFixed(1) + ') rotate(' + wob.toFixed(2) + ' ' + s.bx.toFixed(1) + ' ' + s.by.toFixed(1) + ')' + (s.orig ? ' ' + s.orig : ''));
+      });
+    }
+  });
+})();
+
+// ---- efectos/globo-3d.js ----
+// NUEVO · Globo giratorio 3D: reproyección ortográfica en cada cuadro (sin
+// WebGL): el globo gira solo y las ciudades aparecen al entrar al lado
+// visible. El DRAW guarda los [lon, lat] en data-pts (países) y
+// data-lon/data-lat (ciudades); sin movimiento reducido el giro se detiene y
+// queda el estado estático del DRAW.
+(function () {
+  var globos = [];
+  function rad(d) { return d * Math.PI / 180; }
+  function ortho(lon, lat, rotLon, rotLat, cx, cy, R) {
+    var la = rad(lat), lo = rad(lon - rotLon), la0 = rad(rotLat);
+    var cosC = Math.sin(la0) * Math.sin(la) + Math.cos(la0) * Math.cos(la) * Math.cos(lo);
+    return { x: cx + R * Math.cos(la) * Math.sin(lo), y: cy - R * (Math.cos(la0) * Math.sin(la) - Math.sin(la0) * Math.cos(la) * Math.cos(lo)), vis: cosC > 0, cos: cosC };
+  }
+  function alLimbo(p, cx, cy, R) { var dx = p.x - cx, dy = p.y - cy, d = Math.sqrt(dx * dx + dy * dy) || 1; return { x: cx + dx / d * R, y: cy + dy / d * R }; }
+  LifeFX.efecto('globo-3d', { titulo: 'Globo giratorio', para: ['globo-3d'], costo: 'medio', descripcion: 'El globo gira solo y las ciudades aparecen al entrar al lado visible; la mayor late.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxGlobo3d) return; svg.__fxGlobo3d = 1;
+    var paises = [].slice.call(svg.querySelectorAll('[data-mapa="pais"]')).map(function (p) {
+      var pts = []; try { pts = JSON.parse(p.getAttribute('data-pts') || '[]'); } catch (e) { pts = []; }
+      return { el: p, pts: pts };
+    }).filter(function (o) { return o.pts.length > 2; });
+    var ciudades = [].slice.call(svg.querySelectorAll('[data-mapa="ciudad"]')).map(function (el) {
+      return { el: el, lon: +el.getAttribute('data-lon'), lat: +el.getAttribute('data-lat') };
+    });
+    if (!paises.length) return;
+    var w = u.num(svg, 'width') || 320, h = u.num(svg, 'height') || 190;
+    globos.push({ svg: svg, u: u, paises: paises, ciudades: ciudades, rotLon: -100, rotLat: 18, cx: w / 2, cy: h / 2, R: Math.min(w, h) / 2 - 8, frame: 0 });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = globos.length - 1; i >= 0; i--) {
+      var g = globos[i];
+      if (!g.paises[0].el.isConnected) { globos.splice(i, 1); continue; }
+      if (!g.u.vis(g.svg)) continue;
+      g.rotLon += dt * 7; // ~7°/s, como la demo
+      if (++g.frame % 2) continue; // 30 fps bastan para el giro
+      g.paises.forEach(function (o) {
+        var d = '';
+        o.pts.forEach(function (q) {
+          var p = ortho(q[0], q[1], g.rotLon, g.rotLat, g.cx, g.cy, g.R);
+          if (!p.vis) p = alLimbo(p, g.cx, g.cy, g.R);
+          d += (d ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1);
+        });
+        o.el.setAttribute('d', d + 'Z');
+      });
+      g.ciudades.forEach(function (o) {
+        var p = ortho(o.lon, o.lat, g.rotLon, g.rotLat, g.cx, g.cy, g.R);
+        o.el.setAttribute('cx', p.x.toFixed(1));
+        o.el.setAttribute('cy', p.y.toFixed(1));
+        o.el.setAttribute('opacity', p.vis ? (0.35 + 0.65 * p.cos).toFixed(2) : 0);
       });
     }
   });
@@ -1736,6 +3486,290 @@ LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo',
   });
 })();
 
+// ---- efectos/gradiente-flujo.js ----
+// Columnas con gradiente que fluye: cada columna toma un degradado según su
+// valor (frío abajo, cálido arriba) y una banda clara sube por ella en bucle;
+// más valor, flujo más rápido (como el demo).
+LifeFX.efecto('gradiente-flujo', { titulo: 'Gradiente que fluye', para: ['barras-v'], costo: 'bajo', descripcion: 'El degradado cambia con el valor y una banda clara sube por cada columna; más valor, flujo más rápido.', aplicar: function (c) {
+  var svg = c.svg, u = c.u;
+  if (svg.__fxGradFlujo) return; svg.__fxGradFlujo = 1;
+  function gradColor(v) {
+    if (v < 55) return ['#0e7490', '#14B8D4'];
+    if (v < 75) return ['#0f7f86', '#3fc1c7'];
+    if (v < 88) return ['#b45309', '#f59e0b'];
+    return ['#b91c1c', '#f97316'];
+  }
+  var defs = u.defs(svg), L = u.layer(svg);
+  var wmax = Math.max.apply(null, c.marks.map(function (r) { return u.num(r, 'height'); }).concat([1]));
+  c.marks.forEach(function (r) {
+    var x = u.num(r, 'x'), y = u.num(r, 'y'), w = u.num(r, 'width'), h = u.num(r, 'height');
+    if (w < 3 || h < 4) return;
+    var cols = gradColor(h / wmax * 100), id = u.id('gf');
+    var g = u.mk('linearGradient', { id: id, x1: 0, y1: 1, x2: 0, y2: 0 });
+    g.appendChild(u.mk('stop', { offset: '0', 'stop-color': cols[0] }));
+    g.appendChild(u.mk('stop', { offset: '1', 'stop-color': cols[1] }));
+    defs.appendChild(g);
+    r.setAttribute('fill', 'url(#' + id + ')');
+    var cp = u.id('cg'), clip = u.mk('clipPath', { id: cp });
+    clip.appendChild(u.mk('rect', { x: x, y: y, width: w, height: h, rx: 3 }));
+    defs.appendChild(clip);
+    var bh = Math.max(18, h * 0.28), dur = (3.2 - 1.9 * h / wmax).toFixed(2) + 's';
+    var grp = u.mk('g', { 'clip-path': 'url(#' + cp + ')' });
+    var band = u.mk('rect', { x: x, y: y + h, width: w, height: bh, fill: '#ffffff', opacity: 0.38 });
+    band.appendChild(u.mk('animate', { attributeName: 'y', from: y + h, to: y - bh, dur: dur, repeatCount: 'indefinite' }));
+    grp.appendChild(band); L.appendChild(grp);
+  });
+} });
+
+// ---- efectos/grafo-fuerza.js ----
+// NUEVO · Grafo dirigido por fuerza: los nodos parten del centro y se acomodan
+// en su sitio como si la simulación de fuerzas acabara de asentarse; luego
+// derivan suave en su sitio y las aristas los siguen.
+// Tipo 'red': el DRAW de la galería marca los nodos con data-red="nodo" y las
+// aristas con data-red="arista" (path 'M x1,y1 L x2,y2'). Las etiquetas de cada
+// nodo (letra y volumen, con x = cx del nodo) viajan con él. El arrastre y el
+// clic quedan solo en la página demo.
+(function () {
+  var grafos = [];
+  LifeFX.efecto('grafo-fuerza', { titulo: 'Grafo dirigido por fuerza', para: ['red'], costo: 'medio', descripcion: 'Los nodos se asientan desde el centro como en una simulación de fuerzas y luego derivan suave.', aplicar: function (c) {
+    var u = c.u, svg = c.svg;
+    if (svg.__fxGrafo) return; svg.__fxGrafo = 1;
+    var nodos = [].slice.call(svg.querySelectorAll('[data-red="nodo"]'));
+    if (!nodos.length) return;
+    var W = +svg.getAttribute('width') || 300, H = +svg.getAttribute('height') || 190, CX = W / 2, CY = H / 2;
+    var textos = [].slice.call(svg.querySelectorAll('text'));
+    var lista = nodos.map(function (m, i) {
+      var r = u.num(m, 'r') || 10, x1 = u.num(m, 'cx'), y1 = u.num(m, 'cy');
+      var mios = textos.filter(function (t) { return Math.abs(u.num(t, 'x') - x1) < 1 && u.num(t, 'y') >= y1 - 8 && u.num(t, 'y') <= y1 + r + 16; }).map(function (t) { return { t: t, x: u.num(t, 'x'), y: u.num(t, 'y') }; });
+      return { m: m, textos: mios, x0: CX, y0: CY, x1: x1, y1: y1, r: r, amp: 1 + r * 0.08, wx: 0.3 + Math.random() * 0.3, wy: 0.25 + Math.random() * 0.3, px: Math.random() * 6.28, py: Math.random() * 6.28, retardo: i * 0.12 };
+    });
+    var aristas = [].slice.call(svg.querySelectorAll('[data-red="arista"]')).map(function (p) {
+      var d = p.getAttribute('d') || '';
+      var m = /M\s*([\d.]+)[, ]\s*([\d.]+)\s*L\s*([\d.]+)[, ]\s*([\d.]+)/.exec(d);
+      if (!m) return null;
+      function cerca(x, y) { var mejor = null, bd = 1e9; lista.forEach(function (nd, i) { var dd = (nd.x1 - x) * (nd.x1 - x) + (nd.y1 - y) * (nd.y1 - y); if (dd < bd) { bd = dd; mejor = i; } }); return mejor; }
+      return { p: p, a: cerca(+m[1], +m[2]), b: cerca(+m[3], +m[4]) };
+    }).filter(function (a) { return a && a.a !== null && a.b !== null; });
+    grafos.push({ svg: svg, lista: lista, aristas: aristas, t: 0, u: u });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = grafos.length - 1; i >= 0; i--) {
+      var q = grafos[i]; if (!q.lista[0].m.isConnected) { grafos.splice(i, 1); continue; } if (!q.u.vis(q.svg)) continue;
+      q.t += dt;
+      q.lista.forEach(function (nd) {
+        var k = Math.max(0, Math.min(1, (q.t - nd.retardo) / 1.1));
+        var e = 1 - Math.pow(1 - k, 3);
+        var dx = nd.amp * Math.sin(q.t * nd.wx + nd.px), dy = nd.amp * Math.cos(q.t * nd.wy + nd.py);
+        nd.x = nd.x0 + (nd.x1 - nd.x0) * e + dx * e; nd.y = nd.y0 + (nd.y1 - nd.y0) * e + dy * e;
+        nd.m.setAttribute('cx', nd.x.toFixed(1)); nd.m.setAttribute('cy', nd.y.toFixed(1));
+        nd.textos.forEach(function (o) {
+          o.t.setAttribute('x', (o.x + nd.x - nd.x1).toFixed(1));
+          o.t.setAttribute('y', (o.y + nd.y - nd.y1).toFixed(1));
+        });
+      });
+      q.aristas.forEach(function (ar) {
+        var a = q.lista[ar.a], b = q.lista[ar.b];
+        ar.p.setAttribute('d', 'M' + a.x.toFixed(1) + ',' + a.y.toFixed(1) + ' L' + b.x.toFixed(1) + ',' + b.y.toFixed(1));
+      });
+    }
+  });
+})();
+
+// ---- efectos/hexbin-densidad-2d.js ----
+// Hexbin de densidad 2D: las celdas aparecen en oleada, las más densas primero; la más densa late.
+// Tipo 'hexbin-2d': el clasificador NO detecta este tipo (lo vería como 'radar'),
+// así que solo se activa con data-fx explícito: data-fx="hexbin-2d". El DRAW marca las
+// celdas con data-hex="celda" (data-n = conteo) y la más densa con data-densa="1".
+// Slug con sufijo '-2d': 'hexbin-densidad' ya lo usa mapas-mundo y 'hexbin' el tema
+// de dispersión (el merge resuelve duplicados).
+LifeFX.efecto('hexbin-densidad-2d', { titulo: 'Hexbin en oleada', para: ['hexbin-2d'], costo: 'bajo', descripcion: 'Las celdas aparecen en oleada, las más densas primero; la más densa late.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxHexbin2d) return; svg.__fxHexbin2d = 1;
+  var cells = [].slice.call(svg.querySelectorAll('[data-hex="celda"]'));
+  cells.sort(function (a, b) { return (+b.getAttribute('data-n') || 0) - (+a.getAttribute('data-n') || 0); });
+  cells.forEach(function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeHexIn .45s ease-out ' + Math.min(i * 0.028, 1.4).toFixed(2) + 's both' + (p.hasAttribute('data-densa') ? ', lifeHexPulso 1.6s ease-in-out 2s infinite' : '');
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHexIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}@keyframes lifeHexPulso{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/hexbin-densidad-mundial.js ----
+// NUEVO · Hexbin de densidad mundial: las celdas respiran según su densidad;
+// las más densas laten más fuerte. El DRAW marca cada celda con
+// data-mapa="hex" y data-n (puntos en la celda).
+// Slug con sufijo '-mundial': 'hexbin-densidad' ya existe en el tema de
+// distribución (ronda 1) y 'hexbin' en el de dispersión.
+LifeFX.efecto('hexbin-densidad-mundial', { titulo: 'Hexbin mundial', para: ['hexbin-densidad-mundial'], costo: 'bajo', descripcion: 'Las celdas respiran según su densidad; las más densas laten más fuerte.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxHexbinMundial) return; svg.__fxHexbinMundial = 1;
+  var hexes = [].slice.call(svg.querySelectorAll('[data-mapa="hex"]'));
+  if (!hexes.length) return;
+  var nmax = 0;
+  hexes.forEach(function (h) { nmax = Math.max(nmax, parseFloat(h.getAttribute('data-n') || '0') || 0); });
+  hexes.forEach(function (h) {
+    var n = parseFloat(h.getAttribute('data-n') || '0') || 0, t = nmax ? n / nmax : 0;
+    h.style.setProperty('--fxg', (1.1 + 0.6 * t).toFixed(2));
+    h.style.animation = 'lifeHexbinMundial ' + (3 + 2 * (1 - t)).toFixed(2) + 's ease-in-out ' + ((1 - t) * 1.2).toFixed(2) + 's infinite';
+  });
+  var pulso = svg.querySelector('[data-mapa="pulso"]');
+  if (pulso) pulso.setAttribute('class', 'lifePulse');
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHexbinMundial{0%,100%{filter:none}50%{filter:brightness(var(--fxg,1.3)) saturate(1.25)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/hexbin-oleada.js ----
+// NUEVO · Hexbin en oleada: los hexágonos aparecen en oleada desde el centro
+// (los del centro primero) y los 3 más densos laten suave.
+// Tipo 'hexbin' (NUEVO): el clasificador NO lo detecta, así que solo se activa
+// con data-fx explícito: data-fx="hexbin:hexbin-oleada". El DRAW de la galería
+// marca cada hexágono con data-hex="celda" y data-n="llamadas"; una gráfica real
+// debe marcarlos igual. Slug con sufijo '-oleada' para no chocar con el
+// 'hexbin-densidad' de distribución y mapas-mundo (el merge resuelve el tipo).
+LifeFX.efecto('hexbin-oleada', { titulo: 'Hexbin en oleada', para: ['hexbin'], costo: 'medio', descripcion: 'Los hexágonos aparecen en oleada desde el centro; los más densos laten suave.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxHexbin) return; svg.__fxHexbin = 1;
+  var celdas = [].slice.call(svg.querySelectorAll('[data-hex="celda"]'));
+  if (!celdas.length) return;
+  var cx0 = 0, cy0 = 0;
+  celdas.forEach(function (h) { try { var b = h.getBBox(); cx0 += b.x + b.width / 2; cy0 += b.y + b.height / 2; } catch (e) { /* sin caja */ } });
+  cx0 /= celdas.length; cy0 /= celdas.length;
+  var top = celdas.slice().sort(function (a, b) { return (+b.getAttribute('data-n') || 0) - (+a.getAttribute('data-n') || 0); }).slice(0, 3);
+  celdas.forEach(function (h) {
+    var d = 0;
+    try { var b2 = h.getBBox(); d = Math.hypot(b2.x + b2.width / 2 - cx0, b2.y + b2.height / 2 - cy0) / 380; } catch (e) { d = 0; }
+    h.style.transformBox = 'fill-box'; h.style.transformOrigin = 'center';
+    h.style.animation = (top.indexOf(h) >= 0 ? 'lifeHexEntra .5s cubic-bezier(.2,.7,.3,1) both, lifeHexLate 2.4s ease-in-out 1s infinite' : 'lifeHexEntra .5s cubic-bezier(.2,.7,.3,1) both');
+    h.style.animationDelay = (d * 0.6).toFixed(2) + 's, 1s';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHexEntra{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}@keyframes lifeHexLate{0%,100%{opacity:.85}50%{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/hexmap-mundial.js ----
+// NUEVO · Hexmap mundial: los hexágonos se encienden en oleada de oeste a
+// este; las zonas de más valor brillan más. El DRAW marca cada celda con
+// data-mapa="hex" y data-x (posición) y el máximo con data-mapa="pulso".
+LifeFX.efecto('hexmap-mundial', { titulo: 'Oleada hexagonal', para: ['hexmap-mundial'], costo: 'bajo', descripcion: 'Los hexágonos se encienden en oleada de oeste a este; las zonas de más valor brillan más.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxHexmapMundial) return; svg.__fxHexmapMundial = 1;
+  var hexes = [].slice.call(svg.querySelectorAll('[data-mapa="hex"]'));
+  if (!hexes.length) return;
+  var x0 = 1e9, x1 = -1e9;
+  hexes.forEach(function (h) { var x = +h.getAttribute('data-x') || 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); });
+  hexes.forEach(function (h) {
+    var x = +h.getAttribute('data-x') || 0, d = x1 > x0 ? (x - x0) / (x1 - x0) : 0;
+    h.style.animation = 'lifeHexmapMundial 4s ease-in-out ' + (d * 1.6).toFixed(2) + 's infinite';
+  });
+  var pulso = svg.querySelector('[data-mapa="pulso"]');
+  if (pulso) pulso.setAttribute('class', 'lifePulse');
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHexmapMundial{0%,100%{filter:none}12%{filter:brightness(1.45) saturate(1.35)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/histograma-morph.js ----
+// Histograma que cambia: los bins morphosean entre periodos (la distribución
+// se desplaza) y el bin que más cambia destella (como el demo, sin botones:
+// los periodos rotan solos).
+(function () {
+  var histos = [];
+  function smooth(x) { return x * x * (3 - 2 * x); }
+  LifeFX.efecto('histograma-morph', { titulo: 'Distribución que cambia', para: ['histograma'], costo: 'bajo', descripcion: 'Los bins morphosean entre periodos y el bin que más cambia destella.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxHistMorph) return; svg.__fxHistMorph = 1;
+    var bins = c.marks.slice().sort(function (a, b) { return u.num(a, 'x') - u.num(b, 'x'); });
+    if (bins.length < 3) return;
+    var h0 = bins.map(function (r) { return u.num(r, 'height'); });
+    var base = bins.map(function (r) { return u.num(r, 'y') + u.num(r, 'height'); });
+    function rot(a, k) { return a.map(function (v, i) { return a[(i + k) % a.length]; }); }
+    histos.push({ svg: svg, u: u, bins: bins, h0: h0, base: base, periodos: [h0, rot(h0, 2), rot(h0, 5)], phase: 0, t: 0, mt: 0, morphing: false, from: null, to: null, cur: h0.slice() });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = histos.length - 1; i >= 0; i--) {
+      var q = histos[i]; if (!q.bins[0].isConnected) { histos.splice(i, 1); continue; } if (!q.u.vis(q.svg)) continue;
+      q.t += dt;
+      if (!q.morphing && q.t >= 3.2) {
+        var np = (q.phase + 1) % q.periodos.length;
+        q.from = q.cur.slice(); q.to = q.periodos[np];
+        var maxD = 0, maxI = -1;
+        q.to.forEach(function (v, k) { var d = Math.abs(v - q.from[k]); if (d > maxD) { maxD = d; maxI = k; } });
+        if (maxI >= 0 && maxD > 0) { var b = q.bins[maxI]; b.classList.remove('lifeHistDestello'); void b.getBoundingClientRect(); b.classList.add('lifeHistDestello'); }
+        q.morphing = true; q.mt = 0; q.t = 0; q.phase = np;
+      }
+      if (q.morphing) {
+        q.mt += dt; var k = Math.min(1, q.mt / 0.7), e = smooth(k);
+        q.bins.forEach(function (r, idx) {
+          var h = q.from[idx] + (q.to[idx] - q.from[idx]) * e;
+          q.cur[idx] = h;
+          r.setAttribute('y', (q.base[idx] - h).toFixed(1));
+          r.setAttribute('height', Math.max(0, h).toFixed(1));
+        });
+        if (k >= 1) q.morphing = false;
+      }
+    }
+  });
+  var s = document.createElement('style'); s.textContent = '@keyframes lifeHistDestello{0%,100%{filter:brightness(1)}50%{filter:brightness(1.7) drop-shadow(0 0 6px #f59e0b)}}.lifeHistDestello{animation:lifeHistDestello 1s ease-out 2}'; document.head.appendChild(s);
+})();
+
+// ---- efectos/hitos-pop.js ----
+// NUEVO · Línea de tiempo de hitos: el eje se traza y los hitos aparecen en orden cronológico.
+// Tipo 'linea-tiempo': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como líneas),
+// así que solo se activa con data-fx explícito: data-fx="linea-tiempo:hitos-pop".
+// El DRAW de la galería marca el eje con data-linea="eje" y cada hito con data-linea="hito";
+// una línea de tiempo real debe marcarlos igual para que el efecto los encuentre.
+LifeFX.efecto('hitos-pop', { titulo: 'Hitos que aparecen', para: ['linea-tiempo'], costo: 'medio', descripcion: 'El eje se traza y los hitos aparecen en orden cronológico.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxHitos) return; svg.__fxHitos = 1;
+  var eje = svg.querySelector('[data-linea="eje"]');
+  if (eje) {
+    var L = 0; try { L = eje.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      eje.style.setProperty('--fxlen', L.toFixed(1));
+      eje.style.setProperty('stroke-dasharray', L.toFixed(1)); // en estilo, no en atributo: así no la toma lifeAnts
+      eje.style.animation = 'lifeHitoTrazo 1.2s ease forwards';
+    }
+  }
+  [].forEach.call(svg.querySelectorAll('[data-linea="hito"]'), function (g, i) {
+    g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
+    g.style.animation = 'lifeHitoPop .45s cubic-bezier(.2,1.4,.4,1) ' + (0.5 + i * 0.35).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHitoTrazo{from{stroke-dashoffset:var(--fxlen,400)}to{stroke-dashoffset:0}}@keyframes lifeHitoPop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/horizonte-despliega.js ----
+// NUEVO · Horizonte: las bandas de cada serie se despliegan de arriba a abajo, una serie tras otra.
+// Tipo 'horizonte': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como área),
+// así que solo se activa con data-fx explícito: data-fx="horizonte:horizonte-despliega".
+// El DRAW de la galería marca cada banda con data-horizonte="banda" (data-serie y data-banda);
+// un gráfico de horizonte real debe marcarlas igual para que el efecto las encuentre.
+LifeFX.efecto('horizonte-despliega', { titulo: 'Bandas que se despliegan', para: ['horizonte'], costo: 'medio', descripcion: 'Las bandas de cada serie se despliegan de arriba a abajo, una serie tras otra.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxHorizonte) return; svg.__fxHorizonte = 1;
+  [].forEach.call(svg.querySelectorAll('[data-horizonte="banda"]'), function (p) {
+    var si = +p.getAttribute('data-serie') || 0, k = +p.getAttribute('data-banda') || 0;
+    p.style.animation = 'lifeHorizDespliega .6s ease ' + (si * 0.09 + k * 0.04).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHorizDespliega{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'; document.head.appendChild(s); })();
+
+// ---- efectos/horizonte-plegado.js ----
+// Horizon chart / línea plegada: las bandas se despliegan al entrar, fila por fila;
+// la marca del peor día destella en rojo. El DRAW marca cada banda con
+// data-horizonte="banda" y la marca del peor día con data-horizonte="peor".
+LifeFX.efecto('horizonte-plegado', { titulo: 'Horizonte plegado', para: ['horizonte-plegado'], costo: 'medio', descripcion: 'Las bandas se despliegan al entrar, fila por fila, y el peor día destella en rojo.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxHorizonte) return; svg.__fxHorizonte = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var bandas = svg.querySelectorAll('[data-horizonte="banda"]');
+  if (!bandas.length) bandas = c.marks;
+  [].forEach.call(bandas, function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = '50% 100%';
+    p.style.animation = 'lifeHorizonteDespliega .55s cubic-bezier(.2,.7,.3,1) ' + (i * 0.06).toFixed(2) + 's backwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-horizonte="peor"]'), function (p) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeHorizonteDestello 1.6s ease-out infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHorizonteDespliega{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes lifeHorizonteDestello{0%{opacity:.9;transform:scale(.6)}70%{opacity:0;transform:scale(2.4)}100%{opacity:0;transform:scale(2.4)}}'; document.head.appendChild(s); })();
+
 // ---- efectos/latido.js ----
 // Latido doble tipo corazón, en ráfagas: dos latidos y una pausa de quietud
 // (el corazón late por pulsos, no sin parar). Frecuencia ∝ tamaño de la burbuja.
@@ -1743,6 +3777,64 @@ LifeFX.efecto('latido', { titulo: 'Latido', para: ['burbujas'], costo: 'muy bajo
   c.marks.forEach(function (m, i) { m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center'; var base = Math.max(0.7, 2.6 - c.shares[i] * 6); m.style.animation = 'fxLatido ' + (base + 1.2).toFixed(2) + 's ease-in-out infinite'; });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes fxLatido{0%,32%,100%{transform:scale(1)}8%{transform:scale(1.08)}16%{transform:scale(.98)}24%{transform:scale(1.05)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/linea-dibuja.js ----
+// Línea que se dibuja (draw-in): el trazo se revela de izquierda a derecha como si
+// lo dibujara una pluma y cada punto aparece justo cuando llega el trazo; el máximo
+// y el mínimo quedan marcados. El DRAW de 'lineas' ya existe en la galería: la línea
+// lleva data-linea="trazo" y los puntos data-linea="punto" (máximo/mínimo con
+// data-linea="max" / "min"). El clasificador encuentra la línea como grupo 'lineas'.
+LifeFX.efecto('linea-dibuja', { titulo: 'Línea que se dibuja', para: ['lineas'], costo: 'muy bajo', descripcion: 'El trazo se revela de izquierda a derecha como si lo dibujara una pluma; cada punto aparece justo cuando llega el trazo.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxLineaDibuja) return; svg.__fxLineaDibuja = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var trazo = svg.querySelector('[data-linea="trazo"]') || c.marks[0];
+  if (trazo) {
+    var len = 100;
+    try { len = trazo.getTotalLength(); } catch (e) { len = 100; }
+    trazo.style.strokeDasharray = String(len); trazo.style.strokeDashoffset = String(len);
+    trazo.style.animation = 'lifeDibujaTrazo 2.2s ease-in-out forwards';
+  }
+  var puntos = svg.querySelectorAll('[data-linea="punto"]');
+  var n = puntos.length || 1;
+  [].forEach.call(puntos, function (p, i) {
+    p.style.opacity = '0';
+    p.style.animation = 'lifeDibujaPunto .3s ease-out ' + (2.2 * (i + 1) / n).toFixed(2) + 's forwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-linea="max"], [data-linea="min"]'), function (p) {
+    p.style.opacity = '0';
+    p.style.animation = 'lifeDibujaPunto .4s ease-out 2.3s forwards';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDibujaTrazo{to{stroke-dashoffset:0}}@keyframes lifeDibujaPunto{to{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/linea-escalon.js ----
+// Línea escalonada: los escalones aparecen uno por uno; cada salto vertical destella
+// al aparecer (verde si sube, rojo si baja) y el escalón actual queda resaltado con
+// su punto latiendo. El DRAW marca los tramos horizontales con data-escalon="h",
+// los saltos con data-escalon="v" y los puntos con data-escalon="punto".
+LifeFX.efecto('linea-escalon', { titulo: 'Línea escalonada', para: ['linea-escalon'], costo: 'bajo', descripcion: 'Los escalones aparecen uno por uno; cada salto destella al aparecer y el escalón actual queda resaltado.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxEscalon) return; svg.__fxEscalon = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var hs = svg.querySelectorAll('[data-escalon="h"]');
+  if (!hs.length) hs = c.marks;
+  [].forEach.call(hs, function (p, i) {
+    p.style.opacity = '0'; p.style.transition = 'opacity .35s ease';
+    setTimeout(function () { p.style.opacity = '1'; }, i * 420);
+  });
+  [].forEach.call(svg.querySelectorAll('[data-escalon="v"]'), function (p, i) {
+    p.style.opacity = '0';
+    setTimeout(function () { p.style.opacity = '1'; p.style.animation = 'lifeEscalonFlash .7s ease-out'; }, i * 420 + 300);
+  });
+  [].forEach.call(svg.querySelectorAll('[data-escalon="punto"]'), function (p, i) {
+    p.style.opacity = '0';
+    setTimeout(function () { p.style.opacity = '1'; }, i * 420);
+  });
+  var actual = svg.querySelector('[data-escalon="actual"]');
+  if (actual) setTimeout(function () { actual.style.animation = 'lifeEscalonPulso 1.4s ease-in-out infinite'; }, hs.length * 420);
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeEscalonFlash{0%{stroke-width:7;opacity:1}100%{stroke-width:2.5;opacity:1}}@keyframes lifeEscalonPulso{0%,100%{opacity:1}50%{opacity:.35}}'; document.head.appendChild(s); })();
 
 // ---- efectos/linea-meta.js ----
 // NUEVO · Línea de meta: dibuja la meta como línea de referencia con la zona de pico sombreada y marca máximo/mínimo.
@@ -1924,6 +4016,317 @@ LifeFX.efecto('llenado', { titulo: 'Llenado', para: ['barras-v'], costo: 'bajo',
   });
 })();
 
+// ---- efectos/lollipop.js ----
+// Lollipop: el palo crece desde la base y el punto brota con un pequeño
+// sobreimpulso, en oleada de arriba abajo (como el demo).
+LifeFX.efecto('lollipop', { titulo: 'Palo y brote', para: ['lollipop'], costo: 'bajo', descripcion: 'El palo crece desde la base y el punto brota con sobreimpulso, en oleada.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxLollipop) return; svg.__fxLollipop = 1;
+  [].forEach.call(svg.querySelectorAll('[data-lollipop="palo"]'), function (l) {
+    var i = +l.getAttribute('data-i') || 0;
+    l.style.transformBox = 'fill-box'; l.style.transformOrigin = 'left center';
+    l.style.animation = 'lifeLolliPalo .8s cubic-bezier(.3,.7,.3,1) ' + (i * 0.09).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-lollipop="punto"]'), function (p) {
+    var i = +p.getAttribute('data-i') || 0;
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeLolliPunto .55s cubic-bezier(.2,1.6,.4,1) ' + (0.35 + i * 0.09).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeLolliPalo{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes lifeLolliPunto{0%{transform:scale(0)}60%{transform:scale(1.35)}100%{transform:scale(1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mancuerna-antes-despues.js ----
+// NEGOCIO · Mancuerna antes / después: el conector crece de izquierda a derecha; los
+// puntos aparecen con pop; verde si mejoró, rojo si empeoró; delta al pasar el cursor.
+// Tipo 'dumbbell': el clasificador de nucleo-lifefx.js NO lo detecta, así que solo se
+// activa con data-fx explícito: data-fx="dumbbell:mancuerna-antes-despues".
+// El DRAW de la galería marca cada conector con data-mancuerna="conector" y cada punto
+// con data-mancuerna="punto"; el color (verde/rojo) ya viene en el trazo de la gráfica.
+LifeFX.efecto('mancuerna-antes-despues', { titulo: 'Mancuerna antes / después', para: ['dumbbell'], costo: 'bajo', descripcion: 'El conector crece de izquierda a derecha; los puntos aparecen con pop; verde si mejoró, rojo si empeoró; delta al pasar el cursor.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMancuerna) return; svg.__fxMancuerna = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  [].forEach.call(svg.querySelectorAll('[data-mancuerna="conector"]'), function (ln, i) {
+    ln.style.transformBox = 'fill-box'; ln.style.transformOrigin = 'left center';
+    ln.style.animation = 'lifeMancuernaCrece .9s cubic-bezier(.2,.8,.2,1) ' + (i * 0.15).toFixed(2) + 's both';
+  });
+  var puntos = svg.querySelectorAll('[data-mancuerna="punto"]');
+  if (!puntos.length) puntos = svg.querySelectorAll('circle.hit');
+  [].forEach.call(puntos, function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeMancuernaPop .45s cubic-bezier(.34,1.56,.64,1) ' + (0.3 + i * 0.1).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMancuernaCrece{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes lifeMancuernaPop{from{transform:scale(0)}to{transform:scale(1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-3d.js ----
+// Prismas que crecen: cada prisma se levanta desde el suelo al cargar, el más
+// alto primero y más rápido; el giro con arrastre queda solo en la página demo.
+// Tipo nuevo 'mapa-3d': solo se activa con data-fx explícito.
+LifeFX.efecto('mapa-3d', { titulo: 'Prismas que crecen', para: ['mapa-3d'], costo: 'medio', descripcion: 'Los prismas crecen desde el suelo, los altos más rápido; el giro queda en la demo.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapa3d || (c.FX && c.FX.reducido)) return; svg.__fxMapa3d = 1;
+  var pris = [].slice.call(svg.querySelectorAll('[data-mapa="prisma"]'));
+  if (!pris.length) pris = c.marks.filter(function (m) { return m.tagName === 'path'; });
+  pris.sort(function (a, b) { return (+b.getAttribute('data-h') || 0) - (+a.getAttribute('data-h') || 0); });
+  pris.forEach(function (g, i) {
+    var h = +g.getAttribute('data-h') || 10;
+    g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center bottom';
+    g.style.transform = 'translateY(10px) scaleY(.6)'; g.style.opacity = 0;
+    g.style.transition = 'transform .6s cubic-bezier(.2,.9,.3,1), opacity .5s ease';
+    setTimeout(function () { g.style.transform = 'translateY(0px) scaleY(1)'; g.style.opacity = 1; }, i * 28 + 650 - Math.min(500, h * 8));
+  });
+} });
+
+// ---- efectos/mapa-burbujas.js ----
+// Latido de burbujas: las burbujas crecen con rebote elástico al cargar, la más
+// grande primero, y después laten con doble latido: las grandes laten más seguido.
+// Reutiliza el tipo 'burbujas' y su DRAW: no se crea DRAW nuevo.
+LifeFX.efecto('mapa-burbujas', { titulo: 'Latido de burbujas', para: ['burbujas'], costo: 'bajo', descripcion: 'Las burbujas crecen con rebote al cargar y laten: las grandes, más seguido.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaBurbujas || (c.FX && c.FX.reducido)) return; svg.__fxMapaBurbujas = 1;
+  var bubs = [].slice.call(svg.querySelectorAll('[data-mapa="burbuja"]'));
+  if (!bubs.length) bubs = c.marks.filter(function (m) { return m.tagName === 'circle'; });
+  var maxR = 1; bubs.forEach(function (b) { maxR = Math.max(maxR, +b.getAttribute('r') || 0); });
+  bubs.sort(function (a, b) { return (+b.getAttribute('r') || 0) - (+a.getAttribute('r') || 0); });
+  bubs.forEach(function (b, i) {
+    var r = +b.getAttribute('r') || 0, share = maxR ? (r * r) / (maxR * maxR) : 0;
+    b.style.transformBox = 'fill-box'; b.style.transformOrigin = 'center';
+    b.style.transform = 'scale(0)'; b.style.transition = 'transform .55s cubic-bezier(.34,1.56,.64,1)';
+    setTimeout(function () {
+      b.style.transform = 'scale(1)';
+      b.style.animation = 'lifeMXBurbuja ' + (1.7 + (1 - share) * 1.6).toFixed(2) + 's ease-in-out infinite';
+    }, i * 40 + 560);
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXBurbuja{0%,32%,100%{transform:scale(1)}8%{transform:scale(1.1)}16%{transform:scale(.97)}24%{transform:scale(1.06)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-calor.js ----
+// Respiración de calor: las manchas (o celdas) de calor respiran con el peso:
+// a más peso, respiración más rápida y profunda. Al cambiar el dato, el calor
+// se redistribuye (eso vive en la página demo). Reutiliza el tipo 'calor' y su
+// DRAW (rejilla día × hora): no se crea DRAW nuevo.
+LifeFX.efecto('mapa-calor', { titulo: 'Respiración de calor', para: ['calor'], costo: 'bajo', descripcion: 'Las manchas de calor respiran con el peso; el calor se redistribuye al cambiar el dato.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaCalor) return; svg.__fxMapaCalor = 1;
+  var celdas = [].slice.call(svg.querySelectorAll('[data-mapa="calor"]'));
+  if (!celdas.length) celdas = c.marks.filter(function (m) { return m.tagName === 'rect'; });
+  celdas.forEach(function (r, i) {
+    var peso = +r.getAttribute('data-peso');
+    if (!isFinite(peso)) { var o = parseFloat(r.getAttribute('fill-opacity')); peso = isFinite(o) ? o : 0.5; }
+    var dur = (3.4 - peso * 1.8).toFixed(2);
+    r.style.animation = 'lifeMXCalor ' + dur + 's ease-in-out ' + ((i % 7) * 0.22).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXCalor{0%,100%{opacity:.72}50%{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-cartograma.js ----
+// Morph real ↔ cartograma: cada estado se deforma en bucle entre su forma real y
+// el cartograma, donde su área es proporcional al volumen (escala radial
+// simplificada alrededor de su centroide). El botón que cambia de vista vive
+// solo en la página demo. Tipo nuevo 'mapa-cartograma': solo data-fx explícito.
+LifeFX.efecto('mapa-cartograma', { titulo: 'Morph real ↔ cartograma', para: ['mapa-cartograma'], costo: 'medio', descripcion: 'El mapa se deforma entre su forma real y el cartograma, donde el área es proporcional al volumen.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaCarto) return; svg.__fxMapaCarto = 1;
+  var est = [].slice.call(svg.querySelectorAll('[data-mapa="estado"]'));
+  if (!est.length) est = c.marks.filter(function (m) { return m.tagName === 'path'; });
+  est.forEach(function (p) {
+    var fc = +p.getAttribute('data-fc') || 1;
+    p.style.setProperty('--fxs', fc.toFixed(3));
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeMXCarto 6s ease-in-out infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXCarto{0%,42%{transform:scale(1)}58%,100%{transform:scale(var(--fxs,1))}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-coropletico.js ----
+// Encendido por NS: los estados se encienden del peor al mejor NS (la entrada es
+// escalonada por valor, no por posición) y después el color respira según el peso:
+// a más NS, respiración más lenta y profunda. Tipo nuevo 'mapa-coropletico':
+// el clasificador no lo detecta, solo se activa con data-fx explícito.
+LifeFX.efecto('mapa-coropletico', { titulo: 'Encendido por NS', para: ['mapa-coropletico'], costo: 'bajo', descripcion: 'Los estados se encienden del peor al mejor NS y el color respira según el peso.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaCoro || (c.FX && c.FX.reducido)) return; svg.__fxMapaCoro = 1;
+  var est = [].slice.call(svg.querySelectorAll('[data-mapa="estado"]'));
+  if (!est.length) est = c.marks.filter(function (m) { return m.tagName === 'path'; });
+  est.sort(function (a, b) { return (+a.getAttribute('data-ns') || 90) - (+b.getAttribute('data-ns') || 90); });
+  est.forEach(function (p, i) {
+    var ns = +p.getAttribute('data-ns') || 90;
+    p.style.opacity = 0; p.style.transition = 'opacity .5s ease';
+    setTimeout(function () { p.style.opacity = 1; }, 120 + i * 45);
+    p.style.animation = 'lifeMXCoro ' + (2.4 + (ns - 80) / 18 * 2).toFixed(2) + 's ease-in-out infinite';
+    p.style.animationDelay = (150 + i * 45) + 'ms';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXCoro{0%,100%{opacity:1}50%{opacity:.8}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-dorling.js ----
+// Acomodo Dorling: cada círculo se desplaza desde el centroide de su estado hasta
+// su sitio sin solaparse, con easing de salida; al cambiar el dato, los círculos
+// crecen o encogen hasta su nuevo sitio (eso vive en la página demo).
+// Tipo nuevo 'mapa-dorling': solo se activa con data-fx explícito.
+LifeFX.efecto('mapa-dorling', { titulo: 'Acomodo Dorling', para: ['mapa-dorling'], costo: 'medio', descripcion: 'Los círculos se desplazan desde su estado hasta su sitio sin solaparse.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaDorling || (c.FX && c.FX.reducido)) return; svg.__fxMapaDorling = 1;
+  var circ = [].slice.call(svg.querySelectorAll('[data-mapa="dorling"]'));
+  if (!circ.length) circ = c.marks.filter(function (m) { return m.tagName === 'circle'; });
+  circ.forEach(function (b, i) {
+    var ax = +b.getAttribute('data-ax'), ay = +b.getAttribute('data-ay'), fx = +b.getAttribute('data-fx'), fy = +b.getAttribute('data-fy');
+    if (!isFinite(ax) || !isFinite(fx)) return;
+    b.style.transform = 'translate(' + (ax - fx).toFixed(1) + 'px,' + (ay - fy).toFixed(1) + 'px)';
+    b.style.transition = 'transform .95s cubic-bezier(.2,.9,.3,1)';
+    setTimeout(function () { b.style.transform = 'translate(0px,0px)'; }, 40 + i * 30);
+  });
+} });
+
+// ---- efectos/mapa-flujo.js ----
+// Pulsos de flujo: los pulsos de luz viajan por cada arco (el motor de partículas
+// del núcleo los mueve sobre los paths con data-flow) y el trazo avanza con la
+// marcha de guiones; a más volumen, arco más grueso y pulso más rápido.
+// Reutiliza el tipo 'flujo' y su DRAW (sankey): no se crea DRAW nuevo.
+LifeFX.efecto('mapa-flujo', { titulo: 'Pulsos de flujo', para: ['flujo'], costo: 'medio', descripcion: 'Pulsos de luz viajan por cada arco; el grosor es el volumen y el trazo avanza.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaFlujo) return; svg.__fxMapaFlujo = 1;
+  svg.__fxFlow = 1;
+  var arcos = [].slice.call(svg.querySelectorAll('[data-mapa="arco"]'));
+  if (!arcos.length) arcos = c.marks.filter(function (m) { return m.hasAttribute('data-flow'); });
+  arcos.forEach(function (p) {
+    var v = +p.getAttribute('data-v') || 50;
+    if (p.getAttribute('stroke') && p.getAttribute('stroke') !== 'none') {
+      p.setAttribute('stroke-dasharray', '12 8');
+      p.style.animation = 'lifeMXFlujoDash ' + (2.6 - v / 70).toFixed(2) + 's linear infinite';
+    }
+    var pulso = c.u.mk('path', { d: p.getAttribute('d'), fill: 'none', stroke: p.getAttribute('stroke') || p.getAttribute('fill') || '#14B8D4', 'stroke-width': '1', opacity: 0, 'pointer-events': 'none' });
+    pulso.style.setProperty('--fxo', (0.55 + Math.min(0.35, v / 300)).toFixed(2));
+    pulso.style.animation = 'lifeMXFlujoPulso 3s ease-in-out infinite';
+    if (p.parentNode) p.parentNode.insertBefore(pulso, p.nextSibling);
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXFlujoDash{to{stroke-dashoffset:-40}}@keyframes lifeMXFlujoPulso{0%,100%{opacity:0}50%{opacity:var(--fxo,.7)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-hex.js ----
+// Ola norte-sur: los hexágonos se encienden en ola de norte a sur (por fila de la
+// rejilla) y los de NS mayor o igual a 93 % quedan pulsando. Tipo nuevo 'mapa-hex':
+// solo se activa con data-fx explícito.
+LifeFX.efecto('mapa-hex', { titulo: 'Ola norte-sur', para: ['mapa-hex'], costo: 'bajo', descripcion: 'Los hexágonos se encienden en ola de norte a sur; los de NS mayor o igual a 93 % pulsan.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaHex || (c.FX && c.FX.reducido)) return; svg.__fxMapaHex = 1;
+  var hex = [].slice.call(svg.querySelectorAll('[data-mapa="hex"]'));
+  if (!hex.length) hex = c.marks.filter(function (m) { return m.tagName === 'path'; });
+  hex.sort(function (a, b) { return (+a.getAttribute('data-fila') || 0) - (+b.getAttribute('data-fila') || 0) || (+a.getAttribute('data-col') || 0) - (+b.getAttribute('data-col') || 0); });
+  hex.forEach(function (p, i) {
+    var ns = +p.getAttribute('data-ns') || 90, fila = +p.getAttribute('data-fila') || 0, col = +p.getAttribute('data-col') || 0;
+    p.style.opacity = 0; p.style.transition = 'opacity .5s ease';
+    setTimeout(function () { p.style.opacity = 1; }, 120 + fila * 160 + col * 12);
+    if (ns >= 93) { p.style.animation = 'lifeMXHex 1.8s ease-in-out infinite'; p.style.animationDelay = (120 + fila * 160 + col * 12) + 'ms'; }
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXHex{0%,100%{opacity:1}50%{opacity:.8}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-minigraficas.js ----
+// Trazo de minidonas: el arco de cada mini dona se dibuja con trazo animado al
+// cargar y después gira despacio según su valor (a más NS, giro más lento).
+// Sobre arcos de dona rellenos (DRAW 'arcos') hace una entrada en oleada con pulso.
+// Reutiliza el tipo 'arcos' y su DRAW (dona): no se crea DRAW nuevo.
+// Nota: no mezclar el atributo SVG transform="rotate(...)" con CSS
+// transform-box/transform-origin en el mismo círculo (lo desplaza fuera de la
+// vista); el giro usa transform-box: view-box con origen en el centroide.
+LifeFX.efecto('mapa-minigraficas', { titulo: 'Trazo de minidonas', para: ['arcos'], costo: 'bajo', descripcion: 'El arco de cada mini dona se dibuja al cargar y gira según su valor.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaMini || (c.FX && c.FX.reducido)) return; svg.__fxMapaMini = 1;
+  var donas = [].slice.call(svg.querySelectorAll('[data-mapa="dona"]'));
+  var C, i;
+  if (donas.length) {
+    C = 2 * Math.PI * 11;
+    donas.forEach(function (a, j) {
+      var ns = +a.getAttribute('data-ns') || 90;
+      var cx = +a.getAttribute('cx') || 0, cy = +a.getAttribute('cy') || 0;
+      a.setAttribute('stroke-dasharray', '0 ' + C.toFixed(1));
+      a.setAttribute('stroke-dashoffset', (C / 4).toFixed(1));
+      a.style.transformBox = 'view-box'; a.style.transformOrigin = cx.toFixed(1) + 'px ' + cy.toFixed(1) + 'px';
+      a.style.transition = 'stroke-dasharray 1s ease';
+      setTimeout(function () {
+        a.setAttribute('stroke-dasharray', (C * ns / 100).toFixed(1) + ' ' + C.toFixed(1));
+        a.style.animation = 'lifeMXMiniGiro ' + (9 + (100 - ns) * 0.22).toFixed(1) + 's linear infinite';
+      }, 150 + j * 35);
+    });
+  } else {
+    var gajos = c.marks.filter(function (m) { return m.tagName === 'path'; });
+    gajos.forEach(function (p, j) {
+      p.style.opacity = 0; p.style.transition = 'opacity .5s ease';
+      setTimeout(function () {
+        p.style.opacity = 1;
+        p.style.animation = 'lifeMXMiniPulso 3s ease-in-out ' + (j * 0.4).toFixed(2) + 's infinite';
+      }, 150 + j * 120);
+    });
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXMiniGiro{to{transform:rotate(360deg)}}@keyframes lifeMXMiniPulso{0%,100%{opacity:1}50%{opacity:.75}}'; document.head.appendChild(s); })();
+
+// ---- efectos/mapa-mosaico.js ----
+// Pop de fichas: cada ficha del mosaico aparece con un pop elástico escalonado,
+// la de mayor NS primero; el pop es más grande cuanto mayor es el valor.
+// Tipo nuevo 'mapa-mosaico': solo se activa con data-fx explícito.
+LifeFX.efecto('mapa-mosaico', { titulo: 'Pop de fichas', para: ['mapa-mosaico'], costo: 'bajo', descripcion: 'Las fichas aparecen en pop escalonado, la de mayor valor primero.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaMosaico || (c.FX && c.FX.reducido)) return; svg.__fxMapaMosaico = 1;
+  var fichas = [].slice.call(svg.querySelectorAll('[data-mapa="ficha"]'));
+  if (!fichas.length) fichas = c.marks.filter(function (m) { return m.tagName === 'rect'; });
+  fichas.sort(function (a, b) { return (+b.getAttribute('data-ns') || 90) - (+a.getAttribute('data-ns') || 90); });
+  fichas.forEach(function (g, i) {
+    g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
+    g.style.transform = 'scale(0)'; g.style.transition = 'transform .45s cubic-bezier(.34,1.56,.64,1)';
+    setTimeout(function () { g.style.transform = 'scale(1)'; }, 120 + i * 45);
+  });
+} });
+
+// ---- efectos/mapa-municipios.js ----
+// Zoom en cascada: el estado hace un leve zoom de entrada y sus municipios se
+// colorean en cascada radial desde la capital (por distancia a ella). La demo
+// completa con el zoom animado y los 3 estados vive en la página demo.
+// Tipo nuevo 'mapa-municipios': solo se activa con data-fx explícito.
+LifeFX.efecto('mapa-municipios', { titulo: 'Zoom en cascada', para: ['mapa-municipios'], costo: 'medio', descripcion: 'El estado hace zoom y sus municipios se colorean en cascada desde la capital.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaMun || (c.FX && c.FX.reducido)) return; svg.__fxMapaMun = 1;
+  var est = svg.querySelector('[data-mapa="estado"]');
+  if (est) {
+    est.style.transformBox = 'fill-box'; est.style.transformOrigin = 'center';
+    est.style.transform = 'scale(.94)'; est.style.transition = 'transform .8s ease';
+    setTimeout(function () { est.style.transform = 'scale(1)'; }, 30);
+  }
+  var mun = [].slice.call(svg.querySelectorAll('[data-mapa="municipio"]'));
+  if (!mun.length) mun = c.marks.filter(function (m) { return m.tagName === 'path'; });
+  var dmax = 1; mun.forEach(function (p) { dmax = Math.max(dmax, +p.getAttribute('data-d') || 0); });
+  mun.sort(function (a, b) { return (+a.getAttribute('data-d') || 0) - (+b.getAttribute('data-d') || 0); });
+  mun.forEach(function (p) {
+    var d = +p.getAttribute('data-d') || 0;
+    p.style.opacity = 0; p.style.transition = 'opacity .5s ease';
+    setTimeout(function () { p.style.opacity = 1; }, d / dmax * 700);
+  });
+} });
+
+// ---- efectos/mapa-puntos.js ----
+// Lluvia de puntos: los puntos llueven y se asientan sobre el mapa, y después
+// parpadean por oleadas de oeste a este. Un punto es 500 llamadas de ejemplo.
+// Reutiliza el tipo 'dispersion' y su DRAW (nube de puntos): no se crea DRAW nuevo.
+LifeFX.efecto('mapa-puntos', { titulo: 'Lluvia de puntos', para: ['dispersion'], costo: 'bajo', descripcion: 'Los puntos llueven y se asientan, y parpadean por oleadas de oeste a este.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMapaPuntos || (c.FX && c.FX.reducido)) return; svg.__fxMapaPuntos = 1;
+  var pts = [].slice.call(svg.querySelectorAll('[data-mapa="punto"]'));
+  if (!pts.length) pts = c.marks.filter(function (m) { return m.tagName === 'circle'; });
+  pts.forEach(function (p, i) {
+    var x = +p.getAttribute('cx') || 0;
+    p.style.transform = 'translateY(-14px)'; p.style.opacity = 0;
+    p.style.transition = 'transform .6s cubic-bezier(.2,.9,.3,1.2), opacity .5s ease';
+    setTimeout(function () {
+      p.style.transform = 'translateY(0px)'; p.style.opacity = 0.75;
+      p.style.animation = 'lifeMXPuntos 2.6s ease-in-out infinite';
+      p.style.animationDelay = (x * 0.004).toFixed(2) + 's';
+    }, 60 + i * 2.2);
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMXPuntos{0%,100%{opacity:.35}50%{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/marea-dona.js ----
 // Una marea luminosa barre el anillo; su velocidad y su grosor son ∝ al % de la rebanada por la que pasa.
 // Mecanismo: un arco brillante (path en la capa lifeL) recorre el anillo; al cruzar cada rebanada cambia su
@@ -1963,6 +4366,147 @@ LifeFX.efecto('llenado', { titulo: 'Llenado', para: ['barras-v'], costo: 'bajo',
 })();
 (function () { var s = document.createElement('style'); s.textContent = '.lifeMarea{animation:lifeMarea 1.6s ease-in-out infinite}@keyframes lifeMarea{0%,100%{opacity:.55}50%{opacity:.95}}.lifeMareaHalo{animation:lifeMareaHalo 1.6s ease-in-out infinite}@keyframes lifeMareaHalo{0%,100%{opacity:.12}50%{opacity:.3}}'; document.head.appendChild(s); })();
 
+// ---- efectos/marimekko-morph.js ----
+// Marimekko: las columnas morphosean entre periodos — anchos y segmentos se
+// reescalan con transición (como el demo, sin botones: los periodos rotan
+// solos). Slug 'marimekko-morph': el tema negocio también trae marimekko.
+(function () {
+  var mks = [];
+  LifeFX.efecto('marimekko-morph', { titulo: 'Mosaico que cambia', para: ['marimekko'], costo: 'bajo', descripcion: 'Las columnas morphosean entre periodos: anchos y segmentos se reescalan con transición.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxMarimekko) return; svg.__fxMarimekko = 1;
+    var segs = [].slice.call(svg.querySelectorAll('[data-mk="seg"]'));
+    if (!segs.length) return;
+    var labs = {}, tots = {}, cats = {};
+    [].forEach.call(svg.querySelectorAll('[data-mk="lab"]'), function (t) { labs[t.getAttribute('data-cat') + ':' + t.getAttribute('data-ser')] = t; });
+    [].forEach.call(svg.querySelectorAll('[data-mk="tot"]'), function (t) { tots[t.getAttribute('data-cat')] = t; });
+    [].forEach.call(svg.querySelectorAll('[data-mk="cat"]'), function (t) { cats[t.getAttribute('data-cat')] = t; });
+    var cols = {};
+    segs.forEach(function (r) { var ci = r.getAttribute('data-cat'); (cols[ci] = cols[ci] || []).push(r); });
+    var GAP = 6, X0 = Math.min.apply(null, segs.map(function (r) { return u.num(r, 'x'); }));
+    function geom(factors, rotar) {
+      var out = {}, x = X0, totW = 0;
+      var ws = Object.keys(cols).sort().map(function (ci) { return u.num(cols[ci][0], 'width') * (factors ? factors[+ci] : 1); });
+      var sum = ws.reduce(function (a, b) { return a + b; }, 0);
+      var span = Object.keys(cols).sort().reduce(function (a, ci) { return a + u.num(cols[ci][0], 'width'); }, 0);
+      Object.keys(cols).sort().forEach(function (ci, k) {
+        var list = cols[ci].slice().sort(function (a, b) { return +a.getAttribute('data-ser') - +b.getAttribute('data-ser'); });
+        var w = ws[k] / sum * span, base = Math.max.apply(null, list.map(function (r) { return u.num(r, 'y') + u.num(r, 'height'); }));
+        var hs = list.map(function (r) { return u.num(r, 'height'); });
+        if (rotar) hs = [hs[1], hs[2], hs[0]];
+        var H = hs.reduce(function (a, b) { return a + b; }, 0), y = base;
+        list.forEach(function (r, j) {
+          out[ci + ':' + r.getAttribute('data-ser')] = { x: x, y: y - hs[j], w: w, h: hs[j], pct: Math.round(hs[j] / H * 100) };
+          y -= hs[j];
+        });
+        out[ci + ':cx'] = x + w / 2;
+        x += w + GAP;
+      });
+      return out;
+    }
+    var A = geom(null, false), B = geom([1.08, 0.92, 1.14, 1.18], true);
+    mks.push({ svg: svg, u: u, segs: segs, labs: labs, tots: tots, cats: cats, A: A, B: B, periodo: 'A', t: 0 });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = mks.length - 1; i >= 0; i--) {
+      var q = mks[i]; if (!q.segs[0].isConnected) { mks.splice(i, 1); continue; } if (!q.u.vis(q.svg)) continue;
+      q.t += dt; if (q.t < 3.5) continue; q.t = 0;
+      var g = q.periodo === 'A' ? q.B : q.A; q.periodo = q.periodo === 'A' ? 'B' : 'A';
+      q.segs.forEach(function (r) {
+        var key = r.getAttribute('data-cat') + ':' + r.getAttribute('data-ser'), o = g[key];
+        r.setAttribute('x', o.x.toFixed(1)); r.setAttribute('y', o.y.toFixed(1));
+        r.setAttribute('width', o.w.toFixed(1)); r.setAttribute('height', o.h.toFixed(1));
+        var lab = q.labs[key];
+        if (lab) { lab.setAttribute('x', (o.x + o.w / 2).toFixed(1)); lab.setAttribute('y', (o.y + o.h / 2 + 4).toFixed(1)); lab.textContent = o.h > 16 ? o.pct + '%' : ''; }
+      });
+      Object.keys(q.tots).forEach(function (ci) { q.tots[ci].setAttribute('x', g[ci + ':cx'].toFixed(1)); });
+      Object.keys(q.cats).forEach(function (ci) { q.cats[ci].setAttribute('x', g[ci + ':cx'].toFixed(1)); });
+    }
+  });
+  var s = document.createElement('style'); s.textContent = '[data-mk="seg"]{transition:x .7s ease,y .7s ease,width .7s ease,height .7s ease}[data-mk="lab"],[data-mk="tot"],[data-mk="cat"]{transition:x .7s ease,y .7s ease}'; document.head.appendChild(s);
+})();
+
+// ---- efectos/marimekko-peso.js ----
+// NEGOCIO · Marimekko de peso: ancho = volumen, alto = rendimiento; el botón cambia de
+// periodo y las columnas se reordenan con transición (la transición vive solo en la demo).
+// Tipo 'marimekko': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como
+// barras-v), así que solo se activa con data-fx explícito: data-fx="marimekko:marimekko-peso".
+// OJO: el slug NO es 'marimekko': el tema barras ya trae un marimekko; este es 'marimekko-peso'.
+// El DRAW de la galería marca el segmento de rendimiento con data-marimekko="col" y el
+// resto con data-marimekko="resto".
+LifeFX.efecto('marimekko-peso', { titulo: 'Marimekko de peso', para: ['marimekko'], costo: 'bajo', descripcion: 'Ancho = volumen, alto = rendimiento; el botón cambia de periodo y las columnas se reordenan con transición.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMarimekko) return; svg.__fxMarimekko = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var cols = svg.querySelectorAll('[data-marimekko="col"]');
+  if (!cols.length) cols = c.marks;
+  [].forEach.call(cols, function (r, i) {
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center bottom';
+    r.style.animation = 'lifeMarimekkoCrece .9s cubic-bezier(.2,.8,.2,1) ' + (i * 0.12).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-marimekko="resto"]'), function (r, i) {
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center bottom';
+    r.style.animation = 'lifeMarimekkoCrece .9s cubic-bezier(.2,.8,.2,1) ' + (i * 0.12 + 0.1).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMarimekkoCrece{from{transform:scaleY(0)}to{transform:scaleY(1)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/matriz-bcg.js ----
+// NEGOCIO · Matriz BCG: 8 burbujas caen a su cuadrante con rebote; el botón cambia de
+// periodo y migran entre cuadrantes (la migración vive solo en la página demo).
+// Tipo 'bcg': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como burbujas),
+// así que solo se activa con data-fx explícito: data-fx="bcg:matriz-bcg".
+// El DRAW de la galería marca cada burbuja con data-bcg="burbuja". Rótulos corregidos:
+// Estrellas arriba-derecha, Interrogantes arriba-izquierda, Vacas abajo-derecha,
+// Perros abajo-izquierda (no volver a cruzarlos).
+LifeFX.efecto('matriz-bcg', { titulo: 'Matriz BCG', para: ['bcg'], costo: 'bajo', descripcion: '8 burbujas caen a su cuadrante con rebote; el botón cambia de periodo y migran entre cuadrantes.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBcg) return; svg.__fxBcg = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var b = svg.querySelectorAll('[data-bcg="burbuja"]');
+  if (!b.length) b = c.marks;
+  [].forEach.call(b, function (o, i) {
+    o.style.transformBox = 'fill-box'; o.style.transformOrigin = 'center';
+    o.style.animation = 'lifeBcgCae 1s cubic-bezier(.34,1.56,.64,1) ' + (i * 0.12).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBcgCae{from{transform:translateY(-140px);opacity:0}to{transform:translateY(0);opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/matriz-correlacion.js ----
+// NUEVO · Matriz de correlación: las celdas aparecen en oleada diagonal y la
+// celda más fuerte de cada fila late suave.
+// Tipo 'matriz-correlacion' (NUEVO): el clasificador NO lo detecta (lo vería
+// como calor), así que solo se activa con data-fx explícito:
+// data-fx="matriz-correlacion:matriz-correlacion". El DRAW de la galería marca
+// cada celda con data-matriz="celda", data-fila="i", data-r="valor"; una gráfica
+// real debe marcarlas igual.
+LifeFX.efecto('matriz-correlacion', { titulo: 'Matriz de correlación', para: ['matriz-correlacion'], costo: 'bajo', descripcion: 'Las celdas aparecen en oleada diagonal; la más fuerte de cada fila late suave.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMatriz) return; svg.__fxMatriz = 1;
+  var celdas = [].slice.call(svg.querySelectorAll('[data-matriz="celda"]'));
+  if (!celdas.length) return;
+  var porFila = {};
+  celdas.forEach(function (cel) {
+    var f = cel.getAttribute('data-fila') || '0';
+    if (!porFila[f]) porFila[f] = [];
+    porFila[f].push(cel);
+  });
+  var fuertes = {};
+  Object.keys(porFila).forEach(function (f) {
+    var mejor = null, mv = -1;
+    porFila[f].forEach(function (cel) { var v = Math.abs(parseFloat(cel.getAttribute('data-r')) || 0); if (v > mv) { mv = v; mejor = cel; } });
+    if (mejor) fuertes[f] = mejor;
+  });
+  celdas.forEach(function (cel) {
+    var i = +(cel.getAttribute('data-fila') || 0), j = +(cel.getAttribute('data-col') || 0);
+    var esFuerte = fuertes[String(i)] === cel;
+    cel.style.transformBox = 'fill-box'; cel.style.transformOrigin = 'center';
+    cel.style.animation = esFuerte ? 'lifeMatEntra .45s cubic-bezier(.2,.7,.3,1) both, lifeMatLate 2.2s ease-in-out 1.2s infinite' : 'lifeMatEntra .45s cubic-bezier(.2,.7,.3,1) both';
+    cel.style.animationDelay = ((i + j) * 0.07).toFixed(2) + 's, 1.2s';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMatEntra{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}@keyframes lifeMatLate{0%,100%{opacity:1}50%{opacity:.55}}'; document.head.appendChild(s); })();
+
 // ---- efectos/meta-pulso.js ----
 // NUEVO · Barras contra la meta: las que quedan debajo de la línea de meta laten en rojo; las que la superan destellan en verde.
 // La meta se detecta como una línea horizontal punteada ámbar (#eda100) o un elemento con data-meta.
@@ -1983,6 +4527,166 @@ LifeFX.efecto('meta-pulso', { titulo: 'Barras contra la meta', para: ['barras-v'
   '.lifeBajo{animation:lifeBajo 1.8s ease-in-out infinite}@keyframes lifeBajo{0%,100%{filter:none}50%{filter:drop-shadow(0 0 6px rgba(227,73,72,.95)) saturate(1.3)}}' +
   '.lifeArriba{animation:lifeArriba 4s ease-in-out infinite}@keyframes lifeArriba{0%,85%,100%{filter:none}92%{filter:brightness(1.25) drop-shadow(0 0 6px rgba(27,175,122,.95))}}';
   document.head.appendChild(s); })();
+
+// ---- efectos/minigraficos-trazo.js ----
+// NUEVO · Minigráficos múltiples: las 6 líneas se trazan a la vez; el punto final del peor panel late.
+// Tipo 'minigraficos-tiempo': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como líneas),
+// así que solo se activa con data-fx explícito: data-fx="minigraficos-tiempo:minigraficos-trazo".
+// El DRAW de la galería marca cada línea con data-mini="linea" y el punto final del peor panel
+// con data-mini="peor"; unos minigráficos reales deben marcarlos igual para que el efecto los encuentre.
+LifeFX.efecto('minigraficos-trazo', { titulo: 'Minigráficos que se trazan', para: ['minigraficos-tiempo'], costo: 'bajo', descripcion: 'Las 6 líneas se trazan a la vez; el punto final del peor panel late.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxMini) return; svg.__fxMini = 1;
+  [].forEach.call(svg.querySelectorAll('[data-mini="linea"]'), function (p, i) {
+    var L = 0; try { L = p.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      p.style.setProperty('--fxlen', L.toFixed(1));
+      p.style.setProperty('stroke-dasharray', L.toFixed(1)); // en estilo, no en atributo: así no la toma lifeAnts
+      p.style.animation = 'lifeMiniTrazo 1s ease ' + (i * 0.12).toFixed(2) + 's both';
+    }
+  });
+  var peor = svg.querySelector('[data-mini="peor"]');
+  if (peor) {
+    peor.style.transformBox = 'fill-box'; peor.style.transformOrigin = 'center';
+    peor.style.animation = 'lifeMiniPeor 1.8s ease-in-out 1.2s infinite';
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeMiniTrazo{from{stroke-dashoffset:var(--fxlen,300)}to{stroke-dashoffset:0}}@keyframes lifeMiniPeor{0%,100%{transform:scale(1)}50%{transform:scale(1.6)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/minilineas-spark.js ----
+// Minilíneas / sparklines: cada minilínea se dibuja en cascada bajando por la tabla;
+// la del peor cambio late en rojo. El DRAW dibuja una minilínea por fila dentro del
+// mismo SVG: línea con data-spark="linea", área con data-spark="area", punto final
+// con data-spark="punto" y la fila peor con data-spark="peor".
+LifeFX.efecto('minilineas-spark', { titulo: 'Minilíneas (sparklines)', para: ['minilineas-spark'], costo: 'bajo', descripcion: 'Cada minilínea se dibuja en cascada bajando por la tabla; la del peor cambio late en rojo.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxSpark) return; svg.__fxSpark = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var lineas = svg.querySelectorAll('[data-spark="linea"]');
+  if (!lineas.length) lineas = c.marks;
+  [].forEach.call(lineas, function (p, i) {
+    var len = 100;
+    try { len = p.getTotalLength(); } catch (e) { len = 100; }
+    p.style.strokeDasharray = String(len); p.style.strokeDashoffset = String(len);
+    p.style.animation = 'lifeSparkTrazo .7s ease-out ' + (i * 0.09).toFixed(2) + 's forwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-spark="punto"]'), function (p, i) {
+    p.style.opacity = '0';
+    p.style.animation = 'lifeSparkPunto .3s ease-out ' + (0.6 + i * 0.09).toFixed(2) + 's forwards';
+  });
+  var peor = svg.querySelector('[data-spark="peor"]');
+  if (peor) peor.style.animation = 'lifeSparkLate 1.6s ease-in-out 1.6s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeSparkTrazo{to{stroke-dashoffset:0}}@keyframes lifeSparkPunto{to{opacity:1}}@keyframes lifeSparkLate{0%,100%{filter:drop-shadow(0 0 0 rgba(227,73,72,0))}50%{filter:drop-shadow(0 0 6px rgba(227,73,72,.75))}}'; document.head.appendChild(s); })();
+
+// ---- efectos/morph-forma.js ----
+// Efecto morph-forma — extraído verbatim de build-movimiento/morph-forma.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Morph entre formas: interpola el contorno de una forma hasta otra muestreando
+// los dos paths con el mismo número de puntos (getPointAtLength) y mezclando
+// punto a punto. Sirve para dona ↔ barras, coropleta ↔ burbujas, tarta ↔ barras.
+LifeFX.efecto('morph-forma', { titulo: 'Morph entre formas', para: ['arcos', 'barras-v', 'mapas'], costo: 'medio', descripcion: 'Una forma se convierte en otra sin corte: una dona se estira y se vuelve barras, un mapa se funde en burbujas. La interpolación es suave aunque las formas no tengan el mismo número de puntos.', aplicar: function (c) {
+  var N = 48, D = 700, u = c.u;
+  function muestra(d) {
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    var holder = document.getElementById('fxMorphTmp');
+    if (!holder) { holder = document.createElementNS(u.NS, 'svg'); holder.setAttribute('id', 'fxMorphTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [];
+    for (var i = 0; i < N; i++) { var p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    var d = 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+    return d;
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // c.morph: [{ el, de, a }] — cada marca con su forma origen y destino (paths `d`).
+  (c.morph || []).forEach(function (m) {
+    var a = muestra(m.de), b = muestra(m.a), t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D);
+      m.el.setAttribute('d', interp(a, b, ease(p)));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    requestAnimationFrame(f);
+  });
+} });
+
+// ---- efectos/morph-globo-plano.js ----
+// NUEVO · Morph globo → plano: interpola la proyección ortográfica con la
+// equirectangular en cada cuadro; las ciudades y el disco del globo siguen el
+// morph. El DRAW dibuja el estado plano y guarda los [lon, lat] en data-pts
+// (países) y data-lon/data-lat (ciudades). Con movimiento reducido queda el
+// estado plano estático del DRAW.
+(function () {
+  var morphs = [];
+  function rad(d) { return d * Math.PI / 180; }
+  function ortho(lon, lat, rotLon, rotLat, cx, cy, R) {
+    var la = rad(lat), lo = rad(lon - rotLon), la0 = rad(rotLat);
+    var cosC = Math.sin(la0) * Math.sin(la) + Math.cos(la0) * Math.cos(la) * Math.cos(lo);
+    return { x: cx + R * Math.cos(la) * Math.sin(lo), y: cy - R * (Math.cos(la0) * Math.sin(la) - Math.sin(la0) * Math.cos(la) * Math.cos(lo)), vis: cosC > 0, cos: cosC };
+  }
+  function alLimbo(p, cx, cy, R) { var dx = p.x - cx, dy = p.y - cy, d = Math.sqrt(dx * dx + dy * dy) || 1; return { x: cx + dx / d * R, y: cy + dy / d * R }; }
+  LifeFX.efecto('morph-globo-plano', { titulo: 'Morph globo → plano', para: ['morph-globo-plano'], costo: 'medio', descripcion: 'El mapa se aplana de globo a plano y vuelve, con las ciudades y rutas encima.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxMorphGlobo) return; svg.__fxMorphGlobo = 1;
+    if (c.FX.reducido) return; // queda el plano estático del DRAW
+    var paises = [].slice.call(svg.querySelectorAll('[data-mapa="pais"]')).map(function (p) {
+      var pts = []; try { pts = JSON.parse(p.getAttribute('data-pts') || '[]'); } catch (e) { pts = []; }
+      return { el: p, pts: pts };
+    }).filter(function (o) { return o.pts.length > 2; });
+    var ciudades = [].slice.call(svg.querySelectorAll('[data-mapa="ciudad"]')).map(function (el) {
+      return { el: el, lon: +el.getAttribute('data-lon'), lat: +el.getAttribute('data-lat') };
+    });
+    var disco = svg.querySelector('[data-mapa="disco"]');
+    if (!paises.length) return;
+    var w = u.num(svg, 'width') || 320, h = u.num(svg, 'height') || 190;
+    morphs.push({ svg: svg, u: u, paises: paises, ciudades: ciudades, disco: disco, rotLon: -100, rotLat: 18, cx: w / 2, cy: h / 2, R: Math.min(w, h) / 2 - 8, w: w, h: h, t0: performance.now(), frame: 0 });
+  } });
+  LifeFX.tick(function () {
+    for (var i = morphs.length - 1; i >= 0; i--) {
+      var g = morphs[i];
+      if (!g.paises[0].el.isConnected) { morphs.splice(i, 1); continue; }
+      if (!g.u.vis(g.svg)) continue;
+      if (++g.frame % 2) continue; // 30 fps bastan
+      // Ciclo globo 3 s -> morph -> plano 3 s -> morph -> globo...
+      var ciclo = ((performance.now() - g.t0) / 1000) % 12;
+      var tDest = ciclo < 3 ? 0 : ciclo < 6 ? 1 : ciclo < 9 ? 1 : 0;
+      var t = g.t === undefined ? 0 : g.t;
+      t += (tDest - t) * 0.06; if (Math.abs(tDest - t) < 0.002) t = tDest;
+      g.t = t;
+      if (t < 0.3) g.rotLon += 0.12; // el globo gira solo mientras está en globo
+      var te = t * t * (3 - 2 * t); // suavizado
+      function mezclar(lon, lat) {
+        var o = ortho(lon, lat, g.rotLon, g.rotLat, g.cx, g.cy, g.R);
+        var ex = 6 + (lon + 180) / 360 * (g.w - 12), ey = 6 + (84 - lat) / 142 * (g.h - 12);
+        return { x: o.x + (ex - o.x) * te, y: o.y + (ey - o.y) * te, vis: te > 0.6 ? true : o.vis };
+      }
+      if (g.disco) g.disco.setAttribute('opacity', (1 - te).toFixed(2));
+      g.paises.forEach(function (o) {
+        var d = '';
+        o.pts.forEach(function (q) {
+          var p = mezclar(q[0], q[1]);
+          if (!p.vis) p = alLimbo(p, g.cx, g.cy, g.R);
+          d += (d ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1);
+        });
+        o.el.setAttribute('d', d + 'Z');
+      });
+      g.ciudades.forEach(function (o) {
+        var p = mezclar(o.lon, o.lat);
+        o.el.setAttribute('cx', p.x.toFixed(1));
+        o.el.setAttribute('cy', p.y.toFixed(1));
+        o.el.setAttribute('opacity', p.vis ? 1 : 0);
+      });
+    }
+  });
+})();
 
 // ---- efectos/mosaico-ola.js ----
 // Ola ámbar que recorre los bloques de arriba abajo (barrido vertical por y);
@@ -2022,6 +4726,36 @@ LifeFX.efecto('mosaico-ola', { titulo: 'Ola de mosaico', para: ['treemap', 'calo
     }
   });
 })();
+
+// ---- efectos/nube-lluvia.js ----
+// Nube de lluvia: la nube se revela, la caja se abre desde la mediana y los puntos caen como lluvia.
+// Tipo 'nube-lluvia': el clasificador NO detecta este tipo (lo vería como 'dispersion'),
+// así que solo se activa con data-fx explícito: data-fx="nube-lluvia". El DRAW marca la nube
+// con data-lluvia="nube", la caja con data-lluvia="caja", la mediana con data-lluvia="mediana"
+// y las gotas con data-lluvia="gota" (data-dens 0..1: más densa, cae antes y más rápido).
+LifeFX.efecto('nube-lluvia', { titulo: 'Lluvia de densidad', para: ['nube-lluvia'], costo: 'bajo', descripcion: 'La nube se revela, la caja se abre desde la mediana y los puntos caen como lluvia, los de la zona densa antes.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxNubeLluvia) return; svg.__fxNubeLluvia = 1;
+  [].forEach.call(svg.querySelectorAll('[data-lluvia="nube"]'), function (p, i) {
+    p.style.animation = 'lifeLluviaNube 1s ease-out ' + (i * 0.15).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-lluvia="caja"]'), function (r, i) {
+    var med = svg.querySelectorAll('[data-lluvia="mediana"]')[i];
+    var mx = med ? +med.getAttribute('x1') : (+r.getAttribute('x') + +r.getAttribute('width') / 2);
+    var my = +r.getAttribute('y') + +r.getAttribute('height') / 2;
+    r.style.transformBox = 'view-box'; r.style.transformOrigin = mx.toFixed(1) + 'px ' + my.toFixed(1) + 'px';
+    r.style.animation = 'lifeLluviaCaja .8s cubic-bezier(.22,.8,.3,1) ' + (0.3 + i * 0.15).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-lluvia="mediana"]'), function (l, i) {
+    l.style.animation = 'lifeLluviaMediana .6s ease-out ' + (0.9 + i * 0.15).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-lluvia="gota"]'), function (p) {
+    var dn = parseFloat(p.getAttribute('data-dens')) || 0;
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeLluviaGota .6s cubic-bezier(.22,.9,.3,1) ' + (0.5 + (1 - dn) * 0.6).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeLluviaNube{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}@keyframes lifeLluviaCaja{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}@keyframes lifeLluviaMediana{from{opacity:0}to{opacity:1}}@keyframes lifeLluviaGota{from{opacity:0;transform:translateY(-24px)}to{opacity:1;transform:translateY(0)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/numero-tiembla.js ----
 // NUEVO · Número tiembla: la cifra en rojo tiembla en ráfagas — 3 sacudidas
@@ -2124,6 +4858,51 @@ LifeFX.efecto('odometro', { titulo: 'Odómetro', para: ['cifras'], costo: 'muy b
   });
 })();
 
+// ---- efectos/ola-estadio.js ----
+// Efecto ola-estadio — extraído verbatim de build-movimiento/ola-estadio.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Ola de estadio: una ola recorre las marcas de izquierda a derecha en bucle;
+// cada una sube y baja en secuencia y la mayor sube más alto. La ola no
+// cambia el dato: es una deformación temporal de la altura dibujada.
+LifeFX.efecto('ola-estadio', { titulo: 'Ola de estadio', para: ['barras-v', 'barras-h', 'calendario'], costo: 'muy bajo', descripcion: 'Una ola recorre las barras de izquierda a derecha en bucle: cada barra sube y baja en secuencia, como la ola de un estadio; el pico viaja y la barra mayor sube más alto.', aplicar: function (c) {
+  var n = c.marks.length, ciclo = 1.6, gap = 0.11;
+  c.marks.forEach(function (m, i) {
+    var pico = (1.08 + (c.shares[i] || 0) * 1.2).toFixed(2); // mayor peso → pico mayor
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center bottom';
+    m.style.setProperty('--fxPico', pico);
+    m.style.animation = 'fxOlaEstadio ' + ciclo + 's ease-in-out ' + (i * gap).toFixed(2) + 's infinite';
+  });
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxOlaEstadio{0%,100%{transform:scaleY(1)}50%{transform:scaleY(var(--fxPico,1.18))}}'; document.head.appendChild(s); })();
+
+// ---- efectos/onda-choque.js ----
+// Efecto onda-choque — extraído verbatim de build-movimiento/onda-choque.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Ping al actualizar: cuando una marca cambia (o cruza un umbral), un anillo
+// se expande desde su centro y se desvanece. El cambio mayor emite el anillo
+// más ancho. c.ping(marca, magnitud, umbral) dispara el anillo a mano.
+LifeFX.efecto('onda-choque', { titulo: 'Ping al actualizar', para: ['cifras', 'barras-v', 'calor', 'burbujas'], costo: 'muy bajo', descripcion: 'Cuando un valor cruza un umbral o se actualiza, un anillo se expande desde ese elemento y se desvanece. El cambio mayor emite el anillo más ancho.', aplicar: function (c) {
+  var u = c.u, layer = u.layer(c.svg);
+  function ping(marca, magnitud, umbral) {
+    var k = u.center([marca], c.svg);
+    var r = Math.max(10, k[2] * (0.5 + Math.min(1, Math.abs(magnitud || 0) / 40)));
+    var ring = u.mk('circle', { cx: k[0], cy: k[1], r: r, fill: 'none', stroke: umbral ? '#d97706' : '#2a78d6', 'stroke-width': umbral ? 3 : 2, class: 'fxPing' });
+    layer.appendChild(ring);
+    setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 950);
+  }
+  c.ping = ping; // la app lo llama cuando actualiza un dato
+  if (c.disparar) c.marks.forEach(function (m, i) { ping(m, (c.ws[i] || 0) * 0.1, false); });
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '.fxPing{transform-box:fill-box;transform-origin:center;animation:fxPing .9s ease-out forwards}@keyframes fxPing{0%{opacity:.75;transform:scale(1)}100%{opacity:0;transform:scale(3.4)}}'; document.head.appendChild(s); })();
+
 // ---- efectos/ondas-radiales.js ----
 // Anillos concéntricos que salen del centro de una gráfica radial, como sonar.
 (function () {
@@ -2213,6 +4992,55 @@ LifeFX.efecto('parpadeo', { titulo: 'Titileo', para: ['calor', 'treemap'], costo
 // Proporción: la tasa de partículas crece con el grosor (volumen) de la banda.
 LifeFX.efecto('particulas-flujo', { titulo: 'Partículas de flujo', para: ['flujo'], costo: 'medio', descripcion: 'Bolitas que recorren cada banda; más volumen, más bolitas.', aplicar: function () { /* el motor del núcleo las genera */ } });
 
+// ---- efectos/pendiente-slope.js ----
+// Slope chart: las líneas se dibujan de izquierda a derecha, en cascada; la de mayor
+// cambio se dibuja última y queda resaltada. El DRAW marca las líneas con
+// data-slope="linea" (la de mayor cambio lleva data-slope="mayor") y los puntos
+// con data-slope="punto".
+LifeFX.efecto('pendiente-slope', { titulo: 'Pendientes antes / después', para: ['pendiente-slope'], costo: 'bajo', descripcion: 'Las líneas se dibujan de izquierda a derecha, en cascada; la de mayor cambio se dibuja última y queda resaltada.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxSlope) return; svg.__fxSlope = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var lineas = svg.querySelectorAll('[data-slope="linea"]');
+  if (!lineas.length) lineas = c.marks;
+  [].forEach.call(lineas, function (p, i) {
+    var len = 100;
+    try { len = p.getTotalLength(); } catch (e) { len = 100; }
+    p.style.strokeDasharray = String(len); p.style.strokeDashoffset = String(len);
+    p.style.animation = 'lifeSlopeTrazo 1s ease-out ' + (0.15 + i * 0.12).toFixed(2) + 's forwards';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-slope="punto"]'), function (p, i) {
+    p.style.opacity = '0';
+    p.style.animation = 'lifeSlopePunto .4s ease-out ' + (0.9 + i * 0.06).toFixed(2) + 's forwards';
+  });
+  var mayor = svg.querySelector('[data-slope="mayor"]');
+  if (mayor) mayor.style.animation = 'lifeSlopeTrazo 1s ease-out 1.1s forwards, lifeSlopeMayor 2.2s ease-in-out 2.2s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeSlopeTrazo{to{stroke-dashoffset:0}}@keyframes lifeSlopePunto{to{opacity:1}}@keyframes lifeSlopeMayor{0%,100%{opacity:1}50%{opacity:.7}}'; document.head.appendChild(s); })();
+
+// ---- efectos/piramide-bandas.js ----
+// NEGOCIO · Pirámide de bandas: dos series enfrentadas por banda; crecen desde el eje
+// central; la banda mayor respira.
+// Tipo 'piramide': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como
+// barras-h), así que solo se activa con data-fx explícito: data-fx="piramide:piramide-bandas".
+// El DRAW de la galería marca cada barra con data-piramide="banda" y data-lado="izq|der";
+// la banda mayor lleva data-mayor="1". Una pirámide real debe marcarlas igual.
+LifeFX.efecto('piramide-bandas', { titulo: 'Pirámide de bandas', para: ['piramide'], costo: 'bajo', descripcion: 'Dos series enfrentadas por banda; crecen desde el eje central; la banda mayor respira; hover con cifra.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxPiramide) return; svg.__fxPiramide = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var bandas = svg.querySelectorAll('[data-piramide="banda"]');
+  if (!bandas.length) bandas = c.marks;
+  [].forEach.call(bandas, function (r, i) {
+    r.style.transformBox = 'fill-box';
+    r.style.transformOrigin = r.getAttribute('data-lado') === 'izq' ? 'right center' : 'left center';
+    r.style.animation = 'lifePiramideCrece .7s cubic-bezier(.2,.8,.2,1) ' + (i * 0.09).toFixed(2) + 's both';
+  });
+  var mayor = svg.querySelector('[data-mayor="1"]');
+  if (mayor) mayor.style.animation = 'lifePiramideCrece .7s cubic-bezier(.2,.8,.2,1) both, lifePiramideRespira 3.2s ease-in-out 1s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifePiramideCrece{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes lifePiramideRespira{0%,100%{opacity:1}50%{opacity:.55}}'; document.head.appendChild(s); })();
+
 // ---- efectos/pulso-banda.js ----
 // Las bandas del flujo laten con un degradado corto e intenso que viaja de
 // origen a destino; al llegar, el bloque destino destella 0,4 s.
@@ -2267,6 +5095,23 @@ LifeFX.efecto('pulso-banda', { titulo: 'Pulso de banda', para: ['flujo'], costo:
   });
 })();
 
+// ---- efectos/puntos-cleveland.js ----
+// Puntos de Cleveland: los puntos se deslizan desde la izquierda en cascada; la meta late y el más bajo parpadea.
+// Tipo 'puntos-cleveland': el clasificador NO detecta este tipo (lo vería como 'burbujas'),
+// así que solo se activa con data-fx explícito: data-fx="puntos-cleveland". El DRAW marca
+// los puntos con data-cleveland="punto" (el más bajo lleva data-bajo="1") y la meta
+// con data-cleveland="meta".
+LifeFX.efecto('puntos-cleveland', { titulo: 'Puntos que se deslizan', para: ['puntos-cleveland'], costo: 'muy bajo', descripcion: 'Los puntos se deslizan desde la izquierda en cascada; la meta late y el más bajo parpadea.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxCleveland) return; svg.__fxCleveland = 1;
+  [].forEach.call(svg.querySelectorAll('[data-cleveland="punto"]'), function (p, i) {
+    p.style.animation = 'lifeClevelandIn .45s cubic-bezier(.22,.8,.3,1) ' + (0.12 + i * 0.11).toFixed(2) + 's backwards' + (p.hasAttribute('data-bajo') ? ', lifeClevelandBajo 1.2s ease-in-out 1.4s infinite' : '');
+  });
+  var meta = svg.querySelector('[data-cleveland="meta"]');
+  if (meta) meta.style.animation = 'lifeClevelandMeta 2.4s ease-in-out 1s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeClevelandIn{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:translateX(0)}}@keyframes lifeClevelandBajo{0%,100%{opacity:1}50%{opacity:.35}}@keyframes lifeClevelandMeta{0%,100%{stroke-opacity:1}50%{stroke-opacity:.35}}'; document.head.appendChild(s); })();
+
 // ---- efectos/puntos-salto.js ----
 // Los puntos de la serie saltan uno tras otro como una ola (útil en líneas con marcadores).
 LifeFX.efecto('puntos-salto', { titulo: 'Ola de puntos', para: ['lineas'], costo: 'muy bajo', descripcion: 'Los marcadores de la serie saltan en secuencia, de izquierda a derecha.', aplicar: function (c) {
@@ -2274,6 +5119,37 @@ LifeFX.efecto('puntos-salto', { titulo: 'Ola de puntos', para: ['lineas'], costo
   pts.forEach(function (k, i) { k.style.transformBox = 'fill-box'; k.style.transformOrigin = 'center'; k.style.animation = 'fxSalto 3s ease-in-out ' + (i * 0.12).toFixed(2) + 's infinite'; });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes fxSalto{0%,30%,100%{transform:translateY(0) scale(1)}12%{transform:translateY(-7px) scale(1.25)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/qq-normal.js ----
+// QQ normal: la diagonal se dibuja primero y los puntos aparecen en orden; la cola desviada parpadea.
+// Tipo 'qq-normal': el clasificador NO detecta este tipo (lo vería como 'dispersion'),
+// así que solo se activa con data-fx explícito: data-fx="qq-normal". El DRAW marca la
+// diagonal con data-qq="diagonal", los puntos con data-qq="punto" y la cola desviada
+// con data-qq="cola".
+LifeFX.efecto('qq-normal', { titulo: 'QQ que se revela', para: ['qq-normal'], costo: 'bajo', descripcion: 'La diagonal se dibuja primero y los puntos aparecen en orden; la cola desviada parpadea en ámbar.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxQq) return; svg.__fxQq = 1;
+  var diag = svg.querySelector('[data-qq="diagonal"]');
+  if (diag) {
+    try {
+      var len = diag.getTotalLength(), orig = diag.getAttribute('stroke-dasharray') || '';
+      diag.style.strokeDasharray = len.toFixed(1); diag.style.strokeDashoffset = len.toFixed(1);
+      diag.style.animation = 'lifeQqDiag .6s ease-out both';
+      setTimeout(function () { diag.style.animation = 'none'; diag.style.strokeDasharray = orig; diag.style.strokeDashoffset = '0'; }, 700);
+    } catch (e) { /* sin geometría, queda fija */ }
+  }
+  var n = svg.querySelectorAll('[data-qq="punto"], [data-qq="cola"]').length || 1;
+  [].forEach.call(svg.querySelectorAll('[data-qq="punto"]'), function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeQqPunto .4s ease-out ' + (0.6 + i * 0.05).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-qq="cola"]'), function (p, i) {
+    var idx = n - 4 + i;
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeQqPunto .4s ease-out ' + (0.6 + idx * 0.05).toFixed(2) + 's both, lifeQqCola 1s ease-in-out 2s infinite alternate';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeQqDiag{to{stroke-dashoffset:0}}@keyframes lifeQqPunto{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}@keyframes lifeQqCola{from{opacity:1}to{opacity:.35}}'; document.head.appendChild(s); })();
 
 // ---- efectos/radar.js ----
 // Barrido tipo radar que gira sobre gráficas radiales (reloj, anillos).
@@ -2284,6 +5160,19 @@ LifeFX.efecto('radar', { titulo: 'Radar', para: ['radial'], costo: 'muy bajo', d
   wedge.appendChild(u.mk('animateTransform', { attributeName: 'transform', type: 'rotate', from: '0 ' + cx + ' ' + cy, to: '360 ' + cx + ' ' + cy, dur: '5s', repeatCount: 'indefinite' }));
   u.layer(c.svg).appendChild(wedge);
 } });
+
+// ---- efectos/radiales.js ----
+// Barras radiales: una oleada de brillo recorre el círculo, segmento a
+// segmento; los segmentos con más peso brillan más (como el demo, donde la
+// oleada gira alrededor del círculo).
+LifeFX.efecto('radiales', { titulo: 'Oleada radial', para: ['radial'], costo: 'bajo', descripcion: 'Una oleada de brillo recorre el círculo; los segmentos con más peso brillan más.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxRadiales) return; svg.__fxRadiales = 1;
+  c.marks.forEach(function (m, i) {
+    m.style.animation = 'lifeRadialOnda 3s ease-in-out ' + (-i * 0.25).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRadialOnda{0%,100%{opacity:.55}12%{opacity:1;filter:brightness(1.35)}30%{opacity:.55}}'; document.head.appendChild(s); })();
 
 // ---- efectos/rebanada-dona.js ----
 // La rebanada más grande se separa del centro un momento, como si la jalaran, en turnos según su %.
@@ -2371,6 +5260,92 @@ LifeFX.efecto('rebote', { titulo: 'Rebote', para: ['barras-v'], costo: 'muy bajo
   });
 })();
 
+// ---- efectos/reloj-pico.js ----
+// NUEVO · Reloj radial 24 h: las horas crecen en orden alrededor del anillo; la hora pico brilla y la manecilla de «ahora» gira en tiempo real.
+// Tipo 'reloj-24h': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como radial),
+// así que solo se activa con data-fx explícito: data-fx="reloj-24h:reloj-pico".
+// El DRAW de la galería marca cada hora con data-reloj="hora", la pico con data-reloj="pico",
+// la manecilla con data-reloj="mano" y la hora central con data-reloj="ahora-txt"; un reloj real
+// debe marcarlos igual para que el efecto los encuentre.
+(function () {
+  var relojes = [];
+  LifeFX.efecto('reloj-pico', { titulo: 'Reloj con hora pico', para: ['reloj-24h'], costo: 'medio', descripcion: 'Las horas crecen en orden alrededor del anillo; la hora pico brilla y la manecilla de «ahora» gira en tiempo real.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxReloj) return; svg.__fxReloj = 1;
+    [].forEach.call(svg.querySelectorAll('[data-reloj="hora"], [data-reloj="pico"]'), function (p, i) {
+      p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+      p.style.animation = 'lifeRelojCrece .5s cubic-bezier(.2,.7,.3,1) ' + (i * 0.045).toFixed(3) + 's both';
+      if (p.getAttribute('data-reloj') === 'pico') p.style.animation += ', lifeRelojPico 2s ease-in-out 1.2s infinite';
+    });
+    var mano = svg.querySelector('[data-reloj="mano"]'), txt = svg.querySelector('[data-reloj="ahora-txt"]');
+    if (mano || txt) relojes.push({ svg: svg, mano: mano, txt: txt, cx: mano ? +mano.getAttribute('data-cx') || 0 : 0, cy: mano ? +mano.getAttribute('data-cy') || 0 : 0 });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = relojes.length - 1; i >= 0; i--) {
+      var q = relojes[i]; if (!q.svg.isConnected) { relojes.splice(i, 1); continue; }
+      var n = new Date(), h = n.getHours() + n.getMinutes() / 60 + n.getSeconds() / 3600;
+      if (q.mano) q.mano.setAttribute('transform', 'rotate(' + (h / 24 * 360).toFixed(2) + ' ' + q.cx + ' ' + q.cy + ')');
+      if (q.txt) q.txt.textContent = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+    }
+  });
+  var s = document.createElement('style'); s.textContent = '@keyframes lifeRelojCrece{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}@keyframes lifeRelojPico{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5) saturate(1.2)}}'; document.head.appendChild(s);
+})();
+
+// ---- efectos/reloj-polar.js ----
+// Reloj polar: cinco anillos en tiempo real — segundos, minutos, horas,
+// día y mes — que se llenan con el paso del tiempo; el anillo de la
+// hora late en opacidad. Con reduced-motion la muestra queda en sus
+// fracciones de ejemplo y el reloj no avanza.
+(function () {
+  var vivos = [];
+  (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRelojLate{0%,100%{opacity:1}50%{opacity:.55}}'; document.head.appendChild(s); })();
+  LifeFX.efecto('reloj-polar', { titulo: 'Reloj polar', para: ['reloj-polar'], costo: 'bajo', descripcion: 'Cinco anillos en tiempo real, segundos, minutos, horas, día y mes, que se llenan con el paso del tiempo; el de la hora late.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxRelojPolar) return; svg.__fxRelojPolar = 1;
+    if (c.FX.reducido) return;
+    var anillos = [];
+    [].forEach.call(svg.querySelectorAll('circle[data-reloj="anillo"]'), function (el) {
+      anillos.push({ el: el, circ: parseFloat(el.getAttribute('data-circ') || '0') || 2 * Math.PI * (+el.getAttribute('r') || 0) });
+    });
+    if (anillos.length !== 5) return;
+    var valores = [];
+    [].forEach.call(svg.querySelectorAll('[data-reloj="valor"]'), function (el) { valores[+el.getAttribute('data-unidad')] = el; });
+    anillos[2].el.style.animation = 'lifeRelojLate 1.8s ease-in-out infinite';
+    var a = { svg: svg, u: c.u, anillos: anillos, hora: svg.querySelector('[data-reloj="hora"]'), fecha: svg.querySelector('[data-reloj="fecha"]'), valores: valores };
+    vivos.push(a);
+    actualizar(a);
+  } });
+  var diasMes = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31], meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  function actualizar(a) {
+    var ahora = new Date();
+    var s = ahora.getSeconds() + ahora.getMilliseconds() / 1000;
+    var m = ahora.getMinutes() + s / 60;
+    var h = ahora.getHours() + m / 60;
+    var dias = diasMes[ahora.getMonth()];
+    if (ahora.getMonth() === 1 && ((ahora.getFullYear() % 4 === 0 && ahora.getFullYear() % 100 !== 0) || ahora.getFullYear() % 400 === 0)) dias = 29;
+    var d = (ahora.getDate() - 1) + h / 24;
+    var mes = ahora.getMonth() + d / dias;
+    var fracs = [s / 60, m / 60, h / 24, d / dias, mes / 12];
+    a.anillos.forEach(function (r, i) { r.el.setAttribute('stroke-dashoffset', (r.circ * (1 - fracs[i])).toFixed(1)); });
+    if (a.hora) a.hora.textContent = dos(ahora.getHours()) + ':' + dos(ahora.getMinutes()) + ':' + dos(ahora.getSeconds());
+    if (a.fecha) a.fecha.textContent = ahora.getDate() + ' ' + meses[ahora.getMonth()] + ' ' + ahora.getFullYear();
+    if (a.valores[0]) a.valores[0].textContent = Math.floor(s) + ' s';
+    if (a.valores[1]) a.valores[1].textContent = Math.floor(m) + ' min';
+    if (a.valores[2]) a.valores[2].textContent = Math.floor(h) + ' h';
+    if (a.valores[3]) a.valores[3].textContent = 'día ' + ahora.getDate() + ' / ' + dias;
+    if (a.valores[4]) a.valores[4].textContent = meses[ahora.getMonth()];
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = vivos.length - 1; i >= 0; i--) {
+      var a = vivos[i];
+      if (!a.svg.isConnected) { vivos.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      actualizar(a);
+    }
+  });
+})();
+
 // ---- efectos/resorte-barra.js ----
 // Cada barra vertical vuelve a crecer desde su eje con un resorte: sobreimpulso y asentamiento en ciclos; el sobreimpulso ∝ participación.
 LifeFX.efecto('resorte-barra', { titulo: 'Resorte', para: ['barras-v'], costo: 'bajo', descripcion: 'Cada barra crece desde su eje con sobreimpulso de resorte; la más pesada rebota más.', aplicar: function (c) {
@@ -2453,6 +5428,194 @@ LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'b
   });
 })();
 
+// ---- efectos/rio-stream.js ----
+// Río / streamgraph: las capas crecen desde el eje central al entrar, en cascada;
+// la capa de mayor peso respira suave. El DRAW marca cada capa con data-rio="capa"
+// y la de mayor peso con data-rio="mayor". La interactividad (aislar capa al pasar
+// el cursor, cambio de periodo) queda solo en la página demo.
+LifeFX.efecto('rio-stream', { titulo: 'Río (streamgraph)', para: ['rio-stream'], costo: 'medio', descripcion: 'Las capas crecen desde el eje central al entrar, en cascada; la de mayor peso respira suave.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxRioStream) return; svg.__fxRioStream = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var capas = svg.querySelectorAll('[data-rio="capa"]');
+  if (!capas.length) capas = c.marks;
+  [].forEach.call(capas, function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeRioCrece .8s cubic-bezier(.2,.8,.2,1) ' + (i * 0.09).toFixed(2) + 's both';
+  });
+  var mayor = svg.querySelector('[data-rio="mayor"]');
+  if (mayor) mayor.style.animation = 'lifeRioCrece .8s cubic-bezier(.2,.8,.2,1) both, lifeRioRespira 3.4s ease-in-out 1s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRioCrece{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes lifeRioRespira{0%,100%{opacity:.85}50%{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/rosa-nightingale.js ----
+// Rosa de Nightingale: los pétalos se abren en orden del ciclo y el
+// pétalo máximo queda con un halo. El halo late en opacidad, nunca
+// con escala.
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function petalo(cx, cy, a0, a1, r) {
+    if (r <= 1) return '';
+    function pt(a) { var rad = a * Math.PI / 180; return (cx + r * Math.cos(rad)).toFixed(1) + ' ' + (cy + r * Math.sin(rad)).toFixed(1); }
+    return 'M' + cx + ' ' + cy + ' L' + pt(a0) + ' A' + r + ' ' + r + ' 0 0 1 ' + pt(a1) + ' Z';
+  }
+  var anims = [];
+  (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRosaHalo{0%,100%{opacity:.25}50%{opacity:.6}}'; document.head.appendChild(s); })();
+  LifeFX.efecto('rosa-nightingale', { titulo: 'Rosa de Nightingale', para: ['rosa'], costo: 'bajo', descripcion: 'Los pétalos se abren en orden del ciclo y el pétalo máximo queda con un halo.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxRosa) return; svg.__fxRosa = 1;
+    if (c.FX.reducido) return;
+    var ctr = c.u.center(c.marks, svg), cx = ctr[0], cy = ctr[1], petalos = [];
+    [].forEach.call(svg.querySelectorAll('path[data-rosa="petalo"]'), function (el, i) {
+      var a0 = +el.getAttribute('data-a0'), a1 = +el.getAttribute('data-a1'), r = +el.getAttribute('data-r');
+      petalos.push({ el: el, a0: a0, a1: a1, r: r, delay: i * 0.06, dur: 0.5, dFinal: el.getAttribute('d') });
+      el.setAttribute('d', '');
+    });
+    if (!petalos.length) return;
+    anims.push({ svg: svg, u: c.u, petalos: petalos, halo: svg.querySelector('[data-rosa="halo"]'), cx: cx, cy: cy, t: 0 });
+  } });
+  function final(a) {
+    a.petalos.forEach(function (p) { p.el.setAttribute('d', p.dFinal); });
+    if (a.halo) { a.halo.setAttribute('opacity', 1); a.halo.style.animation = 'lifeRosaHalo 2s ease-in-out infinite'; }
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var todo = false;
+      a.petalos.forEach(function (p) {
+        var q = Math.max(0, Math.min(1, (a.t - p.delay) / p.dur));
+        p.el.setAttribute('d', petalo(a.cx, a.cy, p.a0, p.a1, p.r * easeOutCubic(q)));
+        if (q < 1) todo = true;
+      });
+      if (!todo) { final(a); anims.splice(i, 1); }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/rosa-vientos.js ----
+// Rosa de los vientos: los pétalos se abren desde el norte en sentido
+// horario, capa por capa, y la dirección dominante lleva un marcador
+// que late en opacidad.
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function sector(cx, cy, r0, r1, a0, a1) {
+    if (a1 - a0 <= 0.001 || r1 - r0 <= 0.5) return '';
+    var la = (a1 - a0) > Math.PI ? 1 : 0;
+    function p(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1); }
+    return 'M' + p(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + p(r1, a1) + ' L' + p(r0, a1) + ' A' + r0 + ',' + r0 + ' 0 ' + la + ' 0 ' + p(r0, a0) + ' Z';
+  }
+  var anims = [];
+  (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRosaMarcador{0%,100%{opacity:.55}50%{opacity:1}}'; document.head.appendChild(s); })();
+  LifeFX.efecto('rosa-vientos', { titulo: 'Rosa de los vientos', para: ['rosa-vientos'], costo: 'bajo', descripcion: 'Los pétalos se abren desde el norte en sentido horario, capa por capa, y la dirección dominante lleva un marcador que late.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxRosaVientos) return; svg.__fxRosaVientos = 1;
+    if (c.FX.reducido) return;
+    var ctr = c.u.center(c.marks, svg), cx = ctr[0], cy = ctr[1], segs = [];
+    [].forEach.call(svg.querySelectorAll('path[data-rosa="segmento"]'), function (el) {
+      var a0 = +el.getAttribute('data-a0') * Math.PI / 180, a1 = +el.getAttribute('data-a1') * Math.PI / 180;
+      segs.push({ el: el, cx: cx, cy: cy, r0: +el.getAttribute('data-r0'), r1: +el.getAttribute('data-r1'), a0: a0, a1: a1, delay: (+el.getAttribute('data-dir')) * 0.05 + (+el.getAttribute('data-capa')) * 0.18, dur: 0.45, dFinal: el.getAttribute('d') });
+      el.setAttribute('d', '');
+      el.setAttribute('opacity', 0);
+    });
+    if (!segs.length) return;
+    anims.push({ svg: svg, u: c.u, segs: segs, marcador: svg.querySelector('[data-rosa="marcador"]'), t: 0 });
+  } });
+  function final(a) {
+    a.segs.forEach(function (s) { s.el.setAttribute('d', s.dFinal); s.el.setAttribute('opacity', 1); });
+    if (a.marcador) a.marcador.style.animation = 'lifeRosaMarcador 1.8s ease-in-out infinite';
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var todo = false;
+      a.segs.forEach(function (s) {
+        var q = Math.max(0, Math.min(1, (a.t - s.delay) / s.dur));
+        var r1 = s.r0 + (s.r1 - s.r0) * easeOutCubic(q);
+        s.el.setAttribute('d', sector(s.cx, s.cy, s.r0, r1, s.a0, s.a1));
+        s.el.setAttribute('opacity', q > 0 ? 1 : 0);
+        if (q < 1) todo = true;
+      });
+      if (!todo) { final(a); anims.splice(i, 1); }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/ruta-mundial.js ----
+// NUEVO · Mapa de rutas mundial: la ruta se dibuja punto por punto con un
+// viajero y su estela; cada parada se ilumina al llegar. El DRAW marca la
+// ruta con data-mapa="ruta" y cada parada con data-mapa="parada" (data-i).
+// Con movimiento reducido queda el estado final (ruta completa, paradas
+// visibles, viajero al final).
+(function () {
+  var rutas = [];
+  LifeFX.efecto('ruta-mundial', { titulo: 'Ruta viajera', para: ['ruta-mundial'], costo: 'medio', descripcion: 'La ruta se dibuja punto por punto con un viajero y su estela; cada parada se ilumina al llegar.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxRutaMundial) return; svg.__fxRutaMundial = 1;
+    var ruta = svg.querySelector('[data-mapa="ruta"]');
+    if (!ruta) return;
+    var paradas = [].slice.call(svg.querySelectorAll('[data-mapa="parada"]'));
+    var LEN = 2000;
+    try { LEN = ruta.getTotalLength(); } catch (e) { LEN = 2000; }
+    var capa = u.layer(svg);
+    var viajero = u.mk('circle', { r: 6, fill: '#14b8d4', stroke: '#fff', 'stroke-width': 2, opacity: 0 });
+    capa.appendChild(viajero);
+    var estela = [];
+    for (var k = 0; k < 4; k++) { var e = u.mk('circle', { r: 5 - k * 0.8, fill: '#14b8d4', opacity: 0 }); capa.appendChild(e); estela.push(e); }
+    if (c.FX.reducido) {
+      ruta.style.strokeDasharray = 'none';
+      paradas.forEach(function (g) { g.style.opacity = 1; });
+      var fin;
+      try { fin = ruta.getPointAtLength(LEN); } catch (e2) { fin = { x: 0, y: 0 }; }
+      viajero.setAttribute('cx', fin.x); viajero.setAttribute('cy', fin.y); viajero.setAttribute('opacity', 1);
+      return;
+    }
+    ruta.style.strokeDasharray = LEN;
+    ruta.style.strokeDashoffset = LEN;
+    rutas.push({ svg: svg, ruta: ruta, paradas: paradas, viajero: viajero, estela: estela, LEN: LEN, t: 0 });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = rutas.length - 1; i >= 0; i--) {
+      var r = rutas[i];
+      if (!r.ruta.isConnected) { rutas.splice(i, 1); continue; }
+      r.t += dt / 5.2;
+      if (r.t > 1.25) r.t = 0; // pausa breve al final y repite
+      var t = Math.min(1, r.t);
+      r.ruta.style.strokeDashoffset = r.LEN * (1 - t);
+      var pt;
+      try { pt = r.ruta.getPointAtLength(t * r.LEN); } catch (e) { pt = { x: 0, y: 0 }; }
+      r.viajero.setAttribute('cx', pt.x.toFixed(1));
+      r.viajero.setAttribute('cy', pt.y.toFixed(1));
+      r.viajero.setAttribute('opacity', t > 0 ? 1 : 0);
+      r.estela.forEach(function (el, k) {
+        var tt = Math.max(0, t - (k + 1) * 0.012), p2;
+        try { p2 = r.ruta.getPointAtLength(tt * r.LEN); } catch (e2) { p2 = pt; }
+        el.setAttribute('cx', p2.x.toFixed(1));
+        el.setAttribute('cy', p2.y.toFixed(1));
+        el.setAttribute('opacity', (0.5 * (1 - (k + 1) / 5) * (tt > 0 ? 1 : 0)).toFixed(2));
+      });
+      r.paradas.forEach(function (g, k) {
+        g.style.opacity = t >= (k + 1) / (r.paradas.length + 1) * 1.15 - 0.12 ? 1 : 0.35;
+      });
+    }
+  });
+})();
+
 // ---- efectos/satelites.js ----
 // Pequeños satélites orbitan alrededor de cada burbuja; número ∝ tamaño.
 // Cada satélite deja una estela corta de 2 puntos menguantes.
@@ -2468,6 +5631,42 @@ LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'b
     for (var i = sats.length - 1; i >= 0; i--) { var s = sats[i]; if (!s.d.isConnected || !s.m.isConnected) { sats.splice(i, 1); continue; } s.a += s.w * dt; s.d.setAttribute('cx', (s.x + s.R * Math.cos(s.a)).toFixed(1)); s.d.setAttribute('cy', (s.y + s.R * 0.85 * Math.sin(s.a)).toFixed(1)); s.estela.forEach(function (e, j) { var a2 = s.a - (j + 1) * 0.12; e.setAttribute('cx', (s.x + s.R * Math.cos(a2)).toFixed(1)); e.setAttribute('cy', (s.y + s.R * 0.85 * Math.sin(a2)).toFixed(1)); e.setAttribute('opacity', (0.5 - j * 0.2).toFixed(2)); }); }
   });
 })();
+
+// ---- efectos/scatter-regresion.js ----
+// NUEVO · Scatter con regresión: los puntos caen con rebote en oleada (de
+// izquierda a derecha) y la línea de regresión se dibuja sola encima.
+// Tipo 'dispersion': el DRAW de la galería marca los puntos con class 'hit'.
+// La regresión es mínimos cuadrados sobre los puntos dibujados (sus cx/cy),
+// así que la línea sale de lo que se ve, no de datos nuevos; se dibuja en la
+// capa lifeL del núcleo para no tocar la gráfica.
+LifeFX.efecto('scatter-regresion', { titulo: 'Scatter con regresión', para: ['dispersion'], costo: 'bajo', descripcion: 'Los puntos caen con rebote y la línea de regresión se dibuja de izquierda a derecha.', aplicar: function (c) {
+  var u = c.u, svg = c.svg;
+  if (svg.__fxScatterReg) return; svg.__fxScatterReg = 1;
+  var pts = [].slice.call(svg.querySelectorAll('circle.hit'));
+  if (pts.length < 3) return;
+  pts.sort(function (a, b) { return u.num(a, 'cx') - u.num(b, 'cx'); });
+  pts.forEach(function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeScatterCae .7s cubic-bezier(.2,.7,.3,1) ' + (i * 0.04).toFixed(2) + 's both';
+  });
+  var n = pts.length, mx = 0, my = 0;
+  pts.forEach(function (p) { mx += u.num(p, 'cx'); my += u.num(p, 'cy'); });
+  mx /= n; my /= n;
+  var sxy = 0, sxx = 0;
+  pts.forEach(function (p) { var dx = u.num(p, 'cx') - mx, dy = u.num(p, 'cy') - my; sxy += dx * dy; sxx += dx * dx; });
+  if (!sxx) return;
+  var b = sxy / sxx, a0 = my - b * mx;
+  var x1 = Math.min.apply(null, pts.map(function (p) { return u.num(p, 'cx'); }));
+  var x2 = Math.max.apply(null, pts.map(function (p) { return u.num(p, 'cx'); }));
+  var L = Math.hypot(x2 - x1, (a0 + b * x2) - (a0 + b * x1));
+  if (!(L > 0)) return;
+  var linea = u.mk('line', { x1: x1.toFixed(1), y1: (a0 + b * x1).toFixed(1), x2: x2.toFixed(1), y2: (a0 + b * x2).toFixed(1), stroke: '#12355b', 'stroke-width': 2.5 });
+  linea.style.setProperty('--fxlen', L.toFixed(1));
+  linea.style.setProperty('stroke-dasharray', L.toFixed(1));
+  linea.style.animation = 'lifeScatterTrazo 1.4s ease-out .9s both';
+  u.layer(svg).appendChild(linea);
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeScatterCae{0%{transform:translateY(-40px);opacity:0}70%{transform:translateY(3px);opacity:1}85%{transform:translateY(-2px)}100%{transform:translateY(0);opacity:1}}@keyframes lifeScatterTrazo{from{stroke-dashoffset:var(--fxlen,300)}to{stroke-dashoffset:0}}'; document.head.appendChild(s); })();
 
 // ---- efectos/semaforo.js ----
 // NUEVO · Semáforo de umbrales: una banda única "En meta / Vigilar / Actuar" que resume el tablero.
@@ -2610,6 +5809,89 @@ LifeFX.efecto('semaforo', { titulo: 'Semáforo de umbrales', para: ['cifras'], c
   'body.noanim .lifeBanda,body.noanim .lifeAlarma{animation:none!important}';
   document.head.appendChild(s); })();
 
+// ---- efectos/semicirculo-bandas.js ----
+// Semicírculo con bandas: la aguja barre hasta el valor y el arco se
+// dibuja con ella; si el valor cae en banda roja, el arco parpadea suave.
+// La muestra es el DRAW 'medidor' de la galería (velocímetro de 180°
+// con aguja). Distinto de aguja-medidor: aquí no hay sobreimpulso ni
+// bucle, es una entrada única con parpadeo condicional en rojo.
+(function () {
+  function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
+  function sector(cx, cy, r0, r1, a0, a1) {
+    if (a1 - a0 <= 0.001 || r1 <= 0) return '';
+    var la = (a1 - a0) > Math.PI ? 1 : 0;
+    function p(r, a) { return (cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1); }
+    if (r0 <= 0.5) return 'M' + cx + ',' + cy + ' L' + p(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + p(r1, a1) + ' Z';
+    return 'M' + p(r1, a0) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + p(r1, a1) + ' L' + p(r0, a1) + ' A' + r0 + ',' + r0 + ' 0 ' + la + ' 0 ' + p(r0, a0) + ' Z';
+  }
+  function parseSector(d) {
+    var m = /M([\d.e-]+),([\d.e-]+) A([\d.e-]+),[\d.e-]+ 0 \d 1 ([\d.e-]+),([\d.e-]+) L([\d.e-]+),([\d.e-]+) A([\d.e-]+),/.exec(d || '');
+    if (!m) return null;
+    return { x0: +m[1], y0: +m[2], r1: +m[3], x1: +m[4], y1: +m[5], r0: +m[8] };
+  }
+  var anims = [];
+  (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBandaAlerta{0%,100%{opacity:1}50%{opacity:.45}}'; document.head.appendChild(s); })();
+  LifeFX.efecto('semicirculo-bandas', { titulo: 'Semicírculo con bandas', para: ['medidor'], costo: 'bajo', descripcion: 'La aguja barre hasta el valor y el arco se dibuja con ella; si el valor cae en banda roja, el arco parpadea suave.', aplicar: function (c) {
+    var u = c.u, svg = c.svg;
+    if (svg.__fxSemicirculo) return; svg.__fxSemicirculo = 1;
+    if (c.FX.reducido) return;
+    var aguja = null, arco = null;
+    c.marks.forEach(function (m) { if (m.hasAttribute('data-fx-aguja')) aguja = m; else if (m.tagName === 'path' && /A/.test(m.getAttribute('d') || '')) arco = m; });
+    if (!aguja || !arco) return;
+    var pts = [], piv = null, tip = null;
+    // El polígono del DRAW 'medidor' lista primero el vértice del centro
+    // (la aguja es un triángulo con el ápice en el pivote) y luego las dos
+    // esquinas de la base lejana: la punta es el punto medio de la base.
+    if (aguja.tagName === 'polygon') {
+      (aguja.getAttribute('points') || '').trim().split(/\s+/).forEach(function (s) { var q = s.split(','); if (q.length === 2) pts.push([+q[0], +q[1]]); });
+      if (pts.length >= 3) { piv = pts[0]; tip = [(pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2]; }
+    } else if (aguja.tagName === 'line') { piv = [+aguja.getAttribute('x1'), +aguja.getAttribute('y1')]; tip = [+aguja.getAttribute('x2'), +aguja.getAttribute('y2')]; }
+    if (!piv || !tip) return;
+    var p = parseSector(arco.getAttribute('d')); if (!p) return;
+    var cx = piv[0], cy = piv[1];
+    var a0 = Math.atan2(p.y0 - cy, p.x0 - cx), a1 = Math.atan2(p.y1 - cy, p.x1 - cx);
+    if (a1 <= a0) a1 += Math.PI * 2;
+    var frac = Math.max(0, Math.min(1, (a1 - a0) / Math.PI));
+    var aD = Math.atan2(-(tip[1] - piv[1]), tip[0] - piv[0]);
+    var aT = Math.PI * (1 - frac);
+    var dFinal = arco.getAttribute('d');
+    arco.setAttribute('d', '');
+    aguja.setAttribute('transform', 'rotate(' + ((aD - Math.PI) * 180 / Math.PI).toFixed(2) + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')');
+    var num = null, total = 0;
+    [].forEach.call(svg.querySelectorAll('text'), function (t) {
+      var fs = parseFloat(t.getAttribute('font-size') || '0'), m2 = /^(\d+(?:[.,]\d+)?)\s*%?$/.exec((t.textContent || '').trim());
+      if (fs >= 18 && m2 && !num) { num = t; total = parseFloat(m2[1].replace(',', '.')); }
+    });
+    if (num) num.textContent = '0 %';
+    anims.push({ svg: svg, u: u, aguja: aguja, arco: arco, cx: cx, cy: cy, r0: p.r0, r1: p.r1, a0: a0, a1: a1, aD: aD, aT: aT, frac: frac, dFinal: dFinal, num: num, total: total, alerta: frac < 0.6, t: 0 });
+  } });
+  function final(a) {
+    a.arco.setAttribute('d', a.dFinal);
+    a.aguja.setAttribute('transform', 'rotate(' + ((a.aD - a.aT) * 180 / Math.PI).toFixed(2) + ' ' + a.cx.toFixed(1) + ' ' + a.cy.toFixed(1) + ')');
+    if (a.num) a.num.textContent = (a.total % 1 ? a.total.toFixed(1).replace('.', ',') : String(a.total)) + ' %';
+    if (a.alerta) a.arco.style.animation = 'lifeBandaAlerta 1.2s ease-in-out infinite';
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var q = Math.min(1, a.t / 1.1), e = easeOutCubic(q);
+      var ang = Math.PI + (a.aT - Math.PI) * e;
+      a.aguja.setAttribute('transform', 'rotate(' + ((a.aD - ang) * 180 / Math.PI).toFixed(2) + ' ' + a.cx.toFixed(1) + ' ' + a.cy.toFixed(1) + ')');
+      a.arco.setAttribute('d', sector(a.cx, a.cy, a.r0, a.r1, a.a0, a.a0 + (a.a1 - a.a0) * e));
+      if (a.num) a.num.textContent = Math.round(a.total * e) + ' %';
+      if (q >= 1) { final(a); anims.splice(i, 1); }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
 // ---- efectos/serpiente-linea.js ----
 // Serpiente que ondula por la línea: un segmento resaltado viaja por la serie
 // deformado por una onda sinusoidal perpendicular a la línea. La amplitud de la
@@ -2663,6 +5945,70 @@ LifeFX.efecto('semaforo', { titulo: 'Semáforo de umbrales', para: ['cifras'], c
   });
 })();
 
+// ---- efectos/sinaplot.js ----
+// Sinaplot: los puntos caen como lluvia y se acomodan dentro del sobre de densidad, que respira.
+// Tipo 'sinaplot': el clasificador NO detecta este tipo (lo vería como 'dispersion'),
+// así que solo se activa con data-fx explícito: data-fx="sinaplot". El DRAW marca el
+// sobre con data-sina="sobre", los puntos con data-sina="punto" y la media con
+// data-sina="media".
+LifeFX.efecto('sinaplot', { titulo: 'Lluvia en el sobre', para: ['sinaplot'], costo: 'bajo', descripcion: 'Los puntos caen como lluvia y se acomodan dentro del sobre de densidad, que respira; la media aparece al final.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxSina) return; svg.__fxSina = 1;
+  [].forEach.call(svg.querySelectorAll('[data-sina="sobre"]'), function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeSinaSobre .8s ease-out ' + (i * 0.12).toFixed(2) + 's both, lifeSinaRespira 2.6s ease-in-out 1.2s infinite alternate';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-sina="punto"]'), function (p, i) {
+    p.style.animation = 'lifeSinaPunto 1.1s cubic-bezier(.22,.9,.3,1) ' + Math.min(i * 0.026, 0.65).toFixed(2) + 's both';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-sina="media"]'), function (p, i) {
+    p.style.animation = 'lifeSinaMedia .8s ease-out ' + (0.9 + i * 0.12).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeSinaSobre{from{opacity:0}to{opacity:1}}@keyframes lifeSinaRespira{from{transform:scaleX(1)}to{transform:scaleX(1.045)}}@keyframes lifeSinaPunto{from{opacity:0;transform:translateY(-30px)}to{opacity:1;transform:translateY(0)}}@keyframes lifeSinaMedia{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/stream-fluye.js ----
+// NUEVO · Streamgraph: el río se dibuja de izquierda a derecha, banda a banda, y luego fluye suave.
+// Tipo 'streamgraph': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como área apilada),
+// así que solo se activa con data-fx explícito: data-fx="streamgraph:stream-fluye".
+// El DRAW de la galería marca cada banda con data-stream="banda" y el grupo con data-stream="rio";
+// un streamgraph real debe marcarlos igual para que el efecto los encuentre.
+LifeFX.efecto('stream-fluye', { titulo: 'Río que fluye', para: ['streamgraph'], costo: 'medio', descripcion: 'El río se dibuja de izquierda a derecha, banda a banda, y luego fluye suave.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxStream) return; svg.__fxStream = 1;
+  [].forEach.call(svg.querySelectorAll('[data-stream="banda"]'), function (p, i) {
+    p.style.animation = 'lifeStreamFluye 1.4s ease ' + (i * 0.12).toFixed(2) + 's both';
+  });
+  var rio = svg.querySelector('[data-stream="rio"]');
+  if (rio) rio.style.animation = 'lifeStreamSway 6s ease-in-out 1.6s infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeStreamFluye{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}@keyframes lifeStreamSway{0%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/subseries-trazo.js ----
+// NUEVO · Subseries estacionales: cada subserie (un mes, 4 años) se traza en secuencia y sus puntos aparecen tras la línea.
+// Tipo 'subseries-estacionales': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como líneas),
+// así que solo se activa con data-fx explícito: data-fx="subseries-estacionales:subseries-trazo".
+// El DRAW de la galería marca cada subserie con data-sub="linea" (data-mes) y cada punto con
+// data-sub="punto" (data-mes, data-anio); unas subseries reales deben marcarlas igual.
+LifeFX.efecto('subseries-trazo', { titulo: 'Subseries que se trazan', para: ['subseries-estacionales'], costo: 'medio', descripcion: 'Cada subserie (un mes, 4 años) se traza en secuencia y sus puntos aparecen tras la línea.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxSub) return; svg.__fxSub = 1;
+  [].forEach.call(svg.querySelectorAll('[data-sub="linea"]'), function (p) {
+    var m = +p.getAttribute('data-mes') || 0, L = 0;
+    try { L = p.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      p.style.setProperty('--fxlen', L.toFixed(1));
+      p.style.setProperty('stroke-dasharray', L.toFixed(1)); // en estilo, no en atributo: así no la toma lifeAnts
+      p.style.animation = 'lifeSubTrazo .8s ease ' + (m * 0.13).toFixed(2) + 's both';
+    }
+  });
+  [].forEach.call(svg.querySelectorAll('[data-sub="punto"]'), function (pt) {
+    var m = +pt.getAttribute('data-mes') || 0, a = +pt.getAttribute('data-anio') || 0;
+    pt.style.animation = 'lifeSubEntra .3s ease ' + (m * 0.13 + a * 0.06 + 0.3).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeSubTrazo{from{stroke-dashoffset:var(--fxlen,300)}to{stroke-dashoffset:0}}@keyframes lifeSubEntra{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/sunburst.js ----
 // NUEVO · Sunburst: cada anillo gira unos grados y vuelve; el segmento mayor se ilumina al pasar por arriba.
 // Tipo 'sunburst': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como radial),
@@ -2684,6 +6030,53 @@ LifeFX.efecto('giro-sunburst', { titulo: 'Giro de sunburst', para: ['sunburst'],
   if (mayor) mayor.style.animation = 'lifeSunMayor 6s ease-in-out infinite';
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeSunGiro1{0%,100%{transform:rotate(0deg)}50%{transform:rotate(5deg)}}@keyframes lifeSunGiro2{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-4deg)}}@keyframes lifeSunMayor{0%,35%,100%{filter:brightness(1)}50%{filter:brightness(1.45) saturate(1.2)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/tarjeta-kpi-sparkline.js ----
+// NEGOCIO · Tarjeta KPI con sparkline: el número cuenta hasta su valor; la minigráfica se
+// dibuja sola; delta con flecha, en verde o rojo según si la subida es buena (en abandono,
+// bajar es bueno).
+// Tipo 'kpi-sparkline': el clasificador de nucleo-lifefx.js NO lo detecta, así que solo se
+// activa con data-fx explícito: data-fx="kpi-sparkline:tarjeta-kpi-sparkline".
+// El DRAW de la galería dibuja la tarjeta en SVG: el valor lleva data-kpi="valor" con
+// data-valor (y data-formato="pct1" para un decimal con %; por defecto entero), el delta
+// data-kpi="delta" y la minigráfica data-kpi="spark". La página demo muestra la versión
+// en tarjetas HTML con los mismos atributos.
+LifeFX.efecto('tarjeta-kpi-sparkline', { titulo: 'Tarjeta KPI con sparkline', para: ['kpi-sparkline'], costo: 'bajo', descripcion: 'El número cuenta hasta su valor; la minigráfica se dibuja sola; delta con flecha, en verde o rojo según si la subida es buena (en abandono, bajar es bueno).', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxKpiSpark) return; svg.__fxKpiSpark = 1;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var valor = svg.querySelector('[data-kpi="valor"]');
+  if (valor) {
+    var v = parseFloat(valor.getAttribute('data-valor')) || 0, fmt = valor.getAttribute('data-formato') || '';
+    var texto = function (x) {
+      var s = fmt === 'pct1' ? (Math.round(x * 10) / 10).toString().replace('.', ',') + ' %' : String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return s;
+    };
+    if (reduce) { valor.textContent = texto(v); }
+    else {
+      var t0 = null;
+      (function paso(ts) {
+        if (!t0) t0 = ts;
+        var k = Math.min(1, (ts - t0) / 1200), e = 1 - Math.pow(1 - k, 3);
+        valor.textContent = texto(v * e);
+        if (k < 1) requestAnimationFrame(paso);
+      })(performance.now());
+    }
+  }
+  if (reduce) return;
+  var spark = svg.querySelector('[data-kpi="spark"]');
+  if (spark) {
+    var L = 0; try { L = spark.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      spark.style.setProperty('--fxlen', L.toFixed(1));
+      spark.style.strokeDasharray = L.toFixed(1);
+      spark.style.animation = 'lifeKpiDibuja 1.4s ease-out forwards';
+    }
+  }
+  var delta = svg.querySelector('[data-kpi="delta"]');
+  if (delta) delta.style.animation = 'lifeKpiDelta .5s ease-out .8s both';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeKpiDibuja{to{stroke-dashoffset:0}}@keyframes lifeKpiDelta{from{opacity:0}to{opacity:1}}'; document.head.appendChild(s); })();
 
 // ---- efectos/telarana.js ----
 // Telaraña: pulsos que salen del centro y recorren los vértices del polígono de datos.
@@ -2734,6 +6127,33 @@ LifeFX.efecto('giro-sunburst', { titulo: 'Giro de sunburst', para: ['sunburst'],
     }
   });
 })();
+
+// ---- efectos/termometro-meta.js ----
+// NEGOCIO · Termómetro de meta: el mercurio sube con easing; los hitos 25/50/75/100 se
+// encienden; al llegar a la meta el bulbo hierve y la cifra destella en verde.
+// Tipo 'termometro': el clasificador de nucleo-lifefx.js NO lo detecta, así que solo se
+// activa con data-fx explícito: data-fx="termometro:termometro-meta".
+// El DRAW de la galería marca el mercurio con data-termometro="mercurio", el bulbo con
+// data-termometro="bulbo", cada hito con data-termometro="hito" y la cifra con
+// data-termometro="cifra"; el svg lleva data-valor y data-meta (ejemplo: 92 de 100).
+LifeFX.efecto('termometro-meta', { titulo: 'Termómetro de meta', para: ['termometro'], costo: 'bajo', descripcion: 'El mercurio sube con easing; hitos 25/50/75/100 se encienden; al llegar a la meta el bulbo hierve y la cifra destella en verde.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxTermometro) return; svg.__fxTermometro = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var merc = svg.querySelector('[data-termometro="mercurio"]');
+  if (merc) { merc.style.transformBox = 'fill-box'; merc.style.transformOrigin = 'center bottom'; merc.style.animation = 'lifeTermoSube 1.6s cubic-bezier(.2,.8,.2,1) both'; }
+  [].forEach.call(svg.querySelectorAll('[data-termometro="hito"]'), function (h, i) {
+    h.style.animation = 'lifeTermoHito 1s ease-in-out ' + (0.4 + i * 0.3).toFixed(2) + 's 2';
+  });
+  var valor = +svg.getAttribute('data-valor') || 0, meta = +svg.getAttribute('data-meta') || 0;
+  if (meta && valor >= meta) {
+    var bulbo = svg.querySelector('[data-termometro="bulbo"]');
+    if (bulbo) bulbo.style.animation = 'lifeTermoHierve 1.6s ease-in-out 1.4s infinite';
+    var cifra = svg.querySelector('[data-termometro="cifra"]');
+    if (cifra) cifra.style.animation = 'lifeTermoDestella 1s ease-in-out 1.4s infinite';
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeTermoSube{from{transform:scaleY(0)}to{transform:scaleY(1)}}@keyframes lifeTermoHito{0%,100%{opacity:.35}50%{opacity:1}}@keyframes lifeTermoHierve{0%,100%{opacity:1}50%{opacity:.55}}@keyframes lifeTermoDestella{0%,100%{opacity:1}50%{opacity:.35}}'; document.head.appendChild(s); })();
 
 // ---- efectos/texto-curvo.js ----
 // Texto curvo en bucle — el título de una tarjeta de KPI corre en bucle sobre
@@ -2902,6 +6322,94 @@ LifeFX.efecto('giro-sunburst', { titulo: 'Giro de sunburst', para: ['sunburst'],
   }
 })();
 
+// ---- efectos/tilegrid-mundial.js ----
+// NUEVO · Tile grid mundial: los cuadros laten en cascada por filas; el de
+// más valor lleva anillo de pulso. El DRAW marca cada cuadro con
+// data-mapa="cuadro" y data-fila, y el máximo con data-mapa="pulso".
+LifeFX.efecto('tilegrid-mundial', { titulo: 'Cascada de cuadros', para: ['tilegrid-mundial'], costo: 'bajo', descripcion: 'Los cuadros laten en cascada por filas; el de más valor late más fuerte.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxTileMundial) return; svg.__fxTileMundial = 1;
+  var cuadros = [].slice.call(svg.querySelectorAll('[data-mapa="cuadro"]'));
+  if (!cuadros.length) return;
+  cuadros.forEach(function (g) {
+    var fila = +g.getAttribute('data-fila') || 0;
+    g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
+    g.style.animation = 'lifeTileMundial 3.6s ease-in-out ' + (fila * 0.45).toFixed(2) + 's infinite';
+  });
+  var pulso = svg.querySelector('[data-mapa="pulso"]');
+  if (pulso) pulso.setAttribute('class', 'lifePulse');
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeTileMundial{0%,100%{transform:scale(1)}25%{transform:scale(1.07)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/transicion-dato.js ----
+// Efecto transicion-dato — extraído verbatim de build-movimiento/transicion-dato.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// El dato cambia en su sitio: patrón enter/update/exit. Cada marca con clave
+// se interpola hasta su valor nuevo (200–300 ms, ease-out); las que entran
+// aparecen con escala y fundido; las que salen se encogen y se van.
+// c.actualizar(nuevos) recibe [{clave, valor, color}].
+LifeFX.efecto('transicion-dato', { titulo: 'El dato cambia en su sitio', para: ['barras-v', 'barras-h', 'lineas', 'dispersion', 'cifras'], costo: 'bajo', descripcion: 'Cuando llega el dato nuevo, cada elemento se desliza hasta su valor nuevo con easing en 200–300 ms; los que entran aparecen con escala y fundido, los que salen se encogen y se van. Nada desaparece de golpe.', aplicar: function (c) {
+  var D = 280, u = c.u, base = c.base || 260, esc = c.escala || 2.4, paso = c.pasoX || 100, x0 = c.x0 || 52;
+  var g = c.grupo, actual = {};
+  function geo(i, v) { return { x: x0 + i * paso, y: base - Math.round(v * esc), h: Math.round(v * esc) }; }
+  function dibuja(datos) {
+    datos.forEach(function (d, i) {
+      var g0 = geo(i, d.valor), r = u.mk('rect', { x: g0.x, y: g0.y, width: 56, height: g0.h, rx: 4, fill: d.color });
+      var t = u.mk('text', { x: g0.x + 28, y: 280, 'text-anchor': 'middle', fill: '#4a5a75', 'font-size': 12 });
+      t.textContent = d.clave;
+      var wrap = u.mk('g', {}); wrap.appendChild(r); wrap.appendChild(t);
+      g.appendChild(wrap);
+      actual[d.clave] = { wrap: wrap, rect: r, valor: d.valor, i: i };
+    });
+  }
+  function ease(p) { return 1 - Math.pow(1 - p, 3); }
+  function actualizar(nuevos) {
+    var t0 = null, salen = [], entran = [];
+    Object.keys(actual).forEach(function (k) {
+      if (!nuevos.some(function (d) { return d.clave === k; })) salen.push(actual[k]);
+    });
+    var viejos = {};
+    Object.keys(actual).forEach(function (k) { viejos[k] = actual[k].valor; });
+    nuevos.forEach(function (d, i) {
+      if (!actual[d.clave]) {
+        var g0 = geo(i, d.valor);
+        var r = u.mk('rect', { x: g0.x, y: base, width: 56, height: 0, rx: 4, fill: d.color, opacity: 0 });
+        var t = u.mk('text', { x: g0.x + 28, y: 280, 'text-anchor': 'middle', fill: '#4a5a75', 'font-size': 12, opacity: 0 });
+        t.textContent = d.clave;
+        var wrap = u.mk('g', {}); wrap.appendChild(r); wrap.appendChild(t);
+        g.appendChild(wrap);
+        actual[d.clave] = { wrap: wrap, rect: r, valor: 0, i: i, texto: t, nuevo: true };
+        entran.push(actual[d.clave]);
+      } else actual[d.clave].i = i;
+    });
+    function f(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = ease(p);
+      nuevos.forEach(function (d) {
+        var a = actual[d.clave], g0 = geo(a.i, (viejos[d.clave] || 0) + (d.valor - (viejos[d.clave] || 0)) * e);
+        a.rect.setAttribute('x', g0.x); a.rect.setAttribute('y', g0.y); a.rect.setAttribute('height', g0.h);
+        a.rect.setAttribute('opacity', a.nuevo ? e : 1);
+        if (a.texto) { a.texto.setAttribute('x', g0.x + 28); a.texto.setAttribute('opacity', e); }
+      });
+      salen.forEach(function (a) {
+        a.rect.setAttribute('opacity', 1 - e);
+        a.rect.setAttribute('height', Math.max(0, Math.round(a.valor * esc * (1 - e))));
+        a.rect.setAttribute('y', base - Math.max(0, Math.round(a.valor * esc * (1 - e))));
+      });
+      if (p < 1) requestAnimationFrame(f);
+      else {
+        salen.forEach(function (a) { if (a.wrap.parentNode) a.wrap.parentNode.removeChild(a.wrap); delete actual[Object.keys(actual).find(function (k) { return actual[k] === a; })]; });
+        nuevos.forEach(function (d) { actual[d.clave].valor = d.valor; actual[d.clave].nuevo = false; });
+        if (c.onCambio) c.onCambio(nuevos);
+      }
+    }
+    requestAnimationFrame(f);
+  }
+  dibuja(c.datos);
+  return { actualizar: actualizar };
+} });
+
 // ---- efectos/transicion-vista.js ----
 // NUEVO · Transición entre vistas: al cambiar de pestaña, los paneles entran en cascada (de abajo hacia arriba con desvanecido).
 LifeFX.global('transicion-vista', { descripcion: 'Paneles que entran en cascada al cambiar de vista.', iniciar: function () {
@@ -2913,6 +6421,36 @@ LifeFX.global('transicion-vista', { descripcion: 'Paneles que entran en cascada 
     });
   }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
 } });
+
+// ---- efectos/trazo-dibujo.js ----
+// Efecto trazo-dibujo — extraído verbatim de build-movimiento/trazo-dibujo.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Línea que se dibuja: la serie aparece progresivamente de izquierda a
+// derecha como trazada por una pluma; cada punto brota con un pop justo
+// cuando la pluma lo alcanza. Al terminar, la línea queda completa y quieta.
+LifeFX.efecto('trazo-dibujo', { titulo: 'Línea que se dibuja', para: ['lineas', 'area'], costo: 'muy bajo', descripcion: 'La línea de la serie se dibuja sola de izquierda a derecha como si la trazara una pluma; cada punto brota con un pequeño pop justo cuando la pluma lo alcanza.', aplicar: function (c) {
+  var D = 1.4;
+  c.marks.forEach(function (p, s) {
+    var len = 0; try { len = p.getTotalLength ? p.getTotalLength() : 0; } catch (e) { len = 0; }
+    if (len <= 4) return;
+    p.style.strokeDasharray = len;
+    p.style.strokeDashoffset = len;
+    p.style.animation = 'fxTrazo ' + D + 's ease-out ' + (s * 0.25).toFixed(2) + 's forwards';
+    // Puntos de la serie (c.puntos[s] = [circle...]): pop al ser alcanzados.
+    var pts = (c.puntos && c.puntos[s]) || [];
+    var w = c.svg.viewBox && c.svg.viewBox.baseVal ? c.svg.viewBox.baseVal.width : 640;
+    pts.forEach(function (pt) {
+      var x = +pt.getAttribute('cx') || 0, d = (x / w * D + s * 0.25).toFixed(2) + 's';
+      pt.style.transformBox = 'fill-box'; pt.style.transformOrigin = 'center';
+      pt.style.animation = 'fxPunto .35s cubic-bezier(.3,1.6,.5,1) ' + d + ' both';
+    });
+  });
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxTrazo{to{stroke-dashoffset:0}}@keyframes fxPunto{0%{transform:scale(0);opacity:0}60%{opacity:1}100%{transform:scale(1);opacity:1}}'; document.head.appendChild(s); })();
 
 // ---- efectos/trazo-vivo.js ----
 // La línea parece fluir a contracorriente: guiones del color de la propia línea,
@@ -2927,6 +6465,30 @@ LifeFX.efecto('trazo-vivo', { titulo: 'Trazo vivo', para: ['lineas'], costo: 'mu
 } });
 (function () { var s = document.createElement('style'); s.textContent = '.fxFlujoL{animation:fxFlujoL 1.6s linear infinite;opacity:.9;filter:drop-shadow(0 0 3px rgba(255,255,255,.55))}@keyframes fxFlujoL{to{stroke-dashoffset:20}}'; document.head.appendChild(s); })();
 
+// ---- efectos/treemap-zoom.js ----
+// NUEVO · Treemap con zoom: al entrar a un nivel, los bloques crecen desde el
+// centro en oleada, del más grande al más chico (como el zoom de la demo al
+// abrir un área); la entrada se repite en ciclo lento.
+// Tipo 'treemap': el DRAW de la galería marca los bloques con class 'hit'.
+// Se diferencia de 'crece-bloque' (crece cada bloque desde su propio centro en
+// oleada continua): aquí todo el nivel entra a la vez con zoom desde el centro
+// del conjunto, como al hacer drill-down. El drill-down con clic queda solo
+// en la página demo.
+LifeFX.efecto('treemap-zoom', { titulo: 'Treemap con zoom', para: ['treemap'], costo: 'medio', descripcion: 'Los bloques entran con zoom desde el centro, del más grande al más chico, como al abrir un nivel.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxTreeZoom) return; svg.__fxTreeZoom = 1;
+  var bloques = c.marks.filter(function (m) { return m.tagName === 'rect'; });
+  if (!bloques.length) bloques = [].slice.call(svg.querySelectorAll('rect.hit'));
+  if (!bloques.length) return;
+  var conArea = bloques.map(function (r) { var a = 1; try { var b = r.getBBox(); a = Math.max(1, b.width * b.height); } catch (e) { a = 1; } return { r: r, a: a }; });
+  conArea.sort(function (x, y) { return y.a - x.a; });
+  conArea.forEach(function (o, rango) {
+    o.r.style.transformBox = 'fill-box'; o.r.style.transformOrigin = 'center';
+    o.r.style.animation = 'lifeTreeZoom 7s ease-out ' + (rango * 0.35).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeTreeZoom{0%{opacity:0;transform:scale(.55)}12%,100%{opacity:1;transform:scale(1)}}'; document.head.appendChild(s); })();
+
 // ---- efectos/vibra-barra.js ----
 // Cada barra horizontal vibra lateralmente 1-2 px; la amplitud (y un poco la frecuencia) ∝ participación.
 LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 'bajo', descripcion: 'Cada barra vibra de lado a lado; la más larga vibra más.', aplicar: function (c) {
@@ -2937,6 +6499,34 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
   });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeVibra{0%,100%{transform:translateX(0)}25%{transform:translateX(var(--fxa,1px))}75%{transform:translateX(calc(-1 * var(--fxa,1px)))}}'; document.head.appendChild(s); })();
+
+// ---- efectos/violin-dividido.js ----
+// Violín dividido: cada violín se despliega desde su eje central, mitad a mitad; la mediana mayor se ilumina.
+// Tipo 'violin' (EXISTE: reutiliza el DRAW de la galería, sin DRAW nuevo). El clasificador
+// NO detecta este tipo (lo vería como 'dispersion' por los puntos), así que solo se activa
+// con data-fx explícito: data-fx="violin:violin-dividido". El DRAW marca las siluetas con
+// data-violin="silueta" y las medianas con data-violin="mediana"; la silueta cuya mediana
+// es mayor (línea de mediana más alta) recibe el brillo. Distinto de 'violin-respira',
+// que hace respirar la silueta completa.
+LifeFX.efecto('violin-dividido', { titulo: 'Violín dividido', para: ['violin'], costo: 'bajo', descripcion: 'Cada violín se despliega desde su eje central, mitad a mitad; la mediana mayor se ilumina.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxViolinDiv) return; svg.__fxViolinDiv = 1;
+  var sils = [].slice.call(svg.querySelectorAll('[data-violin="silueta"]'));
+  var meds = [].slice.call(svg.querySelectorAll('[data-violin="mediana"]'));
+  var best = -1, bestY = Infinity;
+  meds.forEach(function (m, i) { var y = +m.getAttribute('y1'); if (y < bestY) { bestY = y; best = i; } });
+  sils.forEach(function (p, i) {
+    var med = meds[i], cx = null;
+    if (med) cx = (+med.getAttribute('x1') + +med.getAttribute('x2')) / 2;
+    else { try { var b = p.getBBox(); cx = b.x + b.width / 2; } catch (e) { cx = 0; } }
+    p.style.transformBox = 'view-box'; p.style.transformOrigin = cx.toFixed(1) + 'px 0px';
+    p.style.animation = 'lifeViolinDiv .9s cubic-bezier(.22,.8,.3,1) ' + (i * 0.15).toFixed(2) + 's both' + (i === best ? ', lifeViolinWin 2.4s ease-in-out 1.4s infinite' : '');
+  });
+  meds.forEach(function (m, i) {
+    m.style.animation = 'lifeViolinDivMed .6s ease-out ' + (0.7 + i * 0.15).toFixed(2) + 's both';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeViolinDiv{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}@keyframes lifeViolinDivMed{from{opacity:0}to{opacity:1}}@keyframes lifeViolinWin{0%,100%{filter:drop-shadow(0 0 2px rgba(42,120,214,.3))}50%{filter:drop-shadow(0 0 8px rgba(42,120,214,.7))}}'; document.head.appendChild(s); })();
 
 // ---- efectos/violin.js ----
 // NUEVO · Violín: la silueta respira desde su eje; la zona más ancha (moda) palpita.
@@ -2958,5 +6548,107 @@ LifeFX.efecto('violin-respira', { titulo: 'Violín que respira', para: ['violin'
   });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeViolin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(1.05)}}@keyframes lifeViolinModa{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.5)}}'; document.head.appendChild(s); })();
+
+// ---- efectos/volteo.js ----
+// Efecto volteo — extraído verbatim de build-movimiento/volteo.html
+// (tema EFECTOS DE MOVIMIENTO, ronda 1, galería LifeFX). El bloque siguiente
+// es el código entre los marcadores EFECTO / FIN EFECTO, sin cambios.
+// Volteo 3D entre dos métricas: la tarjeta gira 180° sobre su eje vertical y
+// muestra la otra cara. El dorso lleva otro color para que el giro se lea.
+// c.voltear() alterna; la tarjeta también responde al clic.
+LifeFX.efecto('volteo', { titulo: 'Volteo 3D entre dos métricas', para: ['tarjetas', 'cifras', 'direccion'], costo: 'bajo', descripcion: 'La tarjeta gira 180° sobre su eje vertical (como pasar una carta) y muestra la otra cara: la métrica alternativa. El dorso puede tener otro color para que el giro se lea.', aplicar: function (c) {
+  var tarjeta = c.tarjeta;
+  function voltear() { tarjeta.classList.toggle('volteada'); }
+  tarjeta.addEventListener('click', voltear);
+  tarjeta.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); voltear(); } });
+  return { voltear: voltear };
+} });
+
+// CSS del efecto (keyframes / clases que usa aplicar), inyectado en el head
+// con el mismo patrón de efectos/area-apilada.js.
+(function () { var s = document.createElement('style'); s.textContent = '.flip{perspective:900px;width:340px;height:190px;margin:8px auto;cursor:pointer}.flip-inner{position:relative;width:100%;height:100%;transition:transform .65s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}.flip.volteada .flip-inner{transform:rotateY(180deg)}.cara{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:16px;box-shadow:0 4px 16px rgba(13,35,64,.12)}.cara.frente{background:#0d2340;color:#fff}.cara.dorso{background:#14b8d4;color:#0d2340;transform:rotateY(180deg)}.cara .etiqueta{font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.75}.cara .valor{font-size:52px;font-weight:700;line-height:1.05}.cara .sub{font-size:13px;opacity:.8;margin-top:4px}'; document.head.appendChild(s); })();
+
+// ---- efectos/waffle-cascada.js ----
+// Waffle en cascada: las celdas se encienden en cascada, más rápido
+// cuanto mayor es el porcentaje; al completarse, el total parpadea
+// una vez. Cada celda es 1 % y se puede contar.
+// Slug 'waffle-cascada' (merge ronda 1): renombrado porque negocio
+// ya usa el otro nombre para su waffle; este es el del tema circulares.
+(function () {
+  var anims = [];
+  (function () { var s = document.createElement('style'); s.textContent = '.lifeWaffleCelda{transform-box:fill-box;transform-origin:center}.lifeWafflePop{animation:lifeWafflePop .25s ease}@keyframes lifeWafflePop{0%{transform:scale(.4)}100%{transform:scale(1)}}@keyframes lifeWaffleParpadeo{0%,100%{opacity:1}50%{opacity:.3}}'; document.head.appendChild(s); })();
+  LifeFX.efecto('waffle-cascada', { titulo: 'Waffle en cascada', para: ['waffle'], costo: 'bajo', descripcion: 'Las celdas se encienden en cascada, más rápido cuanto mayor es el porcentaje; al completarse, el total parpadea una vez.', aplicar: function (c) {
+    var svg = c.svg;
+    if (svg.__fxWaffle) return; svg.__fxWaffle = 1;
+    if (c.FX.reducido) return;
+    var celdas = [], vacio = '#e8eef6', valor = 0;
+    [].forEach.call(svg.querySelectorAll('rect[data-waffle="celda"]'), function (el) {
+      var llena = el.getAttribute('data-llena') === '1';
+      if (llena) valor++;
+      else vacio = el.getAttribute('fill') || vacio;
+      celdas.push({ el: el, llena: llena, color: el.getAttribute('fill') });
+      el.classList.add('lifeWaffleCelda');
+      if (llena) el.setAttribute('fill', vacio);
+    });
+    if (!celdas.length || !valor) return;
+    var total = svg.querySelector('text[data-waffle="total"]');
+    if (total) total.textContent = '0 %';
+    anims.push({ svg: svg, u: c.u, celdas: celdas, total: total, valor: valor, intervalo: 1.1 / valor, t: 0, llenas: -1, hecho: false });
+  } });
+  function final(a) {
+    a.celdas.forEach(function (cl) { if (cl.llena) { cl.el.setAttribute('fill', cl.color); cl.el.classList.remove('lifeWafflePop'); } });
+    if (a.total) a.total.textContent = a.valor + ' %';
+  }
+  LifeFX.tick(function (dt) {
+    for (var i = anims.length - 1; i >= 0; i--) {
+      var a = anims[i];
+      if (!a.svg.isConnected) { anims.splice(i, 1); continue; }
+      if (!a.u.vis(a.svg)) continue;
+      a.t += dt;
+      var p = Math.min(a.valor, Math.floor(a.t / a.intervalo));
+      for (var k = a.llenas + 1; k <= p && k < a.valor; k++) {
+        var celda = a.celdas[k];
+        if (!celda || !celda.llena) continue;
+        celda.el.setAttribute('fill', celda.color);
+        celda.el.classList.add('lifeWafflePop');
+      }
+      a.llenas = Math.max(a.llenas, p);
+      if (a.total) a.total.textContent = Math.min(a.valor, p + 1) + ' %';
+      if (p >= a.valor - 1 && !a.hecho) {
+        a.hecho = true;
+        if (a.total) { a.total.textContent = a.valor + ' %'; a.total.style.animation = 'lifeWaffleParpadeo .8s ease 1'; }
+        anims.splice(i, 1);
+      }
+    }
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var alReducir = function () { if (!mq.matches) return; anims.forEach(function (a) { final(a); }); anims.length = 0; };
+    if (mq.addEventListener) mq.addEventListener('change', alReducir); else if (mq.addListener) mq.addListener(alReducir);
+  }
+})();
+
+// ---- efectos/waffle-oleada.js ----
+// NEGOCIO · Waffle en oleada: 100 cuadros se encienden en oleada por categoría; el cuadro
+// que completa el 100 % salta.
+// Tipo 'waffle': el clasificador de nucleo-lifefx.js NO lo detecta (lo vería como calor),
+// así que solo se activa con data-fx explícito: data-fx="waffle:waffle-oleada".
+// OJO: el slug NO es 'waffle': el tema circulares trae 'waffle-cascada'; este es 'waffle-oleada'.
+// El DRAW de la galería marca cada cuadro con data-waffle="celda" y el último con
+// data-ultima="1". Una gráfica real de waffle debe marcarlas igual.
+LifeFX.efecto('waffle-oleada', { titulo: 'Waffle en oleada', para: ['waffle'], costo: 'muy bajo', descripcion: '100 cuadros se encienden en oleada por categoría; el cuadro que completa el 100 % salta.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxWaffleOleada) return; svg.__fxWaffleOleada = 1;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var celdas = svg.querySelectorAll('[data-waffle="celda"]');
+  if (!celdas.length) celdas = c.marks;
+  [].forEach.call(celdas, function (r, i) {
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center';
+    r.style.animation = 'lifeWaffleEnciende .35s ease-out ' + (i * 0.02).toFixed(2) + 's both';
+  });
+  var ult = svg.querySelector('[data-ultima="1"]') || celdas[celdas.length - 1];
+  if (ult) ult.style.animation = 'lifeWaffleEnciende .35s ease-out ' + ((celdas.length - 1) * 0.02).toFixed(2) + 's both, lifeWaffleSalto .5s cubic-bezier(.34,1.56,.64,1) 2.6s both';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeWaffleEnciende{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}@keyframes lifeWaffleSalto{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}'; document.head.appendChild(s); })();
 
 (function () { function go() { LifeFX.arrancar(); } if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })();

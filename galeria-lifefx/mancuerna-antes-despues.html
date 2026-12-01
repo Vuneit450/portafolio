@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mancuerna antes / después — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .conector{transform-box:fill-box;transform-origin:left center;animation:crece .9s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes crece{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .punto{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.34,1.56,.64,1) both}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+  .fila{cursor:pointer}
+  .fila:hover .conector{stroke-width:5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mancuerna · antes / después</h1>
+  <p class="desc">Puntuación por grupo antes y después de un cambio. La longitud del conector ES el cambio: verde si mejoró, rojo si empeoró. Pasa el cursor para leer el delta.</p>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Mancuerna antes después">
+    <text x="120" y="30" fill="#9aa9b9" font-size="12" text-anchor="middle">Antes</text>
+    <text x="520" y="30" fill="#9aa9b9" font-size="12" text-anchor="middle">Después</text>
+    <g id="filas"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var datos=[
+    {n:'Grupo A', a:62, b:84},
+    {n:'Grupo B', a:71, b:78},
+    {n:'Grupo C', a:88, b:81},
+    {n:'Grupo D', a:55, b:73},
+    {n:'Grupo E', a:79, b:90},
+    {n:'Grupo F', a:66, b:64}
+  ];
+  var NS='http://www.w3.org/2000/svg', g=document.getElementById('filas');
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var X=function(v){return 120+(v-40)/60*400;}; // escala 40..100 -> 120..520
+  datos.forEach(function(d,i){
+    var y=64+i*52, mejora=d.b>=d.a, delta=(d.b-d.a>=0?'+':'')+(d.b-d.a);
+    var fila=document.createElementNS(NS,'g'); fila.setAttribute('class','fila');
+    var t=document.createElementNS(NS,'title');
+    t.textContent=d.n+': '+d.a+' → '+d.b+' ('+delta+' pts)';
+    fila.appendChild(t);
+    var et=document.createElementNS(NS,'text');
+    et.setAttribute('x',60); et.setAttribute('y',y+4); et.setAttribute('fill','#e6edf4');
+    et.setAttribute('font-size','12'); et.setAttribute('text-anchor','end'); et.textContent=d.n;
+    fila.appendChild(et);
+    var ln=document.createElementNS(NS,'line');
+    ln.setAttribute('x1',X(d.a)); ln.setAttribute('y1',y); ln.setAttribute('x2',X(d.b)); ln.setAttribute('y2',y);
+    ln.setAttribute('stroke',mejora?'#1baf7a':'#e34948'); ln.setAttribute('stroke-width','3');
+    ln.setAttribute('class','conector');
+    if(!reduce) ln.style.animationDelay=(i*0.15)+'s';
+    fila.appendChild(ln);
+    [[d.a,'#9aa9b9'],[d.b,mejora?'#1baf7a':'#e34948']].forEach(function(p,j){
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('cx',X(p[0])); c.setAttribute('cy',y); c.setAttribute('r',7);
+      c.setAttribute('fill',p[1]); c.setAttribute('class','punto');
+      if(!reduce) c.style.animationDelay=(i*0.15+0.3+j*0.15)+'s';
+      fila.appendChild(c);
+      var v=document.createElementNS(NS,'text');
+      v.setAttribute('x',X(p[0])); v.setAttribute('y',y-12); v.setAttribute('fill','#e6edf4');
+      v.setAttribute('font-size','11'); v.setAttribute('text-anchor','middle'); v.textContent=p[0];
+      fila.appendChild(v);
+    });
+    var dt=document.createElementNS(NS,'text');
+    dt.setAttribute('x',X(d.a)+(X(d.b)-X(d.a))/2); dt.setAttribute('y',y+20);
+    dt.setAttribute('fill',mejora?'#1baf7a':'#e34948'); dt.setAttribute('font-size','12');
+    dt.setAttribute('font-weight','700'); dt.setAttribute('text-anchor','middle'); dt.textContent=delta+' pts';
+    fila.appendChild(dt);
+    g.appendChild(fila);
+  });
+})();
+</script>
+</body>
+</html>

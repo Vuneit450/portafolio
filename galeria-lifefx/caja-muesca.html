@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caja con muesca y ancho variable — LifeFX</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #f4f7fb; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #33475b; padding: 20px; }
+  .card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; max-width: 700px; margin: 0 auto; padding: 20px 20px 12px; }
+  h1 { font-size: 18px; color: #0D2340; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: #8a9bb0; margin-bottom: 12px; }
+  svg { width: 100%; height: auto; display: block; }
+  .legend { font-size: 12px; color: #33475b; display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 4px 4px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .note { font-size: 12px; color: #8a9bb0; padding: 6px 4px 8px; line-height: 1.5; }
+  .note b { color: #33475b; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Caja con muesca y ancho variable</h1>
+  <div class="sub">Datos de ejemplo · BINATSA</div>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Boxplot con muesca y ancho variable de nivel de servicio por equipo">
+    <defs>
+      <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="3" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g id="grid"></g>
+    <g id="links"></g>
+    <g id="boxes"></g>
+    <g id="labels"></g>
+  </svg>
+  <div class="legend" id="legend"></div>
+  <div class="note">
+    La <b>muesca</b> marca el intervalo de confianza de la mediana (95 %): si las muescas de dos cajas no se traslapan, las medianas difieren de verdad.
+    El <b>ancho</b> es proporcional a √n: caja ancha = más datos detrás. Los puntos son atípicos.
+  </div>
+</div>
+<script>
+(function () {
+  var W = 640, H = 360, L = 46, R = 14, T = 14, B = 44;
+  var plotW = W - L - R, plotH = H - T - B;
+  var yMin = 60, yMax = 100;
+  var y = function (v) { return T + plotH - (v - yMin) / (yMax - yMin) * plotH; };
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Datos de ejemplo (inventados): nivel de servicio (%) por equipo
+  var groups = [
+    { name: "Equipo A", n: 8,  q1: 92.0, med: 95.0, q3: 97.5, lo: 88.5, hi: 99.0, out: [84.0], color: "#2a78d6" },
+    { name: "Equipo B", n: 15, q1: 86.5, med: 90.0, q3: 93.0, lo: 82.0, hi: 96.5, out: [78.5], color: "#1baf7a" },
+    { name: "Equipo C", n: 30, q1: 84.0, med: 88.0, q3: 91.5, lo: 79.0, hi: 95.0, out: [74.0], color: "#eda100" },
+    { name: "Equipo D", n: 45, q1: 80.0, med: 84.0, q3: 87.5, lo: 74.0, hi: 91.0, out: [70.5], color: "#6250d6" },
+    { name: "Equipo E", n: 60, q1: 74.0, med: 78.0, q3: 82.0, lo: 68.0, hi: 87.5, out: [62.5, 91.0], color: "#eb6834" }
+  ];
+  // Muesca: med ± 1.58 * IQR / sqrt(n)
+  groups.forEach(function (g) {
+    var iqr = g.q3 - g.q1;
+    var d = 1.58 * iqr / Math.sqrt(g.n);
+    g.notchLo = g.med - d; g.notchHi = g.med + d;
+  });
+
+  var grid = document.getElementById("grid");
+  for (var v = 60; v <= 100; v += 10) {
+    el("line", { x1: L, y1: y(v), x2: W - R, y2: y(v), stroke: "#dbe4ef", "stroke-width": 1 }, grid);
+    var t = el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#8a9bb0" }, grid);
+    t.textContent = v + "%";
+  }
+  el("line", { x1: L, y1: y(yMin), x2: W - R, y2: y(yMin), stroke: "#dbe4ef", "stroke-width": 1 }, grid);
+
+  var slot = plotW / groups.length;
+  var maxHalf = slot * 0.42;
+  var sqrtMax = Math.sqrt(60);
+
+  var boxesG = document.getElementById("boxes");
+  var labelsG = document.getElementById("labels");
+  var linksG = document.getElementById("links");
+  var legend = document.getElementById("legend");
+
+  var centers = [];
+  groups.forEach(function (g, i) {
+    var cx = L + slot * (i + 0.5);
+    centers.push(cx);
+    var half = maxHalf * Math.sqrt(g.n) / sqrtMax;
+    var xL = cx - half, xR = cx + half;
+    var notchHalf = half * 0.62;
+
+    // Bigotes
+    el("line", { x1: cx, y1: y(g.hi), x2: cx, y2: y(g.q3), stroke: g.color, "stroke-width": 2 }, boxesG);
+    el("line", { x1: cx, y1: y(g.q1), x2: cx, y2: y(g.lo), stroke: g.color, "stroke-width": 2 }, boxesG);
+    el("line", { x1: cx - half * 0.55, y1: y(g.hi), x2: cx + half * 0.55, y2: y(g.hi), stroke: g.color, "stroke-width": 2 }, boxesG);
+    el("line", { x1: cx - half * 0.55, y1: y(g.lo), x2: cx + half * 0.55, y2: y(g.lo), stroke: g.color, "stroke-width": 2 }, boxesG);
+
+    // Caja con muesca: polígono
+    var pts = [
+      [xL, y(g.q3)], [xR, y(g.q3)], [xR, y(g.notchHi)],
+      [cx + notchHalf, y(g.med)], [xR, y(g.notchLo)],
+      [xR, y(g.q1)], [xL, y(g.q1)], [xL, y(g.notchLo)],
+      [cx - notchHalf, y(g.med)], [xL, y(g.notchHi)]
+    ].map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ");
+    var poly = el("polygon", { points: pts, fill: g.color, "fill-opacity": 0.22, stroke: g.color, "stroke-width": 2, "stroke-linejoin": "round" }, boxesG);
+    poly.style.transformOrigin = cx + "px " + y(g.med) + "px";
+    if (!reduced) {
+      poly.style.transform = "scaleY(0.02)";
+      poly.style.transition = "transform 1.1s cubic-bezier(.22,1,.36,1) " + (i * 0.12) + "s";
+      requestAnimationFrame(function () { requestAnimationFrame(function () { poly.style.transform = "scaleY(1)"; }); });
+    }
+
+    // Mediana
+    var med = el("line", { x1: xL, y1: y(g.med), x2: xR, y2: y(g.med), stroke: g.color, "stroke-width": 3, "stroke-linecap": "round" }, boxesG);
+    med.style.opacity = reduced ? 1 : 0;
+    if (!reduced) { med.style.transition = "opacity .5s ease " + (0.9 + i * 0.12) + "s"; requestAnimationFrame(function () { med.style.opacity = 1; }); }
+
+    // Banda de la muesca (intervalo de confianza) — late
+    var band = el("rect", { x: cx - notchHalf, y: y(g.notchHi), width: notchHalf * 2, height: y(g.notchLo) - y(g.notchHi), fill: g.color, "fill-opacity": 0.35, rx: 2 }, boxesG);
+    if (!reduced) {
+      var a = band.animate(
+        [{ opacity: 0.55 }, { opacity: 1 }, { opacity: 0.55 }],
+        { duration: 2200, iterations: Infinity, delay: i * 250, easing: "ease-in-out" }
+      );
+    }
+
+    // Atípicos
+    g.out.forEach(function (o) {
+      var c = el("circle", { cx: cx, cy: y(o), r: 4, fill: "#fff", stroke: g.color, "stroke-width": 2 }, boxesG);
+      c.style.opacity = reduced ? 1 : 0;
+      if (!reduced) { c.style.transition = "opacity .5s ease 1.4s"; requestAnimationFrame(function () { c.style.opacity = 1; }); }
+    });
+
+    // Etiquetas
+    var name = el("text", { x: cx, y: H - 26, "text-anchor": "middle", "font-size": 12, fill: "#33475b", "font-weight": 600 }, labelsG);
+    name.textContent = g.name;
+    var nn = el("text", { x: cx, y: H - 11, "text-anchor": "middle", "font-size": 11, fill: "#8a9bb0" }, labelsG);
+    nn.textContent = "n = " + g.n + " · med " + g.med.toFixed(0) + "%";
+    var medLab = el("text", { x: cx, y: y(g.q3) - 8, "text-anchor": "middle", "font-size": 11, fill: g.color, "font-weight": 700 }, labelsG);
+    medLab.textContent = g.med.toFixed(0) + "%";
+    medLab.style.opacity = reduced ? 1 : 0;
+    if (!reduced) { medLab.style.transition = "opacity .5s ease 1.2s"; requestAnimationFrame(function () { medLab.style.opacity = 1; }); }
+
+    var li = document.createElement("span");
+    li.innerHTML = '<i class="dot" style="background:' + g.color + '"></i>' + g.name + " (n=" + g.n + ")";
+    legend.appendChild(li);
+  });
+
+  // Destellos entre pares cuyas muescas no se traslapan (medianas distintas de verdad)
+  var sigPairs = [];
+  for (var a = 0; a < groups.length; a++) {
+    for (var b = a + 1; b < groups.length; b++) {
+      var ga = groups[a], gb = groups[b];
+      if (ga.notchHi < gb.notchLo || gb.notchHi < ga.notchLo) sigPairs.push([a, b]);
+    }
+  }
+  sigPairs.forEach(function (pr, k) {
+    var yTop = T - 2;
+    var line = el("line", { x1: centers[pr[0]], y1: yTop, x2: centers[pr[1]], y2: yTop, stroke: "#14B8D4", "stroke-width": 2, "stroke-dasharray": "5 4", filter: "url(#glow)", opacity: 0 }, linksG);
+    if (!reduced) {
+      line.animate(
+        [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }],
+        { duration: 1400, iterations: Infinity, delay: 1600 + k * 400 }
+      );
+    } else { line.setAttribute("opacity", 0.9); }
+  });
+  if (sigPairs.length) {
+    var note = document.createElement("div");
+    note.className = "note";
+    note.innerHTML = "<b>" + sigPairs.length + " pares</b> con muescas sin traslape — medianas estadísticamente distintas (destello cian arriba).";
+    document.querySelector(".card").appendChild(note);
+  }
+})();
+</script>
+</body>
+</html>

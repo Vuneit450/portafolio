@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea escalonada — Galería LifeFX</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f3f6f9;
+    color: #142033;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    max-width: 720px;
+    margin: 32px auto;
+    padding: 28px 28px 20px;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 2px 12px rgba(18, 53, 91, .08);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    line-height: 1.25;
+    color: #12355b;
+  }
+  p.desc {
+    margin: 0 0 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #142033;
+    opacity: .82;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  button {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 9px 18px;
+    font: 600 14px/1 system-ui, sans-serif;
+    color: #fff;
+    background: #0f7f86;
+    cursor: pointer;
+  }
+  button:hover { background: #0b666c; }
+  button:focus-visible { outline: 3px solid #14B8D4; outline-offset: 2px; }
+  .status {
+    font-size: 14px;
+    font-weight: 600;
+    color: #12355b;
+    min-height: 1.2em;
+  }
+  .status .val { color: #0f7f86; }
+  svg { display: block; width: 100%; height: auto; }
+  .grid { stroke: #dfe6ec; stroke-width: 1; }
+  .axis { stroke: #c3ced8; stroke-width: 1; }
+  .ylabel, .xlabel {
+    font: 11px system-ui, sans-serif;
+    fill: #5a6b7d;
+  }
+  .vlabel {
+    font: 600 11px system-ui, sans-serif;
+    fill: #12355b;
+  }
+  .step-h {
+    fill: none;
+    stroke: #0f7f86;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    opacity: 0;
+    transition: opacity .35s ease;
+  }
+  .step-h.on { opacity: 1; }
+  .step-h.current { stroke: #12355b; stroke-width: 4; }
+  .step-v {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    opacity: 0;
+    transition: opacity .2s ease;
+  }
+  .step-v.on { opacity: 1; }
+  .step-v.up { stroke: #1baf7a; }
+  .step-v.down { stroke: #e34948; }
+  .step-v.same { stroke: #0f7f86; }
+  .step-v.flash { animation: flash .7s ease-out; }
+  @keyframes flash {
+    0% { stroke-width: 7; opacity: 1; }
+    100% { stroke-width: 2.5; opacity: 1; }
+  }
+  .dot {
+    fill: #fff;
+    stroke: #0f7f86;
+    stroke-width: 2.5;
+    opacity: 0;
+    transition: opacity .3s ease;
+  }
+  .dot.on { opacity: 1; }
+  .dot.current { fill: #eda100; stroke: #12355b; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { r: 5; }
+    50% { r: 7; }
+  }
+  .foot {
+    margin: 16px 0 0;
+    font-size: 11px;
+    color: #5a6b7d;
+    text-align: right;
+  }
+  .foot b { color: #12355b; letter-spacing: .08em; }
+  @media (prefers-reduced-motion: reduce) {
+    .step-h, .step-v, .dot { transition: none; }
+    .step-v.flash, .dot.current { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Línea escalonada</h1>
+  <p class="desc">El valor cambia de forma discreta, no continua: se mantiene plano
+  durante toda la semana y salta de golpe a la siguiente. Cada escalón es una
+  semana del indicador; el salto verde sube, el rojo baja y el escalón actual
+  queda resaltado.</p>
+
+  <div class="controls">
+    <button id="play" type="button">▶ Reproducir</button>
+    <span class="status" id="status" aria-live="polite"></span>
+  </div>
+
+  <svg id="chart" viewBox="0 0 640 360" role="img"
+       aria-label="Línea escalonada del nivel del indicador por semana, 14 semanas">
+    <g id="grid"></g>
+    <g id="steps"></g>
+    <g id="labels"></g>
+  </svg>
+
+  <p class="foot">Datos de ejemplo · <b>BINATSA</b></p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // Datos genéricos de ejemplo: nivel del indicador (%) por semana, 14 semanas.
+  var valores = [62, 62, 68, 68, 68, 74, 74, 71, 71, 78, 78, 78, 83, 83];
+
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 640, H = 360;
+  var L = 46, R = 16, T = 26, B = 38;
+  var plotW = W - L - R, plotH = H - T - B;
+  var vMin = 50, vMax = 90;
+  var fmt = new Intl.NumberFormat("es-MX");
+  var fmtPct = new Intl.NumberFormat("es-MX", { style: "percent", maximumFractionDigits: 0 });
+
+  function x(i) { return L + (i + 0.5) * (plotW / valores.length); }
+  function xEdge(i) { return L + i * (plotW / valores.length); }
+  function y(v) { return T + plotH * (1 - (v - vMin) / (vMax - vMin)); }
+
+  var svg = document.getElementById("chart");
+  var grid = document.getElementById("grid");
+  var stepsG = document.getElementById("steps");
+  var labelsG = document.getElementById("labels");
+  var statusEl = document.getElementById("status");
+  var playBtn = document.getElementById("play");
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    parent.appendChild(n);
+    return n;
+  }
+
+  // Rejilla + eje Y (50–90 %) y eje X (semanas).
+  [50, 60, 70, 80, 90].forEach(function (v) {
+    el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), "class": "grid" }, grid);
+    var t = el("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end", "class": "ylabel" }, grid);
+    t.textContent = fmt.format(v) + " %";
+  });
+  el("line", { x1: L, x2: W - R, y1: T + plotH, y2: T + plotH, "class": "axis" }, grid);
+  for (var i = 0; i < valores.length; i++) {
+    if (i % 2 === 0) {
+      var tx = el("text", { x: x(i), y: H - 14, "text-anchor": "middle", "class": "xlabel" }, grid);
+      tx.textContent = "Sem " + fmt.format(i + 1);
+    }
+  }
+
+  // Construir los 14 escalones: tramo horizontal + salto vertical + punto.
+  var horizontales = [], verticales = [], puntos = [], etiquetas = [];
+  valores.forEach(function (v, i) {
+    var h = el("path", {
+      d: "M " + xEdge(i) + " " + y(v) + " H " + xEdge(i + 1),
+      "class": "step-h"
+    }, stepsG);
+    horizontales.push(h);
+
+    var c = el("circle", { cx: xEdge(i), cy: y(v), r: 5, "class": "dot" }, stepsG);
+    puntos.push(c);
+
+    var lab = el("text", {
+      x: x(i), y: y(v) - 9, "text-anchor": "middle", "class": "vlabel"
+    }, labelsG);
+    lab.textContent = fmtPct.format(v / 100);
+    lab.style.opacity = "0";
+    lab.style.transition = "opacity .3s ease";
+    etiquetas.push(lab);
+
+    if (i < valores.length - 1) {
+      var dir = valores[i + 1] > v ? "up" : (valores[i + 1] < v ? "down" : "same");
+      var vv = el("path", {
+        d: "M " + xEdge(i + 1) + " " + y(v) + " V " + y(valores[i + 1]),
+        "class": "step-v " + dir
+      }, stepsG);
+      verticales.push(vv);
+    }
+  });
+  // Punto final (fin del último escalón).
+  var endDot = el("circle", {
+    cx: xEdge(valores.length), cy: y(valores[valores.length - 1]), r: 5, "class": "dot"
+  }, stepsG);
+  puntos.push(endDot);
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var timers = [];
+  var current = -1;
+
+  function clearTimers() {
+    timers.forEach(clearTimeout);
+    timers = [];
+  }
+
+  function setCurrent(i) {
+    if (current >= 0) {
+      horizontales[current].classList.remove("current");
+      puntos[current].classList.remove("current");
+    }
+    current = i;
+    if (i >= 0) {
+      horizontales[i].classList.add("current");
+      puntos[i].classList.add("current");
+    }
+  }
+
+  function showAll() {
+    horizontales.forEach(function (h) { h.classList.add("on"); });
+    verticales.forEach(function (v) { v.classList.add("on"); });
+    puntos.forEach(function (p) { p.classList.add("on"); });
+    etiquetas.forEach(function (l) { l.style.opacity = "1"; });
+    setCurrent(valores.length - 1);
+    statusEl.innerHTML = "Semana " + fmt.format(valores.length) +
+      " · valor actual <span class=\"val\">" +
+      fmtPct.format(valores[valores.length - 1] / 100) + "</span>";
+  }
+
+  function play() {
+    clearTimers();
+    setCurrent(-1);
+    horizontales.forEach(function (h) { h.classList.remove("on", "current"); });
+    verticales.forEach(function (v) { v.classList.remove("on", "flash"); });
+    puntos.forEach(function (p) { p.classList.remove("on", "current"); });
+    etiquetas.forEach(function (l) { l.style.opacity = "0"; });
+    statusEl.textContent = "";
+
+    if (reduced) { showAll(); return; }
+
+    var stepMs = 420;
+    valores.forEach(function (v, i) {
+      timers.push(setTimeout(function () {
+        setCurrent(i);
+        horizontales[i].classList.add("on");
+        puntos[i].classList.add("on");
+        etiquetas[i].style.opacity = "1";
+        statusEl.innerHTML = "Semana " + fmt.format(i + 1) +
+          " · <span class=\"val\">" + fmtPct.format(v / 100) + "</span>";
+        if (i < valores.length - 1 && valores[i + 1] !== v) {
+          var vv = verticales[i];
+          vv.classList.add("on");
+          // Reinicia la animación de destello en cada salto.
+          void vv.getBoundingClientRect();
+          vv.classList.add("flash");
+        } else if (i < valores.length - 1) {
+          verticales[i].classList.add("on");
+        }
+        if (i === valores.length - 1) {
+          puntos[i + 1].classList.add("on");
+        }
+      }, i * stepMs));
+    });
+    timers.push(setTimeout(function () {
+      statusEl.innerHTML = "Semana " + fmt.format(valores.length) +
+        " · valor actual <span class=\"val\">" +
+        fmtPct.format(valores[valores.length - 1] / 100) + "</span>";
+    }, valores.length * stepMs));
+  }
+
+  playBtn.addEventListener("click", play);
+  play();
+})();
+</script>
+</body>
+</html>

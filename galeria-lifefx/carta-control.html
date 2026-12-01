@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carta de control (Shewhart / SPC) — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f7fb;color:#33475b;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:24px 16px 32px}
+  h1{font-size:22px;margin:0;color:#0D2340}
+  p.sub{margin:6px 0 0;font-size:14px;color:#33475b}
+  .tag{margin:10px 0 0;font-size:12px;color:#7a8a9c}
+  .card{background:#fff;border:1px solid #dbe4ef;border-radius:12px;margin-top:16px;padding:18px 16px 12px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:#33475b;font-size:11px}
+  .grid{stroke:#dbe4ef;stroke-width:1}
+  .axis{stroke:#dbe4ef;stroke-width:1}
+  .axis-lab{fill:#7a8a9c;font-size:10px}
+  .cl{stroke:#1baf7a;stroke-width:2;stroke-dasharray:7 4}
+  .lim{stroke:#eb6834;stroke-width:1.6;stroke-dasharray:3 4}
+  .lim-lab{font-size:10px;font-weight:700}
+  .lim-lab.ucl{fill:#eb6834}
+  .lim-lab.lcl{fill:#eb6834}
+  .cl-lab{font-size:10px;font-weight:700;fill:#1baf7a}
+  .trace{fill:none;stroke:#2a78d6;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+  .dot{fill:#2a78d6;stroke:#fff;stroke-width:1.4}
+  .dot.run{fill:#eda100}
+  .dot.alarm{fill:#eb6834;stroke:#fff;stroke-width:1.6}
+  .run-band{fill:rgba(237,161,0,.10);stroke:none}
+  .run-line{stroke:#eda100;stroke-width:2}
+  .run-lab{font-size:10px;font-weight:700;fill:#b57d00}
+  .alarm-lab{font-size:11px;font-weight:700;fill:#eb6834}
+  .draw{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw .9s ease-out forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .fade{opacity:0;animation:fade .35s ease-out forwards}
+  @keyframes fade{to{opacity:1}}
+  .flash{animation:flash 1s ease-in-out infinite}
+  @keyframes flash{0%,100%{opacity:1}50%{opacity:.25}}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:12px;color:#33475b}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{display:inline-block;width:22px;height:0;border-top:3px solid #2a78d6}
+  .sw.cl{border-top:2px dashed #1baf7a}
+  .sw.lim{border-top:2px dashed #eb6834}
+  .sw.dot{width:10px;height:10px;border-radius:50%;background:#2a78d6;border:0}
+  .sw.dot.run{background:#eda100}
+  .sw.dot.alarm{background:#eb6834}
+  .rules{margin:12px 0 4px;padding:10px 12px;background:#f4f7fb;border:1px solid #dbe4ef;border-radius:8px;font-size:12px;line-height:1.6}
+  .rules b{color:#0D2340}
+  .rules .ok{color:#1baf7a;font-weight:700}
+  .rules .bad{color:#eb6834;font-weight:700}
+  footer{margin-top:14px;font-size:12px;color:#7a8a9c}
+  @media (prefers-reduced-motion: reduce){
+    .draw,.fade,.flash{animation:none!important;opacity:1!important;stroke-dashoffset:0!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Carta de control (Shewhart / SPC)</h1>
+  <p class="sub">Una medida en orden de tiempo con línea central y límites de control (±3σ). Separa la variación normal de un cambio que vale investigar: un punto fuera de los límites es señal, no ruido.</p>
+  <p class="tag">Datos de ejemplo · BINATSA</p>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Carta de control de nivel de servicio diario durante 30 días, con media y límites de control"></svg>
+    <div class="legend" id="legend"></div>
+    <div class="rules">
+      <b>Reglas de Western Electric marcadas:</b><br>
+      <span class="bad">Regla 1 — Día 23 fuera del límite inferior:</span> un punto fuera de ±3σ es señal, no ruido; hay que investigar qué pasó ese día.<br>
+      <span class="ok">Regla 2 — Días 12–19, racha de 8:</span> ocho puntos seguidos del mismo lado de la central indican un cambio sostenido, aunque ninguno salga de los límites.
+    </div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('chart');
+  // Nivel de servicio diario (%) — 30 días de ejemplo. Días 12–19 arriba de la
+  // central (racha de 8); día 23 muy por debajo (señal fuera de control).
+  var DATA=[89,91,88,92,90,87,91,89,90,92,88, 92,93,91,94,92,93,91,92, 89,90,88,78, 89,91,90,88,92,90,89];
+  var N=DATA.length;
+  var mean=DATA.reduce(function(a,b){return a+b;},0)/N;
+  var sd=Math.sqrt(DATA.reduce(function(a,b){return a+(b-mean)*(b-mean);},0)/N);
+  var UCL=mean+3*sd, LCL=mean-3*sd;
+  var fmt=function(v){return v.toFixed(1)+' %';};
+
+  var X0=46, X1=628, Y0=26, Y1=296;           // área de trazado
+  var VMIN=Math.floor(Math.min(LCL,Math.min.apply(null,DATA))-4);
+  var VMAX=Math.ceil(Math.max(UCL,Math.max.apply(null,DATA))+4);
+  var X=function(i){return X0+i*(X1-X0)/(N-1);};
+  var Y=function(v){return Y1-(v-VMIN)*(Y1-Y0)/(VMAX-VMIN);};
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function txt(x,y,s,cls,anchor){var t=el('text',{x:x,y:y,class:cls||'','text-anchor':anchor||'start'});t.textContent=s;return t;}
+
+  // rejilla + eje Y (cada 5 puntos)
+  for(var v=Math.ceil(VMIN/5)*5; v<=VMAX; v+=5){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y(v),y2:Y(v),class:'grid'}));
+    svg.appendChild(txt(X0-8,Y(v)+4,v+' %','axis-lab','end'));
+  }
+  // eje X: etiquetas cada 5 días
+  for(var d=0; d<N; d+=5){
+    svg.appendChild(txt(X(d),Y1+18,'Día '+(d+1),'axis-lab','middle'));
+  }
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:Y1,y2:Y1,class:'axis'}));
+
+  // banda de la racha de 8 (días 12–19, índices 11–18)
+  var band=el('rect',{x:X(11)-9,y:Y0,width:X(18)-X(11)+18,height:Y1-Y0,class:'run-band'});
+  if(!reduced){band.setAttribute('class','run-band fade');band.style.animationDelay='3.6s';}
+  svg.appendChild(band);
+
+  // límites de control y línea central (se dibujan al inicio)
+  function hline(v,cls,lab,labCls,dy){
+    var len=X1-X0;
+    var l=el('line',{x1:X0,x2:X1,y1:Y(v),y2:Y(v),class:cls});
+    if(!reduced){l.setAttribute('class',cls+' draw');l.style.strokeDasharray=len;l.style.strokeDashoffset=len;}
+    svg.appendChild(l);
+    var t=txt(X1-4,Y(v)+dy,lab,labCls,'end');
+    if(!reduced){t.setAttribute('class',labCls+' fade');t.style.animationDelay='.8s';}
+    svg.appendChild(t);
+  }
+  hline(UCL,'lim','LSC '+fmt(UCL),'lim-lab ucl',-6);
+  hline(mean,'cl','Central '+fmt(mean),'cl-lab',-6);
+  hline(LCL,'lim','LIC '+fmt(LCL),'lim-lab lcl',14);
+
+  // trazo: los puntos se van trazando en orden como un feed en vivo
+  var pts=DATA.map(function(v,i){return X(i).toFixed(1)+','+Y(v).toFixed(1);}).join(' ');
+  var path=el('polyline',{points:pts,class:'trace'});
+  svg.appendChild(path);
+  if(!reduced){
+    var total=path.getTotalLength();
+    path.style.strokeDasharray=total; path.style.strokeDashoffset=total;
+    path.style.animation='draw 3.4s linear .9s forwards';
+  }
+
+  // puntos, uno por uno en orden
+  DATA.forEach(function(v,i){
+    var isAlarm=(i===22), isRun=(i>=11&&i<=18);
+    var c=el('circle',{cx:X(i),cy:Y(v),r:isAlarm?6.5:4.5,class:'dot'+(isAlarm?' alarm':isRun?' run':'')});
+    if(!reduced){c.setAttribute('class',c.getAttribute('class')+' fade');c.style.animationDelay=(0.9+i*0.115)+'s';}
+    svg.appendChild(c);
+    if(isAlarm){
+      var ring=el('circle',{cx:X(i),cy:Y(v),r:11,fill:'none',stroke:'#eb6834','stroke-width':2,class:'flash'});
+      if(!reduced){ring.setAttribute('class','flash fade');ring.style.animationDelay=(0.9+i*0.115)+'s';}
+      svg.appendChild(ring);
+      var lab=txt(X(i),Y(v)-20,'¡Señal! Día 23','alarm-lab','middle');
+      if(!reduced){lab.setAttribute('class','alarm-lab fade');lab.style.animationDelay='3.6s';}
+      svg.appendChild(lab);
+    }
+  });
+
+  // subrayado de la racha de 8
+  var rl=el('line',{x1:X(11),x2:X(18),y1:Y1+8,y2:Y1+8,class:'run-line'});
+  var rlab=txt((X(11)+X(18))/2,Y1+30,'Racha de 8 · días 12–19','run-lab','middle');
+  if(!reduced){
+    rl.setAttribute('class','run-line fade');rl.style.animationDelay='3.6s';
+    rlab.setAttribute('class','run-lab fade');rlab.style.animationDelay='3.6s';
+  }
+  svg.appendChild(rl); svg.appendChild(rlab);
+
+  // leyenda con media, límites y reglas marcadas
+  var lg=document.getElementById('legend');
+  lg.innerHTML=
+    '<span><i class="sw"></i>Medida diaria</span>'+
+    '<span><i class="sw cl"></i>Central (media) '+fmt(mean)+'</span>'+
+    '<span><i class="sw lim"></i>Límites ±3σ: '+fmt(LCL)+' – '+fmt(UCL)+'</span>'+
+    '<span><i class="sw dot run"></i>Racha de 8 (días 12–19)</span>'+
+    '<span><i class="sw dot alarm"></i>Fuera de control (día 23)</span>';
+})();
+</script>
+</body>
+</html>

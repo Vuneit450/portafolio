@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semicírculo con bandas — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:6px 6px 0 0}
+button:hover{border-color:var(--accent)}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.alerta{animation:alerta 1.2s ease-in-out infinite}
+@keyframes alerta{0%,100%{opacity:1}50%{opacity:.45}}
+.valor{text-align:center;margin-top:4px}
+.valor b{font-size:30px;font-variant-numeric:tabular-nums}
+.valor span{display:block;color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Semicírculo con bandas</h1>
+  <p class="lead">Un KPI en medio círculo tipo velocímetro, con bandas verde/ámbar/rojo y la meta marcada con una muesca. Si el valor cae en banda roja, el arco parpadea suave.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 400 210" width="100%" role="img" aria-label="Velocímetro semicircular de nivel de servicio con bandas de color y meta 90 por ciento"></svg>
+    <div class="valor"><b id="num">87 %</b><span>Nivel de servicio · ejemplo</span></div>
+    <div>
+      <button id="v87" type="button" aria-pressed="true">Valor 87 % (verde)</button>
+      <button id="v42" type="button" aria-pressed="false">Valor 42 % (rojo)</button>
+    </div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var cx = 190, cy = 180, R = 120, META = 90;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function pt(a, r){ var rad = a * Math.PI / 180; return [cx + r * Math.cos(rad), cy - r * Math.sin(rad)]; }
+function arco(a0, a1, r){
+  var p0 = pt(a0, r), p1 = pt(a1, r);
+  var large = Math.abs(a0 - a1) > 180 ? 1 : 0;
+  return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
+}
+function angDe(f){ return 180 - f * 180; }
+// Bandas: rojo 0–60, ámbar 60–80, verde 80–100
+[['#e35d4f', 180, 72], ['#f2a541', 72, 36], ['#5aa469', 36, 0]].forEach(function(b){
+  svg.appendChild(el('path', { d: arco(b[1], b[2], R), fill: 'none', stroke: b[0], 'stroke-width': 18, opacity: .85 }));
+});
+// Marcas 0/25/50/75/100
+[0, 25, 50, 75, 100].forEach(function(v){
+  var a = angDe(v / 100), p1 = pt(a, R - 14), p2 = pt(a, R - 24);
+  svg.appendChild(el('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: 'var(--mut)', 'stroke-width': 1 }));
+  var t = pt(a, R - 34);
+  var txt = el('text', { x: t[0], y: t[1] + 3, 'text-anchor': 'middle', 'font-size': '10', fill: 'var(--mut)' });
+  txt.textContent = v; svg.appendChild(txt);
+});
+// Muesca de meta 90 %
+(function(){
+  var a = angDe(META / 100), p1 = pt(a, R - 12), p2 = pt(a, R + 12);
+  svg.appendChild(el('line', { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: 'var(--fg)', 'stroke-width': 2.5 }));
+  var t = pt(a, R + 38);
+  var txt = el('text', { x: t[0], y: t[1], 'text-anchor': 'start', 'font-size': '10', 'font-weight': '600', fill: 'var(--fg)' });
+  txt.textContent = 'Meta 90 %'; svg.appendChild(txt);
+})();
+var progreso = el('path', { d: '', fill: 'none', stroke: '#0f7f86', 'stroke-width': 18, 'stroke-linecap': 'butt' });
+svg.appendChild(progreso);
+var aguja = el('line', { x1: cx, y1: cy, x2: cx, y2: cy - R + 30, stroke: 'var(--fg)', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+svg.appendChild(aguja);
+svg.appendChild(el('circle', { cx: cx, cy: cy, r: 8, fill: 'var(--fg)' }));
+var num = document.getElementById('num');
+var valor = 87, t0 = null, raf = null, desde = 0;
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+function dibujar(t){
+  var p = Math.min(1, t / 1100), e = easeOutCubic(p);
+  var v = desde + (valor - desde) * e;
+  var a = angDe(v / 100);
+  progreso.setAttribute('d', arco(180, Math.max(a, 0.5), R));
+  var tip = pt(a, R - 30);
+  aguja.setAttribute('x2', tip[0].toFixed(1)); aguja.setAttribute('y2', tip[1].toFixed(1));
+  num.textContent = Math.round(v) + ' %';
+  if (p < 1) raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+function iniciar(nuevo){
+  if (raf) cancelAnimationFrame(raf);
+  desde = parseFloat(num.textContent) || 0;
+  valor = nuevo;
+  progreso.classList.toggle('alerta', valor < 60);
+  document.getElementById('v87').setAttribute('aria-pressed', String(valor === 87));
+  document.getElementById('v42').setAttribute('aria-pressed', String(valor === 42));
+  if (RM){ var a = angDe(valor / 100); progreso.setAttribute('d', arco(180, a, R));
+    var tip = pt(a, R - 30); aguja.setAttribute('x2', tip[0]); aguja.setAttribute('y2', tip[1]); num.textContent = valor + ' %'; return; }
+  t0 = performance.now();
+  raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+document.getElementById('v87').addEventListener('click', function(){ iniciar(87); });
+document.getElementById('v42').addEventListener('click', function(){ iniciar(42); });
+iniciar(87);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexmap mundial · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.hex{transition:opacity .5s ease,transform .15s ease;transform-box:fill-box;transform-origin:center}
+.hex:hover{transform:scale(1.25)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Hexmap mundial</h1>
+  <p class="sub">El mundo cubierto por una rejilla de hexágonos: cada celda toma el valor de su zona. Los hexágonos se encienden en oleada de oeste a este; al pasar el cursor, la celda crece.</p>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Mapa mundial de hexágonos por índice de actividad"></svg>
+  <div class="leyenda">
+    <span>Índice de actividad:</span>
+    <span><i class="sw" style="background:#dcebf5"></i>0–20</span>
+    <span><i class="sw" style="background:#a9cbe4"></i>20–40</span>
+    <span><i class="sw" style="background:#6ba3d2"></i>40–60</span>
+    <span><i class="sw" style="background:#2f7ab8"></i>60–80</span>
+    <span><i class="sw" style="background:#0d4a7a"></i>80–100</span>
+    <span><i class="sw" style="background:#eef2f6"></i>océano</span>
+  </div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause).</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  // Contorno tenue de continentes de fondo.
+  var gFondo = K.el('g', { opacity: 0.5 }, svg);
+  M.paises.forEach(function (p) {
+    K.el('path', { d: K.paisPath(p, K.eq), fill: '#e3e9ef', stroke: 'none' }, gFondo);
+  });
+  var gHex = K.el('g', {}, svg);
+  var R = 15;
+  var cajas = M.paises.map(function (p) { return { p: p, b: K.bbox(p), v: K.valorPais(p) }; });
+  function valorEn(lon, lat) {
+    for (var i = 0; i < cajas.length; i++) {
+      var c = cajas[i];
+      if (lon < c.b[0] || lon > c.b[2] || lat < c.b[1] || lat > c.b[3]) continue;
+      if (K.paisEn(lon, lat, c.p)) return { v: c.v, n: c.p.n };
+    }
+    return null;
+  }
+  var hexes = [];
+  K.hexGrid(R).forEach(function (pt) {
+    var lon = pt[0] / 960 * 360 - 180, lat = 84 - pt[1] / 500 * 142;
+    var info = valorEn(lon, lat);
+    var esTierra = !!info;
+    var path = K.el('path', {
+      'class': 'hex', d: K.hexPath(pt[0], pt[1], R - 1),
+      fill: esTierra ? K.esc(info.v) : '#eef2f6', stroke: '#ffffff', 'stroke-width': 0.8
+    }, gHex);
+    path._info = info; path._x = pt[0];
+    if (esTierra) {
+      path.addEventListener('mousemove', function (e) {
+        K.mostrarTip(e.clientX, e.clientY, '<b>' + info.n + '</b><br>Índice de actividad: ' + (info.v === null ? 'sin dato' : info.v + ' / 100'));
+      });
+      path.addEventListener('mouseleave', K.ocultarTip);
+    }
+    hexes.push(path);
+  });
+  // Oleada de encendido de oeste a este.
+  if (!K.reducido) {
+    hexes.forEach(function (h) { h.style.opacity = 0; });
+    requestAnimationFrame(function () {
+      hexes.forEach(function (h) {
+        h.style.transitionDelay = (h._x * 0.9) + 'ms';
+        h.style.opacity = 1;
+      });
+      setTimeout(function () { hexes.forEach(function (h) { h.style.transitionDelay = '0ms'; }); }, 1000 + 600);
+    });
+  }
+})();
+</script>
+</body>
+</html>

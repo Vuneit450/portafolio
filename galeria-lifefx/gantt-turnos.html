@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gantt de turnos — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .barra{transform-box:fill-box;transform-origin:left center;animation:extiende .9s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes extiende{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .en-curso{animation:late 2.4s ease-in-out infinite}
+  @keyframes late{0%,100%{opacity:1}50%{opacity:.55}}
+  .ahora{animation:recorre 60s linear infinite}
+  @keyframes recorre{from{transform:translateX(0)}to{transform:translateX(20px)}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Gantt de turnos · cobertura del piso</h1>
+  <p class="desc">Turnos por equipo de 06:00 a 22:00, con descansos y capacitación. Las barras se extienden según su duración; la línea «ahora» recorre el día y el turno en curso late.</p>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Gantt de turnos">
+    <g id="eje"></g>
+    <g id="filas"></g>
+    <g id="ahora-g">
+      <line id="ahora" x1="400" y1="44" x2="400" y2="356" stroke="#ff6900" stroke-width="2" stroke-dasharray="5 4"/>
+      <text x="400" y="36" fill="#ff6900" font-size="12" font-weight="700" text-anchor="middle">AHORA · 14:00</text>
+    </g>
+  </svg>
+  <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#9aa9b9">
+    <span><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#14b8d4"></i> En piso</span>
+    <span><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#f5a623"></i> Descanso</span>
+    <span><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#8fb7e6"></i> Capacitación</span>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var X=function(h){return 110+(h-6)/16*500;}; // 06:00..22:00 -> 110..610
+  var eje=document.getElementById('eje');
+  for(var h=6;h<=22;h+=2){
+    var ln=document.createElementNS(NS,'line');
+    ln.setAttribute('x1',X(h)); ln.setAttribute('y1',44); ln.setAttribute('x2',X(h)); ln.setAttribute('y2',356);
+    ln.setAttribute('stroke','#263445'); ln.setAttribute('stroke-width','1');
+    eje.appendChild(ln);
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',X(h)); t.setAttribute('y',372); t.setAttribute('fill','#9aa9b9');
+    t.setAttribute('font-size','11'); t.setAttribute('text-anchor','middle');
+    t.textContent=String(h).padStart(2,'0')+':00';
+    eje.appendChild(t);
+  }
+  var filas=[
+    {n:'Equipo 1', tramos:[{a:6,b:14,e:'piso'},{a:14,b:15,e:'descanso'},{a:15,b:22,e:'piso'}]},
+    {n:'Equipo 2', tramos:[{a:7,b:12,e:'piso'},{a:12,b:13,e:'capacitacion'},{a:13,b:19,e:'piso'}]},
+    {n:'Equipo 3', tramos:[{a:8,b:16,e:'piso'},{a:16,b:17,e:'descanso'},{a:17,b:22,e:'piso'}]},
+    {n:'Equipo 4', tramos:[{a:6,b:10,e:'piso'},{a:10,b:11,e:'descanso'},{a:11,b:18,e:'piso'}]},
+    {n:'Equipo 5', tramos:[{a:9,b:17,e:'piso'},{a:17,b:18,e:'capacitacion'},{a:18,b:22,e:'piso'}]},
+    {n:'Equipo 6', tramos:[{a:12,b:20,e:'piso'},{a:20,b:21,e:'descanso'},{a:21,b:22,e:'piso'}]}
+  ];
+  var color={piso:'#14b8d4',descanso:'#f5a623',capacitacion:'#8fb7e6'};
+  var g=document.getElementById('filas');
+  filas.forEach(function(f,i){
+    var y=60+i*50;
+    var et=document.createElementNS(NS,'text');
+    et.setAttribute('x',100); et.setAttribute('y',y+18); et.setAttribute('fill','#e6edf4');
+    et.setAttribute('font-size','12'); et.setAttribute('text-anchor','end'); et.textContent=f.n;
+    g.appendChild(et);
+    f.tramos.forEach(function(tr,j){
+      var r=document.createElementNS(NS,'rect');
+      r.setAttribute('x',X(tr.a)); r.setAttribute('y',y); r.setAttribute('width',X(tr.b)-X(tr.a));
+      r.setAttribute('height',26); r.setAttribute('rx',5); r.setAttribute('fill',color[tr.e]);
+      r.setAttribute('class','barra');
+      var enCurso=tr.e==='piso' && tr.a<=14 && tr.b>=14;
+      if(enCurso && !reduce) r.classList.add('en-curso');
+      if(!reduce) r.style.animationDelay=(i*0.15+j*0.1)+'s';
+      var t=document.createElementNS(NS,'title');
+      t.textContent=f.n+' · '+tr.e+' '+String(tr.a).padStart(2,'0')+':00–'+String(tr.b).padStart(2,'0')+':00';
+      r.appendChild(t); g.appendChild(r);
+    });
+    // hito: inicio de turno
+    var m=document.createElementNS(NS,'circle');
+    m.setAttribute('cx',X(f.tramos[0].a)); m.setAttribute('cy',y+13); m.setAttribute('r',4);
+    m.setAttribute('fill','#fff'); g.appendChild(m);
+  });
+  if(!reduce) document.getElementById('ahora-g').classList.add('ahora');
+})();
+</script>
+</body>
+</html>

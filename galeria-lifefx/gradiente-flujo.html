@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Columnas con gradiente que fluye — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.col{transform-box:fill-box;transform-origin:center bottom;animation:entra .8s cubic-bezier(.3,.7,.3,1) both}
+@keyframes entra{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.val-lab{font-size:12px;font-weight:700;fill:var(--fg);text-anchor:middle}
+.dia-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:middle}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Columnas con gradiente que fluye</h1>
+  <p class="sub">Columnas cuyo relleno es un degradado que se mueve: el color recorre la columna de abajo arriba y cambia con el valor — frío abajo, cálido arriba. Las columnas con más valor fluyen más rápido.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Columnas con gradiente animado por día"></svg>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[42,58,47,66,74,61,82,90,77,69,85,95];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=44, BASE=330, H=290, BW=42, STEP=55, MAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function gradColor(v){
+    // frío (cian) -> cálido (ámbar -> rojo) según el valor
+    if(v<55) return ['#0e7490','#14B8D4'];
+    if(v<75) return ['#0f7f86','#3fc1c7'];
+    if(v<88) return ['#b45309','#f59e0b'];
+    return ['#b91c1c','#f97316'];
+  }
+  var defs=el('defs',{}); svg.appendChild(defs);
+  DATA.forEach(function(v,i){
+    var x=X0+i*STEP, h=v/MAX*H, cols=gradColor(v);
+    var gid='g'+i;
+    var g=el('linearGradient',{id:gid,x1:'0',y1:'1',x2:'0',y2:'0'});
+    g.appendChild(el('stop',{offset:'0%','stop-color':cols[0]}));
+    g.appendChild(el('stop',{offset:'100%','stop-color':cols[1]}));
+    defs.appendChild(g);
+    var clip=el('clipPath',{id:'c'+i});
+    clip.appendChild(el('rect',{x:x,y:BASE-h,width:BW,height:h,rx:6}));
+    defs.appendChild(clip);
+    var rect=el('rect',{x:x,y:BASE-h,width:BW,height:h,rx:6,fill:'url(#'+gid+')',class:'col'});
+    rect.style.animationDelay=(i*0.07)+'s';
+    svg.appendChild(rect);
+    // flujo: banda clara que sube en bucle, más rápido cuanto mayor el valor
+    var flow=el('g',{'clip-path':'url(#c'+i+')'});
+    var band=el('rect',{x:x,y:BASE,width:BW,height:46,fill:'#ffffff',opacity:.38});
+    var dur=(3.2 - v/100*1.9).toFixed(2);
+    var an=el('animate',{attributeName:'y',from:BASE,to:BASE-h-46,dur:dur+'s',repeatCount:'indefinite'});
+    band.appendChild(an);
+    flow.appendChild(band); svg.appendChild(flow);
+    var val=el('text',{class:'val-lab',x:x+BW/2,y:BASE-h-8}); val.textContent=v;
+    var dia=el('text',{class:'dia-lab',x:x+BW/2,y:BASE+22}); dia.textContent='D'+(i+1);
+    svg.appendChild(val); svg.appendChild(dia);
+  });
+  var eje=el('line',{x1:30,x2:700,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1});
+  svg.insertBefore(eje, svg.firstChild);
+})();
+</script>
+</body>
+</html>

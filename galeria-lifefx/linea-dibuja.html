@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea que se dibuja — LifeFX</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f3f6f9;
+    color: #142033;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .card {
+    max-width: 720px;
+    margin: 24px auto;
+    padding: 20px 22px 16px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(18, 53, 91, .12);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    line-height: 1.3;
+    color: #12355b;
+  }
+  p.desc {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #142033;
+  }
+  .chart-wrap { width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  .grid { stroke: #e3e9ef; stroke-width: 1; }
+  .axis { stroke: #c6d0da; stroke-width: 1; }
+  .tick { fill: #5a6b7d; font-size: 11px; }
+  .line {
+    fill: none;
+    stroke: #0f7f86;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .dot { fill: #0f7f86; stroke: #ffffff; stroke-width: 1.5; opacity: 0; }
+  .dot.max { fill: #1baf7a; }
+  .dot.min { fill: #e34948; }
+  .tag {
+    font-size: 11px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: #ffffff;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .tag.max { fill: #1baf7a; }
+  .tag.min { fill: #e34948; }
+  .tag-bg { fill: #ffffff; opacity: .85; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffffff;
+    background: #0f7f86;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    cursor: pointer;
+  }
+  button:hover { background: #0c6b70; }
+  button:focus-visible { outline: 3px solid #14B8D4; outline-offset: 2px; }
+  .hint { font-size: 12px; color: #5a6b7d; }
+  .foot {
+    margin: 14px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid #e3e9ef;
+    font-size: 11px;
+    color: #5a6b7d;
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Línea que se dibuja</h1>
+  <p class="desc">Una serie de 30 días que se traza sola, de izquierda a derecha, como si la dibujara una pluma: cada punto aparece justo cuando llega el trazo. Se marcan el valor máximo y el mínimo del periodo.</p>
+
+  <div class="chart-wrap">
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Línea de tiempo de 30 días: el valor sube de 118 a un máximo de 214 y baja a un mínimo de 96 unidades.">
+      <g id="grid"></g>
+      <path id="line" class="line" d=""></path>
+      <g id="dots"></g>
+      <g id="tags"></g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <button id="redraw" type="button">Volver a dibujar</button>
+    <span class="hint" id="status">Dibujando…</span>
+  </div>
+
+  <p class="foot">BINATSA · Datos de ejemplo, sin relación con cifras reales.</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // Datos genéricos de ejemplo: unidades por día, 30 días.
+  var data = [
+    118, 124, 121, 132, 129, 141, 138, 149, 146, 158,
+    152, 163, 171, 166, 178, 174, 186, 193, 188, 201,
+    196, 208, 214, 205, 197, 188, 179, 171, 164, 156
+  ];
+  var N = data.length;
+
+  var W = 640, H = 360;
+  var padL = 48, padR = 18, padT = 30, padB = 34;
+  var innerW = W - padL - padR;
+  var innerH = H - padT - padB;
+
+  var min = Math.min.apply(null, data);
+  var max = Math.max.apply(null, data);
+  var lo = Math.floor((min - 10) / 10) * 10;   // 80
+  var hi = Math.ceil((max + 10) / 10) * 10;    // 230
+  var iMax = data.indexOf(max);
+  var iMin = data.indexOf(min);
+
+  var fmt = new Intl.NumberFormat("es-MX");
+
+  function x(i) { return padL + (i / (N - 1)) * innerW; }
+  function y(v) { return padT + (1 - (v - lo) / (hi - lo)) * innerH; }
+
+  var NS = "http://www.w3.org/2000/svg";
+  var grid = document.getElementById("grid");
+  var line = document.getElementById("line");
+  var dotsG = document.getElementById("dots");
+  var tagsG = document.getElementById("tags");
+  var status = document.getElementById("status");
+  var btn = document.getElementById("redraw");
+
+  // Eje Y: rejilla + etiquetas cada 50 unidades.
+  for (var g = lo; g <= hi; g += 50) {
+    var gy = y(g);
+    var gl = document.createElementNS(NS, "line");
+    gl.setAttribute("class", "grid");
+    gl.setAttribute("x1", padL); gl.setAttribute("x2", W - padR);
+    gl.setAttribute("y1", gy); gl.setAttribute("y2", gy);
+    grid.appendChild(gl);
+    var gt = document.createElementNS(NS, "text");
+    gt.setAttribute("class", "tick");
+    gt.setAttribute("x", padL - 8); gt.setAttribute("y", gy + 4);
+    gt.setAttribute("text-anchor", "end");
+    gt.textContent = fmt.format(g);
+    grid.appendChild(gt);
+  }
+  // Eje X: etiquetas cada 5 días.
+  for (var d = 0; d < N; d += 5) {
+    var xt = document.createElementNS(NS, "text");
+    xt.setAttribute("class", "tick");
+    xt.setAttribute("x", x(d)); xt.setAttribute("y", H - 10);
+    xt.setAttribute("text-anchor", "middle");
+    xt.textContent = "Día " + (d + 1);
+    grid.appendChild(xt);
+  }
+  var base = document.createElementNS(NS, "line");
+  base.setAttribute("class", "axis");
+  base.setAttribute("x1", padL); base.setAttribute("x2", W - padR);
+  base.setAttribute("y1", H - padB); base.setAttribute("y2", H - padB);
+  grid.appendChild(base);
+
+  // Trazo de la línea.
+  var dAttr = data.map(function (v, i) {
+    return (i === 0 ? "M" : "L") + x(i).toFixed(1) + "," + y(v).toFixed(1);
+  }).join(" ");
+  line.setAttribute("d", dAttr);
+
+  // Puntos (uno por día) + etiquetas de máximo y mínimo.
+  var dots = [];
+  data.forEach(function (v, i) {
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("class", "dot" + (i === iMax ? " max" : i === iMin ? " min" : ""));
+    c.setAttribute("cx", x(i)); c.setAttribute("cy", y(v)); c.setAttribute("r", 4);
+    dotsG.appendChild(c);
+    dots.push(c);
+  });
+
+  function makeTag(i, v, cls, label) {
+    var tx = x(i), ty = y(v);
+    var above = (i === iMax); // máximo arriba, mínimo abajo
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("class", "tag " + cls);
+    t.setAttribute("x", tx);
+    t.setAttribute("y", above ? ty - 12 : ty + 22);
+    t.setAttribute("text-anchor", "middle");
+    t.textContent = label + ": " + fmt.format(v);
+    t.style.opacity = "0";
+    tagsG.appendChild(t);
+    return t;
+  }
+  var tagMax = makeTag(iMax, max, "max", "Máximo");
+  var tagMin = makeTag(iMin, min, "min", "Mínimo");
+
+  var totalLen = line.getTotalLength();
+  var DUR = 2600; // ms del trazo completo
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var rafId = null;
+
+  function finish() {
+    line.style.strokeDasharray = "none";
+    line.style.strokeDashoffset = "0";
+    dots.forEach(function (c) { c.style.opacity = "1"; });
+    tagMax.style.opacity = "1";
+    tagMin.style.opacity = "1";
+    status.textContent = "Listo · Máximo " + fmt.format(max) + " · Mínimo " + fmt.format(min) + " unidades.";
+  }
+
+  function draw() {
+    if (rafId) cancelAnimationFrame(rafId);
+    dots.forEach(function (c) { c.style.opacity = "0"; });
+    tagMax.style.opacity = "0";
+    tagMin.style.opacity = "0";
+    status.textContent = "Dibujando…";
+
+    if (reduced) { finish(); return; }
+
+    line.style.strokeDasharray = totalLen;
+    line.style.strokeDashoffset = totalLen;
+    var start = null;
+
+    function frame(ts) {
+      if (start === null) start = ts;
+      var p = Math.min((ts - start) / DUR, 1);
+      // Easing suave: arranca y termina despacio.
+      var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      line.style.strokeDashoffset = (totalLen * (1 - e)).toFixed(1);
+      // Cada punto aparece cuando el trazo llega a su x.
+      var shown = Math.floor(e * N);
+      for (var i = 0; i < shown && i < N; i++) dots[i].style.opacity = "1";
+      if (p < 1) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        finish();
+      }
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  btn.addEventListener("click", draw);
+  draw();
+})();
+</script>
+</body>
+</html>

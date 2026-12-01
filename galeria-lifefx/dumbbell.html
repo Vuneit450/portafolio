@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dumbbell — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.linea{stroke-dasharray:1000;stroke-dashoffset:1000;animation:dibuja 1s ease-out both}
+@keyframes dibuja{to{stroke-dashoffset:0}}
+.punto{opacity:0;animation:aparece .4s ease-out both}
+@keyframes aparece{from{opacity:0}to{opacity:1}}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:end}
+.delta{font-size:12px;font-weight:700}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dumbbell — mancuerna</h1>
+  <p class="sub">El cambio entre dos valores por categoría: dos puntos unidos por una línea; la longitud de la línea ES el cambio. Las categorías se ordenan por la magnitud del cambio.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Dumbbell: valor anterior contra valor actual por categoría"></svg>
+    <div class="legend"><span><i style="background:#94a3b8"></i>Periodo anterior</span><span><i style="background:#16a34a"></i>Actual · mejora</span><span><i style="background:#e11d48"></i>Actual · baja</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[
+    {n:'Cartera A',antes:74,ahora:91},{n:'Cartera B',antes:88,ahora:82},
+    {n:'Cartera C',antes:70,ahora:84},{n:'Cartera D',antes:92,ahora:90},
+    {n:'Cartera E',antes:66,ahora:78},{n:'Cartera F',antes:80,ahora:73},
+    {n:'Cartera G',antes:58,ahora:69},{n:'Cartera H',antes:85,ahora:81}
+  ];
+  DATA.sort(function(a,b){return Math.abs(b.ahora-b.antes)-Math.abs(a.ahora-a.antes);});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=110, W=520, ROW=44, TOP=16, MIN=40, MAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function x(v){return X0+(v-MIN)/(MAX-MIN)*W;}
+  DATA.forEach(function(d,i){
+    var y=TOP+i*ROW+ROW/2, sube=d.ahora>=d.antes, col=sube?'#16a34a':'#e11d48';
+    var lab=el('text',{class:'cat-lab',x:X0-10,y:y+4}); lab.textContent=d.n;
+    var ln=el('line',{x1:x(d.antes),y1:y,x2:x(d.ahora),y2:y,stroke:col,'stroke-width':3,'stroke-linecap':'round',class:'linea',opacity:.55});
+    ln.style.animationDelay=(i*0.12)+'s';
+    var p1=el('circle',{cx:x(d.antes),cy:y,r:7,fill:'#94a3b8',class:'punto'});
+    p1.style.animationDelay=(0.15+i*0.12)+'s';
+    var p2=el('circle',{cx:x(d.ahora),cy:y,r:8,fill:col,class:'punto'});
+    p2.style.animationDelay=(0.45+i*0.12)+'s';
+    var dl=el('text',{class:'delta',x:Math.max(x(d.antes),x(d.ahora))+16,y:y+4,fill:col});
+    dl.textContent=(sube?'+':'')+(d.ahora-d.antes)+' pts';
+    svg.appendChild(lab); svg.appendChild(ln); svg.appendChild(p1); svg.appendChild(p2); svg.appendChild(dl);
+  });
+  // escala
+  [40,60,80,100].forEach(function(v){
+    var t=el('text',{x:x(v),y:TOP+DATA.length*ROW+24,'text-anchor':'middle'}); t.textContent=v+'%';
+    var g=el('line',{x1:x(v),y1:TOP-6,x2:x(v),y2:TOP+DATA.length*ROW,'stroke':'#eef2f6','stroke-width':1});
+    svg.appendChild(g); svg.appendChild(t);
+  });
+})();
+</script>
+</body>
+</html>

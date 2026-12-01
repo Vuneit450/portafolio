@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · volteo — Volteo 3D entre dos métricas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+/* Volteo 3D: la tarjeta gira 180° sobre su eje vertical y muestra la otra cara. */
+.flip{perspective:900px;width:340px;height:190px;margin:8px auto;cursor:pointer}
+.flip-inner{position:relative;width:100%;height:100%;transition:transform .65s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
+.flip.volteada .flip-inner{transform:rotateY(180deg)}
+.cara{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:16px;box-shadow:0 4px 16px rgba(13,35,64,.12)}
+.cara.frente{background:#0d2340;color:#fff}
+.cara.dorso{background:#14b8d4;color:#0d2340;transform:rotateY(180deg)}
+.cara .etiqueta{font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.cara .valor{font-size:52px;font-weight:700;line-height:1.05}
+.cara .sub{font-size:13px;opacity:.8;margin-top:4px}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Volteo 3D entre dos métricas <code>volteo</code></h1>
+<p class="desc">La tarjeta gira 180° sobre su eje vertical (como pasar una carta) y muestra la otra cara: la métrica alternativa. El dorso tiene otro color para que el giro se lea. Sirve para alternar dos KPIs en la misma tarjeta sin duplicarla.</p>
+<div class="demo">
+<div class="flip" id="tarjeta" role="button" tabindex="0" aria-label="Tarjeta con dos métricas, toca para voltear">
+  <div class="flip-inner">
+    <div class="cara frente">
+      <div class="etiqueta">Indicador A</div>
+      <div class="valor">87,5 %</div>
+      <div class="sub">meta 90 % · 342 de 391</div>
+    </div>
+    <div class="cara dorso">
+      <div class="etiqueta">Indicador B</div>
+      <div class="valor">12,4 %</div>
+      <div class="sub">meta ≤ 5 % · 48 de 391</div>
+    </div>
+  </div>
+</div>
+</div>
+<div class="ctrl"><button id="voltear">Voltear</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Toca la tarjeta o el botón para girarla. Nada en la galería voltea en 3D: es el único efecto que cambia de métrica sin cambiar de tarjeta.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/volteo.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/volteo.js) ===== */
+// Volteo 3D entre dos métricas: la tarjeta gira 180° sobre su eje vertical y
+// muestra la otra cara. El dorso lleva otro color para que el giro se lea.
+// c.voltear() alterna; la tarjeta también responde al clic.
+LifeFX.efecto('volteo', { titulo: 'Volteo 3D entre dos métricas', para: ['tarjetas', 'cifras', 'direccion'], costo: 'bajo', descripcion: 'La tarjeta gira 180° sobre su eje vertical (como pasar una carta) y muestra la otra cara: la métrica alternativa. El dorso puede tener otro color para que el giro se lea.', aplicar: function (c) {
+  var tarjeta = c.tarjeta;
+  function voltear() { tarjeta.classList.toggle('volteada'); }
+  tarjeta.addEventListener('click', voltear);
+  tarjeta.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); voltear(); } });
+  return { voltear: voltear };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: tarjeta con dos métricas genéricas (Indicador A ↔ Indicador B). */
+(function () {
+  var ctl = LifeFX.efectos.volteo.aplicar({
+    svg: null, tipo: 'tarjetas', marks: [], ws: [], shares: [], u: LifeFX.u, FX: LifeFX,
+    tarjeta: document.getElementById('tarjeta')
+  });
+  document.getElementById('voltear').addEventListener('click', ctl.voltear);
+})();
+</script>
+</body>
+</html>

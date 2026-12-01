@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grafo dirigido por fuerza — Galería LifeFX</title>
+<meta name="description" content="Los agentes como nodos unidos cuando comparten área; la simulación de fuerzas los separa en comunidades. Se puede arrastrar un nodo y resaltar a sus vecinos. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+.nodo { cursor: grab; }
+.nodo:active { cursor: grabbing; }
+body.noanim .nodo { transition: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Grafo dirigido por fuerza</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Los agentes como nodos, unidos cuando comparten área. El tamaño del nodo es su volumen de llamadas y el color su área. La simulación de fuerzas separa sola las comunidades. Efecto LifeFX: grafo dirigido por fuerza (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Red de agentes por área">
+      <h2>La red del equipo</h2>
+      <p class="card-sub">Arrastra un nodo y la red se reacomoda. Haz clic en un agente y se resaltan solo sus vecinos.</p>
+      <div style="position:relative">
+        <svg id="grafo" viewBox="0 0 760 420" role="img" aria-label="Grafo de 36 agentes unidos por área compartida.">
+          <g id="aristas"></g>
+          <g id="nodos"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="ctrl">
+        <button id="reacomodar" type="button">Reacomodar</button>
+        <button id="limpiar" type="button">Quitar resaltado</button>
+        <span class="sel" id="sel">Ningún agente seleccionado</span>
+      </div>
+      <div class="leyenda" id="leyenda"></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Grafo dirigido por fuerza: los nodos se repelen, las aristas los atraen y la gravedad los centra hasta encontrar su sitio; los grupos (comunidades) se separan solos. El tamaño es proporcional al dato: más llamadas, nodo más grande.</p>
+      <p><strong>Verificación aritmética:</strong> 36 nodos (3 por área × 12 áreas) y 44 aristas (36 dentro de cada área + 8 entre áreas). Cada nodo tiene al menos 2 vecinos.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Grafo dirigido por fuerza (nuevo, costo medio-alto). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(90210);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' },
+    { n: 'Envíos', c: '#db2777' }, { n: 'Garantías', c: '#ea580c' }, { n: 'Suscrip.', c: '#0891b2' },
+    { n: 'Reclamos', c: '#65a30d' }, { n: 'Informac.', c: '#4f46e5' }, { n: 'Citas', c: '#92400e' }
+  ];
+  var W = 760, H = 420, CX = W / 2, CY = H / 2;
+  var nodos = [], aristas = [];
+  for (var i = 0; i < 36; i++) {
+    var area = AREAS[Math.floor(i / 3)];
+    nodos.push({
+      id: 'A' + String(i + 1).padStart(2, '0'), area: area, at: 80 + Math.floor(rnd() * 420),
+      x: CX + (rnd() - 0.5) * 420, y: CY + (rnd() - 0.5) * 260, vx: 0, vy: 0, fijo: false
+    });
+  }
+  /* Aristas dentro de cada área (triángulo de 3) */
+  for (var g = 0; g < 12; g++) {
+    var b = g * 3;
+    aristas.push([b, b + 1], [b + 1, b + 2], [b + 2, b]);
+  }
+  /* 8 aristas entre áreas */
+  var pares = [[0, 4], [2, 9], [5, 12], [7, 16], [11, 20], [15, 24], [19, 29], [26, 34]];
+  pares.forEach(function (p) { aristas.push(p); });
+
+  var gAr = document.getElementById('aristas'), gNo = document.getElementById('nodos');
+  var aristasEl = aristas.map(function (e) {
+    return el('line', { stroke: '#c3ccd6', 'stroke-width': 1.2 }, gAr);
+  });
+  var tip = document.getElementById('tip');
+  var svg = document.getElementById('grafo');
+  var seleccionado = null;
+  nodos.forEach(function (nd, idx) {
+    nd.r = 6 + Math.sqrt(nd.at) * 0.35;
+    var c = el('circle', { r: nd.r, fill: nd.area.c, opacity: 0.9, stroke: '#fff', 'stroke-width': 1.5, class: 'nodo' }, gNo);
+    nd.el = c;
+    c.addEventListener('mouseenter', function () {
+      tip.textContent = nd.id + ' · ' + nd.area.n + ' — ' + nd.at + ' llamadas atendidas';
+      tip.style.opacity = 1;
+    });
+    c.addEventListener('mousemove', function (e) {
+      var r = svg.getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top - 10) + 'px';
+    });
+    c.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    c.addEventListener('click', function () { resaltar(idx); });
+    c.addEventListener('pointerdown', function (e) {
+      nd.fijo = true; nd.px = e.clientX; nd.py = e.clientY;
+      var mover = function (ev) {
+        var r = svg.getBoundingClientRect();
+        nd.x = (ev.clientX - r.left) * (W / r.width);
+        nd.y = (ev.clientY - r.top) * (H / r.height);
+      };
+      var soltar = function () {
+        nd.fijo = false;
+        window.removeEventListener('pointermove', mover);
+        window.removeEventListener('pointerup', soltar);
+      };
+      window.addEventListener('pointermove', mover);
+      window.addEventListener('pointerup', soltar);
+      e.preventDefault();
+    });
+  });
+  function vecinos(idx) {
+    var v = {};
+    aristas.forEach(function (e) {
+      if (e[0] === idx) v[e[1]] = true;
+      if (e[1] === idx) v[e[0]] = true;
+    });
+    return v;
+  }
+  function resaltar(idx) {
+    seleccionado = idx;
+    var v = vecinos(idx);
+    nodos.forEach(function (nd, i) {
+      var on = i === idx || v[i];
+      nd.el.setAttribute('opacity', on ? 0.95 : 0.15);
+    });
+    aristasEl.forEach(function (l, k) {
+      var e = aristas[k];
+      l.setAttribute('opacity', (e[0] === idx || e[1] === idx) ? 1 : 0.08);
+    });
+    document.getElementById('sel').textContent = nodos[idx].id + ' · ' + nodos[idx].area.n + ' — ' + Object.keys(v).length + ' vecinos';
+  }
+  function limpiar() {
+    seleccionado = null;
+    nodos.forEach(function (nd) { nd.el.setAttribute('opacity', 0.9); });
+    aristasEl.forEach(function (l) { l.setAttribute('opacity', 1); });
+    document.getElementById('sel').textContent = 'Ningún agente seleccionado';
+  }
+  document.getElementById('limpiar').addEventListener('click', limpiar);
+  document.getElementById('reacomodar').addEventListener('click', function () {
+    nodos.forEach(function (nd) {
+      nd.x = CX + (rnd() - 0.5) * 420; nd.y = CY + (rnd() - 0.5) * 260; nd.vx = 0; nd.vy = 0;
+    });
+  });
+  var leg = document.getElementById('leyenda');
+  AREAS.forEach(function (a) { var s = document.createElement('span'); s.innerHTML = '<i class="dot" style="background:' + a.c + '"></i>' + a.n; leg.appendChild(s); });
+
+  /* Simulación de fuerzas */
+  function paso() {
+    if (!RM) {
+      for (var i = 0; i < nodos.length; i++) {
+        var a = nodos[i];
+        for (var j = i + 1; j < nodos.length; j++) {
+          var b = nodos[j];
+          var dx = a.x - b.x, dy = a.y - b.y;
+          var d2 = dx * dx + dy * dy + 0.01, d = Math.sqrt(d2);
+          var f = Math.min(2400 / d2, 2.2);
+          var fx = dx / d * f, fy = dy / d * f;
+          a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+        }
+        a.vx += (CX - a.x) * 0.0016; a.vy += (CY - a.y) * 0.0016;
+      }
+      aristas.forEach(function (e) {
+        var a = nodos[e[0]], b = nodos[e[1]];
+        var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+        var f = (d - 64) * 0.012;
+        var fx = dx / d * f, fy = dy / d * f;
+        a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+      });
+      nodos.forEach(function (nd) {
+        if (nd.fijo) { nd.vx = 0; nd.vy = 0; return; }
+        nd.vx *= 0.82; nd.vy *= 0.82;
+        nd.x += nd.vx; nd.y += nd.vy;
+        nd.x = Math.max(nd.r + 4, Math.min(W - nd.r - 4, nd.x));
+        nd.y = Math.max(nd.r + 4, Math.min(H - nd.r - 4, nd.y));
+      });
+    }
+    aristasEl.forEach(function (l, k) {
+      var e = aristas[k];
+      l.setAttribute('x1', nodos[e[0]].x.toFixed(1)); l.setAttribute('y1', nodos[e[0]].y.toFixed(1));
+      l.setAttribute('x2', nodos[e[1]].x.toFixed(1)); l.setAttribute('y2', nodos[e[1]].y.toFixed(1));
+    });
+    nodos.forEach(function (nd) {
+      nd.el.setAttribute('cx', nd.x.toFixed(1)); nd.el.setAttribute('cy', nd.y.toFixed(1));
+    });
+    requestAnimationFrame(function () { if (!document.hidden) paso(); else requestAnimationFrame(paso); });
+  }
+  paso();
+})();
+</script>
+</body>
+</html>

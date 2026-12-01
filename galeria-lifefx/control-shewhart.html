@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gráfico de control — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .linea{fill:none;stroke:#14b8d4;stroke-width:2.5;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:dibuja 2s ease-out forwards}
+  @keyframes dibuja{to{stroke-dashoffset:0}}
+  .fuera{animation:parpadea 1.2s ease-in-out infinite}
+  @keyframes parpadea{0%,100%{opacity:1}50%{opacity:.25}}
+  .racha{animation:aviso 2s ease-in-out infinite}
+  @keyframes aviso{0%,100%{opacity:.9}50%{opacity:.3}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Gráfico de control · ¿ruido o cambio real?</h1>
+  <p class="desc">Puntuación diaria de 30 días con media y límites ±3σ. Un punto fuera de los límites, o una racha larga del mismo lado, es un cambio de verdad, no ruido.</p>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Gráfico de control Shewhart">
+    <g id="limites"></g>
+    <path id="serie" class="linea" d=""/>
+    <g id="puntos"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  // serie diaria de ejemplo: 30 días, con un quiebre real hacia el día 21
+  var datos=[82,84,81,85,83,86,82,84,87,83,85,82,86,84,83,85,82,84,86,83,91,93,92,94,91,93,92,95,93,94];
+  var media=datos.reduce(function(a,b){return a+b;},0)/datos.length;
+  var sd=Math.sqrt(datos.reduce(function(a,b){return a+Math.pow(b-media,2);},0)/datos.length);
+  var ucl=media+3*sd, lcl=media-3*sd;
+  var X=function(i){return 50+i*(540/29);};
+  var Y=function(v){return 330-(v-70)/30*280;}; // escala 70..100
+  var lim=document.getElementById('limites');
+  [['Media',media,'#9aa9b9',null],['UCL +3σ',ucl,'#e34948','6 4'],['LCL −3σ',lcl,'#e34948','6 4']].forEach(function(l){
+    var ln=document.createElementNS(NS,'line');
+    ln.setAttribute('x1',50); ln.setAttribute('y1',Y(l[1])); ln.setAttribute('x2',590); ln.setAttribute('y2',Y(l[1]));
+    ln.setAttribute('stroke',l[2]); ln.setAttribute('stroke-width','1.5');
+    if(l[3]) ln.setAttribute('stroke-dasharray',l[3]);
+    lim.appendChild(ln);
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',594); t.setAttribute('y',Y(l[1])+4); t.setAttribute('fill',l[2]);
+    t.setAttribute('font-size','11'); t.textContent=l[0]+' '+l[1].toFixed(1);
+    lim.appendChild(t);
+  });
+  var d='M '+X(0)+' '+Y(datos[0]);
+  for(var i=1;i<datos.length;i++) d+=' L '+X(i)+' '+Y(datos[i]);
+  var path=document.getElementById('serie');
+  path.setAttribute('d',d);
+  if(!reduce){
+    var len=path.getTotalLength();
+    path.style.setProperty('--len',len);
+  } else { path.style.strokeDasharray='none'; path.style.strokeDashoffset='0'; }
+  var pun=document.getElementById('puntos');
+  var racha=0, rachaIni=-1;
+  datos.forEach(function(v,i){
+    var fuera=v>ucl||v<lcl;
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',X(i)); c.setAttribute('cy',Y(v)); c.setAttribute('r',fuera?7:4.5);
+    c.setAttribute('fill',fuera?'#e34948':'#14b8d4');
+    if(fuera){ c.setAttribute('stroke','#e34948'); c.setAttribute('stroke-width','2'); c.setAttribute('fill','none'); if(!reduce) c.setAttribute('class','fuera'); }
+    var t=document.createElementNS(NS,'title');
+    t.textContent='Día '+(i+1)+': '+v+(fuera?' · FUERA DE LÍMITE':'');
+    c.appendChild(t); pun.appendChild(c);
+    if(v>media){ racha++; if(racha===1) rachaIni=i; } else { racha=0; }
+  });
+  // racha larga del mismo lado (días 21-30) subrayada en ámbar
+  if(racha>=7 && !reduce){
+    var ln=document.createElementNS(NS,'line');
+    ln.setAttribute('x1',X(rachaIni)); ln.setAttribute('y1',352); ln.setAttribute('x2',X(29)); ln.setAttribute('y2',352);
+    ln.setAttribute('stroke','#f5a623'); ln.setAttribute('stroke-width','4'); ln.setAttribute('class','racha');
+    lim.appendChild(ln);
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',X(rachaIni)); t.setAttribute('y',370); t.setAttribute('fill','#f5a623');
+    t.setAttribute('font-size','11'); t.textContent='Racha de 10 días sobre la media — aviso temprano';
+    lim.appendChild(t);
+  }
+  var nota=document.createElementNS(NS,'text');
+  nota.setAttribute('x',50); nota.setAttribute('y',30); nota.setAttribute('fill','#9aa9b9'); nota.setAttribute('font-size','12');
+  nota.textContent='Media '+media.toFixed(1)+' · σ '+sd.toFixed(1)+' · '+(datos.filter(function(v){return v>ucl||v<lcl;}).length)+' puntos fuera de límite';
+  lim.appendChild(nota);
+})();
+</script>
+</body>
+</html>

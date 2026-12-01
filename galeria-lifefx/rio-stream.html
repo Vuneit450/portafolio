@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Río / Streamgraph — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f3f6f9;color:#142033;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#ffffff;border:1px solid #dde5ec;border-radius:14px;padding:20px 22px;max-width:680px;width:100%;box-shadow:0 1px 4px rgba(18,53,91,.08)}
+  h1{font-size:18px;margin:0 0 4px;color:#12355b}
+  .desc{font-size:13px;color:#5a6b7d;margin:0 0 14px}
+  .controles{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}
+  .periodo{font-size:12px;font-weight:600;color:#0f7f86;background:#e6f4f5;border:1px solid #bfe3e5;border-radius:999px;padding:4px 10px}
+  button{font:inherit;font-size:13px;font-weight:600;color:#ffffff;background:#0f7f86;border:0;border-radius:8px;padding:7px 14px;cursor:pointer}
+  button:hover{background:#0c6a70}
+  button:focus-visible{outline:2px solid #12355b;outline-offset:2px}
+  svg{width:100%;height:auto;display:block}
+  .capa{cursor:pointer;transition:opacity .18s ease, stroke-width .18s ease;stroke:rgba(255,255,255,.55);stroke-width:.75}
+  svg.resaltando .capa{opacity:.22}
+  svg.resaltando .capa.activa{opacity:1;stroke:#12355b;stroke-width:1.5}
+  .capa.crece{transform-box:fill-box;transform-origin:center;animation:crece .8s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  .eje{stroke:#c8d3dd;stroke-width:1}
+  .eje-central{stroke:#12355b;stroke-width:1;stroke-dasharray:4 4;opacity:.45}
+  .etiqueta{font-size:11px;fill:#5a6b7d}
+  .etiqueta.halo{paint-order:stroke;stroke:#ffffff;stroke-width:4;stroke-linejoin:round}
+  .leyenda{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0 0;padding:0;list-style:none}
+  .leyenda li{display:flex;align-items:center;gap:6px;font-size:12px;color:#142033;cursor:pointer;border-radius:6px;padding:2px 4px}
+  .leyenda li:hover{background:#eef3f6}
+  .punto{width:11px;height:11px;border-radius:3px;flex:none}
+  .leyenda b{font-weight:600}
+  .leyenda span{color:#5a6b7d}
+  .tooltip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;line-height:1.45;border-radius:8px;padding:7px 10px;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:2;box-shadow:0 2px 8px rgba(18,53,91,.25)}
+  .tooltip b{color:#7fe3ea}
+  .envoltorio{position:relative}
+  .nota{font-size:11px;color:#8a9aa8;margin:12px 0 0;text-align:right}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Río / Streamgraph</h1>
+  <p class="desc">Seis categorías apiladas alrededor de un eje central: el río fluye en el tiempo y se lee la mezcla — qué capa engorda y cuál se adelgaza. Pasa el cursor sobre una capa para aislarla.</p>
+  <div class="controles">
+    <button id="btnPeriodo" type="button">Cambiar periodo</button>
+    <span class="periodo" id="etiquetaPeriodo">Mes completo · 30 días</span>
+  </div>
+  <div class="envoltorio">
+    <svg id="rio" viewBox="0 0 640 360" role="img" aria-label="Streamgraph de seis categorías a lo largo de 30 días">
+      <g id="capas"></g>
+      <line class="eje-central" x1="48" y1="180" x2="624" y2="180"/>
+      <text class="etiqueta halo" x="624" y="168" text-anchor="end">eje central</text>
+      <g id="ejeX"></g>
+    </svg>
+    <div class="tooltip" id="tooltip" role="status"></div>
+  </div>
+  <ul class="leyenda" id="leyenda"></ul>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var CATS=[
+    {id:'A',nombre:'Categoría A',color:'#0f7f86'},
+    {id:'B',nombre:'Categoría B',color:'#12355b'},
+    {id:'C',nombre:'Categoría C',color:'#1baf7a'},
+    {id:'D',nombre:'Categoría D',color:'#eda100'},
+    {id:'E',nombre:'Categoría E',color:'#14b8d4'},
+    {id:'F',nombre:'Categoría F',color:'#e34948'}
+  ];
+  var N=30, W=640, H=360, ML=48, MR=16, MT=18, MB=34;
+  var PW=W-ML-MR, PH=H-MT-MB;
+  var fmt=new Intl.NumberFormat('es-MX');
+
+  /* Datos de ejemplo: ondas suaves deterministas (suma de senos), sin cifras reales. */
+  function semilla(s){var x=Math.sin(s)*10000;return x-Math.floor(x);}
+  function serie(j,desfase){
+    var a=18+semilla(j*7+1)*26, b=10+semilla(j*13+2)*22, c=8+semilla(j*5+3)*18;
+    var f1=0.9+semilla(j*3+4)*1.4, f2=1.6+semilla(j*11+5)*2.2, f3=2.8+semilla(j*17+6)*3.4;
+    var out=[];
+    for(var i=0;i<N;i++){
+      var t=i/(N-1);
+      var v=a*(0.55+0.45*Math.sin(t*Math.PI*f1+desfase+j))
+          + b*(0.5+0.5*Math.sin(t*Math.PI*f2+desfase*2+j*1.7))
+          + c*(0.5+0.5*Math.sin(t*Math.PI*f3+desfase*3+j*2.3));
+      out.push(Math.max(2,Math.round(v)));
+    }
+    return out;
+  }
+  /* Periodo 1: mes completo (días 1–30). Periodo 2: últimos 14 días, remuestreados a 30 puntos. */
+  function datosPeriodo(p){
+    if(p===0) return CATS.map(function(_,j){return serie(j,0);});
+    var base=CATS.map(function(_,j){return serie(j,1.9);});
+    return base.map(function(s){
+      var recorte=s.slice(16); /* días 17–30 */
+      var out=[];
+      for(var i=0;i<N;i++){
+        var pos=i/(N-1)*(recorte.length-1), k=Math.floor(pos), f=pos-k;
+        out.push(Math.round(recorte[k]*(1-f)+recorte[Math.min(k+1,recorte.length-1)]*f));
+      }
+      return out;
+    });
+  }
+  var PERIODOS=[
+    {etiqueta:'Mes completo · 30 días', dias:function(i){return i+1;}},
+    {etiqueta:'Últimos 14 días · días 17–30', dias:function(i){return 17+Math.round(i/(N-1)*13);}}
+  ];
+
+  /* Offset "wiggle": la línea base minimiza la pendiente total del río. */
+  function apilar(series){
+    var m=series.length, base=new Array(N).fill(0);
+    for(var i=0;i<N;i++){
+      var total=0, corr=0;
+      for(var j=0;j<m;j++){
+        total+=series[j][i];
+        var ant=series[j][Math.max(0,i-1)], sig=series[j][Math.min(N-1,i+1)];
+        var pendiente=(sig-ant)/2;
+        corr+=(j-(m-1)/2)*pendiente;
+      }
+      base[i]=-total/2-corr;
+    }
+    var capas=[], min=Infinity, max=-Infinity;
+    for(var j2=0;j2<m;j2++){
+      var top=[], bot=[];
+      for(var i2=0;i2<N;i2++){
+        var b=base[i2], s=0;
+        for(var k=0;k<j2;k++) s+=series[k][i2];
+        bot.push(b+s); top.push(b+s+series[j2][i2]);
+        if(bot[i2]<min) min=bot[i2];
+        if(top[i2]>max) max=top[i2];
+      }
+      capas.push({top:top,bot:bot});
+    }
+    return {capas:capas,min:min,max:max};
+  }
+
+  function x(i){return ML+i/(N-1)*PW;}
+  function y(v,min,max){return MT+(1-(v-min)/(max-min))*PH;}
+
+  function suave(pts){
+    var d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+    for(var i=0;i<pts.length-1;i++){
+      var p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
+      var c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6;
+      var c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
+      d+=' C'+c1x.toFixed(1)+' '+c1y.toFixed(1)+' '+c2x.toFixed(1)+' '+c2y.toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  function rutaCapa(capa,min,max){
+    var top=[], bot=[];
+    for(var i=0;i<N;i++){top.push([x(i),y(capa.top[i],min,max)]);bot.push([x(i),y(capa.bot[i],min,max)]);}
+    return suave(top)+' L'+bot[N-1][0].toFixed(1)+' '+bot[N-1][1].toFixed(1)+' '+suave(bot.slice().reverse()).slice(1)+' Z';
+  }
+
+  var svg=document.getElementById('rio'), gCapas=document.getElementById('capas'),
+      gEjeX=document.getElementById('ejeX'), tip=document.getElementById('tooltip'),
+      btn=document.getElementById('btnPeriodo'), etPeriodo=document.getElementById('etiquetaPeriodo'),
+      leyenda=document.getElementById('leyenda');
+  var periodo=0, actual=null, animId=null;
+
+  function dibujarEjeX(){
+    gEjeX.innerHTML='';
+    [0,4,9,14,19,24,29].forEach(function(i){
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('x',x(i)); t.setAttribute('y',H-10);
+      t.setAttribute('text-anchor','middle'); t.setAttribute('class','etiqueta');
+      t.textContent='Día '+PERIODOS[periodo].dias(i);
+      gEjeX.appendChild(t);
+      var tick=document.createElementNS(NS,'line');
+      tick.setAttribute('x1',x(i)); tick.setAttribute('y1',MT+PH);
+      tick.setAttribute('x2',x(i)); tick.setAttribute('y2',MT+PH+4);
+      tick.setAttribute('class','eje'); gEjeX.appendChild(tick);
+    });
+  }
+
+  function dibujarLeyenda(series){
+    leyenda.innerHTML='';
+    CATS.forEach(function(c,j){
+      var total=series[j].reduce(function(a,b){return a+b;},0);
+      var li=document.createElement('li');
+      li.innerHTML='<span class="punto" style="background:'+c.color+'"></span><b>'+c.nombre+'</b><span>'+fmt.format(total)+' uds.</span>';
+      li.addEventListener('mouseenter',function(){resaltar(j);});
+      li.addEventListener('mouseleave',quitarResaltado);
+      leyenda.appendChild(li);
+    });
+  }
+
+  function resaltar(j){
+    svg.classList.add('resaltando');
+    var ps=gCapas.querySelectorAll('.capa');
+    ps.forEach(function(p,k){p.classList.toggle('activa',k===j);});
+  }
+  function quitarResaltado(){
+    svg.classList.remove('resaltando');
+    gCapas.querySelectorAll('.capa').forEach(function(p){p.classList.remove('activa');});
+  }
+
+  function mostrar(series,animaEntrada){
+    var ap=apilar(series);
+    dibujarEjeX(); dibujarLeyenda(series);
+    gCapas.innerHTML='';
+    ap.capas.forEach(function(capa,j){
+      var p=document.createElementNS(NS,'path');
+      p.setAttribute('d',rutaCapa(capa,ap.min,ap.max));
+      p.setAttribute('fill',CATS[j].color);
+      p.setAttribute('class','capa'+(animaEntrada&&!reduce?' crece':''));
+      if(animaEntrada&&!reduce) p.style.animationDelay=(j*0.09)+'s';
+      var t=document.createElementNS(NS,'title');
+      t.textContent=CATS[j].nombre+': '+fmt.format(series[j].reduce(function(a,b){return a+b;},0))+' uds. en el periodo';
+      p.appendChild(t);
+      p.addEventListener('mouseenter',function(){resaltar(j);});
+      p.addEventListener('mouseleave',quitarResaltado);
+      p.addEventListener('mousemove',function(ev){
+        var r=svg.getBoundingClientRect();
+        var i=Math.max(0,Math.min(N-1,Math.round((ev.clientX-r.left)/r.width*W-ML)/PW*(N-1)));
+        tip.innerHTML='<b>'+CATS[j].nombre+'</b> · Día '+PERIODOS[periodo].dias(i)+'<br>'+fmt.format(series[j][i])+' uds. ese día';
+        tip.style.opacity='1';
+        var wrap=svg.parentElement.getBoundingClientRect();
+        tip.style.left=Math.min(wrap.width-150,Math.max(0,ev.clientX-wrap.left+12))+'px';
+        tip.style.top=Math.max(0,ev.clientY-wrap.top-14)+'px';
+      });
+      p.addEventListener('mouseleave',function(){tip.style.opacity='0';});
+      gCapas.appendChild(p);
+    });
+    actual={series:series,ap:ap};
+  }
+
+  function cambiarPeriodo(){
+    if(animId) cancelAnimationFrame(animId);
+    periodo=1-periodo;
+    etPeriodo.textContent=PERIODOS[periodo].etiqueta;
+    var nuevas=datosPeriodo(periodo);
+    var destino=apilar(nuevas);
+    if(reduce){mostrar(nuevas,false);return;}
+    var origen=actual.ap, t0=null, DUR=650;
+    var paths=gCapas.querySelectorAll('.capa');
+    function paso(ts){
+      if(t0===null) t0=ts;
+      var k=Math.min(1,(ts-t0)/DUR), e=1-Math.pow(1-k,3);
+      var min=origen.min+(destino.min-origen.min)*e, max=origen.max+(destino.max-origen.max)*e;
+      var inter={capas:[],min:min,max:max};
+      for(var j=0;j<CATS.length;j++){
+        var top=[], bot=[];
+        for(var i=0;i<N;i++){
+          top.push(origen.capas[j].top[i]+(destino.capas[j].top[i]-origen.capas[j].top[i])*e);
+          bot.push(origen.capas[j].bot[i]+(destino.capas[j].bot[i]-origen.capas[j].bot[i])*e);
+        }
+        inter.capas.push({top:top,bot:bot});
+      }
+      paths.forEach(function(p,j){p.setAttribute('d',rutaCapa(inter.capas[j],min,max));});
+      if(k<1){animId=requestAnimationFrame(paso);}
+      else{mostrar(nuevas,false);animId=null;}
+    }
+    animId=requestAnimationFrame(paso);
+  }
+  btn.addEventListener('click',cambiarPeriodo);
+
+  mostrar(datosPeriodo(0),true);
+})();
+</script>
+</body>
+</html>

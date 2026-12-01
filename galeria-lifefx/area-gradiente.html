@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Área con gradiente — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f3f6f9;color:#142033;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#ffffff;border:1px solid #dfe6ec;border-radius:14px;padding:20px 22px;max-width:680px;width:100%;box-shadow:0 2px 10px rgba(18,53,91,.06)}
+  h1{font-size:18px;margin:0 0 4px;color:#12355b}
+  .desc{font-size:13px;color:#5a6b7d;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#8a9aad;margin:12px 0 0;text-align:right}
+  .leyenda{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#5a6b7d;margin:0 0 10px}
+  .leyenda span{display:inline-flex;align-items:center;gap:6px}
+  .punto{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .punto.v{background:#1baf7a}
+  .punto.r{background:#e34948}
+  .punto.m{background:#eda100;border-radius:2px;width:14px;height:3px}
+  #tooltip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:5px 9px;border-radius:6px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+  .envoltorio{position:relative}
+  /* Animación: la línea se dibuja, luego el área entra con fade + subida */
+  .trazo{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:dibuja 1.4s ease-out forwards}
+  @keyframes dibuja{to{stroke-dashoffset:0}}
+  .tramo{opacity:0;transform:translateY(10px);animation:sube .7s ease-out forwards;animation-delay:calc(1.35s + var(--d)*.06s)}
+  @keyframes sube{to{opacity:1;transform:translateY(0)}}
+  .marca{opacity:0;animation:aparece .4s ease-out forwards;animation-delay:calc(1.3s + var(--d)*.045s)}
+  @keyframes aparece{to{opacity:1}}
+  /* El gradiente respira en el último dato */
+  .halo{transform-origin:center;transform-box:fill-box;animation:respira 2.2s ease-in-out infinite;animation-delay:2.2s}
+  @keyframes respira{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.9;transform:scale(1.9)}}
+  .ultimo{animation:late 2.2s ease-in-out infinite;animation-delay:2.2s}
+  @keyframes late{0%,100%{opacity:.85}50%{opacity:1}}
+  .meta-pulso{animation:metapulso 1.6s ease-out 3;animation-delay:2s}
+  @keyframes metapulso{0%,100%{opacity:.55}50%{opacity:1}}
+  .listo .trazo{stroke-dashoffset:0}
+  .listo .tramo,.listo .marca{opacity:1;transform:none}
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important}
+    .trazo{stroke-dashoffset:0}
+    .tramo,.marca{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Área con gradiente · desempeño diario contra la meta</h1>
+  <p class="desc">Treinta días de un indicador genérico (en %) con la meta en 90&nbsp;%. La línea se dibuja primero y después baja el área: verde cuando el valor está sobre la meta y rojo cuando queda debajo. El último dato respira.</p>
+  <div class="leyenda">
+    <span><i class="punto v"></i>Sobre la meta</span>
+    <span><i class="punto r"></i>Debajo de la meta</span>
+    <span><i class="punto m"></i>Meta 90&nbsp;%</span>
+    <span id="resumen"></span>
+  </div>
+  <div class="envoltorio">
+    <svg id="grafico" viewBox="0 0 640 360" role="img" aria-label="Área con gradiente: indicador diario de 30 días contra una meta del 90 por ciento">
+      <defs>
+        <linearGradient id="gradVerde" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1baf7a" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#1baf7a" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="gradRojo" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e34948" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#e34948" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <g id="rejilla"></g>
+      <g id="areas"></g>
+      <g id="lineas"></g>
+      <g id="marcas"></g>
+      <g id="meta"></g>
+      <g id="ultimo"></g>
+    </svg>
+    <div id="tooltip"></div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var META=90, MIN=70, MAX=100, N=30;
+  // Serie genérica de 30 días: cruza la meta varias veces (sube, baja, vuelve a subir)
+  var datos=[84.2,85.6,86.1,87.8,88.4,89.1,89.7,90.6,91.8,92.4,93.1,92.0,91.2,90.4,89.3,88.1,87.4,86.8,88.9,90.2,91.5,92.8,93.6,94.1,93.4,92.2,91.0,90.8,92.1,93.2];
+  var W=640,H=360,ML=46,MR=18,MT=20,MB=34;
+  var X=function(i){return ML+i/(N-1)*(W-ML-MR);};
+  var Y=function(v){return MT+(MAX-v)/(MAX-MIN)*(H-MT-MB);};
+  function fmt(n){ // es-MX: miles con punto, decimal con coma, 1 decimal
+    var p=n.toFixed(1).split('.');
+    return p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+p[1];
+  }
+  function el(tag,attrs,padre){
+    var e=document.createElementNS(NS,tag);
+    for(var k in attrs) e.setAttribute(k,attrs[k]);
+    if(padre) padre.appendChild(e);
+    return e;
+  }
+  // Rejilla + ejes
+  var rej=document.getElementById('rejilla');
+  [70,80,90,100].forEach(function(v){
+    el('line',{x1:ML,y1:Y(v),x2:W-MR,y2:Y(v),stroke:v===90?'none':'#e3e9ee','stroke-width':1},rej);
+    var t=el('text',{x:ML-8,y:Y(v)+4,'text-anchor':'end','font-size':11,fill:'#8a9aad'},rej);
+    t.textContent=fmt(v)+' %';
+  });
+  [0,9,19,29].forEach(function(i){
+    var t=el('text',{x:X(i),y:H-10,'text-anchor':'middle','font-size':11,fill:'#8a9aad'},rej);
+    t.textContent='Día '+(i+1);
+  });
+  // Línea de meta
+  var gMeta=document.getElementById('meta');
+  el('line',{x1:ML,y1:Y(META),x2:W-MR,y2:Y(META),stroke:'#eda100','stroke-width':1.6,'stroke-dasharray':'7 5',class:reduce?'':'meta-pulso'},gMeta);
+  var tm=el('text',{x:W-MR,y:Y(META)-7,'text-anchor':'end','font-size':11,'font-weight':700,fill:'#b97f00'},gMeta);
+  tm.textContent='Meta '+fmt(META)+' %';
+  // Partir la serie en tramos según la meta (con interpolación del cruce exacto)
+  function cruza(a,b){ return (a-META)*(b-META)<0; }
+  function puntoCruce(i){
+    var a=datos[i],b=datos[i+1],f=(META-a)/(b-a);
+    return {x:X(i)+f*(X(i+1)-X(i)), y:Y(META), v:META, cruce:true};
+  }
+  var pts=datos.map(function(v,i){return {x:X(i),y:Y(v),v:v,i:i};});
+  var tramos=[], actual=[pts[0]];
+  for(var i=0;i<N-1;i++){
+    if(cruza(datos[i],datos[i+1])){
+      var c=puntoCruce(i);
+      actual.push(c); tramos.push(actual); actual=[c];
+    }
+    actual.push(pts[i+1]);
+  }
+  tramos.push(actual);
+  var gAreas=document.getElementById('areas'), gLineas=document.getElementById('lineas'), gMarcas=document.getElementById('marcas');
+  var sobre=0, debajo=0;
+  tramos.forEach(function(tramo,idx){
+    var encima=tramo[0].v>=META;
+    if(encima) sobre++; else debajo++;
+    var color=encima?'#1baf7a':'#e34948';
+    var grad=encima?'url(#gradVerde)':'url(#gradRojo)';
+    // Área: del primer punto al último, bajando a la base del gráfico
+    var d='M '+tramo.map(function(p){return p.x.toFixed(1)+' '+p.y.toFixed(1);}).join(' L ');
+    d+=' L '+tramo[tramo.length-1].x.toFixed(1)+' '+Y(MIN)+' L '+tramo[0].x.toFixed(1)+' '+Y(MIN)+' Z';
+    var area=el('path',{d:d,fill:grad,class:reduce?'':'tramo'},gAreas);
+    if(!reduce) area.style.setProperty('--d',idx);
+    if(idx===tramos.length-1) area.classList.add('ultimo');
+    // Línea del tramo
+    var dl='M '+tramo.map(function(p){return p.x.toFixed(1)+' '+p.y.toFixed(1);}).join(' L ');
+    var linea=el('path',{d:dl,fill:'none',stroke:color,'stroke-width':2.6,'stroke-linejoin':'round','stroke-linecap':'round',class:reduce?'':'trazo'},gLineas);
+    if(!reduce){
+      var len=linea.getTotalLength();
+      linea.style.setProperty('--len',len);
+    }
+    // Puntos (solo los datos reales, no los cruces)
+    tramo.forEach(function(p){
+      if(p.cruce) return;
+      var c=el('circle',{cx:p.x,cy:p.y,r:3.4,fill:'#ffffff',stroke:color,'stroke-width':2,class:reduce?'':'marca'},gMarcas);
+      if(!reduce) c.style.setProperty('--d',p.i);
+      var t=el('title',{},c);
+      t.textContent='Día '+(p.i+1)+' · '+fmt(p.v)+' %'+(p.v>=META?' (sobre la meta)':' (debajo de la meta)');
+    });
+  });
+  // Último dato: halo que respira + etiqueta
+  var u=pts[N-1], gU=document.getElementById('ultimo');
+  var halo=el('circle',{cx:u.x,cy:u.y,r:10,fill:u.v>=META?'#1baf7a':'#e34948','fill-opacity':.35,class:reduce?'':'halo'},gU);
+  el('circle',{cx:u.x,cy:u.y,r:5,fill:u.v>=META?'#1baf7a':'#e34948',stroke:'#ffffff','stroke-width':2},gU);
+  var etiqueta=el('text',{x:u.x-12,y:u.y-14,'text-anchor':'end','font-size':13,'font-weight':700,fill:'#12355b'},gU);
+  etiqueta.textContent='Día 30 · '+fmt(u.v)+' %';
+  // Resumen en la leyenda
+  document.getElementById('resumen').textContent='· '+sobre+' tramos sobre la meta, '+debajo+' debajo · último: '+fmt(u.v)+' %';
+  // Respaldo: pasado el tiempo de la animación, fijar el estado final
+  // (también deja la captura headless en estado final aunque el reloj de
+  // animación no avance con el tiempo virtual).
+  if(!reduce) setTimeout(function(){ svg.classList.add('listo'); },2600);
+  // Tooltip al pasar el cursor
+  var svg=document.getElementById('grafico'), tip=document.getElementById('tooltip');
+  svg.addEventListener('mousemove',function(ev){
+    var r=svg.getBoundingClientRect();
+    var mx=(ev.clientX-r.left)/r.width*W;
+    var i=Math.round((mx-ML)/(W-ML-MR)*(N-1));
+    i=Math.max(0,Math.min(N-1,i));
+    tip.textContent='Día '+(i+1)+' · '+fmt(datos[i])+' %'+(datos[i]>=META?' · sobre la meta':' · debajo de la meta');
+    tip.style.opacity=1;
+    var wrap=svg.parentElement.getBoundingClientRect();
+    tip.style.left=Math.min(Math.max(ev.clientX-wrap.left+12,4),wrap.width-150)+'px';
+    tip.style.top=(ev.clientY-wrap.top-34)+'px';
+  });
+  svg.addEventListener('mouseleave',function(){ tip.style.opacity=0; });
+})();
+</script>
+</body>
+</html>

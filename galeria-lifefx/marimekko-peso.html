@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marimekko — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .col{transition:x .9s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.2,.8,.2,1),y .9s cubic-bezier(.2,.8,.2,1),height .9s cubic-bezier(.2,.8,.2,1),fill .9s}
+  .crece{transform-box:fill-box;transform-origin:bottom;animation:crece .9s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Marimekko · peso y rendimiento a la vez</h1>
+  <p class="desc">El ANCHO de cada columna es el volumen de la unidad y la ALTURA es su rendimiento. De un vistazo se ve quién pesa y cómo rinde. El botón cambia de periodo: las columnas se reordenan y cambian de ancho.</p>
+  <button id="periodo">Ver periodo anterior</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Marimekko">
+    <line x1="50" y1="350" x2="620" y2="350" stroke="#263445" stroke-width="1"/>
+    <g id="cols"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg', g=document.getElementById('cols');
+  // vol: volumen (ancho), ren: rendimiento % (alto del segmento verde)
+  var actual=[
+    {n:'Unidad A', vol:34, ren:96},{n:'Unidad B', vol:24, ren:88},
+    {n:'Unidad C', vol:18, ren:74},{n:'Unidad D', vol:12, ren:91},
+    {n:'Unidad E', vol:8, ren:66},{n:'Unidad F', vol:4, ren:82}
+  ];
+  var anterior=[
+    {n:'Unidad A', vol:30, ren:93},{n:'Unidad B', vol:22, ren:90},
+    {n:'Unidad C', vol:20, ren:70},{n:'Unidad D', vol:14, ren:89},
+    {n:'Unidad E', vol:9, ren:72},{n:'Unidad F', vol:5, ren:78}
+  ];
+  var W=570, H=300, Y0=50;
+  function layout(datos){
+    var tot=datos.reduce(function(a,d){return a+d.vol;},0), x=50, out=[];
+    datos.forEach(function(d){
+      var w=d.vol/tot*W, h=H*d.ren/100;
+      out.push({d:d,x:x,w:w,h:h});
+      x+=w;
+    });
+    return out;
+  }
+  function color(ren){ return ren>=90?'#1baf7a':ren>=80?'#14b8d4':ren>=70?'#f5a623':'#e34948'; }
+  var nodos=[];
+  function dibujar(datos,animar){
+    g.innerHTML=''; nodos=[];
+    layout(datos).forEach(function(L,i){
+      var grp=document.createElementNS(NS,'g');
+      var top=document.createElementNS(NS,'rect');
+      top.setAttribute('x',L.x+1); top.setAttribute('y',Y0); top.setAttribute('width',L.w-2);
+      top.setAttribute('height',L.h); top.setAttribute('fill',color(L.d.ren));
+      top.setAttribute('class','col'+(animar?' crece':''));
+      if(animar&&!reduce) top.style.animationDelay=(i*0.12)+'s';
+      var bot=document.createElementNS(NS,'rect');
+      bot.setAttribute('x',L.x+1); bot.setAttribute('y',Y0+L.h); bot.setAttribute('width',L.w-2);
+      bot.setAttribute('height',H-L.h); bot.setAttribute('fill','#263445');
+      bot.setAttribute('class','col'+(animar?' crece':''));
+      if(animar&&!reduce) bot.style.animationDelay=(i*0.12+0.1)+'s';
+      var t=document.createElementNS(NS,'title');
+      t.textContent=L.d.n+' · volumen '+L.d.vol+' · rendimiento '+L.d.ren+' %';
+      grp.appendChild(top); grp.appendChild(bot); grp.appendChild(t);
+      var et=document.createElementNS(NS,'text');
+      et.setAttribute('x',L.x+L.w/2); et.setAttribute('y',Y0+H+20); et.setAttribute('fill','#e6edf4');
+      et.setAttribute('font-size','12'); et.setAttribute('text-anchor','middle'); et.textContent=L.d.n;
+      grp.appendChild(et);
+      var vt=document.createElementNS(NS,'text');
+      vt.setAttribute('x',L.x+L.w/2); vt.setAttribute('y',Y0+L.h/2+4); vt.setAttribute('fill','#0d1620');
+      vt.setAttribute('font-size','13'); vt.setAttribute('font-weight','700'); vt.setAttribute('text-anchor','middle');
+      vt.textContent=L.d.ren+' %';
+      grp.appendChild(vt);
+      g.appendChild(grp);
+      nodos.push({top:top,bot:bot,et:et,vt:vt});
+    });
+  }
+  dibujar(actual,true);
+  var btn=document.getElementById('periodo'), enActual=true;
+  btn.addEventListener('click',function(){
+    enActual=!enActual;
+    btn.textContent=enActual?'Ver periodo anterior':'Ver periodo actual';
+    var datos=(enActual?actual:anterior).slice().sort(function(a,b){return b.vol-a.vol;});
+    layout(datos).forEach(function(L,i){
+      var n=nodos[i];
+      n.top.setAttribute('x',L.x+1); n.top.setAttribute('width',L.w-2);
+      n.top.setAttribute('height',L.h); n.top.setAttribute('fill',color(L.d.ren));
+      n.bot.setAttribute('x',L.x+1); n.bot.setAttribute('y',Y0+L.h);
+      n.bot.setAttribute('width',L.w-2); n.bot.setAttribute('height',H-L.h);
+      n.et.setAttribute('x',L.x+L.w/2); n.et.textContent=L.d.n;
+      n.vt.setAttribute('x',L.x+L.w/2); n.vt.setAttribute('y',Y0+L.h/2+4); n.vt.textContent=L.d.ren+' %';
+      n.top.parentNode.querySelector('title').textContent=L.d.n+' · volumen '+L.d.vol+' · rendimiento '+L.d.ren+' %';
+    });
+  });
+})();
+</script>
+</body>
+</html>

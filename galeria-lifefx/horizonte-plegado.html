@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horizon chart — línea plegada · Galería LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f3f6f9;
+    color: #142033;
+    padding: 24px 16px 40px;
+  }
+  .tarjeta {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 24px 24px 18px;
+    box-shadow: 0 2px 10px rgba(18, 53, 91, .08);
+    position: relative;
+  }
+  h1 { font-size: 20px; line-height: 1.25; color: #12355b; margin-bottom: 6px; }
+  h1 span { color: #0f7f86; }
+  .descripcion { font-size: 14px; line-height: 1.5; color: #42536a; margin-bottom: 16px; max-width: 60ch; }
+  .descripcion b { color: #142033; }
+  .grafico { position: relative; width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+
+  /* ---- etiquetas ---- */
+  .etiqueta-serie { font-size: 11px; fill: #42536a; font-weight: 600; }
+  .etiqueta-serie.peor { fill: #e34948; }
+  .etiqueta-dia { font-size: 10px; fill: #8a97a8; }
+  .etiqueta-escala { font-size: 10px; fill: #8a97a8; }
+
+  /* ---- bandas: despliegue al entrar ---- */
+  .banda {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: desplegar .55s cubic-bezier(.2, .7, .3, 1) backwards;
+  }
+  @keyframes desplegar { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+  /* ---- fila: hover la despliega a su altura real ---- */
+  .fila { cursor: pointer; transform-box: fill-box; transform-origin: 50% 50%; transition: transform .25s ease; }
+  .fila:hover, .fila.activa { transform: scaleY(2.1); }
+  .fila .linea-real { opacity: 0; transition: opacity .2s ease; }
+  .fila:hover .linea-real, .fila.activa .linea-real { opacity: 1; }
+  .fila .fondo-hover { fill: #ffffff; opacity: 0; transition: opacity .2s ease; }
+  .fila:hover .fondo-hover, .fila.activa .fondo-hover { opacity: .55; }
+  .fila .punto { opacity: 0; transition: opacity .2s ease; }
+  .fila:hover .punto, .fila.activa .punto { opacity: 1; }
+
+  /* ---- peor día: destello ---- */
+  .marca-peor { fill: #e34948; }
+  .halo-peor { fill: none; stroke: #e34948; stroke-width: 1.5; animation: destello 1.6s ease-out infinite; }
+  @keyframes destello {
+    0%   { opacity: .9; transform: scale(.6); }
+    70%  { opacity: 0;  transform: scale(2.4); }
+    100% { opacity: 0;  transform: scale(2.4); }
+  }
+  .halo-peor, .marca-peor { transform-box: fill-box; transform-origin: center; }
+
+  /* ---- tooltip ---- */
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: #12355b;
+    color: #ffffff;
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 8px 10px;
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(18, 53, 91, .35);
+    opacity: 0;
+    transition: opacity .15s ease;
+    white-space: nowrap;
+    z-index: 5;
+  }
+  #tooltip.visible { opacity: 1; }
+  #tooltip b { color: #7fe3ea; }
+  #tooltip .valor { font-size: 15px; font-weight: 700; }
+
+  /* ---- leyenda y pie ---- */
+  .leyenda {
+    display: flex; flex-wrap: wrap; gap: 6px 18px;
+    align-items: center;
+    margin-top: 14px; padding-top: 12px;
+    border-top: 1px solid #e6ebf0;
+    font-size: 12px; color: #42536a;
+  }
+  .leyenda .muestra { display: inline-flex; align-items: center; gap: 6px; }
+  .leyenda .cuadro { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+  .pie { margin-top: 10px; font-size: 11px; color: #8a97a8; text-align: right; letter-spacing: .04em; }
+  .nota-peor { color: #e34948; font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .banda, .halo-peor { animation: none; }
+    .fila { transition: none; }
+    .fila .linea-real, .fila .punto, .fila .fondo-hover, #tooltip { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="tarjeta">
+    <h1>Horizon chart <span>— línea plegada</span></h1>
+    <p class="descripcion">
+      Doce series en el alto de una sola gráfica: cada valor se <b>pliega en tres bandas</b>
+      de color cada vez más intenso — cuanto más oscuro el tono, mayor el valor.
+      Pasa el cursor sobre una fila para <b>desplegarla a su altura real</b> y ver la línea completa con su valor.
+      La fila marcada en <span class="nota-peor">rojo</span> tuvo el peor día del periodo.
+    </p>
+
+    <div class="grafico" id="grafico">
+      <svg id="horizon" viewBox="0 0 640 360" role="img"
+           aria-label="Horizon chart con 12 series de 30 días cada una, plegadas en tres bandas de color">
+      </svg>
+      <div id="tooltip" role="status"></div>
+    </div>
+
+    <div class="leyenda" aria-label="Leyenda de bandas">
+      <span class="muestra"><span class="cuadro" style="background:#c9edf5"></span> Banda 1 · 0 – 33</span>
+      <span class="muestra"><span class="cuadro" style="background:#14b8d4"></span> Banda 2 · 34 – 66</span>
+      <span class="muestra"><span class="cuadro" style="background:#0f7f86"></span> Banda 3 · 67 – 100</span>
+      <span class="muestra"><span class="cuadro" style="background:#e34948"></span> Peor día del periodo</span>
+    </div>
+    <p class="pie">BINATSA · Galería LifeFX · Datos de ejemplo</p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- datos genéricos de ejemplo ---------- */
+  var N_SERIES = 12, N_DIAS = 30;
+  var NOMBRES = ["A","B","C","D","E","F","G","H","I","J","K","L"];
+
+  // Generador determinista (mulberry32) para que la gráfica sea estable.
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var rnd = mulberry32(20261130);
+  var series = [];
+  for (var s = 0; s < N_SERIES; s++) {
+    var base = 38 + rnd() * 34;           // nivel propio de cada serie
+    var v = base + (rnd() - 0.5) * 12;
+    var pts = [];
+    for (var d = 0; d < N_DIAS; d++) {
+      v += (rnd() - 0.5) * 16;            // caminata aleatoria
+      v += (base - v) * 0.08;             // regreso suave a su nivel
+      v = Math.max(6, Math.min(99, v));
+      pts.push(v);
+    }
+    series.push(pts);
+  }
+  // Un mal día marcado: la serie H cae fuerte el día 18.
+  series[7][17] = 9.4;
+
+  /* ---------- peor día global ---------- */
+  var peor = { serie: 0, dia: 0, valor: Infinity };
+  series.forEach(function (pts, si) {
+    pts.forEach(function (v, di) {
+      if (v < peor.valor) peor = { serie: si, dia: di, valor: v };
+    });
+  });
+
+  /* ---------- geometría ---------- */
+  var X0 = 64, X1 = 632, Y0 = 26, ALTO_FILA = 22, PASO_FILA = 25;
+  var ANCHO = X1 - X0, PASO_X = ANCHO / (N_DIAS - 1);
+  var BANDAS = 3, TOPE_BANDA = 100 / BANDAS;   // 33,33 por banda
+  var COLORES = ["#c9edf5", "#14b8d4", "#0f7f86"];
+  var fmt = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  var svg = document.getElementById("horizon");
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function x(dia) { return X0 + dia * PASO_X; }
+
+  /* ---------- eje de días ---------- */
+  [0, 7, 14, 21].forEach(function (d) {
+    var t = el("text", { x: x(d), y: 14, "text-anchor": "middle", "class": "etiqueta-dia" }, svg);
+    t.textContent = "Día " + (d + 1);
+  });
+  var esc = el("text", { x: X1, y: 14, "text-anchor": "end", "class": "etiqueta-escala" }, svg);
+  esc.textContent = "Escala 0 – 100";
+
+  /* ---------- filas ---------- */
+  var tooltip = document.getElementById("tooltip");
+  var contenedor = document.getElementById("grafico");
+
+  series.forEach(function (pts, si) {
+    var yTop = Y0 + si * PASO_FILA;
+    var yBase = yTop + ALTO_FILA;
+    var g = el("g", { "class": "fila" + (si === peor.serie ? " fila-peor" : ""), "data-serie": si }, svg);
+
+    // Fondo que se ilumina al pasar el cursor (queda detrás de las bandas).
+    el("rect", {
+      x: X0 - 4, y: yTop - 2, width: ANCHO + 8, height: ALTO_FILA + 4,
+      rx: 3, "class": "fondo-hover"
+    }, g);
+
+    // Bandas plegadas: cada banda recorta el valor a su tramo y lo dibuja
+    // desde la base de la fila con intensidad creciente.
+    for (var b = 0; b < BANDAS; b++) {
+      var dAttr = "";
+      for (var d = 0; d < N_DIAS; d++) {
+        var rec = Math.max(0, Math.min(TOPE_BANDA, pts[d] - b * TOPE_BANDA));
+        var yy = yBase - (rec / TOPE_BANDA) * ALTO_FILA;
+        dAttr += (d === 0 ? "M" : "L") + x(d).toFixed(1) + "," + yy.toFixed(1);
+      }
+      dAttr += "L" + x(N_DIAS - 1).toFixed(1) + "," + yBase + "L" + x(0).toFixed(1) + "," + yBase + "Z";
+      el("path", {
+        d: dAttr, fill: COLORES[b], "class": "banda",
+        style: "animation-delay:" + (si * 70 + b * 60) + "ms"
+      }, g);
+    }
+
+    // Línea completa a altura real (solo visible al desplegar la fila).
+    var linea = "";
+    for (var d2 = 0; d2 < N_DIAS; d2++) {
+      linea += (d2 === 0 ? "M" : "L") + x(d2).toFixed(1) + "," +
+        (yBase - (pts[d2] / 100) * ALTO_FILA).toFixed(1);
+    }
+    el("path", {
+      d: linea, fill: "none", stroke: "#12355b", "stroke-width": 1.6,
+      "stroke-linejoin": "round", "stroke-linecap": "round", "class": "linea-real"
+    }, g);
+
+    // Puntos (visibles al desplegar).
+    pts.forEach(function (v, di) {
+      el("circle", {
+        cx: x(di).toFixed(1), cy: (yBase - (v / 100) * ALTO_FILA).toFixed(1),
+        r: 2.4, fill: "#12355b", "class": "punto"
+      }, g);
+    });
+
+    // Marca del peor día: destello rojo sobre la fila afectada.
+    if (si === peor.serie) {
+      var px = x(peor.dia), py = yBase - (peor.valor / 100) * ALTO_FILA;
+      el("circle", { cx: px.toFixed(1), cy: py.toFixed(1), r: 7, "class": "halo-peor" }, g);
+      el("circle", { cx: px.toFixed(1), cy: py.toFixed(1), r: 3.6, "class": "marca-peor" }, g);
+    }
+
+    // Etiqueta de la serie.
+    var lab = el("text", {
+      x: X0 - 10, y: yTop + ALTO_FILA / 2 + 4, "text-anchor": "end",
+      "class": "etiqueta-serie" + (si === peor.serie ? " peor" : "")
+    }, svg);
+    lab.textContent = "Serie " + NOMBRES[si];
+
+    /* ---------- interacción ---------- */
+    g.addEventListener("mouseenter", function () {
+      svg.appendChild(g);            // la fila desplegada queda por encima
+      g.classList.add("activa");
+    });
+    g.addEventListener("mouseleave", function () {
+      g.classList.remove("activa");
+      tooltip.classList.remove("visible");
+    });
+    g.addEventListener("mousemove", function (ev) {
+      var rect = contenedor.getBoundingClientRect();
+      var svgRect = svg.getBoundingClientRect();
+      var mx = (ev.clientX - svgRect.left) * (640 / svgRect.width);
+      var dia = Math.max(0, Math.min(N_DIAS - 1, Math.round((mx - X0) / PASO_X)));
+      var valor = pts[dia];
+      var esPeor = (si === peor.serie && dia === peor.dia);
+      tooltip.innerHTML =
+        "<b>Serie " + NOMBRES[si] + "</b> · Día " + (dia + 1) + "<br>" +
+        "<span class=\"valor\">" + fmt.format(valor) + "</span>" +
+        (esPeor ? " · <span style=\"color:#ffb3b3\">peor día del periodo</span>" : "");
+      tooltip.classList.add("visible");
+      var tx = ev.clientX - rect.left + 14;
+      var ty = ev.clientY - rect.top - 10;
+      if (tx + 170 > rect.width) tx = ev.clientX - rect.left - 180;
+      tooltip.style.left = tx + "px";
+      tooltip.style.top = Math.max(0, ty) + "px";
+    });
+  });
+
+  /* ---------- nota al pie del gráfico ---------- */
+  var nota = el("text", { x: X0, y: Y0 + N_SERIES * PASO_FILA + 16, "class": "etiqueta-escala" }, svg);
+  nota.textContent = "30 días · cada fila pliega su serie en 3 bandas (0–33 · 34–66 · 67–100)";
+})();
+</script>
+</body>
+</html>

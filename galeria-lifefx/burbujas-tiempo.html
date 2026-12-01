@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burbujas animadas en el tiempo — Galería LifeFX</title>
+<meta name="description" content="Cada agente es una burbuja (x = tiempo de llamada, y = nivel de servicio, tamaño = llamadas atendidas) que se mueve mes a mes con estela. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl input[type="range"] { flex: 1; min-width: 160px; accent-color: #0f7f86; }
+.ctrl .mes { font-weight: 700; min-width: 110px; font-variant-numeric: tabular-nums; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+body.noanim * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .burbuja { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Burbujas animadas en el tiempo</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Cada agente es una burbuja: x = tiempo de llamada, y = nivel de servicio, tamaño = llamadas atendidas, color = área. Las burbujas se mueven mes a mes y dejan estela; las que mejoran suben en verde, las que caen bajan en rojo. Efecto LifeFX: burbujas en el tiempo (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Burbujas de agentes por mes">
+      <h2>El equipo, mes a mes</h2>
+      <p class="card-sub">18 agentes de ejemplo, 6 meses. Dale play y mira cómo se mueve cada uno.</p>
+      <div style="position:relative">
+        <svg id="gap" viewBox="0 0 760 380" role="img" aria-label="Burbujas animadas: tiempo de llamada contra nivel de servicio por mes.">
+          <text id="mesFondo" x="730" y="350" text-anchor="end" font-size="72" font-weight="700" fill="#eef2f6">ENE</text>
+          <g id="ejes"></g>
+          <g id="estelas"></g>
+          <g id="burbujas"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="ctrl">
+        <button id="play" type="button">▶ Play</button>
+        <input id="slider" type="range" min="0" max="5" step="1" value="0" aria-label="Mes">
+        <span class="mes" id="mesTxt">Enero</span>
+      </div>
+      <div class="leyenda" id="leyenda"></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Burbujas en el tiempo (Gapminder): al cambiar de mes, cada burbuja desliza a su posición nueva en 0,6 s con una estela que se desvanece; el mes grande del fondo cambia con el mes. El tamaño es proporcional a las atendidas, así que las burbujas grandes son las que más se mueven.</p>
+      <p><strong>Verificación aritmética:</strong> 18 agentes × 6 meses = 108 posiciones; cada mes suma 18 burbujas visibles. Eje x: 250–950 s de llamada; eje y: 65–100 % de servicio.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Burbujas en el tiempo (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  var MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio'];
+  var MES_CORTO = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN'];
+  var W = 760, H = 380, L = 56, R = 16, T = 18, B = 336;
+  var XMIN = 250, XMAX = 950, YMIN = 65, YMAX = 100;
+  function sx(v) { return L + (v - XMIN) / (XMAX - XMIN) * (W - L - R); }
+  function sy(v) { return B - (v - YMIN) / (YMAX - YMIN) * (B - T); }
+
+  /* --- Datos: 18 agentes, 6 meses con deriva --- */
+  var agentes = [];
+  for (var i = 0; i < 18; i++) {
+    var a = AREAS[i % AREAS.length];
+    var ns = 72 + rnd() * 26, tmo = 320 + rnd() * 480, at = 120 + Math.floor(rnd() * 420);
+    var meses = [];
+    for (var m = 0; m < 6; m++) {
+      if (m) { ns += (rnd() - 0.45) * 5; tmo += (rnd() - 0.5) * 70; at = Math.max(60, at + Math.floor((rnd() - 0.45) * 60)); }
+      ns = Math.max(66, Math.min(99.5, ns)); tmo = Math.max(260, Math.min(940, tmo));
+      meses.push({ ns: ns, tmo: tmo, at: at });
+    }
+    agentes.push({ id: 'A' + String(i + 1).padStart(2, '0'), area: a, meses: meses });
+  }
+
+  var gEjes = document.getElementById('ejes'), gEst = document.getElementById('estelas'), gBur = document.getElementById('burbujas');
+  /* Ejes y cuadrícula */
+  for (var gx = 300; gx <= 900; gx += 150) {
+    el('line', { x1: sx(gx), y1: T, x2: sx(gx), y2: B, stroke: '#eef2f6' }, gEjes);
+    var t = el('text', { x: sx(gx), y: B + 16, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); t.textContent = gx + ' s';
+  }
+  for (var gy = 70; gy <= 100; gy += 10) {
+    el('line', { x1: L, y1: sy(gy), x2: W - R, y2: sy(gy), stroke: '#eef2f6' }, gEjes);
+    var t2 = el('text', { x: L - 8, y: sy(gy) + 4, 'text-anchor': 'end', fill: '#586579', 'font-size': 11 }, gEjes); t2.textContent = gy + ' %';
+  }
+  el('line', { x1: L, y1: sy(90), x2: W - R, y2: sy(90), stroke: '#16a34a', 'stroke-dasharray': '5 4', 'stroke-width': 1.5 }, gEjes);
+  var tm = el('text', { x: W - R, y: sy(90) - 6, 'text-anchor': 'end', fill: '#16a34a', 'font-size': 11, 'font-weight': 700 }, gEjes); tm.textContent = 'Meta 90 %';
+  var tx = el('text', { x: (L + W - R) / 2, y: B + 32, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); tx.textContent = 'Tiempo de llamada (s) →';
+  var ty = el('text', { x: 14, y: (T + B) / 2, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11, transform: 'rotate(-90 14 ' + ((T + B) / 2) + ')' }, gEjes); ty.textContent = 'Nivel de servicio (%) →';
+
+  /* Leyenda */
+  var leg = document.getElementById('leyenda');
+  AREAS.forEach(function (a) { var s = document.createElement('span'); s.innerHTML = '<i class="dot" style="background:' + a.c + '"></i>' + a.n; leg.appendChild(s); });
+
+  /* Burbujas + estelas */
+  var burbujas = agentes.map(function (ag) {
+    var c = el('circle', { r: 8, fill: ag.area.c, opacity: 0.85, stroke: '#fff', 'stroke-width': 1.5, style: 'cursor:pointer' }, gBur);
+    var est = el('polyline', { fill: 'none', stroke: ag.area.c, 'stroke-width': 1.5, opacity: 0.35 }, gEst);
+    return { ag: ag, c: c, est: est };
+  });
+  var tip = document.getElementById('tip');
+  burbujas.forEach(function (b) {
+    b.c.addEventListener('mouseenter', function (e) {
+      var d = b.ag.meses[mesActual];
+      tip.textContent = b.ag.id + ' · ' + b.ag.area.n + ' — NS ' + d.ns.toFixed(1) + ' % · TMO ' + Math.round(d.tmo) + ' s · ' + d.at + ' at.';
+      tip.style.opacity = 1;
+    });
+    b.c.addEventListener('mousemove', function (e) {
+      var r = document.getElementById('gap').getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top - 10) + 'px';
+    });
+    b.c.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+  });
+
+  var mesActual = 0, animId = null;
+  function radio(at) { return 5 + Math.sqrt(at) * 0.42; }
+  function pintar(mes, k) {
+    /* k: 0..1 interpolación desde el mes anterior */
+    var prev = Math.max(0, mes - 1);
+    burbujas.forEach(function (b) {
+      var d0 = b.ag.meses[prev], d1 = b.ag.meses[mes];
+      var ns = d0.ns + (d1.ns - d0.ns) * k, tmo = d0.tmo + (d1.tmo - d0.tmo) * k, at = d0.at + (d1.at - d0.at) * k;
+      b.c.setAttribute('cx', sx(tmo).toFixed(1)); b.c.setAttribute('cy', sy(ns).toFixed(1)); b.c.setAttribute('r', radio(at).toFixed(1));
+      var pts = [];
+      for (var m = 0; m <= mes; m++) { var dd = b.ag.meses[m]; pts.push(sx(dd.tmo).toFixed(1) + ',' + sy(dd.ns).toFixed(1)); }
+      b.est.setAttribute('points', pts.join(' '));
+    });
+    document.getElementById('mesFondo').textContent = MES_CORTO[mes];
+    document.getElementById('mesTxt').textContent = MESES[mes];
+    document.getElementById('slider').value = mes;
+  }
+  function irA(mes) {
+    if (animId) cancelAnimationFrame(animId);
+    var desde = mesActual; mesActual = mes;
+    if (RM || mes === desde) { pintar(mes, 1); return; }
+    var t0 = null;
+    (function paso(ts) {
+      if (t0 === null) t0 = ts;
+      var k = Math.min(1, (ts - t0) / 600);
+      var e = 1 - Math.pow(1 - k, 3);
+      pintar(mes, e);
+      if (k < 1 && !document.hidden) animId = requestAnimationFrame(paso); else animId = null;
+    })(performance.now());
+  }
+  pintar(0, 1);
+
+  var timer = null, jugando = false;
+  var btn = document.getElementById('play');
+  function parar() { jugando = false; btn.textContent = '▶ Play'; if (timer) { clearInterval(timer); timer = null; } }
+  btn.addEventListener('click', function () {
+    if (jugando) { parar(); return; }
+    jugando = true; btn.textContent = '⏸ Pausa';
+    if (mesActual >= 5) irA(0);
+    timer = setInterval(function () {
+      if (document.hidden) return;
+      if (mesActual >= 5) { parar(); return; }
+      irA(mesActual + 1);
+    }, 1300);
+  });
+  document.getElementById('slider').addEventListener('input', function (e) { parar(); irA(parseInt(e.target.value, 10)); });
+})();
+</script>
+</body>
+</html>

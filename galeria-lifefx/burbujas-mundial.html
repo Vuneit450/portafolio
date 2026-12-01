@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de burbujas · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:5px}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.burbuja{transition:opacity .3s ease;cursor:pointer}
+.burbuja:hover{stroke:#12355b;stroke-width:2}
+.parpadeo{animation:parpadeo 2.4s ease-in-out infinite}
+@keyframes parpadeo{0%,100%{opacity:.85}50%{opacity:.35}}
+.etiqueta{font:600 11px Inter,system-ui,sans-serif;fill:#142033;pointer-events:none}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mapa de burbujas</h1>
+  <p class="sub">Un mapa base tenue con un círculo por ciudad: el área es proporcional al volumen y el color a su nivel. Las burbujas crecen en orden, las grandes primero; al pasar el cursor se inflan.</p>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Mapa de burbujas por ciudad"></svg>
+  <div class="leyenda">
+    <span>Área ∝ volumen · Color = nivel:</span>
+    <span><i class="sw" style="background:#6ba3d2"></i>bajo</span>
+    <span><i class="sw" style="background:#2f7ab8"></i>medio</span>
+    <span><i class="sw" style="background:#0d4a7a"></i>alto</span>
+    <span>Las de nivel bajo parpadean</span>
+  </div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (volúmenes inventados). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause).</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  K.mapaBase(svg, '#eef2f6', '#ffffff');
+  var g = K.el('g', {}, svg);
+  var gEtiq = K.el('g', {}, svg);
+  function colorNivel(v) { return v >= 70 ? '#0d4a7a' : v >= 50 ? '#2f7ab8' : '#6ba3d2'; }
+  function nivel(v) { return v >= 70 ? 'alto' : v >= 50 ? 'medio' : 'bajo'; }
+  var ciudades = M.ciudades.slice().sort(function (a, b) { return b.v - a.v; });
+  var els = ciudades.map(function (c) {
+    var xy = K.eq(c.lon, c.lat);
+    var r = 2 + 19 * Math.sqrt(c.v / 100);
+    var el = K.el('circle', {
+      'class': 'burbuja' + (c.v < 40 ? ' parpadeo' : ''), cx: xy[0].toFixed(1), cy: xy[1].toFixed(1), r: 0,
+      fill: colorNivel(c.v), opacity: 0.8, stroke: '#ffffff', 'stroke-width': 1.5
+    }, g);
+    el.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + c.n + '</b><br>Volumen: ' + c.v + ' · Nivel: ' + nivel(c.v));
+    });
+    el.addEventListener('mouseleave', K.ocultarTip);
+    return { el: el, c: c, r: r, xy: xy };
+  });
+  // Etiquetas de las 5 ciudades más grandes, sin encimarse.
+  var cajasEtiq = [];
+  els.slice(0, 5).forEach(function (o) {
+    var w = o.c.n.length * 7 + 4, x = o.xy[0] + o.r + 4, y = o.xy[1] + 4, intentos = 0;
+    while (cajasEtiq.some(function (b) { return Math.abs(b.y - y) < 14 && x < b.x + b.w && x + w > b.x; }) && intentos < 3) { y += 18; intentos++; }
+    cajasEtiq.push({ x: x, y: y, w: w });
+    var t = K.el('text', { 'class': 'etiqueta', x: x, y: y }, gEtiq);
+    t.textContent = o.c.n;
+  });
+  function easeOutBack(t) { var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+  if (!K.reducido) {
+    var inicio = performance.now();
+    (function animar(ts) {
+      var t = Math.min(1, (ts - inicio) / 900);
+      els.forEach(function (o, i) {
+        var ti = Math.max(0, Math.min(1, (t * 1.5) - i * 0.02));
+        o.el.setAttribute('r', (o.r * Math.max(0, easeOutBack(ti))).toFixed(1));
+      });
+      if (t < 1) requestAnimationFrame(animar);
+    })(inicio);
+  } else {
+    els.forEach(function (o) { o.el.setAttribute('r', o.r.toFixed(1)); });
+  }
+  // Hover: la burbuja se infla un 25 %.
+  els.forEach(function (o) {
+    o.el.addEventListener('mouseenter', function () { o.el.setAttribute('r', (o.r * 1.25).toFixed(1)); });
+    o.el.addEventListener('mouseleave', function () { o.el.setAttribute('r', o.r.toFixed(1)); });
+  });
+})();
+</script>
+</body>
+</html>

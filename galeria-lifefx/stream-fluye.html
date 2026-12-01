@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Streamgraph — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  .ctrl{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .ctrl button{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .banda{transition:opacity .25s}
+  .banda:hover{opacity:.85}
+  .rio{animation:fluye 1.4s ease both}
+  @keyframes fluye{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;gap:12px;font-size:11.5px;color:var(--mut);margin-top:4px;flex-wrap:wrap}
+  .leyenda i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:4px;vertical-align:-1px}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.rio{animation:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Streamgraph<span class="tag">streamgraph · costo medio</span></h1>
+  <p class="desc">Varias series apiladas como áreas alrededor de un eje central que fluye: el grosor de cada banda es su valor. El río se dibuja de izquierda a derecha; «Reordenar» reacomoda las bandas con transición.</p>
+  <div class="ctrl"><button id="reordenar" type="button">Reordenar bandas</button></div>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre una banda para ver su serie.</p>
+  <div class="leyenda" id="leyenda"></div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (5 canales, 24 meses, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var SERIES=[
+    {n:'Canal A',c:'#2a78d6'},{n:'Canal B',c:'#1baf7a'},{n:'Canal C',c:'#eda100'},
+    {n:'Canal D',c:'#6250d6'},{n:'Canal E',c:'#eb6834'}
+  ];
+  var N=24, MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  SERIES.forEach(function(s,si){
+    s.v=[]; var base=26+si*7;
+    for(var i=0;i<N;i++){
+      var v=base+14*Math.sin(i/4+si*1.7)+7*Math.sin(i/1.6+si*2.3)+((Math.sin(i*5.1+si*11.3)*43758.5)%1)*6;
+      s.v.push(Math.max(3,Math.round(v)));
+    }
+  });
+  var orden=SERIES.map(function(_,i){return i;});
+  var W=660,H=270,L=34,R=10,T=14,B=26;
+  var lectura=document.getElementById('lectura');
+  function smooth(pts){
+    var d='M'+pts[0][0].toFixed(1)+','+pts[0][1].toFixed(1);
+    for(var i=0;i<pts.length-1;i++){
+      var p0=pts[i-1]||pts[i], p1=pts[i], p2=pts[i+1], p3=pts[i+2]||p2;
+      d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+','+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)
+        +' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+','+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)
+        +' '+p2[0].toFixed(1)+','+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  function dibujar(){
+    var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Streamgraph de 5 series'});
+    var xs=[]; for(var i=0;i<N;i++) xs.push(L+i*(W-L-R)/(N-1));
+    var total=[]; for(var j=0;j<N;j++){ var s=0; orden.forEach(function(oi){s+=SERIES[oi].v[j];}); total.push(s); }
+    var maxTot=Math.max.apply(null,total);
+    var y=function(val){ return T+(1-val/maxTot)*(H-T-B); };
+    // base centrada (silueta): el río flota alrededor del centro
+    var base=total.map(function(t){ return (H-T-B)/2 - (t/maxTot)*(H-T-B)/2 + T; });
+    var acum=new Array(N).fill(0);
+    orden.forEach(function(oi,li){
+      var s=SERIES[oi];
+      var top=[], bot=[];
+      for(var j=0;j<N;j++){
+        var y0=base[j]+acum[j]/maxTot*(H-T-B);
+        var y1=base[j]+(acum[j]+s.v[j])/maxTot*(H-T-B);
+        top.push([xs[j],y0]); bot.push([xs[j],y1]);
+      }
+      var d=smooth(top)+' L'+bot.reverse().map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' L')+' Z';
+      var p=el('path',{d:d,fill:s.c,'fill-opacity':0.88,class:'banda rio'});
+      p.style.animationDelay=(li*120)+'ms';
+      p.addEventListener('mouseenter',function(){
+        var ult=s.v[s.v.length-1], tot=s.v.reduce(function(a,b){return a+b;},0);
+        lectura.innerHTML='<b>'+s.n+'</b> · último mes: <b>'+fmt(ult)+'</b> · total del periodo: '+fmt(tot);
+      });
+      p.appendChild(el('title',{},s.n));
+      svg.appendChild(p);
+      for(var j=0;j<N;j++) acum[j]+=s.v[j];
+    });
+    // eje de meses
+    for(var m=0;m<12;m++){
+      var f=m*2; if(f>=N) break;
+      svg.appendChild(el('text',{x:xs[f],y:H-8,'font-size':10,'text-anchor':'middle'},MESES[m]));
+    }
+    var c=document.getElementById('chart'); c.innerHTML=''; c.appendChild(svg);
+  }
+  document.getElementById('leyenda').innerHTML=SERIES.map(function(s){return '<span><i style="background:'+s.c+'"></i>'+s.n+'</span>';}).join('');
+  document.getElementById('reordenar').addEventListener('click',function(){
+    // reordena por total descendente y alterna con el orden original
+    var tot=SERIES.map(function(s){return s.v.reduce(function(a,b){return a+b;},0);});
+    var desc=orden.slice().sort(function(a,b){return tot[b]-tot[a];});
+    orden=(orden.join()===desc.join())?SERIES.map(function(_,i){return i;}):desc;
+    dibujar();
+  });
+  dibujar();
+})();
+</script>
+</body>
+</html>
