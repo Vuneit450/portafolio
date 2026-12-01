@@ -407,7 +407,7 @@
   <span class="pill">Atención telefónica</span>
   <span class="spacer"></span>
   <span class="badge-off" id="badge-off">Sin conexión — datos de las <span id="badge-off-hora">22:06</span></span>
-  <span class="live"><span class="dot" id="live-dot"></span> <span id="live-prefix">En vivo</span> · actualizado <b id="actualizado-top">30 nov 22:06</b></span>
+  <span class="live"><span class="dot" id="live-dot"></span> <span id="live-prefix">En vivo</span> · actualizado <b id="actualizado-top">—</b></span>
   <span class="ver">v2.0</span>
 </header>
 
@@ -420,8 +420,8 @@
       <p class="desc">Llamadas, nivel de servicio, abandono y compromisos por cartera y por asesor.
         Todo con datos en vivo de Tableau, actualizados cada hora.</p>
       <div class="chips">
-        <span class="chip">Corte 30 nov 2026</span>
-        <span class="chip">Nov 2026 · mes en curso</span>
+        <span class="chip" id="chip-corte">Corte —</span>
+        <span class="chip" id="chip-mes">—</span>
         <span class="chip" id="chip-semana">Semana 30 nov – 6 dic · 61 asesores</span>
       </div>
       <div class="ring-row">
@@ -532,14 +532,14 @@
 <section class="stats">
   <div class="stats-in">
     <div class="sec-head-row"><span class="sec-head">EL MES EN NÚMEROS</span><button id="vista-chip" class="vista-chip" type="button" title="Cambiar entre totales del mes y de la semana">Vista: mes</button></div>
-    <div class="sec-sub">Noviembre 2026 · mes en curso · <span id="actualizado-stats">corte 30 nov 22:06</span><span id="vista-nota"></span></div>
+    <div class="sec-sub"><span id="sec-sub-mes">—</span> · <span id="actualizado-stats">corte —</span><span id="vista-nota"></span></div>
     <div class="metrics">
       <div class="metric hot"><div class="k">Recibidas</div><div class="v" id="m-recibidas">16.660</div><div class="s">llamadas en el mes</div></div>
       <div class="metric hot"><div class="k">Atendidas</div><div class="v" id="m-atendidas">16.258</div><div class="s">97,6&nbsp;% de atención</div></div>
       <div class="metric"><div class="k">Abandonadas</div><div class="v" id="m-abandonadas">402</div><div class="s">1,6&nbsp;% abandono &gt; 5 s</div></div>
       <div class="metric"><div class="k">Demoradas</div><div class="v" id="m-demoradas">1.402</div><div class="s">espera &gt; 20 s</div></div>
       <div class="metric"><div class="k">TMO</div><div class="v" id="m-tmo">9:04</div><div class="s">tiempo medio de operación</div></div>
-      <div class="metric"><div class="k">NPS</div><div class="v" id="m-nps">+35,9</div><div class="s">6.704 encuestas</div></div>
+      <div class="metric"><div class="k">NPS</div><div class="v" id="m-nps">+35,9</div><div class="s" id="m-nps-sub">6.704 encuestas</div></div>
     </div>
     <div class="metrics" style="margin-top:14px">
       <div class="metric"><div class="k">ASA</div><div class="v" id="m-asa">11 s</div><div class="s">espera media para contestar</div></div>
@@ -571,7 +571,8 @@
   var SNAP = { ns: 91.4, meta: 90, recibidas: 16660, atendidas: 16258, abandonadas: 402,
     demoradas: 1402, tmo: 544, asa: 11, nps: "+35,9", atencion: 97.6, encuestas: 6704,
     fcr: 59.6, asesores: 78, asesoresSemana: 61, carteras: 12,
-    actualizadoISO: "2026-11-30T22:06:38-06:00", semana: "30 nov – 6 dic", abandonoGt5: 1.6 };
+    actualizadoISO: "2026-11-30T22:06:38-06:00", semana: "30 nov – 6 dic", abandonoGt5: 1.6,
+    mes: "2026-11", mesEnCurso: true };
 
   function fmtInt(n){ return Number(n).toLocaleString("es-MX"); }
   function fmtPct1(n){ return Number(n).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}) + " %"; }
@@ -583,6 +584,14 @@
     } catch(e){ return iso; }
   }
   function kpi(list, id){ if(!list) return null; for(var i=0;i<list.length;i++){ if(list[i].id===id) return list[i].valor; } return null; }
+  /* Mes del encabezado (2026-12-01): antes los chips decían «Nov 2026» y
+     «Corte 30 nov 2026» fijos aunque el JSON vivo ya era diciembre. Ahora
+     se pintan desde d.mes / d.actualizadoISO en cada render, así ruedan
+     solos el próximo mes. MESES_C/L viven aquí (este IIFE no ve los de Bino). */
+  var MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  var MESES_L = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  function cap1(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function fechaCorta(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
 
   function render(d, vivo){
     var ns = (d.ns != null ? d.ns : kpi(d.kpis,"ns"));
@@ -615,7 +624,13 @@
     if(nps != null) document.getElementById("m-nps").textContent = String(nps);
     if(asa != null) document.getElementById("m-asa").textContent = fmtInt(asa) + " s";
     if(atn != null) document.getElementById("m-atencion").textContent = fmtPct1(atn);
-    if(enc != null) document.getElementById("m-encuestas").textContent = fmtInt(enc);
+    if(enc != null){
+      document.getElementById("m-encuestas").textContent = fmtInt(enc);
+      /* Subtítulo NPS (2026-12-01): decía «6.704 encuestas» fijo mientras
+         ENCUESTAS ya mostraba 31. Mismo conteo vivo en los dos lados. */
+      var npsSub = document.getElementById("m-nps-sub");
+      if(npsSub) npsSub.textContent = fmtInt(enc) + " encuestas";
+    }
     if(fcr != null) document.getElementById("m-fcr").textContent = fmtPct1(fcr);
     if(d.asesores != null) document.getElementById("m-asesores").textContent = fmtInt(d.asesores);
     if(d.carteras != null) document.getElementById("m-carteras").textContent = fmtInt(d.carteras);
@@ -633,6 +648,22 @@
       var h = horaCorta(d.actualizadoISO);
       document.getElementById("actualizado-top").textContent = h;
       document.getElementById("actualizado-stats").textContent = "corte " + h;
+      var cc = document.getElementById("chip-corte");
+      if(cc) cc.textContent = "Corte " + fechaCorta(d.actualizadoISO);
+    }
+    if(d.mes){
+      var mp = String(d.mes).split("-");
+      var anio = mp[0] || "";
+      var mi = parseInt(mp[1], 10);
+      var corto = (mi >= 1 && mi <= 12) ? MESES_C[mi-1] : "";
+      var largo = (mi >= 1 && mi <= 12) ? MESES_L[mi-1] : "";
+      var enCurso = d.mesEnCurso !== false;
+      var etCorta = (corto ? cap1(corto) : cap1(largo)) + (anio ? " " + anio : "") + (enCurso ? " · mes en curso" : "");
+      var etLarga = (largo ? cap1(largo) : cap1(corto)) + (anio ? " " + anio : "") + (enCurso ? " · mes en curso" : "");
+      var cm = document.getElementById("chip-mes");
+      if(cm) cm.textContent = etCorta;
+      var sm = document.getElementById("sec-sub-mes");
+      if(sm) sm.textContent = etLarga;
     }
     document.getElementById("badge-off").classList.toggle("on", !vivo);
     var dot = document.getElementById("live-dot");
@@ -660,7 +691,8 @@
         kpis: j.kpis, extras: j.extras,
         asesores: (j.por_asesor||[]).length, carteras: (j.por_cartera||[]).length,
         asesoresSemana: (j.por_asesor_semana||[]).length,
-        semana: j.semana, actualizadoISO: j.actualizadoISO
+        semana: j.semana, actualizadoISO: j.actualizadoISO,
+        mes: j.mes, mesEnCurso: j.mesEnCurso
       }, true);
     })
     .catch(function(){ clearTimeout(to); /* se queda la foto fija con su aviso */ });
