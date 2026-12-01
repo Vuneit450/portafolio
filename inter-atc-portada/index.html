@@ -376,7 +376,7 @@
   }
   @media (prefers-reduced-motion: reduce){
     #bino-bubble,#bino-bubble.llamar,.metric.bino-alerta,.ring.bino-alerta,
-    .metric.bino-juega .v,#bino-flecha.on,#bino-bocadillo .zzz,.confeti-pieza{animation:none !important}
+    .metric.bino-juega .v,#bino-flecha.on,#bino-bocadillo .zzz,.confeti-pieza,.msg.escribiendo i{animation:none !important}
     #bino-wrap{transition:none}
     .metric.bino-alerta{box-shadow:0 0 0 3px #D92D20}
     #bino-examen .ex-gbar i,#bino-examen .ring .prog{transition:none !important}
@@ -415,7 +415,7 @@
         <span class="chip" id="chip-semana">Semana 30 nov – 6 dic · 61 asesores</span>
       </div>
       <div class="ring-row">
-        <div class="ring" role="img" aria-label="Nivel de servicio 91,4 por ciento, meta 90 por ciento">
+        <div class="ring" id="ring-hero" role="img" aria-label="Nivel de servicio 91,4 por ciento, meta 90 por ciento">
           <svg width="172" height="172" viewBox="0 0 196 196">
             <circle class="track" cx="98" cy="98" r="80"></circle>
             <circle class="prog" id="ring-prog" cx="98" cy="98" r="80"
@@ -579,6 +579,13 @@
     if(ns != null){
       document.getElementById("ns-valor").textContent = fmtPct1(ns);
       document.getElementById("ring-prog").setAttribute("stroke-dashoffset", (CIRC*(1 - ns/100)).toFixed(1));
+      /* B1-H10 (2026-12-01): el aria-label estaba hardcodeado en 91,4 % (foto)
+         mientras el vivo es 91,3 %: el lector de pantalla recibía otro NS que
+         la vista. Se actualiza aquí, junto al anillo, en cada render. */
+      var ringEl = document.getElementById("ring-hero");
+      if(ringEl) ringEl.setAttribute("aria-label", "Nivel de servicio " +
+        Number(ns).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}) +
+        " por ciento, meta 90 por ciento");
     }
     var rec = d.recibidas != null ? d.recibidas : kpi(d.kpis,"recibidas");
     var ate = d.atendidas != null ? d.atendidas : kpi(d.kpis,"atendidas");
@@ -1162,6 +1169,10 @@ function cerrar(){
   state.abierto = false;
   $("bino-panel").hidden = true;
   $("bino-bubble").classList.remove("abierto");
+  /* B1-H2 (2026-12-01): al cerrar con Esc el foco quedaba en BODY y el usuario
+     de teclado tenía que tabular las 7 paradas para reabrir el chat; vuelve
+     al botón de Bino, que es desde donde se abrió. */
+  $("bino-bubble").focus();
 }
 
 $("bino-bubble").addEventListener("click", function(){ state.abierto ? cerrar() : abrir(); });
@@ -2090,8 +2101,29 @@ function lanzarExamen(forzado){
     overlay.classList.remove("on");
     examenAbierto = false;
     examenFetchPromise = null;
+    document.removeEventListener("keydown", teclaExamen);
     programarCiclo();
   }
+  /* H1 (2026-12-01): salida del examen reprobado + trampa de foco. Esc cierra
+     solo cuando la pantalla actual tiene botón de cierre (resultado o
+     bloqueo); durante las preguntas y la identificación no hay salida: el
+     examen debe contestarse o llegar a un resultado. Tab queda atrapado
+     dentro de #ex-card (aria-modal sin trampa dejaba escapar el foco). */
+  function examenPuedeCerrar(){
+    return !!($("ex-cerrar") || $("ex-mas-tarde") || $("ex-cerrar-bloqueado"));
+  }
+  function teclaExamen(ev){
+    if(!overlay.classList.contains("on")) return;
+    if(ev.key === "Escape" && examenPuedeCerrar()){ ev.preventDefault(); cerrarExamen(); return; }
+    if(ev.key !== "Tab") return;
+    var f = Array.prototype.filter.call(card.querySelectorAll("button, input, select, [tabindex]"), function(el){ return !el.disabled; });
+    if(!f.length) return;
+    if(!card.contains(document.activeElement)){ ev.preventDefault(); f[0].focus(); return; }
+    var i = f.indexOf(document.activeElement);
+    if(ev.shiftKey && i <= 0){ ev.preventDefault(); f[f.length - 1].focus(); }
+    else if(!ev.shiftKey && i === f.length - 1){ ev.preventDefault(); f[0].focus(); }
+  }
+  document.addEventListener("keydown", teclaExamen);
   function pasoNombre(){
     card.innerHTML =
       "<h2>Examen con Bino</h2>" +
@@ -2129,6 +2161,9 @@ function lanzarExamen(forzado){
     });
     html += "<button class='ex-btn sec' type='button' id='ex-ninguno'>No soy ninguno: usar mi nombre</button>";
     card.innerHTML = html;
+    /* H1: foco a la primera opción del selector. */
+    var primeraHom = card.querySelector(".ex-op");
+    if(primeraHom) primeraHom.focus();
     card.querySelectorAll(".ex-op").forEach(function(b){
       b.addEventListener("click", function(){
         arrancarConIdentidad(identidadDeLogin(matches[Number(b.getAttribute("data-i"))]));
@@ -2193,6 +2228,8 @@ function lanzarExamen(forzado){
       "<p class='ex-sub'>" + esc(mensaje || "Mañana tienes 2 intentos nuevos.") + "</p>" +
       "<button class='ex-btn' type='button' id='ex-cerrar-bloqueado'>Cerrar</button>";
     $("ex-cerrar-bloqueado").addEventListener("click", function(){ cerrarExamen(); });
+    /* H1: foco al botón de cierre (Esc también lo cierra). */
+    $("ex-cerrar-bloqueado").focus();
   }
   function pasoPregunta(){
     var p = preguntas[idx];
@@ -2207,6 +2244,9 @@ function lanzarExamen(forzado){
       html += "<button class='ex-op' type='button' data-i='" + i + "'>" + esc(op) + "</button>";
     });
     card.innerHTML = html;
+    /* H1: el foco avanza a la primera opción al cambiar de pregunta. */
+    var primeraOp = card.querySelector(".ex-op");
+    if(primeraOp) primeraOp.focus();
     var btnGraf = $("ex-ver-grafico");
     if(btnGraf){
       btnGraf.addEventListener("click", function(){
@@ -2284,8 +2324,9 @@ function lanzarExamen(forzado){
     /* La ronda terminó (aprobada o no): ya no está en curso. La ronda y las
        usadas quedan guardadas para la siguiente (no se reinician cada día). */
     guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: false});
-    /* Solo al aprobar se marca la sesión: mientras no haya 5/5 no hay cierre
-       (ni botón, ni Esc, ni click fuera: el modal no tiene otra salida). */
+    /* Solo al aprobar se marca la sesión. H1: las pantallas de resultado y
+       bloqueo SÍ tienen salida (botón de cierre y Esc, ver teclaExamen);
+       durante las preguntas y la identificación no hay salida. */
     if(aprobado){ try{ sessionStorage.setItem("bino-examen-hecho", "1"); }catch(e){} }
     enviarExamen(payload).then(function(ok){
       var el = $("ex-envio"); if(!el) return;
@@ -2297,12 +2338,8 @@ function lanzarExamen(forzado){
       }
     });
     if(aprobado){
-      $("ex-cerrar").addEventListener("click", function(){
-        overlay.classList.remove("on");
-        examenAbierto = false;
-        examenFetchPromise = null;
-        programarCiclo();
-      });
+      /* H1: cierra por cerrarExamen() para quitar el listener de teclaExamen. */
+      $("ex-cerrar").addEventListener("click", function(){ cerrarExamen(); });
     } else if(intento === 1){
       /* Reprobó el intento 1: el intento 2, ahora o más tarde hoy. El tablero
          sigue bloqueado hasta aprobar 5/5. */
@@ -2325,6 +2362,9 @@ function lanzarExamen(forzado){
       /* Reprobó el intento 2: bloqueado hasta el día siguiente. */
       $("ex-cerrar-bloqueado").addEventListener("click", function(){ cerrarExamen(); });
     }
+    /* H1: foco al botón principal del resultado (Esc también cierra aquí). */
+    var btnPrincipal = $("ex-cerrar") || $("ex-intento-2") || $("ex-cerrar-bloqueado");
+    if(btnPrincipal) btnPrincipal.focus();
   }
   pasoNombre();
 }
@@ -2506,6 +2546,18 @@ function anclasVivas(){
    corrido cuando se parsea este bloque). `usadas` es un objeto clave→true; si se
    agota el mazo, se permite repetir y se cuenta. */
 function elegirAparicion(usadas){
+  /* B1-H4 (2026-12-01): sin datos del módulo (D null, p. ej. sin red), el
+     turno de catálogo no se puede mostrar: siguiente() va al catch sin
+     llamar a onMostrar, pero el puente ya marcaba la acción como usada y
+     contaba la vista (24 ticks → 24 vistas, solo 6 visibles; 18/18 turnos
+     de catálogo invisibles + 1 fetch fallido por turno). Mientras no haya
+     datos, no se eligen turnos de catálogo: se cae a alerta/vista/jugar.
+     El silencio en apagón total se queda por diseño (ítem 24); lo que se
+     arregla es no contabilizar ni marcar como vistas acciones que nadie
+     vio. Sin módulo (binoCtl null) también es "sin datos": el guarda de
+     tickCiclo ya descartaba esos turnos sin contarlos, pero usadas[] ya
+     estaba marcado. */
+  var sinDatos = !binoCtl || !binoCtl.estado || !binoCtl.estado().tieneDatos;
   var alertas = calcularAlertas();
   var anclas = anclasVivas();
   var CAT = window.BINO_ACCIONES || [];
@@ -2522,7 +2574,7 @@ function elegirAparicion(usadas){
       var mm = METRICAS[Math.floor(Math.random() * METRICAS.length)];
       clave = "103|" + mm.id; ap = {tipo:"jugar", base:103, clave:clave, metrica:mm};
     } else {
-      if(!CAT.length){ ap = null; continue; }
+      if(sinDatos || !CAT.length){ ap = null; continue; }
       var base = CAT[Math.floor(Math.random() * CAT.length)];
       var an = anclas.length ? anclas[Math.floor(Math.random() * anclas.length)] : null;
       clave = base.n + "|" + (an ? an.id : "sin-ancla");
@@ -2532,10 +2584,16 @@ function elegirAparicion(usadas){
     ap = null; /* repetida: reintentamos con otro candidato */
   }
   if(!ap){
-    var b0 = CAT[0];
-    ap = b0 ? {tipo:"catalogo", base:1, clave:"1|sin-ancla", accion:b0, ancla:null}
-            : {tipo:"vista", base:102, clave:"102|" + (vistaActual === "semana" ? "mes" : "semana"),
-               destino:(vistaActual === "semana" ? "mes" : "semana")};
+    /* B1-H4: el respaldo tampoco puede ser de catálogo sin datos. */
+    if(sinDatos || !CAT.length){
+      ap = {tipo:"vista", base:102, clave:"102|" + (vistaActual === "semana" ? "mes" : "semana"),
+        destino:(vistaActual === "semana" ? "mes" : "semana")};
+    } else {
+      var b0 = CAT[0];
+      ap = b0 ? {tipo:"catalogo", base:1, clave:"1|sin-ancla", accion:b0, ancla:null}
+              : {tipo:"vista", base:102, clave:"102|" + (vistaActual === "semana" ? "mes" : "semana"),
+                 destino:(vistaActual === "semana" ? "mes" : "semana")};
+    }
   }
   if(usadas[ap.clave]) return {aparicion:ap, repetida:true};
   usadas[ap.clave] = true;
@@ -2970,6 +3028,11 @@ window.__binoAnimarGrafico = animarPanelGrafico;
 window.__binoPoolExamen = function(){ return candidatasExamen().map(function(c){ return c.clave; }); };
 window.__binoRefrescarExamen = refrescarDatosExamen;
 window.__binoSetDatos = function(j){ state.data = adaptar(j); state.live = true; return true; };
+/* H1: ganchos de prueba para la resolución de identidad (2 intentos/día). */
+window.__binoResolverIdentidad = resolverIdentidad;
+window.__binoCarterasExamen = carterasExamen;
+window.__binoClaveDeIdentidad = claveDeIdentidad;
+window.__binoEstadoExamen = estadoExamen;
 
 /* ---------- inicio ---------- */
 cargarVivo();
