@@ -303,6 +303,20 @@
   #bino-examen .ex-lista li{padding:8px 0;border-top:1px solid #E4E7EC}
   #bino-examen .ex-envio{margin-top:14px;font-size:13px;font-weight:600;color:#067647}
   #bino-examen .ex-envio.pendiente{color:#B54708}
+  /* Examen por rondas: gráfico consultable (desde la ronda 2) */
+  #bino-examen .ex-graf-btn{display:inline-block;margin:0 0 14px;border:1px solid #14B8D4;background:#E6F7FB;
+    color:#0E7490;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+  #bino-examen .ex-graf-btn:hover{background:#CDEFF7}
+  #bino-examen .ex-graf{border:1px solid #E4E7EC;border-radius:12px;background:#F9FAFB;
+    padding:12px 14px;margin-bottom:14px;max-height:260px;overflow-y:auto}
+  #bino-examen .ex-gtit{font-size:12px;font-weight:800;letter-spacing:.4px;color:#14466B;margin-bottom:8px}
+  #bino-examen .ex-gfila{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12.5px;color:#344054}
+  #bino-examen .ex-get{flex:1 1 46%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #bino-examen .ex-gbar{flex:1 1 34%;height:8px;background:#EAECF0;border-radius:99px;overflow:hidden}
+  #bino-examen .ex-gbar i{display:block;height:100%;background:#14B8D4;border-radius:99px}
+  #bino-examen .ex-gfila b{flex:0 0 auto;color:#0D2340;font-size:12.5px}
+  #bino-examen .ex-gfuente{margin-top:8px;font-size:11.5px;font-weight:600;color:#667085}
+  #bino-examen .ex-consulto{color:#0E7490;font-weight:700;white-space:nowrap}
 
   #selftest{position:fixed;left:0;top:0;z-index:10001;background:#fff;color:#000;font-size:11px;white-space:pre-wrap;max-width:100vw}
   @media (max-width:640px){
@@ -1152,7 +1166,7 @@ var examenAbierto = false;
    0 encuestas, ASA alto, caída vs el mes anterior, misiones en riesgo) y luego
    las globales. Cada pregunta trae 4 opciones; la correcta se calcula del JSON.
    Nada de respuestas duras: lo que cambia en los datos, cambia en el examen. */
-function generarPreguntas(){
+function candidatasExamen(){
   var d = D();
   var cands = [];
   function unica4(vals){
@@ -1160,13 +1174,34 @@ function generarPreguntas(){
     vals.forEach(function(v){ var s = String(v); if(!seen[s]){ seen[s] = true; out.push(s); } });
     return out.slice(0, 4);
   }
-  function q(peso, pregunta, correcta, distractores){
+  /* clave: estable por pregunta (tipo + sujeto); vista: gráfico que la responde.
+     El peso ordena la ronda; la ronda 1 (sin excluir nada) es la de siempre. */
+  function q(peso, clave, vista, pregunta, correcta, distractores){
     if(correcta == null) return;
     var ops = unica4([correcta].concat(distractores || []));
     if(ops.length < 4) return;
-    cands.push({peso: peso, pregunta: pregunta, opciones: shuffle(ops), correcta: String(correcta)});
+    cands.push({peso: peso, clave: clave, vista: vista, pregunta: pregunta, opciones: shuffle(ops), correcta: String(correcta)});
   }
   function tmoC(c){ return c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg; }
+  var RANGO_PEOR = ["peor", "segundo peor", "tercer peor"];
+  var RANGO_MEJOR = ["mejor", "segundo mejor", "tercer mejor"];
+  /* Una pregunta por rango (1.º, 2.º, 3.º) de una lista ya ordenada; los
+     distractores son los otros 3 del top-4. pesos: [w1, w2, w3] por rango.
+     El 1.º de cada familia conserva el peso de siempre (100/95/90/85/80/75/70)
+     para que la ronda 1 sea exactamente la de antes; el 2.º y 3.º van por
+     debajo de 80, así no se cuelan en la ronda 1. */
+  function top3(lista, pesos, clavePref, vista, textoFn){
+    if(lista.length < 4) return;
+    for(var i = 0; i < 3; i++){
+      var s = lista[i];
+      var nom = s.nombre || s.cartera;
+      var dist = [];
+      for(var j = 0; j < lista.length && dist.length < 3; j++){
+        if(j !== i) dist.push(lista[j].nombre || lista[j].cartera);
+      }
+      q(pesos[i], clavePref + ":" + nom, vista, textoFn(i), nom, dist);
+    }
+  }
   var mesNombre = nombreMes(d.mes);
   var cart = (d.por_cartera && d.por_cartera.length) ? d.por_cartera : null;
   var ases = (d.por_asesor && d.por_asesor.length) ? d.por_asesor : null;
@@ -1176,52 +1211,104 @@ function generarPreguntas(){
   var ns = k.ns != null ? k.ns : SNAPSHOT.kpis.ns;
 
   if(cart){
-    /* 1. Peor NS por cartera — peso 100 */
+    /* NS por cartera: 3 peores (100/99/98) y 3 mejores (55/54/53) */
     var porNS = cart.filter(function(c){ return c.ns != null; }).sort(function(a,b){ return a.ns - b.ns; });
-    if(porNS.length >= 4) q(100, "¿Qué cartera tiene el peor NS en " + mesNombre + "?",
-      porNS[0].cartera, [porNS[1].cartera, porNS[2].cartera, porNS[3].cartera]);
-    /* 2. Peor TMO por cartera — peso 95 */
+    top3(porNS, [100, 69, 68], "ns-peor", "ns-cartera", function(i){
+      return "¿Qué cartera tiene el " + RANGO_PEOR[i] + " NS en " + mesNombre + "?"; });
+    var porNSMejor = porNS.slice().reverse();
+    top3(porNSMejor, [55, 54, 53], "ns-mejor", "ns-cartera-mejor", function(i){
+      return "¿Qué cartera tiene el " + RANGO_MEJOR[i] + " NS en " + mesNombre + "?"; });
+    /* TMO por cartera: 3 peores (95/94/93) y 3 mejores (52/51/50) */
     var porTMO = cart.filter(function(c){ return tmoC(c) != null; }).sort(function(a,b){ return tmoC(b) - tmoC(a); });
-    if(porTMO.length >= 4) q(95, "¿Cuál es la cartera con el peor TMO en " + mesNombre + "?",
-      porTMO[0].cartera, [porTMO[1].cartera, porTMO[2].cartera, porTMO[3].cartera]);
-    /* 3. FCR más bajo por cartera (muestra fcrN ≥ 100; si no alcanza, cualquier fcr) — peso 90 */
+    top3(porTMO, [95, 67, 66], "tmo-peor", "tmo-cartera", function(i){
+      return "¿Cuál es la cartera con el " + RANGO_PEOR[i] + " TMO en " + mesNombre + "?"; });
+    var porTMOMejor = porTMO.slice().reverse();
+    top3(porTMOMejor, [52, 51, 49], "tmo-mejor", "tmo-cartera-mejor", function(i){
+      return "¿Cuál es la cartera con el " + RANGO_MEJOR[i] + " TMO en " + mesNombre + "?"; });
+    /* FCR más bajo por cartera (muestra fcrN ≥ 100; si no alcanza, cualquier fcr) — 90/89/88 */
     var conFCR = cart.filter(function(c){ return c.fcr != null && (c.fcrN || 0) >= 100; });
     if(conFCR.length < 4) conFCR = cart.filter(function(c){ return c.fcr != null; });
     var porFCR = conFCR.sort(function(a,b){ return a.fcr - b.fcr; });
-    if(porFCR.length >= 4) q(90, "¿Qué cartera tiene el FCR más bajo en " + mesNombre + "?",
-      porFCR[0].cartera, [porFCR[1].cartera, porFCR[2].cartera, porFCR[3].cartera]);
-    /* 4. 0 encuestas — peso 85; si ninguna tiene 0, la de menos encuestas — peso 55 */
+    top3(porFCR, [90, 65, 64], "fcr-bajo", "fcr-cartera", function(i){
+      return "¿Qué cartera tiene " + ["el FCR más bajo", "el segundo FCR más bajo", "el tercer FCR más bajo"][i] + " en " + mesNombre + "?"; });
+    /* 0 encuestas: una pregunta por cartera con 0 (85/84/83); si quedan menos
+       de 3, se suma la de menos encuestas con > 0 (62). Sin ningún 0, las 3
+       de menos encuestas (55/54/53). Los distractores nunca tienen 0. */
     var ceroEnc = cart.filter(function(c){ return c.encuestas === 0; });
+    var pocasEnc = cart.filter(function(c){ return c.encuestas > 0; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
     if(ceroEnc.length){
       ceroEnc.sort(function(a,b){ return (b.atendidas || 0) - (a.atendidas || 0); });
-      var pocasEnc = cart.filter(function(c){ return c.encuestas > 0; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
-      q(85, "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
-        ceroEnc[0].cartera, pocasEnc.slice(0, 3).map(function(c){ return c.cartera; }));
+      for(var z = 0; z < Math.min(3, ceroEnc.length); z++){
+        q([85, 63, 62][z], "encuestas-0:" + ceroEnc[z].cartera, "encuestas-cartera",
+          "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
+          ceroEnc[z].cartera, pocasEnc.slice(0, 3).map(function(c){ return c.cartera; }));
+      }
+      if(ceroEnc.length < 3 && pocasEnc.length >= 4){
+        q(62, "encuestas-menos:" + pocasEnc[0].cartera, "encuestas-cartera",
+          "¿Qué cartera lleva menos encuestas en " + mesNombre + " (sin contar las de 0)?",
+          pocasEnc[0].cartera, pocasEnc.slice(1, 4).map(function(c){ return c.cartera; }));
+      }
     } else {
       var porEnc = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
-      if(porEnc.length >= 4) q(55, "¿Qué cartera lleva menos encuestas en " + mesNombre + "?",
-        porEnc[0].cartera, [porEnc[1].cartera, porEnc[2].cartera, porEnc[3].cartera]);
+      top3(porEnc, [55, 54, 53], "encuestas-menos", "encuestas-cartera", function(i){
+        return "¿Qué cartera lleva " + ["menos encuestas", "la segunda menor cantidad de encuestas", "la tercera menor cantidad de encuestas"][i] + " en " + mesNombre + "?"; });
     }
+    /* Más encuestas por cartera (46) y más atendidas por cartera (47) */
+    var porEncMas = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return b.encuestas - a.encuestas; });
+    if(porEncMas.length >= 4) q(46, "mas-encuestas:" + porEncMas[0].cartera, "encuestas-cartera",
+      "¿Qué cartera lleva más encuestas en " + mesNombre + "?",
+      porEncMas[0].cartera, porEncMas.slice(1, 4).map(function(c){ return c.cartera; }));
+    var porAte = cart.filter(function(c){ return c.atendidas != null; }).sort(function(a,b){ return b.atendidas - a.atendidas; });
+    if(porAte.length >= 4) q(47, "mas-atendidas-cartera:" + porAte[0].cartera, "atendidas-cartera",
+      "¿Qué cartera lleva más atendidas en " + mesNombre + "?",
+      porAte[0].cartera, porAte.slice(1, 4).map(function(c){ return c.cartera; }));
+    /* Más demoradas por cartera (48) y NPS más alto / más bajo (44/43) */
+    var porDem = cart.filter(function(c){ return c.demoradas != null; }).sort(function(a,b){ return b.demoradas - a.demoradas; });
+    if(porDem.length >= 4) q(48, "mas-demoradas:" + porDem[0].cartera, "demoradas-cartera",
+      "¿Qué cartera tiene más demoradas en " + mesNombre + "?",
+      porDem[0].cartera, porDem.slice(1, 4).map(function(c){ return c.cartera; }));
+    function npsNum(c){ var v = parseFloat(String(c.nps).replace(",", ".")); return isNaN(v) ? null : v; }
+    var porNPS = cart.filter(function(c){ return npsNum(c) != null; }).sort(function(a,b){ return npsNum(b) - npsNum(a); });
+    if(porNPS.length >= 4){
+      q(44, "nps-alto:" + porNPS[0].cartera, "nps-cartera",
+        "¿Qué cartera tiene el NPS más alto en " + mesNombre + "?",
+        porNPS[0].cartera, porNPS.slice(1, 4).map(function(c){ return c.cartera; }));
+      var porNPSBajo = porNPS.slice().reverse();
+      q(43, "nps-bajo:" + porNPSBajo[0].cartera, "nps-cartera",
+        "¿Qué cartera tiene el NPS más bajo en " + mesNombre + "?",
+        porNPSBajo[0].cartera, porNPSBajo.slice(1, 4).map(function(c){ return c.cartera; }));
+    }
+    /* Más abandono > 5 s por cartera (42) */
+    var porAb = cart.filter(function(c){ return c.abandono_gt5 != null; }).sort(function(a,b){ return b.abandono_gt5 - a.abandono_gt5; });
+    if(porAb.length >= 4) q(42, "abandono-peor:" + porAb[0].cartera, "abandono-cartera",
+      "¿Qué cartera tiene más abandono mayor a 5 s en " + mesNombre + "?",
+      porAb[0].cartera, porAb.slice(1, 4).map(function(c){ return c.cartera; }));
   }
   if(ases){
-    /* 5. ASA más alto por asesor (atendidas ≥ 20) — peso 80 */
+    /* ASA por asesor (atendidas ≥ 20): 3 que más tardan (80/79/78) y 3 que menos (41/40/39) */
     var porASA = ases.filter(function(a){ return a.asa_seg != null && (a.atendidas || 0) >= 20; })
       .sort(function(a,b){ return b.asa_seg - a.asa_seg; });
-    if(porASA.length >= 4) q(80, "¿Quién tarda más en contestar (ASA)?",
-      porASA[0].nombre, [porASA[1].nombre, porASA[2].nombre, porASA[3].nombre]);
+    top3(porASA, [80, 61, 60], "asa-alto", "asa-asesor", function(i){
+      return "¿Quién " + ["tarda más en contestar (ASA)", "es el segundo que más tarda en contestar (ASA)", "es el tercero que más tarda en contestar (ASA)"][i] + "?"; });
+    var porASAMejor = porASA.slice().reverse();
+    top3(porASAMejor, [41, 39, 38], "asa-bajo", "asa-asesor-mejor", function(i){
+      return "¿Quién " + ["tarda menos en contestar (ASA)", "es el segundo que menos tarda en contestar (ASA)", "es el tercero que menos tarda en contestar (ASA)"][i] + "?"; });
   }
   if(serie && serie.length >= 2){
-    /* 6. Cambio del NS vs el mes anterior — peso 75 */
-    var ult = serie[serie.length - 1], ant = serie[serie.length - 2];
-    if(ult.ns != null && ant.ns != null){
-      var delta = Math.round((ult.ns - ant.ns) * 10) / 10;
-      q(75, "¿Cuánto cambió el NS de " + nombreMes(ant.mes) + " a " + nombreMes(ult.mes) + "?",
-        fmtDelta(delta), [fmtDelta(delta + 1), fmtDelta(delta - 1), fmtDelta(delta + 2)]);
+    /* Cambio del NS vs el mes anterior: los 3 pares de meses más recientes (75/57/56) */
+    for(var m = 0; m < 3 && serie.length - 1 - m >= 1; m++){
+      var ult = serie[serie.length - 1 - m], ant = serie[serie.length - 2 - m];
+      if(ult.ns != null && ant.ns != null){
+        var delta = Math.round((ult.ns - ant.ns) * 10) / 10;
+        q(m === 0 ? 75 : 58 - m, "ns-cambio:" + ult.mes, "ns-cambio",
+          "¿Cuánto cambió el NS de " + nombreMes(ant.mes) + " a " + nombreMes(ult.mes) + "?",
+          fmtDelta(delta), [fmtDelta(delta + 1), fmtDelta(delta - 1), fmtDelta(delta + 2)]);
+      }
     }
   }
   if(semC){
-    /* 7. Misiones en riesgo esta semana por cartera (NS ≥ 90, TMO ≤ 10 min,
-       abandono > 5 s ≤ 5 %, atención > 90 %) — peso 70 */
+    /* Misiones en riesgo esta semana por cartera (NS ≥ 90, TMO ≤ 10 min,
+       abandono > 5 s ≤ 5 %, atención > 90 %) — top-3 (70/69/68) */
     var riesgos = semC.map(function(c){
       var fails = 0;
       if(c.ns != null && c.ns < 90) fails++;
@@ -1231,46 +1318,212 @@ function generarPreguntas(){
       if(at != null && at <= 90) fails++;
       return { cartera: c.cartera, fails: fails, ns: c.ns };
     }).sort(function(a,b){ return (b.fails - a.fails) || ((a.ns || 0) - (b.ns || 0)); });
-    if(riesgos.length >= 4 && riesgos[0].fails > 0) q(70, "¿Qué cartera tiene más misiones en riesgo esta semana?",
-      riesgos[0].cartera, [riesgos[1].cartera, riesgos[2].cartera, riesgos[3].cartera]);
+    if(riesgos.length >= 4 && riesgos[0].fails > 0) top3(riesgos, [70, 59, 58], "riesgo-semana", "misiones-semana", function(i){
+      return "¿Qué cartera " + ["tiene más misiones en riesgo esta semana", "tiene la segunda mayor cantidad de misiones en riesgo esta semana", "tiene la tercera mayor cantidad de misiones en riesgo esta semana"][i] + "?"; });
   }
   if(!cart){
     /* Modo foto (sin por_cartera en vivo): mismas alertas desde la foto y la
        evaluación de misiones del 30 nov. Nunca cifras inventadas. */
     var apoyo = SNAPSHOT.apoyo || [];
-    if(apoyo.length >= 4) q(100, "¿Quién tiene el NS más bajo este mes?",
+    if(apoyo.length >= 4) q(100, "ns-bajo-foto:" + apoyo[0].nombre, "apoyo", "¿Quién tiene el NS más bajo este mes?",
       apoyo[0].nombre, [apoyo[1].nombre, apoyo[2].nombre, apoyo[3].nombre]);
-    q(95, "¿Cuál es la cartera con el peor TMO en " + mesNombre + "?",
+    q(95, "tmo-peor-foto:CREDIAUTO", "global", "¿Cuál es la cartera con el peor TMO en " + mesNombre + "?",
       "CREDIAUTO", ["BRADESCARD ASISTENCIAS", "COPPEL VIDA", "LIVERPOOL"]);
-    q(90, "¿Cuál es el FCR de BRADESCARD ASISTENCIAS?",
+    q(90, "fcr-foto:BRADESCARD ASISTENCIAS", "global", "¿Cuál es el FCR de BRADESCARD ASISTENCIAS?",
       fmtPct1(ALERTAS_RESPALDO.fcr_bradescard),
       [fmtPct1(50), fmtPct1(e.fcr != null ? e.fcr : 59.6), fmtPct1(ALERTAS_RESPALDO.fcr_bradescard + 20)]);
-    q(85, "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
+    q(85, "encuestas-0-foto:COPEL VIDA", "global", "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
       "COPPEL VIDA", ["BRADESCARD ASISTENCIAS", "CREDIAUTO", "LIVERPOOL"]);
-    q(80, "¿Cuánto tarda Laura en contestar (ASA)?",
+    q(80, "asa-foto:Laura", "apoyo", "¿Cuánto tarda Laura en contestar (ASA)?",
       ALERTAS_RESPALDO.asa_laura + " s",
       [(e.asa_seg != null ? e.asa_seg : 11) + " s", ALERTAS_RESPALDO.asa_cristobal + " s", "20 s"]);
   }
-  /* Globales (relleno, menor peso) */
-  q(50, "¿Cuál es el NS de " + mesNombre + "?", fmtPct1(ns),
+  /* Globales (relleno, menor peso) — mismos pesos y valores que siempre */
+  q(50, "ns-global", "global", "¿Cuál es el NS de " + mesNombre + "?", fmtPct1(ns),
     [fmtPct1(90), fmtPct1(ns - 2.0), fmtPct1(ns + 2.6)]);
   var top = topAsesores(4);
-  if(top.length >= 4) q(45, "¿Quién lleva más atendidas en " + mesNombre + "?",
+  /* Sin por_asesor en vivo (modo foto), topAsesores solo trae 2: se usan los
+     mejores de la foto, para no perder esa pregunta del pool. */
+  if(top.length < 4 && (SNAPSHOT.mejores || []).length >= 4) top = SNAPSHOT.mejores.slice(0, 4);
+  if(top.length >= 4) q(45, "mas-atendidas:" + top[0].nombre, "atendidas-asesor", "¿Quién lleva más atendidas en " + mesNombre + "?",
     top[0].nombre, [top[1].nombre, top[2].nombre, top[3].nombre]);
   var rec = k.recibidas != null ? k.recibidas : SNAPSHOT.kpis.recibidas;
   var ate = k.atendidas != null ? k.atendidas : SNAPSHOT.kpis.atendidas;
-  q(40, "¿Cuántas llamadas recibimos en " + mesNombre + "?", fmtInt(rec),
+  q(40, "recibidas-global", "global", "¿Cuántas llamadas recibimos en " + mesNombre + "?", fmtInt(rec),
     [fmtInt(ate), fmtInt(rec - 1000), fmtInt(rec + 1200)]);
   var tmoG = k.tmo_seg != null ? k.tmo_seg : SNAPSHOT.kpis.tmo_seg;
-  q(35, "¿Cuál es el TMO de " + mesNombre + "?", fmtMMSS(tmoG),
+  q(35, "tmo-global", "global", "¿Cuál es el TMO de " + mesNombre + "?", fmtMMSS(tmoG),
     [fmtMMSS(tmoG - 60), fmtMMSS(tmoG + 60), fmtMMSS(600)]);
   var fcrG = e.fcr != null ? e.fcr : SNAPSHOT.extras.fcr;
-  q(30, "¿Cuál es el FCR de " + mesNombre + "?", fmtPct1(fcrG),
+  q(30, "fcr-global", "global", "¿Cuál es el FCR de " + mesNombre + "?", fmtPct1(fcrG),
     [fmtPct1(50), fmtPct1(fcrG + 10), fmtPct1(fcrG - 10)]);
-  q(20, "¿Cuántas misiones hay por asesor?", "7", ["5", "4", "12"]);
+  q(20, "misiones-por-asesor", "global", "¿Cuántas misiones hay por asesor?", "7", ["5", "4", "12"]);
 
   cands.sort(function(a,b){ return b.peso - a.peso; });
-  return cands.slice(0, 5);
+  return cands;
+}
+/* Ronda de examen: 5 preguntas frescas, sin repetir ninguna clave de `excluir`
+   (las ya hechas en esta sesión). Sin `excluir` es la ronda 1 de siempre.
+   Si el pool se agota, se repite solo lo imprescindible (las de mayor peso)
+   y esas preguntas llevan repetida: true. */
+function generarPreguntas(excluir){
+  var usadas = excluir || {};
+  var todas = candidatasExamen();
+  var elegidas = todas.filter(function(c){ return !usadas[c.clave]; }).slice(0, 5);
+  if(elegidas.length < 5){
+    var resto = todas.filter(function(c){ return elegidas.indexOf(c) < 0; });
+    while(elegidas.length < 5 && resto.length){
+      var r = resto.shift();
+      var copia = {};
+      for(var k in r) copia[k] = r[k];
+      copia.repetida = true;
+      elegidas.push(copia);
+    }
+  }
+  return elegidas;
+}
+/* Gráfico de una pregunta del examen (desde la ronda 2): el mismo JSON vivo
+   del examen, en barras/tabla HTML simple, sin librerías. Las filas van
+   ordenadas por la métrica de la pregunta, así la respuesta se lee del gráfico.
+   No se marca la respuesta correcta: la persona la encuentra en los datos. */
+function graficoPregunta(p){
+  var d = D();
+  var mesNombre = nombreMes(d.mes);
+  var cart = (d.por_cartera && d.por_cartera.length) ? d.por_cartera : null;
+  var ases = (d.por_asesor && d.por_asesor.length) ? d.por_asesor : null;
+  var serie = (d.serie_mensual && d.serie_mensual.length) ? d.serie_mensual : null;
+  var semC = (d.por_cartera_semana && d.por_cartera_semana.length) ? d.por_cartera_semana : null;
+  function tmoC(c){ return c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg; }
+  function npsNum(c){ var v = parseFloat(String(c.nps).replace(",", ".")); return isNaN(v) ? null : v; }
+  /* filas: [{et, v, txt}] ya ordenadas. min/max: escala de la barra (0..max
+     por defecto; para NPS se pasa el rango con negativos). */
+  function barras(titulo, filas, minV, maxV){
+    var h = "<div class='ex-gtit'>" + esc(titulo) + "</div>";
+    filas.forEach(function(f){
+      var w = (maxV > minV) ? Math.max(4, Math.round((f.v - minV) / (maxV - minV) * 100)) : 50;
+      h += "<div class='ex-gfila'><span class='ex-get'>" + esc(f.et) + "</span>" +
+        "<span class='ex-gbar'><i style='width:" + w + "%'></i></span><b>" + esc(f.txt) + "</b></div>";
+    });
+    return h;
+  }
+  function maxDe(filas){ return Math.max.apply(null, filas.map(function(f){ return f.v; })); }
+  function tablaGlobal(){
+    var k = d.kpis || {}, e = d.extras || {};
+    var filas = [
+      ["NS", fmtPct1(k.ns)], ["Recibidas", fmtInt(k.recibidas)], ["Atendidas", fmtInt(k.atendidas)],
+      ["TMO", fmtMMSS(k.tmo_seg)], ["FCR", fmtPct1(e.fcr)], ["Encuestas", fmtInt(e.encuestas)]
+    ];
+    var h = "<div class='ex-gtit'>Datos globales · " + esc(mesNombre) + "</div>";
+    filas.forEach(function(f){
+      h += "<div class='ex-gfila'><span class='ex-get'>" + f[0] + "</span><b>" + esc(f[1]) + "</b></div>";
+    });
+    return h;
+  }
+  function pie(){ return "<div class='ex-gfuente'>" + esc(stamp()) + "</div>"; }
+  var tit = "";
+  switch(p.vista){
+    case "ns-cartera":
+    case "ns-cartera-mejor": {
+      if(!cart) return tablaGlobal() + pie();
+      var porNS = cart.filter(function(c){ return c.ns != null; }).sort(function(a,b){ return a.ns - b.ns; });
+      if(p.vista === "ns-cartera-mejor") porNS.reverse();
+      tit = "NS por cartera · " + mesNombre + (p.vista === "ns-cartera" ? " (peor arriba)" : " (mejor arriba)");
+      return barras(tit, porNS.map(function(c){ return {et: c.cartera, v: c.ns, txt: fmtPct1(c.ns)}; }), 0, 100) + pie();
+    }
+    case "tmo-cartera":
+    case "tmo-cartera-mejor": {
+      if(!cart) return tablaGlobal() + pie();
+      var porTMO = cart.filter(function(c){ return tmoC(c) != null; }).sort(function(a,b){ return tmoC(b) - tmoC(a); });
+      if(p.vista === "tmo-cartera-mejor") porTMO.reverse();
+      tit = "TMO por cartera · " + mesNombre + (p.vista === "tmo-cartera" ? " (peor arriba)" : " (mejor arriba)");
+      var fTMO = porTMO.map(function(c){ return {et: c.cartera, v: tmoC(c), txt: fmtMMSS(tmoC(c))}; });
+      return barras(tit, fTMO, 0, maxDe(fTMO)) + pie();
+    }
+    case "fcr-cartera": {
+      if(!cart) return tablaGlobal() + pie();
+      var porFCR = cart.filter(function(c){ return c.fcr != null; }).sort(function(a,b){ return a.fcr - b.fcr; });
+      return barras("FCR por cartera · " + mesNombre + " (más bajo arriba)",
+        porFCR.map(function(c){ return {et: c.cartera, v: c.fcr, txt: fmtPct1(c.fcr)}; }), 0, 100) + pie();
+    }
+    case "encuestas-cartera": {
+      if(!cart) return tablaGlobal() + pie();
+      var porEnc = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
+      var fEnc = porEnc.map(function(c){ return {et: c.cartera, v: c.encuestas, txt: fmtInt(c.encuestas)}; });
+      return barras("Encuestas por cartera · " + mesNombre + " (menos arriba)", fEnc, 0, maxDe(fEnc)) + pie();
+    }
+    case "asa-asesor":
+    case "asa-asesor-mejor": {
+      if(!ases) return tablaGlobal() + pie();
+      var porASA = ases.filter(function(a){ return a.asa_seg != null && (a.atendidas || 0) >= 20; })
+        .sort(function(a,b){ return b.asa_seg - a.asa_seg; });
+      if(p.vista === "asa-asesor-mejor") porASA.reverse();
+      porASA = porASA.slice(0, 8);
+      tit = "ASA por asesor · " + mesNombre + (p.vista === "asa-asesor" ? " (más tarda arriba)" : " (menos tarda arriba)");
+      var fASA = porASA.map(function(a){ return {et: a.nombre, v: a.asa_seg, txt: a.asa_seg + " s"}; });
+      return barras(tit, fASA, 0, maxDe(fASA)) + pie();
+    }
+    case "ns-cambio": {
+      if(!serie || serie.length < 2) return tablaGlobal() + pie();
+      var ult6 = serie.slice(-6);
+      var fSer = ult6.map(function(s){ return {et: nombreMes(s.mes), v: s.ns, txt: fmtPct1(s.ns)}; });
+      var ultM = serie[serie.length - 1], antM = serie[serie.length - 2];
+      var deltaTxt = "De " + nombreMes(antM.mes) + " a " + nombreMes(ultM.mes) + ": " +
+        fmtDelta(Math.round((ultM.ns - antM.ns) * 10) / 10);
+      return barras("NS por mes", fSer, 0, 100) +
+        "<div class='ex-gfuente'>" + esc(deltaTxt) + "</div>" + pie();
+    }
+    case "misiones-semana": {
+      if(!semC) return tablaGlobal() + pie();
+      var riesgos = semC.map(function(c){
+        var fails = 0;
+        if(c.ns != null && c.ns < 90) fails++;
+        if(tmoC(c) != null && tmoC(c) > 600) fails++;
+        if(c.abandono_gt5 != null && c.abandono_gt5 > 5) fails++;
+        var at = (c.recibidas && c.atendidas != null) ? (c.atendidas / c.recibidas * 100) : null;
+        if(at != null && at <= 90) fails++;
+        return {et: c.cartera, v: fails, txt: fails + " en riesgo · NS " + fmtPct1(c.ns)};
+      }).sort(function(a,b){ return b.v - a.v; });
+      return barras("Misiones en riesgo esta semana (más arriba)", riesgos, 0, 4) + pie();
+    }
+    case "nps-cartera": {
+      if(!cart) return tablaGlobal() + pie();
+      var porNPS = cart.filter(function(c){ return npsNum(c) != null; }).sort(function(a,b){ return npsNum(b) - npsNum(a); });
+      var fNPS = porNPS.map(function(c){ return {et: c.cartera, v: npsNum(c), txt: fmtNPS(c.nps)}; });
+      var minN = Math.min.apply(null, fNPS.map(function(f){ return f.v; }));
+      return barras("NPS por cartera · " + mesNombre + " (más alto arriba)", fNPS, Math.min(0, minN), maxDe(fNPS)) + pie();
+    }
+    case "abandono-cartera": {
+      if(!cart) return tablaGlobal() + pie();
+      var porAb = cart.filter(function(c){ return c.abandono_gt5 != null; }).sort(function(a,b){ return b.abandono_gt5 - a.abandono_gt5; });
+      var fAb = porAb.map(function(c){ return {et: c.cartera, v: c.abandono_gt5, txt: fmtPct1(c.abandono_gt5)}; });
+      return barras("Abandono > 5 s por cartera · " + mesNombre + " (más arriba)", fAb, 0, maxDe(fAb)) + pie();
+    }
+    case "demoradas-cartera": {
+      if(!cart) return tablaGlobal() + pie();
+      var porDem = cart.filter(function(c){ return c.demoradas != null; }).sort(function(a,b){ return b.demoradas - a.demoradas; });
+      var fDem = porDem.map(function(c){ return {et: c.cartera, v: c.demoradas, txt: fmtInt(c.demoradas)}; });
+      return barras("Demoradas por cartera · " + mesNombre + " (más arriba)", fDem, 0, maxDe(fDem)) + pie();
+    }
+    case "atendidas-cartera": {
+      if(!cart) return tablaGlobal() + pie();
+      var porAte = cart.filter(function(c){ return c.atendidas != null; }).sort(function(a,b){ return b.atendidas - a.atendidas; });
+      var fAte = porAte.map(function(c){ return {et: c.cartera, v: c.atendidas, txt: fmtInt(c.atendidas)}; });
+      return barras("Atendidas por cartera · " + mesNombre + " (más arriba)", fAte, 0, maxDe(fAte)) + pie();
+    }
+    case "atendidas-asesor": {
+      if(!ases) return tablaGlobal() + pie();
+      var porTop = ases.slice().sort(function(a,b){ return (b.atendidas || 0) - (a.atendidas || 0); }).slice(0, 8);
+      var fTop = porTop.map(function(a){ return {et: a.nombre, v: a.atendidas || 0, txt: fmtInt(a.atendidas)}; });
+      return barras("Más atendidas por asesor · " + mesNombre, fTop, 0, maxDe(fTop)) + pie();
+    }
+    case "apoyo": {
+      var apoyo = (SNAPSHOT.apoyo || []).slice().sort(function(a,b){ return a.ns - b.ns; });
+      return barras("NS más bajo por asesor (foto del 30 nov)",
+        apoyo.map(function(a){ return {et: a.nombre, v: a.ns, txt: fmtPct1(a.ns)}; }), 0, 100) + pie();
+    }
+    default:
+      return tablaGlobal() + pie();
+  }
 }
 function colaExamenes(){
   try{ return JSON.parse(localStorage.getItem("bino-examenes-pendientes") || "[]"); }catch(e){ return []; }
@@ -1324,11 +1577,16 @@ function lanzarExamen(forzado){
   ocultarBocadillo();
   var card = $("ex-card"), overlay = $("bino-examen");
   var nombre = "", preguntas = [], respuestas = [], idx = 0, examenFuente = null;
+  /* Rondas (2026-12-01): claves de preguntas ya hechas en esta sesión, para
+     que cada ronda traiga 5 frescas; ronda 1 sin gráficos (prueba en frío). */
+  var ronda = 1, usadas = {}, consulto = {};
+  function marcarUsadas(lista){ lista.forEach(function(p){ usadas[p.clave] = true; }); }
   overlay.classList.add("on");
   function pasoNombre(){
     card.innerHTML =
       "<h2>Examen con Bino</h2>" +
       "<p class='ex-sub'>5 preguntas sobre el tablero y sus datos. Es individual y toma 2 minutos. " +
+      "Hay que sacar 5/5: si repruebas, viene otra ronda con preguntas nuevas hasta aprobar. " +
       "Primero dime tu nombre: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo.</p>" +
       "<label for='ex-nombre'>Tu nombre</label>" +
       "<input type='text' id='ex-nombre' placeholder='Ej. Karen Fernanda' autocomplete='off'>" +
@@ -1343,8 +1601,9 @@ function lanzarExamen(forzado){
       btn.disabled = true; btn.textContent = "Cargando datos en vivo…";
       refrescarDatosExamen().then(function(res){
         examenFuente = res;
-        preguntas = generarPreguntas();
-        respuestas = []; idx = 0;
+        preguntas = generarPreguntas(usadas);
+        marcarUsadas(preguntas);
+        respuestas = []; idx = 0; consulto = {};
         pasoPregunta();
       });
     };
@@ -1353,19 +1612,40 @@ function lanzarExamen(forzado){
   }
   function pasoPregunta(){
     var p = preguntas[idx];
-    var html = "<div class='ex-prog'>PREGUNTA " + (idx + 1) + " DE " + preguntas.length + "</div>" +
+    var html = "<div class='ex-prog'>PREGUNTA " + (idx + 1) + " DE " + preguntas.length + " · RONDA " + ronda + "</div>" +
       "<div class='ex-fuente" + (examenFuente && examenFuente.foto ? " foto" : "") + "'>" + esc(examenFuente ? examenFuente.fuente : stamp()) + "</div>" +
       "<p class='ex-preg'>" + esc(p.pregunta) + "</p>";
+    if(ronda >= 2){
+      html += "<button class='ex-graf-btn' type='button' id='ex-ver-grafico'>Ver gráfico</button>" +
+        "<div class='ex-graf' id='ex-grafico' hidden></div>";
+    }
     p.opciones.forEach(function(op, i){
       html += "<button class='ex-op' type='button' data-i='" + i + "'>" + esc(op) + "</button>";
     });
     card.innerHTML = html;
+    var btnGraf = $("ex-ver-grafico");
+    if(btnGraf){
+      btnGraf.addEventListener("click", function(){
+        var panel = $("ex-grafico");
+        if(!panel) return;
+        if(panel.hidden){
+          if(!panel.innerHTML) panel.innerHTML = graficoPregunta(p);
+          panel.hidden = false;
+          consulto[idx] = true;
+          btnGraf.textContent = "Ocultar gráfico";
+        } else {
+          panel.hidden = true;
+          btnGraf.textContent = "Ver gráfico";
+        }
+      });
+    }
     var botones = card.querySelectorAll(".ex-op");
     botones.forEach(function(b){
       b.addEventListener("click", function(){
         var elegida = p.opciones[Number(b.getAttribute("data-i"))];
         var ok = elegida === p.correcta;
-        respuestas.push({pregunta:p.pregunta, opcion:elegida, correcta:ok});
+        respuestas.push({pregunta:p.pregunta, opcion:elegida, correcta:ok,
+          correctaTexto:p.correcta, clave:p.clave, consultoGrafico: !!consulto[idx]});
         botones.forEach(function(x){ x.disabled = true; });
         b.classList.add(ok ? "ok" : "mal");
         if(!ok){
@@ -1382,25 +1662,34 @@ function lanzarExamen(forzado){
   }
   function pasoResultado(){
     var puntaje = respuestas.filter(function(r){ return r.correcta; }).length;
+    var aprobado = puntaje === preguntas.length;
     var payload = {
       nombre: nombre, fechaISO: new Date().toISOString(),
-      puntaje: puntaje, total: preguntas.length,
+      puntaje: puntaje, total: preguntas.length, ronda: ronda,
       respuestas: respuestas, origen: "portada",
       fuente: examenFuente ? examenFuente.fuente : "sin dato",
       vivo: !!(examenFuente && examenFuente.vivo)
     };
     var html = "<h2>Resultado</h2>" +
+      "<div class='ex-prog'>RONDA " + ronda + "</div>" +
       "<div class='ex-puntaje'>" + puntaje + " / " + preguntas.length + "</div>" +
-      "<p class='ex-res'>" + (puntaje === preguntas.length ? "¡Perfecto, " + esc(nombre) + "! Te sabes el tablero de memoria." :
+      "<p class='ex-res'>" + (aprobado ? "¡Perfecto, " + esc(nombre) + "! Te sabes el tablero de memoria." :
         puntaje >= 3 ? "Bien, " + esc(nombre) + ". Ya usas el tablero, no solo lo miras." :
         "Tranquilo, " + esc(nombre) + ". Pícame cuando quieras y te explico los números.") + "</p>" +
+      (aprobado ? "" : "<p class='ex-res'>El tablero sigue bloqueado: necesitas 5/5 para seguir. La siguiente ronda trae 5 preguntas nuevas.</p>") +
       "<ul class='ex-lista'>" + respuestas.map(function(r){
-        return "<li>" + (r.correcta ? "✓" : "✕") + " " + esc(r.pregunta) + " — <b>" + esc(r.opcion) + "</b></li>";
+        return "<li>" + (r.correcta ? "✓" : "✕") + " " + esc(r.pregunta) + " — <b>" + esc(r.opcion) + "</b>" +
+          (r.correcta ? "" : " (correcta: <b>" + esc(r.correctaTexto) + "</b>)") +
+          (r.consultoGrafico ? " <span class='ex-consulto'>📊 gráfico</span>" : "") + "</li>";
       }).join("") + "</ul>" +
       "<div class='ex-envio' id='ex-envio'>Enviando resultado…</div>" +
-      "<button class='ex-btn' type='button' id='ex-cerrar'>Cerrar y seguir con el tablero</button>";
+      (aprobado
+        ? "<button class='ex-btn' type='button' id='ex-cerrar'>Cerrar y seguir con el tablero</button>"
+        : "<button class='ex-btn' type='button' id='ex-nueva-ronda'>Nueva ronda — 5 preguntas nuevas</button>");
     card.innerHTML = html;
-    try{ sessionStorage.setItem("bino-examen-hecho", "1"); }catch(e){}
+    /* Solo al aprobar se marca la sesión: mientras no haya 5/5 no hay cierre
+       (ni botón, ni Esc, ni click fuera: el modal no tiene otra salida). */
+    if(aprobado){ try{ sessionStorage.setItem("bino-examen-hecho", "1"); }catch(e){} }
     enviarExamen(payload).then(function(ok){
       var el = $("ex-envio"); if(!el) return;
       if(ok){ el.textContent = "Resultado enviado."; }
@@ -1410,12 +1699,28 @@ function lanzarExamen(forzado){
         el.classList.add("pendiente");
       }
     });
-    $("ex-cerrar").addEventListener("click", function(){
-      overlay.classList.remove("on");
-      examenAbierto = false;
-      examenFetchPromise = null;
-      programarCiclo();
-    });
+    if(aprobado){
+      $("ex-cerrar").addEventListener("click", function(){
+        overlay.classList.remove("on");
+        examenAbierto = false;
+        examenFetchPromise = null;
+        programarCiclo();
+      });
+    } else {
+      $("ex-nueva-ronda").addEventListener("click", function(){
+        var btn = $("ex-nueva-ronda");
+        btn.disabled = true; btn.textContent = "Cargando datos en vivo…";
+        examenFetchPromise = null;
+        refrescarDatosExamen().then(function(res){
+          examenFuente = res;
+          ronda++;
+          preguntas = generarPreguntas(usadas);
+          marcarUsadas(preguntas);
+          respuestas = []; idx = 0; consulto = {};
+          pasoPregunta();
+        });
+      });
+    }
   }
   pasoNombre();
 }
@@ -1955,6 +2260,11 @@ function runSelfTest(){
     check("examen: preguntas ordenadas por importancia (peso desc)", preg.every(function(p,i){ return i === 0 || preg[i-1].peso >= p.peso; }));
     check("examen: primera pregunta es la alerta mayor (peor NS)", /peor NS|NS más bajo/.test(preg[0].pregunta));
     check("examen: cola local disponible", typeof colaExamenes === "function");
+    var clavesR1 = {};
+    preg.forEach(function(p){ clavesR1[p.clave] = true; });
+    var pregR2 = generarPreguntas(clavesR1);
+    check("examen: ronda 2 trae 5 preguntas nuevas (sin repetir claves)", pregR2.length === 5 && pregR2.every(function(p){ return !clavesR1[p.clave]; }));
+    check("examen: cada pregunta trae clave y vista de gráfico", preg.every(function(p){ return p.clave && p.vista; }));
     check("sin errores JS", window.__binoErrs.length === 0);
     if(window.__binoErrs.length) out.push("ERRORES: " + window.__binoErrs.join(" | "));
   }catch(e){ out.push("ERROR " + (e && e.message)); }
@@ -1966,6 +2276,7 @@ function runSelfTest(){
 
 /* ---------- ganchos de prueba (examen) ---------- */
 window.__binoGenerarPreguntas = generarPreguntas;
+window.__binoPoolExamen = function(){ return candidatasExamen().map(function(c){ return c.clave; }); };
 window.__binoRefrescarExamen = refrescarDatosExamen;
 window.__binoSetDatos = function(j){ state.data = adaptar(j); state.live = true; return true; };
 
