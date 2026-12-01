@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contornos por grupo — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .iso { fill: none; stroke-linejoin: round; stroke-linecap: round;
+    opacity: 0; transition: opacity .5s ease; }
+  .iso.on { opacity: 1; }
+  .grupo { transition: opacity .5s ease; }
+  .grupo.apagado { opacity: .12; }
+  .leyenda { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 2px; }
+  .leyenda button { display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid #dbe4ef; background: #fff; border-radius: 999px;
+    padding: 6px 13px; font-size: 13px; cursor: pointer; font-family: inherit; color: #33475b; }
+  .leyenda button .sw { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .leyenda button.activo { border-width: 2px; font-weight: 600; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .iso, .grupo { transition: none; opacity: 1; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Contornos por grupo — multi-grupo superpuesto</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="leyenda" role="group" aria-label="Grupos">
+      <button data-g="0" class="activo"><span class="sw" style="background:#2a78d6"></span>Grupo A</button>
+      <button data-g="1" class="activo"><span class="sw" style="background:#1baf7a"></span>Grupo B</button>
+      <button data-g="2" class="activo"><span class="sw" style="background:#eb6834"></span>Grupo C</button>
+      <button data-g="todos" class="activo" style="border-style:dashed">Todos</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Isolíneas de densidad de tres grupos sobre el mismo plano">
+      <g id="grid"></g>
+      <g id="grupos"></g>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="stats">
+      <div class="stat">Grupo A &middot; pico<b id="picoA">&mdash;</b><span>espera y duración más frecuentes</span></div>
+      <div class="stat">Grupo B &middot; pico<b id="picoB">&mdash;</b><span>espera y duración más frecuentes</span></div>
+      <div class="stat">Grupo C &middot; pico<b id="picoC">&mdash;</b><span>espera y duración más frecuentes</span></div>
+    </div>
+    <p class="readout" id="readout">Tres distribuciones en un solo plano: se ve dónde se solapa cada grupo y dónde se separa. Pica un grupo en la leyenda para verlo solo.</p>
+    <p class="nota">Cada grupo tiene su propia densidad (KDE 2D). La comparación es por color, sin paneles separados.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  function norm(pts) {
+    return pts.map(function (p) {
+      return { x: (p.x - X0) / (X1 - X0), y: (p.y - Y0) / (Y1 - Y0) };
+    });
+  }
+  var grupos = [
+    { nombre: "A", color: "#2a78d6", pts: CK.mezcla(CK.mulberry32(51),
+      [{ mx: 40, my: 6.5, sx: 13, sy: 2.2, rho: 0.35, n: 200 }]) },
+    { nombre: "B", color: "#1baf7a", pts: CK.mezcla(CK.mulberry32(52),
+      [{ mx: 75, my: 12, sx: 14, sy: 2.6, rho: -0.25, n: 200 }]) },
+    { nombre: "C", color: "#eb6834", pts: CK.mezcla(CK.mulberry32(53),
+      [{ mx: 60, my: 9, sx: 22, sy: 4.5, rho: 0.1, n: 160 }]) }
+  ];
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var gruposG = document.getElementById("grupos");
+  var FRACS = [0.15, 0.35, 0.55, 0.75];
+  var timers = [];
+  var capas = [];
+
+  function dibujar(animar) {
+    timers.forEach(clearTimeout); timers = [];
+    gruposG.innerHTML = ""; capas = [];
+    grupos.forEach(function (g, gi) {
+      var capa = CK.el("g", { "class": "grupo", id: "grupo" + gi }, gruposG);
+      capas.push(capa);
+      var k = CK.kde2d(norm(g.pts), 0, 1, 0, 1, 60, 40, 0.12);
+      var max = CK.kdeMax(k);
+      var niveles = FRACS.map(function (f) { return f * max; });
+      var bi = 0, i;
+      for (i = 0; i < k.grid.length; i++) if (k.grid[i] > k.grid[bi]) bi = i;
+      var pu = (bi % k.nx + 0.5) / k.nx, pv = (Math.floor(bi / k.nx) + 0.5) / k.ny;
+      document.getElementById("pico" + g.nombre).textContent =
+        Math.round(pu * X1) + " s · " + (pv * Y1).toFixed(1) + " min";
+      var paths = [];
+      niveles.forEach(function (nv, li) {
+        CK.isolineas(k, nv).forEach(function (ln) {
+          var p = CK.el("path", {
+            "class": "iso", d: CK.pathDe(ln, px, py, true),
+            stroke: g.color, "stroke-width": (1.4 + li * 0.4).toFixed(1),
+            "stroke-opacity": (0.45 + li * 0.15).toFixed(2)
+          }, capa);
+          paths.push(p);
+        });
+      });
+      // entrada en cascada: un grupo tras otro, de fuera hacia dentro
+      paths.forEach(function (p, j) {
+        var delay = reducido || !animar ? 0 : gi * 500 + j * 80;
+        if (delay) timers.push(setTimeout(function () { p.classList.add("on"); }, delay));
+        else p.classList.add("on");
+      });
+    });
+  }
+
+  var solo = null; // null = todos
+  var botones = Array.prototype.slice.call(document.querySelectorAll(".leyenda button"));
+  botones.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var g = btn.getAttribute("data-g");
+      if (g === "todos") { solo = null; }
+      else { solo = solo === +g ? null : +g; }
+      botones.forEach(function (b) {
+        var bg = b.getAttribute("data-g");
+        b.classList.toggle("activo", solo === null || bg === "todos" ? true : +bg === solo);
+        if (bg === "todos") b.classList.toggle("activo", solo === null);
+      });
+      capas.forEach(function (capa, gi) {
+        capa.classList.toggle("apagado", solo !== null && gi !== solo);
+      });
+      document.getElementById("readout").innerHTML = solo === null
+        ? "Tres distribuciones en un solo plano: se ve dónde se solapa cada grupo y dónde se separa. Pica un grupo en la leyenda para verlo solo."
+        : "Solo el <b>Grupo " + grupos[solo].nombre + "</b>: sus curvas quedan y las demás se desvanecen. " +
+          (solo === 2 ? "El grupo C es el más disperso: su pico es bajo y ancho." :
+           solo === 1 ? "El grupo B concentra esperas largas con duraciones altas." :
+           "El grupo A concentra esperas cortas con duraciones bajas.");
+    });
+  });
+  dibujar(true);
+})();
+</script>
+</body>
+</html>

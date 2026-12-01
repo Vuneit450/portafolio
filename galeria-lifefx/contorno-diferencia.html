@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contorno de diferencia (A − B) — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .iso { fill: none; stroke-linejoin: round; stroke-linecap: round; opacity: .5; }
+  .iso.cero { stroke: #33475b; stroke-width: 2; opacity: .8; stroke-dasharray: 6 3; }
+  .zona-max { fill: none; stroke-width: 2.5; opacity: 0; transition: opacity .6s ease; }
+  .zona-max.on { opacity: 1; animation: late 2s ease-in-out infinite; }
+  @keyframes late { 0%,100% { stroke-width: 2.5; } 50% { stroke-width: 4.5; } }
+  .escala { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #7a8a9b; margin-top: 6px; }
+  .escala .rampa { flex: 1; height: 10px; border-radius: 5px;
+    background: linear-gradient(90deg,#2a78d6,#a9c6ee,#ffffff,#f5b5a0,#eb6834); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .zona-max { transition: none; opacity: 1; }
+    .zona-max.on { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Contorno de diferencia — A − B</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Comparación">
+      <button id="btnAB" class="active">A − B</button>
+      <button id="btnBA">B − A</button>
+      <button id="btnVer">Ver A y B tenues</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Mapa de diferencia de densidades entre dos grupos">
+      <g id="grid"></g>
+      <image id="dif" x="52" y="20" width="568" height="280" preserveAspectRatio="none"/>
+      <g id="isos"></g>
+      <circle id="zonaMax" class="zona-max" r="9"/>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="escala"><span>Más B (azul)</span><div class="rampa"></div><span>Más A (rojo)</span></div>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#eb6834"></i>Rojo: ahí domina el grupo A</span>
+      <span><i class="dot" style="background:#2a78d6"></i>Azul: ahí domina el grupo B</span>
+      <span><i class="dot" style="background:#33475b"></i>Línea punteada: diferencia cero</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Mayor diferencia<b id="difMax">&mdash;</b><span>la zona donde más domina un grupo</span></div>
+      <div class="stat">Pico del grupo A<b id="picoA">&mdash;</b><span>espera y duración más frecuentes</span></div>
+      <div class="stat">Pico del grupo B<b id="picoB">&mdash;</b><span>espera y duración más frecuentes</span></div>
+    </div>
+    <p class="readout" id="readout">La resta de dos densidades: de un vistazo se ve en qué zona del plano un grupo domina al otro, sin comparar dos mapas.</p>
+    <p class="nota">Comparación por resta, no por superposición: un solo mapa. El botón intercambia A y B y los colores se invierten.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  function norm(pts) {
+    return pts.map(function (p) {
+      return { x: (p.x - X0) / (X1 - X0), y: (p.y - Y0) / (Y1 - Y0) };
+    });
+  }
+  var ptsA = CK.mezcla(CK.mulberry32(111), [{ mx: 40, my: 6.5, sx: 13, sy: 2.2, rho: 0.3, n: 220 }]);
+  var ptsB = CK.mezcla(CK.mulberry32(112), [{ mx: 85, my: 13, sx: 13, sy: 2.6, rho: -0.2, n: 220 }]);
+  var kA = CK.kde2d(norm(ptsA), 0, 1, 0, 1, 60, 40, 0.12);
+  var kB = CK.kde2d(norm(ptsB), 0, 1, 0, 1, 60, 40, 0.12);
+  var maxA = CK.kdeMax(kA), maxB = CK.kdeMax(kB);
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var img = document.getElementById("dif");
+  var isosG = document.getElementById("isos");
+  var zonaMax = document.getElementById("zonaMax");
+  var canvas = document.createElement("canvas");
+  var sentido = 1; // 1 = A-B, -1 = B-A
+  var verAmbos = false;
+
+  // pinta la diferencia en el canvas: divergente azul -> blanco -> rojo
+  function pintarDif() {
+    var nx = kA.nx, ny = kA.ny;
+    canvas.width = nx; canvas.height = ny;
+    var ctx = canvas.getContext("2d");
+    var imagen = ctx.createImageData(nx, ny);
+    var dmax = 0, i, d;
+    for (i = 0; i < nx * ny; i++) {
+      d = sentido * (kA.grid[i] / maxA - kB.grid[i] / maxB);
+      if (Math.abs(d) > dmax) dmax = Math.abs(d);
+    }
+    for (i = 0; i < nx * ny; i++) {
+      d = sentido * (kA.grid[i] / maxA - kB.grid[i] / maxB) / dmax; // -1..1
+      var y = ny - 1 - Math.floor(i / nx), x = i % nx, o = (y * nx + x) * 4;
+      var a = Math.min(1, Math.abs(d) * 1.4);
+      var r, g, b;
+      if (d >= 0) { r = 235; g = Math.round(104 + (255 - 104) * (1 - a)); b = Math.round(52 + (255 - 52) * (1 - a)); }
+      else { r = Math.round(42 + (255 - 42) * (1 - a)); g = Math.round(120 + (255 - 120) * (1 - a)); b = Math.round(214 + (255 - 214) * (1 - a)); }
+      imagen.data[o] = r; imagen.data[o + 1] = g; imagen.data[o + 2] = b;
+      imagen.data[o + 3] = Math.round(40 + 215 * a);
+    }
+    ctx.putImageData(imagen, 0, 0);
+    img.setAttribute("href", canvas.toDataURL());
+    // zona de mayor diferencia
+    var bi = 0, bd = 0;
+    for (i = 0; i < nx * ny; i++) {
+      d = Math.abs(sentido * (kA.grid[i] / maxA - kB.grid[i] / maxB));
+      if (d > bd) { bd = d; bi = i; }
+    }
+    var pu = (bi % nx + 0.5) / nx, pv = (Math.floor(bi / nx) + 0.5) / ny;
+    zonaMax.setAttribute("cx", px(pu));
+    zonaMax.setAttribute("cy", py(pv));
+    zonaMax.setAttribute("stroke", sentido * (kA.grid[bi] / maxA - kB.grid[bi] / maxB) >= 0 ? "#eb6834" : "#2a78d6");
+    zonaMax.classList.add("on");
+    document.getElementById("difMax").textContent =
+      Math.round(pu * X1) + " s · " + (pv * Y1).toFixed(1) + " min";
+  }
+  function pintarIsos() {
+    isosG.innerHTML = "";
+    if (!verAmbos) return;
+    [[kA, "#eb6834"], [kB, "#2a78d6"]].forEach(function (par) {
+      var kk = par[0], col = par[1], mx = CK.kdeMax(kk);
+      [0.2, 0.5, 0.8].forEach(function (f) {
+        CK.isolineas(kk, f * mx).forEach(function (ln) {
+          CK.el("path", { "class": "iso", d: CK.pathDe(ln, px, py, true), stroke: col, "stroke-width": 1.4 }, isosG);
+        });
+      });
+    });
+    // línea de diferencia cero
+    var difK = { grid: new Float64Array(kA.nx * kA.ny), nx: kA.nx, ny: kA.ny, x0: 0, x1: 1, y0: 0, y1: 1, h: 0.12 };
+    for (var i = 0; i < difK.grid.length; i++) difK.grid[i] = kA.grid[i] / maxA - kB.grid[i] / maxB;
+    CK.isolineas(difK, 0).forEach(function (ln) {
+      CK.el("path", { "class": "iso cero", d: CK.pathDe(ln, px, py, true) }, isosG);
+    });
+  }
+  function picoDe(k, mx) {
+    var bi = 0, i;
+    for (i = 0; i < k.grid.length; i++) if (k.grid[i] > k.grid[bi]) bi = i;
+    return Math.round(((bi % k.nx) + 0.5) / k.nx * X1) + " s · " +
+      (((Math.floor(bi / k.nx) + 0.5) / k.ny) * Y1).toFixed(1) + " min";
+  }
+  document.getElementById("picoA").textContent = picoDe(kA, maxA);
+  document.getElementById("picoB").textContent = picoDe(kB, maxB);
+
+  function aplicar() {
+    document.getElementById("btnAB").classList.toggle("active", sentido === 1);
+    document.getElementById("btnBA").classList.toggle("active", sentido === -1);
+    document.getElementById("btnVer").classList.toggle("active", verAmbos);
+    pintarDif();
+    pintarIsos();
+  }
+  document.getElementById("btnAB").addEventListener("click", function () {
+    sentido = 1; aplicar();
+    document.getElementById("readout").textContent =
+      "A − B: rojo donde domina A, azul donde domina B.";
+  });
+  document.getElementById("btnBA").addEventListener("click", function () {
+    sentido = -1; aplicar();
+    document.getElementById("readout").textContent =
+      "B − A: los colores se invierten; ahora el rojo es donde domina B.";
+  });
+  document.getElementById("btnVer").addEventListener("click", function () {
+    verAmbos = !verAmbos; aplicar();
+  });
+  aplicar();
+})();
+</script>
+</body>
+</html>

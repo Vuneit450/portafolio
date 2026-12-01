@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · fundido-area — Área A ↔ B con fundido</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Área A ↔ B con fundido <code>fundido-area</code></h1>
+<p class="desc">La misma área en dos periodos: al pulsar el botón el área se morphosea del Mes A al Mes B mientras la línea de meta queda fija como referencia.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Área de ejemplo que se morphosea entre dos periodos con botón, con línea de meta fija"></svg>
+</div>
+<div class="ctrl"><button id="btnA" aria-pressed="true">Mes A</button><button id="btnB" aria-pressed="false">Mes B</button><span class="chip" id="etiqueta">Mes A</span><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 12 puntos por periodo, meta fija en 80. El morph interpola la altura de cada punto y redibuja la curva suave (Catmull-Rom → Bézier) en 700 ms.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/fundido-area.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/fundido-area.js) ===== */
+// Área A ↔ B con fundido: el área morphosea entre los dos periodos
+// interpolando la altura de cada punto y redibujando la curva suave
+// (Catmull-Rom → Bézier); la línea de meta queda fija como referencia.
+LifeFX.efecto('fundido-area', { titulo: 'Área A ↔ B con fundido', para: ['area'], costo: 'bajo', descripcion: 'La misma área en dos periodos: al pulsar el botón el área se morphosea del periodo A al periodo B mientras la línea de meta queda fija como referencia.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS, W = 640, H = 340;
+  var valA = c.valA, valB = c.valB, meses = c.meses, meta = c.meta;
+  var L = 44, R = 16, T = 26, B = 40, PW = W - L - R, PH = H - T - B;
+  function X(i) { return L + PW * i / (valA.length - 1); }
+  function Y(v) { return T + PH * (1 - v / 100); }
+  var rej = u.mk('g', { stroke: '#e3e9f2', 'stroke-width': 1 });
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    rej.appendChild(u.mk('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+    var t = u.mk('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6b7a94' }); t.textContent = v; rej.appendChild(t);
+  });
+  meses.forEach(function (m, i) { var t = u.mk('text', { x: X(i), y: H - 14, 'text-anchor': 'middle', 'font-size': 11, fill: '#6b7a94' }); t.textContent = m; rej.appendChild(t); });
+  svg.appendChild(rej);
+  var defs = u.mk('defs', {});
+  var grad = u.mk('linearGradient', { id: u.id('ga'), x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad.appendChild(u.mk('stop', { offset: '0%', 'stop-color': '#14b8d4', 'stop-opacity': 0.55 }));
+  grad.appendChild(u.mk('stop', { offset: '100%', 'stop-color': '#14b8d4', 'stop-opacity': 0.06 }));
+  defs.appendChild(grad); svg.appendChild(defs);
+  var gid = grad.getAttribute('id');
+  var metaLine = u.mk('line', { x1: L, x2: W - R, y1: Y(meta), y2: Y(meta), stroke: '#eb6834', 'stroke-width': 2, 'stroke-dasharray': '7 5' }); svg.appendChild(metaLine);
+  var metaTxt = u.mk('text', { x: W - R, y: Y(meta) - 7, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 700, fill: '#eb6834' }); metaTxt.textContent = 'Meta ' + meta; svg.appendChild(metaTxt);
+  var area = u.mk('path', { fill: 'url(#' + gid + ')' }); svg.appendChild(area);
+  var cur = u.mk('path', { fill: 'none', stroke: '#14466b', 'stroke-width': 3, 'stroke-linejoin': 'round' }); svg.appendChild(cur);
+  var dots = valA.map(function (v, i) { return svg.appendChild(u.mk('circle', { cx: X(i), cy: Y(v), r: 4.5, fill: '#fff', stroke: '#14466b', 'stroke-width': 2.5 })); });
+  function suave(pts) {
+    var d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    return d;
+  }
+  var estado = 'A', vals = valA.slice();
+  function pintar(vs) {
+    var pts = vs.map(function (v, i) { return [X(i), Y(v)]; });
+    var d = suave(pts);
+    cur.setAttribute('d', d);
+    area.setAttribute('d', d + ' L' + X(vs.length - 1) + ' ' + (H - B) + ' L' + X(0) + ' ' + (H - B) + ' Z');
+    dots.forEach(function (dot, i) { dot.setAttribute('cy', Y(vs[i])); });
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function ir(destino) {
+    if (destino === estado) return;
+    estado = destino;
+    var de = vals.slice(), a = destino === 'A' ? valA : valB;
+    if (c.btnA) c.btnA.setAttribute('aria-pressed', destino === 'A' ? 'true' : 'false');
+    if (c.btnB) c.btnB.setAttribute('aria-pressed', destino === 'B' ? 'true' : 'false');
+    if (c.etiqueta) c.etiqueta.textContent = destino === 'A' ? 'Mes A' : 'Mes B';
+    if (c.lectura) {
+      var sobreA = valA.filter(function (v) { return v >= meta; }).length, sobreB = valB.filter(function (v) { return v >= meta; }).length;
+      c.lectura.textContent = 'Meses sobre la meta ' + meta + ': Mes A ' + sobreA + '/12 · Mes B ' + sobreB + '/12.';
+    }
+    if (document.body.classList.contains('noanim')) { vals = a.slice(); pintar(vals); return; }
+    var t0 = null, D = 700;
+    function f(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = ease(p);
+      vals = de.map(function (v, i) { return v + (a[i] - v) * e; });
+      pintar(vals);
+      if (p < 1) requestAnimationFrame(f); else { vals = a.slice(); pintar(vals); }
+    }
+    requestAnimationFrame(f);
+  }
+  if (c.btnA) c.btnA.addEventListener('click', function () { ir('A'); });
+  if (c.btnB) c.btnB.addEventListener('click', function () { ir('B'); });
+  if (c.lectura) {
+    var sA = valA.filter(function (v) { return v >= meta; }).length, sB = valB.filter(function (v) { return v >= meta; }).length;
+    c.lectura.textContent = 'Meses sobre la meta ' + meta + ': Mes A ' + sA + '/12 · Mes B ' + sB + '/12.';
+  }
+  pintar(vals);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 12 meses, Mes A vs Mes B, meta 80 (valores genéricos 0–100). */
+(function () {
+  var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var valA = [58, 62, 66, 61, 70, 74, 71, 78, 76, 82, 79, 85];
+  var valB = [64, 68, 63, 72, 76, 73, 80, 84, 81, 88, 86, 91];
+  LifeFX.efectos['fundido-area'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, meses: meses, valA: valA, valB: valB, meta: 80, btnA: document.getElementById('btnA'), btnB: document.getElementById('btnB'), etiqueta: document.getElementById('etiqueta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

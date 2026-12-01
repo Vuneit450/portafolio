@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · flujo-decision — Diagrama de decisión con recorrido</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button:disabled{background:#9fb0c4;cursor:default}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.estado{font-size:14px;color:#14466b;margin:10px 0 0;font-weight:600}
+.nodo{fill:#fff;stroke:#14466b;stroke-width:2}
+.rombo{fill:#fff;stroke:#14466b;stroke-width:2}
+.fin{fill:#eaf7f0;stroke:#1baf7a;stroke-width:2}
+.txt{fill:#16203a;font-size:13px;text-anchor:middle}
+.txt.ch{font-size:12.5px}
+.flecha{stroke:#9fb0c4;stroke-width:2;fill:none}
+.flecha.recorrido{stroke:#1baf7a}
+.flecha.atenuada{stroke:#dfe5ee}
+.rotulo{fill:#6b7a94;font-size:12px;text-anchor:middle}
+#ficha{fill:#eb6834;stroke:#fff;stroke-width:2}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de flujo</span></header>
+<main>
+<h1>Diagrama de decisión con recorrido <code>flujo-decision</code></h1>
+<p class="desc">Un flujograma clásico con rombos de decisión: tú eliges Sí o No en cada rombo y una ficha viaja por la flecha elegida; el camino no elegido se atenúa y el recorrido queda marcado como ruta.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Diagrama de decisión con dos rombos">
+<defs><marker id="mGris" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9fb0c4"/></marker><marker id="mVerde" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1baf7a"/></marker></defs>
+<g id="flechas">
+<path id="a0" class="flecha" d="M120,180 H170" marker-end="url(#mGris)"/>
+<path id="a1" class="flecha" d="M250,130 V64 H300" marker-end="url(#mGris)"/>
+<path id="a2" class="flecha" d="M330,180 H390" marker-end="url(#mGris)"/>
+<path id="a3" class="flecha" d="M550,180 H590 V290 H560" marker-end="url(#mGris)"/>
+<path id="a4" class="flecha" d="M470,230 V312 H200" marker-end="url(#mGris)"/>
+<path id="a5" class="flecha" d="M140,312 V210 H218" marker-end="url(#mGris)"/>
+</g>
+<g id="rotulos">
+<text class="rotulo" x="266" y="100">Sí</text>
+<text class="rotulo" x="360" y="168">No</text>
+<text class="rotulo" x="600" y="240">Sí</text>
+<text class="rotulo" x="330" y="300">No</text>
+<text class="rotulo" x="108" y="256">vuelve</text>
+</g>
+<g id="nodos">
+<rect class="nodo" x="16" y="158" width="104" height="44" rx="8"/><text class="txt" x="68" y="185">Inicio</text>
+<polygon class="rombo" points="250,130 330,180 250,230 170,180"/><text class="txt ch" x="250" y="174">¿Se</text><text class="txt ch" x="250" y="191">resolvió?</text>
+<polygon class="rombo" points="470,130 550,180 470,230 390,180"/><text class="txt ch" x="470" y="174">¿Es</text><text class="txt ch" x="470" y="191">urgente?</text>
+<rect class="fin" x="240" y="20" width="120" height="44" rx="8"/><text class="txt" x="300" y="47">Cerrar</text>
+<rect class="fin" x="500" y="290" width="120" height="44" rx="8"/><text class="txt" x="560" y="317">Escalar</text>
+<rect class="nodo" x="140" y="290" width="120" height="44" rx="8"/><text class="txt" x="200" y="317">Reintentar</text>
+</g>
+<circle id="ficha" r="9" cx="68" cy="180"/>
+</svg>
+<p class="estado" id="estado">En Inicio · ¿Se resolvió?</p>
+</div>
+<div class="ctrl"><button id="btnSi">Sí</button><button id="btnNo">No</button><button id="btnReset">Reiniciar</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Dos decisiones, tres finales posibles: cerrar, escalar o reintentar (y volver a decidir).</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/flujo-decision.js) ===== */
+// Diagrama de decisión con recorrido: una ficha viaja por la ruta elegida.
+// c = { ficha, ruta: [[x,y]..], dur } — interpola la ficha por los puntos
+// a velocidad constante; con prefers-reduced-motion salta al final.
+LifeFX.efecto('flujo-decision', { titulo: 'Diagrama de decisión con recorrido', para: ['flujo', 'decision'], costo: 'bajo', descripcion: 'Un flujograma clásico con rombos de decisión: el usuario elige Sí o No en cada rombo y una ficha viaja por la flecha elegida; el camino no elegido se atenúa y el recorrido queda marcado como ruta.', aplicar: function (c) {
+  var ficha = c.ficha, pts = c.ruta, dur = c.dur || 700;
+  function pon(p) { ficha.setAttribute('cx', p[0]); ficha.setAttribute('cy', p[1]); }
+  if (document.body.classList.contains('noanim')) { pon(pts[pts.length - 1]); if (c.done) c.done(); return; }
+  var segs = [], total = 0;
+  for (var i = 0; i < pts.length - 1; i++) { var l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); segs.push(l); total += l; }
+  var t0 = null;
+  function paso(t) {
+    if (t0 === null) t0 = t;
+    var k = Math.min(1, (t - t0) / dur), d = k * total, acc = 0;
+    for (var i = 0; i < segs.length; i++) {
+      if (d <= acc + segs[i] || i === segs.length - 1) {
+        var f = segs[i] ? (d - acc) / segs[i] : 0;
+        pon([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]);
+        break;
+      }
+      acc += segs[i];
+    }
+    if (k < 1) requestAnimationFrame(paso); else if (c.done) c.done();
+  }
+  requestAnimationFrame(paso);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: dos rombos, botones Sí/No, contador de reintentos. */
+(function () {
+  var ficha = document.getElementById('ficha');
+  var estado = document.getElementById('estado');
+  var btnSi = document.getElementById('btnSi');
+  var btnNo = document.getElementById('btnNo');
+  var btnReset = document.getElementById('btnReset');
+  var RUTAS = {
+    inicioD1: [[68, 180], [250, 180]],
+    d1Cerrar: [[250, 180], [250, 130], [250, 64], [300, 64], [300, 42]],
+    d1D2: [[250, 180], [470, 180]],
+    d2Escalar: [[470, 180], [550, 180], [590, 180], [590, 290], [560, 290], [560, 312]],
+    d2Reint: [[470, 180], [470, 230], [470, 312], [200, 312]],
+    reintD1: [[200, 312], [140, 312], [140, 210], [218, 210], [250, 180]]
+  };
+  var donde = 'inicio', viajando = false, intentos = 0, viajeId = 0;
+  function flecha(id, cls) { var e = document.getElementById(id); e.classList.remove('recorrido', 'atenuada'); if (cls) e.classList.add(cls); e.setAttribute('marker-end', cls === 'recorrido' ? 'url(#mVerde)' : 'url(#mGris)'); }
+  function viajar(ruta, done) {
+    viajando = true; btnSi.disabled = true; btnNo.disabled = true;
+    var id = ++viajeId;
+    LifeFX.efectos['flujo-decision'].aplicar({ ficha: ficha, ruta: ruta, dur: 700, done: function () { if (id !== viajeId) return; viajando = false; if (done) done(); pintar(); } });
+  }
+  function pintar() {
+    btnSi.disabled = viajando || donde === 'fin';
+    btnNo.disabled = viajando || donde === 'fin';
+    estado.textContent = donde === 'd1' ? 'En ¿Se resolvió?' + (intentos ? ' · reintentos: ' + intentos : '') :
+      donde === 'd2' ? 'En ¿Es urgente?' + (intentos ? ' · reintentos: ' + intentos : '') :
+      donde === 'fin' ? estado.textContent : 'En Inicio · ¿Se resolvió?';
+  }
+  function elegir(si) {
+    if (viajando || donde === 'fin') return;
+    if (donde === 'inicio' || donde === 'd1') {
+      if (si) { flecha('a1', 'recorrido'); flecha('a2', 'atenuada'); viajar(RUTAS.d1Cerrar, function () { donde = 'fin'; estado.textContent = 'Caso cerrado ✓'; pintar(); }); }
+      else { flecha('a2', 'recorrido'); flecha('a1', 'atenuada'); viajar(RUTAS.d1D2, function () { donde = 'd2'; pintar(); }); }
+    } else if (donde === 'd2') {
+      if (si) { flecha('a3', 'recorrido'); flecha('a4', 'atenuada'); viajar(RUTAS.d2Escalar, function () { donde = 'fin'; estado.textContent = 'Caso escalado · se atiende por otro canal'; pintar(); }); }
+      else {
+        intentos++;
+        flecha('a4', 'recorrido'); flecha('a3', 'atenuada');
+        viajar(RUTAS.d2Reint, function () {
+          flecha('a5', 'recorrido');
+          viajar(RUTAS.reintD1, function () { donde = 'd1'; pintar(); });
+        });
+      }
+    }
+  }
+  btnSi.addEventListener('click', function () { elegir(true); });
+  btnNo.addEventListener('click', function () { elegir(false); });
+  btnReset.addEventListener('click', function () {
+    viajeId++; donde = 'inicio'; intentos = 0; viajando = false;
+    ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'].forEach(function (id) { flecha(id, null); });
+    ficha.setAttribute('cx', 68); ficha.setAttribute('cy', 180);
+    estado.textContent = 'En Inicio · ¿Se resolvió?'; pintar();
+  });
+  viajar(RUTAS.inicioD1, function () { donde = 'd1'; pintar(); });
+})();
+</script>
+</body>
+</html>

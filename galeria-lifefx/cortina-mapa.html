@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cortina-mapa — Coroplético A ↔ B con cortina</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block;touch-action:none}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Coroplético A ↔ B con cortina <code>cortina-mapa</code></h1>
+<p class="desc">El mismo mapa en dos periodos: a la izquierda del divisor el Mes A, a la derecha el Mes B. Arrastra el divisor y se ve qué zonas mejoraron y cuáles empeoraron. También con clic a cada lado o con las flechas del teclado.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Mapa de ejemplo en dos periodos con cortina arrastrable"></svg>
+</div>
+<div class="ctrl"><span class="chip">Mes A · izquierda</span><span class="chip">Mes B · derecha</span><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 20 zonas en mosaico, valores 0–100 por periodo. El divisor es un <code>clip-path</code> sobre dos capas del mismo mapa; la posición inicial es 50 %.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cortina-mapa.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cortina-mapa.js) ===== */
+// Coroplético A ↔ B con cortina: dos capas del mismo mapa (una por periodo)
+// recortadas con clip-path a cada lado de un divisor arrastrable. El divisor
+// se mueve con puntero, con clic a cada lado y con flechas del teclado.
+LifeFX.efecto('cortina-mapa', { titulo: 'Coroplético A ↔ B con cortina', para: ['mapas'], costo: 'medio', descripcion: 'El mismo mapa en dos periodos: a la izquierda del divisor el periodo A, a la derecha el periodo B. Al arrastrar se ve qué zonas mejoraron y cuáles empeoraron.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS, W = 640, H = 360;
+  var tiles = c.tiles, valA = c.valA, valB = c.valB;
+  var CW = 84, CH = 60, GAP = 8, X0 = 48, Y0 = 46;
+  function escala(v) {
+    var stops = [[0, [219, 233, 246]], [50, [91, 155, 213]], [100, [13, 35, 64]]];
+    v = Math.max(0, Math.min(100, v));
+    var a = stops[0], b = stops[2];
+    for (var i = 0; i < stops.length - 1; i++) { if (v <= stops[i + 1][0]) { a = stops[i]; b = stops[i + 1]; break; } }
+    var t = (v - a[0]) / Math.max(1, b[0] - a[0]);
+    var rgb = [0, 1, 2].map(function (k) { return Math.round(a[1][k] + (b[1][k] - a[1][k]) * t); });
+    return 'rgb(' + rgb.join(',') + ')';
+  }
+  function capa(vals) {
+    var g = u.mk('g', {});
+    tiles.forEach(function (t, i) {
+      var x = X0 + t[0] * (CW + GAP), y = Y0 + t[1] * (CH + GAP);
+      g.appendChild(u.mk('rect', { x: x, y: y, width: CW, height: CH, rx: 6, fill: escala(vals[i]), stroke: '#fff', 'stroke-width': 2 }));
+      var tx = u.mk('text', { x: x + CW / 2, y: y + CH / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: vals[i] > 55 ? '#fff' : '#14466b' });
+      tx.textContent = vals[i];
+      g.appendChild(tx);
+    });
+    return g;
+  }
+  var uid = u.id('cm');
+  var defs = u.mk('defs', {});
+  var clipA = u.mk('clipPath', { id: uid + 'a' }); clipA.appendChild(u.mk('rect', { x: 0, y: 0, width: W / 2, height: H }));
+  var clipB = u.mk('clipPath', { id: uid + 'b' }); clipB.appendChild(u.mk('rect', { x: W / 2, y: 0, width: W / 2, height: H }));
+  defs.appendChild(clipA); defs.appendChild(clipB); svg.appendChild(defs);
+  var gA = capa(valA); gA.setAttribute('clip-path', 'url(#' + uid + 'a)'); svg.appendChild(gA);
+  var gB = capa(valB); gB.setAttribute('clip-path', 'url(#' + uid + 'b)'); svg.appendChild(gB);
+  var labA = u.mk('text', { x: X0, y: 28, 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); labA.textContent = 'Mes A'; svg.appendChild(labA);
+  var labB = u.mk('text', { x: W - X0, y: 28, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); labB.textContent = 'Mes B'; svg.appendChild(labB);
+  var linea = u.mk('line', { y1: 8, y2: H - 8, stroke: '#14466b', 'stroke-width': 3 }); svg.appendChild(linea);
+  var mango = u.mk('g', { tabindex: 0, role: 'slider', 'aria-label': 'Divisor entre Mes A y Mes B', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 50, style: 'cursor:ew-resize;outline:none' });
+  mango.appendChild(u.mk('rect', { x: -15, y: H / 2 - 19, width: 30, height: 38, rx: 9, fill: '#14466b', stroke: '#fff', 'stroke-width': 2 }));
+  var flechas = u.mk('text', { x: 0, y: H / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#fff' }); flechas.textContent = '‹ ›'; mango.appendChild(flechas);
+  svg.appendChild(mango);
+  var pos = W / 2;
+  function pintar() {
+    clipA.firstChild.setAttribute('width', pos);
+    clipB.firstChild.setAttribute('x', pos); clipB.firstChild.setAttribute('width', W - pos);
+    linea.setAttribute('x1', pos); linea.setAttribute('x2', pos);
+    mango.setAttribute('transform', 'translate(' + pos + ' 0)');
+    mango.setAttribute('aria-valuenow', Math.round(pos / W * 100));
+    if (c.lectura) c.lectura.textContent = 'Divisor al ' + Math.round(pos / W * 100) + ' % — izquierda Mes A, derecha Mes B.';
+  }
+  function aSvg(ev) { var r = svg.getBoundingClientRect(); return (ev.clientX - r.left) * W / r.width; }
+  var arrastrando = false;
+  svg.addEventListener('pointerdown', function (ev) { arrastrando = true; svg.setPointerCapture(ev.pointerId); pos = Math.max(0, Math.min(W, aSvg(ev))); pintar(); });
+  svg.addEventListener('pointermove', function (ev) { if (arrastrando) { pos = Math.max(0, Math.min(W, aSvg(ev))); pintar(); } });
+  svg.addEventListener('pointerup', function () { arrastrando = false; });
+  mango.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowLeft') { pos = Math.max(0, pos - 16); pintar(); ev.preventDefault(); }
+    if (ev.key === 'ArrowRight') { pos = Math.min(W, pos + 16); pintar(); ev.preventDefault(); }
+    if (ev.key === 'Home') { pos = 0; pintar(); ev.preventDefault(); }
+    if (ev.key === 'End') { pos = W; pintar(); ev.preventDefault(); }
+  });
+  pintar();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 20 zonas en mosaico, Mes A vs Mes B (valores genéricos 0–100). */
+(function () {
+  var tiles = [[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[0,1],[1,1],[2,1],[3,1],[4,1],[5,1],[1,2],[2,2],[3,2],[4,2],[5,2],[2,3],[3,3],[4,3]];
+  var valA = [72,58,81,44,67,90,63,77,52,88,41,69,59,74,83,48,66,92,57,79];
+  var valB = [64,71,58,79,52,66,85,49,93,61,74,57,68,55,47,81,73,60,88,51];
+  LifeFX.efectos['cortina-mapa'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, tiles: tiles, valA: valA, valB: valB, lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

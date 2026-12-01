@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · flujo-ramificado — Ramas paralelas con unión</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button:disabled{background:#9fb0c4;cursor:default}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.estado{font-size:14px;color:#14466b;margin:10px 0 0;font-weight:600}
+.nodo{fill:#fff;stroke:#14466b;stroke-width:2}
+.nodo.hecho{fill:#eaf7f0;stroke:#1baf7a}
+.nodo.lenta{stroke:#d92d20;stroke-width:3}
+.rombo{fill:#fff;stroke:#14466b;stroke-width:2}
+.rombo.hecho{fill:#eaf7f0;stroke:#1baf7a}
+.txt{fill:#16203a;font-size:13px;text-anchor:middle}
+.barra{fill:#dfe5ee}
+.barraLlena{fill:#14b8d4}
+.flecha{stroke:#9fb0c4;stroke-width:2;fill:none}
+.flecha.recorrido{stroke:#1baf7a}
+.ficha{fill:#eb6834;stroke:#fff;stroke-width:2}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de flujo</span></header>
+<main>
+<h1>Ramas paralelas con unión <code>flujo-ramificado</code></h1>
+<p class="desc">Un inicio que se bifurca en tres caminos en paralelo y vuelve a unirse: al bifurcarse, la ficha se multiplica en una por rama y cada una avanza a su ritmo; el nodo de unión solo se enciende cuando llegan todas.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 330" role="img" aria-label="Tres validaciones en paralelo que se unen">
+<defs><marker id="mGris" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9fb0c4"/></marker><marker id="mVerde" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1baf7a"/></marker></defs>
+<g id="flechas">
+<path id="fa1" class="flecha" d="M205,135 L280,50" marker-end="url(#mGris)"/>
+<path id="fa2" class="flecha" d="M210,150 H280" marker-end="url(#mGris)"/>
+<path id="fa3" class="flecha" d="M205,165 L280,250" marker-end="url(#mGris)"/>
+<path id="fb1" class="flecha" d="M400,50 L465,135" marker-end="url(#mGris)"/>
+<path id="fb2" class="flecha" d="M400,150 H450" marker-end="url(#mGris)"/>
+<path id="fb3" class="flecha" d="M400,250 L465,165" marker-end="url(#mGris)"/>
+<path id="fc" class="flecha" d="M510,150 H540" marker-end="url(#mGris)"/>
+</g>
+<g id="nodos">
+<rect class="nodo" id="nInicio" x="16" y="130" width="90" height="40" rx="8"/><text class="txt" x="61" y="155">Inicio</text>
+<polygon class="rombo" id="nFork" points="180,120 210,150 180,180 150,150"/>
+<rect class="nodo" id="n0" x="280" y="30" width="120" height="40" rx="8"/><text class="txt" x="340" y="55">Validar datos</text>
+<rect class="barra" x="288" y="60" width="104" height="6" rx="3"/><rect class="barraLlena" id="p0" x="288" y="60" width="0" height="6" rx="3"/>
+<rect class="nodo" id="n1" x="280" y="130" width="120" height="40" rx="8"/><text class="txt" x="340" y="155">Validar pago</text>
+<rect class="barra" x="288" y="160" width="104" height="6" rx="3"/><rect class="barraLlena" id="p1" x="288" y="160" width="0" height="6" rx="3"/>
+<rect class="nodo" id="n2" x="280" y="230" width="120" height="40" rx="8"/><text class="txt" x="340" y="255">Validar identidad</text>
+<rect class="barra" x="288" y="260" width="104" height="6" rx="3"/><rect class="barraLlena" id="p2" x="288" y="260" width="0" height="6" rx="3"/>
+<polygon class="rombo" id="nJoin" points="480,120 510,150 480,180 450,150"/>
+<rect class="nodo" id="nFin" x="540" y="130" width="84" height="40" rx="8"/><text class="txt" x="582" y="155">Fin</text>
+</g>
+<g id="fichas"></g>
+</svg>
+<p class="estado" id="estado">Listo para iniciar · tres validaciones en paralelo</p>
+</div>
+<div class="ctrl"><button id="btnIniciar">Iniciar</button><button id="btnReset">Reiniciar</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> La rama más lenta manda el tiempo total: Validar pago tarda más y queda marcada en rojo.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/flujo-ramificado.js) ===== */
+// Ramas paralelas con unión: una ficha por rama avanza a su ritmo y la
+// unión solo se enciende cuando llegan todas. c = { svg, ramas: [{ficha,
+// ruta, dur, barra}], join, fin, estado }.
+LifeFX.efecto('flujo-ramificado', { titulo: 'Ramas paralelas con unión', para: ['flujo', 'proceso'], costo: 'medio', descripcion: 'Un inicio que se bifurca en tres caminos en paralelo y vuelve a unirse: al bifurcarse, la ficha se multiplica en una por rama y cada una avanza a su ritmo; el nodo de unión solo se enciende cuando llegan todas.', aplicar: function (c) {
+  var instant = document.body.classList.contains('noanim');
+  function viajar(ficha, pts, dur, done) {
+    function pon(p) { ficha.setAttribute('cx', p[0]); ficha.setAttribute('cy', p[1]); }
+    if (instant) { pon(pts[pts.length - 1]); if (done) done(); return; }
+    var segs = [], total = 0;
+    for (var i = 0; i < pts.length - 1; i++) { var l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); segs.push(l); total += l; }
+    var t0 = null;
+    function paso(t) {
+      if (t0 === null) t0 = t;
+      var k = Math.min(1, (t - t0) / dur), d = k * total, acc = 0;
+      for (var i = 0; i < segs.length; i++) {
+        if (d <= acc + segs[i] || i === segs.length - 1) {
+          var f = segs[i] ? (d - acc) / segs[i] : 0;
+          pon([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]);
+          break;
+        }
+        acc += segs[i];
+      }
+      if (k < 1) requestAnimationFrame(paso); else if (done) done();
+    }
+    requestAnimationFrame(paso);
+  }
+  function barra(r, dur, done) {
+    if (instant) { r.barra.setAttribute('width', 104); if (done) done(); return; }
+    var t0 = null;
+    function paso(t) {
+      if (t0 === null) t0 = t;
+      var k = Math.min(1, (t - t0) / dur);
+      r.barra.setAttribute('width', (104 * k).toFixed(1));
+      if (k < 1) requestAnimationFrame(paso); else if (done) done();
+    }
+    requestAnimationFrame(paso);
+  }
+  var llegadas = 0, total = c.ramas.length;
+  c.ramas.forEach(function (r) {
+    viajar(r.ficha, r.ruta, 500, function () {
+      barra(r, r.dur, function () {
+        document.getElementById(r.nodo).classList.add('hecho');
+        viajar(r.ficha, r.rutaJoin, 400, function () {
+          r.ficha.remove();
+          llegadas++;
+          if (llegadas === total && c.done) c.done();
+        });
+      });
+    });
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: tres validaciones en paralelo con duraciones distintas. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var RAMAS = [
+    { nodo: 'n0', barra: 'p0', nombre: 'Validar datos', dur: 2200, centro: [340, 50], ruta: [[180, 150], [280, 50], [340, 50]], rutaJoin: [[340, 50], [465, 135], [480, 150]] },
+    { nodo: 'n1', barra: 'p1', nombre: 'Validar pago', dur: 3800, centro: [340, 150], ruta: [[180, 150], [340, 150]], rutaJoin: [[340, 150], [480, 150]] },
+    { nodo: 'n2', barra: 'p2', nombre: 'Validar identidad', dur: 2900, centro: [340, 250], ruta: [[180, 150], [280, 250], [340, 250]], rutaJoin: [[340, 250], [465, 165], [480, 150]] }
+  ];
+  var estado = document.getElementById('estado');
+  var btnIn = document.getElementById('btnIniciar');
+  var btnReset = document.getElementById('btnReset');
+  var corriendo = false;
+  function flecha(id, rec) { var e = document.getElementById(id); e.classList.toggle('recorrido', rec); e.setAttribute('marker-end', rec ? 'url(#mVerde)' : 'url(#mGris)'); }
+  function reset() {
+    corriendo = false; btnIn.disabled = false;
+    document.getElementById('fichas').innerHTML = '';
+    ['nInicio', 'n0', 'n1', 'n2', 'nFin'].forEach(function (id) { document.getElementById(id).classList.remove('hecho', 'lenta'); });
+    ['nFork', 'nJoin'].forEach(function (id) { document.getElementById(id).classList.remove('hecho'); });
+    ['fa1', 'fa2', 'fa3', 'fb1', 'fb2', 'fb3', 'fc'].forEach(function (id) { flecha(id, false); });
+    ['p0', 'p1', 'p2'].forEach(function (id) { document.getElementById(id).setAttribute('width', 0); });
+    estado.textContent = 'Listo para iniciar · tres validaciones en paralelo';
+  }
+  btnIn.addEventListener('click', function () {
+    if (corriendo) return;
+    corriendo = true; btnIn.disabled = true;
+    document.getElementById('nInicio').classList.add('hecho');
+    document.getElementById('nFork').classList.add('hecho');
+    ['fa1', 'fa2', 'fa3'].forEach(function (id) { flecha(id, true); });
+    estado.textContent = 'Las tres ramas avanzan en paralelo…';
+    var g = document.getElementById('fichas');
+    var ramas = RAMAS.map(function (r) {
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('class', 'ficha'); c.setAttribute('r', 8);
+      c.setAttribute('cx', 180); c.setAttribute('cy', 150);
+      g.appendChild(c);
+      return { ficha: c, ruta: r.ruta, rutaJoin: r.rutaJoin, dur: r.dur, barra: document.getElementById(r.barra), nodo: r.nodo };
+    });
+    LifeFX.efectos['flujo-ramificado'].aplicar({
+      ramas: ramas,
+      done: function () {
+        if (!corriendo) return;
+        document.getElementById('nJoin').classList.add('hecho');
+        ['fb1', 'fb2', 'fb3'].forEach(function (id) { flecha(id, true); });
+        document.getElementById('n1').classList.add('lenta');
+        estado.textContent = 'Unión completa · la rama más lenta (Validar pago) mandó el tiempo total';
+        flecha('fc', true);
+        document.getElementById('nFin').classList.add('hecho');
+        corriendo = false;
+      }
+    });
+  });
+  btnReset.addEventListener('click', reset);
+})();
+</script>
+</body>
+</html>

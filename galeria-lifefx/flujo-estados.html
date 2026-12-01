@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · flujo-estados — Máquina de estados</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button:disabled{background:#9fb0c4;cursor:default}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.estado{font-size:14px;color:#14466b;margin:10px 0 0;font-weight:600}
+.est{fill:#fff;stroke:#14466b;stroke-width:2}
+.est.actual{fill:#14466b}
+.est.visitado{fill:#eaf7f0;stroke:#1baf7a}
+.est.actual + .txt{fill:#fff}
+.txt{fill:#16203a;font-size:12.5px;text-anchor:middle}
+.flecha{stroke:#9fb0c4;stroke-width:2;fill:none}
+.flecha.recorrido{stroke:#1baf7a}
+.rotulo{fill:#6b7a94;font-size:11.5px;text-anchor:middle}
+.huella{fill:#1baf7a}
+#ficha{transition:transform .5s ease}
+#ficha circle{fill:#eb6834;stroke:#fff;stroke-width:2}
+body.noanim #ficha{transition:none}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de flujo</span></header>
+<main>
+<h1>Máquina de estados <code>flujo-estados</code></h1>
+<p class="desc">Los estados posibles de un caso como nodos redondeados y las transiciones como flechas etiquetadas con el evento que las dispara: al picar un evento, la ficha salta al siguiente estado por su flecha; los estados visitados quedan con huella.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 280" role="img" aria-label="Máquina de estados de un caso">
+<defs><marker id="mGris" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9fb0c4"/></marker><marker id="mVerde" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1baf7a"/></marker></defs>
+<g id="flechas">
+<path id="t0" class="flecha" d="M120,102 H140" marker-end="url(#mGris)"/>
+<path id="t1" class="flecha" d="M244,102 H264" marker-end="url(#mGris)"/>
+<path id="t2" class="flecha" d="M368,102 H388" marker-end="url(#mGris)"/>
+<path id="t3" class="flecha" d="M440,124 C440,170 316,170 316,124" marker-end="url(#mGris)"/>
+<path id="t4" class="flecha" d="M316,80 V40 H564 V80" marker-end="url(#mGris)"/>
+</g>
+<g id="rotulos">
+<text class="rotulo" x="130" y="92">asignar</text>
+<text class="rotulo" x="254" y="92">atender</text>
+<text class="rotulo" x="378" y="92">pausar</text>
+<text class="rotulo" x="378" y="188">reanudar</text>
+<text class="rotulo" x="440" y="32">cerrar</text>
+</g>
+<g id="estados">
+<rect class="est" id="e0" x="16" y="80" width="104" height="44" rx="22"/><text class="txt" x="68" y="107">Nuevo</text>
+<rect class="est" id="e1" x="140" y="80" width="104" height="44" rx="22"/><text class="txt" x="192" y="107">Asignado</text>
+<rect class="est" id="e2" x="264" y="80" width="104" height="44" rx="22"/><text class="txt" x="316" y="107">En atención</text>
+<rect class="est" id="e3" x="388" y="80" width="104" height="44" rx="22"/><text class="txt" x="440" y="107">En espera</text>
+<rect class="est" id="e4" x="512" y="80" width="104" height="44" rx="22"/><text class="txt" x="564" y="107">Cerrado</text>
+</g>
+<g id="huellas"></g>
+<g id="ficha" transform="translate(68,58)"><circle r="9" cx="0" cy="0"/></g>
+</svg>
+<p class="estado" id="estado">Estado actual: Nuevo · eventos posibles: asignar</p>
+</div>
+<div class="ctrl">
+<button id="evAsignar">Asignar</button><button id="evAtender">Atender</button><button id="evPausar">Pausar</button><button id="evReanudar">Reanudar</button><button id="evCerrar">Cerrar</button><button id="btnReset">Reiniciar</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Un caso no se puede cerrar desde En espera: el botón no responde hasta reanudarlo.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/flujo-estados.js) ===== */
+// Máquina de estados: la ficha salta del estado actual al siguiente por su
+// flecha, que se ilumina; los estados visitados quedan con huella.
+// c = { ficha, de, a, flecha, visitados: [x,y] }.
+LifeFX.efecto('flujo-estados', { titulo: 'Máquina de estados', para: ['flujo', 'proceso'], costo: 'bajo', descripcion: 'Los estados posibles de un caso como nodos redondeados y las transiciones como flechas etiquetadas con el evento que las dispara: al picar un evento, la ficha salta al siguiente estado por su flecha; los estados visitados quedan con huella.', aplicar: function (c) {
+  c.ficha.setAttribute('transform', 'translate(' + c.a[0] + ',' + c.a[1] + ')');
+  if (c.flecha) {
+    c.flecha.classList.add('recorrido');
+    c.flecha.setAttribute('marker-end', 'url(#mVerde)');
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  var g = document.getElementById('huellas');
+  c.visitados.forEach(function (p) {
+    var h = document.createElementNS(NS, 'circle');
+    h.setAttribute('class', 'huella'); h.setAttribute('r', 3);
+    h.setAttribute('cx', p[0]); h.setAttribute('cy', p[1]);
+    g.appendChild(h);
+  });
+  if (c.done) c.done();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: cinco estados, cinco eventos, solo las transiciones válidas responden. */
+(function () {
+  var CENTROS = [[68, 58], [192, 58], [316, 58], [440, 58], [564, 58]];
+  var NOMBRES = ['Nuevo', 'Asignado', 'En atención', 'En espera', 'Cerrado'];
+  // evento: [desde, hasta, flecha]
+  var EVENTOS = {
+    evAsignar: [0, 1, 't0'], evAtender: [1, 2, 't1'], evPausar: [2, 3, 't2'],
+    evReanudar: [3, 2, 't3'], evCerrar: [2, 4, 't4']
+  };
+  var estado = document.getElementById('estado');
+  var ficha = document.getElementById('ficha');
+  var actual = 0, visitados = [];
+  function pintar() {
+    for (var i = 0; i < 5; i++) {
+      var el = document.getElementById('e' + i);
+      el.classList.toggle('actual', i === actual);
+      el.classList.toggle('visitado', visitados.indexOf(i) >= 0 && i !== actual);
+    }
+    Object.keys(EVENTOS).forEach(function (k) {
+      document.getElementById(k).disabled = EVENTOS[k][0] !== actual;
+    });
+    var posibles = Object.keys(EVENTOS).filter(function (k) { return EVENTOS[k][0] === actual; })
+      .map(function (k) { return k.replace('ev', '').toLowerCase(); });
+    estado.textContent = 'Estado actual: ' + NOMBRES[actual] + (posibles.length ? ' · eventos posibles: ' + posibles.join(', ') : ' · caso cerrado, sin eventos');
+  }
+  Object.keys(EVENTOS).forEach(function (k) {
+    document.getElementById(k).addEventListener('click', function () {
+      var ev = EVENTOS[k];
+      if (ev[0] !== actual) return;
+      var de = actual;
+      visitados.push(de);
+      actual = ev[1];
+      LifeFX.efectos['flujo-estados'].aplicar({
+        ficha: ficha, de: CENTROS[de], a: CENTROS[actual],
+        flecha: document.getElementById(ev[2]),
+        visitados: [[CENTROS[de][0], CENTROS[de][1] + 62]],
+        done: pintar
+      });
+    });
+  });
+  document.getElementById('btnReset').addEventListener('click', function () {
+    actual = 0; visitados = [];
+    document.getElementById('huellas').innerHTML = '';
+    ['t0', 't1', 't2', 't3', 't4'].forEach(function (id) {
+      var f = document.getElementById(id);
+      f.classList.remove('recorrido'); f.setAttribute('marker-end', 'url(#mGris)');
+    });
+    ficha.setAttribute('transform', 'translate(68,58)');
+    pintar();
+  });
+  pintar();
+})();
+</script>
+</body>
+</html>

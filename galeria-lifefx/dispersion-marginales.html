@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispersión + histogramas marginales — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.pt{transition:opacity .2s;animation:pop .4s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.pt{transform-box:fill-box;transform-origin:center}
+.pt.sel{fill:#eda100;stroke:#b97a00}
+.pt.fuera{opacity:.15}
+.mbin{transition:fill .2s, height .4s, y .4s, width .4s, x .4s}
+.mbin.hot{fill:#eda100}
+.selrect{fill:rgba(20,184,212,.15);stroke:#14B8D4;stroke-dasharray:4 3}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;color:var(--mut);cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dispersión + histogramas marginales</h1>
+  <p class="sub">La relación entre dos variables Y la distribución de cada una: los puntos dicen quién, los márgenes dicen cuántos. Arrastra sobre el gráfico para seleccionar puntos y los márgenes se recalculan solo con ellos.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Gráfico de dispersión con histogramas marginales arriba y a la derecha"></svg>
+    <div class="legend">
+      <span><i style="background:#0f7f86"></i>Punto (valor A vs valor B)</span>
+      <span><i style="background:#14B8D4"></i>Marginal por tramo</span>
+      <button id="btnLimpiar">Limpiar selección</button>
+      <span id="conteo"></span>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var SX0=64, SX1=520, SY0=44, SY1=330; // área del scatter
+  var TX0=SX0, TX1=SX1, TY0=8, TY1=34;  // marginal superior
+  var RX0=540, RX1=700, RY0=SY0, RY1=SY1; // marginal derecha
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  var rnd=mulberry32(42), PTS=[];
+  for(var i=0;i<60;i++){
+    var x=Math.round(8+rnd()*84), y=Math.round(Math.max(4,Math.min(96, x*0.7+ (rnd()-0.5)*46 )));
+    PTS.push({x:x,y:y});
+  }
+  function px(v){return SX0+(v/100)*(SX1-SX0);}
+  function py(v){return SY1-(v/100)*(SY1-SY0);}
+  // marco del scatter
+  svg.appendChild(el('rect',{x:SX0,y:SY0,width:SX1-SX0,height:SY1-SY0,fill:'#fbfcfe',stroke:'#dde3ea',rx:6}));
+  [0,25,50,75,100].forEach(function(v){
+    var tx=el('text',{x:px(v),y:SY1+18,'text-anchor':'middle'}); tx.textContent=v; svg.appendChild(tx);
+    var ty=el('text',{x:SX0-8,y:py(v)+4,'text-anchor':'end'}); ty.textContent=v; svg.appendChild(ty);
+  });
+  var labX=el('text',{x:(SX0+SX1)/2,y:SY1+38,'text-anchor':'middle','font-weight':700,fill:'#142033'}); labX.textContent='Valor A'; svg.appendChild(labX);
+  var labY=el('text',{x:14,y:(SY0+SY1)/2,'text-anchor':'middle','font-weight':700,fill:'#142033',transform:'rotate(-90 14 '+((SY0+SY1)/2)+')'}); labY.textContent='Valor B'; svg.appendChild(labY);
+  var gTop=el('g',{}), gRight=el('g',{}), gPts=el('g',{});
+  svg.appendChild(gTop); svg.appendChild(gRight); svg.appendChild(gPts);
+  var NB=8, topRects=[], rightRects=[];
+  for(var b=0;b<NB;b++){
+    var w=(TX1-TX0)/NB;
+    var tr=el('rect',{x:TX0+b*w+1,y:TY1,width:w-2,height:0,fill:'#14B8D4',class:'mbin',rx:2});
+    gTop.appendChild(tr); topRects.push(tr);
+    var h=(RY1-RY0)/NB;
+    var rr=el('rect',{x:RX0,y:RY0+b*h+1,width:0,height:h-2,fill:'#14B8D4',class:'mbin',rx:2});
+    gRight.appendChild(rr); rightRects.push(rr);
+  }
+  var circles=[];
+  PTS.forEach(function(p,i){
+    var c=el('circle',{cx:px(p.x),cy:py(p.y),r:5.5,fill:'#0f7f86','fill-opacity':0.8,class:'pt'});
+    if(!RM) c.style.animationDelay=(i*0.015)+'s';
+    c.addEventListener('mouseenter',function(ev){
+      var bx=Math.min(NB-1,Math.floor(p.x/100*NB)), by=Math.min(NB-1,Math.floor(p.y/100*NB));
+      topRects[bx].classList.add('hot'); rightRects[NB-1-by].classList.add('hot');
+      tip.innerHTML='<b>Punto '+(i+1)+'</b><br>Valor A: '+p.x+'<br>Valor B: '+p.y;
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-140)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    c.addEventListener('mouseleave',function(){
+      topRects.forEach(function(r){r.classList.remove('hot');});
+      rightRects.forEach(function(r){r.classList.remove('hot');});
+      tip.style.opacity=0;
+    });
+    gPts.appendChild(c); circles.push(c);
+  });
+  function marginales(sel){
+    var list=sel||PTS;
+    var tb=new Array(NB).fill(0), rb=new Array(NB).fill(0);
+    list.forEach(function(p){tb[Math.min(NB-1,Math.floor(p.x/100*NB))]++;rb[Math.min(NB-1,Math.floor(p.y/100*NB))]++;});
+    var mt=Math.max.apply(null,tb.concat([1])), mr=Math.max.apply(null,rb.concat([1]));
+    var w=(TX1-TX0)/NB, h=(RY1-RY0)/NB;
+    tb.forEach(function(n,b){var hh=(n/mt)*(TY1-TY0);topRects[b].setAttribute('y',TY1-hh);topRects[b].setAttribute('height',hh);});
+    rb.forEach(function(n,b){var ww=(n/mr)*(RX1-RX0);rightRects[NB-1-b].setAttribute('width',ww);});
+    document.getElementById('conteo').textContent=sel?('Seleccionados: '+sel.length+' de '+PTS.length):('Total: '+PTS.length+' puntos');
+  }
+  marginales(null);
+  // brush: arrastre sobre el scatter
+  var brush=null, selRect=el('rect',{class:'selrect',x:0,y:0,width:0,height:0,display:'none'});
+  svg.appendChild(selRect);
+  function svgPt(ev){
+    var pt=svg.createSVGPoint(); pt.x=ev.clientX; pt.y=ev.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+  svg.addEventListener('pointerdown',function(ev){
+    var p=svgPt(ev);
+    if(p.x<SX0||p.x>SX1||p.y<SY0||p.y>SY1) return;
+    brush={x0:p.x,y0:p.y}; selRect.setAttribute('display','');
+    svg.setPointerCapture(ev.pointerId);
+  });
+  svg.addEventListener('pointermove',function(ev){
+    if(!brush) return;
+    var p=svgPt(ev);
+    var x=Math.max(SX0,Math.min(p.x,SX1)), y=Math.max(SY0,Math.min(p.y,SY1));
+    selRect.setAttribute('x',Math.min(brush.x0,x)); selRect.setAttribute('y',Math.min(brush.y0,y));
+    selRect.setAttribute('width',Math.abs(x-brush.x0)); selRect.setAttribute('height',Math.abs(y-brush.y0));
+  });
+  svg.addEventListener('pointerup',function(ev){
+    if(!brush) return;
+    var p=svgPt(ev);
+    var x1=Math.min(brush.x0,p.x), x2=Math.max(brush.x0,p.x), y1=Math.min(brush.y0,p.y), y2=Math.max(brush.y0,p.y);
+    brush=null; selRect.setAttribute('display','none');
+    if(x2-x1<6||y2-y1<6){ limpiar(); return; }
+    var sel=[];
+    PTS.forEach(function(pt,i){
+      var inside=px(pt.x)>=x1&&px(pt.x)<=x2&&py(pt.y)>=y1&&py(pt.y)<=y2;
+      circles[i].classList.toggle('sel',inside);
+      circles[i].classList.toggle('fuera',!inside);
+      if(inside) sel.push(pt);
+    });
+    marginales(sel.length?sel:null);
+  });
+  function limpiar(){
+    circles.forEach(function(c){c.classList.remove('sel');c.classList.remove('fuera');});
+    marginales(null);
+  }
+  document.getElementById('btnLimpiar').addEventListener('click',limpiar);
+})();
+</script>
+</body>
+</html>

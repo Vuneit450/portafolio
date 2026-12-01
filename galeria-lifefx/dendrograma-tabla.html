@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendrograma + tabla — Galería LifeFX</title>
+<meta name="description" content="El árbol jerárquico proyecto → equipos → personas; al picar, la tabla muestra el detalle de lo picado. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f3f6f9; }
+tbody tr.sel { background: #e6f4f5; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; color: #fff; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.nodo-t { cursor: pointer; }
+.nodo-t text { pointer-events: none; }
+th button { font: 600 12px system-ui, sans-serif; color: #0f7f86; background: none; border: none; padding: 0; cursor: pointer; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Dendrograma + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">El árbol jerárquico proyecto → equipos → personas; al picar una hoja, la tabla muestra su fila completa; al picar una rama, lista todas sus hojas. Efecto LifeFX: dendrograma + tabla (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Árbol jerárquico con tabla de detalle">
+      <h2>La estructura del proyecto</h2>
+      <p class="card-sub">Pica una persona para ver su fila, o un equipo para listar a su gente. Pica el signo − de una rama para colapsarla y quitar sus filas de la tabla.</p>
+      <div class="combo">
+        <svg id="arbol" viewBox="0 0 560 420" role="img" aria-label="Árbol de 1 proyecto, 3 equipos y 12 personas.">
+          <g id="enlaces"></g>
+          <g id="nodos"></g>
+        </svg>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Detalle del nodo</div>
+          <table id="tabla">
+            <thead><tr><th>Persona</th><th>Equipo</th><th class="num"><button id="ord-vol" type="button">Vol. ↕</button></th><th class="num"><button id="ord-ns" type="button">NS ↕</button></th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button id="expandir" type="button">Expandir todo</button>
+        <button id="limpiar" type="button">Quitar selección</button>
+        <span class="sel" id="sel">Ningún nodo seleccionado</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Dendrograma + tabla sincronizada: la rama se expande en oleada y las filas de la tabla entran en cascada; la hoja seleccionada queda marcada en el árbol y en la tabla a la vez. Colapsar una rama quita sus filas de la tabla.</p>
+      <p><strong>Verificación aritmética:</strong> 1 raíz, 3 equipos y 12 personas (4 por equipo). El volumen del proyecto es 3,070 casos = la suma de los 3 equipos (962 + 1,065 + 1,043). Ordenar por Vol. o por NS reordena las filas sin cambiar el total.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Dendrograma + tabla (nuevo, costo bajo-medio). Respeta <code>prefers-reduced-motion</code>. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(1616);
+  var EQUIPOS = [
+    { n: 'Ventas', c: '#0f7f86' },
+    { n: 'Soporte', c: '#12355b' },
+    { n: 'Cobranza', c: '#16a34a' }
+  ];
+  var NOMBRES = ['Ana Ruiz', 'Luis Paredes', 'Marta León', 'Diego Soto', 'Elena Vega', 'Pablo Ríos', 'Lucía Mora', 'Jorge Díaz', 'Carmen Gil', 'Raúl Ortiz', 'Sofía Luna', 'Miguel Paz'];
+  var personas = NOMBRES.map(function (n, i) {
+    return { id: i, nombre: n, equipo: EQUIPOS[Math.floor(i / 4)], vol: 180 + Math.floor(rnd() * 140), ns: (84 + rnd() * 15).toFixed(1), tmo: (4 + rnd() * 7).toFixed(1) };
+  });
+  var volEq = EQUIPOS.map(function (e, k) { return personas.slice(k * 4, k * 4 + 4).reduce(function (a, p) { return a + p.vol; }, 0); });
+  var volTot = volEq.reduce(function (a, b) { return a + b; }, 0);
+
+  var gL = document.getElementById('enlaces'), gN = document.getElementById('nodos');
+  var X0 = 110, DX = 200, Y0 = 30, DY = 32;
+  var colapsado = [false, false, false];
+  var seleccionado = null; /* {tipo:'hoja'|'rama'|'raiz', idx} */
+  var orden = 'vol';
+
+  function hojasVisibles() {
+    var out = [];
+    personas.forEach(function (p, i) { if (!colapsado[Math.floor(i / 4)]) out.push(p); });
+    return out;
+  }
+  function dibujar() {
+    gL.innerHTML = ''; gN.innerHTML = '';
+    var vis = hojasVisibles();
+    var n = vis.length;
+    var yRaiz = Y0 + (n - 1) * DY / 2 + 10;
+    /* raíz */
+    el('circle', { cx: X0 - 70, cy: yRaiz, r: 13, fill: '#142033', class: 'nodo-t', 'data-sel': 'raiz' }, gN)
+      .addEventListener('click', function () { seleccionar('raiz', -1); });
+    var tR = el('text', { x: X0 - 70, y: yRaiz - 20, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: '#142033' }, gN);
+    tR.textContent = 'Proyecto';
+    var tRv = el('text', { x: X0 - 70, y: yRaiz + 26, 'text-anchor': 'middle', 'font-size': 11, fill: '#586579' }, gN);
+    tRv.textContent = volTot.toLocaleString('es-MX') + ' casos';
+    /* equipos y hojas */
+    var fila = 0;
+    EQUIPOS.forEach(function (eq, k) {
+      var hojas = vis.filter(function (p) { return p.equipo === eq; });
+      var yEq = hojas.length ? (Y0 + (fila + (hojas.length - 1) / 2) * DY + 10) : (Y0 + fila * DY + 10);
+      var xe = X0 + 60;
+      el('path', { d: 'M ' + (X0 - 57) + ' ' + yRaiz + ' C ' + (X0 - 10) + ' ' + yRaiz + ', ' + (xe - 55) + ' ' + yEq + ', ' + (xe - 13) + ' ' + yEq, fill: 'none', stroke: '#c3ccd6', 'stroke-width': 1.5 }, gL);
+      var c = el('circle', { cx: xe, cy: yEq, r: 11, fill: eq.c, class: 'nodo-t' }, gN);
+      c.addEventListener('click', function () { seleccionar('rama', k); });
+      var t = el('text', { x: xe + 18, y: yEq + 4, 'font-size': 12.5, 'font-weight': 600, fill: '#142033' }, gN);
+      t.textContent = eq.n + ' · ' + volEq[k].toLocaleString('es-MX');
+      var btn = el('circle', { cx: xe - 26, cy: yEq, r: 8, fill: '#fff', stroke: '#0f7f86', 'stroke-width': 1.5, class: 'nodo-t' }, gN);
+      var bt = el('text', { x: xe - 26, y: yEq + 4, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#0f7f86' }, gN);
+      bt.textContent = colapsado[k] ? '+' : '−';
+      function alternar() {
+        colapsado[k] = !colapsado[k];
+        if (colapsado[k] && seleccionado && ((seleccionado.tipo === 'rama' && seleccionado.idx === k) || (seleccionado.tipo === 'hoja' && Math.floor(seleccionado.idx / 4) === k))) {
+          seleccionado = { tipo: 'raiz', idx: -1 };
+          pintarTabla('Proyecto — ' + volTot.toLocaleString('es-MX') + ' casos · 3 equipos · 12 personas', hojasVisibles());
+          document.getElementById('sel').textContent = 'Proyecto — 12 personas';
+        }
+        dibujar();
+      }
+      btn.addEventListener('click', function (ev) { ev.stopPropagation(); alternar(); });
+      bt.addEventListener('click', function (ev) { ev.stopPropagation(); alternar(); });
+      hojas.forEach(function (p) {
+        var y = Y0 + fila * DY + 10;
+        fila++;
+        el('path', { d: 'M ' + (xe + 11) + ' ' + yEq + ' C ' + (xe + 60) + ' ' + yEq + ', ' + (X0 + DX - 45) + ' ' + y + ', ' + (X0 + DX - 8) + ' ' + y, fill: 'none', stroke: '#c3ccd6', 'stroke-width': 1.2 }, gL);
+        var hc = el('circle', { cx: X0 + DX, cy: y, r: 7, fill: p.equipo.c, stroke: (seleccionado && seleccionado.tipo === 'hoja' && seleccionado.idx === p.id) ? '#0f7f86' : '#fff', 'stroke-width': (seleccionado && seleccionado.tipo === 'hoja' && seleccionado.idx === p.id) ? 3 : 1.5, class: 'nodo-t' }, gN);
+        hc.addEventListener('click', function () { seleccionar('hoja', p.id); });
+        var ht = el('text', { x: X0 + DX + 12, y: y + 4, 'font-size': 12, fill: '#142033' }, gN);
+        ht.textContent = p.nombre;
+      });
+      if (colapsado[k]) { /* la rama colapsada no ocupa filas */ }
+    });
+  }
+  function filaTabla(p, esSel) {
+    var tr = document.createElement('tr');
+    if (esSel) tr.className = 'sel';
+    tr.innerHTML = '<td><span class="pill" style="background:' + p.equipo.c + '">' + p.equipo.n.slice(0, 3) + '</span> ' + p.nombre + '</td><td>' + p.equipo.n + '</td><td class="num">' + p.vol + '</td><td class="num">' + p.ns + ' %</td>';
+    tr.addEventListener('click', function () { seleccionar('hoja', p.id); });
+    return tr;
+  }
+  function pintarTabla(titulo, lista) {
+    document.getElementById('tabla-titulo').textContent = titulo;
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    var ord = lista.slice();
+    if (orden === 'vol') ord.sort(function (a, b) { return b.vol - a.vol; });
+    else ord.sort(function (a, b) { return parseFloat(b.ns) - parseFloat(a.ns); });
+    ord.forEach(function (p, k) {
+      var tr = filaTabla(p, seleccionado && seleccionado.tipo === 'hoja' && seleccionado.idx === p.id);
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, k * 55); }
+      tb.appendChild(tr);
+    });
+  }
+  function seleccionar(tipo, idx) {
+    seleccionado = { tipo: tipo, idx: idx };
+    if (tipo === 'hoja') {
+      var p = personas[idx];
+      pintarTabla(p.nombre + ' · ' + p.equipo.n + ' — ' + p.vol + ' casos · NS ' + p.ns + ' % · TMO ' + p.tmo + ' min', [p]);
+      document.getElementById('sel').textContent = p.nombre + ' · ' + p.equipo.n;
+    } else if (tipo === 'rama') {
+      var eq = EQUIPOS[idx];
+      var lista = personas.filter(function (p) { return p.equipo === eq; });
+      pintarTabla(eq.n + ' — ' + volEq[idx].toLocaleString('es-MX') + ' casos · ' + lista.length + ' personas', lista);
+      document.getElementById('sel').textContent = eq.n + ' — ' + lista.length + ' personas';
+    } else {
+      pintarTabla('Proyecto — ' + volTot.toLocaleString('es-MX') + ' casos · 3 equipos · 12 personas', hojasVisibles());
+      document.getElementById('sel').textContent = 'Proyecto — 12 personas';
+    }
+    dibujar();
+  }
+  document.getElementById('ord-vol').addEventListener('click', function () { orden = 'vol'; if (seleccionado) seleccionar(seleccionado.tipo, seleccionado.idx); });
+  document.getElementById('ord-ns').addEventListener('click', function () { orden = 'ns'; if (seleccionado) seleccionar(seleccionado.tipo, seleccionado.idx); });
+  document.getElementById('expandir').addEventListener('click', function () { colapsado = [false, false, false]; dibujar(); });
+  document.getElementById('limpiar').addEventListener('click', function () {
+    seleccionado = null;
+    document.getElementById('tabla-titulo').textContent = 'Detalle del nodo';
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('sel').textContent = 'Ningún nodo seleccionado';
+    dibujar();
+  });
+  dibujar();
+  seleccionar('raiz', -1);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cortina-heatmap-hora — Heatmap día × hora con cortina</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.cortina{position:relative;overflow:hidden;border-radius:8px;background:#fff;touch-action:none;cursor:ew-resize;user-select:none;aspect-ratio:640/360}
+.cortina svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.divisor{position:absolute;top:0;bottom:0;left:50%;width:0;border-left:2px solid #fff;box-shadow:0 0 0 1px rgba(13,35,64,.4);pointer-events:none;z-index:3}
+.mango{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:#0d2340;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:ew-resize;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:auto;outline:none}
+.mango:focus{box-shadow:0 0 0 3px #14b8d4}
+.chip{position:absolute;top:10px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;pointer-events:none;z-index:2}
+.chipA{left:10px;background:rgba(13,35,64,.88);color:#fff}
+.chipB{right:10px;background:rgba(20,184,212,.92);color:#06222b}
+.centro{position:absolute;left:50%;top:48.6%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;z-index:2}
+.centro b{display:block;font-size:22px;color:#0d2340}
+.centro span{font-size:12px;color:#6b7a94}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;margin:12px 2px 0;font-size:12.5px;color:#4a5a75}
+.leyenda .muestra{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.leyenda .grad{display:inline-block;width:90px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px;background:linear-gradient(90deg,#dcebf5,#14466b)}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}</style>
+
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>comparador con cortina</span></header>
+<main>
+<h1>Heatmap día × hora con cortina <code>cortina-heatmap-hora</code></h1>
+<p class="desc">Una semana a la izquierda y otra a la derecha: las celdas que cambian de intensidad saltan a la vista al mover el divisor.</p>
+<div class="demo">
+<div class="cortina" id="cortina">
+<svg class="capaA" viewBox="0 0 640 360" role="img" aria-label="Heatmap día × hora con cortina, Semana anterior"></svg>
+<svg class="capaB" viewBox="0 0 640 360" role="img" aria-label="Heatmap día × hora con cortina, Semana actual"></svg>
+<span class="chip chipA">Semana anterior</span><span class="chip chipB">Semana actual</span>
+<div class="divisor"><div class="mango" role="slider" tabindex="0" aria-label="Divisor de comparación" aria-valuemin="2" aria-valuemax="98" aria-valuenow="50" aria-valuetext="50 por ciento">&#9666; &#9656;</div></div>
+
+</div>
+<div class="leyenda"><span><i class="grad"></i>bajo &rarr; alto</span></div>
+</div>
+<div class="ctrl"><button data-barrido="cortina-heatmap-hora">Barrido automático</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Intensidad de ejemplo por día (Lun–Dom) y hora (cada 2 h); la misma escala de color a ambos lados. Arrastra el divisor con el mouse o el dedo, o muévelo con las flechas del teclado cuando tenga el foco.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cortina-heatmap-hora.js) ===== */
+// Comparador con cortina: dos renders del MISMO gráfico (mismos ejes y escala),
+// uno por capa, recortados con clip-path a cada lado de un divisor arrastrable
+// (puntero, táctil y teclado). El barrido automático anima el divisor al cargar
+// o al pulsar el botón; con prefers-reduced-motion solo centra el divisor.
+LifeFX.efecto('cortina-heatmap-hora', { titulo: 'Heatmap día × hora con cortina', para: ['comparador', 'antes-despues'], costo: 'bajo', descripcion: 'Una semana a la izquierda y otra a la derecha: las celdas que cambian de intensidad saltan a la vista al mover el divisor.', aplicar: function (c) {
+  var box = c.el; if (!box) return;
+  var A = box.querySelector('.capaA'), B = box.querySelector('.capaB');
+  var div = box.querySelector('.divisor'), handle = box.querySelector('.mango');
+  var p = 50, reduced = document.body.classList.contains('noanim');
+  function set(n) { p = Math.max(2, Math.min(98, n)); A.style.clipPath = 'inset(0 ' + (100 - p) + '% 0 0)'; B.style.clipPath = 'inset(0 0 0 ' + p + '%)'; div.style.left = p + '%'; handle.setAttribute('aria-valuenow', Math.round(p)); handle.setAttribute('aria-valuetext', Math.round(p) + ' por ciento'); }
+  function fromEvent(e) { var r = box.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 100; }
+  var drag = false;
+  box.addEventListener('pointerdown', function (e) { drag = true; try { box.setPointerCapture(e.pointerId); } catch (x) {} set(fromEvent(e)); e.preventDefault(); });
+  box.addEventListener('pointermove', function (e) { if (drag) set(fromEvent(e)); });
+  box.addEventListener('pointerup', function () { drag = false; });
+  box.addEventListener('pointercancel', function () { drag = false; });
+  handle.addEventListener('keydown', function (e) { var d = 0; if (e.key === 'ArrowLeft') d = -2; else if (e.key === 'ArrowRight') d = 2; else if (e.key === 'Home') { set(2); e.preventDefault(); return; } else if (e.key === 'End') { set(98); e.preventDefault(); return; } else return; if (e.shiftKey) d *= 5; set(p + d); e.preventDefault(); });
+  var btn = document.querySelector('[data-barrido="cortina-heatmap-hora"]');
+  if (btn) btn.addEventListener('click', function () { if (reduced) { set(50); return; } var t0 = null; function fr(ts) { if (t0 === null) t0 = ts; var k = (ts - t0) / 2200; if (k >= 1) { set(50); return; } var v = k < 0.5 ? 12 + 76 * (k / 0.5) : 88 - 38 * ((k - 0.5) / 0.5); set(v); requestAnimationFrame(fr); } requestAnimationFrame(fr); });
+  set(50);
+} });
+/* ===== FIN EFECTO ===== */
+</script>
+<script>
+var NS='http://www.w3.org/2000/svg';
+function mk(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function T(p,x,y,s,o){var t=mk('text',Object.assign({x:x,y:y},o||{}),p);t.textContent=s;return t;}
+function mix(a,b,t){var pa=parseInt(a.slice(1),16),pb=parseInt(b.slice(1),16);var r=Math.round(((pa>>16)&255)+(((pb>>16)&255)-((pa>>16)&255))*t),g=Math.round(((pa>>8)&255)+(((pb>>8)&255)-((pa>>8)&255))*t),bl=Math.round((pa&255)+((pb&255)-(pa&255))*t);return 'rgb('+r+','+g+','+bl+')';}
+(function(){
+  var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  var HORAS=['0h','2h','4h','6h','8h','10h','12h','14h','16h','18h','20h','22h'];
+  var X0=70,X1=620,Y0=34,Y1=320;
+  function draw(svg,mat){
+    var cw=(X1-X0)/12,ch=(Y1-Y0)/7;
+    mat.forEach(function(row,di){row.forEach(function(v,hi){
+      mk('rect',{x:X0+hi*cw+1,y:Y0+di*ch+1,width:cw-2,height:ch-2,rx:3,fill:mix('#e8f1f8','#0d2340',v/100)},svg);
+    });});
+    DIAS.forEach(function(d,i){T(svg,X0-8,Y0+i*ch+ch/2+4,d,{'text-anchor':'end','font-size':12,fill:'#4a5a75'});});
+    HORAS.forEach(function(h,i){T(svg,X0+i*cw+cw/2,Y0-8,h,{'text-anchor':'middle','font-size':10.5,fill:'#6b7a94'});});
+  }
+  function mat(sem){var m=[];for(var d=0;d<7;d++){var r=[];for(var h=0;h<12;h++){r.push(15+((d*13+h*7+sem)%80));}m.push(r);}return m;}
+  draw(document.querySelector('.capaA'),mat(0));
+  draw(document.querySelector('.capaB'),mat(23));
+  LifeFX.efectos['cortina-heatmap-hora'].aplicar({el:document.getElementById('cortina'),u:LifeFX.u});
+})();
+</script>
+</body>
+</html>
