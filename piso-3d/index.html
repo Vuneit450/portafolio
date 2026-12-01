@@ -164,6 +164,50 @@
       .mision .ok{color:var(--ok);font-weight:800}
       .mision .no{color:var(--long);font-weight:800}
 
+      /* ---------- misiones semanales en la ficha del asesor ---------- */
+      .misiones-asesor .mision{font-size:.9rem}
+
+      /* ---------- proyección (TV): ficha en grande, sin panel ----------
+         Overlay fijo sobre toda la pantalla (transparente en el medio
+         para que se vea el piso y la cámara volando; la ficha grande
+         vive abajo y la barra de avance/progreso arriba). Un clic o
+         toque en cualquier punto del overlay detiene la proyección. */
+      body.proyeccion .vistanav,body.proyeccion .toolbar,body.proyeccion .scene-hint,
+      body.proyeccion .legend,body.proyeccion .side,body.proyeccion .tooltip-asesor,
+      body.proyeccion .buscador{display:none !important}
+      #proyeccion{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:transparent}
+      #proyeccion[hidden]{display:none}
+      .proy-top{display:flex;gap:16px;align-items:center;justify-content:space-between;background:rgba(10,22,29,.88);color:#e8eff2;padding:10px 22px;font-size:1.25rem;font-weight:700}
+      .proy-top .proy-avance{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:1.5rem;font-weight:600}
+      .proy-salir{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4);min-height:44px;font-size:1.05rem;cursor:pointer}
+      .proy-medio{flex:1;min-height:0}
+      .proy-barra{height:8px;background:rgba(10,22,29,.55)}
+      .proy-barra i{display:block;height:100%;background:#ffd166;width:0}
+      .proy-ficha{background:rgba(10,22,29,.93);color:#e8eff2;padding:20px 30px 24px;max-height:48vh;overflow-y:auto}
+      .proy-ficha h2{font-size:2.6rem;margin:0;line-height:1.1}
+      .proy-ficha .proy-sub{font-size:1.35rem;color:#b9c9d1;font-weight:600;margin-top:4px}
+      .proy-ficha .proy-puntos{font-size:1.5rem;font-weight:800;color:#ffd166;margin-top:8px}
+      .proy-mets{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 26px;margin-top:18px}
+      .proy-met .l{font-size:1rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9fb2bd}
+      .proy-met .v{font-size:2rem;font-weight:800;line-height:1.15}
+      .proy-met .v small{font-size:1.1rem;color:#b9c9d1;font-weight:600}
+      .proy-misiones{margin-top:16px;border-top:1px solid rgba(255,255,255,.2);padding-top:10px}
+      .proy-misiones .mision{font-size:1.3rem;padding:5px 0;color:#e8eff2}
+      .proy-misiones .mision .val{color:#e8eff2}
+      .proy-misiones .mision .ok{color:#4ade80}
+      .proy-misiones .mision .no{color:#f87171}
+      .proy-misiones .mision .sindato{color:#9fb2bd}
+      .proy-top5-row{display:flex;gap:18px;align-items:baseline;font-size:1.7rem;font-weight:700;padding:7px 0}
+      .proy-top5-row .r{color:#ffd166;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:1.7rem}
+      .proy-top5-row .p{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace}
+      .proy-top5-row .c{color:#b9c9d1;font-size:1.25rem;font-weight:600}
+      @media (max-width:640px){
+        .proy-ficha h2{font-size:1.7rem}
+        .proy-mets{grid-template-columns:repeat(2,1fr)}
+        .proy-met .v{font-size:1.5rem}
+        .proy-misiones .mision{font-size:1.05rem}
+      }
+
 
 
       a{color:var(--accent)}
@@ -181,6 +225,7 @@
     <main>
       <div class="toolbar" role="toolbar" aria-label="Controles del piso 3D">
         <button class="tbtn" data-view="cenital" aria-pressed="true">Cenital</button>
+        <button class="tbtn" id="btn-proyeccion" type="button" aria-pressed="false">▶ Proyección</button>
         <button class="tbtn" id="btn-misiones" type="button" aria-pressed="false">Misiones</button>
         <button class="tbtn" id="btn-apoyo" type="button" aria-pressed="false">Apoyo</button>
         <button class="tbtn" id="btn-buscar" type="button" aria-label="Buscar asesor">🔍 Buscar</button>
@@ -211,8 +256,8 @@
               </div>
               <div class="pad misiones" id="vista-misiones" hidden>
                 <div class="ficha-bar"><button class="tbtn" id="misiones-close" type="button" aria-label="Cerrar misiones">✕</button></div>
-                <h2>Misiones por campaña</h2>
-                <p class="sub">NS &gt; 90 % (ventana 20 s) · TMO &lt; 10 min · Abandono &gt; 5 s &lt; 5 % · % Atención &gt; 90 %</p>
+                <h2>Misiones de la semana</h2>
+                <p class="sub">NS ≥ 90 % · TMO ≤ 10 min · Abandono ≤ 5 % · % Atención &gt; 90 % · 1 punto por misión cumplida</p>
                 <p class="sub" id="misiones-total"></p>
                 <div id="misiones-body"></div>
               </div>
@@ -224,6 +269,14 @@
       </div>
 
     </main>
+
+    <!-- Proyección (TV): overlay fijo; el medio es transparente para
+         que se vea el piso y la cámara volando al escritorio. -->
+    <div id="proyeccion" hidden>
+      <div class="proy-top"><span id="proy-semana">Semana · sin dato semanal todavía</span><span class="proy-avance" id="proy-avance">1 / 79</span><button class="tbtn proy-salir" id="proy-salir" type="button">✕ Salir (Esc)</button></div>
+      <div class="proy-medio"></div>
+      <div class="proy-pie"><div class="proy-barra"><i id="proy-barra-i"></i></div><div class="proy-ficha" id="proy-ficha"></div></div>
+    </div>
 
 <script>
 /* ============================================================
@@ -355,7 +408,7 @@ var ASESORES_DATOS = [
 {"n":"Asesor 75","c":"crediauto","at":4,"dem":0,"tmo":670,"nps":null,"enc":3,"tr":4,"trPct":100.0,"fcr":66.7,"fcrN":3,"ocu":43.0,"comp":{"p":[2,0.3],"c":[499,74.5],"e":[97,14.5],"a":[72,10.7]},"rep":{"CREDIAUTO":4}}
 ];
 var ASESORES=ASESORES_DATOS.map(function(r,i){
-  return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, pctEspera:null, ns:null, asa:null, esperaMedia:null, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, login:null, logins:null, estado:'disponible'};
+  return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, pctEspera:null, ns:null, asa:null, esperaMedia:null, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, login:null, logins:null, estado:'disponible', semana:null};
 });
 
 /* ============ ASESORES EN VIVO (por_asesor del JSON) ============
@@ -442,7 +495,7 @@ function aplicarPorAsesor(lista){
       a.comp=n.comp; a.reparto=n.reparto; a.login=n.login; a.logins=n.logins;
       actualizados++;
     } else if(n.cartera){
-      var nuevo={id:ASESORES.length, nombre:n.nombre, cartera:n.cartera, atendidas:n.atendidas, demoradas:n.demoradas, pctEspera:n.pctEspera, ns:n.ns, asa:n.asa, esperaMedia:n.esperaMedia, tmo:n.tmo, nps:n.nps, encuestas:n.encuestas, transferidas:n.transferidas, trPct:n.trPct, fcr:n.fcr, fcrN:n.fcrN, ocupacion:n.ocupacion, comp:n.comp, reparto:n.reparto, login:n.login, logins:n.logins, estado:'disponible'};
+      var nuevo={id:ASESORES.length, nombre:n.nombre, cartera:n.cartera, atendidas:n.atendidas, demoradas:n.demoradas, pctEspera:n.pctEspera, ns:n.ns, asa:n.asa, esperaMedia:n.esperaMedia, tmo:n.tmo, nps:n.nps, encuestas:n.encuestas, transferidas:n.transferidas, trPct:n.trPct, fcr:n.fcr, fcrN:n.fcrN, ocupacion:n.ocupacion, comp:n.comp, reparto:n.reparto, login:n.login, logins:n.logins, estado:'disponible', semana:null};
       nuevo.estado=estadoEnHora(nuevo, horaActual);
       ASESORES.push(nuevo); porNombre[n.nombre]=nuevo; nuevos++;
     }
@@ -686,6 +739,22 @@ function composicionAjustada(f, tmoSeg){
   if(dif!==0 && Math.abs(dif)<=2) partes[iMayor][1]+=dif;
   return partes;
 }
+/* ---------- Misiones semanales del asesor en su ficha ----------
+   1 punto por misión cumplida. Sin dato semanal, la sección dice
+   "sin dato semanal todavía" y no muestra puntos. Las cifras de la
+   ficha (atendidas, NS, TMO…) siguen siendo mensuales; solo esta
+   sección es semanal. */
+function contenidoMisionesAsesor(a){
+  var ms=misionesAsesor(a);
+  if(!ms) return '<div class="misiones-asesor"><h3>Misiones de la semana</h3><p class="empty">Sin dato semanal todavía: el JSON en vivo aún no trae la semana.</p></div>';
+  var pts=0; ms.forEach(function(m){ if(m.val!==null&&m.ok) pts++; });
+  var h='<div class="misiones-asesor"><h3>Misiones de la semana · '+pts+' de '+ms.length+' · '+pts+(pts===1?' punto':' puntos')+'</h3>';
+  ms.forEach(function(m){
+    h+='<div class="mision"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
+  });
+  h+='<p class="empty">Semana '+etiquetaSemana()+' · 1 punto por misión cumplida.</p></div>';
+  return h;
+}
 function contenidoFicha(a){
   var c=CARTERAS.filter(function(x){return x.id===a.cartera})[0];
   var nEscritorio=a.desk?(ZONAS[a.desk.zona].desks.findIndex(function(d){return d.asesor===a.id})+1):'—';
@@ -712,6 +781,7 @@ function contenidoFicha(a){
     filaKv('FCR', a.fcr===null?sindatoHtml():('<b class="mono">'+fmtPct1(a.fcr.toFixed(1))+' %</b> (n='+fmt(a.fcrN)+')'))+
     filaKv('Ocupación', a.ocupacion===null?sindatoHtml():('<b class="mono">'+fmtPct1(a.ocupacion.toFixed(1))+' %</b>'))+
     '</dl>'+
+    contenidoMisionesAsesor(a)+
     '<h3>Composición del TMO</h3>';
   h+=composicionAjustada(f, a.tmo).map(function(p){
     return '<div class="tmo-row"><div class="tr-lab"><span>'+p[0]+'</span><b>'+fmtTMO(p[1])+' ('+fmtPct1(p[2].toFixed(1))+' %)</b></div><div class="tmo-bar"><i style="width:'+p[2]+'%"></i></div></div>';
@@ -803,6 +873,7 @@ function cerrarFicha(){
 document.getElementById('ficha-close').onclick=function(){ cerrarFicha(); };
 document.addEventListener('keydown',function(ev){
   if(ev.key==='Escape'){
+    if(proyeccion){ detenerProyeccion(); return; }
     if(buscadorAbierto()){ cerrarBuscador(); return; }
     if(modoApoyo){ setApoyo(false); return; }
     if(misionesAbiertas()) cerrarMisiones();
@@ -816,11 +887,15 @@ document.addEventListener('keydown',function(ev){
   }
 });
 
-/* ============ MISIONES por campaña ============ */
-/* 4 misiones por campaña (Jonathan): NS > 90 % (ventana 20 s),
-   TMO < 10 min, abandono > 5 s < 5 %, % Atención > 90 %
-   (atendidas ÷ recibidas). Solo valores reales: si un valor no
-   existe, la misión muestra "sin dato", nunca un ✓/✕ inventado. */
+/* ============ MISIONES por campaña (SEMANALES) ============ */
+/* 4 misiones por campaña, con por_cartera_semana del JSON en vivo:
+   NS ≥ 90 %, TMO ≤ 10 min, abandono > 5 s ≤ 5 % (los tres del
+   estándar unificado D-36, inclusivos como el semáforo) y
+   % Atención > 90 % (atendidas ÷ recibidas; heredado de la decisión
+   original, el glosario no define umbral para % Atención).
+   Sin dato semanal, cada misión muestra "sin dato": NUNCA se usa el
+   mensual como si fuera semanal. Si un valor no existe, la misión
+   muestra "sin dato", nunca un ✓/✕ inventado. */
 var META_MISIONES={ns:90,tmoSeg:600,abandono:5,atencion:90};
 function misionDe(c){
   function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
@@ -834,9 +909,9 @@ function misionDe(c){
   var ate=num(c.atendidas), rec=num(c.recibidas);
   var atencion=(ate!==null&&rec!==null&&rec>0)?100*ate/rec:null;
   return [
-    {lab:'Nivel de servicio (20 s)', val: ns===null?null:fmtPct1(ns.toFixed(1))+' %', ok: ns!==null&&ns>META_MISIONES.ns},
-    {lab:'TMO', val: tmo===null?null:fmtTMO(tmo), ok: tmo!==null&&tmo<META_MISIONES.tmoSeg},
-    {lab:'Abandono > 5 s', val: ab===null?null:fmtPct1(ab.toFixed(1))+' %', ok: ab!==null&&ab<META_MISIONES.abandono},
+    {lab:'Nivel de servicio (20 s)', val: ns===null?null:fmtPct1(ns.toFixed(1))+' %', ok: ns!==null&&ns>=META_MISIONES.ns},
+    {lab:'TMO', val: tmo===null?null:fmtTMO(tmo), ok: tmo!==null&&tmo<=META_MISIONES.tmoSeg},
+    {lab:'Abandono > 5 s', val: ab===null?null:fmtPct1(ab.toFixed(1))+' %', ok: ab!==null&&ab<=META_MISIONES.abandono},
     {lab:'% Atención', val: atencion===null?null:fmtPct1(atencion.toFixed(1))+' %', ok: atencion!==null&&atencion>META_MISIONES.atencion}
   ];
 }
@@ -851,32 +926,41 @@ var CAMPANAS_SIN_ZONA = [
   {nombre:'LIVERPOOL GMM', ns:93.9, tmo:331, abandono:0, atendidas:99, recibidas:105},
   {nombre:'MODERNA', ns:98.1, tmo:335, abandono:2.9, atendidas:53, recibidas:70},
 ];
-/* Lista de campañas para Misiones: en vivo, todas las de
-   por_cartera (incluidas las sin zona y una 9ª si el extracto la
-   trae), zonas primero en su orden y luego el resto; en foto fija,
-   las 8 zonas + las 4 sin zona del extracto. Antes iteraba solo las
-   8 CARTERAS fijas: una 9ª campaña nunca aparecía. */
+/* Lista de campañas para Misiones: SEMANAL. Si el JSON trae
+   por_cartera_semana, todas las campañas del extracto semanal, zonas
+   primero en su orden y luego el resto. Si NO la trae, las campañas
+   se listan igual (del mensual en vivo o de la foto fija) pero con
+   enVivo:false: cada misión queda en "sin dato" y NUNCA se evalúa el
+   mensual como si fuera semanal. */
 function campanasMisiones(){
   var zonas={};
   CARTERAS.forEach(function(c){ zonas[c.nombre]=true; });
-  var vivo=window.__porCarteraVivo;
-  if(vivo && vivo.length){
+  var sem=window.__porCarteraSemanaVivo;
+  if(sem && sem.length){
     var porNombre={};
-    vivo.forEach(function(r){ porNombre[r.cartera]=r; });
+    sem.forEach(function(r){ porNombre[r.cartera]=r; });
     var lista=[];
     CARTERAS.forEach(function(c){
       var r=porNombre[c.nombre];
       if(r) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:false});
       else lista.push({nombre:c.nombre, enVivo:false});
     });
-    vivo.forEach(function(r){
+    sem.forEach(function(r){
       if(!zonas[r.cartera]) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:true});
     });
     return lista;
   }
-  var foto=CARTERAS.map(function(c){ return {nombre:c.nombre, ns:c.ns, tmo:c.tmo, abandono:c.abandono, atendidas:c.atendidas, recibidas:c.recibidas, sinZona:false}; });
-  CAMPANAS_SIN_ZONA.forEach(function(c){ foto.push({nombre:c.nombre, ns:c.ns, tmo:c.tmo, abandono:c.abandono, atendidas:c.atendidas, recibidas:c.recibidas, sinZona:true}); });
-  return foto;
+  var sinDato=[];
+  CARTERAS.forEach(function(c){ sinDato.push({nombre:c.nombre, enVivo:false}); });
+  var vivo=window.__porCarteraVivo;
+  if(vivo && vivo.length){
+    vivo.forEach(function(r){
+      if(!zonas[r.cartera]) sinDato.push({nombre:r.cartera, enVivo:false, sinZona:true});
+    });
+  } else {
+    CAMPANAS_SIN_ZONA.forEach(function(c){ sinDato.push({nombre:c.nombre, enVivo:false, sinZona:true}); });
+  }
+  return sinDato;
 }
 function contenidoMisiones(){
   var h='';
@@ -899,7 +983,8 @@ function repintarMisiones(){
     lista.forEach(function(c){
       misionDe(c).forEach(function(m){ if(m.val!==null){ n++; if(m.ok) ok++; } });
     });
-    tot.textContent = n ? ('Total: '+ok+' de '+n+' misiones · '+lista.length+' campañas') : '';
+    var semTxt='Semana · '+etiquetaSemana();
+    tot.textContent = n ? (semTxt+' · Total: '+ok+' de '+n+' misiones · '+lista.length+' campañas') : (semTxt+' · sin dato semanal todavía');
   }
 }
 function misionesAbiertas(){ var v=$('#vista-misiones'); return !!v&&!v.hidden; }
@@ -926,6 +1011,191 @@ document.getElementById('btn-misiones').onclick=function(){
   if(misionesAbiertas()) cerrarMisiones(); else mostrarMisiones();
 };
 document.getElementById('btn-apoyo').onclick=function(){ setApoyo(!modoApoyo); };
+
+/* ============ SEMANA EN VIVO + MISIONES POR ASESOR ============ */
+/* El publicador emite "semana" {inicio, fin, etiqueta} y
+   "por_asesor_semana" / "por_cartera_semana" con LOS MISMOS campos
+   que las mensuales. La fila semanal normalizada se guarda en
+   a.semana (mismos campos que la mensual: ns, asa, tmo, nps,
+   encuestas, fcr, fcrN, ocupacion, atendidas). Si el JSON NO trae
+   las claves semanales, a.semana queda en null y misiones/puntos
+   muestran "sin dato semanal todavía" — NUNCA se usa la mensual
+   como si fuera semanal. Umbrales en MISIONES.md (staging). */
+var SEMANA=null; /* {inicio,fin,etiqueta} o null */
+function etiquetaSemana(){
+  if(!SEMANA) return 'sin dato semanal todavía';
+  if(SEMANA.etiqueta) return SEMANA.etiqueta;
+  return (SEMANA.inicio||'')+' – '+(SEMANA.fin||'');
+}
+var UMBRAL_ASESOR={ns:90, tmoSeg:600, asaSeg:20, fcr:50, nps:0, encuestas:10, atendidas:35};
+function misionesAsesor(a){
+  if(!a || !a.semana) return null; /* sin dato semanal todavía */
+  var s=a.semana;
+  function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
+  var ns=num(s.ns), asa=num(s.asa), fcr=num(s.fcr), nps=num(s.nps),
+      enc=num(s.encuestas), at=num(s.atendidas);
+  /* tmo 0 solo ocurre si el JSON lo trae null (normalizar lo pone
+     en 0): un TMO real de 0 s no existe con atendidas; se trata
+     como sin dato para no regalar la misión. */
+  var tmo=num(s.tmo); if(tmo===0) tmo=null;
+  return [
+    {id:'ns', lab:'Nivel de servicio ≥ 90 %', val: ns===null?null:fmtPct1(ns.toFixed(1))+' %', ok: ns!==null&&ns>=UMBRAL_ASESOR.ns},
+    {id:'tmo', lab:'TMO ≤ 10 min', val: tmo===null?null:fmtTMO(tmo), ok: tmo!==null&&tmo<=UMBRAL_ASESOR.tmoSeg},
+    {id:'asa', lab:'ASA ≤ 20 s', val: asa===null?null:fmt(asa)+' s', ok: asa!==null&&asa<=UMBRAL_ASESOR.asaSeg},
+    {id:'fcr', lab:'FCR ≥ 50 %', val: fcr===null?null:fmtPct1(fcr.toFixed(1))+' %', ok: fcr!==null&&fcr>=UMBRAL_ASESOR.fcr},
+    {id:'nps', lab:'NPS ≥ 0', val: (function(){ var n=fmtNPS(nps); return n===null?null:n; })(), ok: nps!==null&&nps>=UMBRAL_ASESOR.nps},
+    {id:'enc', lab:'Encuestas ≥ 10', val: enc===null?null:fmt(enc), ok: enc!==null&&enc>=UMBRAL_ASESOR.encuestas},
+    {id:'at', lab:'Atendidas ≥ 35', val: at===null?null:fmt(at), ok: at!==null&&at>=UMBRAL_ASESOR.atendidas}
+  ];
+}
+function puntosAsesor(a){
+  var ms=misionesAsesor(a); if(!ms) return null;
+  var p=0; ms.forEach(function(m){ if(m.val!==null&&m.ok) p++; }); return p;
+}
+function top5Puntos(){
+  if(!(window.__semanaAsesores>0)) return null;
+  var lista=ASESORES.map(function(a){ return {a:a, p:puntosAsesor(a)}; }).filter(function(x){ return x.p!==null; });
+  lista.sort(function(x,y){ if(y.p!==x.p) return y.p-x.p; return ((y.a.semana&&y.a.semana.atendidas)||0)-((x.a.semana&&x.a.semana.atendidas)||0); });
+  return lista.slice(0,5);
+}
+
+/* ============ PROYECCIÓN (TV) ============ */
+/* Botón ▶ Proyección: pantalla completa y loop infinito por los 79
+   asesores, 10 s por asesor, por zona y escritorio dentro de la
+   zona (orden de CARTERAS, escritorios en su orden). La cámara vuela
+   al escritorio con el mismo fly-to del buscador (__enfocarAsesor)
+   y la ficha sale EN GRANDE abajo. Tras el 79, una diapositiva con
+   el Top 5 de puntos de la semana (10 s) y el loop vuelve a empezar.
+   Se detiene con clic, toque o Esc: vuelve al piso normal.
+   Sin panel, sin giro automático. En el plano 2D (sin WebGL) el
+   fly-to es no-op pero la proyección avanza igual. */
+var proyeccion=null; /* {orden:[ids], idx, timer} o null */
+function ordenProyeccion(){
+  var orden=[];
+  ZONAS.forEach(function(z){
+    z.desks.forEach(function(d){ orden.push(d.asesor); });
+  });
+  ASESORES.forEach(function(a){ if(!a.desk && orden.indexOf(a.id)<0) orden.push(a.id); });
+  return orden;
+}
+function metProy(lab, valHtml){
+  return '<div class="proy-met"><div class="l">'+lab+'</div><div class="v">'+valHtml+'</div></div>';
+}
+function contenidoProyeccion(a){
+  /* Cifras de la SEMANA si hay dato semanal; si no, del mes,
+     etiquetado como mes. Las misiones/puntos siempre son semanales
+     (o "sin dato semanal todavía"). */
+  var s=a.semana;
+  var src=s||a;
+  var origen=s?('Semana '+etiquetaSemana()):'Mes de noviembre (sin dato semanal todavía)';
+  var c=carteraDe(a.cartera);
+  var nEscritorio=a.desk?(ZONAS[a.desk.zona].desks.findIndex(function(d){return d.asesor===a.id})+1):'—';
+  var ms=misionesAsesor(a), pts=puntosAsesor(a);
+  var nps=fmtNPS(src.nps);
+  var h='<h2>'+a.nombre+'</h2><div class="proy-sub">'+c.nombre+' · Escritorio '+nEscritorio+' · '+origen+'</div>';
+  if(pts!==null){
+    var cum=0; ms.forEach(function(m){ if(m.val!==null&&m.ok) cum++; });
+    h+='<div class="proy-puntos">'+pts+(pts===1?' punto':' puntos')+' · '+cum+' de '+ms.length+' misiones de la semana</div>';
+  } else {
+    h+='<div class="proy-puntos">Misiones de la semana · sin dato semanal todavía</div>';
+  }
+  h+='<div class="proy-mets">'+
+    metProy('Atendidas', '<b class="mono">'+fmt(src.atendidas)+'</b>')+
+    metProy('Nivel de servicio', src.ns===null||src.ns===undefined?'sin dato':'<b class="mono">'+fmtPct1(src.ns.toFixed(1))+' %</b>')+
+    metProy('TMO', '<b class="mono">'+fmtTMO(src.tmo||0)+'</b>')+
+    metProy('ASA', src.asa===null||src.asa===undefined?'sin dato':'<b class="mono">'+fmt(src.asa)+' s</b>')+
+    metProy('FCR', src.fcr===null||src.fcr===undefined?'sin dato':'<b class="mono">'+fmtPct1(src.fcr.toFixed(1))+' %</b>')+
+    metProy('NPS', nps===null?'sin dato':'<b class="mono">'+nps+'</b>')+
+    metProy('Encuestas', '<b class="mono">'+fmt(src.encuestas||0)+'</b>')+
+    metProy('Ocupación', src.ocupacion===null||src.ocupacion===undefined?'sin dato':'<b class="mono">'+fmtPct1(src.ocupacion.toFixed(1))+' %</b>')+
+    '</div>';
+  if(ms){
+    h+='<div class="proy-misiones">';
+    ms.forEach(function(m){
+      h+='<div class="mision"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
+    });
+    h+='</div>';
+  }
+  return h;
+}
+function contenidoProyeccionTop5(){
+  var top=top5Puntos();
+  var h='<h2>Top 5 de la semana</h2><div class="proy-sub">Más puntos · Semana '+etiquetaSemana()+'</div>';
+  if(!top){
+    h+='<div class="proy-puntos">Sin dato semanal todavía</div>';
+    return h;
+  }
+  h+='<div style="margin-top:16px">';
+  top.forEach(function(x,i){
+    var c=carteraDe(x.a.cartera);
+    h+='<div class="proy-top5-row"><span class="r">'+(i+1)+'.</span><span>'+x.a.nombre+'</span><span class="c">'+c.corto+'</span><span class="p">'+x.p+(x.p===1?' punto':' puntos')+'</span></div>';
+  });
+  h+='</div>';
+  return h;
+}
+function mostrarSlideProyeccion(){
+  var o=proyeccion; if(!o) return;
+  var total=o.orden.length;
+  var esTop5=(o.idx===total); /* idx 0..total-1 asesor, total = Top 5 */
+  var elF=document.getElementById('proy-ficha');
+  var elA=document.getElementById('proy-avance');
+  var elB=document.getElementById('proy-barra-i');
+  var elS=document.getElementById('proy-semana');
+  if(elS) elS.textContent='Semana · '+etiquetaSemana();
+  if(esTop5){
+    elF.innerHTML=contenidoProyeccionTop5();
+    elA.textContent='Top 5 · '+(total+1)+' / '+(total+1);
+    elB.style.width='100%';
+  } else {
+    var a=ASESORES[o.orden[o.idx]];
+    elF.innerHTML=contenidoProyeccion(a);
+    elA.textContent=(o.idx+1)+' / '+total;
+    elB.style.width=Math.round(100*(o.idx+1)/(total+1))+'%';
+    if(a.desk && window.__enfocarAsesor) window.__enfocarAsesor(a.id);
+  }
+  var ms=(typeof window.__PROY_MS==='number'&&window.__PROY_MS>0)?window.__PROY_MS:10000;
+  o.timer=setTimeout(function(){
+    if(!proyeccion) return;
+    o.idx=(o.idx+1)%(total+1);
+    mostrarSlideProyeccion();
+  }, ms);
+}
+function iniciarProyeccion(){
+  if(proyeccion) return;
+  var orden=ordenProyeccion();
+  if(!orden.length) return;
+  if(misionesAbiertas()) cerrarMisiones();
+  else if(fichaAbierta()) cerrarFicha();
+  if(buscadorAbierto()) cerrarBuscador();
+  ocultarTooltip(); ocultarEtiqueta();
+  document.body.classList.add('proyeccion');
+  var ov=document.getElementById('proyeccion'); if(ov) ov.hidden=false;
+  var b=document.getElementById('btn-proyeccion'); if(b) b.setAttribute('aria-pressed','true');
+  proyeccion={orden:orden, idx:0, timer:null};
+  var de=document.documentElement;
+  if(de.requestFullscreen){ try{ var p=de.requestFullscreen(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+  mostrarSlideProyeccion();
+}
+function detenerProyeccion(){
+  if(!proyeccion) return;
+  clearTimeout(proyeccion.timer); proyeccion=null;
+  var ov=document.getElementById('proyeccion'); if(ov) ov.hidden=true;
+  document.body.classList.remove('proyeccion');
+  var b=document.getElementById('btn-proyeccion'); if(b) b.setAttribute('aria-pressed','false');
+  if(document.fullscreenElement && document.exitFullscreen){ try{ var p=document.exitFullscreen(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+  if(window.__vistaGeneral) window.__vistaGeneral();
+}
+document.getElementById('btn-proyeccion').onclick=function(){ if(proyeccion) detenerProyeccion(); else iniciarProyeccion(); };
+document.getElementById('proy-salir').onclick=function(){ detenerProyeccion(); };
+document.getElementById('proyeccion').addEventListener('click',function(){ detenerProyeccion(); });
+/* Ganchos de verificación (mismo patrón que __datosVivo). */
+window.__misionesAsesor=function(id){ return misionesAsesor(ASESORES[id]); };
+window.__puntosAsesor=function(id){ return puntosAsesor(ASESORES[id]); };
+window.__ordenProyeccion=ordenProyeccion;
+window.__proyeccionActiva=function(){ return !!proyeccion; };
+window.__proyeccionIndice=function(){ return proyeccion?proyeccion.idx:-1; };
+window.__proyeccionIrA=function(i){ if(!proyeccion) return; clearTimeout(proyeccion.timer); proyeccion.idx=i; mostrarSlideProyeccion(); };
+window.__top5Puntos=function(){ var t=top5Puntos(); return t?t.map(function(x){ return {id:x.a.id, nombre:x.a.nombre, puntos:x.p}; }):null; };
 
 /* ============ TOOLTIP al hover + etiqueta al 1er toque ============
    Una sola pastilla flotante: en escritorio sigue al cursor
@@ -1887,11 +2157,35 @@ pintarContadores();
     /* por_cartera en vivo para Misiones: todas las campañas del
        extracto, no solo las 8 zonas. */
     window.__porCarteraVivo = d.por_cartera;
-    /* Asesores en vivo: si el JSON trae por_asesor, actualiza las
-       fichas en su lugar; si no lo trae (o viene roto), sigue el
-       fallback embebido. Un fallo aquí no tumba los KPIs: va en
-       try/catch propio. Si hay una ficha abierta, se repinta con
-       los valores en vivo. */
+    /* Semana en vivo: si el JSON trae semana + por_asesor_semana,
+       guarda la fila semanal normalizada en a.semana (mismos campos
+       que la mensual) y por_cartera_semana para las misiones por
+       campaña. Si NO las trae, todo queda en null y misiones/puntos
+       muestran "sin dato semanal todavía": la mensual NUNCA se usa
+       como semanal. Una fila semanal rota se ignora sin tumbar nada. */
+    var teniaSemana=(window.__semanaAsesores||0)>0;
+    SEMANA=(d.semana && typeof d.semana==='object')?d.semana:null;
+    var nSem=0;
+    ASESORES.forEach(function(a){ a.semana=null; });
+    if(Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length){
+      try {
+        var porNombreS={};
+        ASESORES.forEach(function(a){ porNombreS[a.nombre]=a; });
+        d.por_asesor_semana.forEach(function(r){
+          var n=normalizarAsesorJSON(r);
+          if(!n) return;
+          var a=porNombreS[n.nombre];
+          if(a){ a.semana=n; nSem++; }
+        });
+      } catch(e){ nSem=0; }
+    }
+    window.__semanaAsesores=nSem;
+    window.__porCarteraSemanaVivo=(Array.isArray(d.por_cartera_semana)&&d.por_cartera_semana.length)?d.por_cartera_semana:null;
+    /* Asesores en vivo (mensual): si el JSON trae por_asesor,
+       actualiza las fichas en su lugar; si no lo trae (o viene
+       roto), sigue el fallback embebido. Un fallo aquí no tumba
+       los KPIs: va en try/catch propio. Si hay una ficha abierta,
+       se repinta con los valores en vivo. */
     var porAsesorOk=false;
     if(Array.isArray(d.por_asesor) && d.por_asesor.length){
       try {
@@ -1899,7 +2193,7 @@ pintarContadores();
         porAsesorOk=resPorAsesor.actualizados>0;
       } catch(e){ porAsesorOk=false; }
     }
-    if(porAsesorOk && seleccionado!==null && typeof mostrarFicha==='function') mostrarFicha(seleccionado);
+    if((porAsesorOk||nSem>0||teniaSemana) && seleccionado!==null && typeof mostrarFicha==='function') mostrarFicha(seleccionado);
     /* Apoyo: si el modo está encendido, recalcular el top 5 con los
        datos en vivo que acaban de llegar (puede cambiar con el JSON). */
     if(typeof repintarApoyo==='function') repintarApoyo();
