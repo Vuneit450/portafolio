@@ -344,21 +344,22 @@ var ASESORES_DATOS = [
 {"n":"JONATHAN ARMANDO CAMERO LOAIZA","c":"coppelvida","at":1,"dem":0,"tmo":669,"nps":null,"enc":0,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":26.1,"comp":{"p":[2,0.3],"c":[535,80.0],"e":[131,19.6],"a":[1,0.1]},"rep":{"COPPEL VIDA":1}}
 ];
 var ASESORES=ASESORES_DATOS.map(function(r,i){
-  return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, pctEspera:null, asa:null, esperaMedia:null, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, login:null, logins:null, estado:'disponible'};
+  return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, pctEspera:null, ns:null, asa:null, esperaMedia:null, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, login:null, logins:null, estado:'disponible'};
 });
 
 /* ============ ASESORES EN VIVO (por_asesor del JSON) ============
    El publicador emite "por_asesor" en inter-atc.json: un asesor por
    fila, ordenado por atendidas desc, con login, logins, nombre,
    campana_dominante, atendidas, demoradas, pct_espera_mayor_20,
-   asa_seg, espera_media_seg, tmo_seg, tmo_componentes_seg
+   ns, asa_seg, espera_media_seg, tmo_seg, tmo_componentes_seg
    {pendiente, conversacion, espera, poscierre}, nps, encuestas,
    transferidas, pct_transferencias, fcr, fcrN, ocupacion_pct y
-   reparto_por_servicio {servicio: atendidas}. NO trae ns, recibidas,
-   porcentaje_atencion ni abandonadas por asesor (a propósito):
-   esos campos siguen en "sin dato" y NUNCA se derivan (la definición
-   de NS es decisión pendiente R5-01 de Jonathan; no calcular
-   NS como 1-dem/at).
+   reparto_por_servicio {servicio: atendidas}. El ns por asesor es
+   contestadas ≤20 s / total contestadas = 1 − demoradas/atendidas
+   (decisión de Jonathan 2026-11-30; null si no hay atendidas).
+   NO trae recibidas, porcentaje_atencion ni abandonadas por asesor
+   (a propósito): esos campos siguen en "sin dato" y NUNCA se
+   derivan (la llamada abandonada no tiene login atribuible).
    aplicarPorAsesor actualiza los objetos ASESORES EN SU LUGAR
    (mismo id, mismo escritorio, misma zona): la escena 3D ya está
    construida y guarda referencias a estos objetos (AG3), así que
@@ -389,6 +390,7 @@ function normalizarAsesorJSON(r){
     atendidas:entero(r.atendidas),
     demoradas:entero(r.demoradas),
     pctEspera:num(r.pct_espera_mayor_20),
+    ns:num(r.ns),
     asa:entero(r.asa_seg),
     esperaMedia:entero(r.espera_media_seg),
     tmo:(tmo===null?0:tmo),
@@ -422,14 +424,14 @@ function aplicarPorAsesor(lista){
          conserva la del fallback para no dejar al asesor sin sitio. */
       var cartera=n.cartera||a.cartera;
       a.nombre=n.nombre; a.cartera=cartera; a.atendidas=n.atendidas;
-      a.demoradas=n.demoradas; a.pctEspera=n.pctEspera; a.asa=n.asa;
+      a.demoradas=n.demoradas; a.pctEspera=n.pctEspera; a.ns=n.ns; a.asa=n.asa;
       a.esperaMedia=n.esperaMedia; a.tmo=n.tmo; a.nps=n.nps;
       a.encuestas=n.encuestas; a.transferidas=n.transferidas;
       a.trPct=n.trPct; a.fcr=n.fcr; a.fcrN=n.fcrN; a.ocupacion=n.ocupacion;
       a.comp=n.comp; a.reparto=n.reparto; a.login=n.login; a.logins=n.logins;
       actualizados++;
     } else if(n.cartera){
-      var nuevo={id:ASESORES.length, nombre:n.nombre, cartera:n.cartera, atendidas:n.atendidas, demoradas:n.demoradas, pctEspera:n.pctEspera, asa:n.asa, esperaMedia:n.esperaMedia, tmo:n.tmo, nps:n.nps, encuestas:n.encuestas, transferidas:n.transferidas, trPct:n.trPct, fcr:n.fcr, fcrN:n.fcrN, ocupacion:n.ocupacion, comp:n.comp, reparto:n.reparto, login:n.login, logins:n.logins, estado:'disponible'};
+      var nuevo={id:ASESORES.length, nombre:n.nombre, cartera:n.cartera, atendidas:n.atendidas, demoradas:n.demoradas, pctEspera:n.pctEspera, ns:n.ns, asa:n.asa, esperaMedia:n.esperaMedia, tmo:n.tmo, nps:n.nps, encuestas:n.encuestas, transferidas:n.transferidas, trPct:n.trPct, fcr:n.fcr, fcrN:n.fcrN, ocupacion:n.ocupacion, comp:n.comp, reparto:n.reparto, login:n.login, logins:n.logins, estado:'disponible'};
       nuevo.estado=estadoEnHora(nuevo, horaActual);
       ASESORES.push(nuevo); porNombre[n.nombre]=nuevo; nuevos++;
     }
@@ -513,11 +515,12 @@ function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd><
    Reales (por_asesor del JSON en vivo; fallback VDS libro INTER ATC,
    30 nov 2026 16:04, 78 personas): atendidas, demoradas, TMO +
    composición, NPS, encuestas NPS, transferidas, FCR y ocupación
-   por asesor, más % espera > 20 s, ASA y espera media (de Call
+   por asesor, más % espera > 20 s, ASA, espera media y NS (de Call
    Detail: tiempo de espera de las llamadas contestadas por cada
-   usuario). Con el fallback (JSON sin por_asesor) esos tres campos
-   son null y se muestran como "sin dato".
-   Recibidas, % atendidas, abandonadas y NS NO existen por asesor
+   usuario; NS = contestadas ≤20 s / total contestadas). Con el
+   fallback (JSON sin por_asesor) esos cuatro campos son null y se
+   muestran como "sin dato".
+   Recibidas, % atendidas y abandonadas NO existen por asesor
    (la llamada abandonada no tiene login atribuible): se muestran
    como "sin dato". Nunca estimado ni derivado. */
 /* Composición del TMO: los segundos vienen redondeados de Tableau y
@@ -547,7 +550,7 @@ function contenidoFicha(a){
     filaKv('% atendidas', sindatoHtml())+
     filaKv('Abandonadas', sindatoHtml())+
     filaKv('Demoradas', '<b class="mono">'+fmt(a.demoradas)+'</b>')+
-    filaKv('Nivel de servicio', sindatoHtml())+
+    filaKv('Nivel de servicio', a.ns===null||a.ns===undefined?sindatoHtml():('<b class="mono">'+fmtPct1(a.ns.toFixed(1))+' %</b>'))+
     filaKv('TMO', '<b class="mono">'+fmtTMO(a.tmo)+'</b>')+
     filaKv('ASA', a.asa===null||a.asa===undefined?sindatoHtml():('<b class="mono">'+fmt(a.asa)+' s</b>'))+
     filaKv('Espera media', a.esperaMedia===null||a.esperaMedia===undefined?sindatoHtml():('<b class="mono">'+fmt(a.esperaMedia)+' s</b>'))+
