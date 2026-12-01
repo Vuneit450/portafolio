@@ -106,6 +106,9 @@
       }
       .fallback2d{position:absolute;inset:0;display:none}
       .fallback2d canvas{width:100%;height:100%}
+      .sin-datos{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#101c24;z-index:25}
+      .sin-datos.on{display:flex}
+      .sin-datos div{max-width:520px;margin:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;box-shadow:var(--shadow)}
       .webgl-fail{display:none;background:#7c2d12;color:#fff;padding:8px 12px;font-size:.85rem;border-top:1px solid rgba(255,255,255,.25)}
       .webgl-fail button{float:right;background:none;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer;font-weight:700;line-height:1.4;margin-left:10px}
       .webgl-fail button:hover{background:rgba(255,255,255,.15)}
@@ -236,6 +239,7 @@
           <div class="webgl-fail" id="webgl-fail"><button type="button" id="webgl-fail-close" aria-label="Cerrar aviso">✕</button><span>WebGL no respondió en este equipo: se muestra el plano 2D cenital, con la misma información y el mismo clic por asesor.</span></div>
           <div class="scene-wrap" id="scene-wrap">
             <div class="fallback2d" id="fallback2d"><canvas id="canvas2d" width="900" height="620"></canvas></div>
+            <div class="sin-datos" id="sin-datos"><div><b>Sin datos en vivo</b><br>El piso se construye solo con el JSON de INTER ATC y no se pudo cargar. Revisa la conexión y recarga la página.</div></div>
             <div class="legend" id="leyenda" aria-label="Leyenda de estados">
               <div><span class="dot" style="background:var(--ok)"></span>Disponible</div>
               <div><span class="dot" style="background:var(--call)"></span>En llamada</div>
@@ -273,15 +277,16 @@
     <!-- Proyección (TV): overlay fijo; el medio es transparente para
          que se vea el piso y la cámara volando al escritorio. -->
     <div id="proyeccion" hidden>
-      <div class="proy-top"><span id="proy-semana">Semana · sin dato semanal todavía</span><span class="proy-avance" id="proy-avance">1 / 79</span><button class="tbtn proy-salir" id="proy-salir" type="button">✕ Salir (Esc)</button></div>
+      <div class="proy-top"><span id="proy-semana">Semana · sin dato semanal todavía</span><span class="proy-avance" id="proy-avance">1 / 78</span><button class="tbtn proy-salir" id="proy-salir" type="button">✕ Salir (Esc)</button></div>
       <div class="proy-medio"></div>
       <div class="proy-pie"><div class="proy-barra"><i id="proy-barra-i"></i></div><div class="proy-ficha" id="proy-ficha"></div></div>
     </div>
 
 <script>
 /* ============================================================
-   DATOS — foto fija noviembre 2026 (INTER ATC)
-   Asesores: VDS libro INTER ATC, 30 nov 2026 16:04 (78 personas).
+   DATOS — solo JSON en vivo (INTER ATC, 2026-11-30).
+   Sin datos embebidos: los asesores, las cifras por cartera y la
+   semana llegan por inter-atc.json (ver el loader al final).
    Sin tarjetas de KPIs en esta página: los indicadores globales
    viven en Dirección/Operación del libro de Tableau.
    ============================================================ */
@@ -305,113 +310,15 @@ var CARTERAS = [
    BRADESCARD SEGUROS, EMPLEADOS, LIVERPOOL GMM y MODERNA no tienen
    zona: ningún asesor las tiene como cartera dominante. */
 
-/* FALLBACK TEMPORAL — borrar cuando el JSON traiga por_asesor.
-   ASESORES_DATOS solo se usa si inter-atc.json NO trae por_asesor
-   (o el fetch falla): en cuanto el JSON trae por_asesor, el loader
-   (aplicarPorAsesor) actualiza los ASESORES en su lugar y este
-   dataset deja de usarse. NO refrescarlo a mano jamás: los datos
-   por asesor viven en el JSON, no aquí. Se borra cuando se confirme
-   en vivo el primer JSON con por_asesor.
-   Foto fija que respalda: VDS libro INTER ATC, noviembre 2026
-   (consultado 2026-11-30 16:04; 78 personas, 79 logins: NOE SIERRA
-   PEREZ fusiona 2 logins 6+1). Suma de atendidas: 15.742 — NO es el
-   global del libro (16.305): 563 atendidas de noviembre no tienen
-   login atribuido (817 login vacío, 254 salientes).
-   Nombre por login desde Agent Activity; kfcp = KAREN FERNANDA
-   CARRIZOSA PALACIOS por mayoría de segundos (671.748 s vs 5.580 s
-   de "uriel CARRIZOSA PALACIOS").
-   Campos: n=nombre, c=cartera dominante (id de CARTERAS),
-   at=atendidas, dem=demoradas, tmo=TMO segundos enteros (VDS),
-   nps=NPS|null (null si encuestas<5), enc=encuestas NPS,
-   tr=transferidas, trPct=% transferidas, fcr=FCR %|null (null si
-   fcrN=0), fcrN=n respuestas FCR, ocu=ocupación %|null (sin actividad),
-   comp=composición TMO {p:[s,%] pendiente, c:[s,%] conversación,
-   e:[s,%] espera, a:[s,%] poscierre}, rep=reparto por servicio.
-   NUNCA inventar nombres ni cifras: sin dato en el libro = "sin dato". */
-var ASESORES_DATOS = [
-{"n":"KAREN FERNANDA CARRIZOSA PALACIOS","c":"asistencias","at":563,"dem":43,"tmo":382,"nps":-18.2,"enc":137,"tr":262,"trPct":46.5,"fcr":37.7,"fcrN":114,"ocu":41.1,"comp":{"p":[4,1.0],"c":[368,96.3],"e":[0,0.0],"a":[10,2.6]},"rep":{"BRADESCARD ASISTENCIAS":486,"BRADESCARD SEGUROS":77}},
-{"n":"JUAN MANUEL RIVERA DEL VALLE","c":"asistencias","at":553,"dem":72,"tmo":279,"nps":-20.6,"enc":68,"tr":148,"trPct":26.8,"fcr":34.0,"fcrN":53,"ocu":41.2,"comp":{"p":[4,1.4],"c":[257,92.1],"e":[0,0.0],"a":[18,6.5]},"rep":{"BRADESCARD ASISTENCIAS":495,"BRADESCARD SEGUROS":58}},
-{"n":"NOEMI GARDUNO SANCHEZ","c":"asistencias","at":541,"dem":25,"tmo":346,"nps":-25.9,"enc":139,"tr":225,"trPct":41.6,"fcr":38.6,"fcrN":140,"ocu":40.5,"comp":{"p":[4,1.2],"c":[325,93.9],"e":[0,0.0],"a":[17,4.9]},"rep":{"BRADESCARD ASISTENCIAS":474,"BRADESCARD SEGUROS":67}},
-{"n":"URIEL JOSUE GUZMAN GOMEZ","c":"asistencias","at":537,"dem":85,"tmo":367,"nps":-51.5,"enc":68,"tr":65,"trPct":12.1,"fcr":53.8,"fcrN":39,"ocu":47.7,"comp":{"p":[4,1.1],"c":[325,88.6],"e":[0,0.0],"a":[38,10.4]},"rep":{"BRADESCARD ASISTENCIAS":478,"BRADESCARD SEGUROS":59}},
-{"n":"CLAUDIA ELENA GARCIA BEDOLLA","c":"asistencias","at":504,"dem":36,"tmo":527,"nps":-63.3,"enc":158,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":47.9,"comp":{"p":[5,0.9],"c":[499,94.7],"e":[0,0.0],"a":[23,4.4]},"rep":{"BRADESCARD ASISTENCIAS":447,"BRADESCARD SEGUROS":57}},
-{"n":"KARLA ANAIS TREILHARD VALDEZ","c":"asistencias","at":488,"dem":32,"tmo":470,"nps":-13.8,"enc":94,"tr":138,"trPct":28.3,"fcr":35.7,"fcrN":70,"ocu":45.7,"comp":{"p":[4,0.9],"c":[455,96.8],"e":[0,0.0],"a":[11,2.3]},"rep":{"BRADESCARD ASISTENCIAS":415,"BRADESCARD SEGUROS":73}},
-{"n":"LUIS ANGELES RODRIGUEZ","c":"coppelvida","at":470,"dem":56,"tmo":370,"nps":null,"enc":0,"tr":19,"trPct":4.0,"fcr":null,"fcrN":0,"ocu":36.9,"comp":{"p":[2,0.5],"c":[285,77.0],"e":[33,8.9],"a":[50,13.5]},"rep":{"COPPEL VIDA":470}},
-{"n":"DAYLAN SAJID SANCHEZ MOHEDANO","c":"asistencias","at":445,"dem":16,"tmo":494,"nps":-92.6,"enc":68,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":43.3,"comp":{"p":[4,0.8],"c":[458,92.7],"e":[0,0.0],"a":[32,6.5]},"rep":{"BRADESCARD ASISTENCIAS":389,"BRADESCARD SEGUROS":56}},
-{"n":"JOSEFINA ABIGAIL COLIN POLO","c":"asistencias","at":443,"dem":20,"tmo":571,"nps":24.3,"enc":103,"tr":169,"trPct":38.1,"fcr":17.6,"fcrN":85,"ocu":50.4,"comp":{"p":[4,0.7],"c":[507,88.8],"e":[0,0.0],"a":[60,10.5]},"rep":{"BRADESCARD ASISTENCIAS":376,"BRADESCARD SEGUROS":67}},
-{"n":"ARIEL SERRANO MEDRANO","c":"asistencias","at":435,"dem":17,"tmo":422,"nps":15.2,"enc":92,"tr":221,"trPct":50.8,"fcr":28.3,"fcrN":92,"ocu":41.1,"comp":{"p":[5,1.2],"c":[398,94.3],"e":[0,0.0],"a":[19,4.5]},"rep":{"BRADESCARD ASISTENCIAS":386,"BRADESCARD SEGUROS":49}},
-{"n":"MARIA ELENA GARNICA GONZALEZ","c":"asistencias","at":425,"dem":17,"tmo":566,"nps":16.7,"enc":144,"tr":154,"trPct":36.2,"fcr":32.1,"fcrN":81,"ocu":47.9,"comp":{"p":[4,0.7],"c":[550,97.2],"e":[0,0.0],"a":[12,2.1]},"rep":{"BRADESCARD ASISTENCIAS":378,"BRADESCARD SEGUROS":47}},
-{"n":"CLAUDIA LETICIA FLORES ARELLANO","c":"asistencias","at":421,"dem":17,"tmo":530,"nps":0.0,"enc":124,"tr":269,"trPct":63.9,"fcr":27.3,"fcrN":128,"ocu":45.7,"comp":{"p":[5,0.9],"c":[492,92.8],"e":[0,0.0],"a":[33,6.2]},"rep":{"BRADESCARD ASISTENCIAS":370,"BRADESCARD SEGUROS":51}},
-{"n":"ANGELICA ALEXANDRA LOPEZ ALVARADO","c":"coppelvida","at":413,"dem":54,"tmo":553,"nps":null,"enc":0,"tr":9,"trPct":2.2,"fcr":null,"fcrN":0,"ocu":44.6,"comp":{"p":[2,0.4],"c":[357,64.6],"e":[61,11.0],"a":[133,24.1]},"rep":{"COPPEL VIDA":413}},
-{"n":"MELANIE CASIO BUENROSTRO","c":"asistencias","at":399,"dem":18,"tmo":483,"nps":-31.9,"enc":116,"tr":161,"trPct":40.4,"fcr":68.2,"fcrN":85,"ocu":44.1,"comp":{"p":[5,1.0],"c":[439,90.9],"e":[0,0.0],"a":[39,8.1]},"rep":{"BRADESCARD ASISTENCIAS":341,"BRADESCARD SEGUROS":58}},
-{"n":"FRANCISCO GUERRERO LOPEZ","c":"asistencias","at":398,"dem":60,"tmo":746,"nps":-9.3,"enc":151,"tr":129,"trPct":32.4,"fcr":41.6,"fcrN":77,"ocu":58.6,"comp":{"p":[4,0.5],"c":[693,92.9],"e":[0,0.0],"a":[49,6.6]},"rep":{"BRADESCARD ASISTENCIAS":354,"BRADESCARD SEGUROS":44}},
-{"n":"VERONICA ALEJANDRINA ROMERO RAMOS","c":"coppelvida","at":393,"dem":30,"tmo":590,"nps":null,"enc":0,"tr":10,"trPct":2.5,"fcr":null,"fcrN":0,"ocu":44.5,"comp":{"p":[2,0.3],"c":[502,85.1],"e":[66,11.2],"a":[20,3.4]},"rep":{"COPPEL VIDA":393}},
-{"n":"JORGE FELIPE CHAVEZ VELASCO","c":"asistencias","at":383,"dem":47,"tmo":586,"nps":20.9,"enc":148,"tr":132,"trPct":34.5,"fcr":31.8,"fcrN":66,"ocu":54.5,"comp":{"p":[4,0.7],"c":[561,95.7],"e":[0,0.0],"a":[21,3.6]},"rep":{"BRADESCARD ASISTENCIAS":336,"BRADESCARD SEGUROS":47}},
-{"n":"MARIANA LOYOLA FALCON","c":"asistencias","at":378,"dem":56,"tmo":547,"nps":6.5,"enc":77,"tr":138,"trPct":36.5,"fcr":26.7,"fcrN":60,"ocu":48.2,"comp":{"p":[5,0.9],"c":[533,97.4],"e":[0,0.0],"a":[9,1.6]},"rep":{"BRADESCARD ASISTENCIAS":343,"BRADESCARD SEGUROS":35}},
-{"n":"MIRIAM LIZBETH ALVARADO LOPEZ","c":"coppelvida","at":335,"dem":20,"tmo":518,"nps":null,"enc":0,"tr":24,"trPct":7.2,"fcr":null,"fcrN":0,"ocu":32.7,"comp":{"p":[2,0.4],"c":[464,89.6],"e":[30,5.8],"a":[22,4.2]},"rep":{"COPPEL VIDA":335}},
-{"n":"JOSE ALBERTO RANGEL LARA","c":"coppelvida","at":326,"dem":39,"tmo":785,"nps":null,"enc":0,"tr":15,"trPct":4.6,"fcr":null,"fcrN":0,"ocu":50.4,"comp":{"p":[2,0.3],"c":[498,63.4],"e":[133,16.9],"a":[152,19.4]},"rep":{"COPPEL VIDA":326}},
-{"n":"SEBASTIAN GUZMAN MARTINEZ","c":"coppelvida","at":320,"dem":14,"tmo":605,"nps":null,"enc":0,"tr":23,"trPct":7.2,"fcr":null,"fcrN":0,"ocu":30.2,"comp":{"p":[3,0.5],"c":[502,83.0],"e":[49,8.1],"a":[51,8.4]},"rep":{"COPPEL VIDA":320}},
-{"n":"VERONICA BARRERA GOMEZ","c":"asistencias","at":276,"dem":22,"tmo":571,"nps":42.4,"enc":59,"tr":87,"trPct":31.5,"fcr":10.9,"fcrN":55,"ocu":46.1,"comp":{"p":[4,0.7],"c":[534,93.5],"e":[0,0.0],"a":[33,5.8]},"rep":{"BRADESCARD ASISTENCIAS":248,"BRADESCARD SEGUROS":28}},
-{"n":"ALDO GARCIA HERNANDEZ","c":"coppelvida","at":269,"dem":16,"tmo":575,"nps":null,"enc":0,"tr":25,"trPct":9.3,"fcr":null,"fcrN":0,"ocu":29.1,"comp":{"p":[2,0.3],"c":[431,75.0],"e":[102,17.7],"a":[40,7.0]},"rep":{"COPPEL VIDA":269}},
-{"n":"ASTRID SOFIA RAMIREZ ALVARADO","c":"asistencias","at":268,"dem":16,"tmo":628,"nps":43.0,"enc":93,"tr":104,"trPct":38.8,"fcr":11.5,"fcrN":61,"ocu":45.6,"comp":{"p":[5,0.8],"c":[569,90.6],"e":[0,0.0],"a":[54,8.6]},"rep":{"BRADESCARD ASISTENCIAS":233,"BRADESCARD SEGUROS":35}},
-{"n":"ERNESTO SERVIN ESQUIVAL","c":"asistencias","at":262,"dem":30,"tmo":561,"nps":0.0,"enc":6,"tr":3,"trPct":1.1,"fcr":0.0,"fcrN":2,"ocu":45.8,"comp":{"p":[4,0.7],"c":[534,95.2],"e":[0,0.0],"a":[23,4.1]},"rep":{"BRADESCARD ASISTENCIAS":233,"BRADESCARD SEGUROS":29}},
-{"n":"ABNER ULICES GONZALEZ ALCANTARA","c":"coppelvida","at":262,"dem":15,"tmo":536,"nps":null,"enc":0,"tr":21,"trPct":8.0,"fcr":null,"fcrN":0,"ocu":33.9,"comp":{"p":[2,0.4],"c":[407,75.9],"e":[46,8.6],"a":[81,15.1]},"rep":{"COPPEL VIDA":262}},
-{"n":"DANIEL SANCHEZ PEREZ","c":"crediauto","at":243,"dem":1,"tmo":489,"nps":88.8,"enc":98,"tr":126,"trPct":51.9,"fcr":90.8,"fcrN":98,"ocu":15.6,"comp":{"p":[2,0.4],"c":[389,79.6],"e":[71,14.5],"a":[27,5.5]},"rep":{"CREDIAUTO":200,"EMPLEADOS":43}},
-{"n":"MARCOS CARMONA MIRANDA","c":"asistencias","at":225,"dem":21,"tmo":735,"nps":-14.0,"enc":57,"tr":78,"trPct":34.7,"fcr":21.4,"fcrN":56,"ocu":56.9,"comp":{"p":[4,0.5],"c":[707,96.2],"e":[0,0.0],"a":[24,3.3]},"rep":{"BRADESCARD ASISTENCIAS":204,"BRADESCARD SEGUROS":21}},
-{"n":"YAJAIRA ARIZMENDI MENDOZA","c":"asistencias","at":216,"dem":12,"tmo":763,"nps":0.0,"enc":68,"tr":73,"trPct":33.8,"fcr":30.2,"fcrN":43,"ocu":56.6,"comp":{"p":[4,0.5],"c":[709,92.9],"e":[0,0.0],"a":[50,6.6]},"rep":{"BRADESCARD ASISTENCIAS":183,"BRADESCARD SEGUROS":33}},
-{"n":"SHADANY ITZEL ZAPATA NUNEZ","c":"asistencias","at":201,"dem":24,"tmo":844,"nps":9.8,"enc":51,"tr":68,"trPct":33.8,"fcr":19.6,"fcrN":51,"ocu":54.3,"comp":{"p":[5,0.6],"c":[793,94.0],"e":[0,0.0],"a":[46,5.5]},"rep":{"BRADESCARD ASISTENCIAS":184,"BRADESCARD SEGUROS":17}},
-{"n":"BRISA LISSET CAMARENA HERNANDEZ","c":"crediauto","at":201,"dem":0,"tmo":761,"nps":78.6,"enc":98,"tr":163,"trPct":81.1,"fcr":86.7,"fcrN":98,"ocu":21.5,"comp":{"p":[2,0.3],"c":[516,67.8],"e":[170,22.3],"a":[73,9.6]},"rep":{"CREDIAUTO":175,"EMPLEADOS":26}},
-{"n":"LETICIA PEREZ MUNOZ","c":"crediauto","at":200,"dem":2,"tmo":795,"nps":86.5,"enc":89,"tr":117,"trPct":58.5,"fcr":96.6,"fcrN":89,"ocu":17.8,"comp":{"p":[1,0.1],"c":[538,67.7],"e":[162,20.4],"a":[94,11.8]},"rep":{"CREDIAUTO":165,"EMPLEADOS":35}},
-{"n":"CARLOS DAVID AVENDANO GUZMAN","c":"crediauto","at":199,"dem":6,"tmo":715,"nps":91.2,"enc":57,"tr":79,"trPct":39.7,"fcr":100.0,"fcrN":57,"ocu":22.1,"comp":{"p":[2,0.3],"c":[487,68.1],"e":[199,27.8],"a":[27,3.8]},"rep":{"CREDIAUTO":165,"EMPLEADOS":29,"JAC":5}},
-{"n":"ASTRID SOFIA CASTILLO LEDEZMA","c":"crediauto","at":195,"dem":3,"tmo":767,"nps":80.5,"enc":87,"tr":130,"trPct":66.7,"fcr":94.3,"fcrN":87,"ocu":21.1,"comp":{"p":[1,0.1],"c":[519,67.7],"e":[154,20.1],"a":[93,12.1]},"rep":{"CREDIAUTO":165,"EMPLEADOS":30}},
-{"n":"MARIA NURIA MORERAS","c":"asistencias","at":192,"dem":28,"tmo":338,"nps":49.2,"enc":65,"tr":84,"trPct":43.8,"fcr":6.9,"fcrN":58,"ocu":54.4,"comp":{"p":[4,1.2],"c":[325,96.2],"e":[0,0.0],"a":[9,2.7]},"rep":{"BRADESCARD ASISTENCIAS":170,"BRADESCARD SEGUROS":22}},
-{"n":"HUNABKU ADAN ALDAMA MOLINOS","c":"asistencias","at":187,"dem":45,"tmo":430,"nps":49.0,"enc":49,"tr":75,"trPct":40.1,"fcr":2.3,"fcrN":44,"ocu":15.3,"comp":{"p":[5,1.2],"c":[401,93.3],"e":[0,0.0],"a":[24,5.6]},"rep":{"BRADESCARD ASISTENCIAS":162,"BRADESCARD SEGUROS":15,"MODERNA":10}},
-{"n":"JARED FRANCISCO HERNANDEZ RIOS","c":"crediauto","at":172,"dem":0,"tmo":710,"nps":83.6,"enc":73,"tr":126,"trPct":73.3,"fcr":94.5,"fcrN":73,"ocu":18.6,"comp":{"p":[1,0.1],"c":[496,69.9],"e":[111,15.6],"a":[102,14.4]},"rep":{"CREDIAUTO":143,"EMPLEADOS":29}},
-{"n":"ALONDRA SHANTAL BECERRIL MONTAÑO","c":"crediauto","at":166,"dem":2,"tmo":862,"nps":88.9,"enc":72,"tr":116,"trPct":69.9,"fcr":88.9,"fcrN":72,"ocu":19.8,"comp":{"p":[2,0.2],"c":[628,72.9],"e":[125,14.5],"a":[107,12.4]},"rep":{"CREDIAUTO":142,"EMPLEADOS":24}},
-{"n":"ARTURO DAVID RAMIREZ LEYTE","c":"crediauto","at":165,"dem":4,"tmo":824,"nps":80.5,"enc":87,"tr":115,"trPct":69.7,"fcr":90.8,"fcrN":87,"ocu":20.7,"comp":{"p":[2,0.2],"c":[700,85.0],"e":[44,5.3],"a":[78,9.5]},"rep":{"CREDIAUTO":142,"EMPLEADOS":20,"JAC":3}},
-{"n":"MARIO DANIEL ACUNA ALZATE","c":"liverpool","at":151,"dem":2,"tmo":409,"nps":100.0,"enc":37,"tr":42,"trPct":27.8,"fcr":100.0,"fcrN":37,"ocu":7.1,"comp":{"p":[2,0.5],"c":[253,61.9],"e":[143,35.0],"a":[11,2.7]},"rep":{"LIVERPOOL":109,"LIVERPOOL GMM":42}},
-{"n":"ANA VIANEY NAJERA HERRERA","c":"crediauto","at":150,"dem":1,"tmo":669,"nps":96.6,"enc":58,"tr":83,"trPct":55.3,"fcr":96.6,"fcrN":58,"ocu":15.4,"comp":{"p":[2,0.3],"c":[422,63.1],"e":[139,20.8],"a":[106,15.8]},"rep":{"CREDIAUTO":126,"EMPLEADOS":24}},
-{"n":"LUIS FERNANDO LAGUNA FLORES","c":"crediauto","at":147,"dem":2,"tmo":795,"nps":87.8,"enc":74,"tr":100,"trPct":68.0,"fcr":98.6,"fcrN":74,"ocu":17.9,"comp":{"p":[1,0.1],"c":[521,65.5],"e":[197,24.8],"a":[76,9.6]},"rep":{"CREDIAUTO":120,"EMPLEADOS":27}},
-{"n":"KAREN ADRIANA CAMARENA GALVEZ","c":"crediauto","at":147,"dem":4,"tmo":659,"nps":77.8,"enc":9,"tr":75,"trPct":51.0,"fcr":77.8,"fcrN":9,"ocu":14.2,"comp":{"p":[2,0.3],"c":[476,72.2],"e":[126,19.1],"a":[55,8.3]},"rep":{"CREDIAUTO":121,"EMPLEADOS":26}},
-{"n":"VIANEY ALBARRAN CRUCES","c":"asistencias","at":139,"dem":9,"tmo":532,"nps":63.2,"enc":38,"tr":54,"trPct":38.8,"fcr":5.4,"fcrN":37,"ocu":35.3,"comp":{"p":[4,0.8],"c":[485,91.2],"e":[0,0.0],"a":[43,8.1]},"rep":{"BRADESCARD ASISTENCIAS":129,"BRADESCARD SEGUROS":10}},
-{"n":"KEVIN GABRIEL RIVERA","c":"crediauto","at":138,"dem":4,"tmo":686,"nps":68.3,"enc":60,"tr":105,"trPct":76.1,"fcr":86.7,"fcrN":60,"ocu":12.4,"comp":{"p":[2,0.3],"c":[428,62.4],"e":[144,21.0],"a":[112,16.3]},"rep":{"CREDIAUTO":94,"JAC":28,"EMPLEADOS":16}},
-{"n":"ALVARO TOVAR FRANCO","c":"asistencias","at":138,"dem":8,"tmo":550,"nps":-100.0,"enc":7,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":36.5,"comp":{"p":[4,0.7],"c":[509,92.5],"e":[0,0.0],"a":[37,6.7]},"rep":{"BRADESCARD ASISTENCIAS":128,"BRADESCARD SEGUROS":10}},
-{"n":"CRISTOBAL DE JESUS RAZO FLORES","c":"asistencias","at":136,"dem":110,"tmo":254,"nps":-45.7,"enc":35,"tr":3,"trPct":2.2,"fcr":25.0,"fcrN":8,"ocu":98.4,"comp":{"p":[4,1.6],"c":[227,89.4],"e":[0,0.0],"a":[23,9.1]},"rep":{"BRADESCARD ASISTENCIAS":125,"BRADESCARD SEGUROS":11}},
-{"n":"MELANY BELIO TREJO","c":"crediauto","at":133,"dem":1,"tmo":866,"nps":96.4,"enc":56,"tr":74,"trPct":55.6,"fcr":94.6,"fcrN":56,"ocu":16.4,"comp":{"p":[1,0.1],"c":[595,68.7],"e":[160,18.5],"a":[110,12.7]},"rep":{"CREDIAUTO":117,"EMPLEADOS":16}},
-{"n":"SERGIO RODRIGUEZ MARTINEZ","c":"asistencias","at":129,"dem":9,"tmo":540,"nps":20.7,"enc":29,"tr":35,"trPct":27.1,"fcr":15.4,"fcrN":26,"ocu":41.9,"comp":{"p":[4,0.7],"c":[502,93.0],"e":[0,0.0],"a":[34,6.3]},"rep":{"BRADESCARD ASISTENCIAS":118,"BRADESCARD SEGUROS":11}},
-{"n":"DIANA MAKZELL MARTINEZ HUERTA","c":"jac","at":108,"dem":1,"tmo":565,"nps":95.7,"enc":70,"tr":94,"trPct":87.0,"fcr":88.6,"fcrN":70,"ocu":7.8,"comp":{"p":[2,0.4],"c":[439,77.7],"e":[55,9.7],"a":[69,12.2]},"rep":{"JAC":108}},
-{"n":"JOAQUIN MONDRAGON","c":"coppelvida","at":102,"dem":8,"tmo":587,"nps":null,"enc":0,"tr":1,"trPct":1.0,"fcr":null,"fcrN":0,"ocu":33.0,"comp":{"p":[2,0.3],"c":[495,84.3],"e":[65,11.1],"a":[25,4.3]},"rep":{"COPPEL VIDA":102}},
-{"n":"LESLY PALMA BARAJAS","c":"coppelvida","at":101,"dem":74,"tmo":516,"nps":null,"enc":0,"tr":4,"trPct":4.0,"fcr":null,"fcrN":0,"ocu":85.2,"comp":{"p":[2,0.4],"c":[404,78.3],"e":[104,20.2],"a":[6,1.2]},"rep":{"COPPEL VIDA":101}},
-{"n":"ROCIO DE LOURDES RAMIREZ MARTOS","c":"lala","at":93,"dem":2,"tmo":456,"nps":90.6,"enc":64,"tr":72,"trPct":77.4,"fcr":95.3,"fcrN":64,"ocu":4.5,"comp":{"p":[2,0.4],"c":[355,77.9],"e":[72,15.8],"a":[27,5.9]},"rep":{"LALA":93}},
-{"n":"ANGELES BERENICE OLIVARES COLIN","c":"coppelvida","at":71,"dem":5,"tmo":623,"nps":null,"enc":0,"tr":2,"trPct":2.8,"fcr":null,"fcrN":0,"ocu":36.4,"comp":{"p":[3,0.5],"c":[458,73.5],"e":[84,13.5],"a":[78,12.5]},"rep":{"COPPEL VIDA":71}},
-{"n":"JOSHUA DE JESUS PEREZ","c":"suzuki","at":70,"dem":4,"tmo":353,"nps":90.5,"enc":42,"tr":47,"trPct":67.1,"fcr":97.6,"fcrN":42,"ocu":2.9,"comp":{"p":[2,0.6],"c":[337,95.5],"e":[9,2.5],"a":[5,1.4]},"rep":{"SUZUKI":62,"LIVERPOOL GMM":3,"LIVERPOOL":2,"LALA":2,"BIMBO":1}},
-{"n":"LAURA GISELLE ROBLES MEJIA","c":"asistencias","at":68,"dem":50,"tmo":120,"nps":-54.8,"enc":31,"tr":0,"trPct":0.0,"fcr":55.6,"fcrN":9,"ocu":94.0,"comp":{"p":[3,2.5],"c":[102,85.0],"e":[0,0.0],"a":[15,12.5]},"rep":{"BRADESCARD ASISTENCIAS":59,"BRADESCARD SEGUROS":9}},
-{"n":"OLIVIA LUNA TOLEDO","c":"liverpool","at":62,"dem":2,"tmo":537,"nps":93.8,"enc":32,"tr":32,"trPct":51.6,"fcr":93.8,"fcrN":32,"ocu":5.1,"comp":{"p":[2,0.4],"c":[323,60.1],"e":[190,35.4],"a":[22,4.1]},"rep":{"LIVERPOOL":37,"LIVERPOOL GMM":13,"LALA":10,"BIMBO":2}},
-{"n":"ANTONIO CASTELAN MEJIA","c":"liverpool","at":59,"dem":1,"tmo":779,"nps":83.3,"enc":24,"tr":34,"trPct":57.6,"fcr":100.0,"fcrN":24,"ocu":4.4,"comp":{"p":[2,0.3],"c":[438,56.2],"e":[319,40.9],"a":[20,2.6]},"rep":{"LIVERPOOL":47,"LIVERPOOL GMM":12}},
-{"n":"JUAN CRUZ LOZANO","c":"suzuki","at":58,"dem":0,"tmo":756,"nps":100.0,"enc":31,"tr":39,"trPct":67.2,"fcr":100.0,"fcrN":31,"ocu":4.2,"comp":{"p":[1,0.1],"c":[573,75.8],"e":[155,20.5],"a":[27,3.6]},"rep":{"SUZUKI":58}},
-{"n":"ANA KAREN REYES JACOBO","c":"lala","at":58,"dem":0,"tmo":627,"nps":85.4,"enc":48,"tr":56,"trPct":96.6,"fcr":97.9,"fcrN":48,"ocu":5.0,"comp":{"p":[2,0.3],"c":[433,69.1],"e":[167,26.6],"a":[25,4.0]},"rep":{"LALA":58}},
-{"n":"ABIGAIL RAMIREZ BERNAL","c":"asistencias","at":55,"dem":15,"tmo":500,"nps":-23.1,"enc":13,"tr":4,"trPct":7.3,"fcr":0.0,"fcrN":3,"ocu":16.2,"comp":{"p":[4,0.8],"c":[474,94.8],"e":[0,0.0],"a":[22,4.4]},"rep":{"BRADESCARD ASISTENCIAS":30,"MODERNA":21,"BRADESCARD SEGUROS":4}},
-{"n":"SALVADOR LARA RODRIGUEZ","c":"crediauto","at":53,"dem":0,"tmo":670,"nps":81.0,"enc":21,"tr":29,"trPct":54.7,"fcr":90.5,"fcrN":21,"ocu":16.2,"comp":{"p":[1,0.1],"c":[461,68.8],"e":[127,19.0],"a":[81,12.1]},"rep":{"CREDIAUTO":44,"EMPLEADOS":9}},
-{"n":"SERGIO ENRIQUE MENDIETA JIMENEZ","c":"asistencias","at":52,"dem":7,"tmo":356,"nps":-12.5,"enc":16,"tr":16,"trPct":30.8,"fcr":12.5,"fcrN":8,"ocu":11.8,"comp":{"p":[4,1.1],"c":[324,91.0],"e":[0,0.0],"a":[28,7.9]},"rep":{"BRADESCARD ASISTENCIAS":36,"MODERNA":11,"BRADESCARD SEGUROS":5}},
-{"n":"JORGE LUIS TENORIO CAMPUZANO","c":"liverpool","at":48,"dem":1,"tmo":295,"nps":100.0,"enc":28,"tr":24,"trPct":50.0,"fcr":100.0,"fcrN":28,"ocu":1.7,"comp":{"p":[2,0.7],"c":[269,91.2],"e":[16,5.4],"a":[8,2.7]},"rep":{"LIVERPOOL":26,"LIVERPOOL GMM":15,"BIMBO":6,"SUZUKI":1}},
-{"n":"SAMUEL RODRIGUEZ SANTOS","c":"liverpool","at":34,"dem":5,"tmo":669,"nps":84.0,"enc":25,"tr":24,"trPct":70.6,"fcr":88.0,"fcrN":25,"ocu":1.8,"comp":{"p":[2,0.3],"c":[353,52.8],"e":[286,42.8],"a":[28,4.2]},"rep":{"LIVERPOOL":15,"LIVERPOOL GMM":10,"BIMBO":9}},
-{"n":"JOSE ANTONIO ROJAS RODRIGUEZ","c":"crediauto","at":32,"dem":10,"tmo":724,"nps":75.0,"enc":8,"tr":11,"trPct":34.4,"fcr":87.5,"fcrN":8,"ocu":60.6,"comp":{"p":[3,0.4],"c":[560,77.3],"e":[138,19.1],"a":[23,3.2]},"rep":{"CREDIAUTO":16,"JAC":10,"EMPLEADOS":4,"LALA":2}},
-{"n":"GABRIEL ALBERTO VAZQUEZ MORA","c":"asistencias","at":27,"dem":3,"tmo":589,"nps":71.4,"enc":7,"tr":6,"trPct":22.2,"fcr":0.0,"fcrN":3,"ocu":16.8,"comp":{"p":[4,0.7],"c":[540,91.7],"e":[0,0.0],"a":[45,7.6]},"rep":{"BRADESCARD ASISTENCIAS":16,"MODERNA":9,"BRADESCARD SEGUROS":2}},
-{"n":"ROSA ITZEL VELASCO VAZQUEZ","c":"lala","at":25,"dem":1,"tmo":411,"nps":89.5,"enc":19,"tr":22,"trPct":88.0,"fcr":100.0,"fcrN":19,"ocu":3.0,"comp":{"p":[3,0.7],"c":[332,80.8],"e":[57,13.9],"a":[19,4.6]},"rep":{"LALA":24,"SUZUKI":1}},
-{"n":"JUAN CARLOS SANTOS LOPEZ","c":"suzuki","at":20,"dem":1,"tmo":643,"nps":50.0,"enc":10,"tr":14,"trPct":70.0,"fcr":90.0,"fcrN":10,"ocu":3.0,"comp":{"p":[4,0.6],"c":[510,79.3],"e":[110,17.1],"a":[19,3.0]},"rep":{"SUZUKI":19,"LIVERPOOL":1}},
-{"n":"LINDA PAMELA GUERRERO ALANIZ","c":"lala","at":15,"dem":10,"tmo":226,"nps":null,"enc":3,"tr":7,"trPct":46.7,"fcr":66.7,"fcrN":3,"ocu":6.5,"comp":{"p":[3,1.3],"c":[206,91.2],"e":[0,0.0],"a":[17,7.5]},"rep":{"LALA":9,"BIMBO":2,"LIVERPOOL":2,"LIVERPOOL GMM":2}},
-{"n":"HJNM","c":"asistencias","at":15,"dem":0,"tmo":718,"nps":null,"enc":4,"tr":4,"trPct":26.7,"fcr":0.0,"fcrN":4,"ocu":null,"comp":{"p":[4,0.6],"c":[674,93.9],"e":[0,0.0],"a":[40,5.6]},"rep":{"BRADESCARD ASISTENCIAS":14,"BRADESCARD SEGUROS":1}},
-{"n":"LUIS FERNANDO ALONSO ALEJO","c":"bimbo","at":13,"dem":5,"tmo":415,"nps":60.0,"enc":5,"tr":3,"trPct":23.1,"fcr":80.0,"fcrN":5,"ocu":0.6,"comp":{"p":[2,0.5],"c":[319,76.9],"e":[68,16.4],"a":[26,6.3]},"rep":{"BIMBO":6,"LIVERPOOL":3,"LIVERPOOL GMM":2,"SUZUKI":1,"LALA":1}},
-{"n":"JUAN JOSÉ RAMOS MORALES","c":"suzuki","at":7,"dem":3,"tmo":499,"nps":null,"enc":3,"tr":3,"trPct":42.9,"fcr":100.0,"fcrN":3,"ocu":62.1,"comp":{"p":[2,0.4],"c":[324,64.9],"e":[160,32.1],"a":[13,2.6]},"rep":{"SUZUKI":2,"LIVERPOOL":2,"LALA":2,"JAC":1}},
-{"n":"NOE SIERRA PEREZ","c":"asistencias","at":7,"dem":2,"tmo":806,"nps":null,"enc":2,"tr":1,"trPct":14.3,"fcr":null,"fcrN":0,"ocu":48.5,"comp":{"p":[5,0.6],"c":[742,92.1],"e":[0,0.0],"a":[59,7.3]},"rep":{"BRADESCARD ASISTENCIAS":7}},
-{"n":"JOANY CELESTE CRUZ ALVARADO","c":"jac","at":6,"dem":1,"tmo":214,"nps":null,"enc":2,"tr":2,"trPct":33.3,"fcr":100.0,"fcrN":2,"ocu":51.2,"comp":{"p":[3,1.4],"c":[143,66.8],"e":[23,10.7],"a":[45,21.0]},"rep":{"JAC":5,"EMPLEADOS":1}},
-{"n":"FANY ARELI LOPEZ ROSALES","c":"crediauto","at":4,"dem":2,"tmo":651,"nps":null,"enc":1,"tr":1,"trPct":25.0,"fcr":100.0,"fcrN":1,"ocu":92.7,"comp":{"p":[44,6.8],"c":[505,77.6],"e":[72,11.1],"a":[30,4.6]},"rep":{"CREDIAUTO":2,"EMPLEADOS":1,"JAC":1}},
-{"n":"ALEJANDRO BELLO MARTINEZ","c":"jac","at":1,"dem":0,"tmo":867,"nps":null,"enc":0,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":90.2,"comp":{"p":[3,0.3],"c":[847,97.7],"e":[0,0.0],"a":[17,2.0]},"rep":{"JAC":1}},
-{"n":"JONATHAN ARMANDO CAMERO LOAIZA","c":"coppelvida","at":1,"dem":0,"tmo":669,"nps":null,"enc":0,"tr":0,"trPct":0.0,"fcr":null,"fcrN":0,"ocu":26.1,"comp":{"p":[2,0.3],"c":[535,80.0],"e":[131,19.6],"a":[1,0.1]},"rep":{"COPPEL VIDA":1}},
-{"n":"STEPHANIE CIPRES ROSAS","c":"crediauto","at":4,"dem":0,"tmo":670,"nps":null,"enc":3,"tr":4,"trPct":100.0,"fcr":66.7,"fcrN":3,"ocu":43.0,"comp":{"p":[2,0.3],"c":[499,74.5],"e":[97,14.5],"a":[72,10.7]},"rep":{"CREDIAUTO":4}}
-];
-var ASESORES=ASESORES_DATOS.map(function(r,i){
-  return {id:i, nombre:r.n, cartera:r.c, atendidas:r.at, demoradas:r.dem, pctEspera:null, ns:null, asa:null, esperaMedia:null, tmo:r.tmo, nps:r.nps, encuestas:r.enc, transferidas:r.tr, trPct:r.trPct, fcr:r.fcr, fcrN:r.fcrN, ocupacion:r.ocu, comp:r.comp, reparto:r.rep, login:null, logins:null, estado:'disponible', semana:null};
-});
+/* ASESORES — SOLO del JSON en vivo (2026-11-30, decisión de Jonathan:
+   trabajar de un solo lado, con Tableau; sin datos embebidos).
+   ASESORES_DATOS se borró: el piso no construye nada sin el JSON.
+   construirAsesoresDesdeJSON() llena este array desde por_asesor
+   (orden del JSON: por atendidas desc) y calcularLayout() +
+   __construirEscena() se disparan desde su llegada. Si el JSON
+   falla o viene sin por_asesor, se muestra el estado «sin datos»
+   y no se construye ningún escritorio. */
+var ASESORES=[];
 
 /* ============ ASESORES EN VIVO (por_asesor del JSON) ============
    El publicador emite "por_asesor" en inter-atc.json: un asesor por
@@ -426,17 +333,12 @@ var ASESORES=ASESORES_DATOS.map(function(r,i){
    NO trae recibidas, porcentaje_atencion ni abandonadas por asesor
    (a propósito): esos campos siguen en "sin dato" y NUNCA se
    derivan (la llamada abandonada no tiene login atribuible).
-   aplicarPorAsesor actualiza los objetos ASESORES EN SU LUGAR
-   (mismo id, mismo escritorio, misma zona): la escena 3D ya está
-   construida y guarda referencias a estos objetos (AG3), así que
-   reemplazar el array rompería el sincronizado de estados. El
-   emparejamiento es por login (asesorPorFila: login, nombre exacto
-   o iniciales derivadas; ver el bloque LOGIN_A_NOMBRE). Una fila
-   sin coincidencia y con dominante con zona se agrega sin escritorio
-   (defensivo: no ocurre con los 79 actuales; sin zona se omite, no
-   se inventa una); un registro del fallback sin fila en el JSON
-   conserva sus valores. Si el JSON no trae por_asesor, no se toca
-   nada y sigue el fallback. */
+   El JSON es la ÚNICA fuente: construirAsesoresDesdeJSON() crea los
+   ASESORES desde por_asesor al llegar el JSON válido, antes de
+   calcular el layout y construir la escena. Sin por_asesor no hay
+   escritorios (estado «sin datos»). El emparejamiento de las filas
+   semanales es por login (asesorPorFila: login, nombre exacto o
+   iniciales derivadas; ver el bloque LOGIN_A_NOMBRE). */
 var ZONA_POR_NOMBRE={};
 CARTERAS.forEach(function(c){ ZONA_POR_NOMBRE[c.nombre]=c.id; });
 function compDesdeSegundos(tc, tmoSeg){
@@ -487,8 +389,9 @@ function normalizarAsesorJSON(r){
    80 logins; NOE SIERRA PEREZ tiene 2 logins con el mismo prefijo
    nsp). Verificado contra la muestra real 19:53: 78/78 mensuales
    y 57/57 semanales resuelven por login.
-   La ficha CONSERVA el nombre completo del fallback: la fila del
-   JSON nunca sobrescribe a.nombre cuando trae iniciales. */
+   La ficha muestra el nombre que trae la fila del JSON; si la fila
+   trae iniciales, construirAsesoresDesdeJSON() lo resuelve por login
+   con LOGIN_A_NOMBRE antes de construir al asesor. */
 var LOGIN_A_NOMBRE={
   "aala": "ANGELICA ALEXANDRA LOPEZ ALVARADO",
   "abm": "ALEJANDRO BELLO MARTINEZ",
@@ -578,17 +481,20 @@ function inicialesDe(nombre){
   return ini.toUpperCase();
 }
 var POR_NOMBRE={}, POR_LOGIN={}, POR_INICIALES={};
-ASESORES.forEach(function(a){
-  POR_NOMBRE[a.nombre]=a;
-  if(a.nombre.indexOf(' ')>=0){
-    var ini=inicialesDe(a.nombre);
-    if(!POR_INICIALES[ini]) POR_INICIALES[ini]=a; /* iniciales únicas en los 79 (verificado) */
-  }
-});
-Object.keys(LOGIN_A_NOMBRE).forEach(function(pref){
-  var a=POR_NOMBRE[LOGIN_A_NOMBRE[pref]];
-  if(a) POR_LOGIN[pref]=a;
-});
+function indexarAsesores(){
+  POR_NOMBRE={}; POR_LOGIN={}; POR_INICIALES={};
+  ASESORES.forEach(function(a){
+    POR_NOMBRE[a.nombre]=a;
+    if(a.nombre.indexOf(' ')>=0){
+      var ini=inicialesDe(a.nombre);
+      if(!POR_INICIALES[ini]) POR_INICIALES[ini]=a;
+    }
+  });
+  Object.keys(LOGIN_A_NOMBRE).forEach(function(pref){
+    var a=POR_NOMBRE[LOGIN_A_NOMBRE[pref]];
+    if(a) POR_LOGIN[pref]=a;
+  });
+}
 function loginPrefijo(login){
   if(typeof login!=='string') return null;
   return login.toLowerCase().split('@')[0];
@@ -612,42 +518,36 @@ function asesorPorFila(r){
   }
   return null;
 }
-function aplicarPorAsesor(lista){
-  if(!Array.isArray(lista)||!lista.length) return {actualizados:0, nuevos:0};
-  var porNombre={};
-  ASESORES.forEach(function(a){ porNombre[a.nombre]=a; });
-  var actualizados=0, nuevos=0, suma=0;
+/* Construcción ÚNICA de asesores, desde por_asesor del JSON (única
+   fuente). Se llama una sola vez, al llegar el JSON válido, ANTES
+   de calcularLayout() y __construirEscena(): los escritorios son
+   los del JSON, ni uno más ni uno menos. Sin por_asesor (o vacío)
+   devuelve 0 y no se construye nada (estado «sin datos»).
+   El nombre de la fila se usa tal cual cuando trae nombre completo;
+   si trae iniciales (como la corrida 19:53), se resuelve por login
+   con LOGIN_A_NOMBRE; si no resuelve, queda la inicial, no se
+   inventa un nombre. La fila sin dominante con zona no tiene
+   escritorio y se omite. */
+function construirAsesoresDesdeJSON(lista){
+  if(!Array.isArray(lista)||!lista.length) return 0;
+  var construidos=[], suma=0;
   lista.forEach(function(r){
     var n=normalizarAsesorJSON(r);
-    if(!n || n.atendidas===null) return;
+    if(!n || n.atendidas===null || !n.cartera) return;
     suma+=n.atendidas;
-    var a=asesorPorFila(r)||porNombre[n.nombre];
-    if(a){
-      /* En su lugar: se conservan id, estado y desk (la escena 3D
-         apunta a este mismo objeto). La cartera solo cambia si el
-         JSON trae una dominante con zona; sin zona conocida se
-         conserva la del fallback para no dejar al asesor sin sitio. */
-      var cartera=n.cartera||a.cartera;
-      /* La fila puede traer iniciales (KFCP): la ficha conserva el
-         nombre completo del fallback; solo se adopta el nombre de
-         la fila si trae nombre completo (con espacios). */
-      if(n.nombre.indexOf(' ')>=0) a.nombre=n.nombre;
-      a.cartera=cartera; a.atendidas=n.atendidas;
-      a.demoradas=n.demoradas; a.pctEspera=n.pctEspera; a.ns=n.ns; a.asa=n.asa;
-      a.esperaMedia=n.esperaMedia; a.tmo=n.tmo; a.nps=n.nps;
-      a.encuestas=n.encuestas; a.transferidas=n.transferidas;
-      a.trPct=n.trPct; a.fcr=n.fcr; a.fcrN=n.fcrN; a.ocupacion=n.ocupacion;
-      a.comp=n.comp; a.reparto=n.reparto; a.login=n.login; a.logins=n.logins;
-      actualizados++;
-    } else if(n.cartera){
-      var nuevo={id:ASESORES.length, nombre:n.nombre, cartera:n.cartera, atendidas:n.atendidas, demoradas:n.demoradas, pctEspera:n.pctEspera, ns:n.ns, asa:n.asa, esperaMedia:n.esperaMedia, tmo:n.tmo, nps:n.nps, encuestas:n.encuestas, transferidas:n.transferidas, trPct:n.trPct, fcr:n.fcr, fcrN:n.fcrN, ocupacion:n.ocupacion, comp:n.comp, reparto:n.reparto, login:n.login, logins:n.logins, estado:'disponible', semana:null};
-      nuevo.estado=estadoEnHora(nuevo, horaActual);
-      ASESORES.push(nuevo); porNombre[n.nombre]=nuevo; nuevos++;
+    var nombre=n.nombre;
+    if(nombre.indexOf(' ')<0){
+      var pref=loginPrefijo(n.login);
+      if(pref && LOGIN_A_NOMBRE[pref]) nombre=LOGIN_A_NOMBRE[pref];
     }
+    construidos.push({id:construidos.length, nombre:nombre, cartera:n.cartera, atendidas:n.atendidas, demoradas:n.demoradas, pctEspera:n.pctEspera, ns:n.ns, asa:n.asa, esperaMedia:n.esperaMedia, tmo:n.tmo, nps:n.nps, encuestas:n.encuestas, transferidas:n.transferidas, trPct:n.trPct, fcr:n.fcr, fcrN:n.fcrN, ocupacion:n.ocupacion, comp:n.comp, reparto:n.reparto, login:n.login, logins:n.logins, estado:'disponible', semana:null, desk:null});
   });
+  ASESORES=construidos;
+  ASESORES.forEach(function(a){ a.estado=estadoEnHora(a,horaActual); });
+  indexarAsesores();
   window.__porAsesorVivo=true;
   window.__sumaFichasVivo=suma;
-  return {actualizados:actualizados, nuevos:nuevos};
+  return ASESORES.length;
 }
 
 var ESTADOS = {
@@ -712,7 +612,11 @@ var MUNDO={w:0,d:0};
 var ZONAS=[]; /* {cartera, x,z,w,d, desks:[{x,z,asesor}]} */
 var AREAS_POS=[]; /* {area, x,z,w,d} */
 var PASILLOS_Z=[]; /* z de los pasillos entre filas (plantas y caminantes) */
-(function(){
+/* Layout del piso a partir de los ASESORES en vivo. Se calcula UNA
+   vez, al llegar el JSON válido (antes de __construirEscena): con
+   ASESORES vacío no hay zonas ni escritorios que dibujar. */
+function calcularLayout(){
+  if(ZONAS.length) return; /* ya calculado */
   var GAP=3, GAP_FILA=4, MARGEN=4;
   function zonaTam(n){
     var cols=Math.max(1,Math.round(Math.sqrt(n*1.6)));
@@ -766,7 +670,7 @@ var PASILLOS_Z=[]; /* z de los pasillos entre filas (plantas y caminantes) */
     if(fi<filas.length-1) PASILLOS_Z.push(zTop+pd+GAP_FILA/2);
     zTop+=pd+GAP_FILA;
   });
-})();
+}
 
 /* ============ UI: filtro por cartera y ficha del asesor ============ */
 var filtro=null, modo='fantasma', seleccionado=null, areaSeleccionada=null, horaActual=11;
@@ -859,14 +763,12 @@ function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd><
 
 /* Desglose por asesor — ÚNICA fuente de verdad: la vista de ficha
    del panel lateral usa este mismo render.
-   Reales (por_asesor del JSON en vivo; fallback VDS libro INTER ATC,
-   30 nov 2026 16:04, 78 personas): atendidas, demoradas, TMO +
+   Reales (por_asesor del JSON en vivo): atendidas, demoradas, TMO +
    composición, NPS, encuestas NPS, transferidas, FCR y ocupación
    por asesor, más % espera > 20 s, ASA, espera media y NS (de Call
    Detail: tiempo de espera de las llamadas contestadas por cada
-   usuario; NS = contestadas ≤20 s / total contestadas). Con el
-   fallback (JSON sin por_asesor) esos cuatro campos son null y se
-   muestran como "sin dato".
+   usuario; NS = contestadas ≤20 s / total contestadas). Si el JSON
+   trae esos cuatro campos en null, se muestran como "sin dato".
    Recibidas, % atendidas y abandonadas NO existen por asesor
    (la llamada abandonada no tiene login atribuible): se muestran
    como "sin dato". Nunca estimado ni derivado. */
@@ -1205,12 +1107,13 @@ function top5Puntos(){
 }
 
 /* ============ PROYECCIÓN (TV) ============ */
-/* Botón ▶ Proyección: pantalla completa y loop infinito por los 79
-   asesores, 10 s por asesor, por zona y escritorio dentro de la
-   zona (orden de CARTERAS, escritorios en su orden). La cámara vuela
-   al escritorio con el mismo fly-to del buscador (__enfocarAsesor)
-   y la ficha sale EN GRANDE abajo. Tras el 79, una diapositiva con
-   el Top 5 de puntos de la semana (10 s) y el loop vuelve a empezar.
+/* Botón ▶ Proyección: pantalla completa y loop infinito por los
+   asesores del JSON (78 en la publicación 22:06), 10 s por asesor,
+   por zona y escritorio dentro de la zona (orden de CARTERAS,
+   escritorios en su orden). La cámara vuela al escritorio con el
+   mismo fly-to del buscador (__enfocarAsesor) y la ficha sale EN
+   GRANDE abajo. Tras el último, una diapositiva con el Top 5 de
+   puntos de la semana (10 s) y el loop vuelve a empezar.
    Se detiene con clic, toque o Esc: vuelve al piso normal.
    Sin panel, sin giro automático. En el plano 2D (sin WebGL) el
    fly-to es no-op pero la proyección avanza igual. */
@@ -1513,6 +1416,7 @@ document.getElementById('busc-cerrar').onclick=function(){ cerrarBuscador(); };
 document.getElementById('btn-buscar').onclick=function(){ abrirBuscador(); };
 
 function pintarContadores(){
+  if(!ASESORES.length){ $('#now-counts').textContent='—'; return; }
   var en=ASESORES.filter(function(a){return a.estado==='llamada'||a.estado==='larga'}).length;
   var lg=ASESORES.filter(function(a){return a.estado==='larga'}).length;
   var di=ASESORES.filter(function(a){return a.estado==='disponible'}).length;
@@ -1535,8 +1439,12 @@ pintarContadores();
 /* ============================================================
    ESCENA 3D — Three.js, geometría procedural low-poly.
    Si WebGL no responde, cae al plano 2D cenital (misma data).
+   La escena NO se construye al cargar: __construirEscena() la
+   levanta cuando llega el JSON válido (ver el loader de datos en
+   vivo). Sin datos no hay escena: ni piso 3D ni plano 2D.
    ============================================================ */
-(function(){
+window.__construirEscena=function(){
+  if(window.__escenaConstruida) return; window.__escenaConstruida=true;
   var wrap=document.getElementById('scene-wrap');
   var usar3D = typeof THREE!=='undefined' && typeof THREE.OrbitControls==='function';
   var renderer=null;
@@ -1755,6 +1663,142 @@ pintarContadores();
   var pieles=[0xf2c9a0,0xe0ac82,0xc68863,0x9c6644,0x7a4a2b].map(function(c){return new THREE.MeshStandardMaterial({color:c,roughness:0.7})});
   var matHalo=new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.95,side:THREE.DoubleSide});
 
+  /* ============ AVATARES HUMANOIDES (2026-11-30) ============
+     Cada asesor tiene aspecto propio y DETERMINISTA: la semilla es un
+     hash FNV-1a de (login || nombre || id) calculado UNA VEZ al
+     construir la figura. El refresco de datos solo actualiza cifras
+     (y el login puede llegar después por el JSON en vivo): el avatar
+     no se reconstruye, así que el aspecto nunca cambia con el dato.
+     El aspecto NO depende del rendimiento: los anillos de Apoyo son
+     el único marcador de rendimiento.
+     La cámara por defecto ve las ESPALDAS (los asesores miran al
+     monitor, -z): el pelo es la variedad que más se lee desde atrás;
+     ojos, sonrisa y diadema viven en el frontal (-z) y se ven al
+     orbitar o al enfocar un asesor (gancho __camaraFrente).
+     La ropa es variada; la pista de cartera por asesor pasa al
+     RESPALDO DE LA SILLA (color de la cartera), porque el cuerpo ya
+     no lleva ese color. La alfombra de la zona sigue marcando la zona.
+     Coste: geometrías FUSIONADAS y cacheadas por estilo (pelo: 5,
+     cara: diadema × gorra, cuello: 2) — por asesor solo 2-3 meshes
+     extra; los materiales sí se clonan por asesor (hairMat, darkMat)
+     porque el atenuado de Apoyo/filtro pone opacity por asesor y con
+     materiales compartidos no se podría atenuar a uno solo. */
+  var PELO_COLORES={negro:0x201a17,'castaño':0x5b3a1e,rubio:0xd9b36a,pelirrojo:0xa34d1f,canoso:0xc9c9c9};
+  var PELO_NOMBRES=Object.keys(PELO_COLORES);
+  var ROPA_COLORES={azul:0x2f6fb2,naranja:0xc2410c,verde:0x15803d,violeta:0x7c3aed,rosa:0xbe185d,celeste:0x0369a1,ambar:0xb45309,turquesa:0x0d9488,lima:0x4d7c0f,vino:0x9d174d,pizarra:0x475569,coral:0xea580c};
+  var ROPA_NOMBRES=Object.keys(ROPA_COLORES);
+  function avatarDe(semillaStr){
+    var h=2166136261>>>0;
+    for(var i=0;i<semillaStr.length;i++){ h^=semillaStr.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+    var s=h>>>0;
+    function rnd(){ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296; }
+    return {semilla:h,
+      pelo:['corto','largo','coleta','calvo','gorra'][Math.floor(rnd()*5)],
+      colorPelo:PELO_NOMBRES[Math.floor(rnd()*PELO_NOMBRES.length)],
+      ropa:ROPA_NOMBRES[Math.floor(rnd()*ROPA_NOMBRES.length)],
+      silueta:['polo','camisa','sudadera'][Math.floor(rnd()*3)],
+      diadema:rnd()<0.45,
+      fase:rnd()*Math.PI*2, velResp:1.1+rnd()*0.5, velCabeza:0.22+rnd()*0.22, ampCabeza:0.12+rnd()*0.16};
+  }
+  /* Fusión de BufferGeometry indexadas (r128): concatena position/
+     normal/uv e índices con desplazamiento. Las piezas se colocan
+     con matrices (traslación/rotación/escala) antes de fusionar. */
+  function _m4(tx,ty,tz,rx,ry,rz,sx,sy,sz){
+    var m=new THREE.Matrix4();
+    m.compose(new THREE.Vector3(tx,ty,tz),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),
+      new THREE.Vector3(sx||1,sy||1,sz||1));
+    return m;
+  }
+  function fusionarGeos(piezas){
+    var pos=[],nor=[],uv=[],idx=[],off=0;
+    piezas.forEach(function(p){
+      var g=p.geo.clone();
+      if(p.mtx) g.applyMatrix4(p.mtx);
+      var pa=g.attributes.position.array, na=g.attributes.normal.array, ua=g.attributes.uv.array;
+      for(var i=0;i<pa.length;i++) pos.push(pa[i]);
+      for(var j=0;j<na.length;j++) nor.push(na[j]);
+      for(var k=0;k<ua.length;k++) uv.push(ua[k]);
+      var ix=g.index.array;
+      for(var q=0;q<ix.length;q++) idx.push(ix[q]+off);
+      off+=pa.length/3;
+    });
+    var out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    out.setIndex(idx);
+    return out;
+  }
+  function _tuboGeo(x1,y1,z1,x2,y2,z2,r){
+    var dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    var g=new THREE.CylinderGeometry(1,1,1,6);
+    var q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx/len,dy/len,dz/len));
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3((x1+x2)/2,(y1+y2)/2,(z1+z2)/2),q,new THREE.Vector3(r,len,r)));
+    return g;
+  }
+  var _geoEsfera=new THREE.SphereGeometry(1,10,8);
+  /* Coordenadas LOCALES a la cabeza (centro 0,0,0; radio 0.27; la
+     cara mira a -z). El pelo es una cáscara esférica abierta por la
+     cara: phi cubre todo menos la franja frontal (phi=3PI/2 es -z). */
+  var _cachePelo={},_cacheCara={},_cacheCuello={};
+  function peloGeo(estilo){
+    if(_cachePelo[estilo]) return _cachePelo[estilo];
+    var g=null;
+    if(estilo==='corto'){
+      g=new THREE.SphereGeometry(0.285,12,8,3*Math.PI/2+0.35,2*Math.PI-0.7,0,2.05);
+      g.applyMatrix4(_m4(0,0.01,0.01,0,0,0,1,1,1));
+    } else if(estilo==='largo'){
+      g=new THREE.SphereGeometry(0.295,12,8,3*Math.PI/2+0.35,2*Math.PI-0.7,0,2.75);
+      g.applyMatrix4(_m4(0,-0.05,0.02,0,0,0,1,1,1));
+    } else if(estilo==='coleta'){
+      var casco=new THREE.SphereGeometry(0.285,12,8,3*Math.PI/2+0.35,2*Math.PI-0.7,0,2.05);
+      casco.applyMatrix4(_m4(0,0.01,0.01,0,0,0,1,1,1));
+      var cola=new THREE.CylinderGeometry(0.085,0.05,0.5,8);
+      cola.applyMatrix4(_m4(0,-0.30,0.30,0.10,0,0,1,1,1));
+      g=fusionarGeos([{geo:casco},{geo:cola}]);
+    }
+    _cachePelo[estilo]=g; /* 'calvo' y 'gorra' no llevan pelo: null */
+    return g;
+  }
+  function caraGeo(diadema,estilo){
+    var key=(diadema?'D':'')+estilo;
+    if(_cacheCara[key]) return _cacheCara[key];
+    var piezas=[
+      {geo:_geoEsfera,mtx:_m4(-0.095,0.02,-0.245,0,0,0,0.05,0.068,0.026)},
+      {geo:_geoEsfera,mtx:_m4(0.095,0.02,-0.245,0,0,0,0.05,0.068,0.026)},
+      {geo:new THREE.TorusGeometry(0.062,0.013,6,12,Math.PI),mtx:_m4(0,-0.075,-0.25,0,0,Math.PI,1,1,1)}
+    ];
+    if(estilo==='gorra'){
+      piezas.push({geo:new THREE.CylinderGeometry(0.30,0.305,0.09,14),mtx:_m4(0,0.19,0.01,0,0,0,1,1,1)});
+      piezas.push({geo:new THREE.BoxGeometry(0.36,0.03,0.26),mtx:_m4(0,0.155,-0.30,0,0,0,1,1,1)});
+    }
+    if(diadema){
+      piezas.push({geo:new THREE.TorusGeometry(0.285,0.02,6,18,Math.PI),mtx:_m4(0,0,0,0,0,0,1,1,1)});
+      piezas.push({geo:_tuboGeo(0.26,-0.03,-0.06,0.11,-0.14,-0.245,0.016)});
+      piezas.push({geo:_geoEsfera,mtx:_m4(0.11,-0.14,-0.245,0,0,0,0.03,0.03,0.03)});
+    }
+    var g=fusionarGeos(piezas);
+    _cacheCara[key]=g;
+    return g;
+  }
+  /* Cuello en coords locales a su mesh (posición 0,1.50,0.68 en el
+     grupo persona): polo = cuello, camisa = cuello + tapeta. */
+  function cuelloGeo(silueta){
+    if(_cacheCuello[silueta]) return _cacheCuello[silueta];
+    var g=null;
+    if(silueta==='polo'||silueta==='camisa'){
+      var piezas=[{geo:new THREE.TorusGeometry(0.28,0.05,6,14),mtx:_m4(0,0,0,Math.PI/2,0,0,1,1,1)}];
+      if(silueta==='camisa') piezas.push({geo:new THREE.BoxGeometry(0.09,0.34,0.03),mtx:_m4(0,-0.16,-0.315,0,0,0,1,1,1)});
+      g=fusionarGeos(piezas);
+    }
+    _cacheCuello[silueta]=g; /* 'sudadera' lleva capucha, no cuello */
+    return g;
+  }
+  var geoCapucha=new THREE.SphereGeometry(0.23,10,8,0,Math.PI*2,0,1.9);
+  var matCaraOscura=new THREE.MeshStandardMaterial({color:0x1a1210,roughness:0.6});
+  var matsPeloCaminante=PELO_NOMBRES.map(function(k){ return new THREE.MeshStandardMaterial({color:PELO_COLORES[k],roughness:0.85}); });
+
   /* Suelo y pasillos */
   var suelo=new THREE.Mesh(new THREE.PlaneGeometry(MUNDO.w+16,MUNDO.d+16),matFloor);
   suelo.rotation.x=-Math.PI/2; suelo.receiveShadow=true; scene.add(suelo);
@@ -1768,26 +1812,6 @@ pintarContadores();
     var m=new THREE.Mesh(new THREE.BoxGeometry(w[2],w[4],w[3]),matWall);
     m.position.set(w[0],w[4]/2,w[1]); m.castShadow=true; scene.add(m);
   });
-  /* Pantalla de Dirección al fondo (se repinta en vivo con el JSON) */
-  var muroCanvas=null,muroCtx=null,muroTex=null;
-  function pintarMuro(nsTxt,recTxt,tmoTxt,abTxt,asaTxt){
-    if(!muroCtx) return;
-    var g=muroCtx;
-    g.fillStyle='#0b2b33'; g.fillRect(0,0,1024,256);
-    g.fillStyle='#2bb3a3'; g.font='800 64px Archivo, sans-serif'; g.fillText('INTER ATC · DIRECCIÓN',36,84);
-    g.fillStyle='#ffffff'; g.font='600 52px Archivo, sans-serif';
-    g.fillText('NS '+nsTxt+'   ·   '+recTxt+' recibidas   ·   TMO '+tmoTxt,36,168);
-    g.fillStyle='#ffd166'; g.font='600 40px Archivo, sans-serif'; g.fillText('Meta NS 90 %  ·  Abandono >5 s: '+abTxt+'  ·  ASA '+asaTxt,36,228);
-    if(muroTex) muroTex.needsUpdate=true;
-  }
-  (function(){
-    var c=document.createElement('canvas'); c.width=1024; c.height=256;
-    muroCanvas=c; muroCtx=c.getContext('2d');
-    pintarMuro('90,9 %','19.401','8:55','3,9 %','12 s');
-    muroTex=new THREE.CanvasTexture(c);
-    var wall=new THREE.Mesh(new THREE.PlaneGeometry(34,8.5),new THREE.MeshBasicMaterial({map:muroTex}));
-    wall.position.set(0,4.4,-MUNDO.d/2-0.7); scene.add(wall);
-  })();
   /* Plantas decorativas en los pasillos entre filas */
   var matPot=new THREE.MeshStandardMaterial({color:0x5b4632,roughness:0.9});
   var matLeaf=new THREE.MeshStandardMaterial({color:0x2e7d46,roughness:0.8});
@@ -1838,10 +1862,13 @@ pintarContadores();
          asesor, no por zona — con materiales compartidos por zona no
          se podría atenuar a uno sin atenuar a toda su cartera. Los
          clones no añaden llamadas de dibujo (mismo programa). */
+      var esp=avatarDe(a.login||a.nombre||String(a.id));
       var dMat=new THREE.MeshStandardMaterial({color:0xd8dde0,roughness:0.6,transparent:true});
       var lMat=new THREE.MeshStandardMaterial({color:0x8d979e,roughness:0.7,transparent:true});
-      var sMat=new THREE.MeshStandardMaterial({color:z.cartera.color,roughness:0.75,transparent:true});
-      var cMat=matChair.clone(); cMat.transparent=true;
+      var sMat=new THREE.MeshStandardMaterial({color:ROPA_COLORES[esp.ropa],roughness:0.75,transparent:true});
+      var cMat=new THREE.MeshStandardMaterial({color:z.cartera.color,roughness:0.8,transparent:true});
+      var hairMat=new THREE.MeshStandardMaterial({color:PELO_COLORES[esp.colorPelo],roughness:0.85,transparent:true});
+      var darkMat=new THREE.MeshStandardMaterial({color:0x1a1210,roughness:0.6,transparent:true});
       var top=new THREE.Mesh(geoDeskTop,dMat); top.position.y=0.82; top.castShadow=true; gAg.add(top);
       var leg=new THREE.Mesh(geoDeskLeg,lMat); leg.position.y=0.4; gAg.add(leg);
       var mon=new THREE.Mesh(geoMon,matMonFrame); mon.position.set(0,1.55,-0.45); gAg.add(mon); /* sin sombra: el monitor es pequeño y su sombra no se lee */
@@ -1850,10 +1877,25 @@ pintarContadores();
       var screen=new THREE.Mesh(geoScreen,screenMat); screen.position.set(0,1.55,-0.405); gAg.add(screen);
       var seat=new THREE.Mesh(geoChairSeat,cMat); seat.position.set(0,0.48,0.72); gAg.add(seat); /* sin sombra: la silla queda bajo el escritorio y su sombra no se lee */
       var back=new THREE.Mesh(geoChairBack,cMat); back.position.set(0,0.95,1.14); gAg.add(back);
-      /* Persona */
-      var body=new THREE.Mesh(geoBody,sMat); body.position.set(0,1.02,0.68); body.castShadow=true; gAg.add(body);
+      /* Persona (grupo propio: el balanceo de reposo no mueve
+         escritorio, silla ni anillo). La silla lleva el color de la
+         cartera: es la pista de cartera por asesor, porque el cuerpo
+         ahora viste su propia ropa. */
+      var persona=new THREE.Group(); gAg.add(persona);
+      var body=new THREE.Mesh(geoBody,sMat); body.position.set(0,1.02,0.68); body.castShadow=true; persona.add(body);
       var pielMat=pieles[a.id%pieles.length].clone(); pielMat.transparent=true;
-      var head=new THREE.Mesh(geoHead,pielMat); head.position.set(0,1.78,0.68); head.castShadow=true; gAg.add(head);
+      var headGrp=new THREE.Group(); headGrp.position.set(0,1.78,0.68); persona.add(headGrp);
+      var head=new THREE.Mesh(geoHead,pielMat); head.castShadow=true; headGrp.add(head);
+      var pg=peloGeo(esp.pelo);
+      if(pg) headGrp.add(new THREE.Mesh(pg,hairMat));
+      var cg=caraGeo(esp.diadema,esp.pelo);
+      if(cg) headGrp.add(new THREE.Mesh(cg,darkMat));
+      if(esp.silueta==='sudadera'){
+        var hood=new THREE.Mesh(geoCapucha,sMat); hood.position.set(0,1.44,0.88); hood.scale.set(1,0.8,1); persona.add(hood);
+      } else {
+        var ng=cuelloGeo(esp.silueta);
+        if(ng){ var collar=new THREE.Mesh(ng,darkMat); collar.position.set(0,1.50,0.68); persona.add(collar); }
+      }
       /* Anillo de estado */
       var ringMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true,opacity:0.9,side:THREE.DoubleSide});
       var ring=new THREE.Mesh(geoRing,ringMat); ring.rotation.x=-Math.PI/2; ring.position.set(0,0.04,0.68); gAg.add(ring);
@@ -1863,7 +1905,7 @@ pintarContadores();
          visibilidad del material (verificado en el fuente de r128). */
       var proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.4,8),new THREE.MeshBasicMaterial({visible:false}));
       proxy.position.set(0,1.2,0.45); proxy.userData.asesor=a.id; gAg.add(proxy); clickables.push(proxy);
-      AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id,mats:[dMat,lMat,sMat,cMat,screenMat,pielMat,ringMat]});
+      AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id,persona:persona,headGrp:headGrp,body:body,fase:esp.fase,velResp:esp.velResp,velCabeza:esp.velCabeza,ampCabeza:esp.ampCabeza,mats:[dMat,lMat,sMat,cMat,screenMat,pielMat,ringMat,hairMat,darkMat],aspecto:{id:a.id,semilla:esp.semilla,pelo:esp.pelo,colorPelo:esp.colorPelo,ropa:esp.ropa,silueta:esp.silueta,diadema:esp.diadema,piel:a.id%pieles.length}});
     });
   });
   /* Áreas de campaña (fila inferior): cuarto neutro con su nombre
@@ -1938,7 +1980,13 @@ pintarContadores();
       var g=new THREE.Group();
       var bm=new THREE.MeshStandardMaterial({color:cols[i],roughness:0.8});
       var b=new THREE.Mesh(geoBody,bm); b.position.y=0.55; b.castShadow=true; g.add(b);
-      var h=new THREE.Mesh(geoHead,pieles[i%pieles.length]); h.position.y=1.3; g.add(h);
+      var espW=avatarDe('caminante-'+i);
+      var hg=new THREE.Group(); hg.position.y=1.3; hg.rotation.y=Math.PI; g.add(hg);
+      var h=new THREE.Mesh(geoHead,pieles[i%pieles.length]); hg.add(h);
+      var pgW=peloGeo(espW.pelo);
+      if(pgW) hg.add(new THREE.Mesh(pgW,matsPeloCaminante[PELO_NOMBRES.indexOf(espW.colorPelo)]));
+      var cgW=caraGeo(espW.diadema,espW.pelo);
+      if(cgW) hg.add(new THREE.Mesh(cgW,matCaraOscura));
       scene.add(g);
       if(i<4){
         var pz=PASILLOS_Z[i%2]||0;
@@ -1979,12 +2027,10 @@ pintarContadores();
     var a=ASESORES[seleccionado]; halo.visible=true;
     halo.position.x=a.desk.x; halo.position.z=a.desk.z+0.68;
   };
-  /* Repintado en vivo: muro de Dirección + textos de zona con el NS
-     en vivo. Si Apoyo está encendido, el top 5 se recalcula con el
-     JSON que acaba de llegar. */
+  /* Repintado en vivo: textos de zona con el NS en vivo. Si Apoyo
+     está encendido, el top 5 se recalcula con el JSON que acaba de
+     llegar. (El muro de Dirección se quitó 2026-11-30.) */
   window.__onDatosVivo=function(){
-    var d=window.__datosVivoDatos;
-    if(d) pintarMuro(d.nsTxt,d.recTxt,d.tmoTxt,d.abTxt,d.asaTxt);
     ZONAS.forEach(function(z){
       var m=zoneLabelMeshes[z.cartera.id]; if(!m) return;
       var old=m.material.map; m.material.map=textoZona(z.cartera); m.material.needsUpdate=true; if(old) old.dispose();
@@ -2005,6 +2051,24 @@ pintarContadores();
     var a=ASESORES[id]; if(!a.desk) return;
     vistaGeneral=false;
     volar(new THREE.Vector3(a.desk.x+8.5,14,a.desk.z+11),new THREE.Vector3(a.desk.x,0.8,a.desk.z));
+  };
+  /* Cámara frontal de un asesor (verificación de avatares): vuela al
+     lado del monitor (-z) a la altura de la cara, para ver ojos,
+     sonrisa y diadema. Solo depuración/verificación. */
+  window.__camaraFrente=function(id){
+    var a=ASESORES[id]; if(!a.desk) return;
+    vistaGeneral=false;
+    volar(new THREE.Vector3(a.desk.x,5.5,a.desk.z-8.5),new THREE.Vector3(a.desk.x,1.5,a.desk.z+0.3));
+  };
+  /* Primer plano de la cara (verificación de avatares): acerca la
+     cámara a ~4 unidades de la cara. Relaja minDistance solo para
+     este encuadre (el control normal no baja de 16). Solo
+     depuración/verificación. */
+  window.__camaraCerca=function(id){
+    var a=ASESORES[id]; if(!a.desk) return;
+    vistaGeneral=false;
+    controls.minDistance=2;
+    volar(new THREE.Vector3(a.desk.x+1.2,2.8,a.desk.z-3.0),new THREE.Vector3(a.desk.x,1.65,a.desk.z+0.5));
   };
   window.__enfocarZona=function(id){
     var z=ZONAS.filter(function(x){return x.cartera.id===id})[0]; if(!z) return;
@@ -2123,6 +2187,13 @@ pintarContadores();
     AG3.forEach(function(o){
       if(o.a.estado==='larga'){ var s=1+Math.sin(t*4.5)*0.16; o.ring.scale.set(s,s,1); }
       else o.ring.scale.set(1,1,1);
+      /* Reposo del avatar: respiración (torso), giro leve de cabeza
+         con fase propia y balanceo suave del cuerpo. Solo rotación y
+         escala por cuadro; la cámara no se mueve sola. */
+      var resp=Math.sin(t*o.velResp+o.fase);
+      o.body.scale.set(1-resp*0.008,1+resp*0.02,1-resp*0.008);
+      o.headGrp.rotation.y=Math.sin(t*o.velCabeza+o.fase*1.7)*o.ampCabeza;
+      o.persona.rotation.y=Math.sin(t*0.45+o.fase)*0.035;
     });
     /* Anillos de Apoyo: solo los 5 peores pulsan (urgencia); los 5
        mejores quedan fijos. El anillo de estado no se toca. */
@@ -2161,9 +2232,14 @@ pintarContadores();
   }
   aplicarFiltro(); refrescarEstados();
   if(window.__onSeleccion) window.__onSeleccion();
+  /* Telemetría de render (verificación): draw calls y triángulos del
+     último cuadro renderizado. */
+  window.__infoRender=function(){ return {calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}; };
+  /* Aspecto de cada avatar (verificación de determinismo y variedad):
+     solo datos de aspecto derivados de la semilla, nunca cifras. */
+  window.__avatarAspecto=function(){ return AG3.map(function(o){ return o.aspecto; }); };
   animate();
-})();
-</script>
+};</script>
 
 <script>
 /* ============================================================
@@ -2172,11 +2248,11 @@ pintarContadores();
    (~/workspace/piso-call-center/index.html):
    GET https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json
    (sin caché, límite 10 s), validación del contrato v2 y repintado.
-   Si el fetch falla o el JSON no valida, no toca nada: quedan los
-   datos fijos de noviembre 2026 incrustados y el sello marca foto fija.
-   Si el JSON trae "por_asesor", aplicarPorAsesor actualiza las fichas
-   por asesor en su lugar (mismo id/escritorio); si no lo trae, las
-   fichas siguen con el fallback temporal embebido (ASESORES_DATOS).
+   El JSON es la ÚNICA fuente de datos (2026-11-30, sin embebidos):
+   al llegar válido se construyen los asesores, el layout y la
+   escena (3D o plano 2D). Si el fetch falla, el JSON no valida o
+   viene sin por_asesor, el piso muestra el estado «sin datos» y
+   no se construye ningún escritorio: nunca datos viejos.
    ============================================================ */
 (function () {
   'use strict';
@@ -2280,14 +2356,19 @@ pintarContadores();
     return null;
   }
 
-  /* Repintado (todo se calcula antes de tocar el DOM). */
+  /* Aplicar el JSON válido (todo se calcula antes de tocar el DOM).
+     Orden estricto: 1) cifras por cartera y totales; 2) construir
+     los asesores desde por_asesor (única fuente); 3) conteos por
+     cartera (el layout y los rótulos de zona usan c.n en vivo);
+     4) semana; 5) layout + escena; 6) repintados que necesitan la
+     escena. Devuelve false si no hay asesores que construir: en
+     ese caso no se levanta escena y el llamador muestra «sin datos». */
   function aplicar(d) {
     var ns = kpiVal(d, 'ns'), rec = kpiVal(d, 'recibidas'), ate = kpiVal(d, 'atendidas'),
         ab = kpiVal(d, 'abandono'), tmo = kpiVal(d, 'tmo');
     var ex = d.extras;
     /* Sin tarjetas de KPIs en esta página (decisión 2026-11-30): los
-       indicadores globales viven en Dirección/Operación del libro.
-       Se conservan las variables para el muro y las misiones. */
+       indicadores globales viven en Dirección/Operación del libro. */
     /* Datos por cartera (solo zonas con equivalente en el extracto). */
     if (typeof CARTERAS !== 'undefined') {
       CARTERAS.forEach(function (c) {
@@ -2302,66 +2383,72 @@ pintarContadores();
     /* por_cartera en vivo para Misiones: todas las campañas del
        extracto, no solo las 8 zonas. */
     window.__porCarteraVivo = d.por_cartera;
+    /* Asesores (única fuente): sin por_asesor no hay escritorios. */
+    var nAsesores = 0;
+    if (Array.isArray(d.por_asesor) && d.por_asesor.length) {
+      try { nAsesores = construirAsesoresDesdeJSON(d.por_asesor); } catch (e) { nAsesores = 0; }
+    }
+    if (!nAsesores) return false;
+    if (typeof CARTERAS !== 'undefined') {
+      CARTERAS.forEach(function (c) {
+        c.n = ASESORES.filter(function (a) { return a.cartera === c.id; }).length;
+      });
+    }
     /* Semana en vivo: si el JSON trae semana + por_asesor_semana,
        guarda la fila semanal normalizada en a.semana (mismos campos
        que la mensual) y por_cartera_semana para las misiones por
        campaña. Si NO las trae, todo queda en null y misiones/puntos
        muestran "sin dato semanal todavía": la mensual NUNCA se usa
        como semanal. Una fila semanal rota se ignora sin tumbar nada. */
-    var teniaSemana=(window.__semanaAsesores||0)>0;
-    SEMANA=(d.semana && typeof d.semana==='object')?d.semana:null;
-    var nSem=0;
-    ASESORES.forEach(function(a){ a.semana=null; });
-    if(Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length){
+    SEMANA = (d.semana && typeof d.semana === 'object') ? d.semana : null;
+    var nSem = 0;
+    if (Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length) {
       try {
-        d.por_asesor_semana.forEach(function(r){
-          var n=normalizarAsesorJSON(r);
-          if(!n) return;
-          var a=asesorPorFila(r);
-          if(a){ a.semana=n; nSem++; }
+        d.por_asesor_semana.forEach(function (r) {
+          var n = normalizarAsesorJSON(r);
+          if (!n) return;
+          var a = asesorPorFila(r);
+          if (a) { a.semana = n; nSem++; }
         });
-      } catch(e){ nSem=0; }
+      } catch (e) { nSem = 0; }
     }
-    window.__semanaAsesores=nSem;
-    window.__porCarteraSemanaVivo=(Array.isArray(d.por_cartera_semana)&&d.por_cartera_semana.length)?d.por_cartera_semana:null;
-    /* Asesores en vivo (mensual): si el JSON trae por_asesor,
-       actualiza las fichas en su lugar; si no lo trae (o viene
-       roto), sigue el fallback embebido. Un fallo aquí no tumba
-       los KPIs: va en try/catch propio. Si hay una ficha abierta,
-       se repinta con los valores en vivo. */
-    var porAsesorOk=false;
-    if(Array.isArray(d.por_asesor) && d.por_asesor.length){
-      try {
-        var resPorAsesor=aplicarPorAsesor(d.por_asesor);
-        porAsesorOk=resPorAsesor.actualizados>0;
-      } catch(e){ porAsesorOk=false; }
-    }
-    if((porAsesorOk||nSem>0||teniaSemana) && seleccionado!==null && typeof mostrarFicha==='function') mostrarFicha(seleccionado);
+    window.__semanaAsesores = nSem;
+    window.__porCarteraSemanaVivo = (Array.isArray(d.por_cartera_semana) && d.por_cartera_semana.length) ? d.por_cartera_semana : null;
+    /* Layout y escena (3D o plano 2D, según WebGL). */
+    if (typeof calcularLayout === 'function') calcularLayout();
+    if (typeof window.__construirEscena === 'function') window.__construirEscena();
+    /* Repintados que necesitan la escena construida. */
+    if (typeof pintarContadores === 'function') pintarContadores();
     /* Apoyo: si el modo está encendido, recalcular el top 5 con los
        datos en vivo que acaban de llegar (puede cambiar con el JSON). */
-    if(typeof repintarApoyo==='function') repintarApoyo();
+    if (typeof repintarApoyo === 'function') repintarApoyo();
     /* Misiones: repintar si el panel está abierto. */
     if (typeof misionesAbiertas === 'function' && typeof repintarMisiones === 'function' && misionesAbiertas()) repintarMisiones();
-    /* Datos para el muro de Dirección y las etiquetas de zona (3D). */
-    window.__datosVivoDatos = { nsTxt: fmtPct(ns), recTxt: fmtInt(rec), tmoTxt: fmtTmo(tmo), abTxt: fmtPct(ab), asaTxt: ex.asa_segundos + ' s' };
+    /* Rótulos de zona con el NS en vivo (3D) / repintado del plano (2D). */
     if (typeof window.__onDatosVivo === 'function') window.__onDatosVivo();
+    return true;
   }
 
-  /* Sello en vivo / foto fija. */
+  /* Sello en vivo. */
   function mostrarSello(iso, maxMin) {
     var sello = el('sello-vivo');
     if (!sello) return;
     var desactualizado = (Date.now() - Date.parse(iso)) > (maxMin || 60) * 60000;
     sello.textContent = desactualizado ? 'DESACTUALIZADO · actualizado ' + hhmm(iso) : 'en vivo · actualizado ' + hhmm(iso);
   }
-  function marcarFotoFija() {
+  /* Estado «sin datos»: mensaje visible en la página (no un piso
+     vacío silencioso ni datos viejos) y sello acorde. No se
+     construye escena: ni 3D ni plano 2D. */
+  function mostrarSinDatos() {
     var sello = el('sello-vivo');
-    if (sello) sello.textContent = 'Foto fija · noviembre 2026 (sin conexión en vivo)';
+    if (sello) sello.textContent = 'Sin datos en vivo';
+    var sd = el('sin-datos');
+    if (sd) sd.classList.add('on');
   }
 
   /* Fetch (sin caché, límite 10 s). Sin fetch o con cualquier fallo,
-     queda la foto fija y no se registra error en consola. */
-  if (typeof fetch !== 'function') { marcarFotoFija(); terminar('foto-fija', null); return; }
+     estado «sin datos» y no se registra error en consola. */
+  if (typeof fetch !== 'function') { mostrarSinDatos(); terminar('sin-datos', null); return; }
   var ctrl = ('AbortController' in window) ? new AbortController() : null;
   var temporizador = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
   fetch(URL, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }).then(function (resp) {
@@ -2370,18 +2457,18 @@ pintarContadores();
     return resp.json();
   }).then(function (datos) {
     var error = validar(datos);
-    if (error) { marcarFotoFija(); terminar('foto-fija', null); return; }
+    if (error) { mostrarSinDatos(); terminar('sin-datos', null); return; }
     try {
       window.__datosVivo.estado = 'vivo';
       window.__datosVivo.actualizadoISO = datos.actualizadoISO;
-      aplicar(datos);
-    } catch (e) { marcarFotoFija(); terminar('foto-fija', null); return; }
+      if (!aplicar(datos)) { mostrarSinDatos(); terminar('sin-datos', null); return; }
+    } catch (e) { mostrarSinDatos(); terminar('sin-datos', null); return; }
     mostrarSello(datos.actualizadoISO, datos.maxMinutos);
     terminar('vivo', datos.actualizadoISO);
   }).catch(function () {
     clearTimeout(temporizador);
-    marcarFotoFija();
-    terminar('foto-fija', null);
+    mostrarSinDatos();
+    terminar('sin-datos', null);
   });
 })();
 </script>
