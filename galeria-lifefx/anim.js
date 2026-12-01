@@ -1,4 +1,4 @@
-// LifeFX v1.1 · build 2026-12-01 18:37 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
+// LifeFX v1.1 · build 2026-12-01 19:51 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
 // ===== LifeFX · biblioteca de animaciones para data apps (BINATSA) =====
 // Núcleo: utilidades, motor de partículas, registro de efectos, clasificación de gráficas y ciclo de animación.
 // Cada efecto vive en efectos/*.js y se registra con LifeFX.efecto(nombre, { para, descripcion, costo, aplicar(ctx) }).
@@ -652,37 +652,14 @@ function easeIO(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3
   }
 } });
 
-// ---- efectos/acordes-pulso.js ----
-// NUEVO · Acordes con pulso: las cintas entran en abanico de la más gruesa a
-// la más fina y la cinta más gruesa late.
-// Tipo 'acordes': mismo tipo que 'acordes' del tema circulares — el DRAW lo
-// aporta esa integración (este tema NO añade DRAW['acordes']). El clasificador
-// NO detecta este tipo, así que solo se activa con data-fx explícito:
-// data-fx="acordes:acordes-pulso". Contrato con el DRAW: cada cinta marcada con
-// data-acorde="cinta" y class 'hit' (la demo de circulares usa class 'cinta';
-// se acepta como respaldo). El pulso viajero por la cinta queda solo en la
-// página demo; aquí la cinta más gruesa late en opacidad.
-LifeFX.efecto('acordes-pulso', { titulo: 'Acordes con pulso', para: ['acordes'], costo: 'medio', descripcion: 'Las cintas entran en abanico de la más gruesa a la más fina; la más gruesa late.', aplicar: function (c) {
-  var svg = c.svg;
-  if (svg.__fxAcordes) return; svg.__fxAcordes = 1;
-  var cintas = [].slice.call(svg.querySelectorAll('[data-acorde="cinta"]'));
-  if (!cintas.length) cintas = [].slice.call(svg.querySelectorAll('path.cinta'));
-  if (!cintas.length) cintas = [].slice.call(svg.querySelectorAll('path.hit')).filter(function (p) { return (p.getAttribute('fill') || 'none') !== 'none'; });
-  if (!cintas.length) return;
-  var conArea = cintas.map(function (p, i) { var a = 1; try { var b = p.getBBox(); a = Math.max(1, b.width * b.height); } catch (e) { a = 1; } return { p: p, a: a, i: i }; });
-  conArea.sort(function (x, y) { return y.a - x.a; });
-  conArea.forEach(function (o, rango) {
-    o.p.style.animation = (rango === 0 ? 'lifeAcordeEntra .6s ease-out both, lifeAcordeLate 2.2s ease-in-out 1s infinite' : 'lifeAcordeEntra .6s ease-out both');
-    o.p.style.animationDelay = (rango * 0.05).toFixed(2) + 's, 1s';
-  });
-} });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeAcordeEntra{from{opacity:0}to{opacity:1}}@keyframes lifeAcordeLate{0%,100%{opacity:.45}50%{opacity:.85}}'; document.head.appendChild(s); })();
-
 // ---- efectos/acordes.js ----
 // Diagrama de acordes: las cintas aparecen por grosor, de la más gruesa
 // a la más fina, y laten con el flujo; las gruesas laten más despacio.
 // Es el mismo tipo de diagrama que el 'chord' del tema dispersión, con
 // otro slug ('acordes'); el merge resuelve cuál queda.
+// Fusión D3 (2026-12-01): absorbe 'acordes-pulso' (solo latía la cinta más
+// gruesa); este efecto ya late todas las cintas, velocidad por grosor.
+// Costo unificado en 'bajo' (acordes-pulso era 'medio').
 (function () {
   function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
   var vivos = [];
@@ -21959,36 +21936,6 @@ LifeFX.efecto('linea-cinta-3d', { titulo: 'Línea que se convierte en cinta 3D',
   if (window.matchMedia) { var mq = window.matchMedia('(prefers-reduced-motion: reduce)'); var al = function () { if (mq.matches) { st.off = 1; pintar(1, 0); } }; if (mq.addEventListener) mq.addEventListener('change', al); else if (mq.addListener) mq.addListener(al); }
 } });
 
-// ---- efectos/linea-dibuja.js ----
-// Línea que se dibuja (draw-in): el trazo se revela de izquierda a derecha como si
-// lo dibujara una pluma y cada punto aparece justo cuando llega el trazo; el máximo
-// y el mínimo quedan marcados. El DRAW de 'lineas' ya existe en la galería: la línea
-// lleva data-linea="trazo" y los puntos data-linea="punto" (máximo/mínimo con
-// data-linea="max" / "min"). El clasificador encuentra la línea como grupo 'lineas'.
-LifeFX.efecto('linea-dibuja', { titulo: 'Línea que se dibuja', para: ['lineas'], costo: 'muy bajo', descripcion: 'El trazo se revela de izquierda a derecha como si lo dibujara una pluma; cada punto aparece justo cuando llega el trazo.', aplicar: function (c) {
-  var svg = c.svg;
-  if (svg.__fxLineaDibuja) return; svg.__fxLineaDibuja = 1;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var trazo = svg.querySelector('[data-linea="trazo"]') || c.marks[0];
-  if (trazo) {
-    var len = 100;
-    try { len = trazo.getTotalLength(); } catch (e) { len = 100; }
-    trazo.style.strokeDasharray = String(len); trazo.style.strokeDashoffset = String(len);
-    trazo.style.animation = 'lifeDibujaTrazo 2.2s ease-in-out forwards';
-  }
-  var puntos = svg.querySelectorAll('[data-linea="punto"]');
-  var n = puntos.length || 1;
-  [].forEach.call(puntos, function (p, i) {
-    p.style.opacity = '0';
-    p.style.animation = 'lifeDibujaPunto .3s ease-out ' + (2.2 * (i + 1) / n).toFixed(2) + 's forwards';
-  });
-  [].forEach.call(svg.querySelectorAll('[data-linea="max"], [data-linea="min"]'), function (p) {
-    p.style.opacity = '0';
-    p.style.animation = 'lifeDibujaPunto .4s ease-out 2.3s forwards';
-  });
-} });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDibujaTrazo{to{stroke-dashoffset:0}}@keyframes lifeDibujaPunto{to{opacity:1}}'; document.head.appendChild(s); })();
-
 // ---- efectos/linea-escalon.js ----
 // Línea escalonada: los escalones aparecen uno por uno; cada salto vertical destella
 // al aparecer (verde si sube, rojo si baja) y el escalón actual queda resaltado con
@@ -34320,14 +34267,6 @@ if (window.matchMedia) { var __w03RangoTraslapeMq = window.matchMedia('(prefers-
 })();
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRebanada{0%{transform:translate(0,0)}22%{transform:translate(var(--fxdx,0px),var(--fxdy,0px))}44%{transform:translate(0,0)}100%{transform:translate(0,0)}}'; document.head.appendChild(s); })();
 
-// ---- efectos/rebote.js ----
-// Alias de resorte-barra (fusión G5): el gesto de rebote se fusionó en
-// resorte-barra. Este registro se conserva para no romper data-fx externos
-// y delega en resorte-barra en cada llamada (no en el registro, porque
-// resorte-barra.js se concatena después alfabéticamente y aún no existe
-// al registrarse este alias).
-LifeFX.efecto('rebote', { titulo: 'Rebote', para: ['barras-v'], costo: 'muy bajo', alias: 'resorte-barra', descripcion: 'Alias de resorte-barra: cada barra crece desde su eje con sobreimpulso de resorte; la más pesada rebota más.', aplicar: function (c) { LifeFX.efectos['resorte-barra'].aplicar(c); } });
-
 // ---- efectos/recorrido-agregacion.js ----
 // Efecto recorrido-agregacion — ronda 2, tema build-ronda2-morph-agregacion (galería LifeFX).
 // Vista previa propia (opción A): la demo ya es un auto-recorrido (Día → Semana → Mes → Trimestre
@@ -35530,14 +35469,6 @@ LifeFX.efecto('resorte-barra', { titulo: 'Resorte', para: ['barras-v'], costo: '
   });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeResorte{0%{transform:scaleY(0)}16%{transform:scaleY(calc(1 + var(--fxo,.25)))}32%{transform:scaleY(calc(1 - var(--fxo,.25)*.45))}48%{transform:scaleY(calc(1 + var(--fxo,.25)*.18))}64%,100%{transform:scaleY(1)}}'; document.head.appendChild(s); })();
-
-// ---- efectos/respira-calor.js ----
-// Alias de respirar (fusión F1): el gesto de respiración de calor se fusionó
-// en respirar (con para ampliado a calor). Este registro se conserva para no
-// romper data-fx externos y delega en respirar en cada llamada (no en el
-// registro, porque respirar.js se concatena después alfabéticamente y aún no
-// existe al registrarse este alias).
-LifeFX.efecto('respira-calor', { titulo: 'Respiración de calor', para: ['calor'], costo: 'bajo', alias: 'respirar', descripcion: 'Alias de respirar: las partes se expanden y contraen y su opacidad respira con ellas; las de más peso respiran más.', aplicar: function (c) { LifeFX.efectos['respirar'].aplicar(c); } });
 
 // ---- efectos/respirar.js ----
 // Cada gajo "respira" (se expande y contrae); amplitud ∝ participación.
@@ -40053,7 +39984,10 @@ LifeFX.global('transicion-vista', { descripcion: 'Paneles que entran en cascada 
 // Línea que se dibuja: la serie aparece progresivamente de izquierda a
 // derecha como trazada por una pluma; cada punto brota con un pop justo
 // cuando la pluma lo alcanza. Al terminar, la línea queda completa y quieta.
-LifeFX.efecto('trazo-dibujo', { titulo: 'Línea que se dibuja', para: ['lineas', 'area'], costo: 'muy bajo', descripcion: 'La línea de la serie se dibuja sola de izquierda a derecha como si la trazara una pluma; cada punto brota con un pequeño pop justo cuando la pluma lo alcanza.', aplicar: function (c) {
+// Fusión D4 (2026-12-01): absorbe 'linea-dibuja'; su único extra era marcar
+// máx/mín al final (se portó abajo: se revelan cuando termina la última
+// serie, con la misma duración única D, sin un segundo valor de duración).
+LifeFX.efecto('trazo-dibujo', { titulo: 'Línea que se dibuja', para: ['lineas', 'area'], costo: 'muy bajo', descripcion: 'La línea de la serie se dibuja sola de izquierda a derecha como si la trazara una pluma; cada punto brota con un pequeño pop justo cuando la pluma lo alcanza; el máximo y el mínimo quedan marcados al final.', aplicar: function (c) {
   var D = 1.4;
   c.marks.forEach(function (p, s) {
     var len = 0; try { len = p.getTotalLength ? p.getTotalLength() : 0; } catch (e) { len = 0; }
@@ -40069,6 +40003,16 @@ LifeFX.efecto('trazo-dibujo', { titulo: 'Línea que se dibuja', para: ['lineas',
       pt.style.transformBox = 'fill-box'; pt.style.transformOrigin = 'center';
       pt.style.animation = 'fxPunto .35s cubic-bezier(.3,1.6,.5,1) ' + d + ' both';
     });
+  });
+  // Máx/mín al final (portado de 'linea-dibuja', fusión D4): se revelan
+  // cuando termina la última serie; el instante deriva de la duración
+  // única D + el escalonado entre series (antes: 2,3 s fijos en
+  // linea-dibuja). Sin efecto si el SVG no marca máx/mín con
+  // data-linea="max" / "min" (DRAW['lineas'] de la galería sí los lleva).
+  var T = D + (c.marks.length - 1) * 0.25;
+  [].forEach.call(c.svg.querySelectorAll('[data-linea="max"], [data-linea="min"]'), function (p) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'fxPunto .4s cubic-bezier(.3,1.6,.5,1) ' + T.toFixed(2) + 's both';
   });
 } });
 
