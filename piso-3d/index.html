@@ -238,9 +238,9 @@
       .proy-ficha .proy-sub{font-size:1.15rem;color:#b9c9d1;font-weight:600;margin-top:4px}
       .proy-ficha .proy-puntos{font-size:1.25rem;font-weight:800;color:#ffd166;margin-top:6px}
       /* Hero de la ficha: solo 3 cifras en grande — puntos, NS y
-         TMO. La NS conserva su anotación (n=…) · muestra chica, que
-         explica por qué su misión es «–» cuando la muestra es
-         chica. El resto de métricas va en chico debajo; las
+         TMO. La NS conserva su anotación (n=…) · muestra chica (y
+         «misión con NS del mes» cuando la misión se evaluó con el
+         mes). El resto de métricas va en chico debajo; las
          misiones son pastillas con solo la etiqueta corta, sin
          repetir el valor medido (ese valor vive solo en las
          métricas). Sin max-height ni overflow: altura automática. */
@@ -1083,9 +1083,14 @@ document.addEventListener('keydown',function(ev){
    estándar unificado D-36, inclusivos como el semáforo) y
    % Atención > 90 % (atendidas ÷ recibidas; heredado de la decisión
    original, el glosario no define umbral para % Atención).
-   Sin dato semanal, cada misión muestra "sin dato": NUNCA se usa el
-   mensual como si fuera semanal. Si un valor no existe, la misión
-   muestra "sin dato", nunca un ✓/✕ inventado. */
+   Guardarraíl NS (decisión Jonathan 2026-12-01, mismo que la
+   misión por asesor): el NS con < 20 atendidas es ruido — si la
+   semana trae < 20, la misión se evalúa con el NS del mes de la
+   campaña (solo si el mes tiene ≥ 20; si no, «sin dato»).
+   Sin dato semanal, cada misión muestra "sin dato": el mensual
+   NUNCA se usa como si fuera semanal, salvo ese NS con muestra
+   chica. Si un valor no existe, la misión muestra "sin dato",
+   nunca un ✓/✕ inventado. */
 var META_MISIONES={ns:90,tmoSeg:600,abandono:5,atencion:90};
 function misionDe(c){
   function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
@@ -1098,8 +1103,13 @@ function misionDe(c){
   var ns=num(c.ns), tmo=num(c.tmo), ab=num(c.abandono);
   var ate=num(c.atendidas), rec=num(c.recibidas);
   var atencion=(ate!==null&&rec!==null&&rec>0)?100*ate/rec:null;
+  var nsMes=(c.mes&&typeof c.mes.ns==='number')?c.mes.ns:null;
+  var atMes=(c.mes&&typeof c.mes.atendidas==='number')?c.mes.atendidas:null;
+  var nsUso=null, usoMes=false;
+  if(ns!==null&&ate!==null&&ate>=20){ nsUso=ns; }
+  else if(nsMes!==null&&atMes!==null&&atMes>=20){ nsUso=nsMes; usoMes=true; }
   return [
-    {lab:'Nivel de servicio (20 s)', val: ns===null?null:fmtPct1(ns.toFixed(1))+' %', ok: ns!==null&&ns>=META_MISIONES.ns},
+    {lab:'Nivel de servicio (20 s)', val: nsUso===null?null:fmtPct1(nsUso.toFixed(1))+' %'+(usoMes?' (mes)':''), ok: nsUso!==null&&nsUso>=META_MISIONES.ns, mes:usoMes},
     {lab:'TMO', val: tmo===null?null:fmtTMO(tmo), ok: tmo!==null&&tmo<=META_MISIONES.tmoSeg},
     {lab:'Abandono > 5 s', val: ab===null?null:fmtPct1(ab.toFixed(1))+' %', ok: ab!==null&&ab<=META_MISIONES.abandono},
     {lab:'% Atención', val: atencion===null?null:fmtPct1(atencion.toFixed(1))+' %', ok: atencion!==null&&atencion>META_MISIONES.atencion}
@@ -1125,6 +1135,17 @@ var CAMPANAS_SIN_ZONA = [
 function campanasMisiones(){
   var zonas={};
   CARTERAS.forEach(function(c){ zonas[c.nombre]=true; });
+  /* Muestra mensual («lunes duro»): NS y atendidas del mes por
+     campaña, para evaluar la misión de NS cuando la semana es
+     chica. Viene de __porCarteraVivo (por_cartera del mes). */
+  function mesPorCartera(nombre){
+    var vivo=window.__porCarteraVivo;
+    if(!vivo||!vivo.length) return null;
+    for(var i=0;i<vivo.length;i++){
+      if(vivo[i].cartera===nombre) return {ns:vivo[i].ns, atendidas:vivo[i].atendidas};
+    }
+    return null;
+  }
   var sem=window.__porCarteraSemanaVivo;
   if(sem && sem.length){
     var porNombre={};
@@ -1132,11 +1153,11 @@ function campanasMisiones(){
     var lista=[];
     CARTERAS.forEach(function(c){
       var r=porNombre[c.nombre];
-      if(r) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:false});
+      if(r) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:false, mes:mesPorCartera(r.cartera)});
       else lista.push({nombre:c.nombre, enVivo:false});
     });
     sem.forEach(function(r){
-      if(!zonas[r.cartera]) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:true});
+      if(!zonas[r.cartera]) lista.push({nombre:r.cartera, ns:r.ns, tmo:r.tmo_segundos, abandono:r.abandono_gt5, atendidas:r.atendidas, recibidas:r.recibidas, sinZona:true, mes:mesPorCartera(r.cartera)});
     });
     return lista;
   }
@@ -1209,8 +1230,11 @@ document.getElementById('btn-apoyo').onclick=function(){ setApoyo(!modoApoyo); }
    a.semana (mismos campos que la mensual: ns, asa, tmo, nps,
    encuestas, fcr, fcrN, ocupacion, atendidas). Si el JSON NO trae
    las claves semanales, a.semana queda en null y misiones/puntos
-   muestran "sin dato semanal todavía" — NUNCA se usa la mensual
-   como si fuera semanal. Umbrales en MISIONES.md (staging). */
+   muestran "sin dato semanal todavía". La mensual NUNCA se usa
+   como si fuera semanal, salvo la misión de NS: con muestra
+   semanal chica (< 20 atendidas) se evalúa con el NS del mes
+   (decisión Jonathan 2026-12-01, «lunes duro»). Umbrales en
+   MISIONES.md (staging). */
 var SEMANA=null; /* {inicio,fin,etiqueta} o null */
 var SEMANA_EXTRA=[]; /* Asesores de la semana SIN escritorio: filas de por_asesor_semana sin match en ASESORES (no están en por_asesor del mes o su campaña no tiene zona). Solo existen para la proyección TV y el Top 5: nunca crean escritorios ni entran al piso. Se reconstruye con cada JSON, junto a SEMANA. */
 var MES_VIVO=null; /* "YYYY-MM" del JSON en vivo o null */
@@ -1237,8 +1261,20 @@ function misionesAsesor(a){
      en 0): un TMO real de 0 s no existe con atendidas; se trata
      como sin dato para no regalar la misión. */
   var tmo=num(s.tmo); if(tmo===0) tmo=null;
+  /* Muestra mensual (decisión Jonathan 2026-12-01, «lunes duro»):
+     la misión de NS exige muestra ≥ 20; si la semana trae < 20
+     atendidas, se evalúa con el NS DEL MES del asesor (solo si el
+     mes también tiene ≥ 20; si no, sigue «sin dato»). La mensual
+     vive en el propio asesor (ASESORES, campos del mes) o en a.mes
+     (SEMANA_EXTRA, fila mensual normalizada); las demás misiones
+     siguen siendo solo semanales. */
+  var m=(a.mes!==undefined&&a.mes!==null)?a.mes:a;
+  var nsMes=num(m.ns), atMes=num(m.atendidas);
+  var nsUso=null, usoMes=false;
+  if(ns!==null&&at!==null&&at>=20){ nsUso=ns; }
+  else if(nsMes!==null&&atMes!==null&&atMes>=20){ nsUso=nsMes; usoMes=true; }
   return [
-    {id:'ns', lab:'Nivel de servicio ≥ 90 %', val: (ns===null||at===null||at<20)?null:fmtPct1(ns.toFixed(1))+' %', ok: ns!==null&&at!==null&&at>=20&&ns>=UMBRAL_ASESOR.ns},
+    {id:'ns', lab:'Nivel de servicio ≥ 90 %', val: nsUso===null?null:fmtPct1(nsUso.toFixed(1))+' %'+(usoMes?' (mes)':''), ok: nsUso!==null&&nsUso>=UMBRAL_ASESOR.ns, mes:usoMes},
     {id:'tmo', lab:'TMO ≤ 10 min', val: tmo===null?null:fmtTMO(tmo), ok: tmo!==null&&tmo<=UMBRAL_ASESOR.tmoSeg},
     {id:'asa', lab:'ASA ≤ 20 s', val: asa===null?null:fmt(asa)+' s', ok: asa!==null&&asa<=UMBRAL_ASESOR.asaSeg},
     {id:'fcr', lab:'FCR ≥ 50 %', val: fcr===null?null:fmtPct1(fcr.toFixed(1))+' %', ok: fcr!==null&&fcr>=UMBRAL_ASESOR.fcr},
@@ -1560,12 +1596,15 @@ function contenidoProyeccion(a){
      número se repite dos veces en la ficha: la línea «N puntos ·
      N de 7 misiones» ya no existe (los puntos van aquí arriba) y
      la insignia ya no repite los puntos. La NS conserva su
-     anotación (n=…) · muestra chica, que explica por qué su
-     misión es «–» cuando la muestra es chica. */
+     anotación (n=…) · muestra chica; si la misión de NS se evaluó
+     con el mes («lunes duro»), se anota para que el ✓/✕ de la
+     pastilla no contradiga el número grande (el hero sigue siendo
+     el NS de la semana). */
   var nsSub='';
   if(src.ns!==null&&src.ns!==undefined){
     var atN=(typeof src.atendidas==='number')?src.atendidas:null;
     if(atN!==null) nsSub='(n='+fmt(atN)+')'+(atN<20?' · muestra chica':'');
+    if(ms&&ms[0]&&ms[0].mes) nsSub+=(nsSub?' · ':'')+'misión con NS del mes';
   }
   h+='<div class="proy-hero">'+
     '<div class="cel"><div class="l">Puntos</div><div class="v gold">'+(pts===null?'–':fmt(pts))+'</div><div class="s">'+(pts===null?'sin dato semanal todavía':'de '+ms.length+' misiones')+'</div></div>'+
@@ -1597,7 +1636,7 @@ function contenidoProyeccion(a){
     ms.forEach(function(m){
       var cls=m.val===null?'sindato':(m.ok?'ok':'no');
       var mk=m.val===null?'–':(m.ok?'✓':'✕');
-      h+='<div class="mision '+cls+'">'+mk+' '+(CORTO[m.id]||m.lab)+'</div>';
+      h+='<div class="mision '+cls+'">'+mk+' '+(CORTO[m.id]||m.lab)+(m.mes?' · mes':'')+'</div>';
     });
     h+='</div>';
   }
@@ -2087,7 +2126,8 @@ window.__construirEscena=function(){
      el tope de inclinación del usuario (maxPolarAngle): Cenital queda
      justo en ese límite. CENTRO_Z desplaza el objetivo 10u hacia el
      lado cercano para centrar el trapezoide en vertical (ver el
-     comentario del encuadre). */
+     comentario del encuadre). Es la BASE: elegirEncuadre() lo sube
+     solo en ventanas cortas donde el contenido se recorta abajo. */
   var ANGULO_CENITAL=Math.PI/4, CENTRO_Z=10; /* 45° (R2 era 50°) */
   /* Zoom inicial (2026-12-01, a petición de Jonathan: el piso se veía
      muy pequeño y las plaquitas no se leían): la vista general arranca
@@ -2121,14 +2161,14 @@ window.__construirEscena=function(){
      1.15x el encuadre para que el piso nunca se vea chico; minDistance
      16 deja enfocar un asesor (~19) sin perderse. */
   var _fitCam=null, _fitV=new THREE.Vector3();
-  function encuadreCabe(d){
+  function encuadreCabeCZ(d, cz){
     if(!_fitCam) _fitCam=camera.clone();
     var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
     _fitCam.aspect=camera.aspect; _fitCam.fov=camera.fov;
     _fitCam.near=camera.near; _fitCam.far=camera.far;
     _fitCam.updateProjectionMatrix();
-    _fitCam.position.set(0,d*c,CENTRO_Z+d*s);
-    _fitCam.lookAt(0,0,CENTRO_Z);
+    _fitCam.position.set(0,d*c,cz+d*s);
+    _fitCam.lookAt(0,0,cz);
     _fitCam.updateMatrixWorld(true);
     for(var i=0;i<PUNTOS_ENCUADRE.length;i++){
       _fitV.set(PUNTOS_ENCUADRE[i][0],PUNTOS_ENCUADRE[i][1],PUNTOS_ENCUADRE[i][2]).project(_fitCam);
@@ -2136,26 +2176,87 @@ window.__construirEscena=function(){
     }
     return true;
   }
-  function distanciaEncuadre(){
+  function encuadreCabe(d){ return encuadreCabeCZ(d, CENTRO_Z); }
+  function distanciaEncuadreCZ(cz){
     var lo=20, hi=200, i;
-    while(!encuadreCabe(hi)&&hi<2000) hi*=1.5;
-    for(i=0;i<20;i++){ var mid=(lo+hi)/2; if(encuadreCabe(mid)) hi=mid; else lo=mid; }
+    while(!encuadreCabeCZ(hi,cz)&&hi<2000) hi*=1.5;
+    for(i=0;i<20;i++){ var mid=(lo+hi)/2; if(encuadreCabeCZ(mid,cz)) hi=mid; else lo=mid; }
     return hi;
+  }
+  function distanciaEncuadre(){ return distanciaEncuadreCZ(CENTRO_Z); }
+  /* Contenido (zonas + áreas) proyectado con una cámara candidata:
+     minY/maxY del contenido en NDC. ZONAS y AREAS_POS son globales
+     (vacíos antes del layout: sin contenido no hay recorte). */
+  function contenidoEncuadre(camPos, tgt){
+    if(!_fitCam) _fitCam=camera.clone();
+    _fitCam.aspect=camera.aspect; _fitCam.fov=camera.fov;
+    _fitCam.near=camera.near; _fitCam.far=camera.far;
+    _fitCam.updateProjectionMatrix();
+    _fitCam.position.copy(camPos); _fitCam.lookAt(tgt); _fitCam.updateMatrixWorld(true);
+    var minY=1, maxY=-1, n=0;
+    function punto(x,z){
+      _fitV.set(x,0,z).project(_fitCam);
+      if(_fitV.y<minY) minY=_fitV.y;
+      if(_fitV.y>maxY) maxY=_fitV.y;
+      n++;
+    }
+    ZONAS.forEach(function(z){
+      punto(z.x-z.w/2,z.z-z.d/2); punto(z.x+z.w/2,z.z-z.d/2);
+      punto(z.x-z.w/2,z.z+z.d/2); punto(z.x+z.w/2,z.z+z.d/2);
+    });
+    AREAS_POS.forEach(function(ap){
+      punto(ap.x-ap.w/2,ap.z-ap.d/2); punto(ap.x+ap.w/2,ap.z-ap.d/2);
+      punto(ap.x-ap.w/2,ap.z+ap.d/2); punto(ap.x+ap.w/2,ap.z+ap.d/2);
+    });
+    if(!n) return {minY:0, maxY:0};
+    return {minY:minY, maxY:maxY};
+  }
+  /* Encuadre por viewport (2026-12-01, ventana angosta): la base es
+     CENTRO_Z=10 y ZOOM_INICIAL=0.45, la aprobada en 1920/1366/390.
+     En ventanas cortas el contenido se recorta abajo (a 1465×756 la
+     fila inferior quedaba en minY -1,06): solo entonces se sube el
+     centro Z (el piso sube en el cuadro: entra la fila inferior y
+     se achica la franja vacía de arriba) y, si ni con CZ 16 cabe,
+     se aleja el zoom (0,50/0,55). El zoom nunca se toca para
+     encuadrar si el CZ basta: las plaquitas traseras no se achican.
+     Si nada cabe (ventana extrema), se queda el candidato con menor
+     violación. Se expone en window.__encuadre para verificación. */
+  function elegirEncuadre(){
+    var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
+    function cand(cz, zoom){
+      var d=distanciaEncuadreCZ(cz), dv=d*zoom;
+      var pos=new THREE.Vector3(0,dv*c,cz+dv*s), tgt=new THREE.Vector3(0,0,cz);
+      var m=contenidoEncuadre(pos,tgt);
+      return {cz:cz, zoom:zoom, d:d, dVista:dv, minY:m.minY, maxY:m.maxY};
+    }
+    var base=cand(CENTRO_Z, ZOOM_INICIAL);
+    if(base.minY>=-1) return base;
+    var mejor=null, mejorV=1e9, zooms=[0.45,0.50,0.55], zi, cz;
+    for(zi=0;zi<zooms.length;zi++){
+      for(cz=CENTRO_Z;cz<=16;cz++){
+        var e=cand(cz, zooms[zi]);
+        var viol=Math.max(0,-0.98-e.minY)+Math.max(0,e.maxY-0.96);
+        if(e.minY>=-0.98&&e.maxY<=0.96) return e;
+        if(viol<mejorV){ mejorV=viol; mejor=e; }
+      }
+    }
+    return mejor||base;
   }
   function aplicarEncuadre(suave){
     /* B2-H2 (2026-12-01): __camaraCerca relaja minDistance a 2 (solo
        depuración) y la vista general nunca lo restauraba: tras usarlo, el
        zoom-in llegaba más cerca que el mínimo normal (16). */
     controls.minDistance=16;
-    var d=distanciaEncuadre();
-    controls.maxDistance=d*1.15;
-    scene.fog.near=d*1.5; scene.fog.far=d*2.6;
+    var e=elegirEncuadre();
+    window.__encuadre={cz:e.cz, zoom:e.zoom, d:+e.d.toFixed(1), dVista:+e.dVista.toFixed(1), minY:+e.minY.toFixed(3), maxY:+e.maxY.toFixed(3)};
+    controls.maxDistance=e.d*1.15;
+    scene.fog.near=e.d*1.5; scene.fog.far=e.d*2.6;
     var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
-    /* La cámara arranca a ZOOM_INICIAL×d (más cerca que el encuadre
+    /* La cámara arranca a zoom×d (más cerca que el encuadre
        completo); d sigue siendo la distancia de encuadre para
-       maxDistance, niebla y resize. */
-    var dVista=d*ZOOM_INICIAL;
-    var pos=new THREE.Vector3(0,dVista*c,CENTRO_Z+dVista*s), tgt=new THREE.Vector3(0,0,CENTRO_Z);
+       maxDistance, niebla y resize. El centro Z y el zoom los elige
+       elegirEncuadre() según el viewport (ver arriba). */
+    var pos=new THREE.Vector3(0,e.dVista*c,e.cz+e.dVista*s), tgt=new THREE.Vector3(0,0,e.cz);
     vistaGeneral=true;
     if(suave){ volar(pos,tgt); } else { camera.position.copy(pos); controls.target.copy(tgt); }
   }
@@ -2690,7 +2791,7 @@ window.__construirEscena=function(){
     var w=wrap.clientWidth,h=wrap.clientHeight;
     if(!w||!h) return;
     renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
-    controls.maxDistance=distanciaEncuadre()*1.15;
+    controls.maxDistance=elegirEncuadre().d*1.15;
     /* Si se está en la vista general, el cambio de ancho (abrir/cerrar
        la ficha o la ventana) reencuadra solo: con la cámara inclinada
        el lienzo estrecho exige más distancia y sin esto el piso se
@@ -2934,6 +3035,15 @@ window.__construirEscena=function(){
     MES_VIVO = (typeof d.mes === 'string' && /^\d{4}-\d{2}$/.test(d.mes)) ? d.mes : null;
     var nSem = 0;
     SEMANA_EXTRA=[];
+    /* Mapa mensual por login (para la muestra mensual de
+       SEMANA_EXTRA): la fila del mes por prefijo de login. */
+    var POR_MES_LOGIN={};
+    if(Array.isArray(d.por_asesor)){
+      d.por_asesor.forEach(function(rm){
+        var pm=loginPrefijo(rm.login); if(pm) POR_MES_LOGIN[pm]=rm;
+        if(Array.isArray(rm.logins)) rm.logins.forEach(function(lm){ var q=loginPrefijo(lm); if(q) POR_MES_LOGIN[q]=rm; });
+      });
+    }
     if (Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length) {
       try {
         d.por_asesor_semana.forEach(function (r) {
@@ -2950,7 +3060,15 @@ window.__construirEscena=function(){
               var prefX = loginPrefijo(n.login);
               if (prefX && LOGIN_A_NOMBRE[prefX]) nombreX = LOGIN_A_NOMBRE[prefX];
             }
-            SEMANA_EXTRA.push({ nombre: nombreX, cartera: n.cartera, campana: (typeof r.campana_dominante === 'string' ? r.campana_dominante : null), semana: n, desk: null, login: n.login });
+            /* Muestra mensual («lunes duro»): si el asesor está en
+               por_asesor del mes (p. ej. megg/jfhr/semj, sin zona),
+               se guarda su fila mensual normalizada en mes para
+               evaluar la misión de NS cuando la semana es chica. */
+            var mesX=null;
+            var prefX2=loginPrefijo(n.login);
+            var filaMes=(prefX2&&POR_MES_LOGIN[prefX2])?POR_MES_LOGIN[prefX2]:null;
+            if(filaMes) mesX=normalizarAsesorJSON(filaMes);
+            SEMANA_EXTRA.push({ nombre: nombreX, cartera: n.cartera, campana: (typeof r.campana_dominante === 'string' ? r.campana_dominante : null), semana: n, desk: null, login: n.login, mes: mesX });
           }
         });
       } catch (e) { nSem = 0; SEMANA_EXTRA=[]; }
