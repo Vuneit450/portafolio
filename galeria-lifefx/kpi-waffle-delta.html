@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI waffle + delta — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .demo{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:18px}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .cols{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:center}
+  .valor{font-size:38px;font-weight:700;line-height:1}
+  .delta{font-size:13px;font-weight:700;color:#1baf7a;margin-top:8px}
+  .falta{font-size:13px;color:#9aa9b9;margin-top:8px}
+  .falta b{color:#eda100}
+  .waffle{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+  .celda{aspect-ratio:1;border-radius:3px;background:#1c2c3c;opacity:0;transform:scale(.6);animation:enciende .3s ease-out forwards}
+  .celda.lleno{background:#14b8d4;opacity:1;transform:scale(1);animation:none}
+  .celda.meta{outline:2px solid #eda100;outline-offset:1px;animation:enciende .3s ease-out forwards, salto .5s ease-in-out 1.2s 2}
+  @keyframes enciende{to{opacity:1;transform:scale(1)}}
+  @keyframes salto{50%{transform:scale(1.35)}}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.celda{opacity:1;transform:scale(1)}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>KPI waffle + delta · cifra + waffle 10×10 + lo que falta</h1>
+  <p class="desc">Una proporción como 100 cuadros, con su cifra y su delta: los cuadros se encienden en oleada y el cuadro que completa la meta hace un pequeño salto. Distinto del waffle solo: aquí el waffle es el gauge de la tarjeta.</p>
+  <div class="kpi">
+    <h2>Resolución en primera llamada</h2>
+    <div class="cols">
+      <div>
+        <div class="valor" id="valor">0 %</div>
+        <div class="delta">↑ +2,6 pts vs mes anterior</div>
+        <div class="falta">Faltan <b>2 cuadros</b> para la meta (90 %)</div>
+      </div>
+      <div class="waffle" id="waffle"></div>
+    </div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  var VAL=88; // 88 de 100 cuadros
+  function contar(el,val,fmt,dur){
+    if(reduce){el.textContent=fmt(val);return;}
+    var t0=null;
+    function paso(ts){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=fmt(val*e);
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  contar(document.getElementById('valor'),VAL,function(v){return Math.round(v)+' %';},1300);
+  var w=document.getElementById('waffle');
+  for(var i=0;i<100;i++){
+    var c=document.createElement('div');c.className='celda';
+    if(i<VAL){c.classList.add('lleno');}
+    if(i===89){c.classList.add('meta');c.title='Cuadro 90: la meta';}
+    c.style.animationDelay=(i*14)+'ms';
+    w.appendChild(c);
+  }
+})();
+</script>
+</body>
+</html>

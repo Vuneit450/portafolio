@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea que cambia de agregación — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--blue:#2a78d6;--navy:#0D2340;--teal:#14B8D4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#0f7f86;background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.seg button,.tgl{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.seg button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg button:focus-visible,.tgl:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.tgl{margin-left:auto}.tgl[aria-pressed="true"]{background:#e7f3f3;border-color:var(--teal);color:#0f7f86}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.note b{color:var(--navy)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Línea que cambia de agregación</h1>
+  <p class="sub">La misma serie como línea: en Día es dentada y se ve el ruido; al agregar se suaviza y queda la tendencia. El path se interpola punto a punto entre agregaciones.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <div class="seg" role="group" aria-label="Agregación">
+      <button type="button" data-agg="dia" class="active">Día</button>
+      <button type="button" data-agg="semana">Semana</button>
+      <button type="button" data-agg="mes">Mes</button>
+      <button type="button" data-agg="trimestre">Trimestre</button>
+      <button type="button" class="tgl" id="tglPuntos" aria-pressed="true">Puntos: sí</button>
+    </div>
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Línea de la serie por agregación"></svg>
+    <div class="note" id="note"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  "use strict";
+  var NS='http://www.w3.org/2000/svg';
+  var W=640,H=360,PL=46,PR=14,PT=16,PB=32,plotW=W-PL-PR,plotH=H-PT-PB;
+  var svg=document.getElementById('chart'), noteEl=document.getElementById('note');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var showPts=true, animating=false;
+
+  function mulberry32(a){return function(){a|=0;a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+  var rand=mulberry32(20261130), daily=[];
+  for(var d=0;d<360;d++){
+    var v=60+22*Math.sin(2*Math.PI*d/7)+14*Math.sin(2*Math.PI*d/30)+(rand()-0.5)*36;
+    daily.push(Math.max(8,Math.round(v)));
+  }
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  /* medias por periodo: la línea se mantiene en el mismo rango y se lee el suavizado */
+  function agg(aggName){
+    var out=[],i,avg;
+    if(aggName==='dia'){ for(i=330;i<360;i++) out.push({label:String(i-329),value:daily[i],d0:i,d1:i+1}); }
+    else if(aggName==='semana'){ for(i=0;i<12;i++){var s=0;for(var j=0;j<7;j++)s+=daily[276+i*7+j];avg=s/7;out.push({label:'S'+(i+1),value:Math.round(avg*10)/10,d0:276+i*7,d1:276+i*7+7});} }
+    else if(aggName==='mes'){ for(i=0;i<12;i++){var s2=0;for(var j2=0;j2<30;j2++)s2+=daily[i*30+j2];avg=s2/30;out.push({label:MESES[i],value:Math.round(avg*10)/10,d0:i*30,d1:i*30+30});} }
+    else { for(i=0;i<4;i++){var s3=0;for(var j3=0;j3<90;j3++)s3+=daily[i*90+j3];avg=s3/90;out.push({label:'T'+(i+1),value:Math.round(avg*10)/10,d0:i*90,d1:i*90+90});} }
+    return out;
+  }
+  function el(t,a,parent){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+  var gridG=el('g',{}), xG=el('g',{}), areaP=el('path',{fill:'#2a78d6','fill-opacity':0.12}), lineP=el('path',{fill:'none',stroke:'#2a78d6','stroke-width':2.5,'stroke-linejoin':'round','stroke-linecap':'round'}), ptsG=el('g',{});
+  function yOf(v,ymax){ return PT+plotH*(1-v/ymax); }
+  function points(items,ymax){
+    return items.map(function(it,i){ return {x:PL+(i+0.5)/items.length*plotW, y:yOf(it.value,ymax), label:it.label, value:it.value}; });
+  }
+  /* remuestrea una lista de puntos a N puntos (interpolación lineal por x) */
+  function resample(pts,N){
+    if(pts.length===N) return pts.map(function(p){return {x:p.x,y:p.y};});
+    var out=[],i;
+    for(i=0;i<N;i++){
+      var pos=i/(N-1)*(pts.length-1), lo=Math.floor(pos), hi=Math.min(pts.length-1,lo+1), f=pos-lo;
+      out.push({x:pts[lo].x+(pts[hi].x-pts[lo].x)*f, y:pts[lo].y+(pts[hi].y-pts[lo].y)*f});
+    }
+    return out;
+  }
+  function pathD(pts){ return 'M '+pts.map(function(p){return p.x.toFixed(1)+' '+p.y.toFixed(1);}).join(' L '); }
+  function areaD(pts){ return pathD(pts)+' L '+pts[pts.length-1].x.toFixed(1)+' '+(PT+plotH)+' L '+pts[0].x.toFixed(1)+' '+(PT+plotH)+' Z'; }
+  function drawGrid(ymax){
+    while(gridG.firstChild) gridG.removeChild(gridG.firstChild);
+    for(var i=0;i<=4;i++){
+      var v=ymax*i/4, y=PT+plotH*(1-i/4);
+      el('line',{x1:PL,y1:y,x2:W-PR,y2:y,stroke:'#dde3ea','stroke-width':1},gridG);
+      var t=el('text',{x:PL-6,y:y+4,'text-anchor':'end'},gridG); t.textContent=Math.round(v);
+    }
+    el('line',{x1:PL,y1:PT+plotH,x2:W-PR,y2:PT+plotH,stroke:'#dde3ea','stroke-width':1.5},gridG);
+  }
+  function drawX(items){
+    while(xG.firstChild) xG.removeChild(xG.firstChild);
+    items.forEach(function(it,i){
+      var t=el('text',{x:PL+(i+0.5)/items.length*plotW,y:H-8,'text-anchor':'middle'},xG); t.textContent=it.label;
+    });
+  }
+  function drawPts(pts){
+    while(ptsG.firstChild) ptsG.removeChild(ptsG.firstChild);
+    if(!showPts) return;
+    pts.forEach(function(p){
+      el('circle',{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:3.5,fill:'#fff',stroke:'#2a78d6','stroke-width':2},ptsG);
+    });
+  }
+  function animate(dur,onFrame,done){
+    if(reduced){ onFrame(1); if(done)done(); return; }
+    var acc=0,last=null;
+    function frame(ts){
+      if(last===null) last=ts;
+      var dt=ts-last; last=ts;
+      if(!document.hidden) acc+=dt;
+      var p=Math.min(1,acc/dur), e=1-Math.pow(1-p,3);
+      onFrame(e);
+      if(p<1) requestAnimationFrame(frame); else { onFrame(1); if(done)done(); }
+    }
+    requestAnimationFrame(frame);
+  }
+  var curPts=null, curMax=1;
+  function show(aggName,btn){
+    if(animating) return;
+    var items=agg(aggName);
+    var ymax=Math.max(100,Math.ceil(Math.max.apply(null,items.map(function(i){return i.value;}))*1.15/10)*10);
+    var target=points(items,ymax);
+    var from=resample(curPts||target,60);
+    var to=resample(target,60);
+    var fromMax=curMax;
+    document.querySelectorAll('.seg button[data-agg]').forEach(function(b){ b.classList.remove('active'); });
+    if(btn) btn.classList.add('active');
+    drawX(items);
+    var min=Math.min.apply(null,items.map(function(i){return i.value;})), max=Math.max.apply(null,items.map(function(i){return i.value;}));
+    noteEl.innerHTML='Media por periodo entre <b>'+min+'</b> y <b>'+max+'</b> · '+items.length+' puntos · agregación <b>'+aggName+'</b>';
+    animating=true;
+    animate(650,function(e){
+      var pts=to.map(function(tp,i){
+        var fp=from[i];
+        return {x:fp.x+(tp.x-fp.x)*e, y:fp.y+(tp.y-fp.y)*e};
+      });
+      var ym=fromMax+(ymax-fromMax)*e;
+      lineP.setAttribute('d',pathD(pts));
+      areaP.setAttribute('d',areaD(pts));
+      drawGrid(ym);
+      drawPts(resample(pts,target.length));
+    },function(){
+      curPts=target; curMax=ymax; animating=false;
+      lineP.setAttribute('d',pathD(target)); areaP.setAttribute('d',areaD(target));
+      drawGrid(ymax); drawPts(target);
+    });
+  }
+  document.querySelectorAll('.seg button[data-agg]').forEach(function(b){
+    b.addEventListener('click',function(){ show(b.getAttribute('data-agg'),b); });
+  });
+  document.getElementById('tglPuntos').addEventListener('click',function(){
+    showPts=!showPts;
+    this.setAttribute('aria-pressed',String(showPts));
+    this.textContent='Puntos: '+(showPts?'sí':'no');
+    if(curPts) drawPts(curPts);
+  });
+  show('dia',document.querySelector('.seg button[data-agg="dia"]'));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de riesgo en el tiempo — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  .controles{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .controles label{font-size:13px;color:#9aa9b9}
+  input[type=range]{flex:1;min-width:180px;accent-color:#14b8d4}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.1)}
+  .celda{stroke:#0d1620;stroke-width:2}
+  .estela{fill:none;stroke:#e6edf4;stroke-width:1.5;stroke-dasharray:3 3;opacity:.35}
+  .punto{cursor:pointer}
+  .punto circle{stroke:#0d1620;stroke-width:2;transition:cx 1s cubic-bezier(.2,.8,.2,1),cy 1s cubic-bezier(.2,.8,.2,1),fill 1s}
+  .punto text{fill:#0d1620;font-size:11px;font-weight:700;text-anchor:middle;pointer-events:none;transition:x 1s cubic-bezier(.2,.8,.2,1),y 1s cubic-bezier(.2,.8,.2,1)}
+  .leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#9aa9b9;margin-top:10px}
+  .leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  @media (prefers-reduced-motion: reduce){.punto circle,.punto text{transition:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz de riesgo en el tiempo · migración</h1>
+  <p class="desc">Los 12 riesgos migran de celda en celda entre periodos, antes y después de mitigar. La estela muestra de dónde vienen: los que bajan de zona se tiñen de verde al llegar, los que suben, de rojo.</p>
+  <div class="controles">
+    <button id="play">▶ Reproducir</button>
+    <label for="mes">Periodo</label>
+    <input type="range" id="mes" min="0" max="2" step="1" value="0">
+    <strong id="mesTxt">Mes 1</strong>
+  </div>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Migración de riesgos entre periodos">
+    <g id="rejilla"></g>
+    <g id="estelas"></g>
+    <g id="puntos"></g>
+    <text x="345" y="392" fill="#9aa9b9" font-size="12" text-anchor="middle">Impacto →</text>
+    <text x="18" y="205" fill="#9aa9b9" font-size="12" text-anchor="middle" transform="rotate(-90 18 205)">Probabilidad →</text>
+  </svg>
+  <div class="leyenda">
+    <span><i style="background:#1baf7a"></i>Baja (1–4)</span>
+    <span><i style="background:#eda100"></i>Moderada (5–9)</span>
+    <span><i style="background:#eb6834"></i>Alta (10–15)</span>
+    <span><i style="background:#e34948"></i>Crítica (16–25)</span>
+  </div>
+  <div class="lectura" id="lectura">Mes 1 · 12 riesgos. Mueve el deslizador o reproduce para ver la migración.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var X0=90,Y0=20,CW=102,CH=62;
+  function banda(s){return s<=4?'#1baf7a':s<=9?'#eda100':s<=15?'#eb6834':'#e34948';}
+  function nombreBanda(s){return s<=4?'Baja':s<=9?'Moderada':s<=15?'Alta':'Crítica';}
+  // periodos: [Mes1, Mes2, Mes3] con [p, i]
+  var riesgos=[
+    {n:1,t:'Retraso de proveedor',v:[[4,4],[3,4],[2,3]]},
+    {n:2,t:'Caída de sistema',v:[[2,5],[2,4],[1,4]]},
+    {n:3,t:'Fuga de talento',v:[[3,3],[4,3],[3,2]]},
+    {n:4,t:'Cambio de norma',v:[[2,4],[3,4],[3,4]]},
+    {n:5,t:'Ciberataque',v:[[1,5],[1,5],[2,5]]},
+    {n:6,t:'Falla de energía',v:[[3,2],[2,2],[2,2]]},
+    {n:7,t:'Demanda baja',v:[[4,2],[3,2],[2,2]]},
+    {n:8,t:'Error de facturación',v:[[5,2],[4,2],[3,1]]},
+    {n:9,t:'Proveedor único',v:[[3,4],[3,3],[2,3]]},
+    {n:10,t:'Rotación alta',v:[[4,3],[3,3],[2,3]]},
+    {n:11,t:'Incidente de datos',v:[[1,4],[1,4],[1,3]]},
+    {n:12,t:'Huelga de transporte',v:[[2,3],[3,3],[2,2]]}
+  ];
+  var rej=document.getElementById('rejilla');
+  for(var p=5;p>=1;p--)for(var i=1;i<=5;i++){
+    var r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',X0+(i-1)*CW); r.setAttribute('y',Y0+(5-p)*CH);
+    r.setAttribute('width',CW-2); r.setAttribute('height',CH-2);
+    r.setAttribute('fill',banda(p*i)); r.setAttribute('fill-opacity','.35');
+    r.setAttribute('class','celda'); rej.appendChild(r);
+  }
+  function centro(p,i){return {x:X0+(i-1)*CW+CW/2, y:Y0+(5-p)*CH+CH/2};}
+  var capa=document.getElementById('puntos'), est=document.getElementById('estelas');
+  var lectura=document.getElementById('lectura'), slider=document.getElementById('mes');
+  var mesTxt=document.getElementById('mesTxt'), playBtn=document.getElementById('play');
+  var nodos=[], periodo=0, timer=null;
+  riesgos.forEach(function(rg){
+    var g=document.createElementNS(NS,'g');
+    g.setAttribute('class','punto');
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('r',13); c.setAttribute('fill','#e6edf4');
+    var t=document.createElementNS(NS,'text');
+    t.textContent=rg.n;
+    g.appendChild(c); g.appendChild(t);
+    g.addEventListener('mouseenter',function(){
+      var v=rg.v[periodo], s=v[0]*v[1];
+      lectura.textContent='Riesgo '+rg.n+' · '+rg.t+' — Mes '+(periodo+1)+': Probabilidad '+v[0]+' × Impacto '+v[1]+' = '+s+' · Banda '+nombreBanda(s);
+    });
+    capa.appendChild(g);
+    nodos.push({g:g,c:c,t:t,rg:rg});
+  });
+  function pintar(per,conEstela){
+    est.innerHTML='';
+    nodos.forEach(function(n){
+      var v=n.rg.v[per], q=centro(v[0],v[1]);
+      if(conEstela&&per>0){
+        var ant=centro(n.rg.v[per-1][0],n.rg.v[per-1][1]);
+        var ln=document.createElementNS(NS,'line');
+        ln.setAttribute('x1',ant.x); ln.setAttribute('y1',ant.y);
+        ln.setAttribute('x2',q.x); ln.setAttribute('y2',q.y);
+        ln.setAttribute('class','estela'); est.appendChild(ln);
+      }
+      n.c.setAttribute('cx',q.x); n.c.setAttribute('cy',q.y);
+      n.t.setAttribute('x',q.x); n.t.setAttribute('y',q.y+4);
+      var s=v[0]*v[1], sAnt=per>0?n.rg.v[per-1][0]*n.rg.v[per-1][1]:s;
+      n.c.setAttribute('fill', s<sAnt ? '#1baf7a' : (s>sAnt ? '#e34948' : '#e6edf4'));
+    });
+    mesTxt.textContent='Mes '+(per+1);
+    var bajas=0, suben=0;
+    riesgos.forEach(function(rg){
+      if(per===0) return;
+      var a=rg.v[per-1][0]*rg.v[per-1][1], b=rg.v[per][0]*rg.v[per][1];
+      if(b<a) bajas++; else if(b>a) suben++;
+    });
+    lectura.textContent='Mes '+(per+1)+' · '+ (per===0?'12 riesgos en su posición inicial.':bajas+' riesgos bajaron de puntaje · '+suben+' subieron · el resto igual.');
+  }
+  pintar(0,false);
+  slider.addEventListener('input',function(){ periodo=+slider.value; pintar(periodo,true); });
+  function parar(){
+    if(timer){clearInterval(timer); timer=null;}
+    playBtn.textContent='▶ Reproducir';
+  }
+  playBtn.addEventListener('click',function(){
+    if(timer){parar(); return;}
+    playBtn.textContent='❚❚ Pausa';
+    timer=setInterval(function(){
+      periodo=(periodo+1)%3;
+      slider.value=periodo;
+      pintar(periodo,true);
+      if(periodo===2){ setTimeout(parar,1200); }
+    },1300);
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden) parar();
+  });
+})();
+</script>
+</body>
+</html>

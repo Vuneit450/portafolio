@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI heatmap 30 días — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .demo{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:18px}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .valor{font-size:38px;font-weight:700;line-height:1}
+  .delta{font-size:13px;font-weight:700;color:#1baf7a;margin-top:6px}
+  .tira{display:flex;gap:3px;margin-top:16px}
+  .celda{flex:1;height:44px;border-radius:3px;cursor:default;opacity:0;animation:entra .35s ease-out forwards}
+  .celda.hoy{outline:2px solid #e6edf4;outline-offset:1px;animation:entra .35s ease-out forwards,late 1.6s ease-in-out 1.2s infinite}
+  @keyframes entra{to{opacity:1}}
+  @keyframes late{50%{outline-color:#14b8d4}}
+  .extremos{display:flex;justify-content:space-between;font-size:12px;color:#9aa9b9;margin-top:8px}
+  .extremos .mejor{color:#1baf7a;font-weight:700}
+  .extremos .peor{color:#e34948;font-weight:700}
+  .lectura{font-size:13px;color:#e6edf4;margin-top:10px;min-height:18px}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.celda{opacity:1}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>KPI heatmap 30 días · cifra + tira de calor día a día</h1>
+  <p class="desc">Un KPI diario con su historia día a día en 30 celdas: el color es el valor de ese día, la celda de hoy late y al pasar el cursor sobre una celda se lee el día y su valor. Distinto del calendario-heatmap: aquí el heatmap es una tira compacta dentro de una tarjeta KPI.</p>
+  <div class="kpi">
+    <h2>Nivel de servicio</h2>
+    <div class="valor" id="valor">0,0 %</div>
+    <div class="delta">↑ +1,8 pts vs mes anterior</div>
+    <div class="tira" id="tira"></div>
+    <div class="extremos"><span>Mejor: <span class="mejor">día 12 · 96,2 %</span></span><span>Peor: <span class="peor">día 21 · 78,4 %</span></span></div>
+    <div class="lectura" id="lectura">Pasa el cursor sobre un día para ver su valor.</div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  function contar(el,val,fmt,dur){
+    if(reduce){el.textContent=fmt(val);return;}
+    var t0=null;
+    function paso(ts){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=fmt(val*e);
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  function fmt(v){return (Math.round(v*10)/10).toString().replace('.',',')+' %';}
+  contar(document.getElementById('valor'),88.6,fmt,1300);
+  var s=[84.1,85.3,84.8,86.0,85.5,86.4,87.1,86.6,87.5,87.0,87.8,96.2,87.6,88.0,88.5,88.1,88.7,88.3,89.0,88.6,78.4,88.4,89.1,88.8,89.2,88.9,89.3,88.7,89.0,88.6];
+  var tira=document.getElementById('tira');
+  var lectura=document.getElementById('lectura');
+  function color(v){
+    // escala 75 → #12303a (frío) a 97 → #14b8d4 (intenso)
+    var t=Math.max(0,Math.min(1,(v-75)/22));
+    var r=Math.round(18+(20-18)*t),g=Math.round(48+(184-48)*t),b=Math.round(58+(212-58)*t);
+    return 'rgb('+r+','+g+','+b+')';
+  }
+  s.forEach(function(v,i){
+    var c=document.createElement('div');c.className='celda';
+    if(i===29)c.classList.add('hoy');
+    c.style.background=color(v);
+    c.style.animationDelay=(i*22)+'ms';
+    c.addEventListener('mouseenter',function(){lectura.textContent='Día '+(i+1)+' · '+fmt(v)+(i===29?' · hoy':'');});
+    c.addEventListener('mouseleave',function(){lectura.textContent='Pasa el cursor sobre un día para ver su valor.';});
+    tira.appendChild(c);
+  });
+})();
+</script>
+</body>
+</html>

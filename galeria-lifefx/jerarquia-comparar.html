@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · jerarquia-comparar — Antes / después</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;outline:2px solid #14b8d4}
+input[type=range]{accent-color:#14466b}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+footer{margin-top:18px;font-size:12px;color:#6b7a94}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>jerarquía morph</span></header>
+<main>
+<h1>Antes / después <code>jerarquia-comparar</code></h1>
+<p class="desc">El treemap del periodo A se transforma en el del periodo B: cada rectángulo morphosea a su tamaño nuevo, con ▲ verde si creció y ▼ rojo si bajó.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Jerarquía de ejemplo"></svg>
+</div>
+<div class="ctrl"><button id="btn-a" class="activo">Periodo A</button><button id="btn-b">Periodo B</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> El periodo A usa un factor determinista por hoja (0,85–1,15); el periodo B, el valor tal cual.<br><span style="color:#16203a;font-weight:600">▲ creció vs A · ▼ bajó vs A</span></p>
+<footer>Datos de ejemplo · BINATSA</footer>
+</main>
+<script>
+/* ===== SHIM LifeFX (primer bloque <script> de build-movimiento/morph-forma.html) ===== */
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/morph-forma.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== NÚCLEO (contenido de _core.js, tal cual) ===== */
+/* ===== NÚCLEO COMPARTIDO — jerarquías morph (ronda 2, agente 06) =====
+   Pégalo tal cual dentro de <script> en cada HTML, ANTES del script de la demo.
+   Datos genéricos de ejemplo, sin nombres de proyectos/clientes ni cifras reales.
+   Paleta LifeFX: #2a78d6 #1baf7a #eda100 #6250d6 #eb6834 #0d2340 #14b8d4. */
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var U = window.JER = {
+    NS: NS,
+    PALETTE: { 'Grupo A': '#2a78d6', 'Grupo B': '#1baf7a', 'Grupo C': '#eda100' },
+    MESES: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+
+    /* --- Datos genéricos de ejemplo: grupo → equipo → persona --- */
+    DATA: {
+      nombre: 'Total', hijos: [
+        { nombre: 'Grupo A', hijos: [
+          { nombre: 'Equipo A1', hijos: [
+            { nombre: 'Persona 01', valor: 132, cantidad: 54, ns: 96 },
+            { nombre: 'Persona 02', valor: 98, cantidad: 41, ns: 92 },
+            { nombre: 'Persona 03', valor: 76, cantidad: 33, ns: 88 } ] },
+          { nombre: 'Equipo A2', hijos: [
+            { nombre: 'Persona 04', valor: 145, cantidad: 61, ns: 95 },
+            { nombre: 'Persona 05', valor: 87, cantidad: 36, ns: 90 },
+            { nombre: 'Persona 06', valor: 64, cantidad: 28, ns: 84 } ] } ] },
+        { nombre: 'Grupo B', hijos: [
+          { nombre: 'Equipo B1', hijos: [
+            { nombre: 'Persona 07', valor: 121, cantidad: 50, ns: 93 },
+            { nombre: 'Persona 08', valor: 110, cantidad: 47, ns: 91 },
+            { nombre: 'Persona 09', valor: 69, cantidad: 29, ns: 86 } ] },
+          { nombre: 'Equipo B2', hijos: [
+            { nombre: 'Persona 10', valor: 152, cantidad: 63, ns: 97 },
+            { nombre: 'Persona 11', valor: 94, cantidad: 39, ns: 89 },
+            { nombre: 'Persona 12', valor: 58, cantidad: 25, ns: 82 } ] } ] },
+        { nombre: 'Grupo C', hijos: [
+          { nombre: 'Equipo C1', hijos: [
+            { nombre: 'Persona 13', valor: 118, cantidad: 49, ns: 94 },
+            { nombre: 'Persona 14', valor: 83, cantidad: 35, ns: 90 },
+            { nombre: 'Persona 15', valor: 71, cantidad: 30, ns: 87 } ] },
+          { nombre: 'Equipo C2', hijos: [
+            { nombre: 'Persona 16', valor: 139, cantidad: 58, ns: 95 },
+            { nombre: 'Persona 17', valor: 102, cantidad: 43, ns: 91 },
+            { nombre: 'Persona 18', valor: 66, cantidad: 27, ns: 83 } ] } ] }
+      ]
+    },
+
+    /* --- Agregados: valor/cantidad suman, ns es promedio ponderado por cantidad --- */
+    preparar: function (root) {
+      var idc = 0;
+      (function rec(n, padre, prof) {
+        n.id = 'n' + (idc++); n.padre = padre || null; n.prof = prof;
+        n.grupo = prof === 0 ? null : (prof === 1 ? n.nombre : padre.grupo);
+        if (n.hijos && n.hijos.length) {
+          n.hijos.forEach(function (h) { rec(h, n, prof + 1); });
+          n.valor = n.hijos.reduce(function (s, h) { return s + h.valor; }, 0);
+          n.cantidad = n.hijos.reduce(function (s, h) { return s + h.cantidad; }, 0);
+          n.ns = Math.round(n.hijos.reduce(function (s, h) { return s + h.ns * h.cantidad; }, 0) / n.cantidad * 10) / 10;
+        }
+      })(root, null, 0);
+      return root;
+    },
+    hojas: function (root) {
+      var out = [];
+      (function rec(n) { if (n.hijos && n.hijos.length) n.hijos.forEach(rec); else out.push(n); })(root);
+      return out;
+    },
+    nodos: function (root) {
+      var out = [];
+      (function rec(n) { out.push(n); (n.hijos || []).forEach(rec); })(root);
+      return out;
+    },
+    profMax: function (root) {
+      var m = 0;
+      (function rec(n) { if (n.prof > m) m = n.prof; (n.hijos || []).forEach(rec); })(root);
+      return m;
+    },
+    color: function (n) { return U.PALETTE[n.grupo] || '#6250d6'; },
+    hash: function (s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; },
+
+    /* --- Treemap squarified: devuelve [{node,x,y,w,h}] para TODOS los nodos --- */
+    treemap: function (root, x, y, w, h, key, out) {
+      out = out || [];
+      out.push({ node: root, x: x, y: y, w: w, h: h });
+      var kids = (root.hijos || []).slice().sort(function (a, b) { return b[key] - a[key]; });
+      if (!kids.length) return out;
+      var remTotal = kids.reduce(function (s, k) { return s + k[key]; }, 0);
+      var cx = x, cy = y, cw = w, ch = h, i = 0;
+      while (i < kids.length) {
+        var remArea = cw * ch;
+        var horizontal = cw >= ch;
+        var len = horizontal ? cw : ch;
+        var row = [kids[i]], rowSum = kids[i][key]; i++;
+        var worst = function (r, s) {
+          var m = 0;
+          r.forEach(function (k) {
+            var a = k[key] / remTotal * remArea;
+            var v = Math.max(len * len * a / (s * s), (s * s) / (len * len * a));
+            if (v > m) m = v;
+          });
+          return m;
+        };
+        while (i < kids.length) {
+          var cand = row.concat([kids[i]]), cs = rowSum + kids[i][key];
+          if (worst(cand, cs) <= worst(row, rowSum)) { row = cand; rowSum = cs; i++; } else break;
+        }
+        var rowArea = rowSum / remTotal * remArea;
+        if (horizontal) {
+          var rh = rowArea / cw, rx = cx;
+          row.forEach(function (k) {
+            var kw = k[key] / rowSum * cw;
+            U.treemap(k, rx, cy, kw, rh, key, out); rx += kw;
+          });
+          cy += rh; ch -= rh;
+        } else {
+          var cwid = rowArea / ch, ry = cy;
+          row.forEach(function (k) {
+            var kh = k[key] / rowSum * ch;
+            U.treemap(k, cx, ry, cwid, kh, key, out); ry += kh;
+          });
+          cx += cwid; cw -= cwid;
+        }
+        remTotal -= rowSum;
+      }
+      return out;
+    },
+
+    /* --- Sunburst (partición polar): [{node,a0,a1,r0,r1}] ángulos en radianes --- */
+    sunburst: function (root, cx, cy, rMin, rMax, key, out) {
+      out = out || [];
+      var pm = U.profMax(root);
+      var ring = (rMax - rMin) / (pm + 1);
+      (function rec(n, a0, a1, prof) {
+        var r0 = rMin + prof * ring, r1 = r0 + ring;
+        out.push({ node: n, a0: a0, a1: a1, r0: r0, r1: r1, cx: cx, cy: cy });
+        var kids = (n.hijos || []).slice();
+        if (!kids.length) return;
+        var total = kids.reduce(function (s, k) { return s + k[key]; }, 0), a = a0;
+        kids.forEach(function (k) {
+          var span = (a1 - a0) * k[key] / total;
+          rec(k, a, a + span, prof + 1); a += span;
+        });
+      })(root, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2, 0);
+      return out;
+    },
+
+    /* --- Icicle / llama (partición lineal). flip=true: raíz abajo (llama) --- */
+    icicle: function (root, x, y, w, h, key, flip, out) {
+      out = out || [];
+      var pm = U.profMax(root);
+      var band = h / (pm + 1);
+      (function rec(n, x0, w0, prof) {
+        var yy = flip ? y + h - (prof + 1) * band : y + prof * band;
+        out.push({ node: n, x: x0, y: yy, w: w0, h: band });
+        var kids = (n.hijos || []).slice();
+        if (flip) kids.sort(function (a, b) { return b[key] - a[key]; });
+        if (!kids.length) return;
+        var total = kids.reduce(function (s, k) { return s + k[key]; }, 0), xx = x0;
+        kids.forEach(function (k) {
+          var kw = w0 * k[key] / total;
+          rec(k, xx, kw, prof + 1); xx += kw;
+        });
+      })(root, x, w, 0);
+      return out;
+    },
+
+    /* --- Empaquetado de círculos jerárquico: [{node,x,y,r}] todos los nodos --- */
+    pack: function (root, cx, cy, R, key, out) {
+      out = out || [];
+      function place(radii) {
+        var placed = [];
+        radii.forEach(function (r, idx) {
+          if (idx === 0) { placed.push({ x: 0, y: 0, r: r }); return; }
+          if (idx === 1) { placed.push({ x: placed[0].r + r, y: 0, r: r }); return; }
+          var best = null, bestScore = 1e18;
+          for (var i = 0; i < placed.length; i++) for (var j = i + 1; j < placed.length; j++) {
+            var a = placed[i], b = placed[j];
+            var d = Math.hypot(b.x - a.x, b.y - a.y);
+            if (d === 0 || d > a.r + b.r + 2 * r) continue;
+            var ex = (b.x - a.x) / d, ey = (b.y - a.y) / d;
+            var u = (Math.pow(a.r + r, 2) - Math.pow(b.r + r, 2) + d * d) / (2 * d);
+            var v2 = Math.pow(a.r + r, 2) - u * u;
+            if (v2 < 0) continue;
+            var v = Math.sqrt(v2);
+            [[1, 1], [1, -1]].forEach(function (sg) {
+              var px = a.x + ex * u + sg[1] * (-ey) * v;
+              var py = a.y + ey * u + sg[1] * (ex) * v;
+              var ok = true;
+              for (var k = 0; k < placed.length; k++) {
+                if (Math.hypot(px - placed[k].x, py - placed[k].y) < placed[k].r + r - 0.5) { ok = false; break; }
+              }
+              if (!ok) return;
+              var score = Math.max.apply(null, placed.concat([{ x: px, y: py, r: r }]).map(function (c) { return Math.hypot(c.x, c.y) + c.r; }));
+              if (score < bestScore) { bestScore = score; best = { x: px, y: py, r: r }; }
+            });
+          }
+          if (!best) { // respaldo: espiral
+            var ang = idx * 2.39996, rad = (placed[placed.length - 1] ? Math.hypot(placed[placed.length - 1].x, placed[placed.length - 1].y) : 0) + r;
+            best = { x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, r: r };
+          }
+          placed.push(best);
+        });
+        var ex0 = 0, ey0 = 0;
+        placed.forEach(function (c) { ex0 += c.x; ey0 += c.y; });
+        ex0 /= placed.length; ey0 /= placed.length;
+        var enc = 0;
+        placed.forEach(function (c) { enc = Math.max(enc, Math.hypot(c.x - ex0, c.y - ey0) + c.r); });
+        return { placed: placed, cx: ex0, cy: ey0, R: enc };
+      }
+      (function rec(n, ccx, ccy, RR) {
+        out.push({ node: n, x: ccx, y: ccy, r: RR });
+        var kids = (n.hijos || []).slice();
+        if (!kids.length) return;
+        var total = kids.reduce(function (s, k) { return s + k[key]; }, 0);
+        var radii = kids.map(function (k) { return Math.sqrt(k[key] / total) * RR * 0.96; });
+        var pk = place(radii);
+        kids.forEach(function (k, i) {
+          var sc = RR / pk.R;
+          var kx = ccx + (pk.placed[i].x - pk.cx) * sc;
+          var ky = ccy + (pk.placed[i].y - pk.cy) * sc;
+          var kr = pk.placed[i].r * sc;
+          rec(k, kx, ky, kr);
+        });
+      })(root, cx, cy, R);
+      return out;
+    },
+
+    /* --- Árbol (tidy): [{node,x,y}] + enlaces [{de,a}]. orient: vertical|horizontal|radial --- */
+    arbol: function (root, w, h, orient) {
+      var hojas = U.hojas(root);
+      hojas.forEach(function (l, i) { l._tx = i; });
+      (function rec(n) {
+        if (n.hijos && n.hijos.length) {
+          n.hijos.forEach(rec);
+          n._tx = n.hijos.reduce(function (s, c) { return s + c._tx; }, 0) / n.hijos.length;
+        }
+      })(root);
+      var pm = U.profMax(root);
+      var out = [], enlaces = [];
+      var padX = 60, padY = 40;
+      U.nodos(root).forEach(function (n) {
+        var fx = padX + (n._tx / Math.max(1, hojas.length - 1)) * (w - 2 * padX);
+        var fy = padY + (n.prof / pm) * (h - 2 * padY);
+        var p;
+        if (orient === 'horizontal') p = { x: fy, y: fx };
+        else if (orient === 'radial') {
+          var ang = (n._tx / Math.max(1, hojas.length - 1)) * Math.PI * 2 - Math.PI / 2;
+          var rad = 30 + (n.prof / pm) * (Math.min(w, h) / 2 - 40);
+          p = { x: w / 2 + Math.cos(ang) * rad, y: h / 2 + Math.sin(ang) * rad };
+        } else p = { x: fx, y: fy };
+        out.push({ node: n, x: p.x, y: p.y });
+        if (n.padre) enlaces.push({ de: n.padre, a: n });
+      });
+      return { nodos: out, enlaces: enlaces };
+    },
+
+    /* --- Treemap Voronoi (diagrama de potencia + relajación de Lloyd) --- */
+    voronoi: function (hojas, x, y, w, h, key, iters) {
+      iters = iters || 40;
+      var total = hojas.reduce(function (s, n) { return s + n[key]; }, 0);
+      var area = w * h;
+      var tm = U.treemap({ nombre: 'r', hijos: hojas.map(function (n) { return { nombre: n.nombre, valor: n[key], cantidad: 0, ns: 0, _ref: n }; }) }, x, y, w, h, 'valor');
+      var sitios = hojas.map(function (n, i) {
+        var r = tm.filter(function (t) { return t.node._ref === n; })[0];
+        return { n: n, x: r.x + r.w / 2, y: r.y + r.h / 2, w: n[key] / total * area / Math.PI, objetivo: n[key] / total * area, poly: null };
+      });
+      function clip(poly, si, sj) {
+        // conserva puntos p con |p-si|^2 - wi <= |p-sj|^2 - wj
+        var f = function (p) { return 2 * (sj.x - si.x) * p[0] + 2 * (sj.y - si.y) * p[1] - (sj.x * sj.x + sj.y * sj.y - si.x * si.x - si.y * si.y + si.w - sj.w); };
+        var out = [];
+        for (var i = 0; i < poly.length; i++) {
+          var a = poly[i], b = poly[(i + 1) % poly.length];
+          var fa = f(a), fb = f(b);
+          if (fa <= 0) out.push(a);
+          if ((fa <= 0) !== (fb <= 0)) {
+            var t = fa / (fa - fb);
+            out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+          }
+        }
+        return out;
+      }
+      function polArea(poly) {
+        var a = 0;
+        for (var i = 0; i < poly.length; i++) { var p = poly[i], q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; }
+        return Math.abs(a) / 2;
+      }
+      function centroide(poly) {
+        var a = 0, cx = 0, cy = 0;
+        for (var i = 0; i < poly.length; i++) { var p = poly[i], q = poly[(i + 1) % poly.length]; var cr = p[0] * q[1] - q[0] * p[1]; a += cr; cx += (p[0] + q[0]) * cr; cy += (p[1] + q[1]) * cr; }
+        if (Math.abs(a) < 1e-6) return [poly[0][0], poly[0][1]];
+        a *= 0.5; return [cx / (6 * a), cy / (6 * a)];
+      }
+      var caja = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+      var wMed = sitios.reduce(function (s, t) { return s + t.w; }, 0) / sitios.length;
+      for (var it = 0; it < iters; it++) {
+        sitios.forEach(function (s) {
+          var poly = caja.slice();
+          sitios.forEach(function (o) { if (o !== s) poly = clip(poly, s, o); });
+          if (poly.length >= 3 && polArea(poly) > 4) s.poly = poly; else s.poly = s.poly || caja.slice();
+        });
+        sitios.forEach(function (s) {
+          var c = centroide(s.poly), a = polArea(s.poly);
+          s.x = c[0]; s.y = c[1];
+          var f = Math.pow(s.objetivo / Math.max(1, a), 0.5);
+          f = Math.max(0.7, Math.min(1.4, f));
+          s.w = Math.max(wMed * 0.05, s.w * f);
+        });
+      }
+      sitios.forEach(function (s) {
+        var poly = caja.slice();
+        sitios.forEach(function (o) { if (o !== s) poly = clip(poly, s, o); });
+        if (poly.length >= 3 && polArea(poly) > 4) s.poly = poly;
+      });
+      return sitios.map(function (s) { return { node: s.n, poly: s.poly }; });
+    },
+
+    /* --- Paths --- */
+    dRect: function (x, y, w, h) { return 'M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' L' + (x + w).toFixed(1) + ' ' + y.toFixed(1) + ' L' + (x + w).toFixed(1) + ' ' + (y + h).toFixed(1) + ' L' + x.toFixed(1) + ' ' + (y + h).toFixed(1) + ' Z'; },
+    dArco: function (cx, cy, r0, r1, a0, a1) {
+      var grande = (a1 - a0) > Math.PI ? 1 : 0;
+      var p = function (r, a) { return [(cx + r * Math.cos(a)).toFixed(1), (cy + r * Math.sin(a)).toFixed(1)]; };
+      var o0 = p(r1, a0), o1 = p(r1, a1), i1 = p(r0, a1), i0 = p(r0, a0);
+      if (r0 < 0.5) return 'M' + cx + ' ' + cy + ' L' + o0[0] + ' ' + o0[1] + ' A' + r1 + ' ' + r1 + ' 0 ' + grande + ' 1 ' + o1[0] + ' ' + o1[1] + ' Z';
+      return 'M' + o0[0] + ' ' + o0[1] + ' A' + r1 + ' ' + r1 + ' 0 ' + grande + ' 1 ' + o1[0] + ' ' + o1[1] + ' L' + i1[0] + ' ' + i1[1] + ' A' + r0 + ' ' + r0 + ' 0 ' + grande + ' 0 ' + i0[0] + ' ' + i0[1] + ' Z';
+    },
+    dCirculo: function (cx, cy, r) { return 'M' + (cx + r).toFixed(1) + ' ' + cy.toFixed(1) + ' A' + r.toFixed(1) + ' ' + r.toFixed(1) + ' 0 1 1 ' + (cx - r).toFixed(1) + ' ' + cy.toFixed(1) + ' A' + r.toFixed(1) + ' ' + r.toFixed(1) + ' 0 1 1 ' + (cx + r).toFixed(1) + ' ' + cy.toFixed(1) + ' Z'; },
+    dPoli: function (poly) { return 'M' + poly.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + ' Z'; },
+
+    /* --- Morph por muestreo de contorno (como morph-forma) --- */
+    muestra: function (d, n) {
+      var tmp = document.createElementNS(NS, 'path');
+      tmp.setAttribute('d', d);
+      tmp.setAttribute('fill', 'none');
+      var holder = document.getElementById('fxTmp');
+      if (!holder) { holder = document.createElementNS(NS, 'svg'); holder.setAttribute('id', 'fxTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+      holder.appendChild(tmp);
+      var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+      var pts = [];
+      for (var i = 0; i < n; i++) { try { var p = tmp.getPointAtLength(L * i / n); pts.push([p.x, p.y]); } catch (e) { pts.push([0, 0]); } }
+      holder.removeChild(tmp);
+      return pts;
+    },
+    interpola: function (a, b, t) {
+      return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+    },
+    centroidePts: function (pts) {
+      var x = 0, y = 0;
+      pts.forEach(function (p) { x += p[0]; y += p[1]; });
+      return [x / pts.length, y / pts.length];
+    },
+    reducido: function () { return (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.body.classList.contains('noanim'); },
+    morph: function (el, dDe, dA, dur, done) {
+      dur = dur || 700;
+      if (U.reducido()) { el.setAttribute('d', dA); if (done) done(); return; }
+      var N = 48, a = U.muestra(dDe, N), b = U.muestra(dA, N), t0 = null;
+      function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+      function f(now) {
+        if (!el.isConnected) return;
+        if (document.hidden) { requestAnimationFrame(f); return; }
+        if (t0 === null) t0 = now;
+        var p = Math.min(1, (now - t0) / dur);
+        el.setAttribute('d', U.interpola(a, b, ease(p)));
+        if (p < 1) requestAnimationFrame(f); else if (done) done();
+      }
+      requestAnimationFrame(f);
+    },
+    mk: function (t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; },
+    etiqueta: function (n, clave) {
+      if (clave === 'ns') return n.nombre + ' · NS ' + n.ns + '%';
+      if (clave === 'cantidad') return n.nombre + ' · ' + n.cantidad;
+      return n.nombre + ' · ' + n.valor;
+    }
+  };
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/jerarquia-comparar.js) ===== */
+// Treemap antes/después: morph de áreas entre dos periodos con distintivo de
+// cambio (▲ verde si creció, ▼ rojo si bajó) junto a la etiqueta en el periodo B.
+LifeFX.efecto('jerarquia-comparar', { titulo: 'Jerarquía: antes / después', para: ['treemap'], costo: 'medio', descripcion: 'El treemap del periodo A se transforma en el del periodo B: cada rectángulo morphosea a su tamaño nuevo y los que crecieron llevan ▲ verde y los que bajaron ▼ rojo.', aplicar: function (c) {
+  var U = window.JER;
+  (c.morph || []).forEach(function (m) { U.morph(m.el, m.de, m.a, m.dur || 700, m.done); });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: treemap periodo A ↔ periodo B, con distintivo ▲/▼ en B. */
+(function () {
+  'use strict';
+  var U = window.JER;
+  var root = U.preparar(JSON.parse(JSON.stringify(U.DATA)));
+  var hojas = U.hojas(root);
+  var svg = document.getElementById('demo');
+  var NS = U.NS;
+  var X = 20, Y = 20, W = 600, H = 320;
+
+  function factorA(n) { return 0.85 + 0.30 * U.hash(n.nombre + 'A'); }
+  function calculaV(modo) {
+    (function rec(n) {
+      if (n.hijos && n.hijos.length) { n.hijos.forEach(rec); n._v = n.hijos.reduce(function (s, h) { return s + h._v; }, 0); }
+      else n._v = modo === 'A' ? n.valor * factorA(n) : n.valor;
+    })(root);
+  }
+  function layout(modo) {
+    calculaV(modo);
+    var mapa = {};
+    U.treemap(root, X, Y, W, H, '_v').forEach(function (t) { mapa[t.node.id] = t; });
+    return mapa;
+  }
+  var layA = layout('A'), layB = layout('B');
+
+  var g = U.mk('g', { 'font-family': 'inherit', 'font-size': '10', 'text-anchor': 'middle' });
+  svg.appendChild(g);
+  var paths = {}, textos = {};
+  hojas.forEach(function (n) {
+    var r = layA[n.id];
+    var p = U.mk('path', { d: U.dRect(r.x, r.y, r.w, r.h), fill: U.color(n), stroke: '#fff', 'stroke-width': '1.5' });
+    g.appendChild(p);
+    var t = U.mk('text', { fill: '#fff', stroke: 'rgba(13,35,64,.25)', 'stroke-width': '2', 'paint-order': 'stroke' });
+    t.style.transition = 'opacity .3s';
+    g.appendChild(t);
+    paths[n.id] = p; textos[n.id] = t;
+  });
+
+  function pintaTexto(n, lay, modo) {
+    var r = lay[n.id], t = textos[n.id];
+    t.setAttribute('x', (r.x + r.w / 2).toFixed(1));
+    t.setAttribute('y', (r.y + r.h / 2 + 3).toFixed(1));
+    while (t.firstChild) t.removeChild(t.firstChild);
+    var s1 = document.createElementNS(NS, 'tspan');
+    s1.textContent = r.w < 95 ? n.nombre : n.nombre + ' · ' + Math.round(n._v);
+    t.appendChild(s1);
+    if (modo === 'B') {
+      var subio = n.valor > n.valor * factorA(n);
+      var b = document.createElementNS(NS, 'tspan');
+      b.textContent = subio ? ' ▲' : ' ▼';
+      b.setAttribute('fill', subio ? '#1baf7a' : '#eb6834');
+      b.setAttribute('stroke', '#fff');
+      b.setAttribute('stroke-width', '2.5');
+      b.setAttribute('paint-order', 'stroke');
+      t.appendChild(b);
+    }
+  }
+
+  var modo = 'A';
+  calculaV('A');
+  hojas.forEach(function (n) { pintaTexto(n, layA, 'A'); });
+  var btnA = document.getElementById('btn-a'), btnB = document.getElementById('btn-b');
+  function cambia(nuevo) {
+    if (nuevo === modo) return;
+    modo = nuevo;
+    btnA.classList.toggle('activo', modo === 'A');
+    btnB.classList.toggle('activo', modo === 'B');
+    var de = modo === 'B' ? layA : layB, a = modo === 'B' ? layB : layA;
+    calculaV(modo);
+    var morphs = hojas.map(function (n) {
+      var r0 = de[n.id], r1 = a[n.id];
+      textos[n.id].style.opacity = '0';
+      return { el: paths[n.id], de: U.dRect(r0.x, r0.y, r0.w, r0.h), a: U.dRect(r1.x, r1.y, r1.w, r1.h), done: (function (nn) { return function () { pintaTexto(nn, a, modo); textos[nn.id].style.opacity = '1'; }; })(n) };
+    });
+    LifeFX.efectos['jerarquia-comparar'].aplicar({ u: LifeFX.u, morph: morphs });
+  }
+  btnA.addEventListener('click', function () { cambia('A'); });
+  btnB.addEventListener('click', function () { cambia('B'); });
+})();
+</script>
+</body>
+</html>

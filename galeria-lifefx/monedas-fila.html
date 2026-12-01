@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monedas-fila — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0;--oro:#eda100;--oroBorde:#c07f00}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.moneda{transform-box:fill-box;transform-origin:center}
+.cae{animation:cae .45s ease both}
+@keyframes cae{0%{transform:translateY(-46px);opacity:0}70%{transform:translateY(2px);opacity:1}100%{transform:translateY(0);opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Monedas-fila</h1>
+  <p class="lead">Un monto como fila de monedas: 1 moneda = $10.000. El monto se lee contando monedas; la última puede quedar a medias, recortada. Las monedas caen desde arriba con un leve rebote.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 260" width="100%" role="img" aria-label="Monto prometido y pagado en filas de monedas"></svg>
+    <div style="font-size:13px;color:var(--mut);margin-top:6px">1 moneda = $10.000 · ejemplo · Datos de ejemplo</div>
+    <button id="cambiar" type="button">Cambiar pagado</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var FILAS = [
+  {n:'Prometido', v:100000, color:'#eda100'},
+  {n:'Pagado', v:87000, color:'#1baf7a'}
+];
+var pagadoAlt = 64000, pagadoAhora = 87000, clipN = 0;
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function moneda(cx, cy, frac, color, delay){
+  var g = el('g', {'class':'moneda'});
+  if (!RM && delay !== null) g.style.animationDelay = delay + 'ms';
+  if (!RM) g.classList.add('cae');
+  g.appendChild(el('circle', {cx:cx, cy:cy, r:12, fill:'var(--vacio)', stroke:'var(--line)', 'stroke-width':1}));
+  if (frac > 0){
+    var id = 'mc' + (clipN++);
+    var cp = el('clipPath', {id:id});
+    cp.appendChild(el('rect', {x:cx-12, y:cy-12, width:24*frac, height:24}));
+    svg.appendChild(cp);
+    var cg = el('g', {'clip-path':'url(#' + id + ')'});
+    cg.appendChild(el('circle', {cx:cx, cy:cy, r:12, fill:color, stroke:'#c07f00', 'stroke-width':1}));
+    var t = el('text', {x:cx, y:cy+4.5, 'font-size':12, 'font-weight':700, 'text-anchor':'middle', fill:'#fff'});
+    t.textContent = '$';
+    cg.appendChild(t);
+    g.appendChild(cg);
+  }
+  return g;
+}
+function fmt(v){ return '$' + v.toLocaleString('es-MX'); }
+function dibujar(){
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  clipN = 0;
+  FILAS.forEach(function(f, ri){
+    var y = 46 + ri * 100;
+    var t = el('text', {x:8, y:y+5, 'font-size':15, 'font-weight':600, fill:'var(--fg)'});
+    t.textContent = f.n;
+    svg.appendChild(t);
+    var total = f.v / 10000, enteras = Math.floor(total), frac = total - enteras;
+    var n = enteras + (frac > 0 ? 1 : 0);
+    for (var i = 0; i < n; i++){
+      svg.appendChild(moneda(150 + i * 30, y, i < enteras ? 1 : frac, f.color, RM ? null : i * 80));
+    }
+    var c = el('text', {x:150 + n * 30 + 10, y:y+5, 'font-size':15, 'font-weight':700, fill:f.color});
+    c.textContent = fmt(f.v);
+    svg.appendChild(c);
+  });
+}
+document.getElementById('cambiar').addEventListener('click', function(){
+  var tmp = pagadoAhora; pagadoAhora = pagadoAlt; pagadoAlt = tmp;
+  FILAS[1].v = pagadoAhora;
+  dibujar();
+});
+dibujar();
+})();
+</script>
+</body>
+</html>

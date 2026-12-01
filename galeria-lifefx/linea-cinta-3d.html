@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · linea-cinta-3d — Línea que se convierte en cinta 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.seg{display:flex;gap:0;border-radius:8px;overflow:hidden}
+.seg button{border-radius:0}
+.seg button+button{border-left:1px solid rgba(255,255,255,.35)}
+.tilt{display:flex;gap:10px;align-items:center;font-size:14px;color:#4a5a75;background:#fff;border:1px solid #dfe5ee;border-radius:8px;padding:7px 12px}
+.tilt input{accent-color:#14466b}
+.tilt input:disabled{opacity:.45}
+.tilt output{font-weight:700;color:#14466b;min-width:42px;text-align:right}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Línea que se convierte en cinta 3D <code>linea-cinta-3d</code></h1>
+<p class="desc">Una serie temporal plana se convierte en una cinta (muro) 3D: la línea sigue siendo la arista superior, pero ahora tiene altura y grosor y se puede mirar de lado. Dos series paralelas forman dos cintas separadas en profundidad, una por serie.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Serie temporal de ejemplo que se convierte en dos cintas 3D"></svg>
+</div>
+<div class="ctrl">
+  <div class="seg" role="group" aria-label="Vista">
+    <button id="btn2d" class="activo" type="button">2D</button>
+    <button id="btn3d" type="button">3D</button>
+  </div>
+  <label class="tilt">Inclinación
+    <input id="tilt" type="range" min="0" max="60" step="1" value="30" disabled>
+    <output id="tiltVal" for="tilt">30°</output>
+  </label>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Dos series genéricas × 12 meses (Mes 1–12), valores 20–95. El morph dura 600 ms con easing suave: al pasar a 3D la línea se extrude hacia abajo hasta el eje y la escena se inclina, dibujándose la cinta de izquierda a derecha.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/linea-cinta-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO ===== */
+// Línea → cinta 3D: la serie temporal se extrude hacia abajo hasta el eje y la
+// escena se inclina. La línea sigue siendo la arista superior de la cinta; la
+// cinta se dibuja de izquierda a derecha durante el morph. Proyección
+// isométrica en SVG puro (sin WebGL): el eje de profundidad desplaza cada
+// serie en diagonal y la inclinación acorta la altura aparente.
+function shade(hex, f) { // f<1 oscurece, f>1 aclara
+  var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  function c(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+  return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
+}
+// Proyección de un punto de la serie: i = mes (0..11), s = serie (0 delante,
+// 1 detrás), v = valor. m = morph 0 (plano) → 1 (3D); tiltDeg = inclinación.
+// Devuelve [x, y] de la arista superior y [x, yBase] del pie sobre el eje.
+function proj(i, s, v, m, tiltDeg, G) {
+  var tilt = m * tiltDeg * Math.PI / 180;
+  var hF = 1 - 0.30 * Math.sin(tilt);          // la inclinación acorta la altura
+  var dx = 16 * m, dy = -12 * m;              // eje de profundidad en diagonal
+  var x = G.x0 + i * G.step + dx * s;
+  var yBase = G.base + dy * s;
+  var y = yBase - v * G.esc * hF;
+  return [x, y, yBase];
+}
+LifeFX.efecto('linea-cinta-3d', { titulo: 'Línea que se convierte en cinta 3D', para: ['lineas', 'series'], costo: 'medio', descripcion: 'Una serie temporal plana se convierte en una cinta (muro) 3D: la línea sigue siendo la arista superior, pero ahora tiene altura y grosor y se puede mirar de lado. Dos series paralelas forman dos cintas separadas en profundidad.', aplicar: function (c) {
+  var D = 600;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  var from = (c.de != null ? c.de : 0), to = (c.a != null ? c.a : 1);
+  // prefers-reduced-motion: sin animación, salto directo al estado final.
+  if (!c.onUpdate || document.body.classList.contains('noanim')) { if (c.onUpdate) c.onUpdate(to, 1); if (c.onDone) c.onDone(); return; }
+  var t0 = null, prev = null;
+  function f(now) {
+    if (t0 == null) { t0 = now; prev = now; }
+    if (document.hidden) { t0 += now - prev; prev = now; requestAnimationFrame(f); return; } // pausa con la pestaña oculta
+    prev = now;
+    var p = Math.min(1, (now - t0) / D), e = ease(p);
+    c.onUpdate(from + (to - from) * e, e);
+    if (p < 1) requestAnimationFrame(f); else if (c.onDone) c.onDone();
+  }
+  requestAnimationFrame(f);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 2 series genéricas × 12 meses (Mes 1–12), valores 20–95. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  var G = { x0: 56, step: 44, base: 290, esc: 2.2 }; // 12 meses: x 56..540
+  var SERIES = [
+    { nombre: 'Serie A', color: '#14b8d4', vals: [42, 55, 48, 63, 71, 66, 78, 84, 79, 88, 92, 95] },
+    { nombre: 'Serie B', color: '#2a78d6', vals: [35, 44, 52, 47, 58, 64, 60, 70, 76, 72, 81, 86] }
+  ];
+  var m = 0, tilt = 30, reveal = 1, modo = '2d';
+  var btn2d = document.getElementById('btn2d'), btn3d = document.getElementById('btn3d');
+  var tiltIn = document.getElementById('tilt'), tiltVal = document.getElementById('tiltVal');
+  function el(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function txt(x, y, s, anchor, extra) {
+    var t = el('text', { x: x, y: y, 'text-anchor': anchor || 'middle', 'font-size': '11', fill: '#4a5a75' });
+    if (extra) for (var k in extra) t.setAttribute(k, extra[k]);
+    t.textContent = s; return t;
+  }
+  function render() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var clip = el('clipPath', { id: 'revealClip' });
+    clip.appendChild(el('rect', { x: G.x0 - 8, y: 0, width: (G.x0 + 11 * G.step + 40 - G.x0 + 8) * reveal + 8, height: 360 }));
+    svg.appendChild(clip);
+    // Rejilla y eje Y (0–100).
+    [0, 25, 50, 75, 100].forEach(function (v) {
+      var y = G.base - v * G.esc;
+      svg.appendChild(el('line', { x1: G.x0 - 8, y1: y, x2: G.x0 + 11 * G.step + 8, y2: y, stroke: v === 0 ? '#16203a' : '#dfe5ee', 'stroke-width': v === 0 ? 1.4 : 1 }));
+      svg.appendChild(txt(G.x0 - 14, y + 4, String(v), 'end'));
+    });
+    // Suelo 3D (visible solo con morph > 0) y sus líneas de mes.
+    if (m > 0.01) {
+      var dx = 16 * m, dy = -12 * m, x1 = G.x0 + 11 * G.step;
+      var floor = el('polygon', { points: G.x0 + ',' + G.base + ' ' + x1 + ',' + G.base + ' ' + (x1 + dx) + ',' + (G.base + dy) + ' ' + (G.x0 + dx) + ',' + (G.base + dy), fill: '#e8eef3', opacity: m });
+      svg.appendChild(floor);
+      for (var i = 0; i < 12; i++) {
+        var fx = G.x0 + i * G.step;
+        svg.appendChild(el('line', { x1: fx, y1: G.base, x2: fx + dx, y2: G.base + dy, stroke: '#c9d4e0', 'stroke-width': 1, opacity: m * 0.8 }));
+      }
+    }
+    // Etiquetas de meses (sobre el eje delantero).
+    for (var i = 0; i < 12; i++) svg.appendChild(txt(G.x0 + i * G.step, G.base + 20, 'Mes ' + (i + 1)));
+    // Leyenda.
+    SERIES.forEach(function (s, k) {
+      var lx = 470 + k * 0; // apilada arriba a la derecha
+      var ly = 22 + k * 18;
+      svg.appendChild(el('rect', { x: 452, y: ly - 10, width: 12, height: 12, rx: 3, fill: s.color }));
+      svg.appendChild(txt(470, ly, s.nombre, 'start', { fill: '#16203a', 'font-weight': '600' }));
+    });
+    var gCintas = el('g', { 'clip-path': 'url(#revealClip)' });
+    svg.appendChild(gCintas);
+    // Orden por profundidad: la serie de atrás (B) primero, la de delante (A) después.
+    [1, 0].forEach(function (s) {
+      var S = SERIES[s], col = S.color;
+      var top = [], bot = [], basePts = [];
+      S.vals.forEach(function (v, i) {
+        var p = proj(i, s, v, m, tilt, G);
+        top.push([p[0], p[1]]);
+        bot.push([p[0], p[1] + (p[2] - p[1]) * m]); // extrusión: arriba → eje
+        basePts.push([p[0], p[2]]);
+      });
+      var pts = function (arr) { return arr.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '); };
+      // Cara frontal de la cinta (muro): arista superior → pie sobre el eje.
+      if (m > 0.01) {
+        var face = top.concat(bot.slice().reverse());
+        gCintas.appendChild(el('polygon', { points: pts(face), fill: shade(col, 0.82), stroke: shade(col, 0.62), 'stroke-width': 0.8 }));
+        // Grosor: franja superior desplazada en diagonal (se ve de lado).
+        var tx = 5 * m, ty = -3.5 * m;
+        var strip = top.concat(top.slice().reverse().map(function (q) { return [q[0] + tx, q[1] + ty]; }));
+        gCintas.appendChild(el('polygon', { points: pts(strip), fill: shade(col, 1.25), stroke: shade(col, 0.9), 'stroke-width': 0.6 }));
+      }
+      // Arista superior: la línea original, siempre visible.
+      var line = el('polyline', { points: pts(top), fill: 'none', stroke: shade(col, 0.7), 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+      gCintas.appendChild(line);
+      // Puntos y valores (los valores solo en 2D, para no saturar la vista 3D).
+      top.forEach(function (q, i) {
+        gCintas.appendChild(el('circle', { cx: q[0], cy: q[1], r: 3.5, fill: '#fff', stroke: col, 'stroke-width': 2 }));
+        if (m < 0.5) {
+          var lab = txt(q[0], q[1] - 9, String(S.vals[i]), 'middle', { 'font-size': '10', 'font-weight': '600', fill: '#14466b', opacity: (1 - m * 2).toFixed(2) });
+          gCintas.appendChild(lab);
+        }
+      });
+    });
+    // Eje delantero (encima de las cintas, como línea de base).
+    svg.appendChild(el('line', { x1: G.x0 - 8, y1: G.base, x2: G.x0 + 11 * G.step + 8, y2: G.base, stroke: '#16203a', 'stroke-width': 1.4 }));
+  }
+  function irA(target) {
+    modo = target === 1 ? '3d' : '2d';
+    btn2d.classList.toggle('activo', modo === '2d');
+    btn3d.classList.toggle('activo', modo === '3d');
+    tiltIn.disabled = modo !== '3d';
+    LifeFX.efectos['linea-cinta-3d'].aplicar({
+      svg: svg, tipo: 'lineas', u: LifeFX.u, FX: LifeFX, de: m, a: target,
+      onUpdate: function (v, e) { m = v; reveal = e; render(); },
+      onDone: function () { reveal = 1; render(); }
+    });
+  }
+  btn2d.addEventListener('click', function () { if (modo !== '2d') irA(0); });
+  btn3d.addEventListener('click', function () { if (modo !== '3d') irA(1); });
+  tiltIn.addEventListener('input', function () {
+    tilt = +tiltIn.value;
+    tiltVal.textContent = tilt + '°';
+    if (modo === '3d') render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

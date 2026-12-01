@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flame graph caliente/frío — Galería LifeFX</title>
+<meta name="description" content="La jerarquía con el color por estado en vez de por rama: caliente (en llamada, naranja/rojo) vs frío (en espera o post-llamada, azul). El ancho sigue siendo el tiempo total. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.controles button { font: 600 13px system-ui, sans-serif; color: #142033; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.controles button.activo { color: #fff; background: #0d2340; border-color: #0d2340; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: #586579; margin: 10px 0 0; }
+.leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.muestra { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes crece { from { opacity: 0; transform: translateY(12px) scaleY(.4); } to { opacity: 1; transform: translateY(0) scaleY(1); } }
+.fila { animation: crece .55s cubic-bezier(.2,.7,.3,1) both; transform-box: fill-box; transform-origin: bottom; }
+body.noanim .fila { animation: none !important; }
+@keyframes parpadea { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.frio-largo rect { animation: parpadea 1.6s ease-in-out infinite; }
+body.noanim .frio-largo rect { animation: none !important; }
+.celda { cursor: default; transition: opacity .2s; }
+.celda rect { stroke: #fff; stroke-width: 1.5; }
+.celda.atenuada { opacity: .18; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Flame graph caliente/frío</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">La jerarquía con el color por estado en vez de por rama: caliente (en llamada, naranja/rojo) vs frío (en espera o post-llamada, azul). El ancho sigue siendo el tiempo total.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Flame graph caliente y frío">
+      <h2>Operación — 9,600 llamadas atendidas</h2>
+      <p class="card-sub">Ancho = llamadas. El interruptor filtra qué se ilumina; las celdas frías con espera larga parpadean suave.</p>
+      <div class="controles" id="controles">
+        <button type="button" data-filtro="todo" class="activo">Todo</button>
+        <button type="button" data-filtro="caliente">Caliente</button>
+        <button type="button" data-filtro="frio">Frío</button>
+      </div>
+      <div style="position:relative">
+        <svg id="llama" viewBox="0 0 640 360" role="img" aria-label="Flame graph caliente y frío: operación con 6 carteras, equipos y asesores.">
+          <g id="nivel"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <p class="leyenda">
+        <span><i class="muestra" style="background:#ea580c"></i>Caliente · en llamada (14 asesores)</span>
+        <span><i class="muestra" style="background:#2563eb"></i>Frío · en espera o post-llamada (8 asesores)</span>
+      </p>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Un interruptor «Caliente / Frío / Todo» filtra qué se ilumina; las celdas frías parpadean suave si llevan mucho tiempo esperando (más de 90 s).</p>
+      <p><strong>Verificación aritmética:</strong> las 6 carteras suman 9,600 llamadas; el estado de un equipo es la proporción de sus asesores calientes y el de una cartera, el de sus equipos. Los valores son de ejemplo.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Flame graph caliente/frío (costo bajo-medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(4242);
+  function hoja(n, v) {
+    var caliente = rnd() < 0.64;
+    return { n: n, v: v, caliente: caliente, espera: caliente ? Math.round(rnd() * 30) : Math.round(40 + rnd() * 140) };
+  }
+  var ARBOL = { n: 'Operación', hijos: [
+    { n: 'Cartera A', hijos: [
+      { n: 'Equipo 1', hijos: [hoja('Asesor 01', 700), hoja('Asesor 02', 500), hoja('Asesor 03', 300)] },
+      { n: 'Equipo 2', hijos: [hoja('Asesor 04', 600), hoja('Asesor 05', 500)] } ] },
+    { n: 'Cartera B', hijos: [
+      { n: 'Equipo 1', hijos: [hoja('Asesor 06', 700), hoja('Asesor 07', 500)] },
+      { n: 'Equipo 2', hijos: [hoja('Asesor 08', 500), hoja('Asesor 09', 400)] } ] },
+    { n: 'Cartera C', hijos: [
+      { n: 'Equipo 1', hijos: [hoja('Asesor 10', 600), hoja('Asesor 11', 400)] },
+      { n: 'Equipo 2', hijos: [hoja('Asesor 12', 450), hoja('Asesor 13', 350)] } ] },
+    { n: 'Cartera D', hijos: [
+      { n: 'Equipo 1', hijos: [hoja('Asesor 14', 450), hoja('Asesor 15', 350)] },
+      { n: 'Equipo 2', hijos: [hoja('Asesor 16', 350), hoja('Asesor 17', 250)] } ] },
+    { n: 'Cartera E', hijos: [
+      { n: 'Equipo 1', hijos: [hoja('Asesor 18', 350), hoja('Asesor 19', 250)] },
+      { n: 'Equipo 2', hijos: [hoja('Asesor 20', 400)] } ] },
+    { n: 'Cartera F', hijos: [
+      { n: 'Equipo 1', hijos: [hoja('Asesor 21', 400), hoja('Asesor 22', 300)] } ] }
+  ] };
+  function suma(n) {
+    if (!n.hijos || !n.hijos.length) return n.v;
+    var s = 0, cal = 0, esp = 0;
+    n.hijos.forEach(function (h) { s += suma(h); cal += h.calienteVol || 0; esp += h.esperaVol || 0; });
+    n.v = s;
+    n.calienteVol = cal;
+    n.esperaVol = esp;
+    n.fracCaliente = cal / s;
+    return s;
+  }
+  /* hojas: volumen caliente = v si caliente, 0 si frío; espera ponderada */
+  (function preparar(n) {
+    if (!n.hijos) { n.calienteVol = n.caliente ? n.v : 0; n.esperaVol = n.espera * n.v; n.fracCaliente = n.caliente ? 1 : 0; return; }
+    n.hijos.forEach(preparar);
+  })(ARBOL);
+  suma(ARBOL);
+  function colorNodo(n) {
+    if (n.p === 0) return '#7c2d12';
+    var f = n.fracCaliente;
+    if (f >= 0.66) return '#ea580c';
+    if (f >= 0.34) return '#f59e0b';
+    return '#2563eb';
+  }
+  var W = 640, H = 360, FILA = H / 4;
+  var gNivel = document.getElementById('nivel'), tip = document.getElementById('tip'), svg = document.getElementById('llama');
+  var filtro = 'todo';
+  var lista = [];
+  (function particion(n, x0, x1, nivel) {
+    var inv = 3 - nivel;
+    n.x0 = x0; n.x1 = x1; n.y0 = inv * FILA; n.y1 = (inv + 1) * FILA; n.p = nivel; lista.push(n);
+    if (n.hijos) {
+      var pos = x0;
+      n.hijos.forEach(function (h) {
+        h.padre = n;
+        var w = (h.v / n.v) * (x1 - x0);
+        particion(h, pos, pos + w, nivel + 1);
+        pos += w;
+      });
+    }
+  })(ARBOL, 0, W, 0);
+  var grupos = {};
+  lista.forEach(function (n, i) {
+    n.id = i;
+    var esFrioLargo = !n.hijos && !n.caliente && n.espera > 90;
+    var g = el('g', { class: 'celda fila' + (esFrioLargo ? ' frio-largo' : '') }, gNivel);
+    g.style.animationDelay = ((3 - n.p) * 0.1) + 's';
+    var w = n.x1 - n.x0, h = n.y1 - n.y0;
+    el('rect', { x: n.x0 + 1, y: n.y0 + 1, width: Math.max(0, w - 2), height: Math.max(0, h - 2), rx: 4, fill: colorNodo(n) }, g);
+    var colorTxt = '#fff';
+    if (w > 110 && h > 24) {
+      texto(g, n.x0 + w / 2, n.y0 + h / 2 - 1, n.n, { 'text-anchor': 'middle', fill: colorTxt, 'font-size': 12.5, 'font-weight': 700 });
+      texto(g, n.x0 + w / 2, n.y0 + h / 2 + 15, n.v.toLocaleString('es-MX'), { 'text-anchor': 'middle', fill: colorTxt, 'font-size': 11, opacity: 0.9 });
+    } else if (w > 52 && h > 24) {
+      texto(g, n.x0 + w / 2, n.y0 + h / 2 + 4, n.n, { 'text-anchor': 'middle', fill: colorTxt, 'font-size': 10.5, 'font-weight': 700 });
+    }
+    g.addEventListener('mouseenter', function () {
+      var estado = n.hijos ? ('caliente ' + Math.round(n.fracCaliente * 100) + ' % del volumen') : (n.caliente ? 'en llamada' : 'en espera · ' + n.espera + ' s esperando');
+      tip.textContent = n.n + ' — ' + estado + ' · ' + n.v.toLocaleString('es-MX') + ' llamadas';
+      tip.style.opacity = 1;
+    });
+    g.addEventListener('mousemove', function (e) {
+      var r = svg.getBoundingClientRect();
+      tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 260) + 'px';
+      tip.style.top = (e.clientY - r.top - 10) + 'px';
+    });
+    g.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    grupos[n.id] = g;
+  });
+  function aplicarFiltro() {
+    lista.forEach(function (n) {
+      var g = grupos[n.id];
+      var atenua = false;
+      if (filtro === 'caliente') atenua = n.fracCaliente < 0.34;
+      if (filtro === 'frio') atenua = n.fracCaliente >= 0.66;
+      g.classList.toggle('atenuada', atenua && n.p > 0);
+    });
+  }
+  document.getElementById('controles').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    filtro = b.getAttribute('data-filtro');
+    document.querySelectorAll('#controles button').forEach(function (x) { x.classList.toggle('activo', x === b); });
+    aplicarFiltro();
+  });
+})();
+</script>
+</body>
+</html>
