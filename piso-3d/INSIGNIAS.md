@@ -73,6 +73,63 @@ semanal en la publicación 2026-11-30 22:46). 1º oro, 2º plata, 3º bronce.
   categoría y rango (🥇/🥈/🥉 + nombre). En 2D, estrella ★ a la izquierda
   del escritorio. En proyección, una línea con insignia y medallas.
 
+## Plaquita con primer nombre
+
+(Pedido de Jonathan, 2026-11-30 23:14, con foto de su teléfono donde ya
+se ven los medallones: identificar al asesor sin picarlo.)
+
+- **Regla del primer nombre**: primera palabra de `por_asesor[].nombre`
+  (`KAREN` de «Asesor 61», `JUAN` de «Asesor NN»). Sin desambiguación: hay varias KAREN y sus placas
+  dicen lo mismo; la ficha y el buscador ya desambiguan. **Sin nombre
+  no hay placa** (`primerNombre` devuelve null).
+- **3D**: píldora blanca con texto oscuro en negrita (Archivo,
+  mayúsculas), sprite canvas como el medallón, a la DERECHA del medallón
+  a la misma altura (y=2.55), con un pequeño hueco. Si hay medallón y
+  estrella, va a la derecha de la estrella (el icono más a la derecha);
+  si solo hay estrella, a la derecha de la estrella; si no hay ni
+  medallón ni estrella, centrada en x=0. Altura 0.58 unidades de mundo;
+  ancho según el texto medido en canvas, con tope para que el borde
+  derecho no pase de ~3.2 unidades del centro del asesor. El medallón
+  y la estrella no se mueven. No tapa pelo, ropa, diadema ni medallón.
+  Se actualiza por el mismo camino que el medallón
+  (`refrescarSpriteInsignia`, llamado también en `actualizarInsignias3D`
+  al refrescar el JSON) y su material va en `o.mats`, así que el
+  atenuado (filtro / Apoyo) lo afecta como al resto.
+- **2D: PENDIENTE DE DECISIÓN (no pusheada)**. La posición decidida
+  (píldora centrada bajo el punto, mz+23, alto 11 px, tope 44 px) NO
+  cabe: la verificación headless midió el plano real y las filas están
+  a **37,8 px** en vertical (escritorios a ~47,3 px en horizontal), no
+  a 55 px como se supuso. La píldora a mz+23 cae justo sobre el
+  medallón/estrella de la fila de abajo (centros a 1,8 px): **17/78
+  píldoras quedaban con el nombre truncado** («NOEM», «KARL»,
+  «FRANCIS», «HUNAB»…) porque el medallón de abajo se pinta encima;
+  los números de los medallones quedaban intactos y los 17 nombres
+  seguían identificables por el prefijo, pero se ve como un error.
+  No hay otro hueco limpio a esta densidad: a la derecha del medallón
+  tapa la estrella del vecino, y los únicos huecos sin solape miden
+  ≤30 px (a los lados del punto) o 19 px (entre estrella y medallón),
+  insuficientes para un primer nombre legible; ensanchar las filas
+  cambiaría el piso 3D ya aprobado. Opciones para Jonathan: (a) aceptar
+  el truncado en 2D, (b) dejar la 2D sin placa, (c) otra posición que
+  él elija. El código 2D completo queda guardado en
+  `~/workspace/piso-3d-placas/index-con-placa-2d.html` (con su
+  `window.__cajas2D` de verificación) para re-aplicarlo en cuanto
+  decida; la captura con el defecto es
+  `~/workspace/piso-3d-placas/shot-2d-general.png`.
+- Funciones nuevas: `primerNombre`, `texturaPlaca` (caché por nombre,
+  como `_texMedallon`); tercer sprite `placa` en el grupo de
+  `crearSpriteInsignia`; `window.__spritesInsignia` incluye ahora
+  `placa`, `placaTexto`, `placaX` y `placaAncho`.
+- Verificación headless (`test-placas.py` en `~/workspace/piso-3d-placas/`):
+  3D escritorio y móvil (390 px) 18/18, sin-datos y fixture con un
+  asesor sin nombre (sin placa) 5/5, 0 errores de consola; 78/78 placas
+  con el nombre correcto contra el JSON en vivo 2026-11-30 22:46
+  (KAREN ×2, JUAN ×4 en esa publicación); medallones 36 y estrellas 9
+  intactos; borde derecho máximo de placa 3,09 (tope 3,2). La 2D con
+  placa se verificó aparte y FALLÓ solo el chequeo de cajas (17
+  solapes con el vecino de la fila de abajo, ver arriba); por eso no
+  se pusheó la 2D.
+
 ## Resultados con el JSON 2026-11-30 22:46 (verificación)
 
 (La publicación 22:46 trae las mismas filas por asesor que la 22:06:
