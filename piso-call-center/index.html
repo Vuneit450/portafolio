@@ -1554,7 +1554,7 @@ body { padding-top: 72px; }
     </div>
     <p class="sup-foot">
       Nota: la suma de atendidas de los 77 asesores (13.338) ya no supera el total del mes (13.351):
-      la diferencia es de 13. NS, demoradas y abandono por asesor: sin dato en Tableau.
+      la diferencia es de 13. NS y demoradas por asesor llegan en vivo desde el JSON del publicador; el abandono por asesor sigue sin dato en Tableau (las abandonadas no traen usuario atribuible).
     </p>
 
     <div class="sup-ficha" id="sup-ficha" hidden aria-live="polite">
@@ -2026,6 +2026,68 @@ function encuestasDe(nombre){
   return null;
 }
 
+/* ---------- Dato en vivo por asesor (JSON del publicador, 2026-11-30) ----------
+   window.__vivoAsesor lo expone el bloque de datos en vivo al final del
+   documento; antes de que llegue (o si el fetch falla) es undefined y la
+   ficha se comporta como antes. Cada lectura se guarda antes de formatear:
+   un null nunca tumba el render (nunca x.toFixed() sin guarda). */
+function esNumV(x){ return typeof x === "number" && isFinite(x); }
+function vivoDe(nombre){
+  if(typeof window.__vivoAsesor !== "function") return null;
+  try { return window.__vivoAsesor(nombre) || null; } catch(e){ return null; }
+}
+/* NS por asesor (fórmula de Jonathan): a.ns si el JSON ya lo trae; si no,
+   1 − demoradas/atendidas. Atendidas 0 o null → null = sin dato. */
+function nsVivo(V){
+  if(!V) return null;
+  if(esNumV(V.ns)) return V.ns;
+  if(esNumV(V.atendidas) && V.atendidas > 0 && esNumV(V.demoradas)) return 100 * (1 - V.demoradas / V.atendidas);
+  return null;
+}
+function fcrTxt(V, F){
+  if(V) return esNumV(V.fcr) ? fmtDec1(V.fcr) + " %" : "sin dato";
+  return F ? F.fcr : "sin dato";
+}
+function transfTxt(V, F){
+  if(V){
+    if(!esNumV(V.transferidas) && !esNumV(V.pct_transferencias)) return "sin dato";
+    var t = esNumV(V.transferidas) ? fmtInt(V.transferidas) : "sin dato";
+    var pc = esNumV(V.pct_transferencias) ? fmtDec1(V.pct_transferencias) + " %" : null;
+    return pc === null ? t : t + " (" + pc + ")";
+  }
+  return F ? F.transf : "sin dato";
+}
+function ocupTxt(V, F){
+  if(V) return esNumV(V.ocupacion_pct) ? fmtDec1(V.ocupacion_pct) + " %" : "sin dato";
+  return F ? F.ocupacion : "sin dato";
+}
+function fmtSeg(s){
+  if(!esNumV(s)) return "sin dato";
+  if(s === 0) return "0 s";
+  if(s < 60) return s + " s";
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+/* Composición del TMO: vivo primero (tmo_componentes_seg en segundos);
+   si no hay vivo, la ficha rica; si no hay ninguna, null. Devuelve filas
+   [etiqueta, tiempo, %, barra] como las de la ficha rica. */
+function compTmoFilas(V, F, tmoSegTotal){
+  if(V && V.tmo_componentes_seg && typeof V.tmo_componentes_seg === "object"){
+    var c = V.tmo_componentes_seg;
+    var total = esNumV(V.tmo_seg) ? V.tmo_seg : tmoSegTotal;
+    if(!esNumV(total) || total <= 0) return null;
+    var orden = [["Conversación", c.conversacion], ["Espera", c.espera], ["Poscierre", c.poscierre], ["Pendiente", c.pendiente]];
+    return orden.map(function(par){
+      var s = esNumV(par[1]) ? par[1] : 0;
+      var pct = 100 * s / total;
+      return [par[0], fmtSeg(s), fmtDec1(pct) + " %", +pct.toFixed(1)];
+    });
+  }
+  if(F && F.composicion){
+    return F.composicion.map(function(r){ return [r[0], r[1], r[2], r[3]]; });
+  }
+  return null;
+}
+
 /* ---------- Lista: búsqueda + orden ---------- */
 var tbody = document.getElementById("sup-tbody");
 var searchInput = document.getElementById("sup-search");
@@ -2200,16 +2262,30 @@ function openFicha(n){
     (est ? " · Estación " + est : "") + " · nov 2026";
   fichaBody.appendChild(sub);
   var F = FICHAS_ASESOR[a.nombre];
-  var enc = encuestasDe(a.nombre);
+  /* Dato en vivo (2026-11-30): el JSON del publicador trae por_asesor y
+     llena los campos que la ficha rica solo tenía para 3 asesores. El vivo
+     manda sobre la ficha rica (corte 25 nov); si no hay vivo para este
+     asesor, se queda la ficha rica o «sin dato», nunca se inventa. */
+  var V = vivoDe(a.nombre);
+  var enc = (V && esNumV(V.encuestas)) ? V.encuestas : encuestasDe(a.nombre);
+  var nsV = nsVivo(V);
   var kv = [
     ["Atendidas", fmtInt(a.at)], ["TMO", a.tmo], ["NPS", fmtNPS(a.nps)],
-    ["FCR", F ? F.fcr : "sin dato"],
-    ["Transferencias", F ? F.transf : "sin dato"],
-    ["Ocupación", F ? F.ocupacion : "sin dato"]
+    ["FCR", fcrTxt(V, F)],
+    ["Transferencias", transfTxt(V, F)],
+    ["Ocupación", ocupTxt(V, F)]
   ];
-  /* Encuestas con dato (fichas ricas) se muestra arriba con valor y NO se
-     lista abajo en no-datos; sin dato, solo aparece abajo. */
+  /* Encuestas con dato se muestra arriba con valor y NO se lista abajo
+     en no-datos; sin dato, solo aparece abajo. */
   if(enc !== null) kv.push(["Encuestas", fmtInt(enc)]);
+  if(V){
+    kv.push(["Demoradas", esNumV(V.demoradas) ? fmtInt(V.demoradas) : "sin dato"]);
+    kv.push(["NS", nsV === null ? "sin dato" : fmtDec1(nsV) + " %"]);
+    kv.push(["ASA", esNumV(V.asa_seg) ? V.asa_seg + " s" : "sin dato"]);
+    kv.push(["Espera media", esNumV(V.espera_media_seg) ? V.espera_media_seg + " s" : "sin dato"]);
+    kv.push(["% espera > 20 s", esNumV(V.pct_espera_mayor_20) ? fmtDec1(V.pct_espera_mayor_20) + " %" : "sin dato"]);
+    kv.push(["ID de asesor", (typeof V.login === "string" && V.login) ? V.login : "sin dato"]);
+  }
   fichaBody.appendChild(kvGrid(kv));
   if(a.nombre === "DAYLAN SAJID SANCHEZ MOHEDANO"){
     fichaBody.appendChild(p("NPS más bajo de los 77 asesores: −95,1. Prioridad de revisión.", "sup-muted"));
@@ -2225,26 +2301,32 @@ function openFicha(n){
     fichaBody.appendChild(h3("Evolución mensual (atendidas · TMO · TMO del equipo)"));
     fichaBody.appendChild(table(["Mes", "Atendidas", "TMO", "TMO equipo"],
       F.evolucion.map(function(r){ return [r[0], fmtInt(r[1]), r[2], r[3]]; }), [1]));
+  }
+  /* Composición del TMO: dato en vivo si lo hay, ficha rica si no. */
+  var compFilas = compTmoFilas(V, F, tmoSeg(a.tmo));
+  if(compFilas){
     fichaBody.appendChild(h3("Composición del TMO (" + a.tmo + ")"));
     fichaBody.appendChild(table(["Componente", "Tiempo", "%", ""],
-      F.composicion.map(function(r){ return [r[0], r[1], r[2], {bar: r[3]}]; }), []));
+      compFilas.map(function(r){ return [r[0], r[1], r[2], {bar: r[3]}]; }), []));
+  } else {
+    fichaBody.appendChild(h3("Composición del TMO"));
+    fichaBody.appendChild(p("Sin dato en Tableau para este asesor: la composición del TMO solo existe para 3 asesores con ficha leída en vivo (Karen Fernanda Carrizosa Palacios, Luis Angeles Rodriguez y Daylan Sajid Sanchez Mohedano).", "sup-muted"));
+  }
+  if(F){
     fichaBody.appendChild(h3("Actividad"));
     fichaBody.appendChild(table(["Estado", "%"],
       F.actividad.map(function(r){ return [r[0], r[1]]; }), [1]));
     fichaBody.appendChild(p("Ficha leída en vivo en Tableau (vista Asesores, 25 nov 2026). Mediana del TMO del equipo según esa vista: 9:28.", "sup-muted"));
   } else {
-    fichaBody.appendChild(h3("Composición del TMO"));
-    fichaBody.appendChild(p("Sin dato en Tableau para este asesor: la composición del TMO solo existe para 3 asesores con ficha leída en vivo (Karen Fernanda Carrizosa Palacios, Luis Angeles Rodriguez y Daylan Sajid Sanchez Mohedano).", "sup-muted"));
-    fichaBody.appendChild(p("FCR, transferencias, ocupación y percentiles solo existen para esos 3 asesores en la ficha de Tableau; para el resto, sin dato en Tableau. ID de asesor: sin dato en Tableau.", "sup-muted"));
+    fichaBody.appendChild(p("Percentiles, evolución mensual y actividad solo existen para 3 asesores con ficha leída en vivo (Karen Fernanda Carrizosa Palacios, Luis Angeles Rodriguez y Daylan Sajid Sanchez Mohedano); para el resto, sin dato en Tableau.", "sup-muted"));
   }
-  /* La lista de no-datos se construye quitando lo que sí tiene dato: antes
-     era un literal fijo que listaba "Encuestas sin dato" incluso para los
-     asesores cuya fila NPS de Percentiles trae el conteo (Karen 122,
-     Daylan 61, Luis 0). Las otras 6 métricas no tienen valor en ninguna
-     sección de la ficha, así que siguen en la lista. */
+  /* La lista de no-datos se construye quitando lo que sí tiene dato:
+     Demoradas, NS, ASA, espera media y % espera > 20 s ya vienen del JSON
+     en vivo (arriba). Quedan: recibidas, % atendidas y abandonadas por
+     asesor, que no son atribuibles (las abandonadas no traen usuario);
+     encuestas solo si tampoco hay vivo. */
   var sinDato = [
-    ["Recibidas", "sin dato"], ["Demoradas", "sin dato"], ["NS", "sin dato"],
-    ["ASA", "sin dato"], ["Espera media", "sin dato"], ["% espera > 20 s", "sin dato"]
+    ["Recibidas", "sin dato"], ["% atendidas", "sin dato"], ["Abandonadas", "sin dato"]
   ];
   if(enc === null) sinDato.push(["Encuestas", "sin dato"]);
   if(sinDato.length){
@@ -2276,6 +2358,7 @@ window.__sup.listFirst = function(){
 window.__sup.fichaAbierta = function(){ return !ficha.hidden; };
 window.__sup.fichaTexto = function(){ return fichaBody.textContent; };
 window.__sup.openFicha = openFicha;
+window.__sup.reabrirFicha = function(){ if(selectedN !== null && !ficha.hidden) openFicha(selectedN); };
 window.__sup.setSearch = function(q){ searchInput.value = q; renderList(); };
 window.__sup.setSort = setSort;
 })();
@@ -4775,10 +4858,54 @@ var CAMP_FICHAS = {
         {label:"Pendiente", val:"4 s (0,9 %)", s:4, cls:"camp-tmo-pen"},
   ]},
 };
+/* ---------- Dato en vivo por asesor (JSON del publicador, 2026-11-30) ----------
+   window.__vivoAsesor lo expone el bloque de datos en vivo al final del
+   documento; antes de que llegue (o si el fetch falla) es undefined y la
+   ficha se comporta como antes. Cada lectura se guarda antes de formatear:
+   un null nunca tumba el render. */
+function esNumV(x){ return typeof x === "number" && isFinite(x); }
+function vivoDe(nombre){
+  if(typeof window.__vivoAsesor !== "function") return null;
+  try { return window.__vivoAsesor(nombre) || null; } catch(e){ return null; }
+}
+/* NS por asesor (fórmula de Jonathan): a.ns si el JSON ya lo trae; si no,
+   1 − demoradas/atendidas. Atendidas 0 o null → null = sin dato. */
+function nsVivo(V){
+  if(!V) return null;
+  if(esNumV(V.ns)) return V.ns;
+  if(esNumV(V.atendidas) && V.atendidas > 0 && esNumV(V.demoradas)) return 100 * (1 - V.demoradas / V.atendidas);
+  return null;
+}
+function fmtSegS(s){
+  if(!esNumV(s)) return "sin dato";
+  if(s === 0) return "0 s";
+  if(s < 60) return s + " s";
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+function fcrCamp(V, F){
+  if(V) return esNumV(V.fcr) ? fmtPct(V.fcr) : '<span class="camp-sin-dato">sin dato</span>';
+  return (F && F.fcr !== null) ? F.fcr : '<span class="camp-sin-dato">sin dato</span>';
+}
+function transfCamp(V, F){
+  if(V){
+    if(!esNumV(V.transferidas) && !esNumV(V.pct_transferencias)) return '<span class="camp-sin-dato">sin dato</span>';
+    var t = esNumV(V.transferidas) ? fmtInt(V.transferidas) : "sin dato";
+    var pc = esNumV(V.pct_transferencias) ? fmtPct(V.pct_transferencias) : null;
+    return pc === null ? t : t + " (" + pc + ")";
+  }
+  return (F && F.transf !== null) ? F.transf : '<span class="camp-sin-dato">sin dato</span>';
+}
+function ocupCamp(V, F){
+  if(V) return esNumV(V.ocupacion_pct) ? fmtPct(V.ocupacion_pct) : '<span class="camp-sin-dato">sin dato</span>';
+  return (F && F.ocup !== null) ? F.ocup : '<span class="camp-sin-dato">sin dato</span>';
+}
+/* Última estación de persona abierta (para repintarla al llegar el vivo). */
+var lastPersonSt = null;
 /* ---------- Ficha de persona (asesor real o estación sin nombre) ---------- */
 function openPersonFicha(st){
   if(!st) return;
   viewKind = "person"; viewCall = null; viewSup = null; fichaZoneKey = null;
+  if(st.asesorReal) lastPersonSt = st;
   limpiarAtienden();
   document.querySelectorAll(".camp-table tbody tr").forEach(function(tr){
     tr.classList.remove("camp-row-active");
@@ -4794,31 +4921,56 @@ function openPersonFicha(st){
     pb.className = "camp-pareto";
     pb.style.background = CARTERA_BADGE_BG[st.zone.key] || badgeBgForWhite(CARTERA_COLOR[st.zone.key]);
     var F = CAMP_FICHAS[a.nombre];
-    /* Encuestas NPS: mismo dato que la ficha del Supervisor (fila NPS de
-       Percentiles en FICHAS_ASESOR, vía __sup.encuestasDe). Sin el hook,
-       sin dato como antes. */
-    var encCamp = (window.__sup && window.__sup.encuestasDe) ? window.__sup.encuestasDe(a.nombre) : null;
+    /* Dato en vivo (2026-11-30): el JSON del publicador trae por_asesor y
+       llena los campos que la ficha rica solo tenía para 3 asesores. El
+       vivo manda sobre la ficha rica (corte 25 nov); sin vivo para este
+       asesor, se queda la ficha rica o «sin dato», nunca se inventa. */
+    var V = vivoDe(a.nombre);
+    var nsV = nsVivo(V);
+    /* Encuestas NPS: vivo primero; si no, el mismo dato que la ficha del
+       Supervisor (fila NPS de Percentiles en FICHAS_ASESOR, vía
+       __sup.encuestasDe). Sin el hook, sin dato como antes. */
+    var encCamp = (V && esNumV(V.encuestas)) ? V.encuestas :
+      ((window.__sup && window.__sup.encuestasDe) ? window.__sup.encuestasDe(a.nombre) : null);
     document.getElementById("camp-fichaFields").innerHTML =
       "<dt>Estación</dt><dd>" + st.id + " · " + STATES[st.state].label + "</dd>" +
       "<dt>Cartera</dt><dd>" + st.zone.name + "</dd>" +
       "<dt>Atendidas</dt><dd>" + fmtInt(a.at) + "</dd>" +
       "<dt>TMO</dt><dd>" + a.tmo + "</dd>" +
       "<dt>NPS</dt><dd>" + (a.nps === null ? '<span class="camp-sin-dato">sin dato</span>' : fmtNps(a.nps)) + "</dd>" +
-      "<dt>FCR</dt><dd>" + (F && F.fcr !== null ? F.fcr : '<span class="camp-sin-dato">sin dato</span>') + "</dd>" +
-      "<dt>Transferencias</dt><dd>" + (F && F.transf !== null ? F.transf : '<span class="camp-sin-dato">sin dato</span>') + "</dd>" +
-      "<dt>Ocupación</dt><dd>" + (F && F.ocup !== null ? F.ocup : '<span class="camp-sin-dato">sin dato</span>') + "</dd>" +
+      "<dt>FCR</dt><dd>" + fcrCamp(V, F) + "</dd>" +
+      "<dt>Transferencias</dt><dd>" + transfCamp(V, F) + "</dd>" +
+      "<dt>Ocupación</dt><dd>" + ocupCamp(V, F) + "</dd>" +
       "<dt>Recibidas</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
-      "<dt>Demoradas</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
-      "<dt>NS</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
-      "<dt>ASA</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
-      "<dt>Espera media</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
-      "<dt>% espera &gt; 20 s</dt><dd><span class=\"camp-sin-dato\">sin dato</span></dd>" +
-      "<dt>Encuestas NPS</dt><dd>" + (encCamp === null ? '<span class="camp-sin-dato">sin dato</span>' : fmtInt(encCamp)) + "</dd>";
-    if(F){
-      /* Composición del TMO de este asesor (ficha leída en vivo, 25 nov 2026).
-         Solo existe para los 3 asesores con ficha leída. */
-      document.getElementById("camp-tmoComp").innerHTML = F.comp.map(function(r){
-        var pct = Math.max(0, Math.min(100, r.s / F.tmoS * 100));
+      "<dt>Demoradas</dt><dd>" + (V && esNumV(V.demoradas) ? fmtInt(V.demoradas) : '<span class="camp-sin-dato">sin dato</span>') + "</dd>" +
+      "<dt>NS</dt><dd>" + (nsV === null ? '<span class="camp-sin-dato">sin dato</span>' : fmtPct(nsV)) + "</dd>" +
+      "<dt>ASA</dt><dd>" + (V && esNumV(V.asa_seg) ? V.asa_seg + " s" : '<span class="camp-sin-dato">sin dato</span>') + "</dd>" +
+      "<dt>Espera media</dt><dd>" + (V && esNumV(V.espera_media_seg) ? V.espera_media_seg + " s" : '<span class="camp-sin-dato">sin dato</span>') + "</dd>" +
+      "<dt>% espera &gt; 20 s</dt><dd>" + (V && esNumV(V.pct_espera_mayor_20) ? fmtPct(V.pct_espera_mayor_20) : '<span class="camp-sin-dato">sin dato</span>') + "</dd>" +
+      "<dt>Encuestas NPS</dt><dd>" + (encCamp === null ? '<span class="camp-sin-dato">sin dato</span>' : fmtInt(encCamp)) + "</dd>" +
+      "<dt>ID de asesor</dt><dd>" + (V && typeof V.login === "string" && V.login ? V.login : '<span class="camp-sin-dato">sin dato</span>') + "</dd>";
+    /* Composición del TMO: vivo primero (tmo_componentes_seg), ficha rica
+       si no. */
+    var compRows = null, compTmoS = 0;
+    if(V && V.tmo_componentes_seg && typeof V.tmo_componentes_seg === "object" && esNumV(V.tmo_seg) && V.tmo_seg > 0){
+      var cv = V.tmo_componentes_seg, totV = V.tmo_seg;
+      compRows = [
+        {label:"Conversación", s: esNumV(cv.conversacion) ? cv.conversacion : 0, cls:"camp-tmo-conv"},
+        {label:"Espera", s: esNumV(cv.espera) ? cv.espera : 0, cls:"camp-tmo-esp"},
+        {label:"Poscierre", s: esNumV(cv.poscierre) ? cv.poscierre : 0, cls:"camp-tmo-pos"},
+        {label:"Pendiente", s: esNumV(cv.pendiente) ? cv.pendiente : 0, cls:"camp-tmo-pen"}
+      ].map(function(r){
+        var pct = 100 * r.s / totV;
+        r.val = r.s === 0 ? "0 s" : fmtSegS(r.s) + " (" + fmtDec1(pct) + " %)";
+        return r;
+      });
+      compTmoS = totV;
+    } else if(F){
+      compRows = F.comp; compTmoS = F.tmoS;
+    }
+    if(compRows){
+      document.getElementById("camp-tmoComp").innerHTML = compRows.map(function(r){
+        var pct = Math.max(0, Math.min(100, r.s / compTmoS * 100));
         return '<div class="camp-tmo-row"><span>' + r.label + '</span>' +
           '<span class="camp-tmo-bar"><i class="' + r.cls + '" style="width:' + pct.toFixed(1) + '%"></i></span>' +
           '<span class="camp-tmo-val">' + r.val + '</span></div>';
@@ -4828,10 +4980,9 @@ function openPersonFicha(st){
         '<span class="camp-sin-dato">sin dato</span> en Tableau para este asesor (la composición del TMO solo existe para 3 asesores con ficha leída en vivo).';
     }
     document.getElementById("camp-fichaNote").textContent =
-      "Datos reales de nov 2026 (lista de 77 asesores del tablero, vista Asesores en vivo 25 nov 2026). FCR, transferencias, " +
-      "ocupación y composición del TMO solo existen para 3 asesores con ficha leída en vivo (Karen Fernanda Carrizosa Palacios, " +
-      "Luis Angeles Rodriguez y Daylan Sajid Sanchez Mohedano); para el resto, sin dato en Tableau. NS, demoradas y abandono por " +
-      "asesor: sin dato en Tableau. El estado de la estación es simulación.";
+      "Datos reales de nov 2026: lista de 77 asesores (vista Asesores en vivo 25 nov 2026) + JSON en vivo del publicador (30 nov 2026) para " +
+      "NS, demoradas, ASA, espera media, % espera > 20 s, encuestas, FCR, transferencias, ocupación, composición del TMO e ID de asesor. " +
+      "Recibidas y abandonadas por asesor: sin dato en Tableau (las abandonadas no traen usuario atribuible). El estado de la estación es simulación.";
   } else {
     document.getElementById("camp-fichaTitle").textContent = "Estación " + st.id;
     document.getElementById("camp-fichaSub").textContent =
@@ -5237,6 +5388,7 @@ window.__camp = {
   stationAdvisor: function(id){ var st = stationById(id); return st ? st.asesorReal : null; },
   personasVisibles: function(){ return window.__camp.asesoresVisibles() + walkers.length; },
   openPersona: function(id){ openPersonFicha(stationById(id)); },
+  reabrirPersona: function(){ if(viewKind === "person" && lastPersonSt) openPersonFicha(lastPersonSt); },
   counts: function(){
     var c = {llamada:0, disponible:0, pausa:0, post:0};
     stations.forEach(function(s){ c[s.state]++; });
@@ -5383,6 +5535,53 @@ window.__camp = {
     window.__datosVivo.estado = estado;
     window.__datosVivo.actualizadoISO = iso || null;
     if (resolverListo) resolverListo(window.__datosVivo);
+  }
+
+  /* ---------- Por asesor en vivo (2026-11-30) ----------
+     Llena los «sin dato» rellenables de las fichas de Supervisor y Campañas
+     (Tabla 2 del barrido sin-dato) y la contribución del resto de carteras
+     en Dirección. Las fichas leen window.__vivoAsesor(nombre) al abrirse;
+     si el fetch falla o el JSON no trae por_asesor, quedan como antes
+     (foto fija). Ninguna lectura de null tumba el render: cada campo se
+     guarda antes de formatear. */
+  function normNombre(s) {
+    return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  var vivoMapa = {};
+  window.__vivoAsesores = vivoMapa;
+  window.__vivoAsesor = function (nombre) { return vivoMapa[normNombre(nombre)] || null; };
+  function signoPts(v) {
+    return (v > 0 ? '+' : v < 0 ? '\u2212' : '') + fmtDec1(Math.abs(v)) + ' pts';
+  }
+  function aplicarVivoAsesores(d) {
+    if (!Array.isArray(d.por_asesor)) return;
+    d.por_asesor.forEach(function (a) {
+      if (!a || typeof a.nombre !== 'string') return;
+      vivoMapa[normNombre(a.nombre)] = a;
+    });
+    /* Contribución del resto de carteras (Dirección): aporte de cada cartera
+       al NS de noviembre = peso por volumen × desvío vs NS global. Las 2 de
+       la tabla (COPPEL VIDA, EMPLEADOS) son vs octubre y se quedan como
+       están; aquí van las otras 10. */
+    var nota = document.querySelector('#dir-contribucion .dir-nota');
+    if (nota && Array.isArray(d.por_cartera) && d.por_cartera.length) {
+      var nsG = kpiVal(d, 'ns'), recT = 0;
+      d.por_cartera.forEach(function (r) { if (esNum(r.recibidas)) recT += r.recibidas; });
+      var enTabla = { 'COPPEL VIDA': true, 'EMPLEADOS': true };
+      var partes = [];
+      d.por_cartera.forEach(function (r) {
+        if (!r || enTabla[r.cartera] || !esNum(r.recibidas) || !esNum(r.ns) || !recT || !esNum(nsG)) return;
+        var c = (r.recibidas / recT) * (r.ns - nsG);
+        partes.push(r.cartera + ' ' + signoPts(c) + ' (NS ' + fmtDec1(r.ns) + ' % · ' + fmtInt(r.recibidas) + ' recibidas)');
+      });
+      if (partes.length) {
+        nota.innerHTML = 'Aporte de las otras 10 carteras al NS de nov 2026 (peso por volumen × desvío vs NS global ' +
+          fmtPct(nsG) + '; las 2 de la tabla son vs octubre): ' + partes.join('; ') + '.';
+      }
+    }
+    /* Si una ficha ya estaba abierta al llegar el dato, se repinta. */
+    if (window.__sup && window.__sup.reabrirFicha) { try { window.__sup.reabrirFicha(); } catch (e) {} }
+    if (window.__camp && window.__camp.reabrirPersona) { try { window.__camp.reabrirPersona(); } catch (e) {} }
   }
 
   /* ---------- Formato español ---------- */
@@ -5600,6 +5799,10 @@ window.__camp = {
       else if (t.indexOf('Abandono > 5 s') === 0) valor.textContent = fmtPct(ab);
     });
     if (window.__sup && window.__sup.aplicarVivo) window.__sup.aplicarVivo(d.por_cartera);
+    /* Por asesor en vivo: llena los «sin dato» rellenables de las fichas y
+       la contribución del resto de carteras. Protegido: si algo falla, la
+       foto fija sigue válida y el resto del repintado ya ocurrió. */
+    try { aplicarVivoAsesores(d); } catch (e) { /* sin vivo por asesor */ }
     var supLeyenda = document.querySelectorAll('#sup-heatLegend > span');
     if (supLeyenda.length === 3) {
       var supRecs = d.por_cartera.map(function (r) { return r.recibidas; });
