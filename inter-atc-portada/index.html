@@ -345,12 +345,22 @@
   #bino-examen .ex-gfila b{flex:0 0 auto;color:#0D2340;font-size:12.5px}
   #bino-examen .ex-gfuente{margin-top:8px;font-size:11.5px;font-weight:600;color:#667085}
   #bino-examen .ex-consulto{color:#0E7490;font-weight:700;white-space:nowrap}
-  /* Ver gráfico del tablero (Fase 1, 2026-12-01): el gráfico que se consulta
-     es el componente del tablero clonado dentro del modal (el modal cubre el
-     tablero, así que no se puede apuntar al de detrás). Barras: crecen al
-     abrirse (transition + ancho fijado tras el pintado). Anillo: barre con
-     transition + conteo del valor. Tarjetas: entrada escalonada. */
-  #bino-examen .ex-gbar i{transition:width .6s ease}
+  /* Ver gráfico del tablero (Fase 1, 2026-12-01; animaciones LifeFX, 2026-12-01):
+     el gráfico que se consulta es el componente del tablero clonado dentro
+     del modal (el modal cubre el tablero, así que no se puede apuntar al de
+     detrás). Las barras usan efectos del catálogo LifeFX (galería, 669):
+     base `escalonado` (cascada scaleX, bézier con sobreimpulso) para todas;
+     `resorte-barra` (resorte, sobreimpulso ∝ peso) en rankings por asesor;
+     `acumulado-periodo` (cascada cronológica, easeOutCubic) en la serie por
+     mes; `meta-pulso` (late rojo en riesgo) en misiones por semana. El anillo
+     usa `anillo-progreso` (barrido easeOutCubic + pulso al llegar). El ancho
+     final de cada barra queda fijo en data-w y solo se anima la escala: el
+     dato, el orden y los valores no cambian. Tarjetas: entrada escalonada. */
+  #bino-examen .ex-gbar i{transform-origin:left center}
+  @keyframes exEscX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @keyframes exResorteX{0%{transform:scaleX(0)}16%{transform:scaleX(calc(1 + var(--fxo,.25)))}32%{transform:scaleX(calc(1 - var(--fxo,.25)*.45))}48%{transform:scaleX(calc(1 + var(--fxo,.25)*.18))}64%,100%{transform:scaleX(1)}}
+  @keyframes exMetaBajo{0%,100%{filter:none}50%{filter:drop-shadow(0 0 6px rgba(217,45,32,.95)) saturate(1.3)}}
+  @keyframes exAnilloPulso{0%,100%{opacity:1}50%{opacity:.55}}
   #bino-examen .ring{width:140px;height:140px}
   #bino-examen .ring svg{width:140px;height:140px}
   #bino-examen .ring .track{stroke:#EAECF0}
@@ -380,7 +390,7 @@
     #bino-wrap{transition:none}
     .metric.bino-alerta{box-shadow:0 0 0 3px #D92D20}
     #bino-examen .ex-gbar i,#bino-examen .ring .prog{transition:none !important}
-    #bino-examen .ex-metric{animation:none !important}
+    #bino-examen .ex-metric,#bino-examen .ex-gbar i{animation:none !important}
   }
 </style>
 </head>
@@ -1651,31 +1661,64 @@ function tarjetaHtml(k, v, s, delay){
   return "<div class='metric ex-metric'" + d + "><div class='k'>" + esc(k) + "</div>" +
     "<div class='v'>" + esc(v) + "</div><div class='s'>" + esc(s) + "</div></div>";
 }
-/* Anima el panel ya abierto: las barras crecen (ancho final en data-w, con
-   delay escalonado por fila), el anillo barre (dashoffset final en data-off)
-   y el valor del anillo cuenta de 0 al final. Con reduced-motion, todo va
-   al valor final de golpe. Se llama al abrir el panel, no al pintarlo. */
-function animarPanelGrafico(panel){
+/* Efecto LifeFX por tipo de gráfico (vista de la pregunta). Base `escalonado`
+   para todas las barras; `resorte-barra` en rankings por asesor;
+   `acumulado-periodo` en la serie por mes; `meta-pulso` en misiones por
+   semana (solo las filas en riesgo, data-riesgo="1"). El anillo usa
+   `anillo-progreso`. El ancho final queda fijo en data-w y solo se anima la
+   escala: el dato y el orden no cambian. */
+function efectoBarras(vista){
+  if(vista === "asa-asesor" || vista === "asa-asesor-mejor" ||
+     vista === "atendidas-asesor" || vista === "apoyo") return "resorte";
+  if(vista === "ns-cambio") return "serie";
+  if(vista === "misiones-semana") return "meta";
+  return "escalonado";
+}
+/* Anima el panel ya abierto: las barras entran con su efecto del catálogo
+   (escala desde la izquierda, con delay escalonado por fila), el anillo
+   barre con easeOutCubic y el valor del anillo cuenta con el mismo easing.
+   Con reduced-motion, todo va al valor final de golpe. Se llama al abrir el
+   panel, no al pintarlo. */
+function animarPanelGrafico(panel, vista){
   if(!panel) return;
   var barrasEl = panel.querySelectorAll(".ex-gbar i");
   var progEl = panel.querySelector(".ring .prog");
   var valorEl = panel.querySelector("[data-contar]");
+  var efecto = efectoBarras(vista);
   var fijar = function(){
     barrasEl.forEach(function(el, i){
-      el.style.transitionDelay = (i * 60) + "ms";
-      el.style.width = el.getAttribute("data-w") + "%";
+      var w = el.getAttribute("data-w");
+      el.style.width = w + "%";
+      if(REDUCED) return;
+      /* La escala anima; el ancho ya es el final. */
+      if(efecto === "resorte"){
+        var share = Math.max(0, Math.min(1, parseFloat(w) / 100 || 0));
+        el.style.setProperty("--fxo", (0.12 + share * 1.4).toFixed(3));
+        el.style.animation = "exResorteX 1.2s ease-in-out " + (i * 60) + "ms both";
+      } else if(efecto === "serie"){
+        el.style.animation = "exEscX .9s cubic-bezier(.215,.61,.355,1) " + (i * 80) + "ms both";
+      } else {
+        el.style.animation = "exEscX .55s cubic-bezier(.2,.9,.25,1.15) " + Math.min(i * 60, 500) + "ms both";
+      }
+      /* meta-pulso: la fila en riesgo late en rojo (el gesto es el juicio);
+         el pulso es de filter y la entrada es de transform: conviven. */
+      if(efecto === "meta"){
+        var fila = el.closest ? el.closest(".ex-gfila") : null;
+        if(fila && fila.getAttribute("data-riesgo") === "1")
+          el.style.animation += ", exMetaBajo 1.8s ease-in-out 1s infinite";
+      }
     });
-    if(progEl) progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
+    /* Sin conteo no hay tick: el anillo va al final con su transición. */
+    if(progEl && !valorEl) progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
   };
   if(REDUCED){ fijar(); return; }
-  /* Reapertura: volver a 0 sin transición, para que vuelva a crecer. */
-  barrasEl.forEach(function(el){ el.style.transition = "none"; el.style.width = "0%"; });
+  /* Reapertura: quitar la animación y volver a 0, para que vuelva a crecer. */
+  barrasEl.forEach(function(el){ el.style.animation = "none"; el.style.width = "0%"; });
   if(progEl){ progEl.style.transition = "none"; progEl.style.strokeDashoffset = "502.65"; }
   void panel.offsetWidth; /* reflow: el 0 se pinta antes de fijar el final */
-  barrasEl.forEach(function(el){ el.style.transition = ""; });
   if(progEl) progEl.style.transition = "";
   /* Doble rAF: el estado 0 tiene que pintarse antes de fijar el final,
-     si no la transición no se ve. */
+     si no la animación no se ve. */
   requestAnimationFrame(function(){
     requestAnimationFrame(function(){
       fijar();
@@ -1689,16 +1732,34 @@ function animarPanelGrafico(panel){
           return String(v);
         };
         if(!isNaN(fin)){
+          /* anillo-progreso: barrido y conteo con easeOutCubic, duración
+             según el valor (1,25 s − 0,45·frac), y pulso al llegar. */
+          var frac = Math.max(0, Math.min(1, fin / 100));
+          var dur = (1.25 - 0.45 * frac) * 1000;
+          var easeOutCubic = function(p){ return 1 - Math.pow(1 - p, 3); };
+          if(progEl) progEl.style.transition = "none";
           var t0 = null;
           valorEl.textContent = formatear(0);
           var paso = function(ts){
             if(t0 == null) t0 = ts;
-            var k = Math.min(1, (ts - t0) / 800);
-            valorEl.textContent = formatear(fin * k);
+            var k = Math.min(1, (ts - t0) / dur);
+            var e = easeOutCubic(k);
+            valorEl.textContent = formatear(fin * e);
+            if(progEl) progEl.style.strokeDashoffset = (502.65 * (1 - e * frac)).toFixed(1);
             if(k < 1) requestAnimationFrame(paso);
-            else valorEl.textContent = formatear(fin);
+            else {
+              valorEl.textContent = formatear(fin);
+              if(progEl){
+                progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
+                progEl.style.transition = "";
+                progEl.style.animation = "exAnilloPulso .6s ease";
+                setTimeout(function(){ progEl.style.animation = ""; }, 650);
+              }
+            }
           };
           requestAnimationFrame(paso);
+        } else if(progEl){
+          progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
         }
       }
     });
@@ -1724,8 +1785,9 @@ function graficoPregunta(p){
     filas.forEach(function(f){
       var w = (maxV > minV) ? Math.max(4, Math.round((f.v - minV) / (maxV - minV) * 100)) : 50;
       /* La barra se pinta en 0: animarPanelGrafico fija el ancho final
-         (data-w) tras el pintado, con delay escalonado por fila, así crece. */
-      h += "<div class='ex-gfila'><span class='ex-get'>" + esc(f.et) + "</span>" +
+         (data-w) tras el pintado y aplica su efecto LifeFX (escala desde la
+         izquierda, con delay escalonado por fila). */
+      h += "<div class='ex-gfila'" + (f.riesgo ? " data-riesgo='1'" : "") + "><span class='ex-get'>" + esc(f.et) + "</span>" +
         "<span class='ex-gbar'><i data-w='" + w + "' style='width:0%'></i></span><b>" + esc(f.txt) + "</b></div>";
     });
     return h;
@@ -1826,7 +1888,7 @@ function graficoPregunta(p){
         if(c.abandono_gt5 != null && c.abandono_gt5 > 5) fails++;
         var at = (c.recibidas && c.atendidas != null) ? (c.atendidas / c.recibidas * 100) : null;
         if(at != null && at <= 90) fails++;
-        return {et: c.cartera, v: fails, txt: fails + " en riesgo · NS " + fmtPct1(c.ns)};
+        return {et: c.cartera, v: fails, txt: fails + " en riesgo · NS " + fmtPct1(c.ns), riesgo: fails > 0 ? 1 : 0};
       }).sort(function(a,b){ return b.v - a.v; });
       return barras("Misiones en riesgo esta semana (más arriba)", riesgos, 0, 4) +
         dondeHtml("Las misiones se ven en la ficha de cada asesor en el <b>Piso 3D</b>.", "piso3d") + pie();
@@ -2307,7 +2369,7 @@ function lanzarExamen(forzado){
         if(panel.hidden){
           if(!panel.innerHTML) panel.innerHTML = graficoPregunta(p);
           panel.hidden = false;
-          animarPanelGrafico(panel);
+          animarPanelGrafico(panel, p.vista);
           consulto[idx] = true;
           btnGraf.textContent = "Ocultar gráfico";
         } else {
