@@ -102,7 +102,7 @@ footer { color: var(--mut); font-size: 12px }
 </div>
 
 <script>
-// LifeFX v1.1 · build 2026-11-30 23:45 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
+// LifeFX v1.1 · build 2026-12-01 00:18 · generado por construir.py — no editar a mano; editar nucleo-lifefx.js y efectos/*.js
 // ===== LifeFX · biblioteca de animaciones para data apps (BINATSA) =====
 // Núcleo: utilidades, motor de partículas, registro de efectos, clasificación de gráficas y ciclo de animación.
 // Cada efecto vive en efectos/*.js y se registra con LifeFX.efecto(nombre, { para, descripcion, costo, aplicar(ctx) }).
@@ -490,20 +490,59 @@ LifeFX.efecto('alarma-numero', { titulo: 'Alarma de número', para: ['cifras'], 
 } });
 (function () { var s = document.createElement('style'); s.textContent = '.lifeAlarma{animation:lifeAlarma 1.6s ease-in-out infinite}@keyframes lifeAlarma{0%,100%{text-shadow:0 0 var(--la0,2px) rgba(227,73,72,.3)}50%{text-shadow:0 0 var(--la1,14px) rgba(227,73,72,.85),0 0 var(--la2,26px) rgba(227,73,72,.45)}}'; document.head.appendChild(s); })();
 
+// ---- efectos/area-apilada.js ----
+// NUEVO · Área apilada: el borde superior de cada área ondula leve; la capa superior respira.
+// Tipo 'area-apilada': el clasificador de nucleo-lifefx.js NO detecta este tipo (las áreas con
+// relleno no son líneas ni rectángulos), así que solo se activa con data-fx explícito:
+// data-fx="area-apilada:ola-area". El DRAW de la galería dibuja cada borde superior como path
+// con trazo (data-area="borde") para que el clasificador encuentre al menos el grupo 'lineas',
+// y marca las capas con data-area="capa" (data-capa="2" es la superior).
+LifeFX.efecto('ola-area', { titulo: 'Ola de área', para: ['area-apilada'], costo: 'bajo', descripcion: 'El borde superior de cada área ondula leve; la capa superior respira.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxOlaArea) return; svg.__fxOlaArea = 1;
+  [].forEach.call(svg.querySelectorAll('[data-area="borde"]'), function (p, i) {
+    p.style.animation = 'lifeOlaBorde 3.2s ease-in-out ' + (i * 0.5).toFixed(2) + 's infinite';
+  });
+  var top = svg.querySelector('[data-area="capa"][data-capa="2"]');
+  if (top) top.style.animation = 'lifeOlaRespira 3.6s ease-in-out infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeOlaBorde{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}@keyframes lifeOlaRespira{0%,100%{opacity:.85}50%{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/boxplot.js ----
+// NUEVO · Caja y bigotes: la línea de la mediana late suave; los valores atípicos parpadean.
+// Tipo 'boxplot': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como treemap),
+// así que solo se activa con data-fx explícito: data-fx="boxplot:caja-pulso".
+// El DRAW de la galería marca la mediana con data-box="mediana" y los atípicos con
+// data-box="atipico"; una caja real debe marcarlos igual para que el efecto los encuentre.
+LifeFX.efecto('caja-pulso', { titulo: 'Mediana que late', para: ['boxplot'], costo: 'muy bajo', descripcion: 'La línea de la mediana late suave; los valores atípicos parpadean.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxCaja) return; svg.__fxCaja = 1;
+  [].forEach.call(svg.querySelectorAll('[data-box="mediana"]'), function (l, i) {
+    l.style.transformBox = 'fill-box'; l.style.transformOrigin = 'center';
+    l.style.animation = 'lifeCajaMediana 2s ease-in-out ' + (i * 0.25).toFixed(2) + 's infinite';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-box="atipico"]'), function (p, i) {
+    p.style.animation = 'lifeCajaAtipico 1.8s ease-in-out ' + (i * 0.4).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeCajaMediana{0%,100%{opacity:1;transform:scaleX(1)}50%{opacity:.45;transform:scaleX(1.12)}}@keyframes lifeCajaAtipico{0%,70%,100%{opacity:1}80%{opacity:.15}90%{opacity:1}}'; document.head.appendChild(s); })();
+
 // ---- efectos/brillo-barrido.js ----
-// Destello diagonal que barre toda la gráfica cada pocos segundos.
-LifeFX.efecto('brillo-barrido', { titulo: 'Barrido de brillo', para: ['barras-h', 'barras-v', 'treemap'], costo: 'muy bajo', descripcion: 'Un brillo cruza la gráfica de lado a lado cada pocos segundos.', aplicar: function (c) {
+// Destello diagonal que barre toda la gráfica cada 8 segundos: la banda de
+// luz cruza en diagonal (~25°) en vez de lado a lado.
+LifeFX.efecto('brillo-barrido', { titulo: 'Barrido de brillo', para: ['barras-h', 'barras-v', 'treemap'], costo: 'muy bajo', descripcion: 'Un brillo cruza la gráfica en diagonal cada 8 segundos.', aplicar: function (c) {
   var u = c.u, w = u.num(c.svg, 'width'), h = u.num(c.svg, 'height'), id = u.id('sh'), g = u.mk('linearGradient', { id: id, x1: 0, x2: 1, y1: 0, y2: 0 });
   [['0', 0], ['0.5', 0.6], ['1', 0]].forEach(function (s) { g.appendChild(u.mk('stop', { offset: s[0], 'stop-color': '#fff', 'stop-opacity': s[1] })); }); u.defs(c.svg).appendChild(g);
   var cp = u.id('cp'), clip = u.mk('clipPath', { id: cp }); c.marks.forEach(function (m) { clip.appendChild(m.cloneNode(false)); }); u.defs(c.svg).appendChild(clip);
-  var grp = u.mk('g', { 'clip-path': 'url(#' + cp + ')' }), r = u.mk('rect', { x: -w * 0.3, y: 0, width: w * 0.22, height: h, fill: 'url(#' + id + ')' });
-  r.appendChild(u.mk('animate', { attributeName: 'x', values: [-w * 0.3, -w * 0.3, w * 1.05].join(';'), keyTimes: '0;0.7;1', dur: (6 + Math.random() * 3).toFixed(1) + 's', repeatCount: 'indefinite' }));
+  var grp = u.mk('g', { 'clip-path': 'url(#' + cp + ')' }), r = u.mk('rect', { x: -w * 0.3, y: -h * 0.3, width: w * 0.22, height: h * 1.6, fill: 'url(#' + id + ')', transform: 'rotate(25 ' + (w / 2) + ' ' + (h / 2) + ')' });
+  r.appendChild(u.mk('animate', { attributeName: 'x', values: [-w * 0.3, -w * 0.3, w * 1.05].join(';'), keyTimes: '0;0.7;1', dur: '8s', repeatCount: 'indefinite' }));
   grp.appendChild(r); u.layer(c.svg).appendChild(grp);
 } });
 
 // ---- efectos/brillo-numero.js ----
-// NUEVO · Brillo de número: un barrido de brillo cruza la cifra cada cierto tiempo; en los números en rojo el barrido es más frecuente.
-// El barrido es una banda diagonal luminosa (pseudo-elemento) que atraviesa el número sin tocar su texto ni su layout.
+// NUEVO · Brillo de número: un baño de luz radial aparece y se desvanece sobre
+// la cifra, en su sitio (sin viajar por el número); en los números en rojo es más frecuente.
+// El resplandor es un pseudo-elemento radial sobre el número, sin tocar su texto ni su layout.
 // Activar con LifeFX.config({ mapa: { cifras: 'brillo-numero' } }) o por elemento con data-fx-num="brillo-numero".
 LifeFX.esRojoCifra = LifeFX.esRojoCifra || function (el) {
   if (!el) return false;
@@ -520,20 +559,57 @@ LifeFX.brilloNum = function (el) {
   if (window.getComputedStyle(el).display === 'inline') el.style.display = 'inline-block'; // el ::after necesita caja; a bloque no se le toca el layout
   el.style.position = 'relative';
   el.style.overflow = 'hidden';
-  el.style.setProperty('--lbDur', LifeFX.esRojoCifra(el) ? '1.6s' : '4.5s'); // en rojo el barrido es más frecuente
+  el.style.setProperty('--lbDur', LifeFX.esRojoCifra(el) ? '1.6s' : '4.5s'); // en rojo el baño de luz es más frecuente
   el.classList.add('lifeBrilloNum');
 };
-LifeFX.efecto('brillo-numero', { titulo: 'Brillo de número', para: ['cifras'], costo: 'muy bajo', descripcion: 'Un barrido de brillo cruza la cifra cada cierto tiempo; en los números en rojo el barrido es más frecuente.', aplicar: function (c) {
+LifeFX.efecto('brillo-numero', { titulo: 'Brillo de número', para: ['cifras'], costo: 'muy bajo', descripcion: 'Un baño de luz radial aparece y se desvanece sobre la cifra, en su sitio; en los números en rojo es más frecuente.', aplicar: function (c) {
   var root = (c && c.svg && c.svg.closest) ? (c.svg.closest('.panel') || document) : document;
   [].forEach.call(root.querySelectorAll('.kpi .v, .scv, .gv .v, .big, .kv'), function (el) { LifeFX.brilloNum(el); });
 } });
-(function () { var s = document.createElement('style'); s.textContent = '.lifeBrilloNum::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-160%);animation:lifeBrilloNum var(--lbDur,4.5s) linear infinite;pointer-events:none}@keyframes lifeBrilloNum{0%{transform:translateX(-160%);opacity:0}8%{opacity:1}35%{transform:translateX(340%);opacity:1}45%,100%{transform:translateX(340%);opacity:0}}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '.lifeBrilloNum::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(255,255,255,.95),rgba(255,255,255,0) 70%);opacity:0;animation:lifeBrilloNum var(--lbDur,4.5s) ease-in-out infinite;pointer-events:none}@keyframes lifeBrilloNum{0%,100%{opacity:0}50%{opacity:1}}'; document.head.appendChild(s); })();
+
+// ---- efectos/bullet.js ----
+// NUEVO · Bala (KPI vs. meta): la barra se llena hasta el valor; la marca de meta destella en verde si se cruza, en rojo si no.
+// Tipo 'bullet': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como barras-h),
+// así que solo se activa con data-fx explícito: data-fx="bullet:bala-meta".
+// El DRAW de la galería marca las formas con data-bullet="banda|valor|meta" y pone el valor y la
+// meta en el svg (data-valor / data-meta); una bala real debe marcarlas igual.
+LifeFX.efecto('bala-meta', { titulo: 'Bala contra la meta', para: ['bullet'], costo: 'muy bajo', descripcion: 'La barra se llena hasta el valor; la marca de meta destella en verde si se cruza, en rojo si no.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxBala) return; svg.__fxBala = 1;
+  var valor = svg.querySelector('[data-bullet="valor"]');
+  if (valor) { valor.style.transformBox = 'fill-box'; valor.style.transformOrigin = 'left center'; valor.style.animation = 'lifeBalaLlena 3s ease-out infinite'; }
+  var meta = svg.querySelector('[data-bullet="meta"]');
+  if (meta) {
+    var v = parseFloat(svg.getAttribute('data-valor')), m = parseFloat(svg.getAttribute('data-meta'));
+    var cruza = isFinite(v) && isFinite(m) && v >= m;
+    meta.setAttribute('stroke', cruza ? '#1baf7a' : '#e34948'); // verde si se cruza, rojo si no
+    meta.style.animation = 'lifeBalaMeta 1.6s ease-in-out infinite';
+  }
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeBalaLlena{0%{transform:scaleX(0)}45%,100%{transform:scaleX(1)}}@keyframes lifeBalaMeta{0%,100%{opacity:1}50%{opacity:.3}}'; document.head.appendChild(s); })();
 
 // ---- efectos/burbujas-barra.js ----
 // Burbujas que suben dentro de cada barra vertical (efervescencia). Tasa ∝ altura de la barra.
 LifeFX.efecto('burbujas-barra', { titulo: 'Efervescencia', para: ['barras-v'], costo: 'medio', descripcion: 'Burbujas suben dentro de cada barra; las altas burbujean más.', aplicar: function (c) {
   c.marks.forEach(function (m, i) { var em = c.u.emisor(c.svg, m, 'rise', { col: '#ffffff' }); if (em) em.rate = 0.4 + 9 * c.shares[i]; });
 } });
+
+// ---- efectos/calendario.js ----
+// NUEVO · Calendario de calor: la celda de hoy late; el peor día destella en ámbar.
+// Tipo 'calendario': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como calor),
+// así que solo se activa con data-fx explícito: data-fx="calendario:dia-pulso".
+// El DRAW de la galería marca la celda de hoy con data-dia="hoy" y la peor con data-dia="peor";
+// un calendario real debe marcarlas igual para que el efecto las encuentre.
+LifeFX.efecto('dia-pulso', { titulo: 'Día que late', para: ['calendario'], costo: 'muy bajo', descripcion: 'La celda de hoy late; el peor día destella en ámbar.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxDia) return; svg.__fxDia = 1;
+  var hoy = svg.querySelector('[data-dia="hoy"]');
+  if (hoy) { hoy.style.transformBox = 'fill-box'; hoy.style.transformOrigin = 'center'; hoy.style.animation = 'lifeDiaHoy 2s ease-in-out infinite'; }
+  var peor = svg.querySelector('[data-dia="peor"]');
+  if (peor) peor.style.animation = 'lifeDiaPeor 2.4s ease-in-out infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeDiaHoy{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}@keyframes lifeDiaPeor{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6) saturate(1.2)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/calor-onda.js ----
 // NUEVO · Mapa de calor: una onda diagonal recorre las celdas; brillan más las celdas de mayor intensidad.
@@ -1388,43 +1464,64 @@ LifeFX.global('entrada', { descripcion: 'Animación de entrada de cada gráfica 
 } });
 
 // ---- efectos/escaner.js ----
-// Línea de escaneo que barre la gráfica de izquierda a derecha e ilumina la barra que toca.
+// Línea de escaneo que barre la gráfica e ilumina la barra que toca.
+// En barras-v es una línea horizontal que baja de arriba abajo e ilumina la
+// punta de cada barra al pasar; en barras-h conserva la barra vertical
+// que cruza de izquierda a derecha.
 (function () {
   var sc = [];
-  LifeFX.efecto('escaner', { titulo: 'Escáner', para: ['barras-v', 'barras-h'], costo: 'bajo', descripcion: 'Una línea de luz recorre la gráfica e ilumina cada barra al pasar.', aplicar: function (c) {
-    var u = c.u, w = u.num(c.svg, 'width'), h = u.num(c.svg, 'height'), id = u.id('sc'), g = u.mk('linearGradient', { id: id });
+  LifeFX.efecto('escaner', { titulo: 'Escáner', para: ['barras-v', 'barras-h'], costo: 'bajo', descripcion: 'Una línea de luz recorre la gráfica e ilumina cada barra al pasar: horizontal en barras verticales, vertical en barras horizontales.', aplicar: function (c) {
+    var u = c.u, w = u.num(c.svg, 'width'), h = u.num(c.svg, 'height'), id = u.id('sc'), horizontal = c.tipo === 'barras-v';
+    var g = u.mk('linearGradient', { id: id });
+    if (horizontal) { g.setAttribute('x1', 0); g.setAttribute('y1', 0); g.setAttribute('x2', 0); g.setAttribute('y2', 1); }
     [['0', 0], ['0.5', 0.5], ['1', 0]].forEach(function (s) { g.appendChild(u.mk('stop', { offset: s[0], 'stop-color': '#2a78d6', 'stop-opacity': s[1] })); }); u.defs(c.svg).appendChild(g);
-    var bar = u.mk('rect', { x: -30, y: 0, width: 30, height: h, fill: 'url(#' + id + ')' }); u.layer(c.svg).appendChild(bar);
-    sc.push({ svg: c.svg, bar: bar, marks: c.marks, w: w, x: -30, u: u });
+    var bar = horizontal
+      ? u.mk('rect', { x: 0, y: -30, width: w, height: 12, fill: 'url(#' + id + ')' })
+      : u.mk('rect', { x: -30, y: 0, width: 30, height: h, fill: 'url(#' + id + ')' });
+    u.layer(c.svg).appendChild(bar);
+    sc.push({ svg: c.svg, bar: bar, marks: c.marks, w: w, h: h, x: -30, y: -30, horizontal: horizontal, u: u });
   } });
   LifeFX.tick(function (dt) {
     for (var i = sc.length - 1; i >= 0; i--) {
       var s = sc[i]; if (!s.bar.isConnected) { sc.splice(i, 1); continue; } if (!s.u.vis(s.svg)) continue;
-      s.x += dt * s.w / 3.2; if (s.x > s.w + 40) s.x = -60; s.bar.setAttribute('x', s.x.toFixed(1));
-      s.marks.forEach(function (m) { var x = s.u.num(m, 'x'), w = s.u.num(m, 'width'); var on = s.x + 15 >= x && s.x + 15 <= x + w; if (on !== !!m.__sc) { m.__sc = on; m.style.filter = on ? 'brightness(1.3) drop-shadow(0 0 6px rgba(42,120,214,.8))' : ''; } });
+      if (s.horizontal) {
+        s.y += dt * s.h / 3.2; if (s.y > s.h + 40) s.y = -60; s.bar.setAttribute('y', s.y.toFixed(1));
+        s.marks.forEach(function (m) { var y = s.u.num(m, 'y'), hh = s.u.num(m, 'height'); var on = s.y + 6 >= y && s.y + 6 <= y + hh; if (on !== !!m.__sc) { m.__sc = on; m.style.filter = on ? 'brightness(1.3) drop-shadow(0 0 6px rgba(42,120,214,.8))' : ''; } });
+      } else {
+        s.x += dt * s.w / 3.2; if (s.x > s.w + 40) s.x = -60; s.bar.setAttribute('x', s.x.toFixed(1));
+        s.marks.forEach(function (m) { var x = s.u.num(m, 'x'), w = s.u.num(m, 'width'); var on = s.x + 15 >= x && s.x + 15 <= x + w; if (on !== !!m.__sc) { m.__sc = on; m.style.filter = on ? 'brightness(1.3) drop-shadow(0 0 6px rgba(42,120,214,.8))' : ''; } });
+      }
     }
   });
 })();
 
 // ---- efectos/estalla-burbuja.js ----
-// Las burbujas destellan por turnos: un brillo crece dentro de la burbuja y se apaga.
+// Las burbujas destellan por turnos: una estrella blanca de 4 puntas aparece
+// dentro de la burbuja y se apaga (no un círculo que crece, para no repetir
+// el anillo de ondas).
 // Mecanismo: cada cierto tiempo se elige una burbuja con probabilidad ∝ su peso
-// (c.u.wpick sobre c.ws) y se dispara un destello: un círculo de relleno blanco dentro
-// de la burbuja que crece (animación CSS lifeBurst) y se desvanece sin salir de ella.
+// (c.u.wpick sobre c.ws) y se dispara un destello: una estrella de 4 puntas
+// blanca dentro de la burbuja que crece (animación CSS lifeBurst) y se desvanece
+// sin salir de ella.
 (function () {
   var grupos = [];
   var st = document.createElement('style');
   st.textContent = '@keyframes lifeBurst{0%{opacity:0;transform:scale(.12)}30%{opacity:.55;transform:scale(.62)}100%{opacity:0;transform:scale(1)}}';
   document.head.appendChild(st);
-  LifeFX.efecto('estalla-burbuja', { titulo: 'Estalla burbuja', para: ['burbujas'], costo: 'bajo', descripcion: 'Destellos por turnos dentro de las burbujas; las grandes destellan más seguido.', aplicar: function (c) {
+  LifeFX.efecto('estalla-burbuja', { titulo: 'Estalla burbuja', para: ['burbujas'], costo: 'bajo', descripcion: 'Una estrella de 4 puntas destella por turnos dentro de las burbujas; las grandes destellan más seguido.', aplicar: function (c) {
     grupos.push({ svg: c.svg, cs: c.marks, ws: c.ws, t: 0.2, u: c.u, vivos: 0 });
   } });
+  function estrella(cx, cy, R) {
+    var ri = R * 0.28, pts = [];
+    for (var k = 0; k < 8; k++) { var ang = -Math.PI / 2 + k * Math.PI / 4, rad = k % 2 ? ri : R; pts.push((cx + rad * Math.cos(ang)).toFixed(1) + ',' + (cy + rad * Math.sin(ang)).toFixed(1)); }
+    return 'M' + pts.join(' L') + ' Z';
+  }
   LifeFX.tick(function (dt) {
     for (var i = grupos.length - 1; i >= 0; i--) {
       var q = grupos[i], u = q.u; if (!q.cs[0].isConnected) { grupos.splice(i, 1); continue; } if (!u.vis(q.svg)) continue;
       q.t -= dt; if (q.t > 0 || q.vivos >= 3) continue; q.t = 0.55 + Math.random() * 0.5;
       var c = q.cs[u.wpick(q.ws)], m = u.toLocal(c, q.svg) || q.svg.createSVGMatrix(), p = new DOMPoint(u.num(c, 'cx'), u.num(c, 'cy')).matrixTransform(m);
-      var g = u.mk('circle', { cx: p.x, cy: p.y, r: (u.num(c, 'r') * 0.95).toFixed(1), fill: '#fff', opacity: 0 });
+      var g = u.mk('path', { d: estrella(p.x, p.y, u.num(c, 'r') * 0.95), fill: '#fff', opacity: 0 });
       g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center'; g.style.animation = 'lifeBurst 0.9s ease-out forwards';
       u.layer(q.svg).appendChild(g); q.vivos++;
       setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); q.vivos--; }, 950);
@@ -1488,13 +1585,18 @@ LifeFX.efecto('fiebre-calor', { titulo: 'Fiebre de calor', para: ['calor'], cost
 })();
 
 // ---- efectos/franjas.js ----
-// Franjas diagonales que avanzan dentro de cada barra horizontal (barra de progreso). Velocidad ∝ participación.
-LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo', descripcion: 'Franjas en movimiento; la barra más larga avanza más rápido.', aplicar: function (c) {
+// Franjas diagonales teñidas con el color de cada barra, que avanzan dentro
+// de cada barra horizontal (barra de progreso). Se leen como textura de la
+// barra, no como luz: cada franja es el relleno de la barra mezclado con
+// blanco al 25 %. Velocidad ∝ participación.
+LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo', descripcion: 'Franjas teñidas con el color de cada barra, en movimiento; la barra más larga avanza más rápido.', aplicar: function (c) {
   var u = c.u, defs = u.defs(c.svg);
   c.marks.forEach(function (r, i) {
     var share = c.shares[i], id = u.id('st');
+    var rgb = u.rgb(r.getAttribute('fill'));
+    var tinte = rgb ? 'rgb(' + rgb.map(function (v) { return Math.round(v * 0.75 + 255 * 0.25); }).join(',') + ')' : '#fff';
     var pat = u.mk('pattern', { id: id, width: 14, height: 14, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
-    pat.appendChild(u.mk('rect', { width: 6, height: 14, fill: '#fff', 'fill-opacity': 0.38 }));
+    pat.appendChild(u.mk('rect', { width: 6, height: 14, fill: tinte, 'fill-opacity': 0.38 }));
     pat.appendChild(u.mk('animateTransform', { attributeName: 'patternTransform', type: 'translate', additive: 'sum', from: '0 0', to: '14 0', dur: Math.max(0.35, 1.8 - share * 4).toFixed(2) + 's', repeatCount: 'indefinite' }));
     defs.appendChild(pat);
     u.layer(c.svg).appendChild(u.mk('rect', { x: r.getAttribute('x'), y: r.getAttribute('y'), width: r.getAttribute('width'), height: r.getAttribute('height'), rx: r.getAttribute('rx') || 0, fill: 'url(#' + id + ')' }));
@@ -1599,12 +1701,13 @@ LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo',
 // Gotas grandes que viajan por cada banda del flujo y crecen al avanzar, como si acumularan caudal.
 // Proporción: la gota de la banda más ancha nace más grande, crece más y aparece con más frecuencia (todo ∝ h de data-flow).
 // Mecanismo distinto a particulas-flujo (muchas bolitas pequeñas de tamaño fijo) y a pulso-banda (degradado):
-// aquí son pocas gotas grandes (máx. 2 por banda) con radio que crece con el avance y brillo propio.
+// aquí son pocas gotas grandes (máx. 2 por banda) con radio que crece con el avance, estela de 3 puntos
+// menguantes y un anillo de salpicadura al llegar al bloque destino.
 (function () {
   var bandas = [], cssOk = false;
-  LifeFX.efecto('gota-flujo', { titulo: 'Gota de flujo', para: ['flujo'], costo: 'bajo', descripcion: 'Gotas grandes que recorren cada banda y crecen al avanzar; las anchas, más grandes y más frecuentes.', aplicar: function (c) {
+  LifeFX.efecto('gota-flujo', { titulo: 'Gota de flujo', para: ['flujo'], costo: 'bajo', descripcion: 'Gotas grandes que recorren cada banda con estela y salpican al llegar; las anchas, más grandes y más frecuentes.', aplicar: function (c) {
     var u = c.u;
-    if (!cssOk) { cssOk = true; var st = document.createElement('style'); st.textContent = '@keyframes lifeGota{0%,100%{opacity:.9}50%{opacity:.45}} .lifeGota{animation:lifeGota 1.6s ease-in-out infinite}'; document.head.appendChild(st); }
+    if (!cssOk) { cssOk = true; var st = document.createElement('style'); st.textContent = '@keyframes lifeGota{0%,100%{opacity:.9}50%{opacity:.45}} .lifeGota{animation:lifeGota 1.6s ease-in-out infinite}@keyframes lifeSplash{0%{opacity:.8;transform:scale(.3)}100%{opacity:0;transform:scale(1.6)}} .lifeSplash{transform-box:fill-box;transform-origin:center;animation:lifeSplash .8s ease-out forwards}'; document.head.appendChild(st); }
     var tot = 0; c.marks.forEach(function (p) { tot += +(p.getAttribute('data-flow') || '0,0,0,0,0').split(',')[4] || 0; });
     if (!(tot > 0)) return;
     c.marks.forEach(function (p, bi) {
@@ -1622,9 +1725,23 @@ LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo',
     var u = b.u, g = u.mk('g', { 'pointer-events': 'none' });
     var cuerpo = u.mk('circle', { fill: b.col, stroke: '#fff', 'stroke-width': 1.2, opacity: 0 });
     var brillo = u.mk('circle', { fill: '#fff', class: 'lifeGota', opacity: 0.9 });
-    g.appendChild(cuerpo); g.appendChild(brillo); u.layer(b.svg).appendChild(g);
+    g.appendChild(cuerpo); g.appendChild(brillo);
+    // Estela: 3 puntos menguantes del color de la banda, detrás de la gota.
+    var estela = [];
+    for (var k = 0; k < 3; k++) { var e = u.mk('circle', { fill: b.col, opacity: 0 }); g.appendChild(e); estela.push(e); }
+    u.layer(b.svg).appendChild(g);
     var margen = Math.max(0, (b.h - 2 * b.rMax) / 2);
-    b.gotas.push({ g: g, cuerpo: cuerpo, brillo: brillo, t: 0, o: (Math.random() * 2 - 1) * margen });
+    b.gotas.push({ g: g, cuerpo: cuerpo, brillo: brillo, estela: estela, t: 0, o: (Math.random() * 2 - 1) * margen });
+  }
+  function puntoEn(b, g, t) {
+    var mx = (b.f[0] + b.f[2]) / 2;
+    return [b.u.bez(b.f[0], mx, mx, b.f[2], t), b.u.bez(b.f[1] + b.h / 2 + g.o, b.f[1] + b.h / 2 + g.o, b.f[3] + b.h / 2 + g.o, b.f[3] + b.h / 2 + g.o, t)];
+  }
+  function salpicar(b) {
+    // Anillo de salpicadura en el bloque destino al llegar la gota.
+    var anillo = b.u.mk('circle', { cx: b.f[2], cy: b.f[3] + b.h / 2, r: Math.max(3, b.rMax), fill: 'none', stroke: '#fff', 'stroke-width': 2, class: 'lifeSplash' });
+    b.u.layer(b.svg).appendChild(anillo);
+    setTimeout(function () { if (anillo.parentNode) anillo.parentNode.removeChild(anillo); }, 850);
   }
   LifeFX.tick(function (dt) {
     for (var i = bandas.length - 1; i >= 0; i--) {
@@ -1635,14 +1752,22 @@ LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo',
       if (b.timer >= b.intervalo && b.gotas.length < b.max) { b.timer = 0; soltar(b); }
       for (var j = b.gotas.length - 1; j >= 0; j--) {
         var g = b.gotas[j]; g.t += dt / b.dur;
-        if (g.t >= 1 || !g.g.isConnected) { if (g.g.parentNode) g.g.parentNode.removeChild(g.g); b.gotas.splice(j, 1); continue; }
-        var t = g.t, mx = (b.f[0] + b.f[2]) / 2, r = b.r0 + (b.rMax - b.r0) * t;
-        var x = b.u.bez(b.f[0], mx, mx, b.f[2], t), y = b.u.bez(b.f[1] + b.h / 2 + g.o, b.f[1] + b.h / 2 + g.o, b.f[3] + b.h / 2 + g.o, b.f[3] + b.h / 2 + g.o, t);
+        if (g.t >= 1 || !g.g.isConnected) { if (g.t >= 1 && g.g.isConnected) salpicar(b); if (g.g.parentNode) g.g.parentNode.removeChild(g.g); b.gotas.splice(j, 1); continue; }
+        var t = g.t, r = b.r0 + (b.rMax - b.r0) * t, pt = puntoEn(b, g, t);
+        var x = pt[0], y = pt[1];
         g.cuerpo.setAttribute('cx', x.toFixed(1)); g.cuerpo.setAttribute('cy', y.toFixed(1));
         g.cuerpo.setAttribute('r', r.toFixed(1));
         g.cuerpo.setAttribute('opacity', (Math.min(1, t * 8, (1 - t) * 5) * 0.85).toFixed(2));
         g.brillo.setAttribute('cx', (x - r * 0.35).toFixed(1)); g.brillo.setAttribute('cy', (y - r * 0.35).toFixed(1));
         g.brillo.setAttribute('r', Math.max(0.8, r * 0.28).toFixed(1));
+        g.estela.forEach(function (e, k) {
+          var tt = t - (k + 1) * 0.045;
+          if (tt <= 0) { e.setAttribute('opacity', 0); return; }
+          var p2 = puntoEn(b, g, tt), rr = Math.max(0.6, r * (0.55 - k * 0.14));
+          e.setAttribute('cx', p2[0].toFixed(1)); e.setAttribute('cy', p2[1].toFixed(1));
+          e.setAttribute('r', rr.toFixed(1));
+          e.setAttribute('opacity', (0.55 - k * 0.16).toFixed(2));
+        });
       }
     }
   });
@@ -1716,11 +1841,12 @@ LifeFX.efecto('franjas', { titulo: 'Franjas', para: ['barras-h'], costo: 'bajo',
 })();
 
 // ---- efectos/latido.js ----
-// Latido doble tipo corazón; frecuencia ∝ tamaño de la burbuja o del punto.
-LifeFX.efecto('latido', { titulo: 'Latido', para: ['burbujas'], costo: 'muy bajo', descripcion: 'Laten como corazón; las más grandes laten más seguido.', aplicar: function (c) {
-  c.marks.forEach(function (m, i) { m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center'; m.style.animation = 'fxLatido ' + Math.max(0.7, 2.6 - c.shares[i] * 6).toFixed(2) + 's ease-in-out infinite'; });
+// Latido doble tipo corazón, en ráfagas: dos latidos y una pausa de quietud
+// (el corazón late por pulsos, no sin parar). Frecuencia ∝ tamaño de la burbuja.
+LifeFX.efecto('latido', { titulo: 'Latido', para: ['burbujas'], costo: 'muy bajo', descripcion: 'Laten en ráfagas: dos latidos y una pausa; las más grandes laten más seguido.', aplicar: function (c) {
+  c.marks.forEach(function (m, i) { m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center'; var base = Math.max(0.7, 2.6 - c.shares[i] * 6); m.style.animation = 'fxLatido ' + (base + 1.2).toFixed(2) + 's ease-in-out infinite'; });
 } });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxLatido{0%,40%,100%{transform:scale(1)}10%{transform:scale(1.08)}20%{transform:scale(.98)}30%{transform:scale(1.05)}}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxLatido{0%,32%,100%{transform:scale(1)}8%{transform:scale(1.08)}16%{transform:scale(.98)}24%{transform:scale(1.05)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/linea-meta.js ----
 // NUEVO · Línea de meta: dibuja la meta como línea de referencia con la zona de pico sombreada y marca máximo/mínimo.
@@ -1963,13 +2089,22 @@ LifeFX.efecto('meta-pulso', { titulo: 'Barras contra la meta', para: ['barras-v'
   document.head.appendChild(s); })();
 
 // ---- efectos/mosaico-ola.js ----
-// Ola de brillo que recorre los bloques del treemap según su posición; brillo ∝ área.
-LifeFX.efecto('mosaico-ola', { titulo: 'Ola de mosaico', para: ['treemap', 'calor'], costo: 'muy bajo', descripcion: 'Una ola de luz cruza los bloques; los grandes brillan más.', aplicar: function (c) {
-  var u = c.u, mx = 0, wm = Math.max.apply(null, c.ws.concat([1e-6]));
-  c.marks.forEach(function (r) { mx = Math.max(mx, u.num(r, 'x')); });
-  c.marks.forEach(function (r, i) { r.style.setProperty('--fxg', (1.1 + 0.35 * c.ws[i] / wm).toFixed(2)); r.style.animation = 'lifeHeat 4.5s ease-in-out ' + ((u.num(r, 'x') / (mx || 1)) * 1.5).toFixed(2) + 's infinite'; });
+// Ola ámbar que recorre los bloques de arriba abajo (barrido vertical por y);
+// velo cálido #eda100 sobre cada celda en vez de brillo blanco. Difiere de
+// calor-onda (brillo blanco en diagonal): dirección + color distintos.
+// La opacidad pico del velo es ∝ área del bloque.
+LifeFX.efecto('mosaico-ola', { titulo: 'Ola de mosaico', para: ['treemap', 'calor'], costo: 'muy bajo', descripcion: 'Una ola ámbar recorre los bloques de arriba abajo; los grandes brillan más.', aplicar: function (c) {
+  var u = c.u, my = 0, wm = Math.max.apply(null, c.ws.concat([1e-6]));
+  c.marks.forEach(function (r) { my = Math.max(my, u.num(r, 'y')); });
+  c.marks.forEach(function (r, i) {
+    if (r.__fxVelo) return; r.__fxVelo = 1;
+    var velo = u.mk('rect', { x: r.getAttribute('x'), y: r.getAttribute('y'), width: r.getAttribute('width'), height: r.getAttribute('height'), fill: '#eda100', opacity: 0, 'pointer-events': 'none' });
+    velo.style.setProperty('--fxo', (0.18 + 0.25 * c.ws[i] / wm).toFixed(2));
+    velo.style.animation = 'lifeVeloAmbar 4.5s ease-in-out ' + ((u.num(r, 'y') / (my || 1)) * 1.5).toFixed(2) + 's infinite';
+    if (r.parentNode) r.parentNode.insertBefore(velo, r.nextSibling); else u.layer(c.svg).appendChild(velo);
+  });
 } });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeHeat{0%,78%,100%{filter:none}88%{filter:brightness(var(--fxg,1.2)) saturate(1.25)}}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeVeloAmbar{0%,78%,100%{opacity:0}88%{opacity:var(--fxo,.3)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/nube-dispersion.js ----
 // Nube de dispersión: los puntos derivan suavemente; la deriva es ∝ al radio del punto.
@@ -1993,7 +2128,8 @@ LifeFX.efecto('mosaico-ola', { titulo: 'Ola de mosaico', para: ['treemap', 'calo
 })();
 
 // ---- efectos/numero-tiembla.js ----
-// NUEVO · Número tiembla: la cifra en rojo tiembla sin parar (temblor continuo de 1-2 px, sin cambiar el layout).
+// NUEVO · Número tiembla: la cifra en rojo tiembla en ráfagas — 3 sacudidas
+// y 3 s de quietud — en vez de temblar sin parar (temblor de 1-2 px, sin cambiar el layout).
 // Solo actúa sobre números en rojo; los demás quedan quietos. Respeta "reducir movimiento".
 // Activar con LifeFX.config({ mapa: { cifras: 'numero-tiembla' } }) o por elemento con data-fx-num="numero-tiembla".
 LifeFX.esRojoCifra = LifeFX.esRojoCifra || function (el) {
@@ -2011,36 +2147,56 @@ LifeFX.tiembla = function (el) {
   if (window.getComputedStyle(el).display === 'inline') el.style.display = 'inline-block'; // el transform no aplica a inline; a bloque no se le toca el layout
   el.classList.add('lifeTiembla');
 };
-LifeFX.efecto('numero-tiembla', { titulo: 'Número tiembla', para: ['cifras'], costo: 'muy bajo', descripcion: 'La cifra en rojo tiembla sin parar; si no está en rojo, no se mueve.', aplicar: function (c) {
+LifeFX.efecto('numero-tiembla', { titulo: 'Número tiembla', para: ['cifras'], costo: 'muy bajo', descripcion: 'La cifra en rojo tiembla en ráfagas: tres sacudidas y una pausa; si no está en rojo, no se mueve.', aplicar: function (c) {
   var root = (c && c.svg && c.svg.closest) ? (c.svg.closest('.panel') || document) : document;
   [].forEach.call(root.querySelectorAll('.kpi .v, .scv, .gv .v, .big, .kv'), function (el, i) { el.style.animationDelay = (i * 0.13).toFixed(2) + 's'; LifeFX.tiembla(el); });
 } });
-(function () { var s = document.createElement('style'); s.textContent = '.lifeTiembla{animation:lifeTiembla .18s linear infinite}@keyframes lifeTiembla{0%{transform:translate(0,0)}20%{transform:translate(-1.5px,.5px)}40%{transform:translate(1.5px,-1px)}60%{transform:translate(-1px,-.5px)}80%{transform:translate(1px,1px)}100%{transform:translate(0,0)}}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '.lifeTiembla{animation:lifeTiembla 3.54s linear infinite}@keyframes lifeTiembla{0%{transform:translate(0,0)}3%{transform:translate(-1.5px,.5px)}6%{transform:translate(1.5px,-1px)}9%{transform:translate(-1px,-.5px)}12%{transform:translate(1px,1px)}15%,100%{transform:translate(0,0)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/odometro.js ----
-// NUEVO · Odómetro: los dígitos de una cifra ruedan hasta su valor (alternativa al contador). Activar con LifeFX.config({ mapa: { cifras: 'odometro' } })
+// NUEVO · Odómetro: los dígitos de una cifra ruedan hasta su valor (alternativa al contador).
+// Efecto de actualización: al cambiar el dato solo ruedan los dígitos que cambiaron
+// (como un marcador mecánico) y el dígito cambiado lleva un subrayado breve.
+// No aplicar contador y odómetro al mismo número: compiten por el mismo elemento.
+// Activar con LifeFX.config({ mapa: { cifras: 'odometro' } })
 // o por elemento con data-fx-num="odometro". Conserva el texto final exacto para lectores de pantalla.
+// La actualización llega cuando la app reescribe el texto del elemento (lo que borra
+// las tiras) y vuelve a llamar a LifeFX.odometro: el valor anterior guardado en
+// __odoValor se compara dígito a dígito con el nuevo.
 LifeFX.odometro = function (el) {
-  if (el.__odo) return; var txt = el.textContent; if (!/\d/.test(txt)) return; el.__odo = 1;
-  el.setAttribute('aria-label', txt); el.textContent = '';
+  if (!el) return; var txt = el.textContent; if (!/\d/.test(txt)) return;
+  var previo = el.__odoValor || null;
+  var esActualizacion = !!el.__odo && !el.querySelector('.odo') && !!previo && previo !== txt;
+  if (el.__odo && !esActualizacion) return;
+  el.__odo = 1;
+  el.setAttribute('aria-label', txt); el.__odoValor = txt; el.textContent = '';
   var wrap = document.createElement('span'); wrap.className = 'odo'; wrap.setAttribute('aria-hidden', 'true');
+  var reducido = window.LifeFX && LifeFX.reducido;
   txt.split('').forEach(function (ch, i) {
     if (!/\d/.test(ch)) { var s = document.createElement('span'); s.textContent = ch; wrap.appendChild(s); return; }
     var col = document.createElement('span'); col.className = 'odoC'; var strip = document.createElement('span'); strip.className = 'odoS';
     for (var d = 0; d <= 9; d++) { var x = document.createElement('span'); x.textContent = d; strip.appendChild(x); }
     col.appendChild(strip); wrap.appendChild(col);
-    strip.style.transform = 'translateY(0)'; setTimeout(function () { strip.style.transition = 'transform ' + (0.9 + i * 0.07).toFixed(2) + 's cubic-bezier(.2,.9,.25,1.05)'; strip.style.transform = 'translateY(-' + (+ch) + '0%)'; }, 30);
+    var digitoPrevio = previo ? previo.split('')[i] : null;
+    // Si cambia la longitud, todos los dígitos se consideran cambiados y ruedan desde su valor previo (o desde 0).
+    var cambio = esActualizacion && (!previo || previo.length !== txt.length || digitoPrevio !== ch);
+    var desde = (digitoPrevio && /\d/.test(digitoPrevio)) ? +digitoPrevio : 0;
+    if (esActualizacion && !cambio) { strip.style.transform = 'translateY(-' + (+ch) + '0%)'; return; } // dígito sin cambio: fijo, no rueda
+    if (cambio) { strip.style.transform = 'translateY(-' + desde + '0%)'; col.classList.add('odoCambio'); setTimeout(function () { col.classList.remove('odoCambio'); }, 1200); }
+    else strip.style.transform = 'translateY(0)';
+    if (reducido) { strip.style.transition = 'none'; strip.style.transform = 'translateY(-' + (+ch) + '0%)'; return; }
+    setTimeout(function () { strip.style.transition = 'transform ' + (0.9 + i * 0.07).toFixed(2) + 's cubic-bezier(.2,.9,.25,1.05)'; strip.style.transform = 'translateY(-' + (+ch) + '0%)'; }, 30);
   });
   el.appendChild(wrap);
 };
-LifeFX.efecto('odometro', { titulo: 'Odómetro', para: ['cifras'], costo: 'muy bajo', descripcion: 'Los dígitos ruedan hasta su valor. Se activa con data-fx-num="odometro" o mapa.cifras.', aplicar: function (c) {
+LifeFX.efecto('odometro', { titulo: 'Odómetro', para: ['cifras'], costo: 'muy bajo', descripcion: 'Al cargar, los dígitos ruedan hasta su valor; al cambiar el dato solo ruedan los dígitos que cambiaron, con un subrayado breve en el cambiado. No aplicar contador y odómetro al mismo número. Se activa con data-fx-num="odometro" o mapa.cifras.', aplicar: function (c) {
   // Nota: FX.decorar solo corre sobre SVG, así que este aplicar casi nunca se invoca por decorar;
   // el registro existe para que el catálogo sea veraz. En vivo el odómetro corre por el scan de
   // entrada.js (countUp → LifeFX.odometro) y el hook de cifras de la galería.
   var root = (c && c.svg && c.svg.closest) ? (c.svg.closest('.panel') || document) : document;
   [].forEach.call(root.querySelectorAll('.kpi .v, .scv, .gv .v, .big, .kv'), function (el) { LifeFX.odometro(el); });
 } });
-(function () { var s = document.createElement('style'); s.textContent = '.odo{display:inline-flex}.odoC{display:inline-block;height:1.15em;overflow:hidden;line-height:1.15em}.odoS{display:flex;flex-direction:column}.odoS span{height:1.15em}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '.odo{display:inline-flex}.odoC{display:inline-block;height:1.15em;overflow:hidden;line-height:1.15em}.odoS{display:flex;flex-direction:column}.odoS span{height:1.15em}.odoCambio{box-shadow:0 2px 0 0 currentColor}'; document.head.appendChild(s); })();
 
 // ---- efectos/ola-bloque.js ----
 // Ola-bloque: una ola de brillo recorre los bloques en orden de tamaño (del
@@ -2087,12 +2243,12 @@ LifeFX.efecto('odometro', { titulo: 'Odómetro', para: ['cifras'], costo: 'muy b
 (function () { var s = document.createElement('style'); s.textContent = '.fxSonar{transform-box:fill-box;transform-origin:center;animation:fxSonar 2.1s ease-out forwards}@keyframes fxSonar{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(4.2)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/ondas.js ----
-// Ondas que salen de las burbujas, como gotas en agua; la frecuencia de cada burbuja ∝ su área. Además flotan.
+// Ondas que salen de las burbujas, como gotas en agua; la frecuencia de cada burbuja ∝ su área.
+// Solo anillos: la deriva (flotación) queda solo en flota-burbuja.
 (function () {
   var grupos = [];
-  LifeFX.efecto('ondas', { titulo: 'Ondas', para: ['burbujas'], costo: 'bajo', descripcion: 'Ondas desde las burbujas; las grandes emiten más. Flotan suavemente.', aplicar: function (c) {
+  LifeFX.efecto('ondas', { titulo: 'Ondas', para: ['burbujas'], costo: 'bajo', descripcion: 'Ondas desde las burbujas; las grandes emiten más.', aplicar: function (c) {
     grupos.push({ svg: c.svg, cs: c.marks, ws: c.ws, t: 0, u: c.u });
-    c.marks.forEach(function (m) { m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center'; m.style.animation = 'lifeFloat ' + (2.6 + Math.random() * 2).toFixed(1) + 's ease-in-out ' + (-Math.random() * 3).toFixed(1) + 's infinite'; });
   } });
   LifeFX.tick(function (dt) {
     for (var i = grupos.length - 1; i >= 0; i--) {
@@ -2111,13 +2267,50 @@ LifeFX.efecto('orbita', { titulo: 'Órbita', para: ['arcos', 'radial'], costo: '
   var ctr = c.u.center(c.marks, c.svg); c.marks.forEach(function (m, i) { var em = c.u.emisor(c.svg, m, 'orbit', { ctr: ctr }); if (em) em.rate = 0.3 + 8 * c.shares[i]; });
 } });
 
-// ---- efectos/parpadeo.js ----
-// Celdas que parpadean como estrellas; cuanto más intensa la celda, más seguido parpadea.
-LifeFX.efecto('parpadeo', { titulo: 'Titileo', para: ['calor', 'treemap'], costo: 'muy bajo', descripcion: 'Las celdas titilan como estrellas; las intensas, más seguido.', aplicar: function (c) {
-  var wm = Math.max.apply(null, c.ws.concat([1e-6]));
-  c.marks.forEach(function (r, i) { var k = c.ws[i] / wm; r.style.animation = 'fxTit ' + (1.6 + (1 - k) * 5).toFixed(2) + 's ease-in-out ' + (-Math.random() * 5).toFixed(2) + 's infinite'; });
+// ---- efectos/pareto.js ----
+// NUEVO · Pareto: la línea acumulada se dibuja al entrar y el 80 % parpadea suave; las barras crecen en orden.
+// Tipo 'pareto': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como barras-v),
+// así que solo se activa con data-fx explícito: data-fx="pareto:pareto-acumulada".
+// El DRAW de la galería marca las formas con data-pareto="barra|acumulada|ochenta"; una gráfica
+// real de Pareto debe marcarlas igual para que el efecto las encuentre.
+LifeFX.efecto('pareto-acumulada', { titulo: 'Pareto acumulada', para: ['pareto'], costo: 'bajo', descripcion: 'La línea acumulada se dibuja al entrar y el 80 % parpadea suave; las barras crecen en orden.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxPareto) return; svg.__fxPareto = 1; // el clasificador devuelve 2 grupos (barras-v + lineas): aplicar una sola vez
+  [].forEach.call(svg.querySelectorAll('[data-pareto="barra"]'), function (r, i) {
+    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center bottom';
+    r.style.animation = 'lifeParetoCrece 4s ease-in-out ' + (i * 0.3).toFixed(2) + 's infinite';
+  });
+  var linea = svg.querySelector('[data-pareto="acumulada"]');
+  if (linea) {
+    var L = 0; try { L = linea.getTotalLength(); } catch (e) { L = 0; }
+    if (L > 0) {
+      linea.style.setProperty('--fxlen', L.toFixed(1));
+      linea.style.setProperty('stroke-dasharray', L.toFixed(1)); // en estilo, no en atributo: así no la toma lifeAnts
+      linea.style.animation = 'lifeParetoTrazo 4s linear infinite';
+    }
+  }
+  var ochenta = svg.querySelector('[data-pareto="ochenta"]');
+  if (ochenta) ochenta.style.animation = 'lifeParetoOchenta 2s ease-in-out infinite';
 } });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxTit{0%,70%,100%{filter:none}80%{filter:brightness(1.45) drop-shadow(0 0 4px rgba(255,255,255,.9))}}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeParetoCrece{0%{transform:scaleY(0)}30%,100%{transform:scaleY(1)}}@keyframes lifeParetoTrazo{0%{stroke-dashoffset:var(--fxlen,400)}35%,100%{stroke-dashoffset:0}}@keyframes lifeParetoOchenta{0%,100%{opacity:1}50%{opacity:.35}}'; document.head.appendChild(s); })();
+
+// ---- efectos/parpadeo.js ----
+// Una estrellita blanca de 4 puntas aparece en el centro de cada celda:
+// aparece, crece y se desvanece. La celda en sí no se ilumina (eso queda
+// solo en reflector); aquí el gesto es un glifo, no un filtro.
+// Cuanto más intensa la celda, más seguido aparece su estrella.
+LifeFX.efecto('parpadeo', { titulo: 'Titileo', para: ['calor', 'treemap'], costo: 'muy bajo', descripcion: 'Una estrellita blanca de 4 puntas aparece en el centro de cada celda; las intensas, más seguido.', aplicar: function (c) {
+  var u = c.u, wm = Math.max.apply(null, c.ws.concat([1e-6]));
+  c.marks.forEach(function (r, i) {
+    if (r.__fxEstrella) return; r.__fxEstrella = 1;
+    var k = c.ws[i] / wm, x = u.num(r, 'x') + u.num(r, 'width') / 2, y = u.num(r, 'y') + u.num(r, 'height') / 2, R = Math.max(2, Math.min(u.num(r, 'width'), u.num(r, 'height')) * 0.36), ri = R * 0.28, pts = [];
+    for (var p = 0; p < 8; p++) { var ang = -Math.PI / 2 + p * Math.PI / 4, rad = p % 2 ? ri : R; pts.push((x + rad * Math.cos(ang)).toFixed(1) + ',' + (y + rad * Math.sin(ang)).toFixed(1)); }
+    var estrella = u.mk('path', { d: 'M' + pts.join(' L') + ' Z', fill: '#fff', 'pointer-events': 'none', class: 'fxEstrella' });
+    estrella.style.animation = 'fxEstrella ' + (1.6 + (1 - k) * 5).toFixed(2) + 's ease-in-out ' + (-Math.random() * 5).toFixed(2) + 's infinite';
+    u.layer(c.svg).appendChild(estrella);
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '.fxEstrella{transform-box:fill-box;transform-origin:center}@keyframes fxEstrella{0%,70%,100%{opacity:0;transform:scale(.4)}80%{opacity:.95;transform:scale(1)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/particulas-flujo.js ----
 // Partículas por cada banda de un flujo (sankey). La gráfica marca cada banda con data-flow="xa,ya,xb,yb,h".
@@ -2125,26 +2318,39 @@ LifeFX.efecto('parpadeo', { titulo: 'Titileo', para: ['calor', 'treemap'], costo
 LifeFX.efecto('particulas-flujo', { titulo: 'Partículas de flujo', para: ['flujo'], costo: 'medio', descripcion: 'Bolitas que recorren cada banda; más volumen, más bolitas.', aplicar: function () { /* el motor del núcleo las genera */ } });
 
 // ---- efectos/pulso-banda.js ----
-// Las bandas del flujo laten con un degradado que viaja de origen a destino; alternativa sin partículas.
-LifeFX.efecto('pulso-banda', { titulo: 'Pulso de banda', para: ['flujo'], costo: 'bajo', descripcion: 'Un brillo viaja por cada banda del origen al destino; las gruesas, más intenso.', aplicar: function (c) {
+// Las bandas del flujo laten con un degradado corto e intenso que viaja de
+// origen a destino; al llegar, el bloque destino destella 0,4 s.
+// Alternativa sin partículas.
+LifeFX.efecto('pulso-banda', { titulo: 'Pulso de banda', para: ['flujo'], costo: 'bajo', descripcion: 'Un pulso corto e intenso viaja por cada banda y al llegar ilumina el bloque destino; las gruesas, más intenso.', aplicar: function (c) {
   var u = c.u, w = u.num(c.svg, 'width'), tot = 0; c.marks.forEach(function (p) { tot += +(p.getAttribute('data-flow') || '0,0,0,0,0').split(',')[4]; });
   c.marks.forEach(function (p) {
-    var f = (p.getAttribute('data-flow') || '').split(',').map(Number), id = u.id('pb'), g = u.mk('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: f[0] - 120, x2: f[0], y1: 0, y2: 0 }), op = (0.25 + 0.6 * f[4] / (tot || 1)).toFixed(2);
+    var f = (p.getAttribute('data-flow') || '').split(',').map(Number), id = u.id('pb'), g = u.mk('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: f[0] - 60, x2: f[0], y1: 0, y2: 0 }), op = (0.45 + 0.55 * f[4] / (tot || 1)).toFixed(2);
     [['0', 0], ['0.5', op], ['1', 0]].forEach(function (s) { g.appendChild(u.mk('stop', { offset: s[0], 'stop-color': '#fff', 'stop-opacity': s[1] })); });
-    g.appendChild(u.mk('animateTransform', { attributeName: 'gradientTransform', type: 'translate', from: '0 0', to: (f[2] - f[0] + 120) + ' 0', dur: '2.4s', repeatCount: 'indefinite' }));
+    g.appendChild(u.mk('animateTransform', { attributeName: 'gradientTransform', type: 'translate', from: '0 0', to: (f[2] - f[0] + 60) + ' 0', dur: '2.4s', repeatCount: 'indefinite' }));
     u.defs(c.svg).appendChild(g); u.layer(c.svg).appendChild(u.mk('path', { d: p.getAttribute('d'), fill: 'url(#' + id + ')' }));
+    // Destello del bloque destino, sincronizado con el pulso (mismo ciclo de 2,4 s):
+    // se enciende al llegar el pulso y dura ~0,4 s.
+    var destello = u.mk('rect', { x: f[2], y: f[3], width: 12, height: f[4], fill: '#fff', opacity: 0 });
+    destello.appendChild(u.mk('animate', { attributeName: 'opacity', values: '0;0;0.85;0', keyTimes: '0;0.82;0.92;1', dur: '2.4s', repeatCount: 'indefinite' }));
+    u.layer(c.svg).appendChild(destello);
   });
 } });
 
 // ---- efectos/pulso-cola.js ----
-// Un punto de luz recorre cada barra horizontal hasta su extremo y estalla; velocidad ∝ participación.
+// Un punto de luz con estela recorre cada barra horizontal hasta su extremo
+// y al llegar dibuja un anillo; velocidad ∝ participación.
 (function () {
   var ps = [];
-  LifeFX.efecto('pulso-cola', { titulo: 'Pulso a la meta', para: ['barras-h'], costo: 'bajo', descripcion: 'Un destello corre por la barra y estalla al final; las largas corren más rápido.', aplicar: function (c) {
+  LifeFX.efecto('pulso-cola', { titulo: 'Pulso a la meta', para: ['barras-h'], costo: 'bajo', descripcion: 'Un destello con estela corre por la barra y al llegar dibuja un anillo; las largas corren más rápido.', aplicar: function (c) {
     var u = c.u; c.marks.forEach(function (r, i) {
       var x = u.num(r, 'x'), y = u.num(r, 'y') + u.num(r, 'height') / 2, w = u.num(r, 'width'); if (w < 10) return;
       var dot = u.mk('circle', { cx: x, cy: y, r: Math.min(5, u.num(r, 'height') / 2.5), fill: '#fff', opacity: 0, class: 'lifeComet' }); u.layer(c.svg).appendChild(dot);
-      ps.push({ svg: c.svg, dot: dot, x: x, y: y, w: w, t: -Math.random(), d: Math.max(0.6, 2.4 - c.shares[i] * 6), u: u });
+      // Estela: 3 puntos menguantes detrás del destello.
+      var estela = [];
+      for (var k = 0; k < 3; k++) { var e = u.mk('circle', { cx: x, cy: y, r: (3 - k * 0.8).toFixed(1), fill: '#fff', opacity: 0 }); u.layer(c.svg).appendChild(e); estela.push(e); }
+      // Anillo de llegada (stroke que se expande) en el extremo de la barra.
+      var anillo = u.mk('circle', { cx: x + w, cy: y, r: 4, fill: 'none', stroke: '#fff', 'stroke-width': 2, opacity: 0 }); u.layer(c.svg).appendChild(anillo);
+      ps.push({ svg: c.svg, dot: dot, estela: estela, anillo: anillo, x: x, y: y, w: w, t: -Math.random(), d: Math.max(0.6, 2.4 - c.shares[i] * 6), u: u });
     });
   } });
   LifeFX.tick(function (dt) {
@@ -2153,7 +2359,14 @@ LifeFX.efecto('pulso-banda', { titulo: 'Pulso de banda', para: ['flujo'], costo:
       p.t += dt / p.d; if (p.t > 1.4) p.t = -0.3;
       var k = Math.max(0, Math.min(1, p.t)); p.dot.setAttribute('cx', (p.x + p.w * k).toFixed(1));
       p.dot.setAttribute('opacity', p.t < 0 ? 0 : (p.t <= 1 ? 0.95 : Math.max(0, 1 - (p.t - 1) * 3)).toFixed(2));
-      p.dot.setAttribute('r', (p.t > 1 ? 4 + (p.t - 1) * 18 : 4).toFixed(1));
+      p.estela.forEach(function (e, j) {
+        var kk = k - (j + 1) * 0.06;
+        if (p.t < 0 || kk <= 0 || p.t > 1) { e.setAttribute('opacity', 0); return; }
+        e.setAttribute('cx', (p.x + p.w * kk).toFixed(1));
+        e.setAttribute('opacity', (0.6 - j * 0.18).toFixed(2));
+      });
+      if (p.t > 1 && p.t <= 1.4) { var q = (p.t - 1) / 0.4; p.anillo.setAttribute('r', (4 + q * 16).toFixed(1)); p.anillo.setAttribute('opacity', (0.9 * (1 - q)).toFixed(2)); }
+      else p.anillo.setAttribute('opacity', 0);
     }
   });
 })();
@@ -2202,11 +2415,51 @@ LifeFX.efecto('radar', { titulo: 'Radar', para: ['radial'], costo: 'muy bajo', d
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRebanada{0%{transform:translate(0,0)}22%{transform:translate(var(--fxdx,0px),var(--fxdy,0px))}44%{transform:translate(0,0)}100%{transform:translate(0,0)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/rebote.js ----
-// Las barras rebotan suavemente desde su base; amplitud ∝ participación.
-LifeFX.efecto('rebote', { titulo: 'Rebote', para: ['barras-v'], costo: 'muy bajo', descripcion: 'Rebote suave desde la base; la barra con más peso rebota más.', aplicar: function (c) {
-  c.marks.forEach(function (r, i) { r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center bottom'; r.style.setProperty('--fxa', (1 + 0.02 + c.shares[i] * 0.5).toFixed(3)); r.style.animation = 'fxRebote 2.4s ease-in-out ' + (i * 0.12).toFixed(2) + 's infinite'; });
-} });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxRebote{0%,60%,100%{transform:scaleY(1)}75%{transform:scaleY(var(--fxa,1.04))}88%{transform:scaleY(.99)}}'; document.head.appendChild(s); })();
+// Alias de resorte-barra (fusión G5): el gesto de rebote se fusionó en
+// resorte-barra. Este registro se conserva para no romper data-fx externos
+// y delega en resorte-barra en cada llamada (no en el registro, porque
+// resorte-barra.js se concatena después alfabéticamente y aún no existe
+// al registrarse este alias).
+LifeFX.efecto('rebote', { titulo: 'Rebote', para: ['barras-v'], costo: 'muy bajo', alias: 'resorte-barra', descripcion: 'Alias de resorte-barra: cada barra crece desde su eje con sobreimpulso de resorte; la más pesada rebota más.', aplicar: function (c) { LifeFX.efectos['resorte-barra'].aplicar(c); } });
+
+// ---- efectos/red.js ----
+// NUEVO · Red / grafo: pulsos de luz viajan por cada arista; más volumen, más pulsos.
+// Tipo 'red': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como burbujas),
+// así que solo se activa con data-fx explícito: data-fx="red:flujo-red".
+// El DRAW de la galería dibuja cada arista como path con data-red="arista" y su peso en
+// data-peso; una red real debe marcarlas igual. Los pulsos usan LifeFX.tick: el ciclo del
+// núcleo ya los pausa con la pestaña oculta y con prefers-reduced-motion.
+(function () {
+  var viajes = [];
+  LifeFX.efecto('flujo-red', { titulo: 'Flujo por la red', para: ['red'], costo: 'bajo', descripcion: 'Pulsos de luz viajan por cada arista; más volumen, más pulsos.', aplicar: function (c) {
+    var svg = c.svg, u = c.u;
+    if (svg.__fxRed) return; svg.__fxRed = 1; // el clasificador devuelve 2 grupos (burbujas + lineas): aplicar una sola vez
+    var L = u.layer(svg);
+    [].forEach.call(svg.querySelectorAll('[data-red="arista"]'), function (e, i) {
+      var len = 0; try { len = e.getTotalLength(); } catch (x) { return; }
+      if (!(len > 20)) return;
+      var peso = parseFloat(e.getAttribute('data-peso')) || 0;
+      var n = Math.max(1, Math.min(3, 1 + Math.round(peso / 100))); // 20 → 1 pulso, 200 → 3
+      var col = e.getAttribute('stroke') || '#9fb3c8';
+      for (var k = 0; k < n; k++) {
+        var pt = u.mk('circle', { r: 3, fill: '#fff', stroke: col, 'stroke-width': 1.5, opacity: 0 });
+        L.appendChild(pt);
+        viajes.push({ e: e, c: pt, L: len, t: -k * (0.9 / n) - i * 0.12, d: 1.8 + Math.random() * 0.8 });
+      }
+    });
+  } });
+  LifeFX.tick(function (dt) {
+    for (var i = viajes.length - 1; i >= 0; i--) {
+      var q = viajes[i];
+      if (!q.e.isConnected || !q.c.isConnected) { viajes.splice(i, 1); continue; }
+      q.t += dt / q.d; if (q.t > 1.1) q.t = -0.1;
+      if (q.t < 0 || q.t > 1) { q.c.setAttribute('opacity', 0); continue; }
+      var pt = q.e.getPointAtLength(q.L * q.t);
+      q.c.setAttribute('cx', pt.x.toFixed(1)); q.c.setAttribute('cy', pt.y.toFixed(1));
+      q.c.setAttribute('opacity', (Math.min(1, q.t * 8, (1 - q.t) * 8) * 0.95).toFixed(2));
+    }
+  });
+})();
 
 // ---- efectos/reflector.js ----
 // Reflector: ilumina una parte a la vez. La probabilidad de cada parte es su participación (área o intensidad).
@@ -2235,23 +2488,17 @@ LifeFX.efecto('resorte-barra', { titulo: 'Resorte', para: ['barras-v'], costo: '
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeResorte{0%{transform:scaleY(0)}16%{transform:scaleY(calc(1 + var(--fxo,.25)))}32%{transform:scaleY(calc(1 - var(--fxo,.25)*.45))}48%{transform:scaleY(calc(1 + var(--fxo,.25)*.18))}64%,100%{transform:scaleY(1)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/respira-calor.js ----
-// Respira calor: cada celda respira escalando desde su propio centro; las más calientes respiran más
-// profundo y más rápido. Mecanismo distinto a los demás de calor (ninguno escala): transform con
-// transform-box fill-box sobre la propia celda, con duración y amplitud ∝ peso (no un ritmo fijo común).
-LifeFX.efecto('respira-calor', { titulo: 'Respiración de calor', para: ['calor'], costo: 'bajo', descripcion: 'Las celdas respiran desde su centro; más peso, respiración más amplia y más rápida.', aplicar: function (c) {
-  var wm = Math.max.apply(null, c.ws.concat([1e-6]));
-  c.marks.forEach(function (r, i) {
-    var k = c.ws[i] / wm;
-    r.style.transformBox = 'fill-box'; r.style.transformOrigin = 'center';
-    r.style.setProperty('--fxb', (1.015 + 0.075 * k).toFixed(3));
-    r.style.animation = 'lifeRespiraCalor ' + (3.8 - 2.2 * k).toFixed(2) + 's ease-in-out ' + (-Math.random() * 3.8).toFixed(2) + 's infinite';
-  });
-} });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeRespiraCalor{0%,100%{transform:scale(1)}45%{transform:scale(var(--fxb,1.05))}}'; document.head.appendChild(s); })();
+// Alias de respirar (fusión F1): el gesto de respiración de calor se fusionó
+// en respirar (con para ampliado a calor). Este registro se conserva para no
+// romper data-fx externos y delega en respirar en cada llamada (no en el
+// registro, porque respirar.js se concatena después alfabéticamente y aún no
+// existe al registrarse este alias).
+LifeFX.efecto('respira-calor', { titulo: 'Respiración de calor', para: ['calor'], costo: 'bajo', alias: 'respirar', descripcion: 'Alias de respirar: las partes se expanden y contraen y su opacidad respira con ellas; las de más peso respiran más.', aplicar: function (c) { LifeFX.efectos['respirar'].aplicar(c); } });
 
 // ---- efectos/respirar.js ----
 // Cada gajo "respira" (se expande y contrae); amplitud ∝ participación.
-LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'burbujas'], costo: 'muy bajo', descripcion: 'Las partes se expanden y contraen; las de más peso respiran más.', aplicar: function (c) {
+// La opacidad respira con la escala (1 → 0,85): seno continuo con desvanecido.
+LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'burbujas', 'calor'], costo: 'muy bajo', descripcion: 'Las partes se expanden y contraen y su opacidad respira con ellas; las de más peso respiran más.', aplicar: function (c) {
   var u = c.u, ctr = u.center(c.marks, c.svg);
   c.marks.forEach(function (m, i) {
     if (m.tagName === 'circle') { m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center'; }
@@ -2259,7 +2506,7 @@ LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'b
     m.style.setProperty('--fxb', (1.01 + c.shares[i] * 0.07).toFixed(3)); m.style.animation = 'fxResp 3.2s ease-in-out ' + (i * 0.2).toFixed(2) + 's infinite';
   });
 } });
-(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxResp{0%,100%{transform:scale(1)}50%{transform:scale(var(--fxb,1.03))}}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes fxResp{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(var(--fxb,1.03));opacity:.85}}'; document.head.appendChild(s); })();
 
 // ---- efectos/rio-flujo.js ----
 // Ondas que corren por cada banda del flujo como un río: líneas onduladas que avanzan por la banda.
@@ -2312,16 +2559,17 @@ LifeFX.efecto('respirar', { titulo: 'Respiración', para: ['arcos', 'radial', 'b
 
 // ---- efectos/satelites.js ----
 // Pequeños satélites orbitan alrededor de cada burbuja; número ∝ tamaño.
+// Cada satélite deja una estela corta de 2 puntos menguantes.
 (function () {
   var sats = [];
-  LifeFX.efecto('satelites', { titulo: 'Satélites', para: ['burbujas'], costo: 'bajo', descripcion: 'Puntos que orbitan alrededor de cada burbuja; las grandes tienen más.', aplicar: function (c) {
+  LifeFX.efecto('satelites', { titulo: 'Satélites', para: ['burbujas'], costo: 'bajo', descripcion: 'Puntos que orbitan alrededor de cada burbuja con una estela corta; las grandes tienen más.', aplicar: function (c) {
     var u = c.u; c.marks.forEach(function (m, i) {
       var n = Math.max(1, Math.round(c.shares[i] * 12)), cx = u.num(m, 'cx'), cy = u.num(m, 'cy'), r = u.num(m, 'r'), M = u.toLocal(m, c.svg); var p = M ? new DOMPoint(cx, cy).matrixTransform(M) : { x: cx, y: cy };
-      for (var k = 0; k < n; k++) { var d = u.mk('circle', { r: 2.2, fill: m.getAttribute('fill') || '#2a78d6' }); u.layer(c.svg).appendChild(d); sats.push({ svg: c.svg, m: m, d: d, x: p.x, y: p.y, R: r + 6, a: k / n * 6.283, w: 1.2 + Math.random(), u: u }); }
+      for (var k = 0; k < n; k++) { var d = u.mk('circle', { r: 2.2, fill: m.getAttribute('fill') || '#2a78d6' }); u.layer(c.svg).appendChild(d); var estela = []; for (var j = 0; j < 2; j++) { var e = u.mk('circle', { r: (1.4 - j * 0.4).toFixed(1), fill: m.getAttribute('fill') || '#2a78d6', opacity: 0 }); u.layer(c.svg).appendChild(e); estela.push(e); } sats.push({ svg: c.svg, m: m, d: d, estela: estela, x: p.x, y: p.y, R: r + 6, a: k / n * 6.283, w: 1.2 + Math.random(), u: u }); }
     });
   } });
   LifeFX.tick(function (dt) {
-    for (var i = sats.length - 1; i >= 0; i--) { var s = sats[i]; if (!s.d.isConnected || !s.m.isConnected) { sats.splice(i, 1); continue; } s.a += s.w * dt; s.d.setAttribute('cx', (s.x + s.R * Math.cos(s.a)).toFixed(1)); s.d.setAttribute('cy', (s.y + s.R * 0.85 * Math.sin(s.a)).toFixed(1)); }
+    for (var i = sats.length - 1; i >= 0; i--) { var s = sats[i]; if (!s.d.isConnected || !s.m.isConnected) { sats.splice(i, 1); continue; } s.a += s.w * dt; s.d.setAttribute('cx', (s.x + s.R * Math.cos(s.a)).toFixed(1)); s.d.setAttribute('cy', (s.y + s.R * 0.85 * Math.sin(s.a)).toFixed(1)); s.estela.forEach(function (e, j) { var a2 = s.a - (j + 1) * 0.12; e.setAttribute('cx', (s.x + s.R * Math.cos(a2)).toFixed(1)); e.setAttribute('cy', (s.y + s.R * 0.85 * Math.sin(a2)).toFixed(1)); e.setAttribute('opacity', (0.5 - j * 0.2).toFixed(2)); }); }
   });
 })();
 
@@ -2518,6 +2766,28 @@ LifeFX.efecto('semaforo', { titulo: 'Semáforo de umbrales', para: ['cifras'], c
     }
   });
 })();
+
+// ---- efectos/sunburst.js ----
+// NUEVO · Sunburst: cada anillo gira unos grados y vuelve; el segmento mayor se ilumina al pasar por arriba.
+// Tipo 'sunburst': el clasificador de nucleo-lifefx.js NO detecta este tipo (lo vería como radial),
+// así que solo se activa con data-fx explícito: data-fx="sunburst:giro-sunburst".
+// El DRAW de la galería agrupa cada anillo en un <g data-sun="anillo1|anillo2"> (el giro usa el
+// centro del anillo como eje) y marca el segmento mayor con data-sun="mayor". El destello del
+// segmento mayor va sincronizado con el giro (brilla al llegar al máximo giro, aproximación
+// de "al pasar por arriba": el anillo gira pocos grados y vuelve, no da la vuelta completa).
+LifeFX.efecto('giro-sunburst', { titulo: 'Giro de sunburst', para: ['sunburst'], costo: 'bajo', descripcion: 'Cada anillo gira unos grados y vuelve; el segmento mayor se ilumina al pasar por arriba.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxSun) return; svg.__fxSun = 1;
+  [['anillo1', 'lifeSunGiro1'], ['anillo2', 'lifeSunGiro2']].forEach(function (cfg) {
+    var g = svg.querySelector('[data-sun="' + cfg[0] + '"]');
+    if (!g) return;
+    g.style.transformBox = 'fill-box'; g.style.transformOrigin = 'center';
+    g.style.animation = cfg[1] + ' 6s ease-in-out infinite';
+  });
+  var mayor = svg.querySelector('[data-sun="mayor"]');
+  if (mayor) mayor.style.animation = 'lifeSunMayor 6s ease-in-out infinite';
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeSunGiro1{0%,100%{transform:rotate(0deg)}50%{transform:rotate(5deg)}}@keyframes lifeSunGiro2{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-4deg)}}@keyframes lifeSunMayor{0%,35%,100%{filter:brightness(1)}50%{filter:brightness(1.45) saturate(1.2)}}'; document.head.appendChild(s); })();
 
 // ---- efectos/telarana.js ----
 // Telaraña: pulsos que salen del centro y recorren los vértices del polígono de datos.
@@ -2749,14 +3019,17 @@ LifeFX.global('transicion-vista', { descripcion: 'Paneles que entran en cascada 
 } });
 
 // ---- efectos/trazo-vivo.js ----
-// La línea parece fluir: segmentos de luz avanzan a lo largo de la serie sin parar.
-LifeFX.efecto('trazo-vivo', { titulo: 'Trazo vivo', para: ['lineas'], costo: 'muy bajo', descripcion: 'Pulsos de luz fluyen a lo largo de la línea, como corriente.', aplicar: function (c) {
+// La línea parece fluir a contracorriente: guiones del color de la propia línea,
+// más gruesos y con brillo suave, que avanzan de derecha a izquierda (al revés
+// que el cometa, que viaja de izquierda a derecha con luz blanca).
+LifeFX.efecto('trazo-vivo', { titulo: 'Trazo vivo', para: ['lineas'], costo: 'muy bajo', descripcion: 'Guiones del color de la línea, más gruesos y con brillo suave, que fluyen de derecha a izquierda, a contracorriente.', aplicar: function (c) {
   var u = c.u; c.marks.forEach(function (p) {
-    var o = u.mk('path', { d: p.getAttribute('d'), fill: 'none', stroke: '#fff', 'stroke-width': Math.max(1.5, (+p.getAttribute('stroke-width') || 2) - 0.6), 'stroke-linecap': 'round', pathLength: 100, 'stroke-dasharray': '4 16', class: 'fxFlujoL' });
+    var col = p.getAttribute('stroke') || '#2a78d6';
+    var o = u.mk('path', { d: p.getAttribute('d'), fill: 'none', stroke: col, 'stroke-width': Math.max(2.5, (+p.getAttribute('stroke-width') || 2) + 0.6), 'stroke-linecap': 'round', pathLength: 100, 'stroke-dasharray': '6 14', class: 'fxFlujoL' });
     u.layer(c.svg).appendChild(o);
   });
 } });
-(function () { var s = document.createElement('style'); s.textContent = '.fxFlujoL{animation:fxFlujoL 1.6s linear infinite;opacity:.85}@keyframes fxFlujoL{to{stroke-dashoffset:-20}}'; document.head.appendChild(s); })();
+(function () { var s = document.createElement('style'); s.textContent = '.fxFlujoL{animation:fxFlujoL 1.6s linear infinite;opacity:.9;filter:drop-shadow(0 0 3px rgba(255,255,255,.55))}@keyframes fxFlujoL{to{stroke-dashoffset:20}}'; document.head.appendChild(s); })();
 
 // ---- efectos/vibra-barra.js ----
 // Cada barra horizontal vibra lateralmente 1-2 px; la amplitud (y un poco la frecuencia) ∝ participación.
@@ -2768,6 +3041,27 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
   });
 } });
 (function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeVibra{0%,100%{transform:translateX(0)}25%{transform:translateX(var(--fxa,1px))}75%{transform:translateX(calc(-1 * var(--fxa,1px)))}}'; document.head.appendChild(s); })();
+
+// ---- efectos/violin.js ----
+// NUEVO · Violín: la silueta respira desde su eje; la zona más ancha (moda) palpita.
+// Tipo 'violin': el clasificador de nucleo-lifefx.js NO detecta este tipo (las siluetas con
+// relleno no son líneas ni rectángulos), así que solo se activa con data-fx explícito:
+// data-fx="violin:violin-respira". El DRAW de la galería dibuja los puntos de muestra
+// (data-violin="punto") para que el clasificador encuentre al menos el grupo 'dispersion',
+// y marca las siluetas con data-violin="silueta" y la moda con data-violin="moda".
+LifeFX.efecto('violin-respira', { titulo: 'Violín que respira', para: ['violin'], costo: 'bajo', descripcion: 'La silueta respira desde su eje; la zona más ancha palpita.', aplicar: function (c) {
+  var svg = c.svg;
+  if (svg.__fxViolin) return; svg.__fxViolin = 1;
+  [].forEach.call(svg.querySelectorAll('[data-violin="silueta"]'), function (p, i) {
+    p.style.transformBox = 'fill-box'; p.style.transformOrigin = 'center';
+    p.style.animation = 'lifeViolin 3.4s ease-in-out ' + (i * 0.45).toFixed(2) + 's infinite';
+  });
+  [].forEach.call(svg.querySelectorAll('[data-violin="moda"]'), function (m, i) {
+    m.style.transformBox = 'fill-box'; m.style.transformOrigin = 'center';
+    m.style.animation = 'lifeViolinModa 2s ease-in-out ' + (i * 0.45).toFixed(2) + 's infinite';
+  });
+} });
+(function () { var s = document.createElement('style'); s.textContent = '@keyframes lifeViolin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(1.05)}}@keyframes lifeViolinModa{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.5)}}'; document.head.appendChild(s); })();
 
 (function () { function go() { LifeFX.arrancar(); } if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })();
 
@@ -2781,7 +3075,10 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
   function svgOf(body) { var w = Math.max(240, body.clientWidth - 24), h = 190; var v = s('svg', { width: w, height: h, role: 'img' }); body.appendChild(v); return { v: v, w: w, h: h }; }
   function arc(cx, cy, r0, r1, a0, a1) { var la = a1 - a0 > Math.PI ? 1 : 0, c = Math.cos, n = Math.sin; return 'M' + (cx + r1 * c(a0)) + ',' + (cy + r1 * n(a0)) + ' A' + r1 + ',' + r1 + ' 0 ' + la + ' 1 ' + (cx + r1 * c(a1)) + ',' + (cy + r1 * n(a1)) + ' L' + (cx + r0 * c(a1)) + ',' + (cy + r0 * n(a1)) + ' A' + r0 + ',' + r0 + ' 0 ' + la + ' 0 ' + (cx + r0 * c(a0)) + ',' + (cy + r0 * n(a0)) + ' Z'; }
   function smooth(p) { var d = 'M' + p[0][0] + ',' + p[0][1]; for (var i = 0; i < p.length - 1; i++) { var p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2; d += ' C' + (p1[0] + (p2[0] - p0[0]) / 6) + ',' + (p1[1] + (p2[1] - p0[1]) / 6) + ' ' + (p2[0] - (p3[0] - p1[0]) / 6) + ',' + (p2[1] - (p3[1] - p1[1]) / 6) + ' ' + p2[0] + ',' + p2[1]; } return d; }
-  var TIPOS = { flujo: 'flujo (sankey)', 'barras-v': 'barras verticales', 'barras-h': 'barras horizontales', burbujas: 'burbujas', dispersion: 'dispersión (scatter)', histograma: 'histograma', arcos: 'donas y anillos', radial: 'gráficas radiales', treemap: 'treemap', calor: 'mapas de calor', cascada: 'cascada (waterfall)', embudo: 'embudo (funnel)', lineas: 'líneas', radar: 'radar (araña)', medidor: 'medidor (gauge)', cifras: 'cifras de tarjetas', direccion: 'paquete para dirección', vista: 'cambio de vista', panel: 'paneles', tarjetas: 'tarjetas en meta' };
+  // Tipos nuevos (Fase B, §4): el clasificador de nucleo-lifefx.js NO los detecta (los vería como
+  // barras-v, calor, treemap o radial) y NO se modifica: estos 8 tipos solo se activan con
+  // data-fx explícito, p. ej. data-fx="pareto:pareto-acumulada".
+  var TIPOS = { flujo: 'flujo (sankey)', 'barras-v': 'barras verticales', 'barras-h': 'barras horizontales', burbujas: 'burbujas', dispersion: 'dispersión (scatter)', histograma: 'histograma', arcos: 'donas y anillos', radial: 'gráficas radiales', treemap: 'treemap', calor: 'mapas de calor', cascada: 'cascada (waterfall)', embudo: 'embudo (funnel)', lineas: 'líneas', radar: 'radar (araña)', medidor: 'medidor (gauge)', cifras: 'cifras de tarjetas', direccion: 'paquete para dirección', vista: 'cambio de vista', panel: 'paneles', tarjetas: 'tarjetas en meta', pareto: 'pareto', bullet: 'bala (KPI vs. meta)', boxplot: 'caja y bigotes (boxplot)', 'area-apilada': 'área apilada', calendario: 'calendario de calor', violin: 'violín', red: 'red / grafo', sunburst: 'sunburst' };
   var DRAW = {
     flujo: function (z) {
       var tot = 0, out = [['Contestada', 62, C.b], ['Abandonada', 23, C.d], ['Buzón', 15, C.c]]; out.forEach(function (o) { tot += o[1]; });
@@ -2912,6 +3209,302 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
     vista: function (z) {
       ['Dirección', 'Operación', 'Asesores', 'Análisis'].forEach(function (t, i) { z.v.appendChild(s('rect', { x: 10 + i * (z.w - 20) / 4, y: 20, width: (z.w - 20) / 4 - 8, height: 28, rx: 6, fill: i === 0 ? '#1f63b8' : '#e8eef6' })); z.v.appendChild(s('text', { x: 10 + i * (z.w - 20) / 4 + ((z.w - 20) / 4 - 8) / 2, y: 38, 'text-anchor': 'middle', 'font-size': 11.5, style: i === 0 ? 'fill:#fff' : '' }, t)); });
       for (var k = 0; k < 3; k++) z.v.appendChild(s('rect', { x: 10 + k * (z.w - 20) / 3, y: 62, width: (z.w - 20) / 3 - 8, height: z.h - 72, rx: 8, fill: 'none', stroke: '#9fb3c8', 'stroke-dasharray': '4 4' }));
+    },
+    // Tipos nuevos (Fase B, §4): datos de ejemplo redondos y genéricos. Las formas que mueve
+    // cada efecto van marcadas con data-* (ver el archivo del efecto en efectos/).
+    pareto: function (z) {
+      // 6 causas de abandono, conteos 40/25/15/10/5/5 (total 100) + línea acumulada %.
+      var v = [40, 25, 15, 10, 5, 5], tot = 100, L = 30, W = z.w - L - 34, H = z.h - 30, bw = W / v.length, top = 8, acc = 0, pts = [];
+      v.forEach(function (x, i) { var h = x / 40 * H; z.v.appendChild(s('rect', { x: L + i * bw + bw * 0.15, y: top + H - h, width: bw * 0.7, height: h, rx: 3, fill: C.a, class: 'hit', 'data-pareto': 'barra' })); z.v.appendChild(s('text', { x: L + i * bw + bw / 2, y: top + H - h - 4, 'text-anchor': 'middle', 'font-size': 10.5 }, String(x))); acc += x; pts.push([L + i * bw + bw / 2, top + H - acc / tot * H]); });
+      var y80 = top + H - 0.8 * H;
+      z.v.appendChild(s('line', { x1: L, x2: L + W, y1: y80, y2: y80, stroke: '#eda100', 'stroke-dasharray': '5 4', 'stroke-width': 1.5, 'data-pareto': 'ochenta' }));
+      z.v.appendChild(s('text', { x: L + W + 4, y: y80 + 4, 'font-size': 10.5 }, '80 %'));
+      z.v.appendChild(s('path', { d: smooth(pts), fill: 'none', stroke: C.e, 'stroke-width': 2.5, 'data-pareto': 'acumulada' }));
+      pts.forEach(function (q) { z.v.appendChild(s('circle', { cx: q[0], cy: q[1], r: 3.5, fill: C.e, stroke: '#fff', 'stroke-width': 1.5 })); });
+      z.v.appendChild(s('text', { x: L, y: z.h - 2, 'font-size': 10.5 }, 'Causas de abandono')); z.v.appendChild(s('text', { x: L + W, y: z.h - 2, 'text-anchor': 'end', 'font-size': 10.5 }, 'Acumulado %'));
+    },
+    bullet: function (z) {
+      // Valor 75, meta 80, bandas 0–60 / 60–80 / 80–100 (mal / regular / bien).
+      var L = 30, W = z.w - L - 30, y = 78, bh = 26;
+      z.v.setAttribute('data-valor', '75'); z.v.setAttribute('data-meta', '80');
+      [[0, 60, '#eceff3', 'Mal'], [60, 80, '#dbe2ea', 'Regular'], [80, 100, '#c9d4e0', 'Bien']].forEach(function (b) { z.v.appendChild(s('rect', { x: L + b[0] / 100 * W, y: y, width: (b[1] - b[0]) / 100 * W, height: bh, fill: b[2], class: 'hit', 'data-bullet': 'banda' })); z.v.appendChild(s('text', { x: L + (b[0] + b[1]) / 2 / 100 * W, y: y + bh / 2 + 4, 'text-anchor': 'middle', 'font-size': 10 }, b[3])); });
+      z.v.appendChild(s('rect', { x: L, y: y + 6, width: 75 / 100 * W, height: bh - 12, rx: 3, fill: C.a, class: 'hit', 'data-bullet': 'valor' }));
+      var xm = L + 80 / 100 * W;
+      z.v.appendChild(s('line', { x1: xm, x2: xm, y1: y - 8, y2: y + bh + 8, stroke: '#12355b', 'stroke-width': 3, 'data-bullet': 'meta' }));
+      [0, 60, 80, 100].forEach(function (m) { z.v.appendChild(s('text', { x: L + m / 100 * W, y: y + bh + 22, 'text-anchor': 'middle', 'font-size': 10.5 }, String(m))); });
+      z.v.appendChild(s('text', { x: L, y: y - 18, 'font-size': 12 }, 'Valor 75 · Meta 80'));
+    },
+    boxplot: function (z) {
+      // TMO por cartera (s): mín–Q1–mediana–Q3–máx. Datos de ejemplo; A, B y E traen un atípico.
+      var d = [['A', 300, 420, 540, 600, 700, [780]], ['B', 280, 400, 500, 580, 680, [250]], ['C', 320, 450, 560, 640, 750, []], ['D', 300, 430, 550, 620, 720, []], ['E', 290, 410, 520, 600, 690, [760]]];
+      var L = 34, W = z.w - L - 10, H = z.h - 30, top = 10, lo = 240, hi = 800;
+      function Y(v) { return top + H - (v - lo) / (hi - lo) * H; }
+      [300, 500, 700].forEach(function (m) { z.v.appendChild(s('text', { x: L - 4, y: Y(m) + 4, 'text-anchor': 'end', 'font-size': 10.5 }, String(m))); z.v.appendChild(s('line', { x1: L, x2: L + W, y1: Y(m), y2: Y(m), stroke: '#e8eef6' })); });
+      d.forEach(function (o, i) {
+        var cx = L + (i + 0.5) * W / d.length, bw = Math.min(44, W / d.length * 0.5);
+        z.v.appendChild(s('line', { x1: cx, x2: cx, y1: Y(o[5]), y2: Y(o[1]), stroke: '#9fb3c8', 'stroke-width': 1.5 }));
+        z.v.appendChild(s('line', { x1: cx - bw * 0.3, x2: cx + bw * 0.3, y1: Y(o[5]), y2: Y(o[5]), stroke: '#9fb3c8', 'stroke-width': 1.5 }));
+        z.v.appendChild(s('line', { x1: cx - bw * 0.3, x2: cx + bw * 0.3, y1: Y(o[1]), y2: Y(o[1]), stroke: '#9fb3c8', 'stroke-width': 1.5 }));
+        z.v.appendChild(s('rect', { x: cx - bw / 2, y: Y(o[4]), width: bw, height: Y(o[2]) - Y(o[4]), rx: 3, fill: C.a, 'fill-opacity': 0.85, class: 'hit', 'data-box': 'caja' }));
+        z.v.appendChild(s('line', { x1: cx - bw / 2, x2: cx + bw / 2, y1: Y(o[3]), y2: Y(o[3]), stroke: '#12355b', 'stroke-width': 2.5, 'data-box': 'mediana' }));
+        o[6].forEach(function (a) { z.v.appendChild(s('circle', { cx: cx, cy: Y(a), r: 3.5, fill: C.d, 'data-box': 'atipico' })); });
+        z.v.appendChild(s('text', { x: cx, y: z.h - 2, 'text-anchor': 'middle', 'font-size': 11.5 }, 'Cartera ' + o[0]));
+      });
+      z.v.appendChild(s('text', { x: 4, y: 14, 'font-size': 10.5 }, 'TMO (s)'));
+    },
+    'area-apilada': function (z) {
+      // 3 series × 12 meses, valores redondos que suman 100 por mes (ejemplo).
+      var at = [90, 88, 92, 90, 89, 91, 90, 88, 92, 91, 90, 89], de = [5, 7, 4, 6, 6, 5, 6, 7, 4, 5, 6, 6], ab = [5, 5, 4, 4, 5, 4, 4, 5, 4, 4, 4, 5];
+      var cols = [C.b, C.c, C.d], nombres = ['A tiempo', 'Demoradas', 'Abandonadas'];
+      var L = 30, W = z.w - L - 8, H = z.h - 34, top = 22;
+      function X(i) { return L + i * W / 11; }
+      function Y(v) { return top + H - v / 100 * H; }
+      function areaD(sup, base) {
+        var topPts = sup.map(function (v, i) { return [X(i), Y(v)]; });
+        var botPts = base.map(function (v, i) { return [X(i), Y(v)]; });
+        var d = smooth(topPts) + ' L' + botPts[11][0] + ',' + botPts[11][1];
+        var b = smooth(botPts.slice().reverse()); d += b.slice(b.indexOf(' C'));
+        return d + ' Z';
+      }
+      nombres.forEach(function (n, k) { var x = 8 + k * 100; z.v.appendChild(s('rect', { x: x, y: 6, width: 10, height: 10, rx: 2, fill: cols[k] })); z.v.appendChild(s('text', { x: x + 14, y: 15, 'font-size': 10.5 }, n)); });
+      var base = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+      [at, de, ab].forEach(function (srs, k) {
+        var sup = srs.map(function (v, i) { return base[i] + v; });
+        z.v.appendChild(s('path', { d: areaD(sup, base), fill: cols[k], 'fill-opacity': 0.85, class: 'hit', 'data-area': 'capa', 'data-capa': String(k) }));
+        z.v.appendChild(s('path', { d: smooth(sup.map(function (v, i) { return [X(i), Y(v)]; })), fill: 'none', stroke: cols[k], 'stroke-width': 2, 'data-area': 'borde', 'data-capa': String(k) }));
+        base = sup;
+      });
+      [0, 50, 100].forEach(function (m) { z.v.appendChild(s('text', { x: L - 4, y: Y(m) + 4, 'text-anchor': 'end', 'font-size': 10.5 }, String(m))); });
+      z.v.appendChild(s('text', { x: L, y: z.h - 2, 'font-size': 10.5 }, 'ene')); z.v.appendChild(s('text', { x: L + W, y: z.h - 2, 'text-anchor': 'end', 'font-size': 10.5 }, 'dic'));
+    },
+    calendario: function (z) {
+      // Rejilla 7×5 (lun–dom × 5 semanas) con NS diario, 85–98 % (ejemplo). Hoy marcado; peor día 85 %.
+      var ns = [[92, 95, 90, 93, 88, 96, 91], [94, 89, 97, 92, 85, 95, 93], [91, 96, 88, 94, 92, 90, 97], [95, 93, 90, 98, 91, 89, 94], [90, 92, 96, 91, 93, 95, 92]];
+      var dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+      var L = 8, top = 18, cw = (z.w - L - 4) / 7, rh = (z.h - top - 8) / 5;
+      dias.forEach(function (d, c) { z.v.appendChild(s('text', { x: L + c * cw + cw / 2, y: 12, 'text-anchor': 'middle', 'font-size': 10.5 }, d)); });
+      ns.forEach(function (sem, r) { sem.forEach(function (v, c) {
+        var x = L + c * cw, y = top + r * rh, peor = v === 85, hoy = r === 2 && c === 3;
+        var at = { x: x + 1.5, y: y + 1.5, width: cw - 3, height: rh - 3, rx: 4, fill: peor ? '#eda100' : C.b, 'fill-opacity': peor ? 0.95 : (0.35 + (v - 85) / 13 * 0.65).toFixed(2), class: 'hit', 'data-dia': peor ? 'peor' : (hoy ? 'hoy' : 'celda'), 'data-ns': String(v) };
+        if (hoy) { at.stroke = '#12355b'; at['stroke-width'] = 2; }
+        z.v.appendChild(s('rect', at));
+        z.v.appendChild(s('text', { x: x + cw / 2, y: y + rh / 2 + 3.5, 'text-anchor': 'middle', 'font-size': 9.5, style: v >= 93 ? 'fill:#fff' : 'fill:#12355b' }, String(v)));
+      }); });
+    },
+    violin: function (z) {
+      // 3 grupos × 20 valores de TMO (s), 300–750 (ejemplo). La silueta es la densidad espejada.
+      var grupos = [
+        { n: 'Cartera A', col: C.a, v: [320, 360, 400, 420, 440, 460, 480, 500, 520, 540, 540, 560, 580, 600, 620, 640, 660, 680, 700, 720] },
+        { n: 'Cartera B', col: C.b, v: [300, 330, 350, 380, 400, 420, 440, 460, 480, 500, 500, 520, 540, 560, 580, 600, 620, 640, 660, 680] },
+        { n: 'Cartera C', col: C.c, v: [350, 400, 450, 480, 500, 520, 540, 560, 580, 600, 600, 620, 640, 660, 680, 700, 720, 740, 750, 750] }
+      ];
+      var L = 34, W = z.w - L - 10, H = z.h - 32, top = 8, lo = 280, hi = 780;
+      var perfil = [0.12, 0.35, 0.62, 0.85, 1, 0.92, 0.72, 0.45, 0.18]; // anchura por nivel, de mín a máx
+      function Y(v) { return top + H - (v - lo) / (hi - lo) * H; }
+      function anchoEn(v) { var f = (v - lo) / (hi - lo) * 8, i0 = Math.max(0, Math.min(7, Math.floor(f))), i1 = Math.min(8, i0 + 1), t = f - i0; return perfil[i0] * (1 - t) + perfil[i1] * t; }
+      [300, 500, 700].forEach(function (m) { z.v.appendChild(s('text', { x: L - 4, y: Y(m) + 4, 'text-anchor': 'end', 'font-size': 10.5 }, String(m))); });
+      grupos.forEach(function (g, gi) {
+        var cx = L + (gi + 0.5) * W / 3, hw = Math.min(36, W / 3 * 0.32);
+        var niveles = perfil.map(function (p, k) { return [lo + (hi - lo) * k / 8, p]; });
+        var izq = niveles.map(function (nv) { return [cx - nv[1] * hw, Y(nv[0])]; });
+        var der = niveles.slice().reverse().map(function (nv) { return [cx + nv[1] * hw, Y(nv[0])]; });
+        var d = smooth(izq) + ' L' + der[0][0] + ',' + der[0][1];
+        var b = smooth(der); d += b.slice(b.indexOf(' C')) + ' Z';
+        z.v.appendChild(s('path', { d: d, fill: g.col, 'fill-opacity': 0.7, class: 'hit', 'data-violin': 'silueta' }));
+        var srt = g.v.slice().sort(function (a, b2) { return a - b2; });
+        var med = (srt[9] + srt[10]) / 2, mw = anchoEn(med) * hw;
+        z.v.appendChild(s('line', { x1: cx - mw, x2: cx + mw, y1: Y(med), y2: Y(med), stroke: '#12355b', 'stroke-width': 2.5, 'data-violin': 'mediana' }));
+        z.v.appendChild(s('circle', { cx: cx, cy: Y(med), r: 4.5, fill: '#fff', stroke: '#12355b', 'stroke-width': 1.5, 'data-violin': 'moda' }));
+        g.v.forEach(function (v, i) { var j = (((i * 37 + gi * 11) % 11) - 5) / 5; z.v.appendChild(s('circle', { cx: cx + j * anchoEn(v) * hw * 0.7, cy: Y(v), r: 2.2, fill: '#12355b', opacity: 0.75, 'data-violin': 'punto' })); });
+        z.v.appendChild(s('text', { x: cx, y: z.h - 2, 'text-anchor': 'middle', 'font-size': 11.5 }, g.n));
+      });
+      z.v.appendChild(s('text', { x: 4, y: 14, 'font-size': 10.5 }, 'TMO (s)'));
+    },
+    red: function (z) {
+      // 5 nodos (volumen 500–2.000) + 6 aristas (transferencias 20–200). Datos de ejemplo.
+      var nodos = [['A', 2000, 0.5, 0.45, C.a], ['B', 1500, 0.2, 0.25, C.b], ['C', 1000, 0.8, 0.25, C.c], ['D', 750, 0.22, 0.78, C.d], ['E', 500, 0.78, 0.78, C.e]];
+      var aristas = [['A', 'B', 200], ['A', 'C', 150], ['A', 'D', 120], ['A', 'E', 90], ['B', 'C', 60], ['D', 'E', 20]];
+      var pos = {}; nodos.forEach(function (n) { pos[n[0]] = [n[2] * z.w, n[3] * z.h]; });
+      aristas.forEach(function (a) { var p1 = pos[a[0]], p2 = pos[a[1]];
+        z.v.appendChild(s('path', { d: 'M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' L' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1), fill: 'none', stroke: '#9fb3c8', 'stroke-width': (1 + a[2] / 60).toFixed(1), 'data-red': 'arista', 'data-peso': String(a[2]) }));
+        z.v.appendChild(s('text', { x: (p1[0] + p2[0]) / 2 + 4, y: (p1[1] + p2[1]) / 2 - 4, 'font-size': 10 }, String(a[2])));
+      });
+      nodos.forEach(function (n) {
+        var r = 10 + Math.sqrt(n[1]) * 0.35; // 500 → ~18, 2.000 → ~26
+        z.v.appendChild(s('circle', { cx: n[2] * z.w, cy: n[3] * z.h, r: r.toFixed(1), fill: n[4], class: 'hit', 'data-red': 'nodo' }));
+        z.v.appendChild(s('text', { x: n[2] * z.w, y: n[3] * z.h + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, style: 'fill:#fff' }, n[0]));
+        z.v.appendChild(s('text', { x: n[2] * z.w, y: n[3] * z.h + r + 12, 'text-anchor': 'middle', 'font-size': 10 }, fmtES(n[1], 0)));
+      });
+    },
+    sunburst: function (z) {
+      // Jerarquía 3×2 (total 100, ejemplo): Cumplida 50 (A 30 / B 20), Parcial 30 (A 15 / C 15), Vencida 20 (B 12 / C 8).
+      var cx = z.w / 2 - 10, cy = z.h / 2, r0 = 24, r1 = 60, r2 = 90;
+      var anillo1 = [['Cumplida', 50, C.b], ['Parcial', 30, C.c], ['Vencida', 20, C.d]];
+      var anillo2 = [['A · 30', 30, '#5fcca0'], ['B · 20', 20, '#8fe3c0'], ['A · 15', 15, '#f4c95d'], ['C · 15', 15, '#f8dc8a'], ['B · 12', 12, '#f08080'], ['C · 8', 8, '#f5a8a8']];
+      var g1 = s('g', { 'data-sun': 'anillo1' }), g2 = s('g', { 'data-sun': 'anillo2' });
+      z.v.appendChild(g1); z.v.appendChild(g2);
+      var a = -Math.PI / 2;
+      anillo1.forEach(function (o, i) {
+        var a1 = a + o[1] / 100 * Math.PI * 2, am = (a + a1) / 2, rm = (r0 + r1) / 2;
+        var at = { d: arc(cx, cy, r0, r1, a, a1 - 0.015), fill: o[2], class: 'hit' };
+        if (i === 0) at['data-sun'] = 'mayor';
+        g1.appendChild(s('path', at));
+        g1.appendChild(s('text', { x: cx + Math.cos(am) * rm, y: cy + Math.sin(am) * rm + 3.5, 'text-anchor': 'middle', 'font-size': 10, style: 'fill:#fff' }, o[0] + ' ' + o[1]));
+        a = a1;
+      });
+      a = -Math.PI / 2;
+      anillo2.forEach(function (o) {
+        var a1 = a + o[1] / 100 * Math.PI * 2, am = (a + a1) / 2, rm = (r1 + r2) / 2;
+        g2.appendChild(s('path', { d: arc(cx, cy, r1, r2, a, a1 - 0.015), fill: o[2], class: 'hit' }));
+        g2.appendChild(s('text', { x: cx + Math.cos(am) * rm, y: cy + Math.sin(am) * rm + 3.5, 'text-anchor': 'middle', 'font-size': 9.5, style: 'fill:#fff' }, o[0]));
+        a = a1;
+      });
+      z.v.appendChild(s('circle', { cx: cx, cy: cy, r: r0 - 2, fill: '#12355b' }));
+      z.v.appendChild(s('text', { x: cx, y: cy + 5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, style: 'fill:#fff' }, '100'));
+    },
+    sparkline: function (z) {
+      // 3 minilíneas apiladas sin ejes (ejemplo): Cobrado / Prometido / Cierre, 12 pts c/u.
+      var series = [['Cobrado', [80, 85, 90, 88, 95, 100, 98, 105, 110, 108, 115, 120], C.a], ['Prometido', [100, 100, 105, 105, 110, 110, 115, 115, 120, 120, 125, 125], C.b], ['Cierre', [90, 92, 95, 94, 98, 102, 100, 108, 112, 110, 118, 122], C.c]];
+      var rh = (z.h - 6) / 3, lo = 75, hi = 130, L = 8, W = z.w - L - 10;
+      series.forEach(function (sr, r) {
+        var y0 = 4 + r * rh;
+        z.v.appendChild(s('text', { x: L, y: y0 + 11, 'font-size': 10.5 }, sr[0]));
+        var p = sr[1].map(function (x, i) { return [L + 4 + i * (W - 4) / 11, y0 + 17 + (1 - (x - lo) / (hi - lo)) * (rh - 23)]; });
+        z.v.appendChild(s('path', { d: smooth(p), fill: 'none', stroke: sr[2], 'stroke-width': 1.5 }));
+        var q = p[p.length - 1]; z.v.appendChild(s('circle', { cx: q[0], cy: q[1], r: 3, fill: sr[2], stroke: '#fff', 'stroke-width': 1 }));
+      });
+    },
+    'flujo-promesas': function (z) {
+      // Sankey de promesas con 4 salidas (ejemplo): Cumplida 50 / Parcial 20 / Vencida 15 / Vigente 15.
+      var tot = 0, out = [['Cumplida', 50, C.b], ['Parcial', 20, C.c], ['Vencida', 15, C.d], ['Vigente', 15, C.e]]; out.forEach(function (o) { tot += o[1]; });
+      var H = z.h - 30, y0 = 15, y1 = 15, xa = 70, xb = z.w - 120;
+      z.v.appendChild(s('rect', { x: xa - 8, y: y0, width: 8, height: H, fill: C.e })); z.v.appendChild(s('text', { x: 4, y: y0 + H / 2, 'font-size': 11 }, 'Promesas'));
+      out.forEach(function (o, i) {
+        var h = o[1] / tot * H, mx = (xa + xb) / 2, yb = y1 + i * 4;
+        var d = 'M' + xa + ',' + y0 + ' C' + mx + ',' + y0 + ' ' + mx + ',' + yb + ' ' + xb + ',' + yb + ' L' + xb + ',' + (yb + h) + ' C' + mx + ',' + (yb + h) + ' ' + mx + ',' + (y0 + h) + ' ' + xa + ',' + (y0 + h) + ' Z';
+        z.v.appendChild(s('path', { d: d, fill: o[2], 'fill-opacity': 0.28, 'data-flow': [xa, y0, xb, yb, h].join(','), class: 'hit' }));
+        z.v.appendChild(s('rect', { x: xb, y: yb, width: 8, height: h, fill: o[2] })); z.v.appendChild(s('text', { x: xb + 14, y: yb + h / 2 + 4, 'font-size': 11.5 }, o[0] + ' ' + o[1] + '%'));
+        y0 += h; y1 += h;
+      });
+    },
+    reloj: function (z) {
+      // Rueda de 12 meses (ejemplo): color por cumplimiento (verde ≥90, ámbar 80–90, rojo <80).
+      var v = [92, 88, 95, 90, 84, 91, 78, 93, 89, 96, 90, 85], meses = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+      var cx = z.w / 2, cy = z.h / 2, R = z.h / 2 - 16, n = 12;
+      for (var i = 0; i < n; i++) { var a0 = -Math.PI / 2 + i * 2 * Math.PI / n, a1 = a0 + 2 * Math.PI / n - 0.03; z.v.appendChild(s('path', { d: arc(cx, cy, R * 0.35, R, a0, a1), fill: v[i] >= 90 ? C.b : (v[i] >= 80 ? C.c : C.d), class: 'hit' })); var am = (a0 + a1) / 2; z.v.appendChild(s('text', { x: cx + Math.cos(am) * (R + 10), y: cy + Math.sin(am) * (R + 10) + 4, 'text-anchor': 'middle', 'font-size': 10 }, meses[i])); }
+      z.v.appendChild(s('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700 }, '80 %'));
+      z.v.appendChild(s('text', { x: cx, y: cy + 14, 'text-anchor': 'middle', 'font-size': 10.5 }, 'meta'));
+    },
+    'barras-estado': function (z) {
+      // 4 barras verticales por estado (ejemplo) + línea de meta 50 %.
+      var d = [['Cumplida', 50, C.b], ['Parcial', 20, C.c], ['Vencida', 15, C.d], ['Vigente', 15, C.e]], mx = 60, L = 10, W = z.w - L - 10, H = z.h - 44, bw = W / d.length, gy = 10 + H - 50 / mx * H;
+      d.forEach(function (o, i) { var h = o[1] / mx * H, x = L + i * bw + bw * 0.2; z.v.appendChild(s('rect', { x: x, y: 10 + H - h, width: bw * 0.6, height: h, rx: 3, fill: o[2], class: 'hit' })); z.v.appendChild(s('text', { x: x + bw * 0.3, y: 10 + H - h - 5, 'text-anchor': 'middle', 'font-size': 11.5 }, o[1] + ' %')); z.v.appendChild(s('text', { x: x + bw * 0.3, y: z.h - 6, 'text-anchor': 'middle', 'font-size': 10.5 }, o[0])); });
+      z.v.appendChild(s('line', { x1: L, x2: L + W, y1: gy, y2: gy, stroke: '#eda100', 'stroke-dasharray': '5 4', 'stroke-width': 1.5 })); z.v.appendChild(s('text', { x: L + W, y: 9, 'text-anchor': 'end', 'font-size': 10.5 }, 'Meta 50 %'));
+    },
+    'lineas-acumulado': function (z) {
+      // 3 líneas en un panel (ejemplo): Cobrado acumulado, Prometido, Cierre estimado (punteado).
+      var series = [['Cobrado', [100, 210, 320, 430, 540, 650, 760, 870, 980, 1090, 1200, 1310], C.a, null], ['Prometido', [120, 240, 360, 480, 600, 720, 840, 960, 1080, 1200, 1320, 1440], C.b, null], ['Cierre est.', [110, 230, 350, 470, 590, 710, 830, 950, 1070, 1190, 1310, 1430], C.c, '6 4']];
+      var mx = 1500, L = 36, W = z.w - L - 12, H = z.h - 44;
+      series.forEach(function (sr) { var p = sr[1].map(function (x, i) { return [L + i * W / 11, 22 + H - x / mx * H]; }); var at = { d: smooth(p), fill: 'none', stroke: sr[2], 'stroke-width': 2.4 }; if (sr[3]) at['stroke-dasharray'] = sr[3]; z.v.appendChild(s('path', at)); });
+      [0, 750, 1500].forEach(function (m) { var y = 22 + H - m / mx * H; z.v.appendChild(s('text', { x: L - 4, y: y + 4, 'text-anchor': 'end', 'font-size': 10.5 }, fmtES(m, 0))); });
+      z.v.appendChild(s('text', { x: L, y: z.h - 2, 'font-size': 10.5 }, 'ene')); z.v.appendChild(s('text', { x: L + W, y: z.h - 2, 'text-anchor': 'end', 'font-size': 10.5 }, 'dic'));
+      series.forEach(function (sr, i) { var x = L + i * 92; z.v.appendChild(s('line', { x1: x, x2: x + 16, y1: 8, y2: 8, stroke: sr[2], 'stroke-width': 2.4, 'stroke-dasharray': sr[3] || 'none' })); z.v.appendChild(s('text', { x: x + 20, y: 12, 'font-size': 10.5 }, sr[0])); });
+    },
+    brecha: function (z) {
+      // Prometido vs. Pagado (ejemplo) + área sombreada entre ambas y marca del hueco máximo.
+      var prom = [100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210], pag = [90, 95, 100, 110, 115, 120, 130, 135, 140, 150, 155, 165];
+      var lo = 80, hi = 220, L = 36, W = z.w - L - 12, H = z.h - 40;
+      function pt(x, i) { return [L + i * W / 11, 14 + H - (x - lo) / (hi - lo) * H]; }
+      var pp = prom.map(pt), qp = pag.map(pt);
+      var area = 'M' + pp.map(function (q) { return q[0] + ',' + q[1]; }).join(' L') + ' L' + qp.slice().reverse().map(function (q) { return q[0] + ',' + q[1]; }).join(' L') + ' Z';
+      z.v.appendChild(s('path', { d: area, fill: C.d, 'fill-opacity': 0.14 }));
+      z.v.appendChild(s('path', { d: smooth(pp), fill: 'none', stroke: C.a, 'stroke-width': 2.4 }));
+      z.v.appendChild(s('path', { d: smooth(qp), fill: 'none', stroke: C.b, 'stroke-width': 2.4 }));
+      var mx = pp[11], mn = qp[11];
+      z.v.appendChild(s('line', { x1: mx[0], x2: mx[0], y1: mx[1], y2: mn[1], stroke: C.d, 'stroke-dasharray': '4 3', 'stroke-width': 1.5 }));
+      z.v.appendChild(s('text', { x: mx[0] - 6, y: (mx[1] + mn[1]) / 2 + 4, 'text-anchor': 'end', 'font-size': 10.5, style: 'fill:#e34948' }, 'hueco máx. 45'));
+      [80, 150, 220].forEach(function (m) { var y = 14 + H - (m - lo) / (hi - lo) * H; z.v.appendChild(s('text', { x: L - 4, y: y + 4, 'text-anchor': 'end', 'font-size': 10.5 }, fmtES(m, 0))); });
+      z.v.appendChild(s('text', { x: L, y: 12, 'font-size': 10.5 }, 'Prometido vs. Pagado'));
+      z.v.appendChild(s('text', { x: L, y: z.h - 2, 'font-size': 10.5 }, 'ene')); z.v.appendChild(s('text', { x: L + W, y: z.h - 2, 'text-anchor': 'end', 'font-size': 10.5 }, 'dic'));
+    },
+    'treemap-estado': function (z) {
+      // Mismos rectángulos del treemap con otros datos (ejemplo): por estado.
+      var t = [[0, 0, 0.45, 1, C.b, 'Vigente · 40%'], [0.45, 0, 0.55, 0.5, C.d, 'Vencida · 30%'], [0.45, 0.5, 0.55, 0.28, C.c, 'Parcial · 20%'], [0.45, 0.78, 0.55, 0.22, C.a, 'Cumplida · 10%']];
+      t.forEach(function (o) { var x = 6 + o[0] * (z.w - 12), y = 6 + o[1] * (z.h - 12), w = o[2] * (z.w - 12) - 4, h = o[3] * (z.h - 12) - 4; z.v.appendChild(s('rect', { x: x, y: y, width: w, height: h, rx: 6, fill: o[4], class: 'hit' })); z.v.appendChild(s('text', { x: x + 8, y: y + 18, 'font-size': 11, style: 'fill:#fff' }, o[5])); });
+    },
+    'piso-mini': function (z) {
+      // Mini plano del piso (ejemplo): rejilla 3×3 de escritorios, uno resaltado + ficha al lado.
+      var ox = 12, oy = 26, dw = 34, dh = 30, gx = 10, gy = 12;
+      for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) { var x = ox + c * (dw + gx), y = oy + r * (dh + gy), hot = (r === 1 && c === 1); z.v.appendChild(s('rect', { x: x, y: y, width: dw, height: dh, rx: 5, fill: hot ? C.b : '#e8eef6', stroke: hot ? C.b : '#9fb3c8', class: 'hit' })); }
+      z.v.appendChild(s('text', { x: ox, y: 14, 'font-size': 11 }, 'Piso · 9 escritorios'));
+      var fx = ox + 3 * dw + 2 * gx + 16, fw = z.w - fx - 10;
+      z.v.appendChild(s('rect', { x: fx, y: oy - 6, width: fw, height: 108, rx: 8, fill: '#eef2f6', stroke: '#c8d4e2' }));
+      z.v.appendChild(s('circle', { cx: fx + 22, cy: oy + 16, r: 12, fill: C.b })); z.v.appendChild(s('text', { x: fx + 22, y: oy + 20, 'text-anchor': 'middle', 'font-size': 11, style: 'fill:#fff' }, 'G'));
+      z.v.appendChild(s('text', { x: fx + 40, y: oy + 12, 'font-size': 11.5, 'font-weight': 700 }, 'Gestor ejemplo'));
+      z.v.appendChild(s('text', { x: fx + 40, y: oy + 28, 'font-size': 10.5 }, '100 % promesas'));
+      z.v.appendChild(s('text', { x: fx + 12, y: oy + 52, 'font-size': 11 }, 'Promesas 10/10'));
+      z.v.appendChild(s('text', { x: fx + 12, y: oy + 70, 'font-size': 11 }, 'Pagado 5.000'));
+      z.v.appendChild(s('text', { x: fx + 12, y: oy + 88, 'font-size': 11 }, 'Vencido 0'));
+    },
+    'dona-ns': function (z) {
+      // Dona de 2 rebanadas (ejemplo): NS 90 % verde / resto gris.
+      var cx = z.h / 2 + 16, cy = z.h / 2, R = z.h / 2 - 14, a0 = -Math.PI / 2, a1 = a0 + 0.90 * Math.PI * 2;
+      z.v.appendChild(s('path', { d: arc(cx, cy, R * 0.6, R, a0, a1 - 0.01), fill: C.b, class: 'hit' }));
+      z.v.appendChild(s('path', { d: arc(cx, cy, R * 0.6, R, a1, a0 + Math.PI * 2 - 0.01), fill: '#e8eef6', class: 'hit' }));
+      z.v.appendChild(s('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700 }, '90 %'));
+      z.v.appendChild(s('rect', { x: cx + R + 22, y: cy - 22, width: 10, height: 10, rx: 2, fill: C.b })); z.v.appendChild(s('text', { x: cx + R + 36, y: cy - 13, 'font-size': 12 }, 'NS 90 %'));
+      z.v.appendChild(s('rect', { x: cx + R + 22, y: cy + 4, width: 10, height: 10, rx: 2, fill: '#e8eef6' })); z.v.appendChild(s('text', { x: cx + R + 36, y: cy + 13, 'font-size': 12 }, 'Resto 10 %'));
+      z.v.appendChild(s('text', { x: cx + R + 22, y: cy + 32, 'font-size': 11 }, 'Meta 90 %'));
+    },
+    'calor-espera': function (z) {
+      // Rejilla con ejes (ejemplo): lun–dom × 8h–20h + escala + celda más caliente anotada.
+      var dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'], horas = ['8h', '10h', '12h', '14h', '16h', '18h', '20h'];
+      var cols = 7, rows = 7, L = 36, T = 18, cw = (z.w - L - 8) / cols, rh = (z.h - T - 26) / rows;
+      for (var r = 0; r < rows; r++) { z.v.appendChild(s('text', { x: L - 4, y: T + r * rh + rh / 2 + 4, 'text-anchor': 'end', 'font-size': 10 }, horas[r])); for (var c = 0; c < cols; c++) { var o = (r === 1 && c === 0) ? 1 : Math.max(0.12, Math.abs(Math.sin(r * 1.3 + c * 0.7))); z.v.appendChild(s('rect', { x: L + c * cw, y: T + r * rh, width: cw - 3, height: rh - 3, rx: 3, fill: C.a, 'fill-opacity': o.toFixed(2), class: 'hit' })); } }
+      dias.forEach(function (d, c) { z.v.appendChild(s('text', { x: L + c * cw + (cw - 3) / 2, y: 12, 'text-anchor': 'middle', 'font-size': 10 }, d)); });
+      z.v.appendChild(s('rect', { x: L - 1, y: T + rh - 1, width: cw - 1, height: rh - 1, rx: 3, fill: 'none', stroke: C.d, 'stroke-width': 2 }));
+      var ly = z.h - 12;
+      for (var k = 0; k < 5; k++) z.v.appendChild(s('rect', { x: L + k * 14, y: ly - 8, width: 12, height: 8, rx: 2, fill: C.a, 'fill-opacity': (0.2 + k * 0.2).toFixed(2) }));
+      z.v.appendChild(s('text', { x: L + 5 * 14 + 6, y: ly, 'font-size': 10.5 }, 'espera 0 s → 45 s · lun 10h · espera 45 s'));
+    },
+    'cascada-ns': function (z) {
+      // Puente en puntos de NS (ejemplo): 95,0 → −2,0 Cartera A → −1,5 resto → 91,5.
+      // Verificado: 95,0 − 2,0 − 1,5 = 91,5.
+      var base = 88, top = 96, x0 = 10, x1 = z.w - 10, n = 4, bw = (x1 - x0) / n * 0.62, t = 10, bot = z.h - 26, sc = (bot - t) / (top - base);
+      var niveles = [[95.0, 88, 'NS 95,0', C.b], [93.0, 95.0, '−2,0', C.d], [91.5, 93.0, '−1,5', C.d], [91.5, 88, 'NS 91,5', C.a]];
+      var pasos = ['NS inicial', 'Cartera A', 'Resto', 'NS final'];
+      niveles.forEach(function (o, i) { var x = x0 + i * (x1 - x0) / n, yA = t + (top - Math.max(o[0], o[1])) * sc, yB = t + (top - Math.min(o[0], o[1])) * sc, h = Math.max(2, yB - yA);
+        if (i) z.v.appendChild(s('line', { x1: x - (x1 - x0) / n * 0.19, y1: t + (top - niveles[i - 1][0]) * sc, x2: x + bw / 2, y2: t + (top - niveles[i - 1][0]) * sc, stroke: '#9fb3c8', 'stroke-dasharray': '4 3' }));
+        z.v.appendChild(s('rect', { x: x, y: yA, width: bw, height: h, rx: 3, fill: o[3], class: 'hit' }));
+        z.v.appendChild(s('text', { x: x + bw / 2, y: yA - 4, 'text-anchor': 'middle', 'font-size': 10.5 }, o[2]));
+        z.v.appendChild(s('text', { x: x + bw / 2, y: bot + 16, 'text-anchor': 'middle', 'font-size': 9 }, pasos[i])); });
+    },
+    'barras-tmo': function (z) {
+      // 5 barras verticales de TMO (ejemplo) + línea de meta 9:00 + marca P1 en la peor.
+      var d = [['Lun', 480, '8:00'], ['Mar', 540, '9:00'], ['Mié', 600, '10:00'], ['Jue', 510, '8:30'], ['Vie', 570, '9:30']], mx = 660, L = 10, W = z.w - L - 10, H = z.h - 44, bw = W / d.length, gy = 10 + H - 540 / mx * H;
+      d.forEach(function (o, i) { var h = o[1] / mx * H, x = L + i * bw + bw * 0.2, peor = o[1] === 600; z.v.appendChild(s('rect', { x: x, y: 10 + H - h, width: bw * 0.6, height: h, rx: 3, fill: peor ? C.d : C.a, class: 'hit' })); z.v.appendChild(s('text', { x: x + bw * 0.3, y: 10 + H - h - 5, 'text-anchor': 'middle', 'font-size': 11.5 }, o[2])); if (peor) z.v.appendChild(s('text', { x: x + bw * 0.3, y: 10 + H - h + 15, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, style: 'fill:#fff' }, 'P1')); z.v.appendChild(s('text', { x: x + bw * 0.3, y: z.h - 6, 'text-anchor': 'middle', 'font-size': 10.5 }, o[0])); });
+      z.v.appendChild(s('line', { x1: L, x2: L + W, y1: gy, y2: gy, stroke: '#eda100', 'stroke-dasharray': '5 4', 'stroke-width': 1.5 })); z.v.appendChild(s('text', { x: L + W, y: 9, 'text-anchor': 'end', 'font-size': 10.5 }, 'Meta 9:00'));
+    },
+    galton: function (z) {
+      // Tablero de Galton (ejemplo): triángulo de clavijas + 9 bins con bolas en campana.
+      var filas = 8, px0 = z.w / 2, py0 = 14, dx = 17, dy = 12.5, bins = [1, 3, 5, 7, 9, 7, 5, 3, 1];
+      for (var r = 0; r < filas; r++) for (var c = 0; c <= r; c++) z.v.appendChild(s('circle', { cx: px0 + (c - r / 2) * dx, cy: py0 + r * dy, r: 2.2, fill: '#9fb3c8' }));
+      var bw = (z.w - 24) / 9, base = z.h - 8, top = py0 + filas * dy + 8;
+      for (var b = 0; b < 9; b++) { var x = 12 + b * bw; z.v.appendChild(s('line', { x1: x, x2: x, y1: top - 6, y2: base, stroke: '#c8d4e2' })); for (var k = 0; k < bins[b]; k++) z.v.appendChild(s('circle', { cx: x + bw / 2, cy: base - 4 - k * 7.5, r: 3.4, fill: C.a, class: 'hit' })); }
+      z.v.appendChild(s('line', { x1: 12 + 9 * bw, x2: 12 + 9 * bw, y1: top - 6, y2: base, stroke: '#c8d4e2' }));
+      z.v.appendChild(s('text', { x: 12, y: top - 10, 'font-size': 10.5 }, 'Cada bola es una llamada · 0 s → 60 s'));
+    },
+    'dona-barre': function (z) {
+      // Dona NS que barre de 0 a 90 % al entrar (ejemplo) + marca de meta en 90 %.
+      var cx = z.w / 2, cy = z.h / 2 - 6, R = Math.min(z.w / 2 - 20, z.h / 2 - 24);
+      z.v.appendChild(s('circle', { cx: cx, cy: cy, r: R, fill: 'none', stroke: '#e8eef6', 'stroke-width': 18 }));
+      var arco = s('circle', { cx: cx, cy: cy, r: R, fill: 'none', stroke: C.b, 'stroke-width': 18, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100, transform: 'rotate(-90 ' + cx + ' ' + cy + ')', class: 'hit noan' });
+      arco.appendChild(s('animate', { attributeName: 'stroke-dashoffset', from: '100', to: '10', dur: '1.2s', fill: 'freeze' }));
+      z.v.appendChild(arco);
+      var am = -Math.PI / 2 + 0.90 * Math.PI * 2;
+      z.v.appendChild(s('line', { x1: cx + Math.cos(am) * (R - 15), y1: cy + Math.sin(am) * (R - 15), x2: cx + Math.cos(am) * (R + 15), y2: cy + Math.sin(am) * (R + 15), stroke: C.c, 'stroke-width': 3 }));
+      z.v.appendChild(s('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700 }, '90 %'));
+      z.v.appendChild(s('text', { x: cx, y: z.h - 4, 'text-anchor': 'middle', 'font-size': 11 }, 'La dona barre hacia la meta al entrar · meta 90 %'));
     }
   };
   // Cifras de ejemplo, en formato español (15.000 / 90 %):
@@ -2921,51 +3514,107 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
     semaforo: '<div data-semaforo><div class="kpis" style="padding:0 4px 4px"><div class="kpi" data-kpi="ns" data-valor="90" data-meta="90" data-vigilar="89.8" data-actuar="88" data-direccion="mayor" data-formato="pct" data-nombre="NS"><div class="l">Nivel de servicio · meta 90 %</div><div class="v">90 %</div></div><div class="kpi" data-kpi="abandono" data-valor="4.5" data-meta="5" data-vigilar="5.2" data-actuar="6" data-direccion="menor" data-formato="pct" data-nombre="Abandono"><div class="l">Abandono &gt;5 s · límite 5 %</div><div class="v">4,5 %</div></div><div class="kpi" data-kpi="tmo" data-valor="540" data-meta="540" data-vigilar="550" data-actuar="580" data-direccion="menor" data-formato="mmss" data-nombre="TMO"><div class="l">TMO · meta 9:00</div><div class="v">9:00</div></div><div class="kpi" data-kpi="nps" data-valor="30" data-meta="30" data-vigilar="25" data-actuar="10" data-direccion="mayor" data-formato="num" data-nombre="NPS"><div class="l">NPS · meta +30</div><div class="v">+30</div></div></div><p style="margin:6px 4px 0;color:var(--mut);font-size:12.5px">Recibidas 15.000 · Atendidas 12.500 · NS 90 % en la meta 90 %</p></div>',
     tarjetas: '<div class="kpis"><div class="kpi ok"><div class="l">NS · en meta</div><div class="v">96 %</div></div><div class="kpi"><div class="l">Abandono</div><div class="v">8 %</div></div></div>',
     'texto-curvo': '<div style="padding:14px 4px 0"><div data-texto-curvo data-velocidad="-28" style="font-size:15px;font-weight:800;letter-spacing:1.5px;color:#ff6900">NIVEL DE SERVICIO • META 90 % • EJEMPLO</div><p style="margin:10px 4px 0;color:var(--mut);font-size:13px">90 % de llamadas atendidas en ≤20 s · meta 90 % · datos de ejemplo. Arrastra el título: la velocidad sigue a tu mano y vuelve sola a −28 px/s.</p></div>',
-    panel: '<div class="kpis"><div class="kpi"><div class="l">Pasa el cursor</div><div class="v">↖</div></div><div class="kpi"><div class="l">por esta tarjeta</div><div class="v">✦</div></div></div>'
+    panel: '<div class="kpis"><div class="kpi"><div class="l">Pasa el cursor</div><div class="v">↖</div></div><div class="kpi"><div class="l">por esta tarjeta</div><div class="v">✦</div></div></div>',
+    'cifras-kpi': '<div class="kpis"><div class="kpi"><div class="l">Cobrado</div><div class="v">100.000</div></div><div class="kpi"><div class="l">Acumulado</div><div class="v">500.000</div></div><div class="kpi"><div class="l">Cumplimiento</div><div class="v">80 %</div></div><div class="kpi"><div class="l">Cuentas</div><div class="v">200</div></div></div>',
+    'semaforo-cumplimiento': '<div data-semaforo><div class="kpis" style="padding:0 4px 4px"><div class="kpi" data-kpi="cumplimiento" data-valor="75" data-meta="80" data-vigilar="79" data-actuar="78" data-direccion="mayor" data-formato="pct" data-nombre="Cumplimiento"><div class="l">Cumplimiento · meta 80 %</div><div class="v">75 %</div></div><div class="kpi" data-kpi="ns" data-valor="90" data-meta="90" data-vigilar="89.8" data-actuar="88" data-direccion="mayor" data-formato="pct" data-nombre="NS"><div class="l">Nivel de servicio · meta 90 %</div><div class="v">90 %</div></div><div class="kpi" data-kpi="abandono" data-valor="4.5" data-meta="5" data-vigilar="5.2" data-actuar="6" data-direccion="menor" data-formato="pct" data-nombre="Abandono"><div class="l">Abandono &gt;5 s · límite 5 %</div><div class="v">4,5 %</div></div><div class="kpi" data-kpi="tmo" data-valor="540" data-meta="540" data-vigilar="550" data-actuar="580" data-direccion="menor" data-formato="mmss" data-nombre="TMO"><div class="l">TMO · meta 9:00</div><div class="v">9:00</div></div></div><p style="margin:6px 4px 0;color:var(--mut);font-size:12.5px">Cumplimiento 75 % · a 5,0 pts de la meta 80 %</p></div>',
+    entrada: '<div style="padding:8px 4px 0"><svg width="100%" height="64" viewBox="0 0 300 64" role="img"><rect x="20" y="24" width="34" height="40" rx="3" fill="#2a78d6"/><rect x="74" y="14" width="34" height="50" rx="3" fill="#1baf7a"/><rect x="128" y="30" width="34" height="34" rx="3" fill="#eda100"/><rect x="182" y="8" width="34" height="56" rx="3" fill="#6250d6"/><rect x="236" y="20" width="34" height="44" rx="3" fill="#eb6834"/></svg><div class="kpis" style="padding:8px 0 0"><div class="kpi"><div class="l">Llamadas recibidas</div><div class="v">10.000</div></div><div class="kpi"><div class="l">Atendidas</div><div class="v">9.000</div></div></div><p style="margin:8px 4px 0;color:var(--mut);font-size:12.5px">Al abrir: los paneles entran en cascada y las cifras cuentan.</p></div>',
+    'datos-vivo-app': '<div class="vivo-head"><span class="vivo-sello" data-vivo-sello>Actualizado …</span><span class="vivo-badge" data-vivo-badge hidden>Desactualizado</span></div><div class="kpis vivo-kpis" data-vivo-kpis></div><div class="vivo-fuente" data-vivo-fuente></div>',
+    recorrido: '<div style="padding:10px 4px 0;display:flex;gap:8px"><div style="flex:1.15;border:1px solid var(--line);border-radius:10px;padding:10px"><div style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)">1 · Número</div><div style="font-family:var(--f-head);font-size:22px;font-weight:700;margin:4px 0"><span style="display:inline-block;outline:3px solid #e34948;outline-offset:3px;border-radius:50%;padding:2px 10px">75 %</span></div><div style="font-size:12px;color:var(--mut)">vs. meta 80 %</div></div><div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px"><div style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)">2 · Causa</div><div style="font-size:13px">La cartera con más peso baja el promedio</div></div><div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px"><div style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)">3 · Decisión</div><div style="font-size:13px">Reforzar la cartera rezagada esta semana</div></div></div>',
+    relato: '<div style="padding:6px 4px 0;display:flex;flex-direction:column;gap:8px"><div style="border-left:3px solid #2a78d6;padding-left:10px"><b style="font-size:11px;letter-spacing:.05em">SITUACIÓN</b><div style="font-size:13px">Cumplimiento 75 % · a 5,0 pts de la meta 80 %</div></div><div style="border-left:3px solid #eda100;padding-left:10px"><b style="font-size:11px;letter-spacing:.05em">POR QUÉ</b><div style="font-size:13px">Una cartera concentra la caída del mes</div></div><div style="border-left:3px solid #e34948;padding-left:10px"><b style="font-size:11px;letter-spacing:.05em">RIESGO</b><div style="font-size:13px">Si sigue así, el cierre queda bajo la meta</div></div><div style="border-left:3px solid #1baf7a;padding-left:10px"><b style="font-size:11px;letter-spacing:.05em">DECISIÓN</b><div style="font-size:13px">Reforzar la cartera rezagada esta semana</div></div></div>',
+    'piso-ficha': '<div class="kpis" style="padding:6px 0 0;gap:6px"><div class="kpi" style="padding:6px 8px"><div class="l">Promesas</div><div class="v" style="font-size:22px">100</div></div><div class="kpi" style="padding:6px 8px"><div class="l">Prometido</div><div class="v" style="font-size:22px">50.000</div></div><div class="kpi" style="padding:6px 8px"><div class="l">Pagado</div><div class="v" style="font-size:22px">40.000</div></div><div class="kpi" style="padding:6px 8px"><div class="l">Vencido</div><div class="v" style="font-size:22px">10</div></div></div><div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px"><span style="flex:none;width:34px;height:34px;border-radius:50%;background:#1baf7a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">G</span><div><div style="font-weight:700;font-size:13px">Gestor ejemplo</div><div style="font-size:12px;color:var(--mut)">100 promesas · 90 % cumplidas · Pagado 40.000</div></div></div>',
+    'tarjeta-100': '<div class="kpis" style="padding:8px 0 0;grid-template-columns:1fr"><div class="kpi ok"><div class="l">Gestor ejemplo · 100 % promesas cumplidas</div><div class="v">10/10</div></div></div><div class="kpis" style="padding:8px 0 0"><div class="kpi"><div class="l">Promesas</div><div class="v">10/10</div></div><div class="kpi"><div class="l">Pagado</div><div class="v">5.000</div></div></div><p style="margin:8px 4px 0;color:var(--mut);font-size:12.5px">Al llegar al 100 %, la tarjeta suelta destellos.</p>',
+    kit: '<div style="padding:10px 4px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center"><svg width="56" height="36" viewBox="0 0 56 36"><rect x="6" y="14" width="10" height="18" rx="2" fill="#2a78d6"/><rect x="23" y="8" width="10" height="24" rx="2" fill="#2a78d6"/><rect x="40" y="18" width="10" height="14" rx="2" fill="#2a78d6"/></svg><div style="font-size:11px;color:var(--mut)">Barras</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center"><svg width="56" height="36" viewBox="0 0 56 36"><polyline points="4,28 16,20 28,24 40,10 52,14" fill="none" stroke="#2a78d6" stroke-width="2.5"/><circle cx="52" cy="14" r="3" fill="#2a78d6"/></svg><div style="font-size:11px;color:var(--mut)">Líneas</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center"><svg width="56" height="36" viewBox="0 0 56 36"><circle cx="28" cy="18" r="13" fill="none" stroke="#1baf7a" stroke-width="7"/><circle cx="28" cy="18" r="13" fill="none" stroke="#e8eef6" stroke-width="7" stroke-dasharray="20 62" transform="rotate(-90 28 18)"/></svg><div style="font-size:11px;color:var(--mut)">Dona</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center"><svg width="56" height="36" viewBox="0 0 56 36"><g fill="#2a78d6"><rect x="8" y="6" width="12" height="8" rx="2" opacity=".25"/><rect x="22" y="6" width="12" height="8" rx="2" opacity=".6"/><rect x="36" y="6" width="12" height="8" rx="2"/><rect x="8" y="16" width="12" height="8" rx="2" opacity=".5"/><rect x="22" y="16" width="12" height="8" rx="2" opacity=".85"/><rect x="36" y="16" width="12" height="8" rx="2" opacity=".4"/><rect x="8" y="26" width="12" height="8" rx="2" opacity=".7"/><rect x="22" y="26" width="12" height="8" rx="2" opacity=".3"/><rect x="36" y="26" width="12" height="8" rx="2" opacity=".9"/></g></svg><div style="font-size:11px;color:var(--mut)">Calor</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center"><svg width="56" height="36" viewBox="0 0 56 36"><path d="M6,8 C20,8 20,26 34,26 L34,32 C20,32 20,14 6,14 Z" fill="#6250d6" opacity=".3"/><rect x="2" y="6" width="6" height="10" fill="#6250d6"/><rect x="48" y="24" width="6" height="10" fill="#6250d6"/></svg><div style="font-size:11px;color:var(--mut)">Flujo</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 4px;text-align:center"><svg width="56" height="36" viewBox="0 0 56 36"><text x="28" y="26" text-anchor="middle" font-size="20" font-weight="700" style="fill:var(--fg)">123</text></svg><div style="font-size:11px;color:var(--mut)">Cifras</div></div>'
+      + '</div><p style="margin:10px 4px 0;color:var(--mut);font-size:12.5px;text-align:center">12 plantillas · una por tipo de gráfico</p>',
+    asesores: '<div style="padding:8px 4px 0;display:flex;flex-direction:column;gap:8px">'
+      + '<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px"><b style="flex:1;font-size:13px">Asesor A</b><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">Atendidas</span><span class="kv" style="font-family:var(--f-head);font-weight:700">500</span></span><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">TMO</span><span class="kv" style="font-family:var(--f-head);font-weight:700">9:00</span></span><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">NPS</span><span class="kv" style="font-family:var(--f-head);font-weight:700">+30</span></span></div>'
+      + '<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px"><b style="flex:1;font-size:13px">Asesor B</b><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">Atendidas</span><span class="kv" style="font-family:var(--f-head);font-weight:700">450</span></span><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">TMO</span><span class="kv" style="font-family:var(--f-head);font-weight:700">8:30</span></span><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">NPS</span><span class="kv" style="font-family:var(--f-head);font-weight:700">+25</span></span></div>'
+      + '<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px"><b style="flex:1;font-size:13px">Asesor C</b><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">Atendidas</span><span class="kv" style="font-family:var(--f-head);font-weight:700">400</span></span><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">TMO</span><span class="kv" style="font-family:var(--f-head);font-weight:700">9:30</span></span><span style="text-align:right"><span style="display:block;font-size:10px;color:var(--mut)">NPS</span><span class="kv" style="font-family:var(--f-head);font-weight:700">+20</span></span></div>'
+      + '<p style="margin:2px 4px 0;color:var(--mut);font-size:12.5px">Al filtrar o reordenar, las cifras cuentan hasta su valor.</p></div>',
+    globales: '<div style="padding:16px 4px 0;display:flex;flex-wrap:wrap;gap:8px">'
+      + '<span style="border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600"><span style="color:#1baf7a">●</span> En vivo</span>'
+      + '<span style="border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">Actualizado hace 3 min</span>'
+      + '<span style="border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">Entrada en cascada</span>'
+      + '<span style="border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">Celebración ✦</span>'
+      + '<span style="border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600">Halo del cursor</span>'
+      + '</div><p style="margin:10px 4px 0;color:var(--mut);font-size:12.5px">Los 5 globales de la consola en una sola vista.</p>',
+    lockers: '<div style="padding:12px 4px 0;display:flex;gap:6px">'
+      + '<div style="flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center;background:#eef2f6;min-height:110px"><div style="font-size:11px;color:var(--mut)">Cartera A</div><div style="font-family:var(--f-head);font-weight:700;font-size:16px">96 %</div></div>'
+      + '<div style="flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center;background:#eef2f6;min-height:110px"><div style="font-size:11px;color:var(--mut)">Cartera B</div><div style="font-family:var(--f-head);font-weight:700;font-size:16px">92 %</div></div>'
+      + '<div style="flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center;background:#eef2f6;min-height:110px"><div style="font-size:11px;color:var(--mut)">Cartera C</div><div style="font-family:var(--f-head);font-weight:700;font-size:16px">90 %</div></div>'
+      + '<div style="flex:1;border:1px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center;background:#eef2f6;min-height:110px"><div style="font-size:11px;color:var(--mut)">Cartera D</div><div style="font-family:var(--f-head);font-weight:700;font-size:16px">85 %</div></div>'
+      + '<div style="flex:1.5;border:1px solid #e34948;border-radius:8px;padding:8px 4px;text-align:center;background:#fff;min-height:110px;transform:perspective(300px) rotateY(-14deg)"><div style="font-size:11px;color:var(--mut)">Cartera E</div><div style="font-family:var(--f-head);font-weight:700;font-size:16px;color:#e34948">80 %</div><div style="font-size:10px;color:var(--mut)">1.000 recibidas</div><div style="font-size:10px;font-weight:700;color:#e34948">Actuar</div></div>'
+      + '</div><p style="margin:10px 4px 0;color:var(--mut);font-size:12.5px">La peor (NS 80 %) queda entreabierta con su NS, sus recibidas y su estado.</p>',
+    riffle: '<div style="padding:14px 4px 0;position:relative;height:150px">'
+      + '<div style="position:absolute;left:0;top:20px;width:30%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);transform:rotate(-8deg)"><div style="font-size:11px;color:var(--mut)">Abandono</div><div style="font-family:var(--f-head);font-weight:700;font-size:18px">4,5 %</div></div>'
+      + '<div style="position:absolute;left:17.5%;top:16px;width:30%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);transform:rotate(-4deg)"><div style="font-size:11px;color:var(--mut)">TMO</div><div style="font-family:var(--f-head);font-weight:700;font-size:18px">9:00</div></div>'
+      + '<div style="position:absolute;left:35%;top:0;width:30%;border:1px solid var(--accent);border-radius:10px;padding:12px;background:var(--card);z-index:2;box-shadow:0 4px 14px rgba(20,32,51,.18)"><div style="font-size:11px;color:var(--mut)">NS</div><div style="font-family:var(--f-head);font-weight:700;font-size:22px">90 %</div><div style="font-size:11.5px;color:var(--mut)">+1,0 pts · meta 90 %</div></div>'
+      + '<div style="position:absolute;left:52.5%;top:16px;width:30%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);transform:rotate(4deg)"><div style="font-size:11px;color:var(--mut)">NPS</div><div style="font-family:var(--f-head);font-weight:700;font-size:18px">+30</div></div>'
+      + '<div style="position:absolute;left:70%;top:20px;width:30%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);transform:rotate(8deg)"><div style="font-size:11px;color:var(--mut)">Recibidas</div><div style="font-family:var(--f-head);font-weight:700;font-size:18px">15.000</div></div>'
+      + '</div><p style="margin:4px 4px 0;color:var(--mut);font-size:12.5px">La tarjeta bajo el puntero se adelanta con su detalle.</p>',
+    micro: '<div style="padding:10px 4px 0;display:flex;flex-direction:column;gap:10px">'
+      + '<div style="display:flex;border-bottom:1px solid var(--line)"><span style="padding:6px 12px;font-weight:700;border-bottom:2px solid #0f7f86">Dirección</span><span style="padding:6px 12px;color:var(--mut)">Operación</span><span style="padding:6px 12px;color:var(--mut)">Asesores</span></div>'
+      + '<div style="display:flex;align-items:center;gap:8px"><button type="button">Actualizar</button><span style="font-size:12px;color:var(--mut)">El tooltip aparece con retardo al pasar el cursor</span></div>'
+      + '<div style="display:flex;align-items:center;gap:8px"><span style="flex:1;background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:12.5px">Toast solo para fallos: el dato no se actualizó</span><span style="font-size:12px;color:var(--mut)">botón con press de 1 px</span></div>'
+      + '</div>',
+    'relato-dona': '<div style="padding:10px 4px 0;display:flex;gap:14px;align-items:flex-start"><svg width="96" height="96" viewBox="0 0 96 96" role="img" style="flex:none"><circle cx="48" cy="48" r="38" fill="none" stroke="#e8eef6" stroke-width="13"/><circle cx="48" cy="48" r="38" fill="none" stroke="#1baf7a" stroke-width="13" pathLength="100" stroke-dasharray="90 100" transform="rotate(-90 48 48)"/><text x="48" y="53" text-anchor="middle" font-size="17" font-weight="700" style="fill:var(--fg)">90 %</text></svg><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div><b style="font-size:11px;letter-spacing:.05em">SITUACIÓN</b> <span style="font-size:12.5px">· NS 90 % en la meta</span></div><div><b style="font-size:11px;letter-spacing:.05em">POR QUÉ</b> <span style="font-size:12.5px">· una cartera concentra la caída</span></div><div><b style="font-size:11px;letter-spacing:.05em">RIESGO</b> <span style="font-size:12.5px">· el cierre queda bajo la meta</span></div><div><b style="font-size:11px;letter-spacing:.05em">DECISIÓN</b> <span style="font-size:12.5px">· reforzar la cartera rezagada</span></div></div></div>',
+    deleite: '<div style="padding:10px 4px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b style="font-size:13px">Simulador cruza 90 % ✦</b><div style="font-size:12px;color:var(--mut)">Destellos al cruzar la meta de NS</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b style="font-size:13px">Carga…</b><div style="font-size:12px;color:var(--mut)">La espera se siente corta con el pulso</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b style="font-size:13px">Primer uso</b><div style="font-size:12px;color:var(--mut)">La entrada en cascada guía la mirada</div></div>'
+      + '<div style="border:1px solid var(--line);border-radius:10px;padding:10px"><b style="font-size:13px">Dato viejo → aviso ámbar</b><div style="font-size:12px;color:var(--mut)">El sello avisa antes de que preguntes</div></div>'
+      + '</div>',
+    'piso2d-kpi': '<div style="padding:8px 4px 0"><div style="display:flex;align-items:center;gap:8px;background:#e7f6ee;border:1px solid #1baf7a;color:#0f6b4a;border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:currentColor"></span>En meta — NS 90 % · meta 90 %</div><div class="kpis" style="padding:8px 0 0;gap:6px"><div class="kpi" style="padding:6px 8px"><div class="l">Recibidas</div><div class="v" style="font-size:22px">15.000</div></div><div class="kpi" style="padding:6px 8px"><div class="l">Atendidas</div><div class="v" style="font-size:22px">12.500</div></div></div><div style="display:flex;gap:6px;margin-top:8px"><span style="flex:1;height:26px;background:#e8eef6;border-radius:4px"></span><span style="flex:1;height:26px;background:#e8eef6;border-radius:4px"></span><span style="flex:1;height:26px;background:#1baf7a;border-radius:4px"></span><span style="flex:1;height:26px;background:#e8eef6;border-radius:4px"></span><span style="flex:1;height:26px;background:#e8eef6;border-radius:4px"></span><span style="flex:1;height:26px;background:#e8eef6;border-radius:4px"></span></div></div>',
+    'tarjeta-ns': '<div style="padding:10px 4px 0"><div data-texto-curvo data-velocidad="-28" style="font-size:15px;font-weight:800;letter-spacing:1.5px;color:#ff6900">NIVEL DE SERVICIO • META 90 % • EJEMPLO</div><div style="display:flex;align-items:center;gap:12px;margin-top:10px"><svg width="84" height="84" viewBox="0 0 96 96" role="img" style="flex:none"><circle cx="48" cy="48" r="38" fill="none" stroke="#e8eef6" stroke-width="13"/><circle cx="48" cy="48" r="38" fill="none" stroke="#1baf7a" stroke-width="13" pathLength="100" stroke-dasharray="90 100" transform="rotate(-90 48 48)"/><text x="48" y="53" text-anchor="middle" font-size="17" font-weight="700" style="fill:var(--fg)">90 %</text></svg><p style="margin:0;color:var(--mut);font-size:12.5px">La dona NS barre hacia la meta al entrar; si el NS llega a ≥90 %, la tarjeta suelta destellos.</p></div></div>'
   };
   var GLOB = { entrada: ['Entrada y contador', 'cifras', 'bajo'], 'transicion-vista': ['Transición entre vistas', 'vista', 'muy bajo'], 'cursor-luz': ['Luz del cursor', 'panel', 'muy bajo'], celebracion: ['Celebración de meta', 'tarjetas', 'bajo'], 'en-vivo': ['Indicador en vivo', null, 'muy bajo'] };
-  var NUEVOS = { 'meta-pulso': 1, 'calor-onda': 1, 'transicion-vista': 1, odometro: 1, 'coche-barras': 1, 'resorte-barra': 1, 'vibra-barra': 1, 'lluvia-linea': 1, 'serpiente-linea': 1, 'eco-linea': 1, 'rebanada-dona': 1, 'marea-dona': 1, 'giro-dona': 1, 'flota-burbuja': 1, 'estalla-burbuja': 1, 'fiebre-calor': 1, 'respira-calor': 1, 'crece-bloque': 1, 'ola-bloque': 1, 'rio-flujo': 1, 'gota-flujo': 1, 'numero-tiembla': 1, 'alarma-numero': 1, 'brillo-numero': 1, telarana: 1, 'aguja-medidor': 1, 'gota-cascada': 1, 'goteo-embudo': 1, 'nube-dispersion': 1, 'conteo-histograma': 1, semaforo: 1, 'linea-meta': 1, 'direccion-delta': 1, 'direccion-ranking': 1, 'direccion-narrativa': 1, 'texto-curvo': 1 };
+  var NUEVOS = { 'meta-pulso': 1, 'calor-onda': 1, 'transicion-vista': 1, odometro: 1, 'coche-barras': 1, 'resorte-barra': 1, 'vibra-barra': 1, 'lluvia-linea': 1, 'serpiente-linea': 1, 'eco-linea': 1, 'rebanada-dona': 1, 'marea-dona': 1, 'giro-dona': 1, 'flota-burbuja': 1, 'estalla-burbuja': 1, 'fiebre-calor': 1, 'respira-calor': 1, 'crece-bloque': 1, 'ola-bloque': 1, 'rio-flujo': 1, 'gota-flujo': 1, 'numero-tiembla': 1, 'alarma-numero': 1, 'brillo-numero': 1, telarana: 1, 'aguja-medidor': 1, 'gota-cascada': 1, 'goteo-embudo': 1, 'nube-dispersion': 1, 'conteo-histograma': 1, semaforo: 1, 'linea-meta': 1, 'direccion-delta': 1, 'direccion-ranking': 1, 'direccion-narrativa': 1, 'texto-curvo': 1 , 'pareto-acumulada': 1, 'bala-meta': 1, 'caja-pulso': 1, 'ola-area': 1, 'dia-pulso': 1, 'violin-respira': 1, 'flujo-red': 1, 'giro-sunburst': 1 };
   // Aplicaciones de las animaciones en dashboards (35 ítems, 2026-11-30).
   // Cada entrada es una tarjeta que enlaza a su página en vivo (data-apps y kit
   // a su URL en portafolio; los efectos de la consola, a la hoja del libro
   // en Tableau donde vive la extensión). Fuente de los datos:
   // fx/ANIMACIONES-DASHBOARDS.md (catálogo) y PROPUESTA.md (35 ítems).
   var APLICACIONES = [
-    { n: 1, t: 'Tarjetas KPI de cobranza', ef: 'Contador + Odómetro', p: ['cifras'], c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/', d: 'Las 4 cifras (cobrado, acumulado, cumplimiento y cuentas) cuentan o ruedan dígito por dígito al cargar.' },
-    { n: 2, t: 'KPI de cumplimiento', ef: 'Semáforo de umbrales + Alarma de número', p: ['cifras'], c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/', d: 'El valor bajo la meta late en rojo con resplandor pulsante y la banda muestra En meta / Vigilar / Actuar.' },
-    { n: 3, t: 'Sparklines de las tarjetas KPI', ef: 'Trazo vivo / Cometa', p: ['lineas'], c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/', d: 'Un pulso de luz fluye por la minitendencia; la rayita deja de ser una imagen fija. Solo la tarjeta de cumplimiento tiene sparkline.' },
-    { n: 4, t: 'Flujo de promesas (Sankey)', ef: 'Partículas de flujo', p: ['flujo'], c: 'medio', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/flujo/', uc: 'flujo/', d: 'Bolitas recorren cada banda del origen al destino; más volumen, más bolitas. Las promesas se reparten en Cumplida · Parcial · Vencida · Vigente.' },
-    { n: 5, t: 'Reloj de cumplimiento', ef: 'Radar', p: ['radial'], c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/reloj/', uc: 'reloj/', d: 'Un haz de luz gira sobre la rueda radial de 12 meses como un radar (70 % al centro).' },
-    { n: 6, t: 'Promesas por estado', ef: 'Llenado + Barras contra la meta', p: ['barras-v'], c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/por-estado/', uc: 'por-estado/', d: 'Cada barra mensual se rellena desde la base; los meses bajo la meta laten en rojo y los que la superan destellan en verde.' },
-    { n: 7, t: 'Acumulado del año y cierre estimado', ef: 'Trazo vivo / Cometa', p: ['lineas'], c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/acumulado/', uc: 'acumulado/', d: 'Pulsos de luz fluyen por las tres líneas (cobrado, prometido, cierre) hasta el cierre estimado.' },
-    { n: 8, t: 'La brecha: prometido vs. pagado', ef: 'Lluvia sobre la línea + Línea de meta', p: ['lineas'], c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/brecha/', uc: 'brecha/', d: 'Gotas caen sobre la línea y salpican donde la brecha es mayor; la línea de meta marca máximo y mínimo.' },
-    { n: 9, t: 'Mapa de la cartera (treemap)', ef: 'Crece por tamaño', p: ['treemap'], c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/cartera/', uc: 'cartera/', d: 'Los bloques crecen desde su centro en oleadas, el más grande primero y más rápido. Buckets por antigüedad (31–60, 61–90 y 91–120 días).' },
-    { n: 10, t: 'Global Entrada · Dirección', ef: 'Global Entrada', p: ['cifras'], c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/ (en las 9 páginas)', d: 'Al abrir, los paneles entran en cascada y las cifras cuentan. Activo en las 9 páginas de Dirección.' },
-    { n: 11, t: 'Global Datos en vivo · Dirección', ef: 'Global Datos en vivo', p: ['cifras'], c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/ (en las 9 páginas)', d: 'Cada panel lleva su sello «Actualizado HH:MM · hace X min» y aviso ámbar DESACTUALIZADO cuando el dato supera el máximo. Activo en las 9 páginas.' },
-    { n: 12, t: 'Revelado guiado de Dirección', ef: 'Pen Circles the Number + Halo Cursor', p: ['cifras'], c: '—', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/recorrido/', uc: 'recorrido/', d: 'El cursor con halo recorre la vista y el lápiz rodea el número que manda (el valor bajo la meta 80 %). Primero el número, luego la causa, luego la decisión.' },
-    { n: 13, t: 'Relato de Dirección con scroll', ef: 'Hallmark Scroll Choreography', p: ['direccion'], c: '—', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/historia/', uc: 'historia/', d: 'SITUACIÓN → POR QUÉ → RIESGO → DECISIÓN se revelan por tramos con la sección fijada; el titular con el valor bajo la meta 80 % se revela con wipe al hacer scroll.' },
-    { n: 14, t: 'Piso · totales y fichas de gestor', ef: 'Contador + Odómetro', p: ['cifras'], c: 'muy bajo', w: 'Piso', u: 'https://vuneit450.github.io/portafolio/piso-gmf/', uc: 'piso/', d: 'Los totales (promesas, prometido, pagado y vencido) y las cifras de cada ficha ruedan hasta su valor al cargar y al cambiar de gestor.' },
-    { n: 15, t: 'Piso · ficha y paneles', ef: 'Entrada + Transición entre vistas', p: ['vista', 'cifras'], c: 'bajo', w: 'Piso', u: 'https://vuneit450.github.io/portafolio/piso-gmf/', uc: 'piso/', d: 'La ficha del gestor y los paneles entran en cascada al abrir y al cambiar de vista; el piso no aparece de golpe.' },
-    { n: 16, t: 'Piso · gestor al 100 %', ef: 'Celebración de meta', p: ['tarjetas', 'cifras'], c: 'bajo', w: 'Piso', u: 'https://vuneit450.github.io/portafolio/piso-gmf/', uc: 'piso/', d: 'Cuando un gestor llega al 100 % de promesas cumplidas, su tarjeta suelta destellos cada pocos segundos. Solo en el hito, no en cada clic.' },
-    { n: 17, t: 'Kit por tipo de gráfico', ef: 'Llenado / Resorte / Escáner · Trazo vivo / Cometa · Contador / Odómetro / Semáforo · Ola de mosaico / Crece / Fiebre', p: ['barras-v', 'lineas', 'cifras', 'treemap', 'calor'], c: '—', w: 'Kit', u: 'https://vuneit450.github.io/portafolio/gmf-kit/', uc: 'kit/', d: '12 plantillas por tipo de gráfico para Operación, Gestores y Análisis. La aplicación por vista está pendiente de confirmar.' },
+    { n: 1, t: 'Tarjetas KPI de cobranza', ef: 'Contador + Odómetro', p: ['cifras'], demo: 'cifras-kpi', c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/', d: 'Las 4 cifras (cobrado, acumulado, cumplimiento y cuentas) cuentan o ruedan dígito por dígito al cargar.' },
+    { n: 2, t: 'KPI de cumplimiento', ef: 'Semáforo de umbrales + Alarma de número', p: ['cifras'], demo: 'semaforo-cumplimiento', c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/', d: 'El valor bajo la meta late en rojo con resplandor pulsante y la banda muestra En meta / Vigilar / Actuar.' },
+    { n: 3, t: 'Sparklines de las tarjetas KPI', ef: 'Trazo vivo / Cometa', p: ['lineas'], demo: 'sparkline', c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/', d: 'Un pulso de luz fluye por la minitendencia; la rayita deja de ser una imagen fija. Solo la tarjeta de cumplimiento tiene sparkline.' },
+    { n: 4, t: 'Flujo de promesas (Sankey)', ef: 'Partículas de flujo', p: ['flujo'], demo: 'flujo-promesas', c: 'medio', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/flujo/', uc: 'flujo/', d: 'Bolitas recorren cada banda del origen al destino; más volumen, más bolitas. Las promesas se reparten en Cumplida · Parcial · Vencida · Vigente.' },
+    { n: 5, t: 'Reloj de cumplimiento', ef: 'Radar', p: ['radial'], demo: 'reloj', c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/reloj/', uc: 'reloj/', d: 'Un haz de luz gira sobre la rueda radial de 12 meses como un radar (70 % al centro).' },
+    { n: 6, t: 'Promesas por estado', ef: 'Llenado + Barras contra la meta', p: ['barras-v'], demo: 'barras-estado', c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/por-estado/', uc: 'por-estado/', d: 'Cada barra mensual se rellena desde la base; los meses bajo la meta laten en rojo y los que la superan destellan en verde.' },
+    { n: 7, t: 'Acumulado del año y cierre estimado', ef: 'Trazo vivo / Cometa', p: ['lineas'], demo: 'lineas-acumulado', c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/acumulado/', uc: 'acumulado/', d: 'Pulsos de luz fluyen por las tres líneas (cobrado, prometido, cierre) hasta el cierre estimado.' },
+    { n: 8, t: 'La brecha: prometido vs. pagado', ef: 'Lluvia sobre la línea + Línea de meta', p: ['lineas'], demo: 'brecha', c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/brecha/', uc: 'brecha/', d: 'Gotas caen sobre la línea y salpican donde la brecha es mayor; la línea de meta marca máximo y mínimo.' },
+    { n: 9, t: 'Mapa de la cartera (treemap)', ef: 'Crece por tamaño', p: ['treemap'], demo: 'treemap-estado', c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/cartera/', uc: 'cartera/', d: 'Los bloques crecen desde su centro en oleadas, el más grande primero y más rápido. Buckets por antigüedad (31–60, 61–90 y 91–120 días).' },
+    { n: 10, t: 'Global Entrada · Dirección', ef: 'Global Entrada', p: ['cifras'], demo: 'entrada', c: 'bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/ (en las 9 páginas)', d: 'Al abrir, los paneles entran en cascada y las cifras cuentan. Activo en las 9 páginas de Dirección.' },
+    { n: 11, t: 'Global Datos en vivo · Dirección', ef: 'Global Datos en vivo', p: ['cifras'], demo: 'datos-vivo-app', c: 'muy bajo', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/kpi/', uc: 'kpi/ (en las 9 páginas)', d: 'Cada panel lleva su sello «Actualizado HH:MM · hace X min» y aviso ámbar DESACTUALIZADO cuando el dato supera el máximo. Activo en las 9 páginas.' },
+    { n: 12, t: 'Revelado guiado de Dirección', ef: 'Pen Circles the Number + Halo Cursor', p: ['cifras'], demo: 'recorrido', c: '—', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/recorrido/', uc: 'recorrido/', d: 'El cursor con halo recorre la vista y el lápiz rodea el número que manda (el valor bajo la meta 80 %). Primero el número, luego la causa, luego la decisión.' },
+    { n: 13, t: 'Relato de Dirección con scroll', ef: 'Hallmark Scroll Choreography', p: ['direccion'], demo: 'relato', c: '—', w: 'Dirección', u: 'https://vuneit450.github.io/portafolio/gmf-direccion/historia/', uc: 'historia/', d: 'SITUACIÓN → POR QUÉ → RIESGO → DECISIÓN se revelan por tramos con la sección fijada; el titular con el valor bajo la meta 80 % se revela con wipe al hacer scroll.' },
+    { n: 14, t: 'Piso · totales y fichas de gestor', ef: 'Contador + Odómetro', p: ['cifras'], demo: 'piso-ficha', c: 'muy bajo', w: 'Piso', u: 'https://vuneit450.github.io/portafolio/piso-gmf/', uc: 'piso/', d: 'Los totales (promesas, prometido, pagado y vencido) y las cifras de cada ficha ruedan hasta su valor al cargar y al cambiar de gestor.' },
+    { n: 15, t: 'Piso · ficha y paneles', ef: 'Entrada + Transición entre vistas', p: ['vista', 'cifras'], demo: 'piso-mini', c: 'bajo', w: 'Piso', u: 'https://vuneit450.github.io/portafolio/piso-gmf/', uc: 'piso/', d: 'La ficha del gestor y los paneles entran en cascada al abrir y al cambiar de vista; el piso no aparece de golpe.' },
+    { n: 16, t: 'Piso · gestor al 100 %', ef: 'Celebración de meta', p: ['tarjetas', 'cifras'], demo: 'tarjeta-100', c: 'bajo', w: 'Piso', u: 'https://vuneit450.github.io/portafolio/piso-gmf/', uc: 'piso/', d: 'Cuando un gestor llega al 100 % de promesas cumplidas, su tarjeta suelta destellos cada pocos segundos. Solo en el hito, no en cada clic.' },
+    { n: 17, t: 'Kit por tipo de gráfico', ef: 'Llenado / Resorte / Escáner · Trazo vivo / Cometa · Contador / Odómetro / Semáforo · Ola de mosaico / Crece / Fiebre', p: ['barras-v', 'lineas', 'cifras', 'treemap', 'calor'], demo: 'kit', c: '—', w: 'Kit', u: 'https://vuneit450.github.io/portafolio/gmf-kit/', uc: 'kit/', d: '12 plantillas por tipo de gráfico para Operación, Gestores y Análisis. La aplicación por vista está pendiente de confirmar.' },
     { n: 18, t: 'Dirección · delta y meta bajo la cifra', ef: 'Dirección: delta y meta', p: ['direccion'], c: 'muy bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Bajo cada KPI: flecha y cambio en puntos contra el periodo anterior, valor anterior, mini-tendencia y llamadas que faltan para la meta (~18 para el 90 % de NS).' },
     { n: 19, t: 'Dirección · ranking por contribución', ef: 'Dirección: ranking', p: ['direccion'], c: 'muy bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Top 3 de carteras por aporte en puntos al NS global (volumen × brecha): quién mueve el NS sin leer la tabla.' },
     { n: 20, t: 'Dirección · narrativa automática', ef: 'Dirección: narrativa', p: ['direccion'], c: 'muy bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Tres frases deterministas con los números ya calculados (SITUACIÓN / POR QUÉ / RIESGO o DECISIÓN). La vista se cuenta sola al abrir.' },
-    { n: 21, t: 'Dona de NS', ef: 'Aguja del medidor / Marea luminosa', p: ['medidor'], c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'La aguja barre hasta el valor con un pequeño sobreimpulso y el arco se ilumina; o un arco brillante barre el anillo.' },
-    { n: 22, t: 'Análisis · mapa de calor de espera', ef: 'Fiebre de calor', p: ['calor'], c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Anlisis', uc: 'Tableau · Análisis', d: 'Las celdas calientes laten con un velo luminoso; más peso, latido más fuerte y rápido.' },
-    { n: 23, t: 'Análisis · puente NS', ef: 'Gotas de cascada', p: ['cascada'], c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Anlisis', uc: 'Tableau · Análisis', d: 'Gotas caen de cada escalón del puente y salpican en el siguiente; el escalón más grande gotea más.' },
-    { n: 24, t: 'Operación · barras de TMO y P1', ef: 'Llenado / Resorte + Alarma de número', p: ['barras-v'], c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Operacin', uc: 'Tableau · Operación', d: 'Cada barra de TMO se rellena desde la base en ciclos; el abandono P1 late en rojo con resplandor pulsante.' },
-    { n: 25, t: 'Asesores · contador al filtrar', ef: 'Contador / Odómetro', p: ['cifras'], c: 'muy bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Asesores', uc: 'Tableau · Asesores', d: 'Al filtrar o reordenar los asesores, las atendidas, el TMO y el NPS de cada fila cuentan hasta su valor en vez de saltar.' },
-    { n: 26, t: 'Consola · 5 globales', ef: 'En vivo + Datos en vivo + Transición + Celebración + Luz del cursor', p: ['cifras', 'vista', 'tarjetas'], c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Punto verde que late con la hora; sello de actualizado por panel; entrada en cascada al cambiar de pestaña; destellos al cruzar el 90 %; halo que sigue al cursor.' },
-    { n: 27, t: 'Lockers · selector de cartera', ef: 'Lockers', p: ['direccion'], c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/lockers/', uc: 'lockers/', d: 'Los casilleros son las carteras; al acercar el puntero el casillero se abre y muestra NS, recibidas y estado; en reposo queda entreabierto el de peor NS.' },
-    { n: 28, t: 'Hairline Riffle · selector de KPI', ef: 'Hairline Riffle', p: ['direccion'], c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/riffle/', uc: 'riffle/', d: 'Las tarjetas son los KPIs de Dirección; la tarjeta bajo el puntero se adelanta con su detalle y las vecinas se inclinan en onda.' },
-    { n: 29, t: 'Galton Board · distribución de espera', ef: 'Galton Board', p: ['histograma'], c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/galton/', uc: 'galton/', d: 'Cada bola es una llamada y cae rebotando entre clavijas hasta acumularse en los tramos de espera.' },
-    { n: 30, t: 'Consola · microinteracciones', ef: 'Hallmark Microinteractions', p: ['cifras'], c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Number tick para NS, recibidas y demás KPIs; indicador de pestaña que se mueve; tooltips con retardo; botón con press de 1 px; toast solo para fallos.' },
-    { n: 31, t: 'Relato de Dirección con scroll', ef: 'Hallmark Scroll Choreography', p: ['direccion'], c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/relato/', uc: 'relato/', d: 'Capítulo fijado con SITUACIÓN → POR QUÉ → RIESGO → DECISIÓN; titular con el NS bajo la meta 90 % con wipe; dona NS fijada y figuras desfilando.' },
-    { n: 32, t: 'Consola · tesis de movimiento', ef: 'Impeccable Animate', p: ['direccion'], c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Momento focal: el NS llegando a la meta 90 % (la dona barre hacia la meta al entrar); continuidad entre pestañas y franjas; feedback mínimo al tocar.' },
-    { n: 33, t: 'Consola · deleite', ef: 'Impeccable Delight', p: ['direccion'], c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Deleite a la medida del esfuerzo: el simulador cruza el 90 % de NS; la espera de carga; el primer uso; la recuperación cuando un dato viene viejo; el descubrimiento al tocar al asesor n.º 1.' },
-    { n: 34, t: 'Piso 2D · KPIs animados', ef: 'Contador / Odómetro + Semáforo + Entrada + Luz del cursor', p: ['cifras'], c: 'muy bajo', w: 'Piso 2D', u: 'https://vuneit450.github.io/portafolio/piso-call-center/', uc: 'piso-call-center/', d: 'Los KPIs de arriba (NS, recibidas y atendidas) cuentan hasta su valor al cargar; el NS lleva su banda de semáforo; halo de luz sigue al cursor.' },
-    { n: 35, t: 'Tarjeta NS', ef: 'Aguja del medidor / Marea luminosa + Celebración de meta', p: ['medidor'], c: 'bajo', w: 'Tarjeta', u: 'https://vuneit450.github.io/portafolio/tarjeta-inter-ns/', uc: 'tarjeta/', d: 'La dona NS (meta 90 %) barre con aguja y sobreimpulso o con arco brillante, en vez de estar fija; si el NS llega a ≥90 %, la tarjeta suelta destellos. Título curvo intacto.' }
+    { n: 21, t: 'Dona de NS', ef: 'Aguja del medidor / Marea luminosa', p: ['medidor'], demo: 'dona-ns', c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'La aguja barre hasta el valor con un pequeño sobreimpulso y el arco se ilumina; o un arco brillante barre el anillo.' },
+    { n: 22, t: 'Análisis · mapa de calor de espera', ef: 'Fiebre de calor', p: ['calor'], demo: 'calor-espera', c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Anlisis', uc: 'Tableau · Análisis', d: 'Las celdas calientes laten con un velo luminoso; más peso, latido más fuerte y rápido.' },
+    { n: 23, t: 'Análisis · puente NS', ef: 'Gotas de cascada', p: ['cascada'], demo: 'cascada-ns', c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Anlisis', uc: 'Tableau · Análisis', d: 'Gotas caen de cada escalón del puente y salpican en el siguiente; el escalón más grande gotea más.' },
+    { n: 24, t: 'Operación · barras de TMO y P1', ef: 'Llenado / Resorte + Alarma de número', p: ['barras-v'], demo: 'barras-tmo', c: 'bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Operacin', uc: 'Tableau · Operación', d: 'Cada barra de TMO se rellena desde la base en ciclos; el abandono P1 late en rojo con resplandor pulsante.' },
+    { n: 25, t: 'Asesores · contador al filtrar', ef: 'Contador / Odómetro', p: ['cifras'], demo: 'asesores', c: 'muy bajo', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Asesores', uc: 'Tableau · Asesores', d: 'Al filtrar o reordenar los asesores, las atendidas, el TMO y el NPS de cada fila cuentan hasta su valor en vez de saltar.' },
+    { n: 26, t: 'Consola · 5 globales', ef: 'En vivo + Datos en vivo + Transición + Celebración + Luz del cursor', p: ['cifras', 'vista', 'tarjetas'], demo: 'globales', c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Punto verde que late con la hora; sello de actualizado por panel; entrada en cascada al cambiar de pestaña; destellos al cruzar el 90 %; halo que sigue al cursor.' },
+    { n: 27, t: 'Lockers · selector de cartera', ef: 'Lockers', p: ['direccion'], demo: 'lockers', c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/lockers/', uc: 'lockers/', d: 'Los casilleros son las carteras; al acercar el puntero el casillero se abre y muestra NS, recibidas y estado; en reposo queda entreabierto el de peor NS.' },
+    { n: 28, t: 'Hairline Riffle · selector de KPI', ef: 'Hairline Riffle', p: ['direccion'], demo: 'riffle', c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/riffle/', uc: 'riffle/', d: 'Las tarjetas son los KPIs de Dirección; la tarjeta bajo el puntero se adelanta con su detalle y las vecinas se inclinan en onda.' },
+    { n: 29, t: 'Galton Board · distribución de espera', ef: 'Galton Board', p: ['histograma'], demo: 'galton', c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/galton/', uc: 'galton/', d: 'Cada bola es una llamada y cae rebotando entre clavijas hasta acumularse en los tramos de espera.' },
+    { n: 30, t: 'Consola · microinteracciones', ef: 'Hallmark Microinteractions', p: ['cifras'], demo: 'micro', c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Number tick para NS, recibidas y demás KPIs; indicador de pestaña que se mueve; tooltips con retardo; botón con press de 1 px; toast solo para fallos.' },
+    { n: 31, t: 'Relato de Dirección con dona', ef: 'Hallmark Scroll Choreography', p: ['direccion'], demo: 'relato-dona', c: '—', w: 'Data-app', u: 'https://vuneit450.github.io/portafolio/inter-atc/relato/', uc: 'relato/', d: 'Capítulo fijado con SITUACIÓN → POR QUÉ → RIESGO → DECISIÓN; titular con el NS bajo la meta 90 % con wipe; dona NS fijada y figuras desfilando.' },
+    { n: 32, t: 'Consola · tesis de movimiento', ef: 'Impeccable Animate', p: ['direccion'], demo: 'dona-barre', c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Momento focal: el NS llegando a la meta 90 % (la dona barre hacia la meta al entrar); continuidad entre pestañas y franjas; feedback mínimo al tocar.' },
+    { n: 33, t: 'Consola · deleite', ef: 'Impeccable Delight', p: ['direccion'], demo: 'deleite', c: '—', w: 'Consola', u: 'https://us-east-1.online.tableau.com/#/site/grupogabssa/views/INTERATC/Direccin', uc: 'Tableau · Dirección', d: 'Deleite a la medida del esfuerzo: el simulador cruza el 90 % de NS; la espera de carga; el primer uso; la recuperación cuando un dato viene viejo; el descubrimiento al tocar al asesor n.º 1.' },
+    { n: 34, t: 'Piso 2D · KPIs animados', ef: 'Contador / Odómetro + Semáforo + Entrada + Luz del cursor', p: ['cifras'], demo: 'piso2d-kpi', c: 'muy bajo', w: 'Piso 2D', u: 'https://vuneit450.github.io/portafolio/piso-call-center/', uc: 'piso-call-center/', d: 'Los KPIs de arriba (NS, recibidas y atendidas) cuentan hasta su valor al cargar; el NS lleva su banda de semáforo; halo de luz sigue al cursor.' },
+    { n: 35, t: 'Tarjeta NS', ef: 'Aguja del medidor / Marea luminosa + Celebración de meta', p: ['medidor'], demo: 'tarjeta-ns', c: 'bajo', w: 'Tarjeta', u: 'https://vuneit450.github.io/portafolio/tarjeta-inter-ns/', uc: 'tarjeta/', d: 'La dona NS (meta 90 %) barre con aguja y sobreimpulso o con arco brillante, en vez de estar fija; si el NS llega a ≥90 %, la tarjeta suelta destellos. Título curvo intacto.' }
   ];
   // Datos DEMO para las 3 tarjetas Dirección (valores ilustrativos de ejemplo,
   // antes ejemplo fijo en efectos/direccion.js; el efecto ya no trae ejemplos: sin datos
@@ -3002,9 +3651,9 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
   var view = document.getElementById('vGal'), filtro = document.getElementById('fTipo');
   function cards() {
     var out = [];
-    Object.keys(LifeFX.efectos).forEach(function (k) { var e = LifeFX.efectos[k]; out.push({ fx: k, titulo: e.titulo || k, para: e.para, tipo: e.para[0], costo: e.costo, d: e.descripcion, panel: k }); });
+    Object.keys(LifeFX.efectos).forEach(function (k) { var e = LifeFX.efectos[k]; if (e.alias) return; out.push({ fx: k, titulo: e.titulo || k, para: e.para, tipo: e.para[0], costo: e.costo, d: e.descripcion, panel: k }); });
     Object.keys(GLOB).forEach(function (k) { var g = LifeFX.globales[k]; if (!g || !GLOB[k][1]) return; out.push({ fx: k, titulo: GLOB[k][0], para: [GLOB[k][1]], tipo: GLOB[k][1], costo: GLOB[k][2], d: g.descripcion, panel: 'no', global: 1 }); });
-    APLICACIONES.forEach(function (a) { out.push({ fx: 'app-' + a.n, titulo: a.t, para: a.p, tipo: a.p[0], costo: a.c, d: a.d, panel: 'no', app: 1, url: a.u, urlCorta: a.uc, donde: a.w, ef: a.ef }); });
+    APLICACIONES.forEach(function (a) { out.push({ fx: 'app-' + a.n, titulo: a.t, para: a.p, tipo: a.p[0], demo: a.demo, costo: a.c, d: a.d, panel: 'no', app: 1, url: a.u, urlCorta: a.uc, donde: a.w, ef: a.ef }); });
     return out;
   }
   function build() {
@@ -3043,12 +3692,13 @@ LifeFX.efecto('vibra-barra', { titulo: 'Vibración', para: ['barras-h'], costo: 
     // Conteo del encabezado: se calcula de lo realmente renderizado (efectos y
     // globales + aplicaciones + demos de datos en vivo), no de un número fijo.
     // Antes decía 65 porque las 2 demos de datos en vivo se agregaban después
-    // de fijar el texto; con las 35 aplicaciones el total real es 102.
+    // de fijar el texto; con las 35 aplicaciones el total real es 108
+    // (67 efectos visibles + 4 globales con demo + 35 aplicaciones + 2 demos de datos en vivo).
     var nEf = 0, nApp = 0, nVivo = 0;
     [].forEach.call(view.children, function (p) { var dm = p.__dm; if (!dm) return; if (dm.app) nApp++; else if (dm.tipo === 'vivo') nVivo++; else nEf++; });
     document.getElementById('sub').textContent = (nEf + nApp + nVivo) + ' tarjetas · ' + nEf + ' efectos y globales + ' + nApp + ' aplicaciones' + (nVivo ? ' + ' + nVivo + ' demos de datos en vivo' : '') + (sel ? ' · filtro: ' + TIPOS[sel] : '') + ' · datos de ejemplo de call center';
     requestAnimationFrame(function () {
-      [].forEach.call(view.children, function (p) { var dm = p.__dm, body = p.querySelector('.body'); if (!dm || dm.tipo === 'vivo') return; if (dm.app) { if (dm.tipo === 'direccion') { body.style.height = 'auto'; body.style.minHeight = '200px'; body.style.paddingBottom = '12px'; if (LifeFX.direccion) { var cual = dm.ef.indexOf('ranking') >= 0 ? 'direccion-ranking' : dm.ef.indexOf('narrativa') >= 0 ? 'direccion-narrativa' : 'direccion'; LifeFX.direccion.mostrar(body, cual, DEMO_DIRECCION, cual === 'direccion-narrativa' ? DEMO_DIRECCION_SIN_CONC : undefined); var av = document.createElement('div'); av.className = 'demo-aviso'; av.textContent = 'Demo: datos ilustrativos de ejemplo — no son cifras en vivo.'; body.appendChild(av); } } else if (HTML[dm.tipo]) { body.innerHTML = HTML[dm.tipo]; } else if (DRAW[dm.tipo]) { DRAW[dm.tipo](svgOf(body)); } return; } if (dm.tipo === 'direccion') { if (LifeFX.direccion) { LifeFX.direccion.mostrar(body, dm.fx, DEMO_DIRECCION, dm.fx === 'direccion-narrativa' ? DEMO_DIRECCION_SIN_CONC : undefined); var av = document.createElement('div'); av.className = 'demo-aviso'; av.textContent = 'Demo: datos ilustrativos de ejemplo — no son cifras en vivo.'; body.appendChild(av); } return; } if (dm.fx === 'texto-curvo') { body.innerHTML = HTML['texto-curvo']; var host = body.querySelector('[data-texto-curvo]'); if (host && LifeFX.textoCurvo) LifeFX.textoCurvo(host); var cod = p.querySelector('.cod'); if (cod) cod.textContent = 'data-texto-curvo data-velocidad="-28" data-curva="18"'; var par = p.querySelector('.para'); if (par) par.textContent = 'título de tarjeta'; return; } if (dm.fx === 'semaforo') { body.style.height = 'auto'; body.style.minHeight = '200px'; body.innerHTML = HTML['semaforo']; if (LifeFX.semaforo) LifeFX.semaforo(body.querySelector('[data-semaforo]')); return; } if (dm.fx === 'linea-meta') { DRAW['lineas-meta'](svgOf(body)); return; } if (HTML[dm.tipo]) { body.innerHTML = HTML[dm.tipo]; if (dm.tipo === 'cifras') { var els = body.querySelectorAll('.kpi .v'); if (dm.fx === 'numero-tiembla') els.forEach(function (el) { if (LifeFX.tiembla) LifeFX.tiembla(el); }); else if (dm.fx === 'alarma-numero') els.forEach(function (el) { if (LifeFX.alarma) LifeFX.alarma(el); }); else if (dm.fx === 'brillo-numero') els.forEach(function (el) { if (LifeFX.brilloNum) LifeFX.brilloNum(el); }); } return; } if (DRAW[dm.tipo]) DRAW[dm.tipo](svgOf(body)); });
+      [].forEach.call(view.children, function (p) { var dm = p.__dm, body = p.querySelector('.body'); if (!dm || dm.tipo === 'vivo') return; if (dm.app) { var dk = dm.demo || dm.tipo; if (!dm.demo && dk === 'direccion') { body.style.height = 'auto'; body.style.minHeight = '200px'; body.style.paddingBottom = '12px'; if (LifeFX.direccion) { var cual = dm.ef.indexOf('ranking') >= 0 ? 'direccion-ranking' : dm.ef.indexOf('narrativa') >= 0 ? 'direccion-narrativa' : 'direccion'; LifeFX.direccion.mostrar(body, cual, DEMO_DIRECCION, cual === 'direccion-narrativa' ? DEMO_DIRECCION_SIN_CONC : undefined); var av = document.createElement('div'); av.className = 'demo-aviso'; av.textContent = 'Demo: datos ilustrativos de ejemplo — no son cifras en vivo.'; body.appendChild(av); } } else if (HTML[dk]) { if (dk === 'semaforo-cumplimiento' || dk === 'datos-vivo-app') { body.style.height = 'auto'; body.style.minHeight = '200px'; body.style.paddingBottom = '12px'; } body.innerHTML = HTML[dk]; var sem = body.querySelector('[data-semaforo]'); if (sem && LifeFX.semaforo) LifeFX.semaforo(sem); var tc = body.querySelector('[data-texto-curvo]'); if (tc && LifeFX.textoCurvo) LifeFX.textoCurvo(tc); if (dk === 'datos-vivo-app') { p.classList.add('vivo-panel'); p.setAttribute('data-vivo-max', '60'); var js = document.createElement('script'); js.type = 'application/json'; js.setAttribute('data-vivo-json', ''); js.textContent = JSON.stringify({ actualizadoISO: new Date(Date.now() - 3 * 60000).toISOString(), fuente: 'Tablero de ejemplo · extracto (refresco horario)', cadenciaMinutos: 60, maxMinutos: 60, kpis: [{ id: 'ns', titulo: 'Nivel de servicio', valor: 90.0, formato: 'porcentaje1', meta: 90 }, { id: 'recibidas', titulo: 'Llamadas recibidas', valor: 15000, formato: 'entero' }, { id: 'atendidas', titulo: 'Atendidas', valor: 12500, formato: 'entero' }, { id: 'abandono', titulo: 'Abandono > 5 s', valor: 4.5, formato: 'porcentaje1' }, { id: 'tmo', titulo: 'TMO', valor: 540, formato: 'tiempo-mmss' }, { id: 'nps', titulo: 'NPS', valor: '+30', formato: 'texto' }] }); p.appendChild(js); } } else if (DRAW[dk]) { DRAW[dk](svgOf(body)); } return; } if (dm.tipo === 'direccion') { if (LifeFX.direccion) { LifeFX.direccion.mostrar(body, dm.fx, DEMO_DIRECCION, dm.fx === 'direccion-narrativa' ? DEMO_DIRECCION_SIN_CONC : undefined); var av = document.createElement('div'); av.className = 'demo-aviso'; av.textContent = 'Demo: datos ilustrativos de ejemplo — no son cifras en vivo.'; body.appendChild(av); } return; } if (dm.fx === 'texto-curvo') { body.innerHTML = HTML['texto-curvo']; var host = body.querySelector('[data-texto-curvo]'); if (host && LifeFX.textoCurvo) LifeFX.textoCurvo(host); var cod = p.querySelector('.cod'); if (cod) cod.textContent = 'data-texto-curvo data-velocidad="-28" data-curva="18"'; var par = p.querySelector('.para'); if (par) par.textContent = 'título de tarjeta'; return; } if (dm.fx === 'semaforo') { body.style.height = 'auto'; body.style.minHeight = '200px'; body.innerHTML = HTML['semaforo']; if (LifeFX.semaforo) LifeFX.semaforo(body.querySelector('[data-semaforo]')); return; } if (dm.fx === 'linea-meta') { DRAW['lineas-meta'](svgOf(body)); return; } if (HTML[dm.tipo]) { body.innerHTML = HTML[dm.tipo]; if (dm.tipo === 'cifras') { var els = body.querySelectorAll('.kpi .v'); if (dm.fx === 'numero-tiembla') els.forEach(function (el) { if (LifeFX.tiembla) LifeFX.tiembla(el); }); else if (dm.fx === 'alarma-numero') els.forEach(function (el) { if (LifeFX.alarma) LifeFX.alarma(el); }); else if (dm.fx === 'brillo-numero') els.forEach(function (el) { if (LifeFX.brilloNum) LifeFX.brilloNum(el); }); } return; } if (DRAW[dm.tipo]) DRAW[dm.tipo](svgOf(body)); });
     });
   }
   Object.keys(TIPOS).forEach(function (k) { if (k === 'panel' || k === 'tarjetas' || k === 'vista') return; var o = document.createElement('option'); o.value = k; o.textContent = TIPOS[k]; filtro.appendChild(o); });
