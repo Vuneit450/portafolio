@@ -146,7 +146,7 @@
 
   /* Bocadillo de la salida del ciclo */
   #bino-bocadillo{
-    position:absolute;right:72px;bottom:8px;width:290px;max-width:calc(100vw - 110px);
+    position:absolute;right:186px;bottom:8px;width:290px;max-width:calc(100vw - 210px);
     background:#fff;color:#101828;font-size:13.5px;line-height:1.45;font-weight:500;
     border-radius:14px;border-bottom-right-radius:4px;padding:11px 13px;
     box-shadow:0 10px 30px rgba(16,24,40,.28),0 0 0 1px #E4E7EC;
@@ -158,6 +158,11 @@
   .bino-oculto{display:none !important}
   /* El personaje flota sobre el botón, sin mover el layout de #bino-wrap. */
   #bino-wrap #bino{position:absolute;right:0;bottom:70px;--bino-w:120px}
+  /* Burbuja a la IZQUIERDA del personaje (right:186px): el personaje mide
+     120 px y su movimiento 'corre' lo desplaza hasta 38 % + rotación
+     (≈49 px) hacia la izquierda; 186 = 120 + 49 + 17 de holgura. En móvil
+     (≤640 px) right:148px y ancho 210 px: 96 + 39 + 13. Sin scroll: el
+     texto completo cabe porque la burbuja crece en alto, nunca se recorta. */
   /* La burbuja de texto la muestra/oculta el módulo con .bino-oculto (no con .on). */
   #bino-bocadillo:not(.bino-oculto){display:block}
   #bino-bocadillo .bino-quien{font-weight:700;color:#14466B}
@@ -301,7 +306,7 @@
 
   #selftest{position:fixed;left:0;top:0;z-index:10001;background:#fff;color:#000;font-size:11px;white-space:pre-wrap;max-width:100vw}
   @media (max-width:640px){
-    #bino-bocadillo{right:0;bottom:72px;width:min(320px,calc(100vw - 32px))}
+    #bino-bocadillo{right:148px;bottom:72px;width:210px;max-width:calc(100vw - 172px)}
     #bino-wrap #bino{bottom:190px;--bino-w:96px}
     #bino-panel{height:460px}
   }
@@ -1461,23 +1466,435 @@ function iniciarBinoPersonajes(){
       enUso: function(){ return state.abierto || examenAbierto; },
       intervaloOcioso: params.get("ciclo") === "rapido" ? 1500 : 30000,
       intervaloEnUso: 90000,
-      onMostrar: function(){
+      onMostrar: function(accion, relleno){
         if(state.abierto || examenAbierto){
           var boca = $("bino-bocadillo"), ancla = $("bino");
           if(boca) boca.classList.add("bino-oculto");
           if(ancla) ancla.classList.add("bino-oculto");
           return;
         }
-        /* Sorteo del examen (antes vivía en el planificador inline, 1 de 40). */
-        if(!examenHechoSesion() && Math.random() < 1/40){ lanzarExamen(false); }
+        /* [PUENTE v2 T1/T3] El sorteo del examen 1/40 ya NO vive aquí: lo hace
+           tickCiclo() del puente (la posición exacta de 9cfcba36). Aquí solo se
+           cablean los gestos/confeti/click del turno del módulo (v2AlMostrar). */
+        v2AlMostrar(accion, relleno);
       }
     });
-    /* reanudar() programa el primer turno a los 30 s (como antes); iniciar()
-       mostraría una aparición de inmediato al cargar. */
-    binoCtl.reanudar();
+    /* [PUENTE v2 T2] SIN reanudar(): el módulo NO programa sus propios turnos.
+       El ciclo lo programa el puente v2 (programarCiclo/tickCiclo, abajo). Si se
+       reanudara aquí habría DOS ciclos y se gastarían acciones fuera del puente
+       (sin mezcla alerta/vista/jugar y sin pausa con chat/examen abiertos). */
   }catch(e){ window.__binoErrs.push("bino-modulo: " + (e && e.message)); }
 }
 window.addEventListener("load", iniciarBinoPersonajes);
+
+/* ================= PUENTE v2 — comportamientos de Bino recuperados =================
+   Origen: portafolio 9cfcba36 (motor inline v2, base 3d39526b). Cada pieza se copió
+   de ahí (ver REPORTE-V2.md para archivo/líneas exactas) y se adaptó como puente
+   sobre el módulo de biblioteca (BinoPersonajes), SIN tocar el módulo, el examen
+   ni el chat. El CSS v2 (gestos g-*, confeti, flecha, .bino-alerta, .bino-juega,
+   .zzz, .pista) ya estaba intacto en este archivo; solo faltaba el motor.
+   Toques base fuera de este bloque (3, marcados [PUENTE v2 T1/T2/T3]):
+     T1: el sorteo del examen 1/40 salió de onMostrar → lo hace tickCiclo().
+     T2: iniciarBinoPersonajes() ya NO llama binoCtl.reanudar(): el módulo no
+         programa sus propios turnos; el ciclo lo programa este puente.
+     T3: onMostrar() llama a v2AlMostrar(accion, relleno) para gestos/confeti/
+         click del turno del módulo.
+   programarCiclo() se REDEFINE aquí (sombrea a la base, que llamaba
+   binoCtl.reanudar()): el cierre del examen la llama y reanuda el puente.
+   Adaptaciones inevitables (el módulo no trae estos datos; ver reporte):
+     - El catálogo del módulo (300 acciones) no trae `gesto` v2: se mapea su
+       `movimiento` a la clase g-* (V2_GESTO); confeti solo en #25 y #27, las
+       mismas acciones v2 que lo tenían.
+     - El módulo elige la acción de catálogo; el puente no puede forzarla. La
+       clave muestreada en elegirAparicion() es el equivalente estadístico v2;
+       el sin-repetir real del catálogo lo garantiza el módulo (usadasHoy).
+     - En turnos de catálogo Bino no se mueve a la tarjeta (el relleno del
+       módulo no trae ancla); el movimiento a la tarjeta vive en alerta/jugar.
+   La respuesta de las preguntas ya NO va dentro de la burbuja: se guarda y se
+   muestra solo al picar el bocadillo (v2 exacto). */
+var REDUCED = false;
+try{ REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+
+/* ---------- Estado del ciclo (9cfcba36, verbatim) ---------- */
+var CICLO = { vistas: 0, unicas: 0, repetidas: 0, usadas: {}, timer: null, enAparicion: false };
+function sincronizarCiclo(){
+  var lista = Object.keys(CICLO.usadas);
+  window.__binoCiclo = { vistas: CICLO.vistas, unicas: CICLO.unicas, repetidas: CICLO.repetidas, usadas: lista };
+}
+window.__binoCiclo = { vistas: 0, unicas: 0, repetidas: 0, usadas: [] };
+/* Sin interacción aún al cargar: la primera salida es a los 30 s. */
+var ultimaInteraccion = 0;
+["pointerdown","keydown","wheel","touchstart"].forEach(function(ev){
+  document.addEventListener(ev, function(){ ultimaInteraccion = Date.now(); }, {passive:true});
+});
+var CICLO_RAPIDO = params.get("ciclo") === "rapido";
+function intervaloCiclo(){
+  if(CICLO_RAPIDO) return 1500;
+  return (Date.now() - ultimaInteraccion < 120000) ? 90000 : 30000;
+}
+
+/* ---------- Alertas reales del JSON en vivo (9cfcba36, verbatim) ---------- */
+function calcularAlertas(){
+  var out = [];
+  var pc = D().por_cartera || [], pa = D().por_asesor || [];
+  function cart(n){ for(var i=0;i<pc.length;i++) if(pc[i].cartera===n) return pc[i]; return null; }
+  function tmoDe(c){ return c ? (c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg) : null; }
+  var cr = cart("CREDIAUTO");
+  var tmoCr = tmoDe(cr); if(tmoCr == null) tmoCr = ALERTAS_RESPALDO.tmo_crediauto;
+  if(tmoCr != null && tmoCr > 600) out.push({id:"tmo-crediauto", target:"m-tmo",
+    texto:"¡Ojo! CREDIAUTO tiene TMO de " + fmtMMSS(tmoCr) + ". 16 de 17 asesores fallan esa misión."});
+  var ba = cart("BRADESCARD ASISTENCIAS");
+  var fcrBa = ba ? ba.fcr : null; if(fcrBa == null) fcrBa = ALERTAS_RESPALDO.fcr_bradescard;
+  if(fcrBa != null && fcrBa < 50) out.push({id:"fcr-bradescard", target:"m-fcr",
+    texto:"¡Ojo! El FCR de BRADESCARD es " + fmtPct1(fcrBa) + ". Solo 3 de 29 asesores pasan."});
+  var cv = cart("COPPEL VIDA");
+  var encCv = cv ? cv.encuestas : null; if(encCv == null) encCv = ALERTAS_RESPALDO.encuestas_coppel;
+  if(encCv === 0) out.push({id:"enc-coppel", target:"m-encuestas",
+    texto:"¡Ojo! COPPEL VIDA lleva 0 encuestas en todo noviembre. Sin encuesta no hay FCR ni NPS."});
+  function asesorPorNombre(frag){
+    var n = norm(frag);
+    for(var i=0;i<pa.length;i++) if(norm(pa[i].nombre||"").indexOf(n) >= 0) return pa[i];
+    return null;
+  }
+  var la = asesorPorNombre("laura giselle robles");
+  var asaLa = la ? la.asa_seg : null; if(asaLa == null) asaLa = ALERTAS_RESPALDO.asa_laura;
+  var nsLa = la ? la.ns : null; if(nsLa == null) nsLa = ALERTAS_RESPALDO.ns_laura;
+  if(asaLa != null && asaLa > 20) out.push({id:"asa-laura", target:"m-asa",
+    texto:"¡Ojo! Laura tarda " + asaLa + " s en contestar (NS " + fmtPct1(nsLa) + "). Acompáñala esta semana."});
+  var cr2 = asesorPorNombre("cristobal de jesus razo");
+  var asaCr = cr2 ? cr2.asa_seg : null; if(asaCr == null) asaCr = ALERTAS_RESPALDO.asa_cristobal;
+  var nsCr = cr2 ? cr2.ns : null; if(nsCr == null) nsCr = ALERTAS_RESPALDO.ns_cristobal;
+  if(asaCr != null && asaCr > 20) out.push({id:"asa-cristobal", target:"m-asa",
+    texto:"¡Ojo! Cristóbal tarda " + asaCr + " s en contestar (NS " + fmtPct1(nsCr) + "). Entre los dos suman 165 demoradas."});
+  var nsBa = ba ? ba.ns : null; if(nsBa == null) nsBa = ALERTAS_RESPALDO.ns_bradescard;
+  if(nsBa != null && nsBa < 90) out.push({id:"ns-bradescard", target:"ns-ring",
+    texto:"¡Ojo! Bradescard Asistencias está en NS " + fmtPct1(nsBa) + ", bajo la meta de 90 %. Le faltan 18 llamadas."});
+  return out;
+}
+
+/* Anclas vivas (9cfcba36, verbatim): lo que parametriza cada aparición. Una misma
+   acción base con ancla distinta cuenta como aparición distinta. */
+function anclasVivas(){
+  var a = [];
+  METRICAS.forEach(function(m){
+    var v = valorMetrica(m.id);
+    if(v) a.push({tipo:"metrica", id:m.id, etiqueta:m.k, valor:v});
+  });
+  (D().por_cartera || []).slice(0, 12).forEach(function(c){
+    a.push({tipo:"cartera", id:"cart:" + c.cartera, etiqueta:c.cartera,
+      valor:"NS " + fmtPct1(c.ns) + " · " + fmtInt(c.atendidas) + " atendidas"});
+  });
+  topAsesores(8).forEach(function(x){
+    a.push({tipo:"asesor", id:"ases:" + (x.login || x.nombre), etiqueta:primerNombre(x.nombre),
+      valor:fmtInt(x.atendidas) + " atendidas · NS " + fmtPct1(x.ns)});
+  });
+  return a;
+}
+
+/* Elegir una aparición sin repetir (9cfcba36, verbatim salvo ACCIONES → el
+   catálogo del módulo, que se lee perezoso porque los scripts defer aún no han
+   corrido cuando se parsea este bloque). `usadas` es un objeto clave→true; si se
+   agota el mazo, se permite repetir y se cuenta. */
+function elegirAparicion(usadas){
+  var alertas = calcularAlertas();
+  var anclas = anclasVivas();
+  var CAT = window.BINO_ACCIONES || [];
+  var clave = null, ap = null;
+  for(var t = 0; t < 60; t++){
+    var r = Math.random();
+    if(r < 0.12 && alertas.length){
+      var al = alertas[Math.floor(Math.random() * alertas.length)];
+      clave = "101|" + al.id; ap = {tipo:"alerta", base:101, clave:clave, alerta:al};
+    } else if(r < 0.20){
+      clave = "102|" + (vistaActual === "semana" ? "mes" : "semana");
+      ap = {tipo:"vista", base:102, clave:clave, destino:(vistaActual === "semana" ? "mes" : "semana")};
+    } else if(r < 0.30){
+      var mm = METRICAS[Math.floor(Math.random() * METRICAS.length)];
+      clave = "103|" + mm.id; ap = {tipo:"jugar", base:103, clave:clave, metrica:mm};
+    } else {
+      if(!CAT.length){ ap = null; continue; }
+      var base = CAT[Math.floor(Math.random() * CAT.length)];
+      var an = anclas.length ? anclas[Math.floor(Math.random() * anclas.length)] : null;
+      clave = base.n + "|" + (an ? an.id : "sin-ancla");
+      ap = {tipo:"catalogo", base:base.n, clave:clave, accion:base, ancla:an};
+    }
+    if(!usadas[clave]) break; /* clave nueva: nos quedamos con ella */
+    ap = null; /* repetida: reintentamos con otro candidato */
+  }
+  if(!ap){
+    var b0 = CAT[0];
+    ap = b0 ? {tipo:"catalogo", base:1, clave:"1|sin-ancla", accion:b0, ancla:null}
+            : {tipo:"vista", base:102, clave:"102|" + (vistaActual === "semana" ? "mes" : "semana"),
+               destino:(vistaActual === "semana" ? "mes" : "semana")};
+  }
+  if(usadas[ap.clave]) return {aparicion:ap, repetida:true};
+  usadas[ap.clave] = true;
+  return {aparicion:ap, repetida:false};
+}
+window.__binoSimularDia = function(n){
+  var usadas = {}, unicas = 0, repetidas = 0;
+  n = Math.max(0, Math.floor(n || 0));
+  for(var i = 0; i < n; i++){
+    var r = elegirAparicion(usadas);
+    if(r.repetida) repetidas++; else unicas++;
+  }
+  return {unicas:unicas, repetidas:repetidas};
+};
+
+/* ---------- Bocadillo y movimiento de la burbuja (9cfcba36, verbatim) ---------- */
+var wrapEl = $("bino-wrap"), bubbleEl = $("bino-bubble"), bocaEl = $("bino-bocadillo"), flechaEl = $("bino-flecha");
+function limpiarGesto(){
+  if(!bubbleEl) return;
+  bubbleEl.className = bubbleEl.className.replace(/g-[a-z]+/g, "").trim();
+  var z = bocaEl.querySelector(".zzz"); if(z) z.remove();
+  document.querySelectorAll(".confeti-pieza").forEach(function(p){ p.remove(); });
+}
+function lanzarConfeti(){
+  if(REDUCED) return;
+  var colores = ["#14B8D4","#D92D20","#F79009","#12B76A","#14466B","#7A5AF8"];
+  var r = bubbleEl.getBoundingClientRect();
+  for(var i = 0; i < 26; i++){
+    var p = document.createElement("span");
+    p.className = "confeti-pieza";
+    p.style.left = (r.left + Math.random() * 62) + "px";
+    p.style.top = (r.top + Math.random() * 20) + "px";
+    p.style.background = colores[i % colores.length];
+    p.style.animationDelay = (Math.random() * 0.4) + "s";
+    document.body.appendChild(p);
+    setTimeout((function(el){ return function(){ if(el.parentNode) el.parentNode.removeChild(el); }; })(p), 3200);
+  }
+}
+function moverBinoA(el){
+  if(!el || REDUCED) return;
+  var r = el.getBoundingClientRect();
+  var bw = 62, bh = 62;
+  var left = r.left - bw - 14;
+  if(left < 8) left = Math.min(r.right + 14, window.innerWidth - bw - 8);
+  var top = Math.max(8, Math.min(r.top + r.height / 2 - bh / 2, window.innerHeight - bh - 8));
+  wrapEl.style.left = left + "px"; wrapEl.style.top = top + "px";
+  wrapEl.style.right = "auto"; wrapEl.style.bottom = "auto";
+}
+function devolverBino(){
+  wrapEl.style.left = ""; wrapEl.style.top = ""; wrapEl.style.right = ""; wrapEl.style.bottom = "";
+}
+function mostrarFlechaHacia(el){
+  if(!el || REDUCED) return;
+  var r = el.getBoundingClientRect(), b = bubbleEl.getBoundingClientRect();
+  var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  var bx = b.left + b.width / 2, by = b.top + b.height / 2;
+  var mx = (cx + bx) / 2, my = (cy + by) / 2;
+  var ang = Math.atan2(cy - by, cx - bx) * 180 / Math.PI;
+  flechaEl.style.left = (mx - 13) + "px"; flechaEl.style.top = (my - 13) + "px";
+  flechaEl.style.transform = "rotate(" + ang + "deg)";
+  flechaEl.classList.add("on");
+}
+function ocultarFlecha(){ flechaEl.classList.remove("on"); }
+
+/* ---------- Jugar con los números (9cfcba36, verbatim) ---------- */
+function jugarConNumeros(metricId, durMs){
+  var el = $(metricId); if(!el) return;
+  var card = el.closest(".metric"); if(!card) return;
+  var nums = card.querySelectorAll(".v");
+  var guardados = [];
+  nums.forEach(function(n){ guardados.push(n.textContent); });
+  moverBinoA(card);
+  if(REDUCED){ devolverBino(); return; }
+  card.classList.add("bino-juega");
+  var dur = (durMs == null ? 1400 : durMs);
+  var restaurar = function(){
+    card.classList.remove("bino-juega");
+    nums.forEach(function(n, i){ n.textContent = guardados[i]; });
+    devolverBino();
+  };
+  if(dur <= 0) restaurar(); else setTimeout(restaurar, dur);
+}
+
+/* ---------- Turno especial del puente (adaptación del mostrar/ocultarBocadillo
+   v2 al mecanismo .bino-oculto del módulo) ---------- */
+var v2TurnoTimer = null, v2AfirmaTimer = null, v2FlechaTimer = null;
+var v2TurnoActual = null;
+function v2LimpiarTurno(){
+  if(v2TurnoTimer){ clearTimeout(v2TurnoTimer); v2TurnoTimer = null; }
+  if(v2AfirmaTimer){ clearInterval(v2AfirmaTimer); v2AfirmaTimer = null; }
+  if(v2FlechaTimer){ clearTimeout(v2FlechaTimer); v2FlechaTimer = null; }
+  limpiarGesto(); ocultarFlecha(); devolverBino();
+  document.querySelectorAll(".bino-alerta").forEach(function(el){ el.classList.remove("bino-alerta"); });
+  v2TurnoActual = null;
+  CICLO.enAparicion = false;
+}
+function v2MostrarTurno(html, opts){
+  opts = opts || {};
+  var boca = $("bino-bocadillo"), ancla = $("bino");
+  if(!boca) return;
+  if(v2TurnoTimer){ clearTimeout(v2TurnoTimer); v2TurnoTimer = null; }
+  if(v2AfirmaTimer){ clearInterval(v2AfirmaTimer); v2AfirmaTimer = null; }
+  boca.innerHTML = html;
+  if(opts.gesto === "dormir" && !REDUCED){
+    var z = document.createElement("span"); z.className = "zzz"; z.textContent = "Z z z";
+    boca.appendChild(z);
+  }
+  boca.classList.remove("bino-oculto");
+  if(ancla) ancla.classList.remove("bino-oculto");
+  /* El ocultoTimer del módulo (7 s tras un turno de catálogo) puede seguir
+     pendiente en modo rápido (?ciclo=rapido, 1,5 s): mientras dure el turno
+     especial se reafirma la visibilidad, salvo que el usuario abra el chat o
+     el examen (ahí manda ocultarBocadillo y el observador termina el turno). */
+  v2AfirmaTimer = setInterval(function(){
+    if(state.abierto || examenAbierto) return;
+    boca.classList.remove("bino-oculto");
+    if(ancla) ancla.classList.remove("bino-oculto");
+  }, 500);
+  v2TurnoTimer = setTimeout(v2TerminarTurno, CICLO_RAPIDO ? 2500 : 6000);
+}
+function v2TerminarTurno(){
+  v2LimpiarTurno();
+  ocultarBocadillo();
+}
+
+/* ---------- Render de una aparición (9cfcba36, ramas alerta/vista/jugar verbatim;
+   la rama catálogo la pinta el módulo) ---------- */
+function v2MostrarAparicion(ap){
+  v2LimpiarTurno();
+  CICLO.enAparicion = true;
+  v2TurnoActual = ap;
+  if(ap.tipo === "alerta"){
+    var target = ap.alerta.target === "ns-ring" ? document.querySelector(".ring") : $(ap.alerta.target);
+    var card = target ? (target.classList.contains("metric") ? target : target.closest(".metric") || target) : null;
+    if(card) card.classList.add("bino-alerta");
+    if(target) moverBinoA(target);
+    if(target) v2FlechaTimer = setTimeout(function(){ mostrarFlechaHacia(target); }, REDUCED ? 0 : 500);
+    v2MostrarTurno("<b>" + esc(ap.alerta.texto) + "</b><span class='pista'>Pícame para preguntarme más.</span>");
+  } else if(ap.tipo === "vista"){
+    aplicarVista(ap.destino);
+    v2MostrarTurno("<b>Te cambio la vista a " + (ap.destino === "semana" ? "la semana" : "el mes") + ".</b> Los totales se recalculan con los datos en vivo." +
+      "<span class='dato'>Vista: <b>" + ap.destino + "</b> · pica el chip «Vista» para volver.</span>");
+  } else if(ap.tipo === "jugar"){
+    jugarConNumeros(ap.metrica.id);
+    v2MostrarTurno("<b>¡Mira los números de " + esc(ap.metrica.k) + "!</b> Se caen… y vuelven a su lugar, con sus valores exactos.");
+  } else {
+    /* Catálogo: el turno lo pinta el módulo (su propio sin-repetir del día y
+       sus 4 personajes). onMostrar → v2AlMostrar cablea gestos/confeti/click.
+       El hide del turno de catálogo lo hace el ocultoTimer del módulo (7 s);
+       el observador de abajo limpia gestos/flecha al esconderse. */
+    if(binoCtl && ap.accion){ binoCtl.siguiente(); }
+    /* Sin módulo (o sin catálogo) el turno no se muestra; el siguiente tick
+       lo reintenta. */
+  }
+}
+
+/* ---------- Gestos/confeti/click del turno del módulo (T3) ---------- */
+/* Mapa movimiento del módulo → gesto v2 sobre #bino-bubble. El catálogo del
+   módulo no trae `gesto` (trae `movimiento` del personaje); este mapa es la
+   adaptación. Confeti: solo las acciones v2 #25 y #27, que en el módulo son
+   las mismas (#25 truco de magia, #27 lluvia de confeti). */
+var V2_GESTO = { baila:"bailar", brinca:"saltar", corre:"correr", corre_circulos:"correr",
+  duerme:"dormir", flota:"flotar", tiembla:"sacudir", esconde:"esconder",
+  balancea:"inclinar", gira:"onda", sube:"flotar", cae:"saltar", aplaude:"reir",
+  vuela:"flotar", patina:"correr", quieto:null };
+function v2AlMostrar(accion, relleno){
+  if(!accion) return;
+  v2TurnoActual = { tipo:"catalogo", accion:accion, respuesta:(relleno && relleno.respuesta) || null };
+  var bubble = $("bino-bubble"), boca = $("bino-bocadillo");
+  if(!bubble || !boca) return;
+  limpiarGesto();
+  if(!REDUCED){
+    var g = V2_GESTO[accion.movimiento];
+    if(g) bubble.classList.add("g-" + g);
+    if(accion.n === 25 || accion.n === 27) lanzarConfeti();
+    if(accion.movimiento === "duerme"){
+      var z = document.createElement("span"); z.className = "zzz"; z.textContent = "Z z z";
+      boca.appendChild(z);
+    }
+  }
+  if(relleno && relleno.respuesta){
+    /* La respuesta NO va dentro de la burbuja (como hoy): se guarda y se
+       muestra solo al picar el bocadillo (v2 exacto). */
+    var r = boca.querySelector(".bino-respuesta");
+    if(r) r.remove();
+    boca.classList.remove("bino-tiene-respuesta");
+    var p = document.createElement("span");
+    p.className = "pista"; p.textContent = "Pica el bocadillo para ver la respuesta.";
+    boca.appendChild(p);
+  } else if(accion.grupo === "consejo"){
+    var p2 = document.createElement("span");
+    p2.className = "pista"; p2.textContent = "Pica el bocadillo para preguntarme más.";
+    boca.appendChild(p2);
+  }
+}
+
+/* Click en el bocadillo (9cfcba36, lógica verbatim adaptada al catálogo del
+   módulo: g:"p" → grupo "pregunta" + relleno.respuesta; g:"c" → "consejo"). */
+bocaEl.addEventListener("click", function(){
+  var ap = v2TurnoActual;
+  if(!ap || ap.tipo !== "catalogo" || !ap.accion) return;
+  if(ap.accion.grupo === "pregunta" && ap.respuesta){
+    bocaEl.innerHTML = "<b>" + esc(ap.respuesta) + "</b>";
+  } else if(ap.accion.grupo === "consejo"){
+    abrir(); preguntar(ap.accion.texto);
+  }
+});
+
+/* Cuando la burbuja se esconde (ocultoTimer del módulo, abrir/cerrar, examen o
+   fin de turno especial) se limpian gesto, flecha y tarjeta roja. La POSICIÓN
+   del wrap NO se toca aquí: la devuelve el propio turno al terminar
+   (v2TerminarTurno / restaurar de jugarConNumeros). Si se devolviera aquí, el
+   ocultoTimer rancio del módulo (7 s tras un turno de catálogo) arrancaría a
+   Bino de la tarjeta en mitad de un turno especial en modo rápido. */
+(function(){
+  var boca = $("bino-bocadillo");
+  if(!boca || !window.MutationObserver) return;
+  var obs = new MutationObserver(function(){
+    if(!boca.classList.contains("bino-oculto")) return;
+    limpiarGesto(); ocultarFlecha();
+    document.querySelectorAll(".bino-alerta").forEach(function(el){ el.classList.remove("bino-alerta"); });
+    /* Sin turno especial en curso, el turno terminó: se suelta. Con turno en
+       curso, el hide es el temporizador rancio y el turno sigue vigente. */
+    if(!v2TurnoTimer){ v2TurnoActual = null; CICLO.enAparicion = false; }
+  });
+  obs.observe(boca, { attributes:true, attributeFilter:["class"] });
+})();
+
+/* ---------- Planificador del ciclo (9cfcba36, verbatim salvo el despacho) ---------- */
+function programarCiclo(){
+  /* REEMPLAZA a la programarCiclo base (que llamaba binoCtl.reanudar()): ahora
+     programa el tick del puente. La declaración base sigue en el archivo pero
+     queda sombreada por esta (última en el fuente); el cierre del examen la
+     llama y reanuda el puente. */
+  clearTimeout(CICLO.timer);
+  CICLO.timer = setTimeout(tickCiclo, intervaloCiclo());
+}
+function tickCiclo(){
+  if(document.hidden || state.abierto || examenAbierto){ programarCiclo(); return; }
+  if(!examenHechoSesion() && Math.random() < 1 / 40){ lanzarExamen(false); programarCiclo(); return; }
+  var r = elegirAparicion(CICLO.usadas);
+  /* Sin módulo (o sin catálogo) el turno de catálogo no se puede mostrar y no
+     se cuenta: se reintenta en el siguiente tick. */
+  if(r.aparicion.tipo === "catalogo" && (!binoCtl || !r.aparicion.accion)){ programarCiclo(); return; }
+  CICLO.vistas++;
+  if(r.repetida) CICLO.repetidas++; else CICLO.unicas++;
+  sincronizarCiclo();
+  v2MostrarAparicion(r.aparicion);
+  programarCiclo();
+}
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden && !examenAbierto) programarCiclo();
+});
+/* Arranque del puente: tras el init del módulo en load (este listener se
+   registró después del de iniciarBinoPersonajes, así que corre después). */
+window.addEventListener("load", function(){ programarCiclo(); });
+
+/* Gancho de verificación (no existía en v2; solo expone el puente para el
+   arnés headless — no cambia ningún comportamiento). */
+window.__binoV2 = {
+  tick: tickCiclo, programar: programarCiclo, mostrarAparicion: v2MostrarAparicion,
+  elegirAparicion: elegirAparicion, calcularAlertas: calcularAlertas,
+  anclasVivas: anclasVivas, jugarConNumeros: jugarConNumeros,
+  lanzarConfeti: lanzarConfeti, limpiarGesto: limpiarGesto,
+  moverBinoA: moverBinoA, devolverBino: devolverBino,
+  mostrarTurno: v2MostrarTurno, terminarTurno: v2TerminarTurno,
+  alMostrar: v2AlMostrar, ciclo: CICLO,
+  turnoActual: function(){ return v2TurnoActual; }
+};
 
 /* ---------- self-test (?selftest=1) ---------- */
 function runSelfTest(){
