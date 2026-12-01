@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portada · INTER ATC — Control operativo</title>
+<!-- Bino con los 4 personajes: CSS del módulo (biblioteca) -->
+<link rel="stylesheet" href="https://biblioteca.jesusjonathan171.workers.dev/css/bino.css">
 <style>
   :root{
     --navy:#0D2340; --dark:#14466B; --cyan:#14B8D4; --cyan-d:#0e94ab;
@@ -148,9 +150,19 @@
     background:#fff;color:#101828;font-size:13.5px;line-height:1.45;font-weight:500;
     border-radius:14px;border-bottom-right-radius:4px;padding:11px 13px;
     box-shadow:0 10px 30px rgba(16,24,40,.28),0 0 0 1px #E4E7EC;
-    display:none;cursor:pointer;
+    display:none;cursor:default;
   }
   #bino-bocadillo.on{display:block}
+  /* ---------- Bino con los 4 personajes (módulo de biblioteca) ---------- */
+  /* .bino-oculto lo usa el runtime para ocultar ancla y burbuja; bino.css no lo define. */
+  .bino-oculto{display:none !important}
+  /* El personaje flota sobre el botón, sin mover el layout de #bino-wrap. */
+  #bino-wrap #bino{position:absolute;right:0;bottom:70px;--bino-w:120px}
+  /* La burbuja de texto la muestra/oculta el módulo con .bino-oculto (no con .on). */
+  #bino-bocadillo:not(.bino-oculto){display:block}
+  #bino-bocadillo .bino-quien{font-weight:700;color:#14466B}
+  #bino-bocadillo .bino-dato{display:block;margin-top:6px;font-size:12px;color:#475467;font-weight:600}
+  #bino-bocadillo .bino-respuesta{display:block;margin-top:6px;font-size:12px;color:#475467;font-style:italic}
   #bino-bocadillo b{color:#14466B}
   #bino-bocadillo .dato{display:block;margin-top:6px;font-size:12px;color:#475467;font-weight:600}
   #bino-bocadillo .dato b{color:#0e94ab}
@@ -290,6 +302,7 @@
   #selftest{position:fixed;left:0;top:0;z-index:10001;background:#fff;color:#000;font-size:11px;white-space:pre-wrap;max-width:100vw}
   @media (max-width:640px){
     #bino-bocadillo{right:0;bottom:72px;width:min(320px,calc(100vw - 32px))}
+    #bino-wrap #bino{bottom:190px;--bino-w:96px}
     #bino-panel{height:460px}
   }
   @media (prefers-reduced-motion: reduce){
@@ -567,7 +580,8 @@
 </script>
 <!-- Bino v2: burbuja, bocadillo, flecha, panel de chat y examen -->
 <div id="bino-wrap">
-  <div id="bino-bocadillo" role="status" aria-live="polite"></div>
+  <div id="bino" class="bino-escenario bino-oculto" data-personaje="lina" data-pose="saluda"></div>
+  <div id="bino-bocadillo" class="bino-oculto" role="status" aria-live="polite"></div>
   <button id="bino-bubble" aria-label="Abrir asistente Bino" title="Bino, asistente del proyecto">
     <svg class="cara" viewBox="0 0 40 40" aria-hidden="true">
       <circle cx="20" cy="20" r="19" fill="#FFFFFF"/>
@@ -605,6 +619,11 @@
 </div>
 
 <pre id="selftest" hidden></pre>
+<!-- Bino con los 4 personajes: catálogo, relleno y runtime (biblioteca). Con defer
+     cargan tras el parseo, en orden; el init corre en el load (ver iniciarBinoPersonajes). -->
+<script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-acciones.js"></script>
+<script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-relleno.js"></script>
+<script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino.js"></script>
 <script>
 /* ================= Bino v2 (integrado en la Portada INTER ATC) ================= */
 (function(){
@@ -653,8 +672,6 @@ var ALERTAS_RESPALDO = {
 var state = { data: SNAPSHOT, live: false, abierto: false, saludado: false };
 window.__binoErrs = [];
 window.addEventListener("error", function(e){ window.__binoErrs.push(String(e.message||e.error||"error")); });
-var REDUCED = false;
-try{ REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
 
 /* ---------- formato ---------- */
 function num(v){ var n = Number(v); return isNaN(n) ? null : n; }
@@ -1016,117 +1033,8 @@ $("bino-form").addEventListener("submit", function(ev){
 });
 document.addEventListener("keydown", function(ev){ if(ev.key === "Escape" && state.abierto) cerrar(); });
 
-/* ================= Catálogo de 100 acciones (bino-acciones-100/ACCIONES.md) =================
-   g: r = random/divertido, c = consejo, p = pregunta.
-   t: texto que dice Bino. r: respuesta corta (solo preguntas; al picar el bocadillo).
-   gesto: clase CSS sobre la burbuja. ★ = las 10 mejores del catálogo. */
-var ACCIONES = [
-/* Grupo 1 — Random / divertido (40) */
-{n:1, g:"r", t:"¿Qué le dice una llamada a otra? ¡Contéstame, que me demoro!", gesto:"reir", star:1},
-{n:2, g:"r", t:"¡Me voy, que suena el teléfono!", gesto:"correr"},
-{n:3, g:"r", t:"Solo cierro los ojos un segundo…", gesto:"dormir"},
-{n:4, g:"r", t:"Uf, qué lunes tan largo…", gesto:"inclinar"},
-{n:5, g:"r", t:"¡NS arriba de 90 % se celebra bailando!", gesto:"bailar"},
-{n:6, g:"r", t:"¡Achú! Perdón, es alergia al… ¡al TMO largo!", gesto:"sacudir"},
-{n:7, g:"r", t:"¿Me vieron? No, ¿verdad?", gesto:"esconder"},
-{n:8, g:"r", t:"¡Una sentadilla por cada llamada atendida! ¡Una, dos, tres!", gesto:"saltar"},
-{n:9, g:"r", t:"Café: el combustible oficial del call center.", gesto:"inclinar"},
-{n:10, g:"r", t:"¿Ya son las 6? No… todavía falta.", gesto:"inclinar"},
-{n:11, g:"r", t:"¿Por qué el TMO fue al doctor? Porque se pasaba de los 10 minutos.", gesto:"reir"},
-{n:12, g:"r", t:"El futuro del NS se ve brillante.", gesto:"onda"},
-{n:13, g:"r", t:"¡Miren, yo también atiendo varias a la vez!", gesto:"saltar"},
-{n:14, g:"r", t:"Hay que verse bien para el tablero.", gesto:"inclinar"},
-{n:15, g:"r", t:"¡Noventa y uno punto cuatro, el NS va para arriba!", gesto:"bailar"},
-{n:16, g:"r", t:"¡Ay! ¡Pensé que era una llamada abandonada!", gesto:"saltar"},
-{n:17, g:"r", t:"Respira… contesta… resuelve…", gesto:"flotar", star:1},
-{n:18, g:"r", t:"Las noticias de hoy: el NS sigue arriba de la meta.", gesto:"inclinar"},
-{n:19, g:"r", t:"Hoy yo también atiendo llamadas. Buenas tardes, ¿en qué le ayudo?", gesto:"onda"},
-{n:20, g:"r", t:"La llamada va y viene, como esta pelota.", gesto:"saltar"},
-{n:21, g:"r", t:"¿Qué le dice la encuesta al asesor? ¡Sin ti no tengo NPS!", gesto:"reir"},
-{n:22, g:"r", t:"Me quedé cargando… como el tablero los lunes.", gesto:"congelar"},
-{n:23, g:"r", t:"¡Bravo! 16.258 llamadas atendidas, eso se aplaude.", gesto:"saltar"},
-{n:24, g:"r", t:"¡Soy Bino, el héroe del tablero!", gesto:"onda"},
-{n:25, g:"r", t:"¡Y ahora haré desaparecer una llamada abandonada!", gesto:"confeti"},
-{n:26, g:"r", t:"Una galleta por cada misión cumplida.", gesto:"inclinar"},
-{n:27, g:"r", t:"¡Hoy el piso está de fiesta!", gesto:"confeti", star:1},
-{n:28, g:"r", t:"Estirarse también cuenta como pausa activa.", gesto:"inclinar"},
-{n:29, g:"r", t:"¡Riiiing! ¡Riiiing! ¡Contesta, contesta!", gesto:"sacudir"},
-{n:30, g:"r", t:"¿Quién es el asistente más guapo del tablero? Yo.", gesto:"inclinar"},
-{n:31, g:"r", t:"¿Qué hace el ASA en la fiesta? Llega en 11 segundos.", gesto:"reir"},
-{n:32, g:"r", t:"Postura del asesor zen: espalda recta, sonrisa lista.", gesto:"flotar"},
-{n:33, g:"r", t:"¿Llueve? No, son mis lágrimas de felicidad por el NS.", gesto:"sacudir"},
-{n:34, g:"r", t:"Uno, dos, tres… ¡ya perdí la cuenta de cuántas atendidas van!", gesto:"onda"},
-{n:35, g:"r", t:"Shhh, estoy en modo no molestar.", gesto:"dormir"},
-{n:36, g:"r", t:"¡Esa mosca es una llamada que se escapó!", gesto:"correr", star:1},
-{n:37, g:"r", t:"¡Selfie con el tablero de fondo!", gesto:"sacudir"},
-{n:38, g:"r", t:"Cada burbuja es una llamada feliz.", gesto:"flotar"},
-{n:39, g:"r", t:"Por si llueven llamadas.", gesto:"saltar"},
-{n:40, g:"r", t:"Bino se retira… pero vuelvo en 30 segundos.", gesto:"inclinar"},
-/* Grupo 2 — Consejos del proyecto (30) */
-{n:41, g:"c", t:"Ataca el TMO de CREDIAUTO: la espera en llamada es lo que más lo infla. Revisen qué validaciones obligan a esperar al cliente.", d:"16 de 17 asesores de CREDIAUTO fallan el TMO; la espera mediana es de 139 s.", star:1},
-{n:42, g:"c", t:"Copia a los 3 que sí resuelven en Bradescard: escuchen las llamadas de Uriel, Melanie y Laura.", d:"FCR de Bradescard 3/29 (10,3 %), mediana 25 %."},
-{n:43, g:"c", t:"Activa las encuestas en COPPEL VIDA. Sin encuesta no hay FCR ni NPS: Coppel no puede pasar de 5 puntos mientras no mida.", d:"0 encuestas en todo noviembre para los 11 asesores de COPPEL VIDA."},
-{n:44, g:"c", t:"Acompaña a Laura y a Cristóbal esta semana. No es capacitación, es acompañamiento: revisen disponibilidad y contestación con ellos dos.", d:"Laura ASA 96 s y NS 26 %; Cristóbal ASA 91 s y NS 19 %."},
-{n:45, g:"c", t:"El NS de Bradescard está a 18 llamadas: contestar 18 llamadas más en menos de 20 segundos pone a Bradescard Asistencias en 90 %.", d:"BRADESCARD ASISTENCIAS tiene NS 89,8 %."},
-{n:46, g:"c", t:"El NS de Coppel está a 4 llamadas: solo 4 demoradas menos y COPPEL VIDA llega al 90 % de NS.", d:"COPPEL VIDA tiene NS 89,9 %."},
-{n:47, g:"c", t:"No juzgues el volumen el lunes: atendidas y encuestas se juzgan el viernes, no hoy. La semana lleva 1 día.", d:"Hoy el techo real de puntos es 5, no 7; la mediana a lunes es 10 atendidas y 3 encuestas.", star:1},
-{n:48, g:"c", t:"El TMO se va en hablar, no en poscierre. Los que fallan TMO hablan 227 s más en mediana: el guion largo y las esperas son el problema.", d:"Conversación mediana de los que fallan: 569 s contra 342 s de los que cumplen."},
-{n:49, g:"c", t:"Usa a los 7 de 7 como mentores: Daniel Sánchez, Mario Acuña, Diana Makzell, Rocío Ramírez, Joshua Pérez, Olivia Luna y Jorge Tenorio pueden mentorear a los de abajo.", d:"7 asesores con 7/7 puntos del mes."},
-{n:50, g:"c", t:"Revisa los 17 sin fila semanal: 17 asesores no tuvieron llamadas el lunes. Confirmen si son descansos o un hueco del dato.", d:"Entre ellos Juan Manuel Rivera (552 atendidas en el mes) y Diana Makzell (7/7 mensual)."},
-{n:51, g:"c", t:"FCR de Bradescard: pregunta de proceso, no de personas. ¿El caso se puede resolver en la primera llamada o el proceso exige seguimiento? Esa respuesta decide el plan.", d:"En CREDIAUTO pasan 17/17 el FCR y en LIVERPOOL 5/5; en Bradescard solo 3/29."},
-{n:52, g:"c", t:"Los 16 NPS negativos del mes son todos de Bradescard. Cuando hasta los que más atienden salen en negativo, el problema es del producto, no del asesor.", d:"Karen (564 atendidas) NPS −18,2; Juan Manuel (552) −20,6; Noemí (552) −27,0."},
-{n:53, g:"c", t:"Cuida a Lesly también: tiene NS 26,7 % y ASA 55 s. Es el tercer caso extremo después de Laura y Cristóbal.", d:"Entre Laura, Cristóbal y Lesly suman gran parte de las demoradas del piso."},
-{n:54, g:"c", t:"La espera de Liverpool es alta pero no pesa igual: Liverpool tiene 190 s de espera mediana pero conversación corta. Su TMO se controla con guion, no con sistemas.", d:"TMO de LIVERPOOL 537 s con conversación de 323 s."},
-{n:55, g:"c", t:"Si Laura y Cristóbal llegan a 90 % de NS, el global sube a 92,3 %. Es la palanca individual más grande del piso: dos personas mueven casi un punto de NS global.", d:"Entre los dos suman 165 de las 1.402 demoradas del mes.", star:1},
-{n:56, g:"c", t:"Coppel: José Alberto Rangel es el mayor volumen sin encuesta. Con 333 atendidas en el mes y cero encuestas, es el primer asesor al que hay que medirle satisfacción.", d:"JOSE ALBERTO RANGEL LARA, 333 atendidas/mes, 0 encuestas."},
-{n:57, g:"c", t:"FCR sin dato de Claudia y Daylan: hueco de cobertura. Claudia (512 atendidas, 160 encuestas) y Daylan (453 atendidas, 70 encuestas) tienen FCR sin dato: verifíquenlo con el equipo de datos.", d:"No es falta de llamadas, es falta de cobertura de la encuesta de FCR."},
-{n:58, g:"c", t:"El 4/4 de 5 campañas es frágil: cinco campañas con 4/4 tienen menos de 20 llamadas en la semana. Una sola llamada las voltea.", d:"El único 4/4 sólido de la semana es BRADESCARD ASISTENCIAS, con 315 recibidas."},
-{n:59, g:"c", t:"No toques los umbrales, salvo el FCR de Bradescard. Los umbrales de volumen están bien calibrados.", d:"La mediana mensual es 167 atendidas y 40 encuestas: ~35/sem y ~9/sem, justo donde están los umbrales."},
-{n:60, g:"c", t:"Abandono y Atención son guardarraíles, no palancas. Las 12 campañas cumplen abandono y atención en el mes: consérvenlos como alarma, no como objetivo.", d:"12/12 en ambas misiones en el mes."},
-{n:61, g:"c", t:"El ASA del piso está bien: el problema son 2 outliers. 70 de 78 cumplen ASA: no cambien el umbral por 2 casos, acompáñenlos.", d:"ASA mensual 89,7 % de cumplimiento; solo 8 fallan."},
-{n:62, g:"c", t:"Meta prorrateada durante la semana: el lunes la meta es ~7 atendidas y ~2 encuestas; el miércoles ~21 y ~6.", d:"Así se lee la semana sin castigar el lunes."},
-{n:63, g:"c", t:"CREDIAUTO por lo demás está bien: pasa NS 15/17, FCR 17/17 y NPS 15/15. El único problema es el TMO.", d:"Es la única campaña con la espera en llamada como segundo componente grande."},
-{n:64, g:"c", t:"BRADESCARD SEGUROS también falla TMO. No solo CREDIAUTO: Bradescard Seguros tiene TMO de 692 s y falla la misión.", d:"TMO por campaña (mes): CREDIAUTO 707 s, BRADESCARD SEGUROS 692 s, EMPLEADOS 778 s, JAC 612 s."},
-{n:65, g:"c", t:"NOE SIERRA: ¿sigue activo? Noe tiene 0 puntos y solo 6 atendidas en el mes: confirmen si sigue activo.", d:"Es el único asesor con 0/7 mensual."},
-{n:66, g:"c", t:"El Top 5 semanal solo tiene sentido el viernes: el lunes el Top 5 pierde a los de descanso. Diana y Jorge Luis son 7/7 mensuales y hoy no aparecen.", d:"17 asesores sin fila semanal, incluidos 2 con 7/7 mensual."},
-{n:67, g:"c", t:"Las 5 peores TMO semanales mezclan conversación y espera: Marcos Carmona, José Alberto Rangel y Ana Karen Reyes mezclan los dos problemas. Ataquen conversación y espera juntas.", d:"Marcos 1.064 s de conversación de 1.084 s de TMO; José Alberto 611 s de conversación + 178 s de espera.", star:1},
-{n:68, g:"c", t:"Escucha a los de FCR 0: comparen las llamadas de los de FCR 0 con las de los 3 que pasan. La diferencia está en la primera llamada.", d:"5 asesores con FCR 0,0 % en la semana, todos de Bradescard."},
-{n:69, g:"c", t:"Melanie Casio tiene el peor NPS semanal: NPS −71,4 en la semana. Revisen sus encuestas antes de que se acumule.", d:"NPS semanal, peores: Melanie −71,4; Claudia −66,7."},
-{n:70, g:"c", t:"Celebra lo que ya está verde: el NS global está en 91,4 %, arriba de la meta de 90 %. Eso también se dice en voz alta.", d:"NS 91,4 % con 16.258 atendidas de 16.660 recibidas (97,6 % de atención)."},
-/* Grupo 3 — Preguntas (30) */
-{n:71, g:"p", t:"¿Sabes cuál es el NS de hoy?", r:"91,4 %, arriba de la meta de 90 %. ¡Vamos bien!", star:1},
-{n:72, g:"p", t:"¿Quién lleva más atendidas este mes?", r:"Karen Fernanda, con 564 atendidas. ¿La conoces?"},
-{n:73, g:"p", t:"¿Cuántas llamadas recibimos en noviembre?", r:"16.660. De esas, atendimos 16.258."},
-{n:74, g:"p", t:"¿Qué es el TMO y cuánto tenemos?", r:"Es el tiempo promedio de manejo: 9 minutos con 4 segundos. La misión pide 10 minutos o menos."},
-{n:75, g:"p", t:"¿Cuál es la campaña con peor TMO?", r:"CREDIAUTO, con 707 segundos. 16 de 17 asesores fallan esa misión."},
-{n:76, g:"p", t:"¿Sabes qué es el FCR?", r:"Es resolver el caso en la primera llamada. El piso tiene 59,6 %, y la misión pide 50 % o más."},
-{n:77, g:"p", t:"¿Por qué Bradescard falla tanto en FCR?", r:"Solo 3 de 29 pasan. Parece un tema del proceso, no de las personas."},
-{n:78, g:"p", t:"¿Cuántas encuestas llevamos?", r:"6.704 en noviembre. ¿Ya pediste la tuya hoy?"},
-{n:79, g:"p", t:"¿Quiénes son los 7 de 7 del mes?", r:"Daniel Sánchez, Mario Acuña, Diana Makzell, Rocío Ramírez, Joshua Pérez, Olivia Luna y Jorge Tenorio."},
-{n:80, g:"p", t:"¿Qué campaña tiene 0 encuestas?", r:"COPPEL VIDA: 11 asesores sin una sola encuesta en todo noviembre."},
-{n:81, g:"p", t:"¿Cuántos asesores somos?", r:"78 asesores en 12 carteras."},
-{n:82, g:"p", t:"¿Qué es el ASA?", r:"Es cuánto tarda en contestarse una llamada: el piso promedia 11 segundos y la misión pide 20 o menos."},
-{n:83, g:"p", t:"¿Quién tiene el ASA más alto?", r:"Laura, con 96 segundos. Cristóbal le sigue con 91."},
-{n:84, g:"p", t:"¿Cuántas misiones hay por asesor?", r:"7: NS, TMO, ASA, FCR, NPS, encuestas y atendidas. ¿Cuántas llevas tú?"},
-{n:85, g:"p", t:"¿Sabes cuántos puntos puedes ganar hoy?", r:"Hoy lunes el techo es 5, no 7: las de volumen se juzgan el viernes.", star:1},
-{n:86, g:"p", t:"¿Qué campaña está a un pelo del 90 % de NS?", r:"Bradescard Asistencias con 89,8 % y Coppel Vida con 89,9 %. ¡Casi!"},
-{n:87, g:"p", t:"¿Cuántas llamadas abandonamos?", r:"402 de 16.660, apenas 1,6 %. Bien, pero cada una cuenta."},
-{n:88, g:"p", t:"¿Qué es el NPS?", r:"Es qué tan contento queda el cliente: el piso tiene +35,9. La misión pide 0 o más."},
-{n:89, g:"p", t:"¿Quién necesita apoyo hoy?", r:"Pícale al botón Apoyo del piso y te muestro los 5 que más lo necesitan."},
-{n:90, g:"p", t:"¿Sabes qué es una demorada?", r:"Es una llamada que esperó más de 20 segundos para ser contestada. Llevamos 1.402 en el mes."},
-{n:91, g:"p", t:"¿Cuál es la misión más débil del piso?", r:"El TMO: solo 59 % la cumple en el mes. Y en CREDIAUTO casi nadie."},
-{n:92, g:"p", t:"¿Cuántas carteras hay?", r:"12 carteras. ¿Sabes en cuál estás tú?"},
-{n:93, g:"p", t:"¿Qué significa que el NS sea 91,4 %?", r:"Que de cada 100 llamadas atendidas, unas 91 se contestaron en 20 segundos o menos."},
-{n:94, g:"p", t:"¿Quién es Noemí Garduño?", r:"La más premiada del piso: 6 medallas, entre ellas la de mejor NS y la de más atendidas."},
-{n:95, g:"p", t:"¿Qué pasa si no me hacen encuesta?", r:"Sin encuesta no hay NPS ni FCR: te quedas sin 2 de 7 misiones, como les pasa a los de Coppel."},
-{n:96, g:"p", t:"¿Cuál es el mejor TMO del piso?", r:"Daniel Sánchez Pérez: 386 segundos en la semana y 5 de 5 puntos el lunes."},
-{n:97, g:"p", t:"¿Sabes dónde está tu escritorio?", r:"Búscate en el buscador del piso con tu nombre y te llevo volando hasta ahí."},
-{n:98, g:"p", t:"¿Qué es la proyección del piso?", r:"Es el modo TV que recorre asesor por asesor con sus misiones. ¿La has visto en la tele?"},
-{n:99, g:"p", t:"¿Cuánto falta para la meta de encuestas?", r:"La misión pide 10 por semana. El lunes la mediana es 3: vas a tiempo si llevas 2 o más."},
-{n:100, g:"p", t:"¿De verdad usas el tablero o solo lo miras?", r:"Si sabes tu NS, tu TMO y tus puntos, lo usas. Si no… ¡prepárate, que viene el examen!"}
-];
 
-/* ================= Motor del ciclo ================= */
+/* Métricas del tablero: las usa aplicarVista (vista mes/semana del chip). */
 var METRICAS = [
   {id:"m-recibidas", k:"Recibidas"}, {id:"m-atendidas", k:"Atendidas"},
   {id:"m-abandonadas", k:"Abandonadas"}, {id:"m-demoradas", k:"Demoradas"},
@@ -1135,242 +1043,11 @@ var METRICAS = [
   {id:"m-fcr", k:"FCR"}, {id:"m-asesores", k:"Asesores"}, {id:"m-carteras", k:"Carteras"}
 ];
 function valorMetrica(id){ var el = $(id); return el ? el.textContent.trim() : null; }
-/* Anclas vivas: lo que parametriza cada aparición. Una misma acción base con
-   ancla distinta cuenta como aparición distinta. */
-function anclasVivas(){
-  var a = [];
-  METRICAS.forEach(function(m){
-    var v = valorMetrica(m.id);
-    if(v) a.push({tipo:"metrica", id:m.id, etiqueta:m.k, valor:v});
-  });
-  (D().por_cartera || []).slice(0, 12).forEach(function(c){
-    a.push({tipo:"cartera", id:"cart:" + c.cartera, etiqueta:c.cartera,
-      valor:"NS " + fmtPct1(c.ns) + " · " + fmtInt(c.atendidas) + " atendidas"});
-  });
-  topAsesores(8).forEach(function(x){
-    a.push({tipo:"asesor", id:"ases:" + (x.login || x.nombre), etiqueta:primerNombre(x.nombre),
-      valor:fmtInt(x.atendidas) + " atendidas · NS " + fmtPct1(x.ns)});
-  });
-  return a;
-}
-
-/* ---------- Alertas reales del JSON en vivo ---------- */
-function calcularAlertas(){
-  var out = [];
-  var pc = D().por_cartera || [], pa = D().por_asesor || [];
-  function cart(n){ for(var i=0;i<pc.length;i++) if(pc[i].cartera===n) return pc[i]; return null; }
-  function tmoDe(c){ return c ? (c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg) : null; }
-  var cr = cart("CREDIAUTO");
-  var tmoCr = tmoDe(cr); if(tmoCr == null) tmoCr = ALERTAS_RESPALDO.tmo_crediauto;
-  if(tmoCr != null && tmoCr > 600) out.push({id:"tmo-crediauto", target:"m-tmo",
-    texto:"¡Ojo! CREDIAUTO tiene TMO de " + fmtMMSS(tmoCr) + ". 16 de 17 asesores fallan esa misión."});
-  var ba = cart("BRADESCARD ASISTENCIAS");
-  var fcrBa = ba ? ba.fcr : null; if(fcrBa == null) fcrBa = ALERTAS_RESPALDO.fcr_bradescard;
-  if(fcrBa != null && fcrBa < 50) out.push({id:"fcr-bradescard", target:"m-fcr",
-    texto:"¡Ojo! El FCR de BRADESCARD es " + fmtPct1(fcrBa) + ". Solo 3 de 29 asesores pasan."});
-  var cv = cart("COPPEL VIDA");
-  var encCv = cv ? cv.encuestas : null; if(encCv == null) encCv = ALERTAS_RESPALDO.encuestas_coppel;
-  if(encCv === 0) out.push({id:"enc-coppel", target:"m-encuestas",
-    texto:"¡Ojo! COPPEL VIDA lleva 0 encuestas en todo noviembre. Sin encuesta no hay FCR ni NPS."});
-  function asesorPorNombre(frag){
-    var n = norm(frag);
-    for(var i=0;i<pa.length;i++) if(norm(pa[i].nombre||"").indexOf(n) >= 0) return pa[i];
-    return null;
-  }
-  var la = asesorPorNombre("laura giselle robles");
-  var asaLa = la ? la.asa_seg : null; if(asaLa == null) asaLa = ALERTAS_RESPALDO.asa_laura;
-  var nsLa = la ? la.ns : null; if(nsLa == null) nsLa = ALERTAS_RESPALDO.ns_laura;
-  if(asaLa != null && asaLa > 20) out.push({id:"asa-laura", target:"m-asa",
-    texto:"¡Ojo! Laura tarda " + asaLa + " s en contestar (NS " + fmtPct1(nsLa) + "). Acompáñala esta semana."});
-  var cr2 = asesorPorNombre("cristobal de jesus razo");
-  var asaCr = cr2 ? cr2.asa_seg : null; if(asaCr == null) asaCr = ALERTAS_RESPALDO.asa_cristobal;
-  var nsCr = cr2 ? cr2.ns : null; if(nsCr == null) nsCr = ALERTAS_RESPALDO.ns_cristobal;
-  if(asaCr != null && asaCr > 20) out.push({id:"asa-cristobal", target:"m-asa",
-    texto:"¡Ojo! Cristóbal tarda " + asaCr + " s en contestar (NS " + fmtPct1(nsCr) + "). Entre los dos suman 165 demoradas."});
-  var nsBa = ba ? ba.ns : null; if(nsBa == null) nsBa = ALERTAS_RESPALDO.ns_bradescard;
-  if(nsBa != null && nsBa < 90) out.push({id:"ns-bradescard", target:"ns-ring",
-    texto:"¡Ojo! Bradescard Asistencias está en NS " + fmtPct1(nsBa) + ", bajo la meta de 90 %. Le faltan 18 llamadas."});
-  return out;
-}
-
-/* ---------- Estado del ciclo ---------- */
-var CICLO = { vistas: 0, unicas: 0, repetidas: 0, usadas: {}, timer: null, enAparicion: false };
-function sincronizarCiclo(){
-  var lista = Object.keys(CICLO.usadas);
-  window.__binoCiclo = { vistas: CICLO.vistas, unicas: CICLO.unicas, repetidas: CICLO.repetidas, usadas: lista };
-}
-window.__binoCiclo = { vistas: 0, unicas: 0, repetidas: 0, usadas: [] };
-/* Sin interacción aún al cargar: la primera salida es a los 30 s. */
-var ultimaInteraccion = 0;
-["pointerdown","keydown","wheel","touchstart"].forEach(function(ev){
-  document.addEventListener(ev, function(){ ultimaInteraccion = Date.now(); }, {passive:true});
-});
 var params = new URLSearchParams(location.search);
-var CICLO_RAPIDO = params.get("ciclo") === "rapido";
-function intervaloCiclo(){
-  if(CICLO_RAPIDO) return 1500;
-  return (Date.now() - ultimaInteraccion < 120000) ? 90000 : 30000;
-}
 function examenHechoSesion(){
   try{ return sessionStorage.getItem("bino-examen-hecho") === "1"; }catch(e){ return false; }
 }
 
-/* Elegir una aparición sin repetir (clave = base + ancla). `usadas` es un objeto
-   clave→true; si se agota el mazo, se permite repetir y se cuenta. */
-function elegirAparicion(usadas){
-  var alertas = calcularAlertas();
-  var anclas = anclasVivas();
-  var clave = null, ap = null;
-  for(var t = 0; t < 60; t++){
-    var r = Math.random();
-    if(r < 0.12 && alertas.length){
-      var al = alertas[Math.floor(Math.random() * alertas.length)];
-      clave = "101|" + al.id; ap = {tipo:"alerta", base:101, clave:clave, alerta:al};
-    } else if(r < 0.20){
-      clave = "102|" + (vistaActual === "semana" ? "mes" : "semana");
-      ap = {tipo:"vista", base:102, clave:clave, destino:(vistaActual === "semana" ? "mes" : "semana")};
-    } else if(r < 0.30){
-      var mm = METRICAS[Math.floor(Math.random() * METRICAS.length)];
-      clave = "103|" + mm.id; ap = {tipo:"jugar", base:103, clave:clave, metrica:mm};
-    } else {
-      var base = ACCIONES[Math.floor(Math.random() * ACCIONES.length)];
-      var an = anclas.length ? anclas[Math.floor(Math.random() * anclas.length)] : null;
-      clave = base.n + "|" + (an ? an.id : "sin-ancla");
-      ap = {tipo:"catalogo", base:base.n, clave:clave, accion:base, ancla:an};
-    }
-    if(!usadas[clave]) break; /* clave nueva: nos quedamos con ella */
-    ap = null; /* repetida: reintentamos con otro candidato */
-  }
-  if(!ap){ ap = {tipo:"catalogo", base:1, clave:"1|sin-ancla", accion:ACCIONES[0], ancla:null}; }
-  if(usadas[ap.clave]) return {aparicion:ap, repetida:true};
-  usadas[ap.clave] = true;
-  return {aparicion:ap, repetida:false};
-}
-window.__binoSimularDia = function(n){
-  var usadas = {}, unicas = 0, repetidas = 0;
-  n = Math.max(0, Math.floor(n || 0));
-  for(var i = 0; i < n; i++){
-    var r = elegirAparicion(usadas);
-    if(r.repetida) repetidas++; else unicas++;
-  }
-  return {unicas:unicas, repetidas:repetidas};
-};
-
-/* ---------- Bocadillo y movimiento de la burbuja ---------- */
-var bocadilloTimer = null, gestoTimer = null, flechaTimer = null;
-var wrapEl = $("bino-wrap"), bubbleEl = $("bino-bubble"), bocaEl = $("bino-bocadillo"), flechaEl = $("bino-flecha");
-function limpiarGesto(){
-  if(!bubbleEl) return;
-  bubbleEl.className = bubbleEl.className.replace(/g-[a-z]+/g, "").trim();
-  var z = bocaEl.querySelector(".zzz"); if(z) z.remove();
-  document.querySelectorAll(".confeti-pieza").forEach(function(p){ p.remove(); });
-}
-function lanzarConfeti(){
-  if(REDUCED) return;
-  var colores = ["#14B8D4","#D92D20","#F79009","#12B76A","#14466B","#7A5AF8"];
-  var r = bubbleEl.getBoundingClientRect();
-  for(var i = 0; i < 26; i++){
-    var p = document.createElement("span");
-    p.className = "confeti-pieza";
-    p.style.left = (r.left + Math.random() * 62) + "px";
-    p.style.top = (r.top + Math.random() * 20) + "px";
-    p.style.background = colores[i % colores.length];
-    p.style.animationDelay = (Math.random() * 0.4) + "s";
-    document.body.appendChild(p);
-    setTimeout((function(el){ return function(){ if(el.parentNode) el.parentNode.removeChild(el); }; })(p), 3200);
-  }
-}
-function moverBinoA(el){
-  if(!el || REDUCED) return;
-  var r = el.getBoundingClientRect();
-  var bw = 62, bh = 62;
-  var left = r.left - bw - 14;
-  if(left < 8) left = Math.min(r.right + 14, window.innerWidth - bw - 8);
-  var top = Math.max(8, Math.min(r.top + r.height / 2 - bh / 2, window.innerHeight - bh - 8));
-  wrapEl.style.left = left + "px"; wrapEl.style.top = top + "px";
-  wrapEl.style.right = "auto"; wrapEl.style.bottom = "auto";
-}
-function devolverBino(){
-  wrapEl.style.left = ""; wrapEl.style.top = ""; wrapEl.style.right = ""; wrapEl.style.bottom = "";
-}
-function mostrarFlechaHacia(el){
-  if(!el || REDUCED) return;
-  var r = el.getBoundingClientRect(), b = bubbleEl.getBoundingClientRect();
-  var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  var bx = b.left + b.width / 2, by = b.top + b.height / 2;
-  var mx = (cx + bx) / 2, my = (cy + by) / 2;
-  var ang = Math.atan2(cy - by, cx - bx) * 180 / Math.PI;
-  flechaEl.style.left = (mx - 13) + "px"; flechaEl.style.top = (my - 13) + "px";
-  flechaEl.style.transform = "rotate(" + ang + "deg)";
-  flechaEl.classList.add("on");
-}
-function ocultarFlecha(){ flechaEl.classList.remove("on"); }
-function mostrarBocadillo(html, opts){
-  opts = opts || {};
-  bocaEl.innerHTML = html;
-  bocaEl.classList.add("on");
-  if(opts.gesto === "dormir" && !REDUCED){
-    var z = document.createElement("span"); z.className = "zzz"; z.textContent = "Z z z";
-    bocaEl.appendChild(z);
-  }
-}
-function ocultarBocadillo(){
-  bocaEl.classList.remove("on"); bocaEl.innerHTML = "";
-  limpiarGesto(); ocultarFlecha(); devolverBino();
-  document.querySelectorAll(".bino-alerta").forEach(function(el){ el.classList.remove("bino-alerta"); });
-}
-bocaEl.addEventListener("click", function(){
-  var ap = CICLO.aparicionActual;
-  if(ap && ap.tipo === "catalogo" && ap.accion.g === "p" && ap.accion.r){
-    mostrarBocadillo("<b>" + esc(ap.accion.r) + "</b>");
-  } else if(ap && ap.tipo === "catalogo" && ap.accion.g === "c"){
-    abrir(); preguntar(ap.accion.t);
-  }
-});
-
-/* ---------- Render de una aparición ---------- */
-function mostrarAparicion(ap){
-  CICLO.enAparicion = true;
-  CICLO.aparicionActual = ap;
-  clearTimeout(bocadilloTimer); clearTimeout(gestoTimer); clearTimeout(flechaTimer);
-  ocultarBocadillo();
-  var dur = CICLO_RAPIDO ? 2500 : 6000;
-  if(ap.tipo === "alerta"){
-    var target = ap.alerta.target === "ns-ring" ? document.querySelector(".ring") : $(ap.alerta.target);
-    var card = target ? (target.classList.contains("metric") ? target : target.closest(".metric") || target) : null;
-    if(card) card.classList.add("bino-alerta");
-    if(target) moverBinoA(target);
-    if(target) setTimeout(function(){ mostrarFlechaHacia(target); }, REDUCED ? 0 : 500);
-    mostrarBocadillo("<b>" + esc(ap.alerta.texto) + "</b><span class='pista'>Pícame para preguntarme más.</span>");
-  } else if(ap.tipo === "vista"){
-    aplicarVista(ap.destino);
-    mostrarBocadillo("<b>Te cambio la vista a " + (ap.destino === "semana" ? "la semana" : "el mes") + ".</b> Los totales se recalculan con los datos en vivo." +
-      "<span class='dato'>Vista: <b>" + ap.destino + "</b> · pica el chip «Vista» para volver.</span>");
-  } else if(ap.tipo === "jugar"){
-    jugarConNumeros(ap.metrica.id);
-    mostrarBocadillo("<b>¡Mira los números de " + esc(ap.metrica.k) + "!</b> Se caen… y vuelven a su lugar, con sus valores exactos.");
-  } else {
-    var a = ap.accion, an = ap.ancla;
-    var html = "<b>" + esc(a.t) + "</b>";
-    if(a.d) html += "<span class='dato'>" + esc(a.d) + "</span>";
-    if(an && an.tipo !== "metrica") html += "<span class='dato'>" + esc(an.etiqueta) + ": <b>" + esc(an.valor) + "</b></span>";
-    if(a.g === "p") html += "<span class='pista'>Pica el bocadillo para ver la respuesta.</span>";
-    if(a.g === "c") html += "<span class='pista'>Pica el bocadillo para preguntarme más.</span>";
-    if(an && an.tipo === "metrica"){
-      var mel = $(an.id);
-      if(mel) moverBinoA(mel.closest(".metric") || mel);
-    }
-    if(!REDUCED && a.gesto){
-      bubbleEl.classList.add("g-" + a.gesto);
-      if(a.gesto === "confeti") lanzarConfeti();
-    }
-    mostrarBocadillo(html, {gesto:a.gesto});
-  }
-  bocadilloTimer = setTimeout(function(){
-    ocultarBocadillo();
-    CICLO.enAparicion = false;
-  }, dur);
-}
 
 /* ---------- Vista mes / semana ---------- */
 var vistaActual = "mes";
@@ -1462,24 +1139,6 @@ $("vista-chip").addEventListener("click", function(){
   aplicarVista(vistaActual === "semana" ? "mes" : "semana");
 });
 
-/* ---------- Jugar con los números ---------- */
-function jugarConNumeros(metricId, durMs){
-  var el = $(metricId); if(!el) return;
-  var card = el.closest(".metric"); if(!card) return;
-  var nums = card.querySelectorAll(".v");
-  var guardados = [];
-  nums.forEach(function(n){ guardados.push(n.textContent); });
-  moverBinoA(card);
-  if(REDUCED){ devolverBino(); return; }
-  card.classList.add("bino-juega");
-  var dur = (durMs == null ? 1400 : durMs);
-  var restaurar = function(){
-    card.classList.remove("bino-juega");
-    nums.forEach(function(n, i){ n.textContent = guardados[i]; });
-    devolverBino();
-  };
-  if(dur <= 0) restaurar(); else setTimeout(restaurar, dur);
-}
 
 /* ================= Examen individual ================= */
 var examenAbierto = false;
@@ -1756,24 +1415,69 @@ function lanzarExamen(forzado){
   pasoNombre();
 }
 
-/* ================= Planificador del ciclo ================= */
-function programarCiclo(){
-  clearTimeout(CICLO.timer);
-  CICLO.timer = setTimeout(tickCiclo, intervaloCiclo());
+/* ================= Bino con los 4 personajes (módulo de biblioteca) =================
+   El módulo REEMPLAZA el motor del ciclo inline (catálogo de 100 acciones, elección
+   de aparición, bocadillo con gestos, alertas con flecha, vista automática, jugar con
+   los números y planificador): un solo ciclo, el del módulo (30 s sin uso / 90 s en
+   uso, sin repetir en el día, 300 acciones con los 4 personajes y datos en vivo).
+   Se conserva intacto: el chat (responder, abrir/cerrar, chips), el examen
+   (generarPreguntas, refrescarDatosExamen, lanzarExamen) y la vista mes/semana
+   del chip #vista-chip (aplicarVista, totalesSemana).
+   Anclas: #bino es el escenario del personaje (nuevo); la burbuja de texto del
+   módulo es #bino-bocadillo. #bino-bubble es el BOTÓN redondo del chat, no la
+   burbuja de texto: el módulo nunca debe apuntar a él (lo vaciaría de su cara).
+   El runtime oculta ancla y burbuja con la clase .bino-oculto (ver CSS puente). */
+var binoCtl = null;
+var binoBocaTimer = null;
+/* Aviso de una sola salida (lo usa el fallback de aplicarVista cuando no hay
+   semana en vivo). El módulo vuelve a mostrar la burbuja en su siguiente turno. */
+function mostrarBocadillo(html, opts){
+  var boca = $("bino-bocadillo");
+  if(!boca) return;
+  if(binoBocaTimer) clearTimeout(binoBocaTimer);
+  boca.innerHTML = html;
+  boca.classList.remove("bino-oculto");
+  binoBocaTimer = setTimeout(function(){ ocultarBocadillo(); }, 6000);
 }
-function tickCiclo(){
-  if(document.hidden || state.abierto || examenAbierto){ programarCiclo(); return; }
-  if(!examenHechoSesion() && Math.random() < 1 / 40){ lanzarExamen(false); programarCiclo(); return; }
-  var r = elegirAparicion(CICLO.usadas);
-  CICLO.vistas++;
-  if(r.repetida) CICLO.repetidas++; else CICLO.unicas++;
-  sincronizarCiclo();
-  mostrarAparicion(r.aparicion);
-  programarCiclo();
+/* La usan abrir() y lanzarExamen(): esconde burbuja y personaje. El ciclo del
+   módulo sigue programado; onMostrar suprime la siguiente aparición mientras
+   el chat o el examen estén abiertos, sin pintar nada. */
+function ocultarBocadillo(){
+  var boca = $("bino-bocadillo"), ancla = $("bino");
+  if(boca) boca.classList.add("bino-oculto");
+  if(ancla) ancla.classList.add("bino-oculto");
+  if(binoBocaTimer){ clearTimeout(binoBocaTimer); binoBocaTimer = null; }
 }
-document.addEventListener("visibilitychange", function(){
-  if(!document.hidden && !examenAbierto) programarCiclo();
-});
+/* La usa el cierre del examen (y el inicio): reanuda el ciclo del módulo. */
+function programarCiclo(){ if(binoCtl) binoCtl.reanudar(); }
+function iniciarBinoPersonajes(){
+  if(binoCtl) return;
+  /* Sin el módulo (sin conexión a biblioteca) la Portada sigue con chat + examen. */
+  if(!window.BinoPersonajes || !window.BINO_ACCIONES) return;
+  try{
+    binoCtl = BinoPersonajes.init({
+      ancla: "#bino",
+      burbuja: "#bino-bocadillo",
+      enUso: function(){ return state.abierto || examenAbierto; },
+      intervaloOcioso: params.get("ciclo") === "rapido" ? 1500 : 30000,
+      intervaloEnUso: 90000,
+      onMostrar: function(){
+        if(state.abierto || examenAbierto){
+          var boca = $("bino-bocadillo"), ancla = $("bino");
+          if(boca) boca.classList.add("bino-oculto");
+          if(ancla) ancla.classList.add("bino-oculto");
+          return;
+        }
+        /* Sorteo del examen (antes vivía en el planificador inline, 1 de 40). */
+        if(!examenHechoSesion() && Math.random() < 1/40){ lanzarExamen(false); }
+      }
+    });
+    /* reanudar() programa el primer turno a los 30 s (como antes); iniciar()
+       mostraría una aparición de inmediato al cargar. */
+    binoCtl.reanudar();
+  }catch(e){ window.__binoErrs.push("bino-modulo: " + (e && e.message)); }
+}
+window.addEventListener("load", iniciarBinoPersonajes);
 
 /* ---------- self-test (?selftest=1) ---------- */
 function runSelfTest(){
@@ -1805,13 +1509,11 @@ function runSelfTest(){
       check("«" + p[0] + "» → " + p[1], typeof r === "string" && r.length > 20 && r.indexOf(p[1]) >= 0);
     });
     check("datos cargados", !!state.data && !!state.data.kpis);
-    /* ciclo */
-    check("catálogo 100 acciones", ACCIONES.length === 100);
-    check("alertas calculadas ≥ 1", calcularAlertas().length >= 1);
-    check("anclas vivas ≥ 12", anclasVivas().length >= 12);
-    var sim = window.__binoSimularDia(960);
-    check("simular día 960 → 960 únicas, 0 repetidas", sim.unicas === 960 && sim.repetidas === 0);
-    check("__binoCiclo expuesto", !!window.__binoCiclo && typeof window.__binoCiclo.vistas === "number");
+    /* módulo Bino con los 4 personajes */
+    check("módulo BinoPersonajes cargado", !!window.BinoPersonajes);
+    check("catálogo 300 acciones", (window.BINO_ACCIONES || []).length === 300);
+    check("ancla #bino con personaje", !!document.querySelector("#bino .pj"));
+    check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* vista semana (con datos sintéticos de semana si no hay vivo) */
     var respaldoSemana = state.data.por_asesor_semana;
     if(!respaldoSemana || !respaldoSemana.length){
@@ -1827,10 +1529,6 @@ function runSelfTest(){
     check("vista mes: chip dice mes", $("vista-chip").textContent.indexOf("mes") >= 0);
     check("vista mes: atendidas restauradas", $("m-atendidas").textContent.replace(/\./g, "") !== "20");
     state.data.por_asesor_semana = respaldoSemana || [];
-    /* jugar con los números */
-    var antes = $("m-tmo").textContent;
-    jugarConNumeros("m-tmo", 0);
-    check("jugar: número restaurado exacto", $("m-tmo").textContent === antes);
     /* examen */
     var preg = generarPreguntas();
     check("examen: 5 preguntas", preg.length === 5);
