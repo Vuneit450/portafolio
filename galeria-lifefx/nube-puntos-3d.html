@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nube de puntos 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:8px 6px 0 0}
+button[aria-pressed="true"]{background:#12355b;color:#fff;border-color:#12355b}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nube de puntos 3D</h1>
+  <p class="sub">Puntos sueltos en el espacio: tres variables en los ejes y el color como cuarta. Los grupos se ven como cúmulos en el aire. Arrastra para girar; el botón aísla un cúmulo.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Nube de puntos 3D con tres variables y color"></svg>
+    <div class="tip" id="tip"></div>
+    <button id="btnCumulo" type="button">Aislar cúmulo: todos</button>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:250,s:44,theta0:-0.35});
+  var CENTROS=[[1.6,1.5,0.9],[3.6,3.0,1.5],[4.6,1.2,2.0]];
+  var rnd=FX3.mulberry32(99), pts=[];
+  for(var k=0;k<3;k++)for(var i=0;i<20;i++){
+    var c=CENTROS[k];
+    pts.push({
+      x:Math.max(0.2,Math.min(5.8,c[0]+(rnd()-0.5)*1.6)),
+      y:Math.max(0.2,Math.min(4.8,c[1]+(rnd()-0.5)*1.4)),
+      z:Math.max(0.2,Math.min(2.6,c[2]+(rnd()-0.5)*0.9)),
+      d:Math.round(40+rnd()*55), cum:k, delay:i*25+k*150
+    });
+  }
+  var sel=-1, btn=document.getElementById('btnCumulo');
+  btn.addEventListener('click',function(){
+    sel=(sel+1)%4-1; /* -1 todos, 0,1,2 */
+    btn.textContent=sel<0?'Aislar cúmulo: todos':'Aislar cúmulo: '+(sel+1)+' de 3';
+  });
+  var hovered=null;
+  function draw(now,t){
+    sc.clear();
+    /* ejes */
+    var O=sc.proj(0,0,0);
+    [['X · Var A',6,0,0],['Y · Var B',0,5,0],['Z · Var C',0,0,2.8]].forEach(function(ax){
+      var q=sc.proj(ax[1],ax[2],ax[3]);
+      var ln=sc.el('line',{x1:O[0],y1:O[1],x2:q[0],y2:q[1],stroke:'#94a3b8','stroke-width':'1.2'});
+      svg.appendChild(ln);
+      var tx=sc.el('text',{x:q[0]+4,y:q[1]-4,'font-weight':'600',fill:'#142033'});
+      tx.textContent=ax[0]; svg.appendChild(tx);
+    });
+    var suelo=sc.poly([sc.proj(-0.4,-0.4,0),sc.proj(6.4,-0.4,0),sc.proj(6.4,5.4,0),sc.proj(-0.4,5.4,0)],'#e8eef3');
+    svg.insertBefore(suelo,svg.firstChild);
+    var items=pts.map(function(p){
+      var e=sc.reduced?1:Math.min(1,Math.max(0,(t*1000-p.delay)/800));
+      e=e*e*(3-2*e);
+      var q=sc.proj(p.x,p.y,p.z+(1-e)*1.4);
+      return {x:q[0],y:q[1],depth:q[2],p:p,op:e};
+    });
+    items.sort(function(a,b){return a.depth-b.depth;});
+    items.forEach(function(it){
+      var dim=(sel>=0 && it.p.cum!==sel);
+      var isHov=hovered===it.p;
+      var r=isHov?7:(3+ (it.depth+6)/12*2.5);
+      var cir=sc.el('circle',{cx:it.x,cy:it.y,r:r,fill:FX3.ramp(it.p.d/100),
+        stroke:'#fff','stroke-width':'1',opacity:dim?0.15:0.9*it.op});
+      svg.appendChild(cir);
+    });
+    hovered=hovered||null;
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    /* reconstruir posiciones de pantalla de los puntos para el hover */
+    var items=pts.map(function(p){var q=sc.proj(p.x,p.y,p.z);return {x:q[0],y:q[1],p:p};});
+    var best=sc.nearest(items,sp[0],sp[1],30);
+    if(best){ hovered=best.p; sc.showTip(best.x,best.y,'A '+Math.round(best.p.x*20)+' · B '+Math.round(best.p.y*20)+' · C '+Math.round(best.p.z*36)+' · NS '+best.p.d,sp[2]); }
+    else { hovered=null; tip.style.opacity=0; }
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sankey + tabla — Galería LifeFX</title>
+<meta name="description" content="El flujo de contactos de origen a destino como bandas; al picar un nodo o una banda, la tabla muestra las filas que pasan por ahí. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; }
+tbody tr:hover { background: #f3f6f9; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; color: #fff; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.banda { cursor: pointer; transition: opacity .25s; }
+.nodo-s { cursor: pointer; }
+body.noanim .banda { transition: none; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Sankey + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">El flujo de contactos de origen a destino como bandas; al picar un nodo o una banda, la tabla muestra las filas que pasan por ahí. Efecto LifeFX: Sankey + tabla de flujos (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Diagrama Sankey con tabla de flujos">
+      <h2>De dónde llegan los contactos</h2>
+      <p class="card-sub">Pica un canal o un destino y la tabla muestra sus flujos. Pica una banda y la tabla desglosa solo ese flujo por subcategoría.</p>
+      <div class="combo">
+        <svg id="sankey" viewBox="0 0 560 400" role="img" aria-label="Sankey de 3 canales a 3 destinos.">
+          <g id="bandas"></g>
+          <g id="nodos"></g>
+          <g id="particulas"></g>
+          <g id="etiquetas"></g>
+        </svg>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Flujos del nodo</div>
+          <table id="tabla">
+            <thead><tr><th>Flujo</th><th class="num">Volumen</th><th class="num">% del total</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button id="limpiar" type="button">Quitar selección</button>
+        <span class="sel" id="sel">Ningún nodo seleccionado</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Sankey + tabla sincronizada: las partículas del flujo seleccionado se aceleran por la banda; la tabla aparece con el total del nodo destacado arriba. Picar una banda desglosa ese flujo por subcategoría (mañana, tarde, noche).</p>
+      <p><strong>Verificación aritmética:</strong> 3 canales (Teléfono 4,200 + Chat 3,300 + Correo 2,500 = 10,000) y 3 destinos (Ventas 4,100 + Soporte 3,400 + Cobranza 2,500 = 10,000). Las 9 bandas suman 10,000 y cada subcategoría suma el total de su banda.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Sankey + tabla (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  var ORIG = [
+    { n: 'Teléfono', c: '#0f7f86', v: 4200 },
+    { n: 'Chat', c: '#12355b', v: 3300 },
+    { n: 'Correo', c: '#16a34a', v: 2500 }
+  ];
+  var DEST = [
+    { n: 'Ventas', c: '#ca8a04', v: 4100 },
+    { n: 'Soporte', c: '#d93025', v: 3400 },
+    { n: 'Cobranza', c: '#7c3aed', v: 2500 }
+  ];
+  var M = [
+    [2200, 1200, 800],
+    [1300, 1400, 600],
+    [600, 800, 1100]
+  ];
+  var TOTAL = 10000;
+  var SUB = [
+    [0.42, 0.38, 0.20],
+    [0.35, 0.45, 0.20],
+    [0.30, 0.40, 0.30]
+  ];
+  var SUBN = ['Mañana', 'Tarde', 'Noche'];
+
+  var X0 = 70, X1 = 470, TOP = 40, H = 320;
+  var gB = document.getElementById('bandas'), gN = document.getElementById('nodos'),
+      gP = document.getElementById('particulas'), gE = document.getElementById('etiquetas');
+  function yOf(v) { return TOP + v / TOTAL * H; }
+
+  /* Posiciones: apilar orígenes y destinos */
+  var oY = [], dY = [], acc = 0;
+  ORIG.forEach(function (o) { oY.push({ y0: acc, y1: acc + o.v }); acc += o.v; });
+  acc = 0;
+  DEST.forEach(function (d) { dY.push({ y0: acc, y1: acc + d.v }); acc += d.v; });
+
+  var bandas = [];
+  var oOff = [0, 0, 0], dOff = [0, 0, 0];
+  for (var i = 0; i < 3; i++) {
+    for (var j = 0; j < 3; j++) {
+      var v = M[i][j];
+      var yA0 = yOf(oY[i].y0 + oOff[i]), yA1 = yOf(oY[i].y0 + oOff[i] + v);
+      var yB0 = yOf(dY[j].y0 + dOff[j]), yB1 = yOf(dY[j].y0 + dOff[j] + v);
+      oOff[i] += v; dOff[j] += v;
+      var d = 'M ' + X0 + ' ' + yA0.toFixed(1) + ' C ' + (X0 + 160) + ' ' + yA0.toFixed(1) + ', ' + (X1 - 160) + ' ' + yB0.toFixed(1) + ', ' + X1 + ' ' + yB0.toFixed(1) +
+        ' L ' + X1 + ' ' + yB1.toFixed(1) + ' C ' + (X1 - 160) + ' ' + yB1.toFixed(1) + ', ' + (X0 + 160) + ' ' + yA1.toFixed(1) + ', ' + X0 + ' ' + yA1.toFixed(1) + ' Z';
+      var p = el('path', { d: d, fill: ORIG[i].c, opacity: 0.45, class: 'banda' }, gB);
+      bandas.push({ el: p, i: i, j: j, v: v, d: d, midY: (yA0 + yA1 + yB0 + yB1) / 4 });
+      (function (b) {
+        p.addEventListener('click', function () { seleccionarBanda(b); });
+        p.addEventListener('mouseenter', function () { b.el.setAttribute('opacity', 0.85); });
+        p.addEventListener('mouseleave', function () { if (selBanda !== b) b.el.setAttribute('opacity', selBanda ? 0.08 : 0.45); });
+      })(bandas[bandas.length - 1]);
+    }
+  }
+  function nodoRect(x, y0, y1, c, nombre, lado) {
+    var r = el('rect', { x: x - 8, y: yOf(y0), width: 16, height: Math.max(2, yOf(y1) - yOf(y0)), fill: c, class: 'nodo-s', rx: 2 }, gN);
+    var t = el('text', { x: lado === 'izq' ? x - 16 : x + 16, y: (yOf(y0) + yOf(y1)) / 2, 'text-anchor': lado === 'izq' ? 'end' : 'start', 'dominant-baseline': 'middle', 'font-size': 12.5, 'font-weight': 600, fill: '#142033' }, gE);
+    t.textContent = nombre;
+    var tv = el('text', { x: lado === 'izq' ? x - 16 : x + 16, y: (yOf(y0) + yOf(y1)) / 2 + 15, 'text-anchor': lado === 'izq' ? 'end' : 'start', 'font-size': 11, fill: '#586579' }, gE);
+    tv.textContent = '';
+    return { rect: r, val: tv };
+  }
+  var nodosO = ORIG.map(function (o, i) { var n = nodoRect(X0, oY[i].y0, oY[i].y1, o.c, o.n, 'izq'); n.val.textContent = o.v.toLocaleString('es-MX'); n.rect.addEventListener('click', function () { seleccionarOrigen(i); }); return n; });
+  var nodosD = DEST.map(function (d, j) { var n = nodoRect(X1, dY[j].y0, dY[j].y1, d.c, d.n, 'der'); n.val.textContent = d.v.toLocaleString('es-MX'); n.rect.addEventListener('click', function () { seleccionarDestino(j); }); return n; });
+
+  var selBanda = null, selNodo = null;
+  var particulas = [];
+  function limpiarParticulas() { particulas.forEach(function (p) { p.remove(); }); particulas = []; }
+  function lanzarParticulas(banda, rapido) {
+    limpiarParticulas();
+    if (RM) return;
+    var path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', banda.d);
+    var L = path.getTotalLength();
+    var n = rapido ? 6 : 3;
+    for (var k = 0; k < n; k++) {
+      var c = el('circle', { r: 3.5, fill: '#fff', stroke: ORIG[banda.i].c, 'stroke-width': 1.5, opacity: 0.95 }, gP);
+      particulas.push({ el: c, path: path, L: L, t: k / n, v: rapido ? 0.0035 : 0.0012 });
+    }
+  }
+  function animar() {
+    particulas.forEach(function (p) {
+      p.t += p.v;
+      if (p.t > 1) p.t -= 1;
+      var pt = p.path.getPointAtLength(p.t * p.L);
+      p.el.setAttribute('cx', pt.x.toFixed(1));
+      p.el.setAttribute('cy', pt.y.toFixed(1));
+    });
+    requestAnimationFrame(function () { if (!document.hidden) animar(); else requestAnimationFrame(animar); });
+  }
+  animar();
+
+  function filaHtml(c1, c2, v, pct) {
+    return '<td>' + c1 + '</td><td>' + c2 + '</td><td class="num">' + v.toLocaleString('es-MX') + '</td><td class="num">' + pct + ' %</td>';
+  }
+  function pintarTabla(titulo, filas) {
+    document.getElementById('tabla-titulo').textContent = titulo;
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    var thead = document.querySelector('#tabla thead tr');
+    thead.innerHTML = filas.cab;
+    filas.filas.forEach(function (f, k) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = f;
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, k * 55); }
+      tb.appendChild(tr);
+    });
+  }
+  function seleccionarOrigen(i) {
+    selNodo = 'o' + i; selBanda = null; limpiarParticulas();
+    bandas.forEach(function (b) { b.el.setAttribute('opacity', b.i === i ? 0.85 : 0.08); });
+    var filas = [];
+    for (var j = 0; j < 3; j++) filas.push(filaHtml('<span class="pill" style="background:' + ORIG[i].c + '">' + ORIG[i].n + '</span>', DEST[j].n, M[i][j], (M[i][j] / ORIG[i].v * 100).toFixed(1)));
+    pintarTabla(ORIG[i].n + ' — ' + ORIG[i].v.toLocaleString('es-MX') + ' contactos en total', { cab: '<th>Origen</th><th>Destino</th><th class="num">Volumen</th><th class="num">% del canal</th>', filas: filas });
+    document.getElementById('sel').textContent = ORIG[i].n + ' — ' + ORIG[i].v.toLocaleString('es-MX') + ' contactos · 3 destinos';
+  }
+  function seleccionarDestino(j) {
+    selNodo = 'd' + j; selBanda = null; limpiarParticulas();
+    bandas.forEach(function (b) { b.el.setAttribute('opacity', b.j === j ? 0.85 : 0.08); });
+    var filas = [];
+    for (var i = 0; i < 3; i++) filas.push(filaHtml('<span class="pill" style="background:' + ORIG[i].c + '">' + ORIG[i].n + '</span>', DEST[j].n, M[i][j], (M[i][j] / DEST[j].v * 100).toFixed(1)));
+    pintarTabla(DEST[j].n + ' — ' + DEST[j].v.toLocaleString('es-MX') + ' contactos en total', { cab: '<th>Origen</th><th>Destino</th><th class="num">Volumen</th><th class="num">% del destino</th>', filas: filas });
+    document.getElementById('sel').textContent = DEST[j].n + ' — ' + DEST[j].v.toLocaleString('es-MX') + ' contactos · 3 canales';
+  }
+  function seleccionarBanda(b) {
+    selBanda = b; selNodo = null;
+    bandas.forEach(function (x) { x.el.setAttribute('opacity', x === b ? 0.9 : 0.08); });
+    lanzarParticulas(b, true);
+    var filas = SUBN.map(function (s, k) {
+      var v = Math.round(b.v * SUB[b.i][k]);
+      return filaHtml(ORIG[b.i].n + ' → ' + DEST[b.j].n, s, v, (SUB[b.i][k] * 100).toFixed(0));
+    });
+    pintarTabla(ORIG[b.i].n + ' → ' + DEST[b.j].n + ' — ' + b.v.toLocaleString('es-MX') + ' contactos', { cab: '<th>Flujo</th><th>Turno</th><th class="num">Volumen</th><th class="num">% del flujo</th>', filas: filas });
+    document.getElementById('sel').textContent = ORIG[b.i].n + ' → ' + DEST[b.j].n + ' — ' + b.v.toLocaleString('es-MX') + ' contactos · 3 turnos';
+  }
+  function limpiar() {
+    selBanda = null; selNodo = null; limpiarParticulas();
+    bandas.forEach(function (b) { b.el.setAttribute('opacity', 0.45); });
+    document.getElementById('tabla-titulo').textContent = 'Flujos del nodo';
+    document.getElementById('tbody').innerHTML = '';
+    document.querySelector('#tabla thead tr').innerHTML = '<th>Flujo</th><th class="num">Volumen</th><th class="num">% del total</th>';
+    document.getElementById('sel').textContent = 'Ningún nodo seleccionado';
+  }
+  document.getElementById('limpiar').addEventListener('click', limpiar);
+  seleccionarOrigen(0);
+})();
+</script>
+</body>
+</html>

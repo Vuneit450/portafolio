@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · rejilla-lista — Rejilla ↔ lista</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+#panel.rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#panel.lista{display:block}
+.card{background:#f8fafc;border:1px solid #dfe5ee;border-radius:8px;padding:12px}
+.card h3{margin:0 0 4px;font-size:13px;color:#4a5a75;font-weight:600}
+.card .v{font-size:26px;font-weight:700;color:#0d2340}
+.card .d{font-size:12px;color:#1baf7a}.card .d.neg{color:#d92d20}
+.card .spark{width:100%;height:36px;display:block;margin-top:6px}
+.card .desc{font-size:12.5px;color:#4a5a75;margin:6px 0 0}
+#panel.rejilla .card .spark,#panel.rejilla .card .desc{display:none}
+#panel.lista .card{display:flex;gap:14px;align-items:center;margin-bottom:8px}
+#panel.lista .card .txt{flex:1;min-width:0}
+#panel.lista .card .spark{width:130px;flex:none;margin-top:0}
+#panel.lista .card .v{font-size:22px}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph de layout</span></header>
+<main>
+<h1>Rejilla ↔ lista <code>rejilla-lista</code></h1>
+<p class="desc">Las mismas 6 tarjetas KPI en rejilla 3×2 o en lista de filas con detalle completo. Al picar el botón, cada tarjeta vuela con FLIP hasta su fila (o de vuelta a su celda); la minigráfica aparece solo en lista.</p>
+<div class="demo">
+<div class="ctrl" role="group" aria-label="Layout del panel">
+<button id="bRejilla" aria-pressed="true">Rejilla</button>
+<button id="bLista" aria-pressed="false">Lista</button>
+</div>
+<div id="panel" class="rejilla">
+<div class="card" data-flip><div class="txt"><h3>Nivel de servicio</h3><div class="v">87,4 %</div><div class="d">▲ 1,2 pts vs mes anterior</div><p class="desc">Llamadas atendidas en 20 s o menos entre atendidas. Meta: 90 %.</p></div><svg class="spark" data-spark="82,84,83,86,85,87" aria-hidden="true"></svg></div>
+<div class="card" data-flip><div class="txt"><h3>TMO</h3><div class="v">8:12</div><div class="d neg">▼ 0:24 más que el mes anterior</div><p class="desc">Tiempo medio de operación por llamada atendida. Meta: 10 min.</p></div><svg class="spark" data-spark="8.6,8.4,8.5,8.3,8.2,8.2" aria-hidden="true"></svg></div>
+<div class="card" data-flip><div class="txt"><h3>ASA</h3><div class="v">14 s</div><div class="d">▲ 3 s más rápido</div><p class="desc">Espera media antes de ser atendido. Meta: 20 s.</p></div><svg class="spark" data-spark="19,18,17,16,15,14" aria-hidden="true"></svg></div>
+<div class="card" data-flip><div class="txt"><h3>NPS</h3><div class="v">+28</div><div class="d">▲ 4 puntos</div><p class="desc">Promotores menos detractores, en puntos. Meta: 0 o más.</p></div><svg class="spark" data-spark="18,20,22,24,26,28" aria-hidden="true"></svg></div>
+<div class="card" data-flip><div class="txt"><h3>Abandono</h3><div class="v">2,1 %</div><div class="d">▲ 0,3 pts menos</div><p class="desc">Llamadas que cuelgan antes de ser atendidas. Meta: 5 % o menos.</p></div><svg class="spark" data-spark="2.8,2.6,2.5,2.4,2.2,2.1" aria-hidden="true"></svg></div>
+<div class="card" data-flip><div class="txt"><h3>Atención</h3><div class="v">96,8 %</div><div class="d">▲ 0,5 pts</div><p class="desc">Atendidas entre recibidas. Meta: 90 % o más.</p></div><svg class="spark" data-spark="95,96,95,96,97,97" aria-hidden="true"></svg></div>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos · BINATSA.</b> El layout elegido se guarda y el panel lo recuerda al recargar. Con <i>prefers-reduced-motion</i> el cambio es instantáneo, sin vuelo.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/rejilla-lista.js) ===== */
+// Morph de layout rejilla ↔ lista: las mismas tarjetas KPI vuelan con FLIP
+// (First, Last, Invert, Play) entre una rejilla 3×2 y una lista de filas con
+// detalle. Solo transform + opacity; con prefers-reduced-motion es instantáneo.
+function flipMorph(root, mutate) {
+  var cards = Array.prototype.slice.call(root.querySelectorAll('[data-flip]'));
+  var reduced = document.body.classList.contains('noanim');
+  var first = cards.map(function (el) { return el.getBoundingClientRect(); });
+  mutate();
+  if (reduced) return;
+  cards.forEach(function (el, i) {
+    if (!el.isConnected) return;
+    var f = first[i], l = el.getBoundingClientRect();
+    if (f.width === 0 || l.width === 0) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: Math.min(i, 8) * 30 }); return; }
+    var dx = f.left - l.left, dy = f.top - l.top;
+    var sx = f.width / l.width, sy = f.height / l.height;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) return;
+    el.animate([
+      { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')', opacity: .55 },
+      { transform: 'translate(0,0) scale(1,1)', opacity: 1 }
+    ], { duration: 550, delay: Math.min(i, 8) * 30, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+  });
+}
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+LifeFX.efecto('rejilla-lista', { titulo: 'Rejilla ↔ lista', para: ['paneles', 'tarjetas'], costo: 'bajo', descripcion: 'Las mismas tarjetas KPI vuelan entre una rejilla 3×2 y una lista de filas con detalle completo, con un botón. El layout elegido se guarda.', aplicar: function (c) {
+  var panel = c.el, layout = c.layout || 'lista';
+  flipMorph(panel, function () {
+    panel.classList.remove('rejilla', 'lista');
+    panel.classList.add(layout);
+  });
+  store('lifefx-rejilla-lista', layout);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 6 tarjetas KPI, segmentado Rejilla | Lista. */
+(function () {
+  var panel = document.getElementById('panel');
+  var bR = document.getElementById('bRejilla'), bL = document.getElementById('bLista');
+  document.querySelectorAll('.spark').forEach(function (svg) {
+    var vals = svg.getAttribute('data-spark').split(',').map(Number);
+    var max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
+    var pts = vals.map(function (v, i) { return (i * 120 / (vals.length - 1)).toFixed(1) + ',' + (32 - ((v - min) / (max - min || 1)) * 28).toFixed(1); }).join(' ');
+    svg.setAttribute('viewBox', '0 0 120 36');
+    svg.innerHTML = '<polyline points="' + pts + '" fill="none" stroke="#14b8d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  });
+  function setLayout(layout) {
+    LifeFX.efectos['rejilla-lista'].aplicar({ el: panel, layout: layout });
+    bR.setAttribute('aria-pressed', layout === 'rejilla' ? 'true' : 'false');
+    bL.setAttribute('aria-pressed', layout === 'lista' ? 'true' : 'false');
+  }
+  bR.addEventListener('click', function () { setLayout('rejilla'); });
+  bL.addEventListener('click', function () { setLayout('lista'); });
+  var saved = read('lifefx-rejilla-lista');
+  if (saved === 'lista') setLayout('lista');
+})();
+</script>
+</body>
+</html>

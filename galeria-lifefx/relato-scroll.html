@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-scroll — Scrollytelling con scroll</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.scrolly{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sticky{position:sticky;top:14px;align-self:start}
+.sticky svg{width:100%;height:auto;display:block}
+.pasos{overflow-y:auto;max-height:430px;scrollbar-width:thin}
+.paso{padding:14px;border:1px solid #dfe5ee;border-radius:10px;margin-bottom:12px;background:#f8fafc;transition:border-color .3s,background .3s;min-height:300px;display:flex;flex-direction:column;justify-content:center}
+.paso.activo{background:#e8f6fb;border-color:#14b8d4}
+.paso h3{margin:0 0 6px;font-size:15px;color:#0d2340}
+.paso p{margin:0;font-size:14px;color:#4a5a75}
+.progreso{height:6px;background:#e4eaf2;border-radius:3px;overflow:hidden;margin-bottom:10px}
+.progreso i{display:block;height:100%;background:#14b8d4;transition:width .45s ease}
+#stage{transition:opacity .45s ease}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim .paso,body.noanim #stage,body.noanim .progreso i{transition:none!important}
+@media (prefers-reduced-motion: reduce){.paso,#stage,.progreso i{transition:none!important}}
+@media (max-width:640px){.scrolly{grid-template-columns:1fr}.sticky{position:static}.pasos{max-height:none;overflow:visible}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Scrollytelling con scroll <code>relato-scroll</code></h1>
+<p class="desc">El patrón canónico del periodismo de datos: el gráfico queda fijo a un lado mientras el texto pasa; cada bloque de texto transforma el gráfico. Desplázate por el texto para avanzar la historia.</p>
+<div class="demo">
+<div class="progreso" aria-hidden="true"><i id="barra" style="width:25%"></i></div>
+<div class="scrolly">
+<div class="sticky">
+<svg id="demo" viewBox="0 0 320 300" role="img" aria-label="Línea del mes que se transforma al leer">
+  <g id="stage" font-family="inherit" font-size="12" fill="#4a5a75"></g>
+</svg>
+</div>
+<div class="pasos" id="pasos">
+<div class="paso activo" data-paso="0"><h3>El mes empezó bien…</h3><p>Las atenciones subieron de forma constante durante la primera semana.</p></div>
+<div class="paso" data-paso="1"><h3>…hasta la semana 2</h3><p>Una caída brusca el día 12 rompió la tendencia: ahí se pierde 1 de cada 5 atenciones.</p></div>
+<div class="paso" data-paso="2"><h3>…fue una sola cartera</h3><p>Al separar por cartera, solo la C cae. Las demás siguen su ritmo normal.</p></div>
+<div class="paso" data-paso="3"><h3>…y ya se recuperó</h3><p>La línea completa con la caída marcada: la semana 3 vuelve a la meta y cierra arriba.</p></div>
+</div>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> En móvil el gráfico deja de ser fijo y cada paso lleva su mini-gráfico en línea. Con movimiento reducido, los pasos saltan sin transición.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-scroll.js) ===== */
+LifeFX.efecto('relato-scroll', { titulo: 'Scrollytelling con scroll', para: ['lineas', 'barras-v'], costo: 'medio', descripcion: 'Gráfico fijo (sticky) que se transforma mientras el texto pasa: filtro, zoom, cambio de tipo o resaltado, un cambio por bloque de texto, bidireccional al subir y bajar.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), barra = c.barra, pasos = c.pasos;
+  var DIAS = [12, 15, 18, 22, 26, 30, 34, 38, 42, 46, 50, 38, 30, 26, 30, 34, 38, 42, 46, 50, 54, 58, 56, 54, 52, 54, 56, 58, 60, 62];
+  function pts(sub, y0, y1) {
+    return sub.map(function (v, i) { return [20 + i * (280 / (sub.length - 1)), y0 - v * y1]; });
+  }
+  function linea(p, color, op) {
+    stage.appendChild(u.mk('polyline', { points: p.map(function (q) { return q.join(','); }).join(' '), fill: 'none', stroke: color, 'stroke-width': 3, opacity: op == null ? 1 : op }));
+  }
+  function txt(x, y, s, a) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); t.textContent = s; return t; }
+  function dibuja(p) {
+    stage.innerHTML = '';
+    var p0 = pts(DIAS, 260, 3.4);
+    if (p === 0) {
+      linea(p0, '#14b8d4');
+      stage.appendChild(txt(160, 285, 'Atenciones por día · días 1–30'));
+    } else if (p === 1) {
+      var sub = DIAS.slice(8, 16), pz = pts(sub, 260, 3.4);
+      linea(pz, '#eb6834');
+      var m = pz[3]; stage.appendChild(u.mk('circle', { cx: m[0], cy: m[1], r: 7, fill: '#eb6834', stroke: '#fff', 'stroke-width': 2 }));
+      stage.appendChild(txt(m[0], m[1] - 14, 'día 12 · caída'));
+      stage.appendChild(txt(160, 285, 'Zoom a la caída (días 9–16)'));
+    } else if (p === 2) {
+      var base = DIAS.map(function (v, i) { return i < 11 || i > 13 ? v : v * 0.55; });
+      linea(pts(base, 260, 3.4), '#c6d2e0');
+      linea(pts(DIAS.slice(11, 14), 260, 3.4).map(function (q, i) { return [20 + (11 + i) * (280 / 29), q[1]]; }), '#eb6834');
+      stage.appendChild(txt(160, 20, 'Solo la Cartera C cae'));
+      stage.appendChild(txt(160, 285, 'Las demás carteras, atenuadas'));
+    } else {
+      linea(p0, '#14b8d4');
+      var q = p0[11]; stage.appendChild(u.mk('circle', { cx: q[0], cy: q[1], r: 7, fill: '#eb6834', stroke: '#fff', 'stroke-width': 2 }));
+      stage.appendChild(txt(q[0], q[1] - 14, 'día 12'));
+      stage.appendChild(u.mk('line', { x1: 20, y1: 260 - 50 * 3.4, x2: 300, y2: 260 - 50 * 3.4, stroke: '#1baf7a', 'stroke-dasharray': '5 4', 'stroke-width': 2 }));
+      stage.appendChild(txt(160, 20, 'Recuperación · cierra en meta'));
+    }
+  }
+  var paso = -1;
+  function ir(p) {
+    if (p === paso) return;
+    paso = p;
+    if (document.body.classList.contains('noanim')) { dibuja(p); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { dibuja(p); stage.style.opacity = 1; }, 200);
+    }
+    barra.style.width = ((p + 1) / 4 * 100) + '%';
+    pasos.forEach(function (el) { el.classList.toggle('activo', +el.dataset.paso === p); });
+  }
+  var cont = document.getElementById('pasos');
+  function alScroll() {
+    // El paso activo es el que tiene su centro más cerca del centro visible
+    // del contenedor (patrón scrollama), medido en coordenadas de pantalla
+    // para no depender del offsetParent. Al estar arriba del todo, es el 0.
+    var cr = cont.getBoundingClientRect(), centro = cr.top + cr.height / 2, mejor = 0, md = 1e9;
+    pasos.forEach(function (el, i) {
+      var r = el.getBoundingClientRect();
+      var d = Math.abs((r.top + r.height / 2) - centro);
+      if (d < md) { md = d; mejor = i; }
+    });
+    ir(mejor);
+  }
+  cont.addEventListener('scroll', function () { requestAnimationFrame(alScroll); });
+  alScroll();
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-scroll'].aplicar({
+  svg: document.getElementById('demo'), barra: document.getElementById('barra'),
+  pasos: Array.prototype.slice.call(document.querySelectorAll('.paso')), u: LifeFX.u
+});
+</script>
+</body>
+</html>

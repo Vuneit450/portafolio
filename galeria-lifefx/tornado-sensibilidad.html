@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tornado de sensibilidad — Incertidumbre · LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px 16px 40px; display: flex; justify-content: center; }
+  .card { background: #ffffff; border-radius: 14px; box-shadow: 0 2px 10px rgba(18, 53, 91, .08); max-width: 720px; width: 100%; padding: 24px 24px 18px; }
+  h1 { font-size: 22px; line-height: 1.25; color: #12355b; margin-bottom: 6px; }
+  .desc { font-size: 14px; line-height: 1.55; color: #43536b; margin-bottom: 16px; }
+  .desc b { color: #142033; }
+  .chart-wrap { position: relative; width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  .axis { stroke: #c9d4de; stroke-width: 1; }
+  .grid { stroke: #e6ebf0; stroke-width: 1; }
+  .tick { font-size: 10.5px; fill: #6b7a8c; font-family: system-ui, sans-serif; }
+  .axis-label { font-size: 11px; fill: #43536b; font-family: system-ui, sans-serif; }
+  .row-label { font-size: 12.5px; fill: #142033; font-family: system-ui, sans-serif; font-weight: 600; }
+  .bar-neg { fill: #eb6834; }
+  .bar-pos { fill: #2a78d6; }
+  .center-line { stroke: #0D2340; stroke-width: 2; }
+  .val-label { font-size: 11.5px; fill: #142033; font-family: system-ui, sans-serif; font-weight: 700; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 12.5px; color: #43536b; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 22px; height: 10px; border-radius: 3px; display: inline-block; }
+  .foot { margin-top: 16px; font-size: 11.5px; color: #8a97a6; text-align: right; }
+  .foot b { color: #6b7a8c; }
+  .fade-in { opacity: 0; transition: opacity 1s ease .2s; }
+  .fade-in.go { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .fade-in { transition: none; opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Tornado de sensibilidad · ¿Qué manda en el pronóstico?</h1>
+    <p class="desc">Cada barra muestra cuánto se mueve el pronóstico cuando cambia un <b>insumo</b>: a la izquierda lo baja, a la derecha lo sube. La barra más larga es el insumo que más manda. Ordenadas de mayor a menor impacto. Datos de ejemplo.</p>
+
+    <div class="chart-wrap" id="wrap">
+      <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Tornado de sensibilidad: seis insumos ordenados por cuánto mueven el pronóstico">
+        <g id="grid"></g>
+        <g id="bars" class="fade-in"></g>
+        <g id="labels"></g>
+      </svg>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:#eb6834"></i> Si el insumo baja, el pronóstico baja</span>
+      <span><i class="sw" style="background:#2a78d6"></i> Si el insumo sube, el pronóstico sube</span>
+    </div>
+
+    <p class="foot">Plantilla LifeFX · <b>BINATSA</b></p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 640, H = 360, L = 130, R = 46, T = 22, B = 42;
+  var PLOT_W = W - L - R, PLOT_H = H - T - B;
+  var fmt = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 0, signDisplay: "always" });
+
+  /* Insumos genéricos, ordenados por impacto descendente.
+     neg/pos = cambio del pronóstico si el insumo baja/sube un 10 % */
+  var inputs = [
+    { name: "Volumen", neg: -18, pos: 18 },
+    { name: "Duración media", neg: -12, pos: 13 },
+    { name: "Ausentismo", neg: -9, pos: 8 },
+    { name: "Tiempo de espera", neg: -7, pos: 7 },
+    { name: "Calidad", neg: -5, pos: 6 },
+    { name: "Capacitación", neg: -3, pos: 4 }
+  ];
+  var MAXV = 20;
+  function X(v) { return L + ((v + MAXV) / (2 * MAXV)) * PLOT_W; }
+  function Y(i) { return T + (i + 0.5) * (PLOT_H / inputs.length); }
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  var grid = document.getElementById("grid");
+  var barsG = document.getElementById("bars");
+  var labelsG = document.getElementById("labels");
+
+  [-20, -10, 0, 10, 20].forEach(function (v) {
+    var x = X(v);
+    el("line", { x1: x, y1: T, x2: x, y2: T + PLOT_H, "class": "grid" }, grid);
+    var t = el("text", { x: x, y: H - 22, "text-anchor": "middle", "class": "tick" }, grid);
+    t.textContent = (v > 0 ? "+" : "") + v;
+  });
+  el("line", { x1: L, y1: T + PLOT_H, x2: W - R, y2: T + PLOT_H, "class": "axis" }, grid);
+  var lab = el("text", { x: L + PLOT_W / 2, y: H - 6, "text-anchor": "middle", "class": "axis-label" }, grid);
+  lab.textContent = "Cambio del pronóstico si el insumo varía ±10 %";
+
+  /* Línea central (cero) */
+  el("line", { x1: X(0), y1: T - 4, x2: X(0), y2: T + PLOT_H, "class": "center-line" }, labelsG);
+
+  var barH = Math.min(26, (PLOT_H / inputs.length) * 0.55);
+  inputs.forEach(function (inp, i) {
+    var y = Y(i);
+    var rl = el("text", { x: L - 10, y: y + 4.5, "text-anchor": "end", "class": "row-label" }, barsG);
+    rl.textContent = inp.name;
+    /* Barra negativa (a la izquierda) */
+    el("rect", { x: X(inp.neg), y: y - barH / 2, width: X(0) - X(inp.neg), height: barH, rx: 3, "class": "bar-neg" }, barsG);
+    /* Barra positiva (a la derecha) */
+    el("rect", { x: X(0), y: y - barH / 2, width: X(inp.pos) - X(0), height: barH, rx: 3, "class": "bar-pos" }, barsG);
+    var ln = el("text", { x: X(inp.neg) - 7, y: y + 4, "text-anchor": "end", "class": "val-label" }, barsG);
+    ln.textContent = fmt.format(inp.neg);
+    var lp = el("text", { x: X(inp.pos) + 7, y: y + 4, "class": "val-label" }, barsG);
+    lp.textContent = fmt.format(inp.pos);
+  });
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function start() { document.getElementById("bars").classList.add("go"); }
+  if (reduced) { start(); }
+  else { requestAnimationFrame(function () { requestAnimationFrame(start); }); }
+})();
+</script>
+</body>
+</html>

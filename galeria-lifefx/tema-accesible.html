@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema accesible — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--grid:#e6ebf0;--borde:transparent;
+  --s0:#2a78d6;--s1:#eb6834;--s2:#1baf7a}
+body[data-tema="contraste"]{--bg:#000;--card:#0a0a0a;--fg:#fff;--mut:#e5e5e5;--line:#555;--accent:#ffd400;--navy:#ffd400;--grid:#333;--borde:#fff;
+  --s0:#ffd400;--s1:#fff;--s2:#000}
+body[data-tema="daltonicos"]{--accent:#0072b2;--s0:#0072b2;--s1:#e69f00;--s2:#009e73}
+body[data-tema="daltonicos"] .b0{fill:url(#pat-rayas)}
+body[data-tema="daltonicos"] .b1{fill:url(#pat-puntos)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;transition:background-color .6s ease,color .6s ease}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px;transition:color .6s ease}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px;transition:color .6s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:background-color .6s ease,border-color .6s ease}
+.segmentado{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.segmentado button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:0;transition:border-color .3s ease,background-color .6s ease,color .6s ease}
+.segmentado button.activa{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--accent)}
+.leyenda{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.leyenda div{display:flex;align-items:center;gap:8px}
+.leyenda .muestra{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid var(--line)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg rect.barra{transition:fill .6s ease}
+svg text{transition:fill .6s ease}
+svg line{transition:stroke .6s ease}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)} .t-grid{stroke:var(--grid)}
+.b0{fill:var(--s0)} .b1{fill:var(--s1)} .b2{fill:var(--s2)}
+.barra{stroke:var(--borde);stroke-width:1.5}
+.p-s0{fill:var(--s0)} .p-s1{fill:var(--s1)} .p-blanco{fill:rgba(255,255,255,.6)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-tema="normal">
+<div class="wrap">
+  <h1>Tema accesible <code>tema-accesible</code></h1>
+  <p class="lead">Las mismas barras agrupadas en tres temas: normal, alto contraste y paleta segura para daltónicos (Okabe-Ito) con tramas, para leer el dato sin depender del color.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Barras agrupadas con temas accesibles"></svg>
+    <div class="leyenda" id="leyenda"></div>
+    <div class="segmentado" id="segmentado"></div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var grupos=['Grupo 1','Grupo 2','Grupo 3'];
+var seriesNombres=['Serie A','Serie B','Serie C'];
+var datos=[[42,55,38],[61,47,58],[52,66,44]];
+var x0=46,x1=620,base=300,ymax=70,gw=(x1-x0)/3,bw=34;
+var defs=el('defs',{});
+var pr=el('pattern',{id:'pat-rayas',width:'8',height:'8',patternTransform:'rotate(45)',patternUnits:'userSpaceOnUse'});
+var prBg=el('rect',{width:'8',height:'8'});prBg.setAttribute('class','p-s0');
+var prLn=el('rect',{width:'3',height:'8'});prLn.setAttribute('class','p-blanco');
+pr.appendChild(prBg);pr.appendChild(prLn);defs.appendChild(pr);
+var pp=el('pattern',{id:'pat-puntos',width:'9',height:'9',patternUnits:'userSpaceOnUse'});
+var ppBg=el('rect',{width:'9',height:'9'});ppBg.setAttribute('class','p-s1');
+var ppDot=el('circle',{cx:'4.5',cy:'4.5',r:'1.8'});ppDot.setAttribute('class','p-blanco');
+pp.appendChild(ppBg);pp.appendChild(ppDot);defs.appendChild(pp);
+svg.appendChild(defs);
+[0,25,50,70].forEach(function(v){
+  var y=base-v/ymax*240;
+  var l=el('line',{x1:x0,x2:x1,y1:y,y2:y});l.setAttribute('class','t-grid');svg.appendChild(l);
+  var t=el('text',{x:x0-8,y:y+4,'text-anchor':'end','font-size':'11'});t.setAttribute('class','t-mut');
+  t.textContent=v;svg.appendChild(t);
+});
+datos.forEach(function(g,gi){
+  var gx=x0+gw*gi;
+  g.forEach(function(v,si){
+    var h=Math.round(v/ymax*240);
+    var x=gx+gw/2-((bw*3+12)/2)+si*(bw+6);
+    var r=el('rect',{x:x.toFixed(1),y:base-h,width:bw,height:h,rx:3});
+    r.setAttribute('class','barra b'+si);
+    svg.appendChild(r);
+    var tv=el('text',{x:x+bw/2,y:base-h-6,'text-anchor':'middle','font-size':'11','font-weight':'600'});
+    tv.setAttribute('class','t-fg');tv.textContent=v;svg.appendChild(tv);
+  });
+  var tg=el('text',{x:gx+gw/2,y:base+20,'text-anchor':'middle','font-size':'12'});
+  tg.setAttribute('class','t-mut');tg.textContent=grupos[gi];svg.appendChild(tg);
+});
+var ley=document.getElementById('leyenda');
+var colores={normal:['#2a78d6','#eb6834','#1baf7a'],contraste:['#ffd400','#ffffff','#000000'],daltonicos:['#0072b2','#e69f00','#009e73']};
+function pintarLeyenda(tema){
+  ley.innerHTML='';
+  seriesNombres.forEach(function(n,si){
+    var row=document.createElement('div');
+    var sw=document.createElement('span');sw.className='muestra';
+    var c=colores[tema][si];
+    if(tema==='daltonicos'&&si===0){sw.style.background='repeating-linear-gradient(45deg,'+c+' 0 2px,#fff 2px 5px)';}
+    else if(tema==='daltonicos'&&si===1){sw.style.background='radial-gradient(circle at 4px 4px,#fff 1.5px,'+c+' 1.6px)';sw.style.backgroundSize='8px 8px';}
+    else sw.style.background=c;
+    row.appendChild(sw);
+    var tx=document.createElement('span');tx.textContent=n;row.appendChild(tx);
+    ley.appendChild(row);
+  });
+}
+pintarLeyenda('normal');
+var temas=[
+  {id:'normal',nombre:'Normal'},
+  {id:'contraste',nombre:'Alto contraste'},
+  {id:'daltonicos',nombre:'Daltónicos'}
+];
+var box=document.getElementById('segmentado');
+temas.forEach(function(t){
+  var b=document.createElement('button');
+  b.type='button';b.textContent=t.nombre;
+  if(t.id==='normal')b.classList.add('activa');
+  b.addEventListener('click',function(){
+    document.body.setAttribute('data-tema',t.id);
+    pintarLeyenda(t.id);
+    box.querySelectorAll('button').forEach(function(x){x.classList.remove('activa');});
+    b.classList.add('activa');
+  });
+  box.appendChild(b);
+});
+})();
+</script>
+</body>
+</html>

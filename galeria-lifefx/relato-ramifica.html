@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-ramifica — Historia con decisiones</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.mapa{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:12.5px}
+.mapa .nodo{background:#eef2f7;border-radius:20px;padding:5px 10px;color:#4a5a75}
+.mapa .nodo.visitado{background:#14466b;color:#fff;font-weight:700}
+.mapa .nodo.sinvisitar{background:#f4f6f9;color:#9aa8bd;border:1px dashed #c6d2e0}
+.mapa .fle{color:#9aa8bd}
+#stage{transition:opacity .45s ease}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.eleccion{background:#eda100;color:#0d2340;font-weight:700}
+button.eleccion:hover{background:#d18f00}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim #stage{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Historia con decisiones <code>relato-ramifica</code></h1>
+<p class="desc">Una historia que se bifurca: en dos puntos el usuario elige qué camino seguir y el relato continúa por esa rama. Se puede volver y tomar la otra: el mapa de arriba marca el camino recorrido y las ramas sin visitar.</p>
+<div class="demo">
+<div class="mapa" id="mapa"></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Historia ramificada: ¿por qué bajó el NS?">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="ctrl" id="ctrl"></div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Cada camino termina en su propia acción. No hay un "siguiente" único: manda la elección.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-ramifica.js) ===== */
+LifeFX.efecto('relato-ramifica', { titulo: 'Historia con decisiones', para: ['barras-v', 'lineas', 'kpi'], costo: 'alto', descripcion: 'Historia que se bifurca en dos decisiones: el usuario elige el camino (por hora, por equipo o por tipo) y cada rama se desarrolla hasta su propia conclusión y acción.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), frase = c.frase, mapa = c.mapa, ctrl = c.ctrl;
+  var COL = ['#0d2340', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6'];
+  function txt(x, y, s, a, f, sz) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); if (sz) t.setAttribute('font-size', sz); t.textContent = s; return t; }
+  function barras(datos, yBase, esc, color, resaltar) {
+    datos.forEach(function (d, i) {
+      var h = d[1] * esc, x = 70 + i * 95;
+      var dim = resaltar != null && i !== resaltar;
+      stage.appendChild(u.mk('rect', { x: x, y: yBase - h, width: 60, height: h, rx: 4, fill: dim ? '#c6d2e0' : (color || COL[i % COL.length]), opacity: dim ? 0.55 : 1 }));
+      stage.appendChild(txt(x + 30, yBase + 20, d[0]));
+      stage.appendChild(txt(x + 30, yBase - h - 8, d[1] + '%'));
+    });
+  }
+  // Árbol de nodos: cada nodo tiene frase, dibujo y opciones [{etiqueta, a}].
+  var NODOS = {
+    inicio: { titulo: 'Inicio', frase: 'El NS bajó a <b>86 %</b>. Primera decisión: ¿qué miramos primero?', dibuja: function () {
+        stage.appendChild(u.mk('rect', { x: 170, y: 60, width: 300, height: 160, rx: 10, fill: '#0d2340' }));
+        var a = txt(320, 130, 'NS 86 %'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '34'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+        var b = txt(320, 165, 'meta 90 % · ¿por dónde empezamos?'); b.setAttribute('fill', '#14b8d4'); stage.appendChild(b);
+      }, opciones: [{ e: 'Por hora', a: 'hora' }, { e: 'Por equipo', a: 'equipo' }, { e: 'Por tipo', a: 'tipo' }] },
+    hora: { titulo: 'Por hora', frase: 'El pico de las <b>10 h</b> concentra la caída: ahí el NS es 74 %. Segunda decisión: ¿qué hacemos con el pico?', dibuja: function () {
+        barras([['8 h', 90], ['9 h', 88], ['10 h', 74], ['11 h', 86], ['12 h', 89], ['13 h', 90]], 250, 2, null, 2);
+        stage.appendChild(txt(320, 20, 'NS por hora: el pico de las 10 h'));
+      }, opciones: [{ e: 'Reforzar las 10 h', a: 'hora-refuerzo' }, { e: 'Mirar por equipo', a: 'equipo' }] },
+    equipo: { titulo: 'Por equipo', frase: 'Un solo equipo marca <b>64 %</b>: el Equipo 3. Segunda decisión: ¿qué hacemos con él?', dibuja: function () {
+        barras([['Eq 1', 88], ['Eq 2', 84], ['Eq 3', 64], ['Eq 4', 80], ['Eq 5', 82]], 250, 2, null, 2);
+        stage.appendChild(txt(320, 20, 'NS por equipo: el Equipo 3'));
+      }, opciones: [{ e: 'Revisar su cola', a: 'equipo-cola' }, { e: 'Mirar por hora', a: 'hora' }] },
+    tipo: { titulo: 'Por tipo', frase: 'Las llamadas de <b>soporte técnico</b> marcan 70 %; las demás, 88–92 %. Segunda decisión: ¿qué hacemos?', dibuja: function () {
+        barras([['Ventas', 91], ['Soporte', 70], ['Cobranza', 89], ['Info', 92]], 250, 2, null, 1);
+        stage.appendChild(txt(320, 20, 'NS por tipo: soporte técnico'));
+      }, opciones: [{ e: 'Capacitar soporte', a: 'tipo-capacita' }, { e: 'Mirar por equipo', a: 'equipo' }] },
+    'hora-refuerzo': { titulo: 'Acción: refuerzo', frase: 'Conclusión del camino A: <b>sumar 2 personas en el pico de las 10 h</b> devolvería el NS a 90 %.', dibuja: function () {
+        stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: '#1baf7a' }));
+        var a = txt(320, 130, '+2 personas a las 10 h'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '24'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+        stage.appendChild(txt(320, 165, 'NS estimado: 90 % · camino A', 'middle', '#e8f6fb'));
+      }, opciones: [] },
+    'equipo-cola': { titulo: 'Acción: cola', frase: 'Conclusión del camino B: <b>revisar la cola del Equipo 3</b>; su espera subió desde el día 12.', dibuja: function () {
+        stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: '#1baf7a' }));
+        var a = txt(320, 130, 'Revisar la cola del Eq 3'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '24'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+        stage.appendChild(txt(320, 165, 'Su espera subió el día 12 · camino B', 'middle', '#e8f6fb'));
+      }, opciones: [] },
+    'tipo-capacita': { titulo: 'Acción: capacitar', frase: 'Conclusión del camino C: <b>capacitar a soporte en los 3 casos más repetidos</b> subiría su NS a 85 %.', dibuja: function () {
+        stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: '#1baf7a' }));
+        var a = txt(320, 130, 'Capacitar a soporte'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '24'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+        stage.appendChild(txt(320, 165, '3 casos más repetidos · camino C', 'middle', '#e8f6fb'));
+      }, opciones: [] }
+  };
+  var ORDEN = ['inicio', 'hora', 'equipo', 'tipo', 'hora-refuerzo', 'equipo-cola', 'tipo-capacita'];
+  var actual = 'inicio', visitados = ['inicio'];
+  function renderMapa() {
+    mapa.innerHTML = '';
+    ORDEN.forEach(function (k, i) {
+      var s = document.createElement('span');
+      s.className = 'nodo ' + (visitados.indexOf(k) >= 0 ? 'visitado' : 'sinvisitar');
+      s.textContent = (visitados.indexOf(k) >= 0 ? '✓ ' : '○ ') + NODOS[k].titulo;
+      mapa.appendChild(s);
+      if (i < ORDEN.length - 1) { var f = document.createElement('span'); f.className = 'fle'; f.textContent = '›'; mapa.appendChild(f); }
+    });
+  }
+  function ir(k) {
+    actual = k;
+    if (visitados.indexOf(k) < 0) visitados.push(k);
+    var n = NODOS[k];
+    var render = function () { stage.innerHTML = ''; n.dibuja(); };
+    if (document.body.classList.contains('noanim')) { render(); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { render(); stage.style.opacity = 1; }, 220);
+    }
+    frase.innerHTML = n.frase;
+    ctrl.innerHTML = '';
+    n.opciones.forEach(function (o) {
+      var b = document.createElement('button');
+      b.className = 'eleccion'; b.textContent = o.e + ' →';
+      b.addEventListener('click', function () { ir(o.a); });
+      ctrl.appendChild(b);
+    });
+    var r = document.createElement('button');
+    r.className = 'flecha'; r.textContent = '↺ Volver al inicio';
+    r.addEventListener('click', function () { ir('inicio'); });
+    ctrl.appendChild(r);
+    renderMapa();
+  }
+  ir('inicio');
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-ramifica'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  mapa: document.getElementById('mapa'), ctrl: document.getElementById('ctrl'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

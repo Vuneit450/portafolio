@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regresión con marginales (y residuos) — Galería LifeFX</title>
+<meta name="description" content="Scatter con línea de regresión y banda de confianza en el centro, histograma del tiempo arriba y, a la derecha, el histograma de los residuos: lo que el modelo no explica. Al pasar el cursor por una barra de residuos, se iluminan los puntos que más se desvían.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f9;color:#142033;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.page{width:100%;max-width:1080px;margin:0 auto;padding:16px clamp(16px,2.5vw,32px) 32px}
+.card{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.head-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:6px}
+h1{font-size:1.5rem;line-height:1.2;margin:0}
+.stamp{font-size:.85rem;color:#586579;margin:0;background:#f3f6f9;border:1px solid #dde3ea;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.fuente{font-size:.9rem;color:#586579;margin:0}
+.card h2{font-size:1.05rem;margin:0 0 4px}
+.card-sub{font-size:.88rem;color:#586579;margin:0 0 12px}
+.card svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.88rem;margin-top:10px}
+.leyenda span{white-space:nowrap}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
+.kpi{border:1px solid #dde3ea;border-radius:10px;padding:10px 12px}
+.kpi .l{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#586579}
+.kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.note{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:16px 20px;font-size:.9rem;color:#586579}
+.note p{margin:0 0 8px}.note p:last-child{margin-bottom:0}
+.note strong{color:#142033}
+.pie{font-size:.82rem;color:#586579;margin:16px 2px 0}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:5}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.controls button,.controls select{font:inherit;font-size:.88rem;padding:6px 12px;border-radius:999px;border:1px solid #dde3ea;background:#f3f6f9;color:#142033;cursor:pointer}
+.controls button.activo{background:#0D2340;color:#fff;border-color:#0D2340}
+.controls label{font-size:.88rem;color:#586579}
+.controls input[type=range]{accent-color:#0D2340}
+@keyframes cae{0%{transform:translateY(-260px);opacity:0}70%{transform:translateY(6px);opacity:1}85%{transform:translateY(-3px)}100%{transform:translateY(0);opacity:1}}
+.punto{animation:cae .7s cubic-bezier(.2,.7,.3,1) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes creceX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.barra{transform-box:fill-box;transform-origin:bottom;animation:crece .7s ease-out both}
+.barraH{transform-box:fill-box;transform-origin:left;animation:creceX .7s ease-out both}
+@keyframes parpadea{0%,100%{opacity:1}50%{opacity:.25}}
+.parpadea{animation:parpadea 1.2s ease-in-out infinite}
+@keyframes dibuja{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+.dibuja{animation:dibuja 1.2s ease-out both}
+@keyframes ilumina{from{opacity:0}}
+.ilumina{animation:ilumina .8s ease-out both}
+.morph{transition:cx .6s ease,cy .6s ease,r .6s ease,x .6s ease,y .6s ease,width .6s ease,height .6s ease,opacity .3s ease,fill .6s ease,d .6s ease}
+body.noanim .punto,body.noanim .barra,body.noanim .barraH,body.noanim .dibuja,body.noanim .ilumina{animation:none!important}
+body.noanim .parpadea{animation:none!important;opacity:1}
+body.noanim .morph{transition:none}
+
+</style>
+</head>
+<body>
+<div class="page">
+<header class="card">
+<div class="head-top"><h1>Regresión con marginales (y residuos)</h1><p class="stamp">Datos de ejemplo · genéricos</p></div>
+<p class="fuente">Scatter con línea de regresión y banda de confianza en el centro, histograma del tiempo arriba y, a la derecha, el histograma de los residuos: lo que el modelo no explica. Al pasar el cursor por una barra de residuos, se iluminan los puntos que más se desvían.</p>
+</header>
+<main>
+<section class="card" aria-label="Regresión con marginales (y residuos)">
+<h2>¿Dónde se equivoca el modelo?</h2>
+<p class="card-sub">80 puntos de ejemplo. La recta se dibuja, la banda se llena y la cola del histograma de residuos parpadea en ámbar.</p>
+
+<div style="position:relative">
+<svg id="sc" viewBox="0 0 720 480" role="img" aria-label="Regresión con marginales (y residuos)."></svg>
+<div class="tip" id="tip"></div>
+</div>
+<div class="kpis"><div class="kpi"><div class="l">Pendiente</div><div class="v" id="kPend">—</div></div><div class="kpi"><div class="l">R²</div><div class="v" id="kR2">—</div></div><div class="kpi"><div class="l">Desv. típica residuos</div><div class="v" id="kRes">—</div></div></div>
+<div class="leyenda"><span><span class="dot" style="background:#2a78d6"></span>Mañana</span><span><span class="dot" style="background:#1baf7a"></span>Tarde</span><span><span class="dot" style="background:#eda100"></span>Noche</span><span>— Banda = ±1,96 × desv. residuos</span></div>
+</section>
+<section class="note"><p><strong>Qué se animó.</strong> Regresión con marginales: los puntos caen, la recta se dibuja de izquierda a derecha y la banda se llena; el histograma de residuos crece desde cero y su cola parpadea en ámbar. El hover por barra de residuos ilumina en el scatter los puntos que más se desvían.</p><p><strong>Verificación aritmética:</strong> la recta es mínimos cuadrados sobre los 80 puntos (satisfacción ~ tiempo); los residuos son y − ŷ y su histograma suma 80; si el marginal de residuos es simétrico y estrecho, el modelo sirve.</p><p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p></section>
+</main>
+<p class="pie">LifeFX v1.1 · regresion-marginales (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+<script>
+
+const NS='http://www.w3.org/2000/svg';
+function S(n,at,parent){const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);if(parent)parent.appendChild(e);return e}
+function TXT(x,y,s,at,parent){const t=S('text',Object.assign({x:x,y:y},at||{}),parent);t.textContent=s;return t}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(REDUCED)document.body.classList.add('noanim');
+function tip(html,evt){const t=document.getElementById('tip');t.innerHTML=html;t.style.opacity=1;const r=t.parentElement.getBoundingClientRect();t.style.left=Math.min(Math.max(evt.clientX-r.left+12,0),r.width-150)+'px';t.style.top=Math.max(evt.clientY-r.top-10,0)+'px'}
+function untip(){document.getElementById('tip').style.opacity=0}
+const COL=['#2a78d6','#1baf7a','#eda100'];
+const GRUPOS=['Mañana','Tarde','Noche'];
+function genPuntos(semilla){const r=mulberry32(semilla);const pts=[];for(let i=0;i<80;i++){const g=i%3;let x=3+r()*15;let y=96-2.4*x+(r()-0.5)*22;if(i%7===0)y-=14;y=Math.max(40,Math.min(100,y));pts.push({x:+x.toFixed(1),y:+y.toFixed(1),g:g})}return pts}
+function hist(vals,min,max,nb){const b=new Array(nb).fill(0);const w=(max-min)/nb;vals.forEach(function(v){let i=Math.floor((v-min)/w);if(i<0)i=0;if(i>=nb)i=nb-1;b[i]++});return b}
+function kde(vals,min,max,bw,n){n=n||48;const xs=[],ys=[];for(let i=0;i<n;i++){const x=min+(max-min)*i/(n-1);let s=0;vals.forEach(function(v){const z=(x-v)/bw;s+=Math.exp(-0.5*z*z)});xs.push(x);ys.push(s/(vals.length*bw*2.5066))}return{xs:xs,ys:ys}}
+function boxStats(vals){const s=vals.slice().sort(function(a,b){return a-b});const q=function(p){return s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]};const q1=q(.25),med=q(.5),q3=q(.75),iqr=q3-q1;const lo=q1-1.5*iqr,hi=q3+1.5*iqr;return{q1:q1,med:med,q3:q3,lo:Math.max(s[0],lo),hi:Math.min(s[s.length-1],hi),out:s.filter(function(v){return v<lo||v>hi})}}
+function corr(pts){const n=pts.length;let mx=0,my=0;pts.forEach(function(p){mx+=p.x;my+=p.y});mx/=n;my/=n;let sxy=0,sx=0,sy=0;pts.forEach(function(p){sxy+=(p.x-mx)*(p.y-my);sx+=(p.x-mx)*(p.x-mx);sy+=(p.y-my)*(p.y-my)});return sxy/Math.sqrt(sx*sy)}
+function svgPt(svg,evt){const pt=svg.createSVGPoint();pt.x=evt.clientX;pt.y=evt.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
+const PX=70,PY=95,PW=470,PH=330;
+const SX=function(v){return PX+(v-3)/15*PW};
+const SY=function(v){return PY+PH-(v-40)/60*PH};
+function ejes(svg){const g=S('g',{},svg);
+[3,6,9,12,15,18].forEach(function(v){S('line',{x1:SX(v),y1:PY,x2:SX(v),y2:PY+PH,stroke:'#e7ecf1','stroke-width':1},g);TXT(SX(v),PY+PH+18,v,{fill:'#586579','font-size':11,'text-anchor':'middle'},g)});
+[40,55,70,85,100].forEach(function(v){S('line',{x1:PX,y1:SY(v),x2:PX+PW,y2:SY(v),stroke:'#e7ecf1','stroke-width':1},g);TXT(PX-8,SY(v)+4,v,{fill:'#586579','font-size':11,'text-anchor':'end'},g)});
+S('rect',{x:PX,y:PY,width:PW,height:PH,fill:'none',stroke:'#c9d2dc','stroke-width':1},g);
+TXT(PX+PW/2,PY+PH+36,'Tiempo de atención (min)',{fill:'#586579','font-size':12,'text-anchor':'middle'},g);
+const t=TXT(16,PY+PH/2,'Satisfacción (0–100)',{fill:'#586579','font-size':12,'text-anchor':'middle'},g);t.setAttribute('transform','rotate(-90 16 '+(PY+PH/2)+')');
+return g}
+function puntos(svg,pts,delayStep){const g=S('g',{},svg);pts.forEach(function(p,i){const c=S('circle',{cx:SX(p.x),cy:SY(p.y),r:5,fill:COL[p.g],opacity:.85,class:'punto'},g);c.style.animationDelay=(i*(delayStep||0.008))+'s';c.addEventListener('mousemove',function(e){tip('Tiempo '+p.x+' min · Satisfacción '+p.y+' · '+GRUPOS[p.g],e)});c.addEventListener('mouseleave',untip)});return g}
+
+
+const svg=document.getElementById('sc');
+const pts=genPuntos(1408);
+ejes(svg);
+TXT(PX,14,'Histograma del tiempo (min)',{fill:'#586579','font-size':12},svg);
+TXT(706,PY+PH/2,'Histograma de los residuos',{fill:'#586579','font-size':12},svg).setAttribute('transform', 'rotate(90 706 '+(PY+PH/2)+')');
+const gTop=S('g',{},svg), gRight=S('g',{},svg);
+// OLS
+const n=pts.length;let mx=0,my=0;pts.forEach(function(p){mx+=p.x;my+=p.y});mx/=n;my/=n;
+let sxy=0,sx=0;pts.forEach(function(p){sxy+=(p.x-mx)*(p.y-my);sx+=(p.x-mx)*(p.x-mx)});
+const b=sxy/sx, a=my-b*mx;
+const res=pts.map(function(p){return p.y-(a+b*p.x)});
+const sd=Math.sqrt(res.reduce(function(s,r){return s+r*r},0)/n);
+const NB=10, bw=PW/NB, bh=PH/NB;
+const HX=hist(pts.map(function(p){return p.x}),3,18,NB), HR=hist(res,-30,30,NB);
+const maxX=Math.max.apply(null,HX), maxR=Math.max.apply(null,HR);
+HX.forEach(function(c,i){const h=c/maxX*56;const r=S('rect',{x:PX+i*bw+1,y:80-h,width:bw-2,height:h,fill:'#0D2340',opacity:.8,class:'barra'},gTop);r.style.animationDelay=(i*0.05)+'s'});
+const gPts=puntos(svg,pts);
+const circles=gPts.querySelectorAll('circle');
+HR.forEach(function(c,i){const w=c/maxR*92;const lo=-30+i*6, hi=-30+(i+1)*6;const cola=Math.abs(lo)>=18||Math.abs(hi)>=18;
+  const r=S('rect',{x:560,y:PY+PH-(i+1)*bh+1,width:w,height:bh-2,fill:cola?'#eda100':'#0D2340',opacity:.85,class:cola?'barraH parpadea':'barraH'},gRight);r.style.animationDelay=(i*0.05)+'s';
+  r.addEventListener('mousemove',function(e){circles.forEach(function(cc,j){const inBin=res[j]>=lo&&res[j]<hi;cc.style.opacity=inBin?1:.12});tip('Residuo '+lo+' a '+hi+' · '+c+' puntos',e)});
+  r.addEventListener('mouseleave',function(){circles.forEach(function(cc){cc.style.opacity=.85});untip()})});
+// banda y recta
+const yHat=function(x){return a+b*x};
+const up='M '+SX(3)+' '+SY(yHat(3)+1.96*sd)+' L '+SX(18)+' '+SY(yHat(18)+1.96*sd)+' L '+SX(18)+' '+SY(yHat(18)-1.96*sd)+' L '+SX(3)+' '+SY(yHat(3)-1.96*sd)+' Z';
+S('path',{d:up,fill:'#14B8D4',opacity:.18,class:'ilumina'},svg).style.animationDelay='1.4s';
+const linea=S('line',{x1:SX(3),y1:SY(yHat(3)),x2:SX(18),y2:SY(yHat(18)),stroke:'#d92d20','stroke-width':2.5,class:'dibuja'},svg);
+const len=Math.hypot(SX(18)-SX(3),SY(yHat(18))-SY(yHat(3)));linea.style.setProperty('--len',len);linea.style.strokeDasharray=len;linea.style.animationDelay='.9s';
+const r2=corr(pts)*corr(pts);
+document.getElementById('kPend').textContent=b.toFixed(2)+' / min';
+document.getElementById('kR2').textContent=r2.toFixed(2);
+document.getElementById('kRes').textContent='±'+sd.toFixed(1);
+
+</script>
+</body>
+</html>

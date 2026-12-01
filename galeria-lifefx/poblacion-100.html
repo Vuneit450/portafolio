@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Población-100 — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0;--verde:#1baf7a;--ambar:#eda100;--rojo:#eb6834}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:8px 8px 0 0}
+button:hover{border-color:var(--accent)}
+button.activo{border-color:var(--accent);color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.persona{transform-box:fill-box;transform-origin:center}
+.enciende{animation:enciende .25s ease both}
+@keyframes enciende{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.atenua{opacity:.12}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Población-100</h1>
+  <p class="lead">100 personas en cuadrícula 10×10, cada una = 1 %, coloreadas por grupo. El reparto se lee contando personas de cada color. Se encienden por grupos en cascada; toca un grupo en la leyenda para aislarlo.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 330" width="100%" role="img" aria-label="Reparto de encuestas en 100 personas"></svg>
+    <div id="leyenda"></div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var GRUPOS = [
+  {n:'Promotores', v:64, color:'#1baf7a'},
+  {n:'Neutros', v:22, color:'#eda100'},
+  {n:'Detractores', v:14, color:'#eb6834'}
+];
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function dibujar(){
+  var idx = 0;
+  GRUPOS.forEach(function(gr, gi){
+    for (var k = 0; k < gr.v; k++){
+      var col = idx % 10, fila = Math.floor(idx / 10);
+      var x = 30 + col * 58, y = 10 + fila * 30;
+      var g = el('g', {'class':'persona', 'data-grupo': gi});
+      if (!RM){ g.classList.add('enciende'); g.style.animationDelay = (idx * 12) + 'ms'; }
+      g.appendChild(el('circle', {cx:x+10, cy:y+5, r:4.5, fill:gr.color}));
+      g.appendChild(el('path', {d:'M' + (x+1) + ' ' + (y+22) + 'c0-5 4-7.5 9-7.5s9 2.5 9 7.5z', fill:gr.color}));
+      svg.appendChild(g);
+      idx++;
+    }
+  });
+  var ley = document.getElementById('leyenda');
+  GRUPOS.forEach(function(gr, gi){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + gr.color + ';margin-right:6px"></span>' + gr.n + ' · ' + gr.v + ' %';
+    b.addEventListener('click', function(){
+      var activo = b.classList.contains('activo');
+      document.querySelectorAll('#leyenda button').forEach(function(x){ x.classList.remove('activo'); });
+      svg.querySelectorAll('.persona').forEach(function(p){ p.classList.remove('atenua'); });
+      if (!activo){
+        b.classList.add('activo');
+        svg.querySelectorAll('.persona').forEach(function(p){
+          if (p.getAttribute('data-grupo') !== String(gi)) p.classList.add('atenua');
+        });
+      }
+    });
+    ley.appendChild(b);
+  });
+}
+dibujar();
+})();
+</script>
+</body>
+</html>

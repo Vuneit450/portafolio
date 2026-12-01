@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · scatter-burbujas — Puntos ↔ burbujas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph entre tipos de gráfico</span></header>
+<main>
+<h1>Puntos ↔ burbujas <code>scatter-burbujas</code></h1>
+<p class="desc">Los mismos puntos como dispersión plana y como burbujas. Al cambiar, cada punto crece o encoge hasta su tamaño por la tercera variable; el color sigue siendo la categoría.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Puntos que se convierten en burbujas"></svg>
+</div>
+<div class="ctrl"><button id="b0" aria-pressed="true">Puntos</button><button id="b1" aria-pressed="false">Burbujas</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Dispersión y burbujas con los mismos 14 puntos de ejemplo. En burbujas, el tamaño es la tercera variable.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/scatter-burbujas.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/scatter-burbujas.js) ===== */
+// Los mismos puntos como dispersión plana y como burbujas (tamaño = tercera variable): cada punto crece o encoge hasta su tamaño por la tercera variable; el color sigue siendo la categoría.
+LifeFX.efecto('scatter-burbujas', { titulo: 'Puntos ↔ burbujas', para: [['dispersion', 'burbujas']], costo: 'bajo', descripcion: 'Los mismos puntos como dispersión plana y como burbujas (tamaño = tercera variable): cada punto crece o encoge hasta su tamaño por la tercera variable; el color sigue siendo la categoría.', aplicar: function (c) {
+  var u = c.u, D = c.dur || 650, N = 40;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function muestra(d) {
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    var holder = document.getElementById('fxMorphTmp');
+    if (!holder) { holder = document.createElementNS(u.NS, 'svg'); holder.setAttribute('id', 'fxMorphTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [], i, p;
+    for (i = 0; i < N; i++) { p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+  }
+  var pares = (c.morph || []).map(function (m) { return { el: m.el, a: muestra(m.de), b: muestra(m.a) }; });
+  var noanim = document.body.classList.contains('noanim');
+  function aplica(e) {
+    pares.forEach(function (m) { m.el.setAttribute('d', interp(m.a, m.b, e)); });
+    (c.attrs || []).forEach(function (a) {
+      for (var k in a.to) { a.el.setAttribute(k, (a.from[k] + (a.to[k] - a.from[k]) * e).toFixed(2)); }
+    });
+    if (c.custom) c.custom(e);
+  }
+  if (noanim) { aplica(1); if (c.onDone) c.onDone(); return; }
+  var t0 = null;
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    aplica(ease(p));
+    if (p < 1) requestAnimationFrame(frame);
+    else if (c.onDone) c.onDone();
+  }
+  requestAnimationFrame(frame);
+} });
+/* ===== FIN EFECTO ===== */
+</script>
+<script>
+/* Demo: Puntos ↔ burbujas. */
+(function () {
+  'use strict';
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  var COL = ['#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834', '#0d2340'];
+  function mk(t, a, parent) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(x, y, s, parent, a) { var t = mk('text', a || {}, parent); t.setAttribute('x', x); t.setAttribute('y', y); t.textContent = s; return t; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  var efecto = LifeFX.efectos['scatter-burbujas'];
+  var modo = 'puntos';
+  window.__modo = modo;
+  svg.dataset.modo = modo;
+  function setBotones(a, b) {
+    var b0 = document.getElementById('b0'), b1 = document.getElementById('b1');
+    if (b0) b0.setAttribute('aria-pressed', a ? 'true' : 'false');
+    if (b1) b1.setAttribute('aria-pressed', b ? 'true' : 'false');
+  }
+
+  var pts = [[12, 78, 3, 0], [22, 64, 7, 1], [30, 82, 5, 0], [38, 55, 9, 2], [45, 70, 4, 1], [52, 48, 8, 0], [58, 66, 6, 2], [64, 38, 10, 1], [70, 58, 5, 0], [76, 72, 7, 2], [82, 44, 9, 1], [88, 60, 4, 0], [18, 40, 8, 2], [94, 80, 6, 1]];
+  var px = function (v) { return 60 + v * 5.4; }, py = function (v) { return 300 - v * 2.6; };
+  var g = mk('g', {'font-family': 'inherit', 'font-size': '13', fill: '#4a5a75', 'text-anchor': 'middle'}, svg);
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    mk('line', {x1: px(v), y1: 40, x2: px(v), y2: 300, stroke: '#eef2f7', 'stroke-width': 1}, g);
+    txt(px(v), 322, String(v), g, {'font-size': '11'});
+    mk('line', {x1: 60, y1: py(v), x2: 600, y2: py(v), stroke: '#eef2f7', 'stroke-width': 1}, g);
+    txt(52, py(v) + 4, String(v), g, {'text-anchor': 'end', 'font-size': '11'});
+  });
+  mk('rect', {x: 60, y: 40, width: 540, height: 260, fill: 'none', stroke: '#9aa8bd', 'stroke-width': 1.5}, g);
+  var dots = pts.map(function (p) {
+    return mk('circle', {cx: px(p[0]), cy: py(p[1]), r: 5, fill: COL[p[3]], opacity: 0.85, stroke: '#fff', 'stroke-width': 1.5}, g);
+  });
+  var ley = txt(320, 24, 'Tamaño = tercera variable', g, {opacity: 0, fill: '#14466b', 'font-weight': '600'});
+  var cats = ['Grupo A', 'Grupo B', 'Grupo C'];
+  cats.forEach(function (c, i) {
+    mk('circle', {cx: 480 + i * 55, cy: 352, r: 5, fill: COL[i]}, g);
+    txt(488 + i * 55, 356, c, g, {'text-anchor': 'start', 'font-size': '11'});
+  });
+  function spec(aBub) {
+    var attrs = [];
+    pts.forEach(function (p, i) {
+      var r1 = 4 + p[2] * 1.7;
+      attrs.push({el: dots[i], from: {r: aBub ? 5 : r1}, to: {r: aBub ? r1 : 5}});
+    });
+    attrs.push({el: ley, from: {opacity: aBub ? 0 : 1}, to: {opacity: aBub ? 1 : 0}});
+    return {u: LifeFX.u, attrs: attrs, dur: 600, onDone: function () { modo = aBub ? 'burbujas' : 'puntos'; window.__modo = modo; svg.dataset.modo = modo; }};
+  }
+  function morph(aBub) { if ((aBub && modo === 'burbujas') || (!aBub && modo === 'puntos')) return; setBotones(!aBub, aBub); efecto.aplicar(spec(aBub)); }
+  document.getElementById('b0').addEventListener('click', function () { morph(false); });
+  document.getElementById('b1').addEventListener('click', function () { morph(true); });
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto radial — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--amber:#eda100;--orange:#eb6834;--blue:#2a78d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.radio{stroke:var(--blue);stroke-width:14;stroke-linecap:round}
+.radio.vital{stroke:var(--navy)}
+.anillo{fill:none;stroke:#eef2f6;stroke-width:2}
+.arco{fill:none;stroke:var(--orange);stroke-width:6;stroke-linecap:round}
+.nota{margin-top:12px;font-size:14px}
+.nota b{color:var(--navy)}
+.cum{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto radial</h1>
+  <p class="sub">Las categorías son radios ordenados alrededor de un círculo — de mayor a menor en el sentido de las agujas del reloj — y la acumulada es el arco naranja que se cierra hasta el 100 %.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 440" role="img" aria-label="Pareto radial con arco acumulado"></svg>
+    <p class="nota" id="nota"></p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[
+    {n:'Retraso',v:148},{n:'Pieza falt.',v:112},{n:'Error reg.',v:86},{n:'Daño',v:64},
+    {n:'Stock',v:41},{n:'Doc.',v:29},{n:'Transporte',v:18},{n:'Otros',v:11}
+  ];
+  var total=DATA.reduce(function(s,d){return s+d.v;},0);
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var CX=360, CY=215, R0=58, RMAX=150, RARC=185;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function polar(r,ang){ // ang en grados, 0 = arriba, sentido horario
+    var rad=(ang-90)*Math.PI/180;
+    return [CX+r*Math.cos(rad), CY+r*Math.sin(rad)];
+  }
+  function arco(r,a0,a1){
+    var p0=polar(r,a0), p1=polar(r,a1);
+    var grande=(a1-a0)>180?1:0;
+    return 'M '+p0[0].toFixed(1)+' '+p0[1].toFixed(1)+' A '+r+' '+r+' 0 '+grande+' 1 '+p1[0].toFixed(1)+' '+p1[1].toFixed(1);
+  }
+  // anillos de referencia
+  [80,115,150].forEach(function(r){svg.appendChild(el('circle',{cx:CX,cy:CY,r:r,class:'anillo'}));});
+  var max=DATA[0].v;
+  var cum=[], acc=0; DATA.forEach(function(d){acc+=d.v; cum.push(acc/total*100);});
+  var n=DATA.length, angStep=360/n;
+  DATA.forEach(function(d,i){
+    var ang=i*angStep+angStep/2;
+    var r=R0+(d.v/max)*(RMAX-R0);
+    var p0=polar(R0,ang), p1=polar(r,ang);
+    var ln=el('line',{x1:p0[0],y1:p0[1],x2:p1[0],y2:p1[1],class:'radio'+(cum[i]<=80?' vital':'')});
+    svg.appendChild(ln);
+    var pl=polar(r+18,ang);
+    var lab=el('text',{x:Math.max(70,Math.min(650,pl[0])),y:pl[1]+4,'text-anchor':'middle','font-weight':'700',fill:'#142033'});
+    lab.textContent=d.n+' · '+d.v; svg.appendChild(lab);
+    // marca de la acumulada en el anillo
+    var pa=polar(RARC, cum[i]/100*360);
+    svg.appendChild(el('circle',{cx:pa[0],cy:pa[1],r:4,fill:'#fff',stroke:'#eb6834','stroke-width':2.5}));
+    if(i<6){
+      var cl=polar(RARC+20, cum[i]/100*360);
+      var ct=el('text',{x:cl[0],y:cl[1]+4,'text-anchor':'middle',fill:'#eb6834','font-weight':'700',class:'cum'});
+      ct.textContent=cum[i].toFixed(0)+'%'; svg.appendChild(ct);
+    }
+  });
+  // arco acumulado completo (0 → 100 %)
+  svg.appendChild(el('circle',{cx:CX,cy:CY,r:RARC,class:'anillo'}));
+  svg.appendChild(el('path',{d:arco(RARC,0,359.9),class:'arco'}));
+  // centro
+  svg.appendChild(el('circle',{cx:CX,cy:CY,r:44,fill:'#0D2340'}));
+  var c1=el('text',{x:CX,y:CY-4,'text-anchor':'middle',fill:'#fff','font-weight':'700','font-size':15}); c1.textContent=total; svg.appendChild(c1);
+  var c2=el('text',{x:CX,y:CY+14,'text-anchor':'middle',fill:'#9fb3c8','font-size':11}); c2.textContent='casos'; svg.appendChild(c2);
+  var nVital=0; cum.forEach(function(c){if(c<=80) nVital++;});
+  document.getElementById('nota').innerHTML='Los radios oscuros son los pocos vitales: <b>'+nVital+' categorías</b> suman el <b>'+cum[nVital-1].toFixed(1)+' %</b> del total. '+
+    'El arco naranja da la vuelta completa: cada marca es el acumulado tras esa categoría.';
+})();
+</script>
+</body>
+</html>

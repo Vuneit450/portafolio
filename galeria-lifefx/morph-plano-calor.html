@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa plano ↔ calor · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+.mapa-wrap{position:relative}
+.mapa-wrap svg,.mapa-wrap canvas{display:block;width:100%;height:auto}
+.mapa-wrap canvas{position:absolute;left:0;top:0;pointer-events:none}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.rampa{width:120px;height:12px;border-radius:6px;background:linear-gradient(90deg,#30123b,#4145ab,#1e9ebd,#28cfa2,#96e83c,#fae832,#f98e09,#dc2f24)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mapa plano ↔ calor</h1>
+  <p class="sub">El mundo como coroplético; al picar Calor, los polígonos se desvanecen y quedan las manchas de calor sobre las zonas de mayor densidad: las fronteras desaparecen y solo queda dónde se concentra el valor.</p>
+  <div class="controles">
+    <button class="btn activo" id="btn-a">Mapa</button>
+    <button class="btn" id="btn-b">Calor</button>
+  </div>
+  <div class="mapa-wrap">
+    <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Morph entre mapa coroplético mundial y mapa de calor"></svg>
+    <canvas id="calor" width="960" height="500"></canvas>
+  </div>
+  <div class="leyenda"><span>Frío</span><span class="rampa"></span><span>Caliente</span><span>· 1.500 puntos de ejemplo</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Puntos de ejemplo generados con semilla fija. Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). KDE en canvas 2D, sin WebGL.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var canvas = document.getElementById('calor');
+  var ctx = canvas.getContext('2d');
+  canvas.style.opacity = 0;
+
+  // Base tenue (queda bajo el calor) + coropleta que se desvanece en el morph.
+  K.mapaBase(svg, '#eef2f6', '#ffffff');
+  var gCoro = K.el('g', {}, svg);
+  M.paises.forEach(function (p) {
+    var v = K.valorPais(p);
+    var path = K.el('path', { d: K.paisPath(p, K.eq), fill: K.esc(v), stroke: '#ffffff', 'stroke-width': 0.5 }, gCoro);
+    path.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + p.n + '</b><br>Índice de actividad: ' + (v === null ? 'sin dato' : v + ' / 100'));
+    });
+    path.addEventListener('mouseleave', K.ocultarTip);
+  });
+
+  // Nube de puntos de ejemplo: alrededor de las ciudades, peso = su valor.
+  var totalV = 0;
+  M.ciudades.forEach(function (c) { totalV += c.v; });
+  var rnd = K.rng(7), puntos = [];
+  M.ciudades.forEach(function (c) {
+    var n = Math.round(1500 * c.v / totalV);
+    for (var i = 0; i < n; i++) {
+      var dl = (rnd() + rnd() + rnd() - 1.5) * 14, da = (rnd() + rnd() + rnd() - 1.5) * 10;
+      var xy = K.eq(c.lon + dl, c.lat + da);
+      puntos.push({ x: xy[0], y: xy[1], w: 0.5 + rnd() * 0.5 });
+    }
+  });
+
+  // KDE en dos pasadas (patron de calor-mundial.html): 1) acumular alfa en un
+  // canvas fuera de pantalla, 2) colorear el alfa con la rampa Turbo.
+  var off = document.createElement('canvas');
+  off.width = 960; off.height = 500;
+  var octx = off.getContext('2d');
+  var TURBO = [[48, 18, 59], [66, 77, 220], [30, 160, 210], [40, 200, 130], [150, 220, 60], [250, 210, 30], [250, 130, 20], [220, 40, 20]];
+  function renderKDE() {
+    octx.clearRect(0, 0, 960, 500);
+    octx.globalCompositeOperation = 'lighter';
+    puntos.forEach(function (p) {
+      var r = 22 * p.w;
+      var g = octx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.12)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      octx.fillStyle = g;
+      octx.beginPath(); octx.arc(p.x, p.y, r, 0, 6.2832); octx.fill();
+    });
+    var img = octx.getImageData(0, 0, 960, 500), d = img.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var a = d[i + 3] / 255;
+      if (a <= 0.01) { d[i + 3] = 0; continue; }
+      var f = Math.min(1, a * 1.3) * (TURBO.length - 1), j = Math.floor(f), u = f - j;
+      var A = TURBO[j], B = TURBO[Math.min(TURBO.length - 1, j + 1)];
+      d[i] = Math.round(A[0] + (B[0] - A[0]) * u);
+      d[i + 1] = Math.round(A[1] + (B[1] - A[1]) * u);
+      d[i + 2] = Math.round(A[2] + (B[2] - A[2]) * u);
+      d[i + 3] = Math.round(Math.min(255, a * 235));
+    }
+    octx.putImageData(img, 0, 0);
+  }
+  renderKDE();
+  ctx.drawImage(off, 0, 0);
+
+  function aplicar(e) {
+    gCoro.setAttribute('opacity', (1 - e).toFixed(3));
+    canvas.style.opacity = e.toFixed(3);
+  }
+
+  var t = 0, tDest = 0, rafId = null, tInicio = 0, tDesde = 0, DUR = 800;
+  function ease(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+  var bA = document.getElementById('btn-a'), bB = document.getElementById('btn-b');
+  function irA(dest) {
+    tDest = dest;
+    bA.classList.toggle('activo', dest === 0);
+    bB.classList.toggle('activo', dest === 1);
+    if (K.reducido || document.hidden) { t = dest; aplicar(t); return; }
+    if (rafId) cancelAnimationFrame(rafId);
+    tDesde = t; tInicio = performance.now();
+    (function paso(now) {
+      var u = Math.min(1, (now - tInicio) / DUR);
+      t = tDesde + (dest - tDesde) * ease(u);
+      aplicar(t);
+      if (u < 1 && !document.hidden) rafId = requestAnimationFrame(paso);
+      else { t = dest; aplicar(t); rafId = null; }
+    })(tInicio);
+  }
+  bA.addEventListener('click', function () { irA(0); });
+  bB.addEventListener('click', function () { irA(1); });
+  aplicar(0);
+})();
+</script>
+</body>
+</html>

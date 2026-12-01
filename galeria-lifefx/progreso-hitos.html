@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barra de progreso con hitos — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.5;cursor:default}
+  .relleno{transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+  .hito{transition:fill .4s, r .3s}
+  .pop{animation:pop .45s ease-out;transform-box:fill-box;transform-origin:center}
+  @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.7)}100%{transform:scale(1)}}
+  .destella{animation:dest 1s ease-in-out 3}
+  @keyframes dest{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Progreso con hitos · 25 / 50 / 75 / 100 %</h1>
+  <p class="desc">La barra se llena hacia la meta del mes y cada hito se enciende con un «pop» al cruzarlo. Se ve cuánto falta para el siguiente hito, no solo para la meta final.</p>
+  <button id="completar">Completar la meta (100 %)</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Barra de progreso al 68 por ciento con hitos en 25, 50, 75 y 100">
+    <!-- pista -->
+    <rect x="40" y="150" width="560" height="26" rx="13" fill="#232e3d"/>
+    <rect id="relleno" class="relleno" x="40" y="150" width="0" height="26" rx="13" fill="#2a78d6"/>
+    <g id="hitos"></g>
+    <g font-size="13" fill="#e6edf4" text-anchor="middle">
+      <text x="320" y="90" font-size="44" font-weight="700" id="cifra">0 %</text>
+      <text x="320" y="118" fill="#9aa9b9">de la meta del mes · 680 de 1.000</text>
+      <text id="siguiente" x="320" y="240" fill="#eda100">Siguiente hito: 75 % · faltan 7 pts</text>
+    </g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var x0=40, w=560, avance=68;
+  var g=document.getElementById('hitos');
+  var hitos=[25,50,75,100], dots={};
+  hitos.forEach(function(h){
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',x0+w*h/100); c.setAttribute('cy',163);
+    c.setAttribute('r',9); c.setAttribute('fill','#263445');
+    c.setAttribute('stroke','#0d1620'); c.setAttribute('stroke-width','2');
+    c.setAttribute('class','hito');
+    g.appendChild(c); dots[h]=c;
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x0+w*h/100); t.setAttribute('y',200);
+    t.setAttribute('font-size','12'); t.setAttribute('fill','#9aa9b9');
+    t.setAttribute('text-anchor','middle'); t.textContent=h+' %';
+    g.appendChild(t);
+  });
+  var relleno=document.getElementById('relleno'), cifra=document.getElementById('cifra'),
+      sig=document.getElementById('siguiente');
+  function pintar(p){
+    relleno.setAttribute('width', w*p/100);
+    cifra.textContent=p+' %';
+    cifra.setAttribute('fill', p>=100 ? '#1baf7a' : '#e6edf4');
+    hitos.forEach(function(h){
+      var enc=p>=h;
+      dots[h].setAttribute('fill', enc ? '#f5a623' : '#263445');
+      if(enc && !dots[h].dataset.on){ dots[h].dataset.on='1'; if(!reduce){ dots[h].classList.remove('pop'); void dots[h].getBBox; dots[h].classList.add('pop'); } }
+      if(!enc){ dots[h].dataset.on=''; }
+    });
+    if(p>=100){
+      sig.textContent='¡Meta cumplida! ✓ 1.000 de 1.000';
+      sig.setAttribute('fill','#1baf7a');
+      relleno.setAttribute('fill','#1baf7a');
+      cifra.classList.add('destella');
+    } else {
+      var nxt=hitos.find(function(h){ return h>p; });
+      sig.textContent='Siguiente hito: '+nxt+' % · faltan '+(nxt-p)+' pts';
+      sig.setAttribute('fill','#eda100');
+      relleno.setAttribute('fill','#2a78d6');
+      cifra.classList.remove('destella');
+    }
+  }
+  function animar(p){
+    if(reduce){ pintar(p); return; }
+    var t0=null, dur=1400, ini=0;
+    function paso(ts){
+      if(!t0) t0=ts;
+      var k=Math.min(1,(ts-t0)/dur), e=1-Math.pow(1-k,3);
+      pintar(Math.round(ini+(p-ini)*e));
+      if(k<1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  document.getElementById('completar').addEventListener('click',function(){
+    var b=this; b.disabled=true; b.textContent='Meta cumplida ✓';
+    animar(100);
+  });
+  animar(avance);
+})();
+</script>
+</body>
+</html>

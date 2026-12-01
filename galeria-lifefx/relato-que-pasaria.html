@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-que-pasaria — ¿Qué pasaría si…?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.rail{height:6px;background:#e4eaf2;border-radius:3px;overflow:hidden;margin:0 0 10px}
+.rail i{display:block;height:100%;background:#14b8d4;transition:width .45s ease}
+#stage{transition:opacity .45s ease}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.palanca{display:none;margin-top:12px;font-size:13px;color:#4a5a75}
+.palanca input{width:100%;accent-color:#14466b}
+.palanca .etq{display:flex;justify-content:space-between}
+.regla{font-size:12.5px;color:#6b7a94;background:#eef2f7;border-radius:8px;padding:8px 10px;margin-top:8px}
+.regla b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-current="true"]{background:#14b8d4;color:#0d2340;font-weight:700}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim #stage,body.noanim .rail i{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage,.rail i{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>¿Qué pasaría si…? <code>relato-que-pasaria</code></h1>
+<p class="desc">Un simulador de escenarios dentro de una historia: el hoy, un cambio que el usuario propone y el futuro que resultaría. La regla de recálculo es simple y está declarada en la tarjeta.</p>
+<div class="demo">
+<div class="rail" aria-hidden="true"><i id="barra" style="width:20%"></i></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Simulador: si baja la espera, sube el NS">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="palanca" id="palanca">
+  <div class="etq"><span>Espera media hoy: <b id="esperaVal">25 s</b></span><span>Si baja a: <b id="escVal">15 s</b></span></div>
+  <input type="range" id="slider" min="10" max="25" value="15" step="1" aria-label="Espera media del escenario">
+  <div class="regla">Regla visible: <b>cada 10 s menos de espera = +1,5 pts de NS</b>. Es una regla de ejemplo, no un pronóstico.</div>
+</div>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Paso anterior">←</button>
+  <button data-paso="0" aria-current="true">1 · Hoy</button>
+  <button data-paso="1">2 · Palanca</button>
+  <button data-paso="2">3 · Recálculo</button>
+  <button data-paso="3">4 · Hoy vs si…</button>
+  <button data-paso="4">5 · Recomendación</button>
+  <button class="flecha" id="sig" aria-label="Paso siguiente">→</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> En el paso 2 manda el deslizador, no un botón: el escenario se recalcula en vivo.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-que-pasaria.js) ===== */
+LifeFX.efecto('relato-que-pasaria', { titulo: '¿Qué pasaría si…?', para: ['barras-v', 'kpi'], costo: 'medio', descripcion: 'Simulador de escenarios dentro de una historia: el hoy, la palanca que el usuario mueve con un deslizador, el recálculo en vivo con una regla declarada, los dos escenarios lado a lado y la recomendación.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), frase = c.frase, barra = c.barra, palanca = c.palanca, slider = c.slider, esperaVal = c.esperaVal, escVal = c.escVal;
+  var HOY_ESP = 25, HOY_NS = 88;
+  function nsDe(esp) { return Math.min(99, HOY_NS + (HOY_ESP - esp) * 0.15); }
+  var FRASES = [
+    'Paso 1 — El hoy: espera media <b>25 s</b> y NS <b>88 %</b>, 2 puntos bajo la meta.',
+    'Paso 2 — La palanca: mueve el deslizador. <b>Si la espera baja a 15 s</b>, ¿qué pasa con el NS?',
+    'Paso 3 — El recálculo en vivo: con la espera en <b id="frEsp">15 s</b>, el NS subiría a <b id="frNs">89,5 %</b>.',
+    'Paso 4 — Hoy vs si…: los dos escenarios lado a lado. La meta de 90 % queda a 0,5 puntos.',
+    'Paso 5 — Recomendación: <b>bajar la espera a 14 s</b> cumpliría la meta (NS 90,2 %) sin sumar personas.'
+  ];
+  function txt(x, y, s, a, f, sz, w) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); if (sz) t.setAttribute('font-size', sz); if (w) t.setAttribute('font-weight', w); t.textContent = s; return t; }
+  function tarjeta(x, titulo, esp, ns, color) {
+    stage.appendChild(u.mk('rect', { x: x, y: 60, width: 240, height: 170, rx: 10, fill: '#f4f6f9', stroke: '#dfe5ee' }));
+    stage.appendChild(txt(x + 120, 90, titulo, 'middle', '#0d2340', 15, '700'));
+    var a = txt(x + 120, 150, 'NS ' + ns.toFixed(1).replace('.', ',') + ' %'); a.setAttribute('font-size', '30'); a.setAttribute('font-weight', '700'); a.setAttribute('fill', color); stage.appendChild(a);
+    stage.appendChild(txt(x + 120, 185, 'espera media ' + esp + ' s'));
+    var meta = ns >= 90;
+    stage.appendChild(txt(x + 120, 210, meta ? '✓ cumple la meta' : '✕ bajo la meta', 'middle', meta ? '#1baf7a' : '#eb6834', null, '700'));
+  }
+  function dibuja(p) {
+    stage.innerHTML = '';
+    var esc = +slider.value, nsEsc = nsDe(esc);
+    if (p === 0) {
+      tarjeta(200, 'Hoy', HOY_ESP, HOY_NS, '#0d2340');
+    } else if (p === 1) {
+      tarjeta(200, 'Escenario', esc, nsEsc, '#14b8d4');
+      stage.appendChild(txt(320, 285, 'Mueve el deslizador de abajo para cambiar la espera'));
+    } else if (p === 2) {
+      // Barra que crece con el NS del escenario.
+      stage.appendChild(u.mk('rect', { x: 120, y: 100, width: 400, height: 46, rx: 8, fill: '#e4eaf2' }));
+      stage.appendChild(u.mk('rect', { x: 120, y: 100, width: 400 * nsEsc / 100, height: 46, rx: 8, fill: '#14b8d4' }));
+      var a = txt(320, 130, 'NS ' + nsEsc.toFixed(1).replace('.', ',') + ' %'); a.setAttribute('fill', '#fff'); a.setAttribute('font-weight', '700'); a.setAttribute('font-size', '18'); stage.appendChild(a);
+      stage.appendChild(u.mk('line', { x1: 120 + 400 * 0.9, y1: 90, x2: 120 + 400 * 0.9, y2: 156, stroke: '#1baf7a', 'stroke-width': 3 }));
+      stage.appendChild(txt(120 + 400 * 0.9, 80, 'meta 90 %', 'middle', '#1baf7a'));
+      stage.appendChild(txt(320, 200, 'Espera ' + esc + ' s → NS ' + nsEsc.toFixed(1).replace('.', ',') + ' % (hoy: 88 %)'));
+    } else if (p === 3) {
+      tarjeta(50, 'Hoy', HOY_ESP, HOY_NS, '#0d2340');
+      tarjeta(350, 'Si…', esc, nsEsc, '#14b8d4');
+      stage.appendChild(txt(320, 285, 'La diferencia: +' + (nsEsc - HOY_NS).toFixed(1).replace('.', ',') + ' pts de NS'));
+    } else {
+      stage.appendChild(u.mk('rect', { x: 90, y: 60, width: 460, height: 180, rx: 10, fill: '#1baf7a' }));
+      var a = txt(320, 120, 'Bajar la espera a 14 s'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '24'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+      var b = txt(320, 150, 'NS estimado 90,2 % · cumple la meta sin sumar personas'); b.setAttribute('fill', '#fff'); stage.appendChild(b);
+      stage.appendChild(txt(320, 190, 'Acción: revisar la cola del pico de las 10 h', 'middle', '#e8f6fb'));
+      stage.appendChild(txt(320, 285, 'Recomendación'));
+    }
+  }
+  var paso = 0;
+  function ir(p) {
+    paso = Math.max(0, Math.min(4, p));
+    palanca.style.display = (paso === 1 || paso === 2) ? 'block' : 'none';
+    var render = function () { dibuja(paso); };
+    if (document.body.classList.contains('noanim')) { render(); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { render(); stage.style.opacity = 1; }, 220);
+    }
+    var esc = +slider.value, nsEsc = nsDe(esc);
+    frase.innerHTML = FRASES[paso].replace('15 s', esc + ' s').replace('89,5 %', nsEsc.toFixed(1).replace('.', ',') + ' %');
+    barra.style.width = ((paso + 1) / 5 * 100) + '%';
+    c.btns.forEach(function (b) { b.setAttribute('aria-current', String(+b.dataset.paso === paso)); });
+  }
+  slider.addEventListener('input', function () {
+    escVal.textContent = slider.value + ' s';
+    if (paso === 1 || paso === 2) { dibuja(paso); }
+    if (paso === 2 || paso === 3) ir(paso);
+  });
+  c.btns.forEach(function (b) { b.addEventListener('click', function () { ir(+b.dataset.paso); }); });
+  c.ant.addEventListener('click', function () { ir(paso - 1); });
+  c.sig.addEventListener('click', function () { ir(paso + 1); });
+  dibuja(0); frase.innerHTML = FRASES[0];
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-que-pasaria'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  barra: document.getElementById('barra'), palanca: document.getElementById('palanca'),
+  slider: document.getElementById('slider'), esperaVal: document.getElementById('esperaVal'),
+  escVal: document.getElementById('escVal'),
+  btns: Array.prototype.slice.call(document.querySelectorAll('[data-paso]')),
+  ant: document.getElementById('ant'), sig: document.getElementById('sig'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

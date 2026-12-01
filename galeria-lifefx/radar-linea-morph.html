@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · radar-linea-morph — Radar ↔ línea</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph entre tipos de gráfico</span></header>
+<main>
+<h1>Radar ↔ línea <code>radar-linea-morph</code></h1>
+<p class="desc">La misma serie de 6 ejes como radar y como línea cartesiana. El polígono se desenrolla: cada vértice viaja desde su ángulo hasta su posición en el eje X.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Radar que se desenrolla en línea"></svg>
+</div>
+<div class="ctrl"><button id="b0" aria-pressed="true">Radar</button><button id="b1" aria-pressed="false">Línea</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Radar y línea con los mismos 6 valores de ejemplo. En radar, el eje va de 0 (centro) a 100 (borde).</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/radar-linea-morph.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/radar-linea-morph.js) ===== */
+// La misma serie como radar (polígono polar) y como línea cartesiana: el polígono se desenrolla, cada vértice viaja desde su ángulo hasta su posición en el eje X y la figura se estira hasta ser línea.
+LifeFX.efecto('radar-linea-morph', { titulo: 'Radar ↔ línea', para: [['radar', 'lineas']], costo: 'medio', descripcion: 'La misma serie como radar (polígono polar) y como línea cartesiana: el polígono se desenrolla, cada vértice viaja desde su ángulo hasta su posición en el eje X y la figura se estira hasta ser línea.', aplicar: function (c) {
+  var u = c.u, D = c.dur || 650, N = 40;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function muestra(d) {
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    var holder = document.getElementById('fxMorphTmp');
+    if (!holder) { holder = document.createElementNS(u.NS, 'svg'); holder.setAttribute('id', 'fxMorphTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [], i, p;
+    for (i = 0; i < N; i++) { p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+  }
+  var pares = (c.morph || []).map(function (m) { return { el: m.el, a: muestra(m.de), b: muestra(m.a) }; });
+  var noanim = document.body.classList.contains('noanim');
+  function aplica(e) {
+    pares.forEach(function (m) { m.el.setAttribute('d', interp(m.a, m.b, e)); });
+    (c.attrs || []).forEach(function (a) {
+      for (var k in a.to) { a.el.setAttribute(k, (a.from[k] + (a.to[k] - a.from[k]) * e).toFixed(2)); }
+    });
+    if (c.custom) c.custom(e);
+  }
+  if (noanim) { aplica(1); if (c.onDone) c.onDone(); return; }
+  var t0 = null;
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    aplica(ease(p));
+    if (p < 1) requestAnimationFrame(frame);
+    else if (c.onDone) c.onDone();
+  }
+  requestAnimationFrame(frame);
+} });
+/* ===== FIN EFECTO ===== */
+</script>
+<script>
+/* Demo: Radar ↔ línea. */
+(function () {
+  'use strict';
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  var COL = ['#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834', '#0d2340'];
+  function mk(t, a, parent) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(x, y, s, parent, a) { var t = mk('text', a || {}, parent); t.setAttribute('x', x); t.setAttribute('y', y); t.textContent = s; return t; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  var efecto = LifeFX.efectos['radar-linea-morph'];
+  var modo = 'radar';
+  window.__modo = modo;
+  svg.dataset.modo = modo;
+  function setBotones(a, b) {
+    var b0 = document.getElementById('b0'), b1 = document.getElementById('b1');
+    if (b0) b0.setAttribute('aria-pressed', a ? 'true' : 'false');
+    if (b1) b1.setAttribute('aria-pressed', b ? 'true' : 'false');
+  }
+
+  var ejes = ['A', 'B', 'C', 'D', 'E', 'F'];
+  var vals = [70, 85, 60, 90, 75, 80];
+  var CX = 300, CY = 190, RR = 120;
+  var g = mk('g', {'font-family': 'inherit', 'font-size': '13', fill: '#4a5a75', 'text-anchor': 'middle'}, svg);
+  function polar(cx, cy, r, deg) { var a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+  var vertR = vals.map(function (v, i) { return polar(CX, CY, v / 100 * RR, i * 60); });
+  var lx = function (i) { return 95 + i * 88; }, ly = function (v) { return 300 - (v - 40) * 3.5; };
+  var vertL = vals.map(function (v, i) { return [lx(i), ly(v)]; });
+  // rejilla radar: 3 hexágonos + 6 radios
+  var gridR = mk('g', {opacity: 1}, g);
+  [40, 80, 120].forEach(function (r) {
+    var d = 'M' + [0, 1, 2, 3, 4, 5].map(function (i) { var p = polar(CX, CY, r, i * 60); return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + ' Z';
+    mk('path', {d: d, fill: 'none', stroke: '#dfe5ee', 'stroke-width': 1}, gridR);
+  });
+  for (var s = 0; s < 6; s++) {
+    var p1 = polar(CX, CY, 120, s * 60);
+    mk('line', {x1: CX, y1: CY, x2: p1[0], y2: p1[1], stroke: '#eef2f7', 'stroke-width': 1}, gridR);
+  }
+  // rejilla cartesiana
+  var gridL = mk('g', {opacity: 0}, g);
+  [40, 60, 80, 100].forEach(function (v) {
+    var y = ly(v);
+    mk('line', {x1: 60, y1: y, x2: 600, y2: y, stroke: '#e3e9f2', 'stroke-width': 1}, gridL);
+    txt(52, y + 4, String(v), gridL, {'text-anchor': 'end', 'font-size': '11'});
+  });
+  mk('line', {x1: 60, y1: 300, x2: 600, y2: 300, stroke: '#9aa8bd', 'stroke-width': 1.5}, gridL);
+  var polyD = 'M' + vertR.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + ' Z';
+  var lineD = 'M' + vertL.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L');
+  var poly = mk('path', {d: polyD, fill: 'rgba(20,184,212,0.25)', stroke: '#14b8d4', 'stroke-width': 3, 'stroke-linejoin': 'round'}, g);
+  var dots = vertR.map(function (p) { return mk('circle', {cx: p[0], cy: p[1], r: 5, fill: '#0d2340', stroke: '#fff', 'stroke-width': 2}, g); });
+  var labs = ejes.map(function (e, i) {
+    var p = polar(CX, CY, RR + 20, i * 60);
+    return txt(p[0], p[1] + 4, e, g, {'font-weight': '600', fill: '#16203a'});
+  });
+  ejes.forEach(function (e, i) { txt(lx(i), 322, e, gridL, {'font-size': '12'}); });
+  function spec(aLin) {
+    return {u: LifeFX.u, dur: 700, custom: function (e) {
+      var d = 'M';
+      vals.forEach(function (v, i) {
+        var x = lerp(vertR[i][0], vertL[i][0], e), y = lerp(vertR[i][1], vertL[i][1], e);
+        d += (i ? ' L' : '') + x.toFixed(1) + ' ' + y.toFixed(1);
+        dots[i].setAttribute('cx', x.toFixed(1));
+        dots[i].setAttribute('cy', y.toFixed(1));
+        var pR = polar(CX, CY, RR + 20, i * 60);
+        labs[i].setAttribute('x', lerp(pR[0], lx(i), e).toFixed(1));
+        labs[i].setAttribute('y', lerp(pR[1] + 4, 322, e).toFixed(1));
+      });
+      poly.setAttribute('d', aLin ? d : d + ' Z');
+      poly.setAttribute('fill', aLin ? 'none' : 'rgba(20,184,212,0.25)');
+      gridR.setAttribute('opacity', (1 - e).toFixed(2));
+      gridL.setAttribute('opacity', e.toFixed(2));
+    }, onDone: function () { modo = aLin ? 'linea' : 'radar'; window.__modo = modo; svg.dataset.modo = modo; }};
+  }
+  function morph(aLin) { if ((aLin && modo === 'linea') || (!aLin && modo === 'radar')) return; setBotones(!aLin, aLin); efecto.aplicar(spec(aLin)); }
+  document.getElementById('b0').addEventListener('click', function () { morph(false); });
+  document.getElementById('b1').addEventListener('click', function () { morph(true); });
+
+})();
+</script>
+</body>
+</html>

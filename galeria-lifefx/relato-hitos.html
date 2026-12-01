@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-hitos — La historia del mes, hito a hito</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.timeline{position:relative;height:34px;margin:0 0 8px}
+.timeline .linea{position:absolute;left:0;right:0;top:16px;height:4px;background:#e4eaf2;border-radius:2px}
+.timeline .lleno{position:absolute;left:0;top:16px;height:4px;background:#14b8d4;border-radius:2px;transition:width .6s ease}
+.timeline button{position:absolute;top:4px;transform:translateX(-50%);width:26px;height:26px;border-radius:50%;border:2px solid #c6d2e0;background:#fff;color:#4a5a75;font-size:12px;padding:0;cursor:pointer}
+.timeline button.activo{border-color:#14b8d4;background:#14b8d4;color:#fff;font-weight:700}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim .timeline .lleno{transition:none!important}
+@media (prefers-reduced-motion: reduce){.timeline .lleno{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>La historia del mes, hito a hito <code>relato-hitos</code></h1>
+<p class="desc">Una serie en el tiempo que se va dibujando hasta cada hito, con la anotación de lo que pasó ese día. Al terminar, la línea completa queda con todos los hitos marcados.</p>
+<div class="demo">
+<div class="timeline" id="timeline">
+<div class="linea"></div><div class="lleno" id="lleno" style="width:0%"></div>
+</div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Atenciones por día del mes con 4 hitos">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Hito anterior">←</button>
+  <button id="play">▶ Reproducir</button>
+  <button class="flecha" id="sig" aria-label="Hito siguiente">→</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Autoplay: 3 s por hito. Con movimiento reducido, la línea se dibuja de golpe hasta el hito.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-hitos.js) ===== */
+LifeFX.efecto('relato-hitos', { titulo: 'La historia del mes, hito a hito', para: ['lineas', 'tiempo'], costo: 'medio', descripcion: 'Una serie en el tiempo que se dibuja hasta cada hito, con la anotación de lo que pasó ese día; autoplay de 3 s por hito y línea completa al final.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), frase = c.frase, lleno = c.lleno, timeline = c.timeline, playBtn = c.play;
+  var DIAS = [12, 15, 18, 22, 26, 30, 34, 38, 42, 46, 50, 38, 30, 26, 30, 34, 38, 42, 46, 50, 54, 58, 56, 54, 52, 54, 56, 58, 60, 62];
+  var HITOS = [
+    { dia: 3, titulo: 'Día 3 · pico', texto: 'Hito 1 — <b>lunes 3: pico</b> de 50 atenciones, el mejor arranque del mes.' },
+    { dia: 12, titulo: 'Día 12 · caída', texto: 'Hito 2 — <b>miércoles 12: caída</b> a 30. Ahí se pierde 1 de cada 5.' },
+    { dia: 21, titulo: 'Día 21 · recuperación', texto: 'Hito 3 — <b>viernes 21: recuperación</b>, la línea vuelve a subir y pasa de 50.' },
+    { dia: 30, titulo: 'Día 30 · cierre', texto: 'Hito 4 — <b>día 30: cierre en meta</b>, 62 atenciones y el mes 3 puntos arriba.' }
+  ];
+  function txt(x, y, s, a, f) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); t.textContent = s; return t; }
+  function dibuja(hasta) {
+    stage.innerHTML = '';
+    var sub = DIAS.slice(0, hasta);
+    var pts = sub.map(function (v, i) { return [40 + i * (560 / 29), 250 - v * 3.4]; });
+    for (var v = 0; v <= 60; v += 20) { var y = 250 - v * 3.4; stage.appendChild(u.mk('line', { x1: 40, y1: y, x2: 600, y2: y, stroke: '#e4eaf2' })); stage.appendChild(txt(32, y + 4, String(v), 'end')); }
+    if (pts.length > 1) stage.appendChild(u.mk('polyline', { points: pts.map(function (q) { return q.join(','); }).join(' '), fill: 'none', stroke: '#14b8d4', 'stroke-width': 3 }));
+    HITOS.forEach(function (h, i) {
+      if (h.dia > hasta) return;
+      var x = 40 + (h.dia - 1) * (560 / 29), y = 250 - DIAS[h.dia - 1] * 3.4;
+      stage.appendChild(u.mk('circle', { cx: x, cy: y, r: 7, fill: i === 3 ? '#1baf7a' : '#eb6834', stroke: '#fff', 'stroke-width': 2 }));
+      stage.appendChild(txt(x, y - 14, h.titulo));
+    });
+    stage.appendChild(txt(320, 285, 'Atenciones por día · mes de ejemplo (1–30)'));
+  }
+  var paso = 0, timer = null;
+  HITOS.forEach(function (h, i) {
+    var b = document.createElement('button');
+    b.textContent = String(i + 1);
+    b.style.left = ((h.dia - 1) / 29 * 100) + '%';
+    b.setAttribute('aria-label', h.titulo);
+    b.addEventListener('click', function () { parar(); ir(i); });
+    timeline.appendChild(b);
+  });
+  function ir(i) {
+    paso = Math.max(0, Math.min(HITOS.length - 1, i));
+    var hasta = HITOS[paso].dia;
+    if (document.body.classList.contains('noanim')) { dibuja(hasta); } else {
+      // Dibuja progresivo hasta el hito (anima la línea en ~600 ms).
+      var t0 = null, desde = 1;
+      (function anim(now) {
+        if (t0 == null) t0 = now;
+        var p = Math.min(1, (now - t0) / 600);
+        dibuja(Math.max(2, Math.round(desde + (hasta - desde) * p)));
+        if (p < 1) requestAnimationFrame(anim); else dibuja(hasta);
+      })(performance.now());
+    }
+    frase.innerHTML = HITOS[paso].texto;
+    lleno.style.width = ((HITOS[paso].dia - 1) / 29 * 100) + '%';
+    Array.prototype.forEach.call(timeline.querySelectorAll('button'), function (b, j) { b.classList.toggle('activo', j === paso); });
+  }
+  function parar() { if (timer) { clearInterval(timer); timer = null; playBtn.textContent = '▶ Reproducir'; } }
+  playBtn.addEventListener('click', function () {
+    if (timer) { parar(); return; }
+    playBtn.textContent = '⏸ Pausa';
+    timer = setInterval(function () {
+      if (document.hidden) return;
+      if (paso >= HITOS.length - 1) { parar(); return; }
+      ir(paso + 1);
+    }, 3000);
+  });
+  c.ant.addEventListener('click', function () { parar(); ir(paso - 1); });
+  c.sig.addEventListener('click', function () { parar(); ir(paso + 1); });
+  dibuja(HITOS[0].dia); frase.innerHTML = HITOS[0].texto;
+  timeline.querySelectorAll('button')[0].classList.add('activo');
+  lleno.style.width = ((HITOS[0].dia - 1) / 29 * 100) + '%';
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-hitos'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  lleno: document.getElementById('lleno'), timeline: document.getElementById('timeline'),
+  play: document.getElementById('play'), ant: document.getElementById('ant'), sig: document.getElementById('sig'), u: LifeFX.u
+});
+</script>
+</body>
+</html>
