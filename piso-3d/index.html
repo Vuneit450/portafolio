@@ -88,6 +88,7 @@
       /* ---------- línea de motivo de Apoyo en la ficha ---------- */
       .motivo-apoyo{margin-top:10px;font-size:.85rem;font-weight:700;color:#b3261e;background:rgba(217,45,32,.08);border:1px solid rgba(217,45,32,.3);border-radius:8px;padding:6px 9px}
       .motivo-apoyo.mejor{color:#7a5b00;background:rgba(255,209,102,.14);border-color:rgba(255,209,102,.6)}
+      .motivo-apoyo.chica{color:#5b6b76;background:rgba(91,107,118,.08);border-color:rgba(91,107,118,.35)}
 
 
       /* ---------- layout principal ---------- */
@@ -543,18 +544,20 @@ function setFiltro(id){
    El NS viene del JSON en vivo (a.ns); si ningún asesor lo trae,
    el modo no resalta a nadie y la leyenda lo dice — NUNCA se
    calcula el NS en la página (1 − dem/at) disfrazado de dato.
-   Guardarraíl de muestra chica (atendidas < 20): el asesor entra
-   en el top 5 por valor, pero su anillo es hueco (cifra frágil).
-   Sin dato en NS: sin anillo, atenuado como el resto, nunca rojo. */
+   Guardarraíl de muestra chica (atendidas < 20): el asesor NO
+   entra en ningún top 5 (su cifra es ruido, no un problema real);
+   queda atenuado como el resto, sin anillo. Sin dato en NS:
+   sin anillo, atenuado como el resto, nunca rojo. */
 var modoApoyo=false, apoyoClasif=null, apoyoIds={}, apoyoRol={};
 function clasificarApoyo(){
   var conNs=ASESORES.filter(function(a){ return a.ns!==null && a.ns!==undefined; });
   if(!conNs.length) return null;
+  var validos=conNs.filter(function(a){ return (a.atendidas||0)>=20; });
   function porNsAsc(x,y){ if(x.ns!==y.ns) return x.ns-y.ns; return (y.atendidas||0)-(x.atendidas||0); }
   function porNsDesc(x,y){ if(x.ns!==y.ns) return y.ns-x.ns; return (y.atendidas||0)-(x.atendidas||0); }
-  var peores=conNs.slice().sort(porNsAsc).slice(0,5).map(function(a,i){ return {id:a.id, ns:a.ns, at:a.atendidas||0, chica:(a.atendidas||0)<20, pos:i+1}; });
+  var peores=validos.slice().sort(porNsAsc).slice(0,5).map(function(a,i){ return {id:a.id, ns:a.ns, at:a.atendidas||0, chica:(a.atendidas||0)<20, pos:i+1}; });
   var idsPeores={}; peores.forEach(function(p){ idsPeores[p.id]=true; });
-  var mejores=conNs.slice().sort(porNsDesc).filter(function(a){ return !idsPeores[a.id]; }).slice(0,5).map(function(a,i){ return {id:a.id, ns:a.ns, at:a.atendidas||0, chica:(a.atendidas||0)<20, pos:i+1}; });
+  var mejores=validos.slice().sort(porNsDesc).filter(function(a){ return !idsPeores[a.id]; }).slice(0,5).map(function(a,i){ return {id:a.id, ns:a.ns, at:a.atendidas||0, chica:(a.atendidas||0)<20, pos:i+1}; });
   return {peores:peores, mejores:mejores, sinDato:ASESORES.length-conNs.length};
 }
 function motivoApoyo(a){
@@ -562,7 +565,11 @@ function motivoApoyo(a){
   var i, p=null, rol=null;
   for(i=0;i<apoyoClasif.peores.length;i++) if(apoyoClasif.peores[i].id===a.id){ p=apoyoClasif.peores[i]; rol='peor'; break; }
   if(!p) for(i=0;i<apoyoClasif.mejores.length;i++) if(apoyoClasif.mejores[i].id===a.id){ p=apoyoClasif.mejores[i]; rol='mejor'; break; }
-  if(!p) return null;
+  if(!p){
+    if(a.ns!==null && a.ns!==undefined && (a.atendidas||0)<20)
+      return {txt:'NS '+fmtPct1(a.ns.toFixed(1))+' % · muestra chica', rol:'chica'};
+    return null;
+  }
   var txt;
   if(rol==='peor') txt='NS '+fmtPct1(p.ns.toFixed(1))+' % · '+(p.pos===1?'el más bajo del piso':('el '+p.pos+'.º más bajo del piso'));
   else txt='NS '+fmtPct1(p.ns.toFixed(1))+' % · entre los 5 mejores del piso';
