@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauge de arcos apilados — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--pista:#e6ebf0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--pista:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.leyenda{display:grid;gap:6px;margin-top:10px;font-size:13px}
+.leyenda div{display:flex;align-items:center;gap:8px;border-radius:8px;padding:4px 6px;cursor:default}
+.leyenda .punto{width:10px;height:10px;border-radius:50%;flex:none}
+.leyenda b{margin-left:auto;font-variant-numeric:tabular-nums}
+.leyenda div.resalta{background:var(--pista)}
+.atencion{animation:atencion 1.6s ease-in-out infinite}
+@keyframes atencion{0%,100%{opacity:1}50%{opacity:.55}}
+.arco{transition:opacity .2s;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gauge de arcos apilados</h1>
+  <p class="lead">Tres o cuatro KPIs a la vez como arcos concéntricos de 270°. Se dibujan de dentro hacia fuera, uno tras otro; el KPI más bajo parpadea para pedir atención. Al pasar el cursor, un arco se resalta y los demás se atenúan.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 300" width="100%" role="img" aria-label="Cuatro arcos apilados: nivel de servicio 87, resolución 62, espera 81 y encuestas 74 por ciento"></svg>
+    <div class="leyenda" id="leyenda"></div>
+    <button id="repetir" type="button">Repetir animación</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un asesor.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var kpis = [
+  { etiqueta: 'Nivel de servicio', valor: 87, color: '#0f7f86' },
+  { etiqueta: 'Espera ≤ 20 s',     valor: 81, color: '#14b8d4' },
+  { etiqueta: 'Encuestas / semana', valor: 74, color: '#12355b' },
+  { etiqueta: 'Resolución',        valor: 62, color: '#f2a541' }
+];
+var cx = 180, cy = 155, radios = [112, 88, 64, 40], ancho = 14, INICIO = 135, BARRIDO = 270;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function pt(a, r){ var rad = a * Math.PI / 180; return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)]; }
+function arcoPath(r, frac){
+  var a0 = INICIO, a1 = INICIO + BARRIDO * frac;
+  if (frac <= 0.001) return '';
+  var p0 = pt(a0, r), p1 = pt(a1, r);
+  var large = (a1 - a0) > 180 ? 1 : 0;
+  return 'M' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
+}
+var arcos = [];
+kpis.forEach(function(k, i){
+  var r = radios[i];
+  svg.appendChild(el('path', { d: arcoPath(r, 1), fill: 'none', stroke: 'var(--pista)', 'stroke-width': ancho, 'stroke-linecap': 'round' }));
+  var a = el('path', { d: '', fill: 'none', stroke: k.color, 'stroke-width': ancho, 'stroke-linecap': 'round', 'class': 'arco' });
+  svg.appendChild(a);
+  arcos.push({ el: a, valor: k.valor, delay: i * 0.22, dur: 0.9 });
+});
+// El KPI más bajo (último) pide atención con un parpadeo suave
+arcos[arcos.length - 1].el.classList.add('atencion');
+var centro = el('text', { x: cx, y: cy + 5, 'text-anchor': 'middle', 'font-size': '15', 'font-weight': '700', fill: 'var(--fg)' });
+centro.textContent = '4 KPIs';
+svg.appendChild(centro);
+var ley = document.getElementById('leyenda');
+var filas = [];
+kpis.forEach(function(k, i){
+  var row = document.createElement('div');
+  row.innerHTML = '<span class="punto" style="background:' + k.color + '"></span><span>' + k.etiqueta + '</span><b>' + k.valor + ' %</b>';
+  ley.appendChild(row); filas.push(row);
+  function resalta(on){
+    arcos.forEach(function(a, j){ a.el.style.opacity = on ? (j === i ? 1 : 0.25) : 1; });
+    row.classList.toggle('resalta', on);
+  }
+  row.addEventListener('mouseenter', function(){ resalta(true); });
+  row.addEventListener('mouseleave', function(){ resalta(false); });
+  arcos[i].el.addEventListener('mouseenter', function(){ resalta(true); });
+  arcos[i].el.addEventListener('mouseleave', function(){ resalta(false); });
+});
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+var t0 = null, raf = null;
+function dibujar(t){
+  var p = t / 1000, todo = true;
+  arcos.forEach(function(a, i){
+    var q = Math.max(0, Math.min(1, (p - a.delay) / a.dur));
+    a.el.setAttribute('d', arcoPath(radios[i], easeOutCubic(q) * a.valor / 100));
+    if (q < 1) todo = false;
+  });
+  if (!todo) raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+function iniciar(){
+  if (raf) cancelAnimationFrame(raf);
+  if (RM){ arcos.forEach(function(a, i){ a.el.setAttribute('d', arcoPath(radios[i], a.valor / 100)); }); return; }
+  t0 = performance.now();
+  raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+document.getElementById('repetir').addEventListener('click', iniciar);
+iniciar();
+})();
+</script>
+</body>
+</html>

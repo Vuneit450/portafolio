@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flip clock — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 12px}
+  .reloj{display:flex;gap:14px;justify-content:center;align-items:flex-start;padding:6px 0 2px}
+  .sep{font:700 40px/96px 'Space Grotesk',system-ui,sans-serif;color:var(--navy)}
+  .flip{position:relative;width:78px;height:96px;perspective:420px}
+  .mitad{position:absolute;left:0;width:100%;height:50%;overflow:hidden;background:var(--navy);color:#fff}
+  .mitad span{display:block;height:96px;line-height:96px;text-align:center;font:700 44px 'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .sup{top:0;border-radius:10px 10px 0 0;border-bottom:1px solid rgba(255,255,255,.25)}
+  .inf{bottom:0;border-radius:0 0 10px 10px}
+  .inf span{margin-top:-48px}
+  .flap-sup{transform-origin:bottom;backface-visibility:hidden;z-index:2}
+  .flap-inf{transform-origin:top;transform:rotateX(90deg);backface-visibility:hidden;z-index:2}
+  .flip.cambia .flap-sup{animation:pliega .28s ease-in forwards}
+  .flip.cambia .flap-inf{animation:despliega .28s ease-out .3s forwards}
+  @keyframes pliega{to{transform:rotateX(-90deg)}}
+  @keyframes despliega{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
+  .etiqueta{text-align:center;font-size:12px;color:var(--mut);margin-top:6px;text-transform:uppercase;letter-spacing:.05em}
+  .progreso{height:8px;background:#e8eef6;border-radius:999px;overflow:hidden;margin:16px 4px 6px}
+  .progreso i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width .5s ease}
+  .meta{text-align:center;font-size:12.5px;color:var(--mut)}
+  footer{font-size:11.5px;color:var(--mut);margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.flip.cambia .flap-sup,.flip.cambia .flap-inf{animation:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Flip clock<span class="tag">flip-clock · costo bajo</span></h1>
+  <p class="desc">Cuenta regresiva con tarjetas que se doblan por la mitad (split-flap, como los tableros de aeropuerto). Solo se anima el dígito que cambia: la mitad superior del valor viejo se pliega y la inferior del nuevo se despliega.</p>
+  <div class="reloj" id="reloj"></div>
+  <div class="progreso"><i id="barra" style="width:0%"></i></div>
+  <p class="meta" id="meta"></p>
+  <footer>LifeFX · BINATSA — cuenta atrás al cierre del mes en curso (hora local).</footer>
+</div>
+<script>
+(function(){
+  var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var UNIDADES=[['dias','días'],['horas','horas'],['min','minutos'],['seg','segundos']];
+  var reloj=document.getElementById('reloj');
+  var estado={};
+  UNIDADES.forEach(function(u,i){
+    var wrap=document.createElement('div');
+    wrap.innerHTML='<div class="flip" id="f-'+u[0]+'">'
+      +'<div class="mitad sup"><span>--</span></div>'
+      +'<div class="mitad inf"><span>--</span></div>'
+      +'<div class="mitad sup flap-sup"><span>--</span></div>'
+      +'<div class="mitad inf flap-inf"><span>--</span></div></div>'
+      +'<div class="etiqueta">'+u[1]+'</div>';
+    reloj.appendChild(wrap);
+    if(i<UNIDADES.length-1){ var s=document.createElement('div'); s.className='sep'; s.textContent=':'; reloj.appendChild(s); }
+    estado[u[0]]={el:document.getElementById('f-'+u[0]),val:null};
+  });
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function poner(u,valor){
+    var st=estado[u], v=pad(valor);
+    if(st.val===v) return;
+    var viejo=st.val, flip=st.el;
+    var sup=flip.querySelector('.sup:not(.flap-sup) span');
+    var inf=flip.querySelector('.inf:not(.flap-inf) span');
+    var fsup=flip.querySelector('.flap-sup span');
+    var finf=flip.querySelector('.flap-inf span');
+    if(viejo===null){ sup.textContent=v; inf.textContent=v; fsup.textContent=v; finf.textContent=v; st.val=v; return; }
+    fsup.textContent=viejo; finf.textContent=v;
+    flip.classList.remove('cambia'); void flip.offsetWidth; // reinicia la animación
+    flip.classList.add('cambia');
+    setTimeout(function(){ sup.textContent=v; inf.textContent=v; },300);
+    setTimeout(function(){ flip.classList.remove('cambia'); fsup.textContent=v; finf.textContent=v; },640);
+    st.val=v;
+  }
+  function tick(){
+    var ahora=new Date();
+    var fin=new Date(ahora.getFullYear(),ahora.getMonth()+1,1,0,0,0);
+    var ini=new Date(ahora.getFullYear(),ahora.getMonth(),1,0,0,0);
+    var ms=fin-ahora;
+    var d=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1e3);
+    poner('dias',d); poner('horas',h); poner('min',m); poner('seg',s);
+    var pct=Math.min(100,Math.max(0,(ahora-ini)/(fin-ini)*100));
+    document.getElementById('barra').style.width=pct.toFixed(1)+'%';
+    document.getElementById('meta').textContent='Cierre: 1 de '+MESES[fin.getMonth()]+' de '+fin.getFullYear()+' · mes transcurrido: '+pct.toFixed(1).replace('.',',')+' %';
+  }
+  tick(); setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>

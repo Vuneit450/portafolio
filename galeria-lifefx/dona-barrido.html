@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dona con barrido — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.leyenda{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:10px;font-size:13px}
+.leyenda div{display:flex;align-items:center;gap:8px}
+.leyenda .punto{width:10px;height:10px;border-radius:3px;flex:none}
+.leyenda b{margin-left:auto;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dona con barrido</h1>
+  <p class="lead">Reparto de un total en rebanadas con un KPI grande en el centro. La dona se dibuja con un barrido circular y el número del centro cuenta hasta el valor.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 320" width="100%" role="img" aria-label="Dona de reparto por categoría con nivel de servicio 87,5 por ciento en el centro"></svg>
+    <div class="leyenda" id="leyenda"></div>
+    <button id="repetir" type="button">Repetir animación</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var datos = [
+  { etiqueta: 'Ventas',    valor: 38, color: '#0f7f86' },
+  { etiqueta: 'Soporte',   valor: 27, color: '#12355b' },
+  { etiqueta: 'Cobranza',  valor: 16, color: '#14b8d4' },
+  { etiqueta: 'Retención', valor: 11, color: '#f2a541' },
+  { etiqueta: 'Calidad',   valor: 8,  color: '#5aa469' }
+];
+var NS_META = 87.5, META = 90;
+var cx = 180, cy = 150, r1 = 110, r0 = 72;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function donutPath(a0, a1){
+  if (a1 - a0 <= 0.001) return '';
+  var x0 = cx + r1*Math.cos(a0), y0 = cy + r1*Math.sin(a0);
+  var x1 = cx + r1*Math.cos(a1), y1 = cy + r1*Math.sin(a1);
+  var x2 = cx + r0*Math.cos(a1), y2 = cy + r0*Math.sin(a1);
+  var x3 = cx + r0*Math.cos(a0), y3 = cy + r0*Math.sin(a0);
+  var large = (a1 - a0) > Math.PI ? 1 : 0;
+  return 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + r1 + ' ' + r1 + ' 0 ' + large + ' 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+         ' L' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' A' + r0 + ' ' + r0 + ' 0 ' + large + ' 0 ' + x3.toFixed(1) + ' ' + y3.toFixed(1) + ' Z';
+}
+var total = datos.reduce(function(s, d){ return s + d.valor; }, 0);
+var paths = [], ang = -Math.PI/2, inicio = [];
+datos.forEach(function(d, i){
+  var span = d.valor / total * Math.PI * 2;
+  var p = el('path', { fill: d.color });
+  svg.appendChild(p);
+  paths.push(p);
+  inicio.push({ a0: ang, span: span, delay: i * 0.09 });
+  ang += span;
+});
+var centroNum = el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'font-size': '34', 'font-weight': '700', fill: 'var(--fg)' });
+var centroLab = el('text', { x: cx, y: cy + 20, 'text-anchor': 'middle', 'font-size': '12', fill: 'var(--mut)' });
+centroLab.textContent = 'Nivel de servicio';
+var centroMeta = el('text', { x: cx, y: cy + 38, 'text-anchor': 'middle', 'font-size': '11', fill: 'var(--mut)' });
+centroMeta.textContent = 'Meta ' + META + ' %';
+svg.appendChild(centroNum); svg.appendChild(centroLab); svg.appendChild(centroMeta);
+var ley = document.getElementById('leyenda');
+datos.forEach(function(d){
+  var row = document.createElement('div');
+  row.innerHTML = '<span class="punto" style="background:' + d.color + '"></span><span>' + d.etiqueta + '</span><b>' + d.valor + ' %</b>';
+  ley.appendChild(row);
+});
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+function fmt(v){ return v.toFixed(1).replace('.', ',') + ' %'; }
+var t0 = null, raf = null;
+function dibujar(t){
+  var p = Math.min(1, t / 1300);
+  inicio.forEach(function(s, i){
+    var q = Math.max(0, Math.min(1, (p * 1.3 - s.delay) / 0.9));
+    paths[i].setAttribute('d', donutPath(s.a0, s.a0 + s.span * easeOutCubic(q)));
+  });
+  centroNum.textContent = fmt(NS_META * easeOutCubic(p));
+  if (p < 1) raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+function iniciar(){
+  if (raf) cancelAnimationFrame(raf);
+  if (RM){ inicio.forEach(function(s, i){ paths[i].setAttribute('d', donutPath(s.a0, s.a0 + s.span)); }); centroNum.textContent = fmt(NS_META); return; }
+  t0 = performance.now();
+  raf = requestAnimationFrame(function(ts){ dibujar(ts - t0); });
+}
+document.getElementById('repetir').addEventListener('click', iniciar);
+iniciar();
+})();
+</script>
+</body>
+</html>

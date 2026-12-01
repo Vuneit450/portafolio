@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Línea con bandas — Banda de confianza · LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #f3f6f9;
+    color: #142033;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 24px 16px 40px;
+    display: flex;
+    justify-content: center;
+  }
+  .card {
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 2px 10px rgba(18, 53, 91, .08);
+    max-width: 720px;
+    width: 100%;
+    padding: 24px 24px 18px;
+  }
+  h1 { font-size: 22px; line-height: 1.25; color: #12355b; margin-bottom: 6px; }
+  .desc { font-size: 14px; line-height: 1.55; color: #43536b; margin-bottom: 16px; }
+  .desc b { color: #142033; }
+  .chart-wrap { position: relative; width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  .axis { stroke: #c9d4de; stroke-width: 1; }
+  .grid { stroke: #e6ebf0; stroke-width: 1; }
+  .tick { font-size: 10.5px; fill: #6b7a8c; font-family: system-ui, sans-serif; }
+  .axis-label { font-size: 11px; fill: #43536b; font-family: system-ui, sans-serif; }
+  .band-obs { fill: rgba(20, 184, 212, .22); }
+  .band-fc  { fill: rgba(237, 161, 0, .20); }
+  .line-obs { fill: none; stroke: #0f7f86; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .line-fc  { fill: none; stroke: #eda100; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 6 5; }
+  .dot-obs  { fill: #0f7f86; }
+  .dot-fc   { fill: #eda100; }
+  .hover-dot { fill: #12355b; stroke: #ffffff; stroke-width: 2; }
+  .guide { stroke: #12355b; stroke-width: 1; stroke-dasharray: 3 3; opacity: .45; }
+  .split { stroke: #8a97a6; stroke-width: 1; stroke-dasharray: 4 4; }
+  .split-label { font-size: 10.5px; fill: #6b7a8c; font-family: system-ui, sans-serif; letter-spacing: .04em; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 12.5px; color: #43536b; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 22px; height: 10px; border-radius: 3px; display: inline-block; }
+  .sw-line { width: 22px; height: 0; border-top: 3px solid #0f7f86; border-radius: 2px; }
+  .sw-line-fc { width: 22px; height: 0; border-top: 3px dashed #eda100; border-radius: 2px; }
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: #12355b;
+    color: #ffffff;
+    font-size: 12.5px;
+    line-height: 1.5;
+    padding: 8px 11px;
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(18, 53, 91, .3);
+    opacity: 0;
+    transform: translate(-50%, -115%);
+    transition: opacity .15s ease;
+    white-space: nowrap;
+    z-index: 2;
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip .t-title { font-weight: 700; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; opacity: .8; }
+  .tooltip .t-val { font-weight: 700; font-size: 15px; }
+  .tooltip .t-range { opacity: .9; }
+  .foot { margin-top: 16px; font-size: 11.5px; color: #8a97a6; text-align: right; }
+  .foot b { color: #6b7a8c; }
+
+  /* Animación de entrada: la banda y la línea se despliegan de izquierda a derecha */
+  .reveal { clip-path: inset(0 100% 0 0); transition: clip-path 1.4s cubic-bezier(.4, 0, .2, 1); }
+  .reveal-fan { opacity: 0; transition: opacity .9s ease .9s; }
+  .reveal-fan.open { opacity: 1; }
+  .reveal.go { clip-path: inset(0 0 0 0); }
+  .fade-in { opacity: 0; transition: opacity .8s ease 1.2s; }
+  .fade-in.go { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal, .reveal-fan, .fade-in { transition: none; clip-path: none; opacity: 1; }
+    .tooltip { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Línea con bandas · Banda de confianza</h1>
+    <p class="desc">La línea muestra el <b>valor central</b> de cada día y la banda sombreada, el <b>rango entre el mínimo y el máximo</b> esperado: se ve el valor <b>y su incertidumbre</b>. Los últimos 10 días son un <b>pronóstico</b> — la línea pasa a punteada y la banda se abre como abanico: cuanto más lejos, más incertidumbre. Datos de ejemplo.</p>
+
+    <div class="chart-wrap" id="wrap">
+      <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Línea con banda de confianza: 30 días observados y 10 días de pronóstico con banda que se ensancha">
+        <defs>
+          <clipPath id="clipObs"><rect id="clipObsRect" x="48" y="10" width="0" height="300"></rect></clipPath>
+          <clipPath id="clipFc"><rect id="clipFcRect" x="48" y="10" width="0" height="300"></rect></clipPath>
+        </defs>
+        <g id="grid"></g>
+        <g id="bandObs" class="reveal"></g>
+        <g id="bandFc" class="reveal-fan"></g>
+        <g id="linesObs" class="reveal"></g>
+        <g id="linesFc" class="reveal-fan"></g>
+        <g id="dots" class="fade-in"></g>
+        <g id="hoverLayer"></g>
+        <g id="labels"></g>
+      </svg>
+      <div class="tooltip" id="tip" role="status"></div>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:rgba(20,184,212,.35)"></i> Rango observado (mín.–máx.)</span>
+      <span><i class="sw-line"></i> Valor central observado</span>
+      <span><i class="sw" style="background:rgba(237,161,0,.35)"></i> Rango de pronóstico</span>
+      <span><i class="sw-line-fc"></i> Pronóstico</span>
+    </div>
+
+    <p class="foot">Plantilla LifeFX · <b>BINATSA</b></p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 640, H = 360, L = 48, R = 18, T = 18, B = 42;
+  var PLOT_W = W - L - R, PLOT_H = H - T - B;
+  var N_OBS = 30, N_FC = 10, N = N_OBS + N_FC;
+  var fmt = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  /* ---- Datos de ejemplo (genéricos, sin cifras reales) ---- */
+  var centro = [102.4,104.1,103.2,106.8,108.5,107.3,110.2,112.6,111.4,113.9,115.8,114.2,117.5,119.3,118.1,121.4,123.8,122.5,125.2,127.6,126.3,129.1,131.5,130.2,133.4,135.8,134.6,137.9,139.5,141.2,
+                 143.0,144.6,146.8,148.2,150.5,152.1,154.6,156.3,158.9,161.4];
+  var mitad = []; /* semiancho de la banda por punto */
+  for (var i = 0; i < N; i++) {
+    if (i < N_OBS) mitad.push(5.5 + 2.5 * Math.abs(Math.sin(i * 0.9)) + (i % 5 === 0 ? 1.5 : 0));
+    else mitad.push(9 + (i - N_OBS + 1) * 2.6); /* el abanico se abre hacia el futuro */
+  }
+  var lo = [], hi = [];
+  for (var j = 0; j < N; j++) { lo.push(centro[j] - mitad[j]); hi.push(centro[j] + mitad[j]); }
+
+  var vMin = Math.min.apply(null, lo), vMax = Math.max.apply(null, hi);
+  vMin = Math.floor((vMin - 4) / 10) * 10; vMax = Math.ceil((vMax + 4) / 10) * 10;
+  function X(i) { return L + (i / (N - 1)) * PLOT_W; }
+  function Y(v) { return T + (1 - (v - vMin) / (vMax - vMin)) * PLOT_H; }
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  /* Suavizado Catmull-Rom -> Bézier */
+  function smooth(pts) {
+    var d = "M " + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += " C " + c1x.toFixed(1) + " " + c1y.toFixed(1) + ", " + c2x.toFixed(1) + " " + c2y.toFixed(1) + ", " + p2[0].toFixed(1) + " " + p2[1].toFixed(1);
+    }
+    return d;
+  }
+  function bandPath(from, to) {
+    var top = [], bot = [];
+    for (var i = from; i <= to; i++) { top.push([X(i), Y(hi[i])]); bot.push([X(i), Y(lo[i])]); }
+    var d = smooth(top);
+    var rev = bot.slice().reverse();
+    d += " L " + rev[0][0].toFixed(1) + " " + rev[0][1].toFixed(1);
+    for (var k = 0; k < rev.length - 1; k++) {
+      var q0 = rev[Math.max(0, k - 1)], q1 = rev[k], q2 = rev[k + 1], q3 = rev[Math.min(rev.length - 1, k + 2)];
+      var a1x = q1[0] + (q2[0] - q0[0]) / 6, a1y = q1[1] + (q2[1] - q0[1]) / 6;
+      var a2x = q2[0] - (q3[0] - q1[0]) / 6, a2y = q2[1] - (q3[1] - q1[1]) / 6;
+      d += " C " + a1x.toFixed(1) + " " + a1y.toFixed(1) + ", " + a2x.toFixed(1) + " " + a2y.toFixed(1) + ", " + q2[0].toFixed(1) + " " + q2[1].toFixed(1);
+    }
+    return d + " Z";
+  }
+  function linePath(from, to) {
+    var pts = [];
+    for (var i = from; i <= to; i++) pts.push([X(i), Y(centro[i])]);
+    return smooth(pts);
+  }
+
+  /* ---- Ejes y rejilla ---- */
+  var grid = document.getElementById("grid");
+  var steps = 5;
+  for (var g = 0; g <= steps; g++) {
+    var v = vMin + (vMax - vMin) * g / steps, y = Y(v);
+    el("line", { x1: L, y1: y, x2: W - R, y2: y, "class": "grid" }, grid);
+    var t = el("text", { x: L - 8, y: y + 3.5, "text-anchor": "end", "class": "tick" }, grid);
+    t.textContent = fmt.format(v);
+  }
+  el("line", { x1: L, y1: T + PLOT_H, x2: W - R, y2: T + PLOT_H, "class": "axis" }, grid);
+  var xLabels = [0, 9, 19, 29, 39];
+  xLabels.forEach(function (i) {
+    var tx = el("text", { x: X(i), y: H - 22, "text-anchor": "middle", "class": "tick" }, grid);
+    tx.textContent = "Día " + (i + 1);
+  });
+  var lab = el("text", { x: L + PLOT_W / 2, y: H - 6, "text-anchor": "middle", "class": "axis-label" }, grid);
+  lab.textContent = "Días · 30 observados + 10 de pronóstico";
+
+  /* ---- Banda y líneas ---- */
+  var bandObs = document.getElementById("bandObs");
+  var bandFc = document.getElementById("bandFc");
+  el("path", { d: bandPath(0, N_OBS - 1), "class": "band-obs" }, bandObs);
+  el("path", { d: bandPath(N_OBS - 1, N - 1), "class": "band-fc" }, bandFc);
+  var linesObs = document.getElementById("linesObs");
+  var linesFc = document.getElementById("linesFc");
+  el("path", { d: linePath(0, N_OBS - 1), "class": "line-obs" }, linesObs);
+  el("path", { d: linePath(N_OBS - 1, N - 1), "class": "line-fc" }, linesFc);
+
+  /* ---- Línea divisoria observado / pronóstico ---- */
+  var labels = document.getElementById("labels");
+  var sx = X(N_OBS - 1);
+  el("line", { x1: sx, y1: T, x2: sx, y2: T + PLOT_H, "class": "split" }, labels);
+  var st = el("text", { x: sx + 6, y: T + 12, "class": "split-label" }, labels);
+  st.textContent = "PRONÓSTICO";
+
+  /* ---- Puntos ---- */
+  var dots = document.getElementById("dots");
+  for (var d = 0; d < N; d++) {
+    el("circle", { cx: X(d), cy: Y(centro[d]), r: d < N_OBS ? 2.6 : 3, "class": d < N_OBS ? "dot-obs" : "dot-fc" }, dots);
+  }
+
+  /* ---- Hover: valor central + rango ---- */
+  var wrap = document.getElementById("wrap");
+  var tip = document.getElementById("tip");
+  var hoverLayer = document.getElementById("hoverLayer");
+  var guide = el("line", { x1: 0, y1: T, x2: 0, y2: T + PLOT_H, "class": "guide", visibility: "hidden" }, hoverLayer);
+  var hdot = el("circle", { r: 5, "class": "hover-dot", visibility: "hidden" }, hoverLayer);
+  var svg = document.getElementById("chart");
+
+  function nearest(evt) {
+    var r = svg.getBoundingClientRect();
+    var px = (evt.clientX - r.left) * (W / r.width);
+    var idx = Math.round((px - L) / PLOT_W * (N - 1));
+    return Math.max(0, Math.min(N - 1, idx));
+  }
+  function showTip(evt) {
+    var i = nearest(evt);
+    var isFc = i >= N_OBS;
+    guide.setAttribute("x1", X(i)); guide.setAttribute("x2", X(i));
+    guide.setAttribute("visibility", "visible");
+    hdot.setAttribute("cx", X(i)); hdot.setAttribute("cy", Y(centro[i]));
+    hdot.setAttribute("visibility", "visible");
+    tip.innerHTML = '<div class="t-title">Día ' + (i + 1) + (isFc ? " · Pronóstico" : " · Observado") + '</div>' +
+      '<div class="t-val">' + fmt.format(centro[i]) + '</div>' +
+      '<div class="t-range">Rango: ' + fmt.format(lo[i]) + ' – ' + fmt.format(hi[i]) + '</div>';
+    var wr = wrap.getBoundingClientRect();
+    tip.style.left = ((evt.clientX - wr.left) / wr.width * 100) + "%";
+    tip.style.top = ((Y(centro[i]) / H) * 100) + "%";
+    tip.classList.add("show");
+  }
+  function hideTip() {
+    tip.classList.remove("show");
+    guide.setAttribute("visibility", "hidden");
+    hdot.setAttribute("visibility", "hidden");
+  }
+  svg.addEventListener("mousemove", showTip);
+  svg.addEventListener("mouseleave", hideTip);
+  svg.addEventListener("touchmove", function (e) { if (e.touches[0]) showTip(e.touches[0]); }, { passive: true });
+  svg.addEventListener("touchend", hideTip);
+
+  /* ---- Animación de entrada ---- */
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function start() {
+    document.getElementById("bandObs").classList.add("go");
+    document.getElementById("linesObs").classList.add("go");
+    document.getElementById("bandFc").classList.add("open");
+    document.getElementById("linesFc").classList.add("open");
+    document.getElementById("dots").classList.add("go");
+  }
+  if (reduced) { start(); }
+  else { requestAnimationFrame(function () { requestAnimationFrame(start); }); }
+})();
+</script>
+</body>
+</html>

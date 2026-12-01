@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Árbol plegable — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .nodo{cursor:pointer}
+  .nodo circle{transition:fill .3s}
+  .nodo:hover circle{stroke:#fff;stroke-width:2}
+  .enlace{stroke:#3fc1c7;stroke-width:1.5;fill:none;transition:opacity .4s}
+  .peor{animation:late 1.6s ease-in-out infinite}
+  @keyframes late{0%,100%{opacity:1}50%{opacity:.4}}
+  .mejor{animation:destella 1.6s ease-in-out infinite}
+  @keyframes destella{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Árbol plegable · la jerarquía del proyecto</h1>
+  <p class="desc">Dirección → unidad → equipo → persona. Cada nodo lleva su puntuación; haz clic para plegar o desplegar. El peor late en rojo y el mejor destella en verde.</p>
+  <svg id="svg" viewBox="0 0 640 420" role="img" aria-label="Árbol plegable">
+    <g id="enlaces"></g>
+    <g id="nodos"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  function N(n,v,hijos){ return {n:n,v:v,hijos:hijos||[],abierto:true}; }
+  var raiz=N('Dirección',88,[
+    N('Unidad A',92,[N('Equipo 1',94,[N('Persona 1',96),N('Persona 2',92)]),N('Equipo 2',90,[N('Persona 3',91),N('Persona 4',89)])]),
+    N('Unidad B',84,[N('Equipo 3',86,[N('Persona 5',88),N('Persona 6',84)]),N('Equipo 4',82,[N('Persona 7',83),N('Persona 8',81)])]),
+    N('Unidad C',79,[N('Equipo 5',81,[N('Persona 9',84),N('Persona 10',78)]),N('Equipo 6',77,[N('Persona 11',79),N('Persona 12',68)])]),
+    N('Unidad D',90,[N('Equipo 7',91,[N('Persona 13',93),N('Persona 14',89)])])
+  ]);
+  var gE=document.getElementById('enlaces'), gN=document.getElementById('nodos');
+  function visibles(nodo,lista){
+    lista.push(nodo);
+    if(nodo.abierto) nodo.hijos.forEach(function(h){ visibles(h,lista); });
+    return lista;
+  }
+  function color(v){ return v>=90?'#1baf7a':v>=80?'#14b8d4':v>=70?'#f5a623':'#e34948'; }
+  function dibujar(){
+    gE.innerHTML=''; gN.innerHTML='';
+    var lista=visibles(raiz,[]);
+    // posiciones: x por profundidad, y por orden de hoja
+    var pos=new Map(), y=0;
+    function colocar(nodo,prof){
+      var x=70+prof*130;
+      if(!nodo.abierto || nodo.hijos.length===0){ pos.set(nodo,{x:x,y:40+y*44}); y++; return pos.get(nodo); }
+      var hijos=nodo.hijos.map(function(h){ return colocar(h,prof+1); });
+      var cy=(hijos[0].y+hijos[hijos.length-1].y)/2;
+      pos.set(nodo,{x:x,y:cy});
+      return pos.get(nodo);
+    }
+    colocar(raiz,0);
+    var peor=null, mejor=null;
+    lista.forEach(function(n){ if(!peor||n.v<peor.v) peor=n; if(!mejor||n.v>mejor.v) mejor=n; });
+    lista.forEach(function(n){
+      var p=pos.get(n);
+      n.hijos.forEach(function(h){
+        if(!n.abierto) return;
+        var q=pos.get(h);
+        var path=document.createElementNS(NS,'path');
+        path.setAttribute('d','M '+p.x+' '+p.y+' C '+(p.x+60)+' '+p.y+', '+(q.x-60)+' '+q.y+', '+q.x+' '+q.y);
+        path.setAttribute('class','enlace');
+        gE.appendChild(path);
+      });
+      var g=document.createElementNS(NS,'g');
+      g.setAttribute('class','nodo');
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',n.hijos.length?11:8);
+      c.setAttribute('fill',color(n.v));
+      if(n===peor && !reduce) c.setAttribute('class','peor');
+      if(n===mejor && !reduce) c.setAttribute('class','mejor');
+      g.appendChild(c);
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('x',p.x+16); t.setAttribute('y',p.y+4); t.setAttribute('fill','#e6edf4');
+      t.setAttribute('font-size','12'); t.textContent=n.n+' · '+n.v;
+      g.appendChild(t);
+      if(n.hijos.length){
+        var s=document.createElementNS(NS,'text');
+        s.setAttribute('x',p.x); s.setAttribute('y',p.y+4); s.setAttribute('fill','#0d1620');
+        s.setAttribute('font-size','12'); s.setAttribute('font-weight','700'); s.setAttribute('text-anchor','middle');
+        s.textContent=n.abierto?'−':'+';
+        g.appendChild(s);
+      }
+      g.addEventListener('click',function(){ if(n.hijos.length){ n.abierto=!n.abierto; dibujar(); } });
+      gN.appendChild(g);
+    });
+  }
+  dibujar();
+})();
+</script>
+</body>
+</html>

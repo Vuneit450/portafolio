@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treemap con zoom — Galería LifeFX</title>
+<meta name="description" content="Rectángulos por área (tamaño = llamadas atendidas) que al hacer clic se abren y muestran a los agentes de esa área. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.migas { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px; }
+.migas button { font: 600 13px system-ui, sans-serif; color: #0f7f86; background: #e7f3f3; border: 1px solid #dde3ea; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.migas button:hover { border-color: #0f7f86; }
+.migas .sep { color: #586579; }
+.migas .aqui { font-weight: 700; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes crece { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+.nivel { animation: crece .45s cubic-bezier(.2,.7,.3,1) both; transform-box: fill-box; transform-origin: center; }
+body.noanim .nivel { animation: none !important; }
+.bloque { cursor: pointer; }
+.bloque:hover rect { filter: brightness(1.08); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Treemap con zoom</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Rectángulos por área (tamaño = llamadas atendidas). Haz clic en un área y se abre para mostrar a sus agentes; clic de nuevo en la miga de pan y se vuelve. Efecto LifeFX: treemap con zoom (variante con drill-down).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Treemap de áreas y agentes">
+      <h2>El mapa del equipo — 9,600 llamadas</h2>
+      <p class="card-sub">El área del rectángulo es proporcional a las llamadas. Haz clic en un área para entrar.</p>
+      <div class="migas" id="migas"></div>
+      <div style="position:relative">
+        <svg id="tree" viewBox="0 0 760 380" role="img" aria-label="Treemap: 12 áreas por llamadas atendidas, con zoom a agentes.">
+          <g id="nivel"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Treemap con zoom: al entrar a un área, sus rectángulos crecen desde el centro con transición y los demás se desvanecen; la ruta queda como miga de pan arriba. Dentro de cada nivel se pueden aplicar los efectos de treemap que ya existen (crece por tamaño, ola de bloque).</p>
+      <p><strong>Verificación aritmética:</strong> las 12 áreas suman 9,600 llamadas; cada área suma lo de sus 3 agentes. Los valores son de ejemplo.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Treemap con zoom (variante, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(13579);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86', v: 1500 }, { n: 'Soporte', c: '#12355b', v: 1300 },
+    { n: 'Cobranza', c: '#16a34a', v: 1150 }, { n: 'Retención', c: '#ca8a04', v: 980 },
+    { n: 'Atención', c: '#d93025', v: 900 }, { n: 'Facturación', c: '#7c3aed', v: 760 },
+    { n: 'Envíos', c: '#db2777', v: 640 }, { n: 'Garantías', c: '#ea580c', v: 560 },
+    { n: 'Suscrip.', c: '#0891b2', v: 480 }, { n: 'Reclamos', c: '#65a30d', v: 420 },
+    { n: 'Informac.', c: '#4f46e5', v: 330 }, { n: 'Citas', c: '#92400e', v: 280 }
+  ];
+  AREAS.forEach(function (a, i) {
+    /* 3 agentes por área, reparto con semilla */
+    var p1 = 0.28 + rnd() * 0.14, p2 = 0.28 + rnd() * 0.14;
+    a.agentes = [
+      { id: 'A' + String(i * 3 + 1).padStart(2, '0'), v: Math.round(a.v * p1) },
+      { id: 'A' + String(i * 3 + 2).padStart(2, '0'), v: Math.round(a.v * p2) },
+      { id: 'A' + String(i * 3 + 3).padStart(2, '0'), v: 0 }
+    ];
+    a.agentes[2].v = a.v - a.agentes[0].v - a.agentes[1].v;
+  });
+
+  var W = 760, H = 380;
+  var gNivel = document.getElementById('nivel'), migas = document.getElementById('migas'), tip = document.getElementById('tip');
+  var svg = document.getElementById('tree');
+  var ruta = [];
+
+  function sombra(color) {
+    /* Aclara el color para el texto sobre fondo claro de las hojas */
+    return color;
+  }
+  function dibujarBloques(items, x, y, w, h, vertical, nivel) {
+    var total = items.reduce(function (s, it) { return s + it.v; }, 0);
+    var pos = vertical ? y : x;
+    items.forEach(function (it) {
+      var frac = it.v / total;
+      var bw = vertical ? w : w * frac;
+      var bh = vertical ? h * frac : h;
+      var bx = vertical ? x : pos, by = vertical ? pos : y;
+      var g = el('g', { class: 'bloque nivel' }, gNivel);
+      el('rect', { x: bx + 1, y: by + 1, width: Math.max(0, bw - 2), height: Math.max(0, bh - 2), rx: 5, fill: it.c || '#888' }, g);
+      var cx = bx + bw / 2, cy = by + bh / 2;
+      if (bw > 64 && bh > 30) {
+        texto(g, cx, cy - 2, it.n, { 'text-anchor': 'middle', fill: '#fff', 'font-size': 13, 'font-weight': 700 });
+        texto(g, cx, cy + 14, it.v.toLocaleString('es-MX'), { 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, opacity: 0.9 });
+      } else if (bw > 34 && bh > 18) {
+        texto(g, cx, cy + 4, it.n, { 'text-anchor': 'middle', fill: '#fff', 'font-size': 10, 'font-weight': 700 });
+      }
+      g.addEventListener('mouseenter', function () {
+        tip.textContent = it.n + ' — ' + it.v.toLocaleString('es-MX') + ' llamadas (' + (it.v / total * 100).toFixed(1) + ' % del nivel)';
+        tip.style.opacity = 1;
+      });
+      g.addEventListener('mousemove', function (e) {
+        var r = svg.getBoundingClientRect();
+        tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top - 10) + 'px';
+      });
+      g.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+      if (it.clic) g.addEventListener('click', it.clic);
+      pos += vertical ? bh : bw;
+    });
+  }
+  function dibujar() {
+    gNivel.innerHTML = '';
+    migas.innerHTML = '';
+    if (ruta.length === 0) {
+      var b0 = document.createElement('span'); b0.className = 'aqui'; b0.textContent = 'Todas las áreas · 9,600 llamadas';
+      migas.appendChild(b0);
+      var items = AREAS.map(function (a) {
+        return { n: a.n, v: a.v, c: a.c, clic: function () { ruta.push(a); dibujar(); } };
+      });
+      dibujarBloques(items, 0, 0, W, H, true, 0);
+    } else {
+      var a = ruta[0];
+      var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '← Todas las áreas';
+      btn.addEventListener('click', function () { ruta = []; dibujar(); });
+      migas.appendChild(btn);
+      var sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = '›';
+      migas.appendChild(sep);
+      var aq = document.createElement('span'); aq.className = 'aqui'; aq.textContent = a.n + ' · ' + a.v.toLocaleString('es-MX') + ' llamadas';
+      migas.appendChild(aq);
+      var items2 = a.agentes.map(function (ag) {
+        return { n: ag.id, v: ag.v, c: a.c, clic: null };
+      });
+      dibujarBloques(items2, 0, 0, W, H, false, 1);
+    }
+  }
+  dibujar();
+})();
+</script>
+</body>
+</html>

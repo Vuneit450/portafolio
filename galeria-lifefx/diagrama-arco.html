@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagrama de arco — Galería LifeFX</title>
+<meta name="description" content="Las 12 áreas en una línea horizontal y arcos encima: un arco de A a B significa transferencias de A a B, y su altura y grosor es el volumen. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+.kpi { border: 1px solid #dde3ea; border-radius: 10px; padding: 10px 12px; }
+.kpi .l { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #586579; }
+.kpi .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes entra { from { opacity: 0; } to { opacity: 1; } }
+.arco { animation: entra .5s ease-out both; }
+.nodo { animation: entra .5s ease-out both; }
+body.noanim .arco, body.noanim .nodo { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Diagrama de arco</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Las 12 áreas en una línea horizontal y arcos encima de ella: un arco de A a B significa transferencias de A a B, y su altura y grosor es el volumen. Es la versión ordenada del chord: sin cruces por debajo de la línea, se lee de izquierda a derecha. Efecto LifeFX: diagrama de arco (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Transferencias entre áreas en una línea">
+      <h2>Las transferencias, en orden</h2>
+      <p class="card-sub">Pasa el cursor sobre un área y solo sus arcos quedan visibles; un pulso viaja por el arco más grueso.</p>
+      <div style="position:relative">
+        <svg id="arcos" viewBox="0 0 760 400" role="img" aria-label="Diagrama de arco: transferencias entre 12 áreas.">
+          <g id="gArcos"></g>
+          <g id="gNodos"></g>
+          <g id="gPulso"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Transferencias totales</div><div class="v" id="kTot">—</div></div>
+        <div class="kpi"><div class="l">Arco más grueso</div><div class="v" id="kPar" style="font-size:16px">—</div></div>
+        <div class="kpi"><div class="l">Arcos dibujados</div><div class="v" id="kN">—</div></div>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Diagrama de arco: los arcos se dibujan en abanico al cargar, del más grueso al más fino; al pasar el cursor sobre un área, solo sus arcos quedan visibles; un pulso viaja por el arco más grueso. La altura y el grosor son proporcionales al dato.</p>
+      <p><strong>Verificación aritmética:</strong> la matriz de transferencias es la misma del chord de esta galería (misma semilla), así que los totales coinciden entre ambos gráficos. Solo se dibujan los 40 arcos más gruesos para que se lea.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Diagrama de arco (nuevo, costo bajo-medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(4242);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' },
+    { n: 'Envíos', c: '#db2777' }, { n: 'Garantías', c: '#ea580c' }, { n: 'Suscrip.', c: '#0891b2' },
+    { n: 'Reclamos', c: '#65a30d' }, { n: 'Informac.', c: '#4f46e5' }, { n: 'Citas', c: '#92400e' }
+  ];
+  var N = AREAS.length;
+  var M = [];
+  for (var i = 0; i < N; i++) {
+    M[i] = [];
+    for (var j = 0; j < N; j++) {
+      if (i === j) { M[i][j] = 0; continue; }
+      var base = 20 + rnd() * 120;
+      if (Math.abs(i - j) === 1 || Math.abs(i - j) === N - 1) base *= 2.2;
+      if ((i === 0 && j === 1) || (i === 1 && j === 0)) base *= 1.8;
+      M[i][j] = Math.round(base);
+    }
+  }
+  var Y = 320, L = 60, R = 700;
+  var XS = AREAS.map(function (_, i) { return L + i * (R - L) / (N - 1); });
+  var gArcos = document.getElementById('gArcos'), gNodos = document.getElementById('gNodos'), gPulso = document.getElementById('gPulso');
+  var svg = document.getElementById('arcos'), tip = document.getElementById('tip');
+
+  /* Línea base */
+  el('line', { x1: L - 20, y1: Y, x2: R + 20, y2: Y, stroke: '#c3ccd6', 'stroke-width': 2 }, gNodos);
+
+  /* Arcos: todos los pares dirigidos, solo los 40 más gruesos */
+  var pares = [];
+  for (var i2 = 0; i2 < N; i2++) for (var j2 = 0; j2 < N; j2++) if (M[i2][j2]) pares.push({ i: i2, j: j2, v: M[i2][j2] });
+  pares.sort(function (a, b) { return b.v - a.v; });
+  var top40 = pares.slice(0, 40);
+  var maxV = top40[0].v, minV = top40[top40.length - 1].v;
+  var arcos = top40.map(function (p, idx) {
+    var x0 = XS[p.i], x1 = XS[p.j];
+    var dist = Math.abs(x1 - x0);
+    var h = 30 + (p.v / maxV) * 190 + dist * 0.12;
+    var mx = (x0 + x1) / 2;
+    var d = 'M' + x0.toFixed(1) + ' ' + Y + ' Q' + mx.toFixed(1) + ' ' + (Y - 2 * h).toFixed(1) + ' ' + x1.toFixed(1) + ' ' + Y;
+    var grosor = 1 + (p.v / maxV) * 6;
+    var path = el('path', {
+      d: d, fill: 'none', stroke: AREAS[p.i].c, 'stroke-width': grosor.toFixed(1), opacity: 0.5,
+      class: 'arco', style: RM ? 'cursor:pointer' : 'cursor:pointer;animation-delay:' + (idx * 0.02).toFixed(2) + 's'
+    }, gArcos);
+    return { p: p, path: path, d: d };
+  });
+  arcos.forEach(function (a) {
+    a.path.addEventListener('mouseenter', function () {
+      tip.textContent = AREAS[a.p.i].n + ' → ' + AREAS[a.p.j].n + ': ' + a.p.v.toLocaleString('es-MX') + ' transferencias';
+      tip.style.opacity = 1;
+    });
+    a.path.addEventListener('mousemove', function (e) {
+      var r = svg.getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top - 10) + 'px';
+    });
+    a.path.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+  });
+  /* Nodos */
+  AREAS.forEach(function (a, i) {
+    var c = el('circle', { cx: XS[i], cy: Y, r: 8, fill: a.c, stroke: '#fff', 'stroke-width': 2, class: 'nodo', style: 'cursor:pointer' }, gNodos);
+    texto(gNodos, XS[i], Y + 24, a.n, { 'text-anchor': 'middle', fill: '#142033', 'font-size': 11, 'font-weight': 600 });
+    c.addEventListener('mouseenter', function () {
+      arcos.forEach(function (ar) {
+        var on = ar.p.i === i || ar.p.j === i;
+        ar.path.setAttribute('opacity', on ? 0.85 : 0.06);
+      });
+    });
+    c.addEventListener('mouseleave', function () {
+      arcos.forEach(function (ar) { ar.path.setAttribute('opacity', 0.5); });
+    });
+  });
+  /* Pulso por el arco más grueso */
+  var guia = el('path', { d: arcos[0].d, fill: 'none', stroke: 'none' }, gPulso);
+  if (!RM && typeof guia.getTotalLength === 'function') {
+    var len = guia.getTotalLength();
+    var bola = el('circle', { r: 5, fill: '#fff', stroke: AREAS[arcos[0].p.i].c, 'stroke-width': 2 }, gPulso);
+    var t0 = null;
+    (function ciclo(ts) {
+      if (document.hidden) { requestAnimationFrame(ciclo); return; }
+      if (t0 === null) t0 = ts;
+      var u = ((ts - t0) / 1000 * 0.22) % 1;
+      var pto = guia.getPointAtLength(u * len);
+      bola.setAttribute('cx', pto.x.toFixed(1)); bola.setAttribute('cy', pto.y.toFixed(1));
+      requestAnimationFrame(ciclo);
+    })(performance.now());
+  }
+  var total = 0; for (var i3 = 0; i3 < N; i3++) for (var j3 = 0; j3 < N; j3++) total += M[i3][j3];
+  document.getElementById('kTot').textContent = total.toLocaleString('es-MX');
+  document.getElementById('kPar').textContent = AREAS[arcos[0].p.i].n + ' → ' + AREAS[arcos[0].p.j].n + ' · ' + arcos[0].p.v.toLocaleString('es-MX');
+  document.getElementById('kN').textContent = '40 / ' + pares.length;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globo giratorio 3D · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+svg.arrastrando{cursor:grabbing}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Globo giratorio 3D</h1>
+  <p class="sub">Los datos sobre una esfera: el globo gira solo, se puede arrastrar (con inercia) y los puntos aparecen al entrar al lado visible. Arrastra para girarlo.</p>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Globo terráqueo giratorio con ciudades"></svg>
+  <div class="leyenda"><span>● Ciudades (tamaño ∝ índice de actividad) · Arcos: rutas entre sedes</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). Proyección ortográfica en SVG, sin WebGL.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var R = 225, CX = 480, CY = 250;
+  var rotLon = -100, rotLat = 18, vel = 0, arrastrando = false, ultimoX = 0, pausaHasta = 0;
+  var gBase = K.el('g', {}, svg);
+  var gArcos = K.el('g', {}, svg);
+  var gPuntos = K.el('g', {}, svg);
+  var halo = K.el('circle', { cx: CX, cy: CY, r: R + 14, fill: 'none', stroke: '#b9d2e4', 'stroke-width': 1, opacity: 0.6 }, gBase);
+  var disco = K.el('circle', { cx: CX, cy: CY, r: R, fill: '#dcebf5' }, gBase);
+  var gPaises = K.el('g', {}, gBase);
+  var paisPaths = M.paises.map(function (p) {
+    return K.el('path', { fill: '#f4f8fb', stroke: '#b9d2e4', 'stroke-width': 0.5 }, gPaises);
+  });
+  var RUTAS = [
+    ['Ciudad de México', 'Nueva York'], ['Londres', 'Nueva York'],
+    ['São Paulo', 'Londres'], ['Mumbai', 'Dubái'], ['Tokio', 'Sídney']
+  ];
+  var ciudad = {};
+  M.ciudades.forEach(function (c) { ciudad[c.n] = c; });
+  var arcoPaths = RUTAS.map(function (r) {
+    return K.el('path', { fill: 'none', stroke: '#0f7f86', 'stroke-width': 1.6, opacity: 0.8 }, gArcos);
+  });
+  var puntoEls = M.ciudades.map(function (c) {
+    var el = K.el('circle', { r: 2 + 4 * (c.v / 100), fill: '#12355b', stroke: '#fff', 'stroke-width': 1 }, gPuntos);
+    el.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + c.n + '</b><br>Índice de actividad: ' + c.v + ' / 100');
+    });
+    el.addEventListener('mouseleave', K.ocultarTip);
+    return { el: el, c: c };
+  });
+
+  function dibujar() {
+    M.paises.forEach(function (p, i) {
+      paisPaths[i].setAttribute('d', K.paisPath(p, function (lo, la) { return K.ortho(lo, la, rotLon, rotLat); }));
+    });
+    RUTAS.forEach(function (r, i) {
+      var a = ciudad[r[0]], b = ciudad[r[1]];
+      var pts = K.granCirculo(a, b, 40);
+      var d = '';
+      pts.forEach(function (pt) {
+        var q = K.ortho(pt[0], pt[1], rotLon, rotLat);
+        if (!q.vis) { var l = K.alLimbo(q); q = { x: l.x, y: l.y }; }
+        d += (d ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+      });
+      arcoPaths[i].setAttribute('d', d);
+    });
+    puntoEls.forEach(function (o) {
+      var q = K.ortho(o.c.lon, o.c.lat, rotLon, rotLat);
+      o.el.setAttribute('cx', q.x.toFixed(1));
+      o.el.setAttribute('cy', q.y.toFixed(1));
+      o.el.setAttribute('opacity', q.vis ? (0.35 + 0.65 * q.cos).toFixed(2) : 0);
+    });
+  }
+
+  svg.addEventListener('pointerdown', function (e) {
+    arrastrando = true; ultimoX = e.clientX; vel = 0;
+    svg.classList.add('arrastrando'); svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!arrastrando) return;
+    var dx = e.clientX - ultimoX; ultimoX = e.clientX;
+    rotLon += dx * 0.35; vel = dx * 0.35;
+  });
+  function soltar() {
+    if (!arrastrando) return;
+    arrastrando = false; svg.classList.remove('arrastrando');
+    pausaHasta = performance.now() + 2000; // retoma el giro solo a los 2 s
+  }
+  svg.addEventListener('pointerup', soltar);
+  svg.addEventListener('pointercancel', soltar);
+
+  var ultimo = 0, frame = 0;
+  function tick(ts) {
+    var dt = ultimo ? Math.min(0.05, (ts - ultimo) / 1000) : 0; ultimo = ts;
+    if (!document.hidden) {
+      if (!arrastrando) {
+        if (Math.abs(vel) > 0.01) { rotLon += vel; vel *= 0.95; }
+        else if (ts > pausaHasta && !K.reducido) { rotLon += 0.12; }
+      }
+      if (++frame % 2 === 0) dibujar(); // 30 fps bastan para el giro
+    }
+    requestAnimationFrame(tick);
+  }
+  dibujar();
+  svg.style.opacity = 0;
+  svg.style.transition = 'opacity .8s ease';
+  requestAnimationFrame(function () { svg.style.opacity = 1; });
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

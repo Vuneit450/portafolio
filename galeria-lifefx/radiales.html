@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras radiales — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.rbar{transform-box:fill-box;transform-origin:center bottom;animation:crece .8s cubic-bezier(.3,.7,.3,1) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.hora-lab{font-size:11px;font-weight:600;fill:var(--fg)}
+.centro{font-size:13px;font-weight:700;fill:var(--navy);text-anchor:middle}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barras radiales</h1>
+  <p class="sub">Una gráfica de barras doblada en círculo: las categorías van alrededor y el valor es la longitud radial. Perfecta para datos cíclicos — aquí, 24 horas del día como un reloj. El anillo punteado marca la media.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Barras radiales: valor por hora del día"></svg>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[2,1,1,1,1,2,4,8,14,22,30,34,32,28,26,24,22,18,12,8,5,4,3,2];
+  var CX=360, CY=225, R0=62, SCALE=3.6, MAX=34;
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  var media=DATA.reduce(function(a,b){return a+b;},0)/DATA.length;
+  // anillo de la media
+  var ring=el('circle',{cx:CX,cy:CY,r:R0+media*SCALE,fill:'none',stroke:'#f59e0b','stroke-width':2,'stroke-dasharray':'6 5'});
+  svg.appendChild(ring);
+  var ringLab=el('text',{x:CX,y:CY-(R0+media*SCALE)-6,'text-anchor':'middle',fill:'#f59e0b','font-weight':'700'});
+  ringLab.textContent='Media';
+  svg.appendChild(ringLab);
+  DATA.forEach(function(v,i){
+    var a=i*15, len=v*SCALE;
+    var g=el('g',{transform:'rotate('+a+' '+CX+' '+CY+')'});
+    var r=el('rect',{x:CX-6,y:CY-R0-len,width:12,height:Math.max(1,len),rx:6,fill:v>=28?'#0f7f86':(v>=12?'#14B8D4':'#12355b'),class:'rbar',opacity:.92});
+    r.style.animationDelay=(i*0.05)+'s';
+    g.appendChild(r); svg.appendChild(g);
+    if(i%3===0){
+      var rad=(a-90)*Math.PI/180, lr=R0+MAX*SCALE+22;
+      var t=el('text',{class:'hora-lab',x:CX+Math.cos(rad)*lr,y:CY+Math.sin(rad)*lr+4,'text-anchor':'middle'});
+      t.textContent=String(i).padStart(2,'0')+'h';
+      svg.appendChild(t);
+    }
+  });
+  var c1=el('text',{class:'centro',x:CX,y:CY-4}); c1.textContent='24 horas';
+  var c2=el('text',{class:'centro',x:CX,y:CY+14}); c2.textContent='pico 11 h';
+  svg.appendChild(c1); svg.appendChild(c2);
+})();
+</script>
+</body>
+</html>

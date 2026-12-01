@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coordenadas paralelas — Galería LifeFX</title>
+<meta name="description" content="Cada agente es una línea que cruza 6 ejes verticales; se ven patrones imposibles en un scatter de 2 variables. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes dibuja { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+.linea { animation: dibuja 1.1s ease-out both; }
+.linea--peor { animation: dibuja 1.1s ease-out both; }
+body.noanim .linea, body.noanim .linea--peor { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Coordenadas paralelas</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Cada agente es una línea que cruza 6 ejes verticales. Las líneas de los mejores agentes se ven arriba en casi todos los ejes; las de los que necesitan apoyo caen en varios. En todos los ejes, arriba es mejor. Efecto LifeFX: coordenadas paralelas (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Perfil de cada agente en 6 métricas">
+      <h2>El perfil completo de cada agente</h2>
+      <p class="card-sub">Arrastra un rango sobre un eje para quedarte solo con las líneas que pasan por ahí. El agente con el nivel de servicio más bajo queda en rojo fijo para comparar.</p>
+      <div style="position:relative">
+        <svg id="pc" viewBox="0 0 760 400" role="img" aria-label="Coordenadas paralelas: 36 agentes en 6 ejes de métricas.">
+          <g id="ejes"></g>
+          <g id="lineas"></g>
+          <g id="brush"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="ctrl">
+        <button id="limpiar" type="button">Quitar filtro</button>
+        <span class="sel" id="sel">36 agentes visibles</span>
+      </div>
+      <div class="leyenda" id="leyenda"></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Coordenadas paralelas: las líneas se dibujan de izquierda a derecha al cargar; al arrastrar un rango sobre un eje (brush), solo quedan las líneas que pasan por ahí y el resto se atenúa. El peor agente queda en rojo fijo para comparar.</p>
+      <p><strong>Verificación aritmética:</strong> 36 líneas × 6 ejes = 216 puntos; cada eje se normaliza con su propio mínimo y máximo (arriba siempre es mejor: en tiempo de llamada y espera, el eje está invertido).</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Coordenadas paralelas (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(60606);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  var EJES = [
+    { k: 'ns', n: 'Nivel de servicio', min: 65, max: 100, inv: false, fmt: function (v) { return v.toFixed(1) + ' %'; } },
+    { k: 'tmo', n: 'Tiempo de llamada', min: 250, max: 950, inv: true, fmt: function (v) { return Math.round(v) + ' s'; } },
+    { k: 'asa', n: 'Espera (ASA)', min: 0, max: 100, inv: true, fmt: function (v) { return Math.round(v) + ' s'; } },
+    { k: 'fcr', n: 'Resolución (FCR)', min: 15, max: 100, inv: false, fmt: function (v) { return v.toFixed(0) + ' %'; } },
+    { k: 'nps', n: 'Satisfacción (NPS)', min: -50, max: 90, inv: false, fmt: function (v) { return Math.round(v); } },
+    { k: 'enc', n: 'Encuestas', min: 0, max: 25, inv: false, fmt: function (v) { return v; } }
+  ];
+  var agentes = [];
+  for (var i = 0; i < 36; i++) {
+    var tmo = 300 + rnd() * 560;
+    var ns = 99 - (tmo - 300) * 0.032 + (rnd() - 0.5) * 9;
+    ns = Math.max(66, Math.min(99.5, ns));
+    var asa = Math.max(3, Math.min(96, 4 + (1 - (ns - 66) / 33) * 34 + (rnd() - 0.5) * 22));
+    var fcr = Math.max(18, Math.min(96, 30 + (ns - 66) * 1.15 + (rnd() - 0.5) * 16));
+    var nps = Math.max(-45, Math.min(85, -30 + (ns - 66) * 2.1 + (rnd() - 0.5) * 26));
+    var enc = Math.max(0, Math.round(2 + (ns - 66) * 0.45 + (rnd() - 0.5) * 7));
+    agentes.push({ id: 'A' + String(i + 1).padStart(2, '0'), area: AREAS[i % AREAS.length], ns: ns, tmo: tmo, asa: asa, fcr: fcr, nps: nps, enc: enc });
+  }
+  var peor = agentes.slice().sort(function (a, b) { return a.ns - b.ns; })[0];
+  peor.peor = true;
+
+  var W = 760, H = 400, L = 60, R = 60, T = 46, B = 340;
+  var XS = EJES.map(function (_, i) { return L + i * (W - L - R) / (EJES.length - 1); });
+  function norm(eje, v) {
+    var k = (v - eje.min) / (eje.max - eje.min);
+    if (eje.inv) k = 1 - k;
+    return k;
+  }
+  function yDe(eje, v) { return B - norm(eje, v) * (B - T); }
+
+  var gEjes = document.getElementById('ejes'), gLin = document.getElementById('lineas'), gBr = document.getElementById('brush');
+  var svg = document.getElementById('pc'), tip = document.getElementById('tip');
+  EJES.forEach(function (eje, i) {
+    var x = XS[i];
+    el('line', { x1: x, y1: T, x2: x, y2: B, stroke: '#c3ccd6', 'stroke-width': 1.5 }, gEjes);
+    texto(gEjes, x, T - 26, eje.n, { 'text-anchor': 'middle', fill: '#142033', 'font-size': 11, 'font-weight': 700 });
+    texto(gEjes, x, T - 12, eje.inv ? '(arriba = menos)' : '(arriba = más)', { 'text-anchor': 'middle', fill: '#586579', 'font-size': 10 });
+    texto(gEjes, x, B + 16, eje.fmt(eje.inv ? eje.min : eje.max), { 'text-anchor': 'middle', fill: '#586579', 'font-size': 10 });
+    texto(gEjes, x, B + 30, eje.fmt(eje.inv ? eje.max : eje.min), { 'text-anchor': 'middle', fill: '#586579', 'font-size': 10 });
+    /* Zona de brush */
+    var zona = el('rect', { x: x - 22, y: T, width: 44, height: B - T, fill: 'transparent', style: 'cursor:ns-resize' }, gEjes);
+    zona.addEventListener('pointerdown', function (ev) { iniciarBrush(i, ev); });
+  });
+  var lineas = agentes.map(function (a, idx) {
+    var d = EJES.map(function (eje, i) { return (i ? 'L' : 'M') + XS[i].toFixed(1) + ' ' + yDe(eje, a[eje.k]).toFixed(1); }).join(' ');
+    var p = el('path', {
+      d: d, fill: 'none', stroke: a.peor ? '#d93025' : a.area.c, 'stroke-width': a.peor ? 2.5 : 1.6,
+      opacity: a.peor ? 1 : 0.55, class: a.peor ? 'linea--peor' : 'linea',
+      style: RM ? 'cursor:pointer' : 'cursor:pointer;animation-delay:' + (idx * 0.02).toFixed(2) + 's'
+    }, gLin);
+    var len = p.getTotalLength ? p.getTotalLength() : 700;
+    p.style.setProperty('--len', len.toFixed(0));
+    p.setAttribute('stroke-dasharray', len.toFixed(0));
+    p.addEventListener('mouseenter', function () {
+      tip.textContent = a.id + ' · ' + a.area.n + ' — NS ' + a.ns.toFixed(1) + ' % · TMO ' + Math.round(a.tmo) + ' s · NPS ' + Math.round(a.nps);
+      tip.style.opacity = 1;
+    });
+    p.addEventListener('mousemove', function (e) {
+      var r = svg.getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top - 10) + 'px';
+    });
+    p.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    return { a: a, p: p };
+  });
+
+  var filtro = null;
+  function aplicarFiltro() {
+    var vis = 0;
+    lineas.forEach(function (ln) {
+      var ok = true;
+      if (filtro) {
+        var v = norm(EJES[filtro.eje], ln.a[EJES[filtro.eje].k]);
+        ok = v >= filtro.lo && v <= filtro.hi;
+      }
+      ln.p.setAttribute('opacity', ok ? (ln.a.peor ? 1 : 0.85) : 0.07);
+      if (ok) vis++;
+    });
+    document.getElementById('sel').textContent = vis + ' agentes visibles' + (filtro ? ' · filtro en ' + EJES[filtro.eje].n : '');
+  }
+  function iniciarBrush(ejeIdx, ev) {
+    var rect = svg.getBoundingClientRect();
+    var y0 = (ev.clientY - rect.top) * (H / rect.height);
+    var sel = el('rect', { x: XS[ejeIdx] - 22, y: y0, width: 44, height: 0, fill: '#0f7f86', opacity: 0.18, stroke: '#0f7f86' }, gBr);
+    var mover = function (e2) {
+      var y = (e2.clientY - rect.top) * (H / rect.height);
+      var top = Math.min(y0, y), bot = Math.max(y0, y);
+      sel.setAttribute('y', Math.max(T, top)); sel.setAttribute('height', Math.min(B, bot) - Math.max(T, top));
+    };
+    var soltar = function (e2) {
+      var y = (e2.clientY - rect.top) * (H / rect.height);
+      var top = Math.max(T, Math.min(y0, y)), bot = Math.min(B, Math.max(y0, y));
+      if (bot - top > 6) {
+        var lo = (B - bot) / (B - T), hi = (B - top) / (B - T);
+        filtro = { eje: ejeIdx, lo: lo, hi: hi };
+      } else {
+        sel.remove();
+        filtro = null;
+      }
+      aplicarFiltro();
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+    };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    ev.preventDefault();
+  }
+  document.getElementById('limpiar').addEventListener('click', function () {
+    filtro = null; gBr.innerHTML = ''; aplicarFiltro();
+  });
+  var leg = document.getElementById('leyenda');
+  AREAS.forEach(function (a) { var s = document.createElement('span'); s.innerHTML = '<i class="dot" style="background:' + a.c + '"></i>' + a.n; leg.appendChild(s); });
+  var s2 = document.createElement('span'); s2.innerHTML = '<i class="dot" style="background:#d93025"></i>Peor NS (' + peor.id + ')'; leg.appendChild(s2);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bump chart · cambio de ranking — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f3f6f9;color:#142033;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#ffffff;border:1px solid #dfe6ec;border-radius:14px;padding:20px 22px;max-width:680px;width:100%;box-shadow:0 2px 10px rgba(18,53,91,.08)}
+  h1{font-size:18px;margin:0 0 4px;color:#12355b}
+  .desc{font-size:13px;color:#5a6b7d;margin:0 0 14px}
+  .controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+  button{background:#0f7f86;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.45;cursor:default}
+  button.sec{background:#fff;color:#0f7f86;border:1px solid #0f7f86}
+  #estado{font-size:13px;color:#142033;margin:8px 0 12px;min-height:18px}
+  #estado b{color:#12355b}
+  #estado .sube{color:#1baf7a;font-weight:700}
+  #estado .baja{color:#e34948;font-weight:700}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#8a9aad;margin:12px 0 0;text-align:right}
+  .linea{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;cursor:pointer;transition:opacity .25s,stroke-width .25s}
+  .equipo{transition:opacity .25s}
+  svg.enfocando .equipo{opacity:.12}
+  svg.enfocando .equipo.sel{opacity:1}
+  svg.enfocando .equipo.sel .linea{stroke-width:4}
+  .equipo.lider .linea{stroke-width:4.5}
+  .punto{cursor:pointer}
+  .punto text{fill:#fff;font-size:10px;font-weight:700;text-anchor:middle;pointer-events:none}
+  .etiqueta{font-size:12px;font-weight:600;pointer-events:none}
+  .etiqueta-izq{font-size:12px;font-weight:600}
+  .rejilla{stroke:#e3e9ef;stroke-width:1}
+  .columna{stroke:#eef2f5;stroke-width:1}
+  .num-rango{fill:#8a9aad;font-size:11px;text-anchor:end}
+  .et-periodo{fill:#5a6b7d;font-size:12px;text-anchor:middle}
+  .et-periodo.actual{fill:#0f7f86;font-weight:700}
+  .destello{animation:destello 1s ease-out both;transform-box:fill-box;transform-origin:center}
+  @keyframes destello{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(1.6)}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Bump chart · cambio de ranking</h1>
+  <p class="desc">Ocho equipos seguidos en 5 periodos: la línea no muestra el valor, muestra la POSICIÓN (1.º arriba, 8.º abajo). Cada cruce es un adelantamiento. Pulsa «Siguiente periodo» y observa quién sube, quién baja y quién toma el liderato.</p>
+  <div class="controles">
+    <button id="btnSig">Siguiente periodo</button>
+    <button id="btnAuto" class="sec">▶ Reproducir</button>
+    <button id="btnReset" class="sec">Reiniciar</button>
+  </div>
+  <p id="estado" aria-live="polite"></p>
+  <svg id="grafico" viewBox="0 0 640 360" role="img" aria-label="Bump chart: ranking de 8 equipos en 5 periodos">
+    <g id="fondo"></g>
+    <g id="cruces"></g>
+    <g id="equipos"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var fmt=function(n){return n.toLocaleString('es-MX');};
+
+  // Ranking por periodo (1 = líder). Cada periodo es una permutación de 1..8.
+  var PERIODOS=['Periodo 1','Periodo 2','Periodo 3','Periodo 4','Periodo 5'];
+  var EQUIPOS=[
+    {n:'Equipo A',color:'#0f7f86',ranks:[1,2,3,4,5]},
+    {n:'Equipo B',color:'#12355b',ranks:[2,1,1,2,3]},
+    {n:'Equipo C',color:'#e34948',ranks:[3,4,5,6,7]},
+    {n:'Equipo D',color:'#1baf7a',ranks:[4,3,2,1,1]},
+    {n:'Equipo E',color:'#eda100',ranks:[5,6,7,8,8]},
+    {n:'Equipo F',color:'#14B8D4',ranks:[6,5,4,3,2]},
+    {n:'Equipo G',color:'#7a5af8',ranks:[7,8,8,7,6]},
+    {n:'Equipo H',color:'#d6336c',ranks:[8,7,6,5,4]}
+  ];
+
+  var COL_X=[110,210,310,410,510];
+  var rankY=function(r){return 46+(r-1)*33;};
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('grafico');
+  var gFondo=document.getElementById('fondo');
+  var gCruces=document.getElementById('cruces');
+  var gEquipos=document.getElementById('equipos');
+
+  // Fondo: rejilla de rangos, columnas y etiquetas de periodo
+  function el(tag,attrs,padre){
+    var e=document.createElementNS(NS,tag);
+    for(var k in attrs) e.setAttribute(k,attrs[k]);
+    (padre||gFondo).appendChild(e); return e;
+  }
+  for(var r=1;r<=8;r++){
+    el('line',{x1:100,y1:rankY(r),x2:520,y2:rankY(r),'class':'rejilla'});
+    var t=el('text',{x:94,y:rankY(r)+4,'class':'num-rango'}); t.textContent=fmt(r)+'.º';
+  }
+  COL_X.forEach(function(x){ el('line',{x1:x,y1:36,x2:x,y2:292,'class':'columna'}); });
+  var etPeriodo=[];
+  PERIODOS.forEach(function(p,i){
+    var t=el('text',{x:COL_X[i],y:322,'class':'et-periodo'}); t.textContent=p; etPeriodo.push(t);
+  });
+  var tEje=el('text',{x:8,y:22,fill:'#8a9aad','font-size':11}); tEje.textContent='Posición';
+
+  // Un grupo por equipo: línea + puntos + etiqueta izquierda + etiqueta viajera
+  var grupos=[];
+  EQUIPOS.forEach(function(eq,i){
+    var g=document.createElementNS(NS,'g');
+    g.setAttribute('class','equipo'); g.setAttribute('data-i',i);
+    gEquipos.appendChild(g);
+    var path=document.createElementNS(NS,'path');
+    path.setAttribute('class','linea'); path.setAttribute('stroke',eq.color);
+    g.appendChild(path);
+    var gPuntos=document.createElementNS(NS,'g'); g.appendChild(gPuntos);
+    var tIzq=document.createElementNS(NS,'text');
+    tIzq.setAttribute('class','etiqueta-izq'); tIzq.setAttribute('x',8);
+    tIzq.setAttribute('y',rankY(eq.ranks[0])+4); tIzq.setAttribute('fill',eq.color);
+    tIzq.textContent=eq.n; g.appendChild(tIzq);
+    var tVia=document.createElementNS(NS,'text');
+    tVia.setAttribute('class','etiqueta'); tVia.setAttribute('fill',eq.color);
+    g.appendChild(tVia);
+    var tt=document.createElementNS(NS,'title'); tt.textContent=eq.n; path.appendChild(tt);
+    grupos.push({eq:eq,g:g,path:path,gPuntos:gPuntos,tVia:tVia,title:tt});
+    g.addEventListener('mouseenter',function(){ svg.classList.add('enfocando'); g.classList.add('sel'); });
+    g.addEventListener('mouseleave',function(){ svg.classList.remove('enfocando'); g.classList.remove('sel'); });
+  });
+
+  var k=1; // periodos visibles (1..5)
+  var animando=false, timerAuto=null;
+
+  function puntosHasta(eq,ki,extraY){
+    // Puntos visibles: columnas 0..ki-1; el último puede llevar una Y animada
+    var pts=[];
+    for(var i=0;i<ki;i++){
+      var y=(i===ki-1&&extraY!==undefined)?extraY:rankY(eq.ranks[i]);
+      pts.push({x:COL_X[i],y:y});
+    }
+    return pts;
+  }
+  function suavizar(pts){
+    if(pts.length<2) return pts.length?('M'+pts[0].x+' '+pts[0].y):'';
+    if(pts.length===2) return 'M'+pts[0].x+' '+pts[0].y+' L'+pts[1].x+' '+pts[1].y;
+    var d='M'+pts[0].x+' '+pts[0].y;
+    for(var i=0;i<pts.length-1;i++){
+      var p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
+      var c1x=p1.x+(p2.x-p0.x)/6, c1y=p1.y+(p2.y-p0.y)/6;
+      var c2x=p2.x-(p3.x-p1.x)/6, c2y=p2.y-(p3.y-p1.y)/6;
+      d+=' C'+c1x.toFixed(1)+' '+c1y.toFixed(1)+' '+c2x.toFixed(1)+' '+c2y.toFixed(1)+' '+p2.x+' '+p2.y;
+    }
+    return d;
+  }
+  function dibujarPuntos(gr,ki,extraY,opacidadUltimo){
+    gr.gPuntos.innerHTML='';
+    for(var i=0;i<ki;i++){
+      var eq=gr.eq, r=eq.ranks[i];
+      var y=(i===ki-1&&extraY!==undefined)?extraY:rankY(r);
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('class','punto'); c.setAttribute('cx',COL_X[i]); c.setAttribute('cy',y);
+      c.setAttribute('r',9); c.setAttribute('fill',eq.color); c.setAttribute('stroke','#fff'); c.setAttribute('stroke-width',1.5);
+      if(i===ki-1&&opacidadUltimo!==undefined) c.setAttribute('opacity',opacidadUltimo);
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('x',COL_X[i]); t.setAttribute('y',y+3.5); t.textContent=fmt(r);
+      if(i===ki-1&&opacidadUltimo!==undefined) t.setAttribute('opacity',opacidadUltimo);
+      var tt=document.createElementNS(NS,'title');
+      tt.textContent=eq.n+' · '+fmt(r)+'.º en '+PERIODOS[i];
+      c.appendChild(tt); gr.gPuntos.appendChild(c); gr.gPuntos.appendChild(t);
+    }
+  }
+  function dibujarEtiquetaViajera(gr,ki,extraY){
+    var eq=gr.eq, y=(extraY!==undefined)?extraY:rankY(eq.ranks[ki-1]);
+    var lider=eq.ranks[ki-1]===1;
+    gr.tVia.setAttribute('x',COL_X[ki-1]+14);
+    gr.tVia.setAttribute('y',y+4);
+    gr.tVia.textContent=(lider?'★ ':'')+eq.n;
+    gr.tVia.setAttribute('font-weight',lider?'800':'600');
+  }
+  function render(ki,extraY,opacidadUltimo){
+    grupos.forEach(function(gr){
+      gr.path.setAttribute('d',suavizar(puntosHasta(gr.eq,ki,extraY!==undefined?extraY[gr.eq.n]:undefined)));
+      dibujarPuntos(gr,ki,extraY!==undefined?extraY[gr.eq.n]:undefined,opacidadUltimo);
+      dibujarEtiquetaViajera(gr,ki,extraY!==undefined?extraY[gr.eq.n]:undefined);
+    });
+  }
+  function marcarLider(ki){
+    grupos.forEach(function(gr){
+      gr.g.classList.toggle('lider',gr.eq.ranks[ki-1]===1);
+    });
+  }
+  function crucesEntre(a,b){
+    // Pares que intercambian orden entre el periodo a y el b (índices 0-based)
+    var out=[];
+    for(var i=0;i<EQUIPOS.length;i++) for(var j=i+1;j<EQUIPOS.length;j++){
+      var d1=EQUIPOS[i].ranks[a]-EQUIPOS[j].ranks[a];
+      var d2=EQUIPOS[i].ranks[b]-EQUIPOS[j].ranks[b];
+      if(d1*d2<0){
+        var ganador=d2<0?EQUIPOS[i]:EQUIPOS[j], perdedor=d2<0?EQUIPOS[j]:EQUIPOS[i];
+        var y=(rankY(EQUIPOS[i].ranks[a])+rankY(EQUIPOS[i].ranks[b])+rankY(EQUIPOS[j].ranks[a])+rankY(EQUIPOS[j].ranks[b]))/4;
+        out.push({x:(COL_X[a]+COL_X[b])/2,y:y,ganador:ganador,perdedor:perdedor});
+      }
+    }
+    return out;
+  }
+  function destello(c){
+    var g=document.createElementNS(NS,'g');
+    g.setAttribute('class','destello');
+    var c1=document.createElementNS(NS,'circle');
+    c1.setAttribute('cx',c.x); c1.setAttribute('cy',c.y); c1.setAttribute('r',11);
+    c1.setAttribute('fill','#eda100'); c1.setAttribute('stroke','#fff'); c1.setAttribute('stroke-width',1.5);
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',c.x); t.setAttribute('y',c.y+4); t.setAttribute('text-anchor','middle');
+    t.setAttribute('fill','#fff'); t.setAttribute('font-size','11'); t.setAttribute('font-weight','800');
+    t.textContent='×';
+    var tt=document.createElementNS(NS,'title');
+    tt.textContent='Adelantamiento: '+c.ganador.n+' supera a '+c.perdedor.n;
+    g.appendChild(c1); g.appendChild(t); g.appendChild(tt); gCruces.appendChild(g);
+    setTimeout(function(){ if(g.parentNode) g.parentNode.removeChild(g); },1100);
+  }
+  function actualizarEstado(ki,cruces){
+    var lider=EQUIPOS.filter(function(e){return e.ranks[ki-1]===1;})[0];
+    var html='Periodo <b>'+fmt(ki)+' de '+fmt(5)+'</b> · Líder: <b>'+lider.n+'</b>';
+    if(ki>1){
+      var subidas=EQUIPOS.map(function(e){return {e:e,d:e.ranks[ki-2]-e.ranks[ki-1]};})
+        .filter(function(o){return o.d!==0;}).sort(function(a,b){return b.d-a.d;});
+      var mejor=subidas[0], peor=subidas[subidas.length-1];
+      if(mejor&&mejor.d>0) html+=' · Mayor subida: <span class="sube">'+mejor.e.n+' (+'+fmt(mejor.d)+')</span>';
+      if(peor&&peor.d<0) html+=' · Mayor caída: <span class="baja">'+peor.e.n+' ('+fmt(peor.d)+')</span>';
+    }
+    if(cruces&&cruces.length){
+      html+='<br>'+fmt(cruces.length)+' adelantamiento'+(cruces.length>1?'s':'')+': '+
+        cruces.map(function(c){return c.ganador.n.replace('Equipo ','')+' supera a '+c.perdedor.n.replace('Equipo ','');}).join(' · ');
+    }
+    document.getElementById('estado').innerHTML=html;
+    etPeriodo.forEach(function(t,i){ t.classList.toggle('actual',i===ki-1); });
+    document.getElementById('btnSig').disabled=(ki>=5);
+    document.getElementById('btnSig').textContent=ki>=5?'Último periodo':'Siguiente periodo';
+  }
+  function easeInOut(t){ return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
+
+  function siguiente(){
+    if(animando||k>=5) return;
+    var de=k, a=k-1, b=k; // índices de periodo
+    var cruces=crucesEntre(a,b);
+    var desde={}, hasta={};
+    EQUIPOS.forEach(function(eq){ desde[eq.n]=rankY(eq.ranks[a]); hasta[eq.n]=rankY(eq.ranks[b]); });
+    k++;
+    animando=true;
+    var dur=reduce?0:700, t0=null, flashHecho=false;
+    function frame(ts){
+      if(t0===null) t0=ts;
+      var p=dur===0?1:Math.min(1,(ts-t0)/dur), e=easeInOut(p);
+      var cur={};
+      EQUIPOS.forEach(function(eq){ cur[eq.n]=desde[eq.n]+(hasta[eq.n]-desde[eq.n])*e; });
+      render(k,cur,p);
+      if(!flashHecho&&p>=0.5&&!reduce){ flashHecho=true; cruces.forEach(destello); }
+      if(p<1){ requestAnimationFrame(frame); }
+      else{
+        render(k); marcarLider(k); actualizarEstado(k,cruces); animando=false;
+        if(k>=5) pararAuto();
+      }
+    }
+    if(dur===0){ render(k); marcarLider(k); actualizarEstado(k,cruces); animando=false; }
+    else requestAnimationFrame(frame);
+  }
+  function reiniciar(){
+    pararAuto(); k=1; gCruces.innerHTML='';
+    render(1); marcarLider(1); actualizarEstado(1,null);
+  }
+  function pararAuto(){
+    if(timerAuto){ clearInterval(timerAuto); timerAuto=null; }
+    document.getElementById('btnAuto').textContent='▶ Reproducir';
+  }
+  document.getElementById('btnSig').addEventListener('click',siguiente);
+  document.getElementById('btnReset').addEventListener('click',reiniciar);
+  document.getElementById('btnAuto').addEventListener('click',function(){
+    if(timerAuto){ pararAuto(); return; }
+    if(k>=5) reiniciar();
+    this.textContent='⏸ Pausar';
+    timerAuto=setInterval(function(){ if(k>=5){ pararAuto(); } else siguiente(); },1600);
+  });
+
+  // Estado inicial: periodo 1, o salto directo con ?periodo=N (para verificar)
+  var param=parseInt(new URLSearchParams(location.search).get('periodo')||'1',10);
+  if(reduce||(param>=1&&param<=5)){
+    k=Math.max(1,Math.min(5,reduce?5:param));
+    render(k); marcarLider(k); actualizarEstado(k,k>1?crucesEntre(k-2,k-1):null);
+  } else {
+    render(1); marcarLider(1); actualizarEstado(1,null);
+  }
+})();
+</script>
+</body>
+</html>

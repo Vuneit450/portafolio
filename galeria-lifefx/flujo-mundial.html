@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de flujo · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.flujo{fill:none;transition:stroke-dashoffset 1.1s ease,stroke-opacity .2s}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mapa de flujo</h1>
+  <p class="sub">Movimiento entre dos lugares: el grosor del arco es proporcional al volumen y las partículas viajan de origen a destino. Los arcos se dibujan de origen a destino al cargar.</p>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Mapa de flujo entre ciudades"></svg>
+  <div class="leyenda"><span>Grosor del arco ∝ volumen · Frecuencia de partículas ∝ volumen</span></div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (volúmenes inventados). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause).</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  K.mapaBase(svg, '#eef2f6', '#ffffff');
+  var ciudad = {};
+  M.ciudades.forEach(function (c) { ciudad[c.n] = c; });
+  var FLUJOS = [
+    ['Ciudad de México', 'Nueva York', 120], ['Ciudad de México', 'Madrid', 85],
+    ['São Paulo', 'Londres', 70], ['Londres', 'Nueva York', 110],
+    ['Tokio', 'Sídney', 60], ['Mumbai', 'Dubái', 95],
+    ['Singapur', 'Shanghái', 80], ['Toronto', 'Chicago', 55],
+    ['París', 'Berlín', 45], ['El Cairo', 'Johannesburgo', 40]
+  ];
+  var gFlujos = K.el('g', {}, svg), gPuntos = K.el('g', {}, svg), gPart = K.el('g', {}, svg);
+  var rutas = [];
+  FLUJOS.forEach(function (f, i) {
+    var a = ciudad[f[0]], b = ciudad[f[1]];
+    var pa = K.eq(a.lon, a.lat), pb = K.eq(b.lon, b.lat);
+    var mx = (pa[0] + pb[0]) / 2, my = (pa[1] + pb[1]) / 2;
+    var dist = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+    var cx = mx, cy = my - dist * 0.22; // arco levantado
+    var d = 'M' + pa[0].toFixed(1) + ' ' + pa[1].toFixed(1) + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + pb[0].toFixed(1) + ' ' + pb[1].toFixed(1);
+    var grosor = 1 + 7 * (f[2] / 120);
+    var path = K.el('path', { 'class': 'flujo', d: d, stroke: '#0f7f86', 'stroke-width': grosor.toFixed(1), 'stroke-linecap': 'round', opacity: 0.75 }, gFlujos);
+    path._f = f;
+    path.addEventListener('mousemove', function (e) {
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + f[0] + ' → ' + f[1] + '</b><br>Volumen: ' + f[2] + ' / mes');
+    });
+    path.addEventListener('mouseleave', K.ocultarTip);
+    rutas.push({ path: path, vol: f[2], len: 0 });
+    [a, b].forEach(function (c) {
+      var p = K.eq(c.lon, c.lat);
+      K.el('circle', { cx: p[0], cy: p[1], r: 3.5, fill: '#12355b', stroke: '#fff', 'stroke-width': 1.5 }, gPuntos);
+    });
+  });
+  // Dibujo de los arcos al cargar (trazo que crece), de mayor a menor volumen.
+  rutas.sort(function (a, b) { return b.vol - a.vol; });
+  rutas.forEach(function (r) {
+    try { r.len = r.path.getTotalLength(); } catch (e) { r.len = 1000; }
+    r.path.style.strokeDasharray = r.len;
+    r.path.style.strokeDashoffset = r.len;
+  });
+  if (!K.reducido) {
+    requestAnimationFrame(function () {
+      rutas.forEach(function (r, i) {
+        r.path.style.transitionDelay = (i * 120) + 'ms';
+        r.path.style.strokeDashoffset = 0;
+      });
+      setTimeout(function () { rutas.forEach(function (r) { r.path.style.transitionDelay = '0ms'; }); }, rutas.length * 120 + 1200);
+    });
+  } else {
+    rutas.forEach(function (r) { r.path.style.strokeDashoffset = 0; });
+  }
+  // Partículas que viajan por los arcos; frecuencia ∝ volumen.
+  var parts = [];
+  rutas.forEach(function (r) {
+    var n = Math.max(1, Math.round(r.vol / 40));
+    for (var i = 0; i < n; i++) {
+      var c = K.el('circle', { r: 2.6, fill: '#14b8d4', opacity: 0 }, gPart);
+      parts.push({ c: c, r: r, t: Math.random(), vel: 0.14 + 0.10 * (r.vol / 120) });
+    }
+  });
+  var ultimo = 0;
+  function tick(ts) {
+    var dt = ultimo ? Math.min(0.05, (ts - ultimo) / 1000) : 0; ultimo = ts;
+    if (!document.hidden) {
+      parts.forEach(function (p) {
+        p.t += p.vel * dt;
+        if (p.t > 1) p.t -= 1;
+        var pt;
+        try { pt = p.r.path.getPointAtLength(p.t * p.r.len); } catch (e) { return; }
+        p.c.setAttribute('cx', pt.x.toFixed(1));
+        p.c.setAttribute('cy', pt.y.toFixed(1));
+        p.c.setAttribute('opacity', (Math.min(1, p.t * 8, (1 - p.t) * 8) * 0.95).toFixed(2));
+      });
+    }
+    requestAnimationFrame(tick);
+  }
+  if (!K.reducido) requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

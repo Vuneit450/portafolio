@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coroplético mundial · Mapas LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+.tip{position:fixed;display:none;z-index:10;background:#142033;color:#fff;border-radius:8px;padding:8px 10px;font-size:13px;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:260px}
+.tip b{color:#8fd8de}
+.pais{transition:opacity .5s ease,fill .2s ease}
+.pulso{animation:pulso 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulso{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(2.6)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Coroplético mundial</h1>
+  <p class="sub">Un valor por país pintado con una escala de color. Al cargar, los países se encienden en oleada por valor; al pasar el cursor, el país se ilumina y el resto se atenúa.</p>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Mapa mundial coroplético por índice de actividad"></svg>
+  <div class="leyenda">
+    <span>Índice de actividad:</span>
+    <span><i class="sw" style="background:#dcebf5"></i>0–20</span>
+    <span><i class="sw" style="background:#a9cbe4"></i>20–40</span>
+    <span><i class="sw" style="background:#6ba3d2"></i>40–60</span>
+    <span><i class="sw" style="background:#2f7ab8"></i>60–80</span>
+    <span><i class="sw" style="background:#0d4a7a"></i>80–100</span>
+    <span><i class="sw" style="background:#e7ebef"></i>sin dato</span>
+  </div>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (índice de actividad 0–100, inventado). Geometría: Natural Earth (dominio público) vía world-atlas (BSD-3-Clause). Sin Antártida.</p>
+</div>
+<script src="datos/mundo.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.MAPKIT, M = window.MUNDO;
+  var svg = document.getElementById('mapa');
+  var paises = M.paises.slice().sort(function (a, b) { return (K.valorPais(b) || 0) - (K.valorPais(a) || 0); });
+  var paths = [];
+  paises.forEach(function (p) {
+    var v = K.valorPais(p);
+    var path = K.el('path', { 'class': 'pais', d: K.paisPath(p, K.eq), fill: K.esc(v), stroke: '#ffffff', 'stroke-width': 0.5 }, svg);
+    path._pais = p; path._v = v;
+    path.addEventListener('mousemove', function (e) {
+      paths.forEach(function (q) { q.style.opacity = (q === path) ? 1 : 0.35; });
+      K.mostrarTip(e.clientX, e.clientY, '<b>' + p.n + '</b><br>Índice de actividad: ' + (v === null ? 'sin dato' : v + ' / 100'));
+    });
+    path.addEventListener('mouseleave', function () {
+      paths.forEach(function (q) { q.style.opacity = 1; });
+      K.ocultarTip();
+    });
+    paths.push(path);
+  });
+  // El país con el valor más alto pulsa.
+  var top = paises[0];
+  if (top) {
+    var c = K.centroide(top), xy = K.eq(c[0], c[1]);
+    K.el('circle', { 'class': 'pulso', cx: xy[0], cy: xy[1], r: 10, fill: 'none', stroke: '#0f7f86', 'stroke-width': 2 }, svg);
+  }
+  // Oleada de encendido por valor (los de más valor primero).
+  if (!K.reducido) {
+    paths.forEach(function (path, i) { path.style.opacity = 0; });
+    requestAnimationFrame(function () {
+      paths.forEach(function (path, i) {
+        path.style.transitionDelay = (i * 10) + 'ms';
+        path.style.opacity = 1;
+      });
+      setTimeout(function () { paths.forEach(function (p) { p.style.transitionDelay = '0ms'; }); }, paths.length * 10 + 600);
+    });
+  }
+})();
+</script>
+</body>
+</html>

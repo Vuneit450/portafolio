@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escalón Acumulado (ECDF) — Galería LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #33475b; padding: 24px 16px; }
+  .card { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; color: #0D2340; font-weight: 700; }
+  .legend { font-size: 12px; color: #8a9aad; margin-top: 4px; }
+  .controls { display: flex; gap: 8px; margin: 14px 0 6px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 1px solid #dbe4ef; background: #fff; color: #33475b; font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+  .btn.active[data-group="A"] { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  .btn.active[data-group="B"] { background: #1baf7a; border-color: #1baf7a; color: #fff; }
+  .btn:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
+  .readout { margin-left: auto; font-size: 13px; color: #33475b; background: #f4f7fb; border: 1px solid #dbe4ef; border-radius: 8px; padding: 6px 10px; min-width: 210px; text-align: right; }
+  .readout b { color: #0D2340; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { stroke: #dbe4ef; stroke-width: 1; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .tick { font-size: 11px; fill: #8a9aad; }
+  .axis-label { font-size: 12px; fill: #33475b; font-weight: 600; }
+  .step-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .guide { stroke-dasharray: 5 4; stroke-width: 1.5; }
+  .guide-label { font-size: 11px; font-weight: 700; }
+  .marker { stroke: #fff; stroke-width: 2; }
+  .marker-label { font-size: 11px; font-weight: 700; }
+  .note { font-size: 12px; color: #8a9aad; margin-top: 10px; line-height: 1.5; }
+  .note b { color: #33475b; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Escalón Acumulado (ECDF)</h1>
+    <p class="legend">Datos de ejemplo · BINATSA</p>
+
+    <div class="controls">
+      <button class="btn active" data-group="A" id="btnA">Grupo A</button>
+      <button class="btn" data-group="B" id="btnB">Grupo B</button>
+      <div class="readout" id="readout">Percentil: <b>—</b></div>
+    </div>
+
+    <svg viewBox="0 0 640 360" role="img" aria-label="Función de distribución acumulada empírica del tiempo de atención en minutos">
+      <g id="grid"></g>
+      <g id="guides"></g>
+      <path id="stepPath" class="step-line" stroke="#2a78d6" d=""></path>
+      <circle id="marker" class="marker" r="6" fill="#eb6834" cx="-20" cy="-20"></circle>
+      <g id="markerLabel" style="display:none">
+        <rect id="markerBox" x="0" y="0" width="118" height="20" rx="4" fill="#0D2340"></rect>
+        <text id="markerText" class="marker-label" fill="#fff" x="0" y="14"></text>
+      </g>
+      <g id="axes"></g>
+    </svg>
+
+    <p class="note">Cada escalón es un dato real: la curva sube <b>1/60</b> por cada observación. Lee directo: a los <b>7 min</b> ya pasó la mitad del Grupo A. Sin ancho de bin que elegir, sin suavizado que esconda nada.</p>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  // --- Datos de ejemplo (inventados para la demo) ---
+  function seededRandom(seed) {
+    var s = seed;
+    return function () {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function genData(seed, mean, spread, n) {
+    var rnd = seededRandom(seed), out = [];
+    for (var i = 0; i < n; i++) {
+      // suma de uniformes ~ normal, centrada en mean
+      var v = mean + (rnd() + rnd() + rnd() + rnd() - 2) * spread;
+      out.push(Math.max(1, Math.round(v * 10) / 10));
+    }
+    return out.sort(function (a, b) { return a - b; });
+  }
+  var GROUPS = {
+    A: { data: genData(42, 7, 2.4, 60), color: "#2a78d6", label: "Grupo A" },
+    B: { data: genData(77, 10, 3.0, 60), color: "#1baf7a", label: "Grupo B" }
+  };
+
+  // --- Geometría ---
+  var W = 640, H = 360, L = 52, R = 18, T = 16, B = 44;
+  var PLOT_W = W - L - R, PLOT_H = H - T - B;
+  var X_MIN = 0, X_MAX = 20; // minutos
+  function x(v) { return L + (v - X_MIN) / (X_MAX - X_MIN) * PLOT_W; }
+  function y(p) { return T + PLOT_H - p * PLOT_H; } // p en 0..1
+
+  var svgNS = "http://www.w3.org/2000/svg";
+  var grid = document.getElementById("grid");
+  var axes = document.getElementById("axes");
+  var guides = document.getElementById("guides");
+  var stepPath = document.getElementById("stepPath");
+  var marker = document.getElementById("marker");
+  var markerLabel = document.getElementById("markerLabel");
+  var markerBox = document.getElementById("markerBox");
+  var markerText = document.getElementById("markerText");
+  var readout = document.getElementById("readout");
+
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(svgNS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    parent.appendChild(n);
+    return n;
+  }
+
+  // Rejilla + ejes (fijos)
+  [0, 0.25, 0.5, 0.75, 1].forEach(function (p) {
+    el("line", { x1: L, x2: W - R, y1: y(p), y2: y(p), "class": "grid" }, grid);
+    var t = el("text", { x: L - 8, y: y(p) + 4, "text-anchor": "end", "class": "tick" }, grid);
+    t.textContent = Math.round(p * 100) + "%";
+  });
+  for (var xm = 0; xm <= 20; xm += 5) {
+    el("line", { x1: x(xm), x2: x(xm), y1: T, y2: T + PLOT_H, "class": "grid" }, grid);
+    var tx = el("text", { x: x(xm), y: T + PLOT_H + 18, "text-anchor": "middle", "class": "tick" }, grid);
+    tx.textContent = xm;
+  }
+  el("line", { x1: L, x2: W - R, y1: T + PLOT_H, y2: T + PLOT_H, "class": "axis" }, axes);
+  el("line", { x1: L, x2: L, y1: T, y2: T + PLOT_H, "class": "axis" }, axes);
+  var xl = el("text", { x: L + PLOT_W / 2, y: H - 6, "text-anchor": "middle", "class": "axis-label" }, axes);
+  xl.textContent = "Tiempo de atención (min)";
+  var yl = el("text", { x: 14, y: T + PLOT_H / 2, "text-anchor": "middle", "class": "axis-label", transform: "rotate(-90 14 " + (T + PLOT_H / 2) + ")" }, axes);
+  yl.textContent = "Proporción acumulada";
+
+  function percentile(sorted, q) {
+    var idx = (sorted.length - 1) * q;
+    var lo = Math.floor(idx), hi = Math.ceil(idx);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+  }
+
+  // Construye la escalera completa como segmentos [x1,y1,x2,y2] (horizontal, vertical)
+  function buildSteps(sorted) {
+    var n = sorted.length, segs = [], prevX = x(X_MIN), prevY = y(0);
+    for (var i = 0; i < n; i++) {
+      var xi = x(sorted[i]);
+      segs.push({ x1: prevX, y1: prevY, x2: xi, y2: prevY });       // horizontal
+      var yi = y((i + 1) / n);
+      segs.push({ x1: xi, y1: prevY, x2: xi, y2: yi });             // vertical
+      prevX = xi; prevY = yi;
+    }
+    segs.push({ x1: prevX, y1: prevY, x2: x(X_MAX), y2: prevY });   // cola hasta el borde
+    return segs;
+  }
+
+  function pathFromSegs(segs, count) {
+    var d = "";
+    for (var i = 0; i < count && i < segs.length; i++) {
+      var s = segs[i];
+      d += (i === 0 ? "M " : "L ") + s.x1.toFixed(1) + " " + s.y1.toFixed(1) +
+           " L " + s.x2.toFixed(1) + " " + s.y2.toFixed(1) + " ";
+    }
+    return d;
+  }
+
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var current = "A";
+  var rafId = null;
+
+  function drawGuides(sorted, color) {
+    guides.innerHTML = "";
+    [["p50", 0.5, "#eda100"], ["p90", 0.9, "#6250d6"]].forEach(function (g) {
+      var val = percentile(sorted, g[1]);
+      el("line", { x1: x(val), x2: x(val), y1: y(g[1]), y2: y(0), "class": "guide", stroke: g[2] }, guides);
+      el("line", { x1: L, x2: x(val), y1: y(g[1]), y2: y(g[1]), "class": "guide", stroke: g[2] }, guides);
+      var lab = el("text", { x: Math.min(x(val) + 5, W - R - 62), y: y(g[1]) - 6, "class": "guide-label", fill: g[2] }, guides);
+      lab.textContent = g[0] + " = " + val.toFixed(1) + " min";
+    });
+  }
+
+  function showMarker(sorted, frac, color) {
+    var n = sorted.length;
+    var idx = Math.min(n - 1, Math.floor(frac * n));
+    var val = sorted[idx];
+    var pct = (idx + 1) / n;
+    var cx = x(val), cy = y(pct);
+    marker.setAttribute("cx", cx);
+    marker.setAttribute("cy", cy);
+    marker.setAttribute("fill", color === "#2a78d6" ? "#eb6834" : "#14B8D4");
+    var label = "p" + Math.round(pct * 100) + " · " + val.toFixed(1) + " min";
+    markerText.textContent = label;
+    var bw = 8 + label.length * 6.4;
+    var bx, by;
+    if (cy < T + 44) { bx = cx - bw - 12; by = cy - 10; } // arriba: a la izquierda, no tapa la guía p90
+    else { bx = Math.max(L, Math.min(cx - bw / 2, W - R - bw)); by = Math.max(T + 2, cy - 34); }
+    if (bx < L) bx = L;
+    markerBox.setAttribute("x", bx);
+    markerBox.setAttribute("y", by);
+    markerBox.setAttribute("width", bw);
+    markerText.setAttribute("x", bx + 8);
+    markerText.setAttribute("y", by + 14);
+    markerLabel.style.display = "";
+    readout.innerHTML = "Percentil: <b>p" + Math.round(pct * 100) + " · " + val.toFixed(1) + " min</b> · " + GROUPS[current].label;
+  }
+
+  function render(groupKey, animate) {
+    if (rafId) cancelAnimationFrame(rafId);
+    var g = GROUPS[groupKey];
+    var sorted = g.data;
+    var segs = buildSteps(sorted);
+    stepPath.setAttribute("stroke", g.color);
+    drawGuides(sorted, g.color);
+
+    var total = segs.length;
+    if (!animate || reduceMotion) {
+      stepPath.setAttribute("d", pathFromSegs(segs, total));
+      showMarker(sorted, 1, g.color);
+      return;
+    }
+    var DURATION = 1600, start = null;
+    function frame(ts) {
+      if (start === null) start = ts;
+      var frac = Math.min(1, (ts - start) / DURATION);
+      var shown = Math.max(1, Math.round(frac * total));
+      stepPath.setAttribute("d", pathFromSegs(segs, shown));
+      showMarker(sorted, frac, g.color);
+      if (frac < 1) rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  document.getElementById("btnA").addEventListener("click", function () { switchGroup("A"); });
+  document.getElementById("btnB").addEventListener("click", function () { switchGroup("B"); });
+
+  function switchGroup(key) {
+    if (key === current) return;
+    current = key;
+    document.getElementById("btnA").classList.toggle("active", key === "A");
+    document.getElementById("btnB").classList.toggle("active", key === "B");
+    render(key, true);
+  }
+
+  render("A", true);
+})();
+</script>
+</body>
+</html>

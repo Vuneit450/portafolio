@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QQ Plot — ¿La muestra es normal? · LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: #33475b; padding: 24px 16px; }
+  .card { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 20px; color: #0D2340; margin-bottom: 2px; }
+  .sub { font-size: 12px; color: #7a8ba0; margin-bottom: 12px; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { stroke: #dbe4ef; stroke-width: 1; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .tick { font-size: 11px; fill: #7a8ba0; }
+  .lab { font-size: 12px; fill: #33475b; font-weight: 600; }
+  .diag { stroke: #1baf7a; stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
+  .pt { fill: #2a78d6; opacity: 0; }
+  .pt.show { opacity: 1; }
+  .pt.tail { fill: #eda100; }
+  .pt.tail.blink { animation: blink 1s ease-in-out infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: .35; } }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: #33475b; margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .sw-line { width: 18px; height: 0; border-top: 2px dashed #1baf7a; display: inline-block; }
+  .note { margin-top: 12px; background: #f4f7fb; border: 1px solid #dbe4ef; border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #33475b; }
+  .note b { color: #0D2340; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .chip { background: #e8eef6; border-radius: 999px; padding: 4px 12px; font-size: 12px; color: #0D2340; }
+  .chip b { color: #2a78d6; }
+  @media (prefers-reduced-motion: reduce) {
+    .pt.tail.blink { animation: none; }
+    .pt { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>QQ Plot — ¿La muestra es normal?</h1>
+  <p class="sub">Datos de ejemplo · BINATSA</p>
+
+  <svg id="qq" viewBox="0 0 640 360" role="img" aria-label="Gráfico cuantil-cuantil de tiempos de atención contra la distribución normal">
+    <g id="grid"></g>
+    <line id="diag" class="diag" x1="0" y1="0" x2="0" y2="0"/>
+    <g id="points"></g>
+    <g id="axes"></g>
+  </svg>
+
+  <div class="legend">
+    <span><i class="sw-line"></i> Diagonal: normal teórica</span>
+    <span><i class="sw" style="background:#2a78d6"></i> Cuantil observado</span>
+    <span><i class="sw" style="background:#eda100"></i> Cola desviada de la diagonal</span>
+  </div>
+
+  <div class="stats">
+    <span class="chip">n = <b>60</b> tiempos de atención (min)</span>
+    <span class="chip">Media = <b id="mean">–</b> min</span>
+    <span class="chip">Desv. estándar = <b id="sd">–</b> min</span>
+    <span class="chip">Máximo = <b>18,0</b> min</span>
+  </div>
+
+  <p class="note"><b>Cómo leerlo:</b> Si los puntos caen sobre la diagonal, la muestra es normal. Aquí la cola superior se curva hacia arriba: hay pocos tiempos muy largos, así que la muestra tiene sesgo a la derecha y colas pesadas.</p>
+</div>
+
+<script>
+(function () {
+  // 60 valores de ejemplo de "tiempo de atención (min)": mayoría entre 4 y 9, cola derecha hasta 18.
+  var data = [
+    4.1, 4.3, 4.5, 4.6, 4.8, 4.9, 5.0, 5.1, 5.2, 5.3,
+    5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 6.0, 6.1, 6.2, 6.3,
+    6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 7.0, 7.1, 7.2, 7.3,
+    7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 8.0, 8.1, 8.2, 8.3,
+    8.4, 8.5, 8.6, 8.8, 9.0, 9.2, 9.4, 9.6, 9.9, 10.2,
+    10.6, 11.0, 11.5, 12.1, 12.8, 13.6, 14.5, 15.6, 16.8, 18.0
+  ];
+  data.sort(function (a, b) { return a - b; });
+  var n = data.length;
+  var mean = data.reduce(function (s, v) { return s + v; }, 0) / n;
+  var sd = Math.sqrt(data.reduce(function (s, v) { return s + (v - mean) * (v - mean); }, 0) / (n - 1));
+  document.getElementById('mean').textContent = mean.toFixed(1).replace('.', ',');
+  document.getElementById('sd').textContent = sd.toFixed(1).replace('.', ',');
+
+  // Inversa de la normal estándar (aproximación de Acklam).
+  function normInv(p) {
+    var a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+    var b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+    var c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+    var d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+    var pLow = 0.02425, pHigh = 1 - pLow, q, r, x;
+    if (p < pLow) {
+      q = Math.sqrt(-2 * Math.log(p));
+      x = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+          ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    } else if (p <= pHigh) {
+      q = p - 0.5; r = q * q;
+      x = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+          (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+    } else {
+      q = Math.sqrt(-2 * Math.log(1 - p));
+      x = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+           ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    }
+    return x;
+  }
+
+  var pts = data.map(function (obs, i) {
+    var p = (i + 0.5) / n;
+    return { x: mean + sd * normInv(p), y: obs, dev: obs - (mean + sd * normInv(p)) };
+  });
+
+  // Escala común para ambos ejes (la diagonal es y = x).
+  var W = 640, H = 360, L = 56, R = 18, T = 16, B = 48;
+  var lo = 2, hi = 19;
+  function sx(v) { v = Math.max(lo, Math.min(hi, v)); return L + (v - lo) / (hi - lo) * (W - L - R); }
+  function sy(v) { v = Math.max(lo, Math.min(hi, v)); return H - B - (v - lo) / (hi - lo) * (H - T - B); }
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var grid = document.getElementById('grid');
+  var axes = document.getElementById('axes');
+  var ticks = [2, 4, 6, 8, 10, 12, 14, 16, 18];
+  ticks.forEach(function (t) {
+    var g1 = document.createElementNS(NS, 'line');
+    g1.setAttribute('x1', sx(t)); g1.setAttribute('y1', sy(lo));
+    g1.setAttribute('x2', sx(t)); g1.setAttribute('y2', sy(hi));
+    g1.setAttribute('class', 'grid'); grid.appendChild(g1);
+    var g2 = document.createElementNS(NS, 'line');
+    g2.setAttribute('x1', sx(lo)); g2.setAttribute('y1', sy(t));
+    g2.setAttribute('x2', sx(hi)); g2.setAttribute('y2', sy(t));
+    g2.setAttribute('class', 'grid'); grid.appendChild(g2);
+    var tx = document.createElementNS(NS, 'text');
+    tx.setAttribute('x', sx(t)); tx.setAttribute('y', H - B + 18);
+    tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('class', 'tick');
+    tx.textContent = t; axes.appendChild(tx);
+    var ty = document.createElementNS(NS, 'text');
+    ty.setAttribute('x', L - 8); ty.setAttribute('y', sy(t) + 4);
+    ty.setAttribute('text-anchor', 'end'); ty.setAttribute('class', 'tick');
+    ty.textContent = t; axes.appendChild(ty);
+  });
+  var xl = document.createElementNS(NS, 'text');
+  xl.setAttribute('x', (L + W - R) / 2); xl.setAttribute('y', H - 8);
+  xl.setAttribute('text-anchor', 'middle'); xl.setAttribute('class', 'lab');
+  xl.textContent = 'Cuantil teórico normal (min)'; axes.appendChild(xl);
+  var yl = document.createElementNS(NS, 'text');
+  yl.setAttribute('x', 16); yl.setAttribute('y', (T + H - B) / 2);
+  yl.setAttribute('text-anchor', 'middle'); yl.setAttribute('class', 'lab');
+  yl.setAttribute('transform', 'rotate(-90 16 ' + ((T + H - B) / 2) + ')');
+  yl.textContent = 'Cuantil observado (min)'; axes.appendChild(yl);
+
+  // Diagonal de referencia y = x.
+  var diag = document.getElementById('diag');
+  diag.setAttribute('x1', sx(lo)); diag.setAttribute('y1', sy(lo));
+  diag.setAttribute('x2', sx(hi)); diag.setAttribute('y2', sy(hi));
+
+  // Puntos, en orden de menor a mayor cuantil. Cola = desviación > 1,5 min.
+  var gPts = document.getElementById('points');
+  var circles = pts.map(function (pt) {
+    var c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', sx(pt.x)); c.setAttribute('cy', sy(pt.y));
+    c.setAttribute('r', 5);
+    c.setAttribute('class', 'pt' + (Math.abs(pt.dev) > 1.5 ? ' tail' : ''));
+    var title = document.createElementNS(NS, 'title');
+    title.textContent = 'Teórico ' + pt.x.toFixed(1) + ' min · Observado ' + pt.y.toFixed(1) + ' min';
+    c.appendChild(title);
+    gPts.appendChild(c);
+    return c;
+  });
+
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) {
+    circles.forEach(function (c) { c.classList.add('show'); });
+    return;
+  }
+  // 1) La diagonal se dibuja primero (0,6 s); 2) los puntos aparecen uno por uno (~1,2 s).
+  var len = diag.getTotalLength();
+  diag.style.strokeDasharray = len;
+  diag.style.strokeDashoffset = len;
+  diag.style.transition = 'stroke-dashoffset 0.6s ease-out';
+  requestAnimationFrame(function () { diag.style.strokeDashoffset = '0'; });
+  setTimeout(function () { diag.style.transition = 'none'; diag.style.strokeDasharray = '6 4'; }, 650);
+  var step = 1200 / n;
+  circles.forEach(function (c, i) {
+    setTimeout(function () {
+      c.classList.add('show');
+      if (c.classList.contains('tail')) c.classList.add('blink');
+    }, 600 + i * step);
+  });
+})();
+</script>
+</body>
+</html>

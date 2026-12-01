@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sankey de llamadas — Galería LifeFX</title>
+<meta name="description" content="El flujo de las llamadas: recibidas, atendidas y abandonadas, repartidas en 12 áreas y en meta o fuera de meta. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+@keyframes entra { from { opacity: 0; } to { opacity: 1; } }
+.banda { animation: entra .8s ease-out both; }
+body.noanim .banda { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Sankey de llamadas</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">El flujo de las llamadas: recibidas → atendidas / abandonadas → 12 áreas → en meta / fuera de meta. El ancho de cada banda es proporcional al volumen y las bolitas la recorren. Efecto LifeFX: partículas de flujo (reutilizado) sobre un Sankey nuevo.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Flujo de llamadas por área y meta">
+      <h2>De la llamada al resultado — 10,000 llamadas</h2>
+      <p class="card-sub">Pasa el cursor sobre un nodo y solo sus flujos se iluminan; el resto se atenúa.</p>
+      <svg id="sankey" viewBox="0 0 760 430" role="img" aria-label="Sankey: de 10,000 llamadas recibidas, 9,600 atendidas y 400 abandonadas, repartidas en 12 áreas y en meta o fuera de meta.">
+        <g id="bandas"></g>
+        <g id="particulas"></g>
+        <g id="nodos"></g>
+      </svg>
+      <div class="leyenda">
+        <span><i class="dot" style="background:#0f7f86"></i>Atendidas · 9,600 (96 %)</span>
+        <span><i class="dot" style="background:#d93025"></i>Abandonadas · 400 (4 %)</span>
+        <span><i class="dot" style="background:#16a34a"></i>En meta · 8,448 (88 % de atendidas)</span>
+        <span><i class="dot" style="background:#ca8a04"></i>Fuera de meta · 1,152 (12 %)</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Partículas de flujo (LifeFX, costo medio): bolitas que recorren cada banda del origen al destino; más volumen, más bolitas. Al pasar el cursor sobre un nodo, solo sus flujos quedan visibles. Es el mismo tipo que el Sankey de promesas de la galería, con otros datos y otro flujo.</p>
+      <p><strong>Verificación aritmética:</strong> 9,600 + 400 = 10,000 ✓. Las 12 áreas suman 9,600 ✓. En meta 8,448 + fuera de meta 1,152 = 9,600 ✓.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Sankey de llamadas (variante, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86', v: 1500 }, { n: 'Soporte', c: '#12355b', v: 1300 },
+    { n: 'Cobranza', c: '#16a34a', v: 1150 }, { n: 'Retención', c: '#ca8a04', v: 980 },
+    { n: 'Atención', c: '#d93025', v: 900 }, { n: 'Facturación', c: '#7c3aed', v: 760 },
+    { n: 'Envíos', c: '#db2777', v: 640 }, { n: 'Garantías', c: '#ea580c', v: 560 },
+    { n: 'Suscrip.', c: '#0891b2', v: 480 }, { n: 'Reclamos', c: '#65a30d', v: 420 },
+    { n: 'Informac.', c: '#4f46e5', v: 330 }, { n: 'Citas', c: '#92400e', v: 280 }
+  ];
+  /* En meta: 88 % de cada área (redondeo ajustado para sumar exacto) */
+  AREAS.forEach(function (a) { a.meta = Math.round(a.v * 0.88); });
+  var aj = 8448 - AREAS.reduce(function (s, a) { return s + a.meta; }, 0);
+  AREAS[0].meta += aj;
+  AREAS.forEach(function (a) { a.fuera = a.v - a.meta; });
+
+  var TOP = 20, ALT = 370, W = 760;
+  var COLS = [
+    { x: 8, w: 86, nodos: [{ n: 'Recibidas', v: 10000, c: '#12355b' }] },
+    { x: 176, w: 86, nodos: [{ n: 'Atendidas', v: 9600, c: '#0f7f86' }, { n: 'Abandonadas', v: 400, c: '#d93025' }] },
+    { x: 344, w: 86, nodos: AREAS.map(function (a) { return { n: a.n, v: a.v, c: a.c, area: a }; }) },
+    { x: 512, w: 86, nodos: [{ n: 'En meta', v: 8448, c: '#16a34a' }, { n: 'Fuera de meta', v: 1152, c: '#ca8a04' }] }
+  ];
+  var gBandas = document.getElementById('bandas'), gPart = document.getElementById('particulas'), gNodos = document.getElementById('nodos');
+  var ESC = ALT / 10000;
+
+  /* Posiciones: cada columna reparte su total con huecos */
+  COLS.forEach(function (col) {
+    var total = col.nodos.reduce(function (s, nd) { return s + nd.v; }, 0);
+    var hueco = col.nodos.length > 1 ? (ALT - total * ESC) / (col.nodos.length - 1) : 0;
+    var y = TOP;
+    col.nodos.forEach(function (nd) {
+      nd.y = y; nd.h = Math.max(4, nd.v * ESC); nd.x = col.x; nd.w = col.w;
+      nd.y0 = y; y += nd.h + hueco;
+    });
+  });
+  /* Flujos: [origen, destino, valor, color] */
+  var flujos = [];
+  flujos.push({ o: COLS[0].nodos[0], d: COLS[1].nodos[0], v: 9600, c: '#0f7f86' });
+  flujos.push({ o: COLS[0].nodos[0], d: COLS[1].nodos[1], v: 400, c: '#d93025' });
+  var offAt = 0;
+  AREAS.forEach(function (a, i) {
+    var nd = COLS[2].nodos[i];
+    flujos.push({ o: COLS[1].nodos[0], d: nd, v: a.v, c: a.c, offO: offAt });
+    offAt += a.v;
+  });
+  var offM = 0, offF = 0;
+  AREAS.forEach(function (a, i) {
+    var nd = COLS[2].nodos[i];
+    flujos.push({ o: nd, d: COLS[3].nodos[0], v: a.meta, c: '#16a34a', offO: 0, offD: offM });
+    flujos.push({ o: nd, d: COLS[3].nodos[1], v: a.fuera, c: '#ca8a04', offO: a.meta, offD: offF });
+    offM += a.meta; offF += a.fuera;
+  });
+  /* Offsets dentro del nodo origen/destino (apilado en orden de llegada) */
+  var cursorO = {}, cursorD = {};
+  flujos.forEach(function (f) {
+    var ko = f.o.n + '|' + f.o.x, kd = f.d.n + '|' + f.d.x;
+    if (cursorO[ko] === undefined) cursorO[ko] = 0;
+    if (cursorD[kd] === undefined) cursorD[kd] = 0;
+    f.yo = f.o.y + (f.offO !== undefined ? f.offO * ESC : cursorO[ko] * ESC);
+    f.ho = f.v * ESC;
+    f.yd = f.d.y + (f.offD !== undefined ? f.offD * ESC : cursorD[kd] * ESC);
+    f.hd = f.v * ESC;
+    if (f.offO === undefined) cursorO[ko] += f.v;
+    if (f.offD === undefined) cursorD[kd] += f.v;
+  });
+
+  var bandas = [];
+  flujos.forEach(function (f, i) {
+    var x0 = f.o.x + f.o.w, x1 = f.d.x, mx = (x0 + x1) / 2;
+    var d = 'M' + x0 + ' ' + f.yo.toFixed(1) + ' C' + mx + ' ' + f.yo.toFixed(1) + ', ' + mx + ' ' + f.yd.toFixed(1) + ', ' + x1 + ' ' + f.yd.toFixed(1) +
+            ' L' + x1 + ' ' + (f.yd + f.hd).toFixed(1) + ' C' + mx + ' ' + (f.yd + f.hd).toFixed(1) + ', ' + mx + ' ' + (f.yo + f.ho).toFixed(1) + ', ' + x0 + ' ' + (f.yo + f.ho).toFixed(1) + ' Z';
+    var p = el('path', { d: d, fill: f.c, opacity: 0.28, class: 'banda', style: RM ? '' : 'animation-delay:' + (i * 0.04).toFixed(2) + 's' }, gBandas);
+    var dc = 'M' + x0 + ' ' + (f.yo + f.ho / 2).toFixed(1) + ' C' + mx + ' ' + (f.yo + f.ho / 2).toFixed(1) + ', ' + mx + ' ' + (f.yd + f.hd / 2).toFixed(1) + ', ' + x1 + ' ' + (f.yd + f.hd / 2).toFixed(1);
+    var guia = el('path', { d: dc, fill: 'none', stroke: 'none' }, gBandas);
+    bandas.push({ p: p, guia: guia, f: f });
+  });
+  /* Nodos + etiquetas */
+  var todosNodos = [];
+  COLS.forEach(function (col, ci) {
+    col.nodos.forEach(function (nd) {
+      todosNodos.push(nd);
+      el('rect', { x: nd.x, y: nd.y, width: nd.w, height: nd.h, rx: 4, fill: nd.c }, gNodos);
+      var cy = nd.y + nd.h / 2;
+      if (nd.h >= 30) {
+        texto(gNodos, nd.x + nd.w / 2, cy - 1, nd.v.toLocaleString('es-MX'), { 'text-anchor': 'middle', fill: '#fff', 'font-size': 12, 'font-weight': 700 });
+        texto(gNodos, nd.x + nd.w / 2, cy + 13, nd.n, { 'text-anchor': 'middle', fill: '#fff', 'font-size': 10 });
+      } else if (nd.h >= 18) {
+        texto(gNodos, nd.x + nd.w / 2, cy + 4, nd.v.toLocaleString('es-MX'), { 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, 'font-weight': 700 });
+        if (ci === 2) texto(gNodos, nd.x - 6, cy + 4, nd.n, { 'text-anchor': 'end', fill: '#142033', 'font-size': 10 });
+      } else if (ci === 2) {
+        /* Área chica: solo el nombre a la izquierda (los centros van ≥12 px apart) */
+        texto(gNodos, nd.x - 6, cy + 4, nd.n, { 'text-anchor': 'end', fill: '#142033', 'font-size': 10 });
+      } else {
+        /* Nodo chico fuera de áreas: nombre + valor debajo del nodo, donde hay sitio */
+        texto(gNodos, nd.x + nd.w / 2, nd.y + nd.h + 13, nd.n + ' · ' + nd.v.toLocaleString('es-MX'), { 'text-anchor': 'middle', fill: '#142033', 'font-size': 11 });
+      }
+    });
+  });
+  /* Hover: aislar flujos de un nodo */
+  function resaltar(nd) {
+    bandas.forEach(function (b) {
+      var on = !nd || b.f.o === nd || b.f.d === nd;
+      b.p.setAttribute('opacity', on ? 0.55 : 0.05);
+    });
+  }
+  todosNodos.forEach(function (nd) {
+    var zona = el('rect', { x: nd.x - 4, y: nd.y - 2, width: nd.w + 8, height: nd.h + 4, fill: 'transparent', style: 'cursor:pointer' }, gNodos);
+    zona.addEventListener('mouseenter', function () { resaltar(nd); });
+    zona.addEventListener('mouseleave', function () { resaltar(null); });
+  });
+  /* Partículas de flujo: más volumen, más bolitas */
+  var particulas = [];
+  if (!RM) {
+    bandas.forEach(function (b) {
+      if (typeof b.guia.getTotalLength !== 'function') return;
+      var len = b.guia.getTotalLength();
+      var nb = Math.max(1, Math.min(10, Math.round(b.f.v / 1200)));
+      for (var i = 0; i < nb; i++) {
+        var c = el('circle', { r: 3.5, fill: b.f.c, opacity: 0.95 }, gPart);
+        particulas.push({ el: c, guia: b.guia, len: len, off: i / nb, vel: 0.08 + Math.random() * 0.05 });
+      }
+    });
+    var t0 = null;
+    (function ciclo(ts) {
+      if (document.hidden) { requestAnimationFrame(ciclo); return; }
+      if (t0 === null) t0 = ts;
+      var t = (ts - t0) / 1000;
+      particulas.forEach(function (p) {
+        var u = (p.off + t * p.vel) % 1;
+        var pt = p.guia.getPointAtLength(u * p.len);
+        p.el.setAttribute('cx', pt.x.toFixed(1)); p.el.setAttribute('cy', pt.y.toFixed(1));
+      });
+      requestAnimationFrame(ciclo);
+    })(performance.now());
+  }
+})();
+</script>
+</body>
+</html>

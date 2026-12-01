@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beeswarm (enjambre) — Galería LifeFX</title>
+<meta name="description" content="Los agentes como puntos en una sola dimensión, apilados sin solaparse como un enjambre; se ve de un vistazo dónde se concentra el equipo. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
+.ctrl span { font-size: 13px; font-weight: 600; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.ctrl button[aria-pressed="true"] { background: #0f7f86; border-color: #0f7f86; color: #fff; }
+.ctrl button:hover { border-color: #0f7f86; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.88rem; margin-top: 10px; }
+.leyenda span { white-space: nowrap; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; margin-right: 5px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+.kpi { border: 1px solid #dde3ea; border-radius: 10px; padding: 10px 12px; }
+.kpi .l { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #586579; }
+.kpi .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+.punto { transition: transform .7s cubic-bezier(.2,.7,.3,1); }
+@keyframes cae { from { opacity: 0; transform: translateY(-220px); } to { opacity: 1; transform: translateY(0); } }
+.punto--entra { animation: cae .6s cubic-bezier(.2,.7,.3,1) both; }
+body.noanim .punto { transition: none; }
+body.noanim .punto--entra { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Beeswarm (enjambre)</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Los 36 agentes como puntos en una sola dimensión, apilados sin solaparse como un enjambre. Se ve de un vistazo dónde se concentra el equipo y quiénes quedan abajo. Los 5 peores por nivel de servicio llevan anillo rojo. Efecto LifeFX: beeswarm (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Enjambre de agentes por métrica">
+      <h2>El equipo, en una fila</h2>
+      <p class="card-sub">Cambia la métrica y el enjambre se reordena. Cada punto es un agente; el color es su área.</p>
+      <div style="position:relative">
+        <svg id="sw" viewBox="0 0 760 380" role="img" aria-label="Enjambre de agentes por nivel de servicio.">
+          <g id="ejes"></g>
+          <g id="puntos"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="ctrl">
+        <span>Métrica:</span>
+        <button type="button" data-m="ns" aria-pressed="true">Nivel de servicio</button>
+        <button type="button" data-m="tmo" aria-pressed="false">Tiempo de llamada</button>
+        <button type="button" data-m="asa" aria-pressed="false">Espera (ASA)</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Mediana</div><div class="v" id="kMed">—</div></div>
+        <div class="kpi"><div class="l">Mejor</div><div class="v" id="kMax">—</div></div>
+        <div class="kpi"><div class="l">Peor</div><div class="v" id="kMin">—</div></div>
+        <div class="kpi"><div class="l">Agentes</div><div class="v">36</div></div>
+      </div>
+      <div class="leyenda" id="leyenda"></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Beeswarm: los puntos caen y se acomodan con colisión (se empujan entre sí hasta quedar sin solaparse); al cambiar de métrica, el enjambre se reordena con transición. Los 5 peores por nivel de servicio quedan marcados con un anillo rojo fijo, para compararlos en cualquier métrica.</p>
+      <p><strong>Verificación aritmética:</strong> 36 puntos visibles en las 3 métricas; la mediana, el mejor y el peor se calculan de los mismos 36 valores. En NS, más a la derecha es mejor; en TMO y ASA, más a la izquierda es mejor.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Beeswarm (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(5150);
+
+  var AREAS = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  var METRICAS = {
+    ns: { etiqueta: 'Nivel de servicio (%)', min: 65, max: 100, fmt: function (v) { return v.toFixed(1) + ' %'; }, mejor: 'max' },
+    tmo: { etiqueta: 'Tiempo de llamada (s)', min: 250, max: 950, fmt: function (v) { return Math.round(v) + ' s'; }, mejor: 'min' },
+    asa: { etiqueta: 'Espera (ASA, s)', min: 0, max: 100, fmt: function (v) { return Math.round(v) + ' s'; }, mejor: 'min' }
+  };
+  var W = 760, H = 380, L = 56, R = 16, T = 30, B = 330;
+  var RPT = 8, PASO = 19;
+
+  var agentes = [];
+  for (var i = 0; i < 36; i++) {
+    var tmo = 300 + rnd() * 560;
+    var ns = 99 - (tmo - 300) * 0.032 + (rnd() - 0.5) * 9;
+    ns = Math.max(66, Math.min(99.5, ns));
+    agentes.push({ id: 'A' + String(i + 1).padStart(2, '0'), area: AREAS[i % AREAS.length], tmo: tmo, ns: ns, asa: 4 + rnd() * rnd() * 90 });
+  }
+  var peores = agentes.slice().sort(function (a, b) { return a.ns - b.ns; }).slice(0, 5);
+  peores.forEach(function (a) { a.peor = true; });
+
+  var gEjes = document.getElementById('ejes'), gPts = document.getElementById('puntos');
+  var tip = document.getElementById('tip');
+  var nodos = agentes.map(function (a) {
+    var g = el('g', { class: 'punto punto--entra' }, gPts);
+    el('circle', { r: RPT + 2.5, fill: 'none', stroke: '#d93025', 'stroke-width': a.peor ? 2 : 0 }, g);
+    var c = el('circle', { r: RPT, fill: a.area.c, opacity: 0.9, stroke: '#fff', 'stroke-width': 1.5, style: 'cursor:pointer' }, g);
+    return { a: a, g: g, c: c };
+  });
+  nodos.forEach(function (nd, i) {
+    nd.g.style.animationDelay = (i * 0.02).toFixed(2) + 's';
+    nd.c.addEventListener('mouseenter', function () {
+      var m = METRICAS[metrica];
+      tip.textContent = nd.a.id + ' · ' + nd.a.area.n + ' — ' + m.etiqueta + ': ' + m.fmt(nd.a[metrica]);
+      tip.style.opacity = 1;
+    });
+    nd.c.addEventListener('mousemove', function (e) {
+      var r = document.getElementById('sw').getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + 12) + 'px'; tip.style.top = (e.clientY - r.top - 10) + 'px';
+    });
+    nd.c.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+  });
+
+  var metrica = 'ns';
+  function dibujar(m, primera) {
+    var cfg = METRICAS[m];
+    function sx(v) { return L + (v - cfg.min) / (cfg.max - cfg.min) * (W - L - R); }
+    /* Ejes */
+    gEjes.innerHTML = '';
+    var pasos = m === 'ns' ? [70, 80, 90, 100] : m === 'tmo' ? [300, 450, 600, 750, 900] : [0, 25, 50, 75, 100];
+    pasos.forEach(function (v) {
+      el('line', { x1: sx(v), y1: T, x2: sx(v), y2: B, stroke: '#eef2f6' }, gEjes);
+      var t = el('text', { x: sx(v), y: B + 16, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); t.textContent = m === 'ns' ? v + ' %' : v + ' s';
+    });
+    if (m === 'ns') {
+      el('line', { x1: sx(90), y1: T, x2: sx(90), y2: B, stroke: '#16a34a', 'stroke-dasharray': '5 4' }, gEjes);
+      var tm = el('text', { x: sx(90), y: T - 8, 'text-anchor': 'middle', fill: '#16a34a', 'font-size': 11, 'font-weight': 700 }, gEjes); tm.textContent = 'Meta 90 %';
+    }
+    if (m === 'tmo') {
+      el('line', { x1: sx(600), y1: T, x2: sx(600), y2: B, stroke: '#ca8a04', 'stroke-dasharray': '5 4' }, gEjes);
+      var tm2 = el('text', { x: sx(600), y: T - 8, 'text-anchor': 'middle', fill: '#ca8a04', 'font-size': 11, 'font-weight': 700 }, gEjes); tm2.textContent = 'Meta 10 min';
+    }
+    var tx = el('text', { x: (L + W - R) / 2, y: B + 32, 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 }, gEjes); tx.textContent = cfg.etiqueta + ' →';
+    /* Colocación por carriles: ordenados por valor, cada punto al carril más bajo sin solaparse */
+    var orden = nodos.slice().sort(function (a, b) { return a.a[m] - b.a[m]; });
+    var carriles = [];
+    orden.forEach(function (nd) {
+      var x = sx(nd.a[m]), lane = 0;
+      while (true) {
+        var ultimo = carriles[lane];
+        if (!ultimo || Math.abs(ultimo.x - x) >= 2 * RPT + 2) break;
+        lane++;
+      }
+      carriles[lane] = { x: x };
+      nd.x = x; nd.lane = lane;
+    });
+    var maxLane = Math.max.apply(null, nodos.map(function (nd) { return nd.lane; }));
+    var cyBase = (T + B) / 2 + (maxLane * PASO) / 2;
+    nodos.forEach(function (nd) {
+      var y = cyBase - nd.lane * PASO;
+      nd.g.setAttribute('transform', 'translate(' + nd.x.toFixed(1) + ',' + y.toFixed(1) + ')');
+    });
+    /* KPIs */
+    var vals = agentes.map(function (a) { return a[m]; }).sort(function (a, b) { return a - b; });
+    document.getElementById('kMed').textContent = cfg.fmt((vals[17] + vals[18]) / 2);
+    document.getElementById('kMax').textContent = cfg.fmt(cfg.mejor === 'max' ? vals[35] : vals[0]);
+    document.getElementById('kMin').textContent = cfg.fmt(cfg.mejor === 'max' ? vals[0] : vals[35]);
+  }
+  dibujar('ns', true);
+  document.querySelectorAll('.ctrl button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.ctrl button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      metrica = btn.getAttribute('data-m');
+      nodos.forEach(function (nd) { nd.g.classList.remove('punto--entra'); });
+      dibujar(metrica, false);
+    });
+  });
+  var leg = document.getElementById('leyenda');
+  AREAS.forEach(function (a) { var s = document.createElement('span'); s.innerHTML = '<i class="dot" style="background:' + a.c + '"></i>' + a.n; leg.appendChild(s); });
+  var s2 = document.createElement('span'); s2.innerHTML = '<i class="dot" style="background:#fff;border:2px solid #d93025"></i>5 peores por NS'; leg.appendChild(s2);
+})();
+</script>
+</body>
+</html>

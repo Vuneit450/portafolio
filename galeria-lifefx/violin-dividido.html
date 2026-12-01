@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Violín dividido — Nivel de servicio por turno</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #33475b; padding: 24px; }
+  .card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; max-width: 720px; margin: 0 auto; padding: 20px 22px 14px; }
+  h1 { font-size: 18px; color: #0D2340; font-weight: 700; }
+  .sub { font-size: 12px; color: #7a8ba0; margin-top: 4px; }
+  .legend { display: flex; gap: 18px; margin-top: 10px; font-size: 12px; color: #33475b; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  svg { width: 100%; height: auto; display: block; margin-top: 6px; }
+  .axis { font-size: 11px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .axis-line { stroke: #dbe4ef; stroke-width: 1; }
+  .cat-label { font-size: 12px; font-weight: 600; fill: #0D2340; }
+  .med-label { font-size: 10px; fill: #7a8ba0; }
+  .med-line { stroke-width: 2.5; stroke-linecap: round; }
+  .half { transition: transform 1s cubic-bezier(.22,.8,.3,1), opacity 1s ease; transform-box: view-box; }
+  .note { font-size: 11px; color: #7a8ba0; margin-top: 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    .half { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Violín dividido — Nivel de servicio por turno</h1>
+  <p class="sub">Datos de ejemplo · BINATSA</p>
+  <div class="legend">
+    <span><i class="sw" style="background:#2a78d6"></i>Turno mañana</span>
+    <span><i class="sw" style="background:#eb6834"></i>Turno tarde</span>
+    <span>— línea: mediana de cada mitad</span>
+  </div>
+  <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Violín dividido del nivel de servicio por turno en cuatro grupos"></svg>
+  <p class="note">La mitad con mayor mediana se ilumina. Cada mitad es una estimación de densidad (KDE gaussiana) de ~30 valores de ejemplo.</p>
+</div>
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.getElementById("chart");
+  var W = 640, H = 360;
+  var padL = 46, padR = 16, padT = 18, padB = 52;
+  var plotW = W - padL - padR, plotH = H - padT - padB;
+  var yMin = 55, yMax = 100;
+
+  function yScale(v) { return padT + plotH - (v - yMin) / (yMax - yMin) * plotH; }
+  function el(name, attrs) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  // RNG determinista (mulberry32) para datos estables
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { // Box-Muller
+    var u = 0, v = 0;
+    while (u === 0) u = r();
+    while (v === 0) v = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  function sample(r, mean, sd, n) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var v = mean + sd * gauss(r);
+      out.push(Math.max(58, Math.min(99.5, v)));
+    }
+    return out;
+  }
+  function median(a) {
+    var s = a.slice().sort(function (x, y) { return x - y; });
+    var m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function sd(a) {
+    var m = a.reduce(function (s, v) { return s + v; }, 0) / a.length;
+    var v = a.reduce(function (s, x) { return s + (x - m) * (x - m); }, 0) / a.length;
+    return Math.sqrt(v);
+  }
+  // KDE gaussiana
+  function kde(values, grid) {
+    var n = values.length;
+    var h = Math.max(2, Math.min(5, 1.06 * sd(values) * Math.pow(n, -0.2)));
+    var out = [];
+    for (var i = 0; i < grid.length; i++) {
+      var y = grid[i], s = 0;
+      for (var j = 0; j < n; j++) {
+        var z = (y - values[j]) / h;
+        s += Math.exp(-0.5 * z * z) / (h * Math.sqrt(2 * Math.PI));
+      }
+      out.push(s / n);
+    }
+    return out;
+  }
+
+  var groups = [
+    { name: "Grupo A", morn: { mean: 92, sd: 3.5 }, aft: { mean: 88, sd: 4.0 } },
+    { name: "Grupo B", morn: { mean: 85, sd: 4.0 }, aft: { mean: 81, sd: 4.5 } },
+    { name: "Grupo C", morn: { mean: 78, sd: 4.5 }, aft: { mean: 83, sd: 4.0 } },
+    { name: "Grupo D", morn: { mean: 88, sd: 3.5 }, aft: { mean: 88, sd: 3.5 } }
+  ];
+  var colors = { morn: "#2a78d6", aft: "#eb6834" };
+  var grid = [];
+  for (var y = yMin; y <= yMax; y += 1) grid.push(y);
+
+  // Rejilla + eje Y
+  for (var gv = 60; gv <= 100; gv += 10) {
+    var gy = yScale(gv);
+    svg.appendChild(el("line", { x1: padL, y1: gy, x2: W - padR, y2: gy, "class": "grid" }));
+    var t = el("text", { x: padL - 8, y: gy + 4, "text-anchor": "end", "class": "axis" });
+    t.textContent = gv + "%";
+    svg.appendChild(t);
+  }
+  svg.appendChild(el("line", { x1: padL, y1: padT, x2: padL, y2: padT + plotH, "class": "axis-line" }));
+  svg.appendChild(el("line", { x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH, "class": "axis-line" }));
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var halves = []; // para animar
+  var maxHalfW = 52;
+  var slot = plotW / groups.length;
+
+  groups.forEach(function (g, gi) {
+    var cx = padL + slot * (gi + 0.5);
+    var r = rng(1234 + gi * 97);
+    var morn = sample(r, g.morn.mean, g.morn.sd, 30);
+    var aft = sample(r, g.aft.mean, g.aft.sd, 30);
+    var medM = median(morn), medA = median(aft);
+    var winM = medM >= medA;
+
+    [["morn", morn, medM, -1, winM], ["aft", aft, medA, 1, !winM]].forEach(function (cfg) {
+      var key = cfg[0], vals = cfg[1], med = cfg[2], side = cfg[3], win = cfg[4];
+      var dens = kde(vals, grid);
+      var dmax = Math.max.apply(null, dens);
+      var pts = grid.map(function (v, i) {
+        return { y: yScale(v), w: dens[i] / dmax * maxHalfW };
+      });
+      // Recortar extremos con densidad casi nula
+      var first = 0, last = pts.length - 1;
+      while (first < pts.length && pts[first].w < 0.6) first++;
+      while (last > first && pts[last].w < 0.6) last--;
+      var seg = pts.slice(first, last + 1);
+      var d = "M " + cx + " " + seg[0].y.toFixed(1);
+      seg.forEach(function (p) { d += " L " + (cx + side * p.w).toFixed(1) + " " + p.y.toFixed(1); });
+      d += " L " + cx + " " + seg[seg.length - 1].y.toFixed(1) + " Z";
+      var fill = win ? colors[key] : colors[key];
+      var path = el("path", {
+        d: d,
+        fill: fill,
+        "fill-opacity": win ? 0.85 : 0.38,
+        stroke: colors[key],
+        "stroke-width": 1.5,
+        "class": "half"
+      });
+      path.style.transformOrigin = cx + "px " + yScale(med) + "px";
+      if (!reduced) {
+        path.style.transform = "scaleX(0)";
+        path.style.opacity = "0";
+      }
+      svg.appendChild(path);
+      halves.push({ node: path, delay: 120 * gi + (side < 0 ? 0 : 150) });
+
+      // Línea de mediana
+      var mw = 0;
+      for (var i = 0; i < pts.length; i++) {
+        if (Math.abs(grid[i] - med) < 0.75) mw = Math.max(mw, pts[i].w);
+      }
+      if (mw < 4) mw = 8;
+      var my = yScale(med);
+      var line = el("line", {
+        x1: side < 0 ? cx - mw : cx,
+        y1: my, x2: side < 0 ? cx : cx + mw, y2: my,
+        stroke: "#0D2340", "class": "med-line", "stroke-opacity": win ? 0.95 : 0.7
+      });
+      if (!reduced) { line.style.opacity = "0"; line.style.transition = "opacity .6s ease"; }
+      svg.appendChild(line);
+      halves.push({ node: line, delay: 500 + 120 * gi + (side < 0 ? 0 : 150), isLine: true });
+    });
+
+    // Etiquetas
+    var lbl = el("text", { x: cx, y: padT + plotH + 20, "text-anchor": "middle", "class": "cat-label" });
+    lbl.textContent = g.name;
+    svg.appendChild(lbl);
+    var ml = el("text", { x: cx, y: padT + plotH + 36, "text-anchor": "middle", "class": "med-label" });
+    ml.textContent = "Med " + medM.toFixed(0) + " · " + medA.toFixed(0);
+    svg.appendChild(ml);
+  });
+
+  // Animación de entrada: las mitades se despliegan desde el eje central
+  if (!reduced) {
+    requestAnimationFrame(function () {
+      halves.forEach(function (h) {
+        setTimeout(function () {
+          h.node.style.transform = "scaleX(1)";
+          h.node.style.opacity = "1";
+        }, h.delay);
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>

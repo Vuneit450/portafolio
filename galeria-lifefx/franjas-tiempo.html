@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Franjas de calentamiento — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .franja{opacity:0;animation:entra .3s ease forwards;cursor:pointer}
+  @keyframes entra{to{opacity:1}}
+  .franja:hover{stroke:#142033;stroke-width:1.2}
+  .tendencia{stroke-dasharray:700;stroke-dashoffset:700;animation:traza 1.4s ease .9s forwards}
+  @keyframes traza{to{stroke-dashoffset:0}}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut);margin-top:4px}
+  .leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.franja,.tendencia{animation:none;opacity:1;stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Franjas de calentamiento<span class="tag">franjas-tiempo · costo muy bajo</span></h1>
+  <p class="desc">Una serie reducida a color puro: una franja vertical por día, azul = bajo, rojo = alto, sin ejes ni números. La tendencia se lee como un degradado. Las franjas aparecen una a una y al final se revela la línea de tendencia.</p>
+  <div id="chart"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre una franja para ver su día.</p>
+  <div class="leyenda">Bajo <i style="background:#2a78d6"></i><i style="background:#7fa6d8"></i><i style="background:#f0c96a"></i><i style="background:#eb6834"></i><i style="background:#e34948"></i> Alto</div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (nivel de servicio diario de un mes, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  var N=30, MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var vals=[];
+  for(var i=0;i<N;i++){
+    var v=78+ (i/N)*14 + 6*Math.sin(i/3.2) + ((Math.sin(i*7.7)*43758.5)%1)*5;
+    vals.push(Math.max(70,Math.min(99,Math.round(v*10)/10)));
+  }
+  function color(v){ if(v<80) return '#2a78d6'; if(v<85) return '#7fa6d8'; if(v<90) return '#f0c96a'; if(v<94) return '#eb6834'; return '#e34948'; }
+  var W=660,H=190,L=10,R=10,T=16,B=30;
+  var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Franjas de calentamiento de 30 días'});
+  var bw=(W-L-R)/N, lectura=document.getElementById('lectura');
+  var y=function(v){ return T+(99-v)/29*(H-T-B); };
+  var pts=[];
+  vals.forEach(function(v,i){
+    var r=el('rect',{x:(L+i*bw+1).toFixed(1),y:T,width:(bw-2).toFixed(1),height:(H-T-B),fill:color(v),class:'franja'});
+    r.style.animationDelay=(i*45)+'ms';
+    r.addEventListener('mouseenter',function(){
+      lectura.innerHTML='<b>Día '+(i+1)+'</b> · nivel de servicio <b>'+String(v).replace('.',',')+' %</b>';
+    });
+    r.appendChild(el('title',{},'Día '+(i+1)+': '+v+' %'));
+    svg.appendChild(r);
+    pts.push([L+i*bw+bw/2,y(v)]);
+  });
+  // línea de tendencia suavizada
+  function smooth(p){
+    var d='M'+p[0][0].toFixed(1)+','+p[0][1].toFixed(1);
+    for(var i=0;i<p.length-1;i++){
+      var p0=p[i-1]||p[i], p1=p[i], p2=p[i+1], p3=p[i+2]||p2;
+      d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+','+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)
+        +' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+','+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)
+        +' '+p2[0].toFixed(1)+','+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  svg.appendChild(el('path',{d:smooth(pts),fill:'none',stroke:'#142033','stroke-width':2,class:'tendencia'}));
+  svg.appendChild(el('text',{x:L,y:H-8,'font-size':11},'Día 1'));
+  svg.appendChild(el('text',{x:W-R,y:H-8,'font-size':11,'text-anchor':'end'},'Día 30'));
+  svg.appendChild(el('text',{x:W/2,y:H-8,'font-size':11,'text-anchor':'middle'},'Media del mes: '+(vals.reduce(function(a,b){return a+b;},0)/N).toFixed(1).replace('.',',')+' %'));
+  document.getElementById('chart').appendChild(svg);
+})();
+</script>
+</body>
+</html>

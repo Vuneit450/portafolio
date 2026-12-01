@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo con pérdida — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .etapa{transform-box:fill-box;transform-origin:center;animation:cae .6s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-24px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .perdida{animation:aparece .5s ease-out 1.9s both}
+  @keyframes aparece{from{opacity:0}to{opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo con pérdida · qué se cae en cada salto</h1>
+  <p class="desc">Recorrido completo con la pérdida absoluta y el % de conversión entre etapas. Dos embudos lado a lado: periodo actual contra anterior, con las diferencias marcadas.</p>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Embudo con pérdida, dos periodos">
+    <g id="embudos"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg', g=document.getElementById('embudos');
+  var actual=[{n:'Recibidas',v:1000},{n:'Atendidas',v:976},{n:'Encuestas',v:402},{n:'Promotores',v:231}];
+  var anterior=[{n:'Recibidas',v:980},{n:'Atendidas',v:940},{n:'Encuestas',v:361},{n:'Promotores',v:198}];
+  var colores=['#14b8d4','#1baf7a','#f5a623','#8fb7e6'];
+  function dibujar(datos,cx,ancho,titulo){
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',cx); t.setAttribute('y',30); t.setAttribute('fill','#e6edf4');
+    t.setAttribute('font-size','13'); t.setAttribute('font-weight','700'); t.setAttribute('text-anchor','middle');
+    t.textContent=titulo; g.appendChild(t);
+    var max=datos[0].v;
+    datos.forEach(function(e,i){
+      var w=e.v/max*ancho, x=cx-w/2, y=52+i*76;
+      var r=document.createElementNS(NS,'rect');
+      r.setAttribute('x',x); r.setAttribute('y',y); r.setAttribute('width',w); r.setAttribute('height',44);
+      r.setAttribute('rx',6); r.setAttribute('fill',colores[i]); r.setAttribute('class','etapa');
+      if(!reduce) r.style.animationDelay=(i*0.25)+'s';
+      var tt=document.createElementNS(NS,'title');
+      tt.textContent=e.n+': '+e.v+' casos';
+      r.appendChild(tt); g.appendChild(r);
+      var et=document.createElementNS(NS,'text');
+      et.setAttribute('x',cx); et.setAttribute('y',y+18); et.setAttribute('fill','#0d1620');
+      et.setAttribute('font-size','12'); et.setAttribute('font-weight','700'); et.setAttribute('text-anchor','middle');
+      et.textContent=e.n;
+      g.appendChild(et);
+      var vt=document.createElementNS(NS,'text');
+      vt.setAttribute('x',cx); vt.setAttribute('y',y+36); vt.setAttribute('fill','#0d1620');
+      vt.setAttribute('font-size','12'); vt.setAttribute('text-anchor','middle');
+      vt.textContent=e.v+' casos';
+      g.appendChild(vt);
+      if(i<datos.length-1){
+        var perd=datos[i].v-datos[i+1].v, conv=Math.round(datos[i+1].v/datos[i].v*100);
+        var p=document.createElementNS(NS,'text');
+        p.setAttribute('x',cx); p.setAttribute('y',y+62); p.setAttribute('fill','#e34948');
+        p.setAttribute('font-size','12'); p.setAttribute('text-anchor','middle'); p.setAttribute('class','perdida');
+        p.textContent='−'+perd+' · convierte '+conv+' %';
+        g.appendChild(p);
+      }
+    });
+    var tot=document.createElementNS(NS,'text');
+    tot.setAttribute('x',cx); tot.setAttribute('y',372); tot.setAttribute('fill','#9aa9b9');
+    tot.setAttribute('font-size','12'); tot.setAttribute('text-anchor','middle');
+    tot.textContent='Conversión total: '+Math.round(datos[3].v/datos[0].v*100)+' %';
+    g.appendChild(tot);
+  }
+  dibujar(actual,160,260,'Periodo actual');
+  dibujar(anterior,480,260,'Periodo anterior');
+  // diferencia en la conversión total
+  var d=document.createElementNS(NS,'text');
+  d.setAttribute('x',320); d.setAttribute('y',372); d.setAttribute('fill','#1baf7a');
+  d.setAttribute('font-size','12'); d.setAttribute('font-weight','700'); d.setAttribute('text-anchor','middle');
+  d.textContent='▲ +3 pts vs anterior';
+  g.appendChild(d);
+})();
+</script>
+</body>
+</html>

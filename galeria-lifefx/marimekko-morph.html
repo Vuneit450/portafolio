@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marimekko — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.seg{transition:x .7s ease,y .7s ease,width .7s ease,height .7s ease}
+.seg-lab{fill:#fff;font-size:11px;font-weight:600;text-anchor:middle;pointer-events:none;transition:x .7s ease,y .7s ease}
+.tot-lab{font-size:13px;font-weight:700;fill:var(--fg);text-anchor:middle;transition:x .7s ease}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg);text-anchor:middle;transition:x .7s ease}
+.controls{display:flex;gap:8px;margin-top:12px}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Marimekko — mosaico de ancho variable</h1>
+  <p class="sub">Dos variables a la vez: el ancho de cada columna es su total y la altura de cada segmento es su proporción dentro de la columna. Volumen y composición en una sola vista.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Marimekko: total por columna y composición por segmento"></svg>
+    <div class="controls">
+      <button type="button" data-per="0" aria-pressed="true">Periodo 1</button>
+      <button type="button" data-per="1" aria-pressed="false">Periodo 2</button>
+    </div>
+    <div class="legend"><span><i style="background:#0f7f86"></i>Atendidas</span><span><i style="background:#f59e0b"></i>Demoradas</span><span><i style="background:#e11d48"></i>Abandonadas</span></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var CATS=['Cartera A','Cartera B','Cartera C','Cartera D'];
+  var SERIES=[{n:'Atendidas',c:'#0f7f86'},{n:'Demoradas',c:'#f59e0b'},{n:'Abandonadas',c:'#e11d48'}];
+  // [total, %atendidas, %demoradas, %abandonadas]
+  var PERIODOS=[
+    [[420,.86,.10,.04],[300,.82,.12,.06],[220,.78,.14,.08],[160,.74,.16,.10]],
+    [[460,.88,.08,.04],[280,.80,.13,.07],[250,.84,.10,.06],[190,.70,.18,.12]]
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=40, BASE=330, H=290, GAP=10;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  var cells=[];
+  CATS.forEach(function(cat,i){
+    SERIES.forEach(function(s,j){
+      var r=el('rect',{x:X0,y:BASE,width:0,height:0,fill:s.c,class:'seg'});
+      var lab=el('text',{class:'seg-lab',x:X0,y:BASE}); lab.textContent='';
+      svg.appendChild(r); svg.appendChild(lab);
+      cells.push({r:r,lab:lab,cat:i,ser:j});
+    });
+    var tot=el('text',{class:'tot-lab',x:X0,y:BASE-H-10}); svg.appendChild(tot);
+    var cl=el('text',{class:'cat-lab',x:X0,y:BASE+22}); cl.textContent=cat; svg.appendChild(cl);
+    cells.push({tot:tot,cat:i},{cl:cl,cat:i});
+  });
+  var per=0;
+  function render(){
+    var data=PERIODOS[per];
+    var totAll=data.reduce(function(a,d){return a+d[0];},0);
+    var W=640, x=X0;
+    data.forEach(function(d,i){
+      var w=d[0]/totAll*W, y=BASE, cx=x+w/2;
+      SERIES.forEach(function(s,j){
+        var h=d[j+1]*H, cell=cells.filter(function(c){return c.cat===i&&c.ser===j;})[0];
+        cell.r.setAttribute('x',x); cell.r.setAttribute('y',y-h);
+        cell.r.setAttribute('width',w); cell.r.setAttribute('height',h);
+        cell.lab.setAttribute('x',cx); cell.lab.setAttribute('y',y-h/2+4);
+        cell.lab.textContent = h>22 ? Math.round(d[j+1]*100)+'%' : '';
+        y-=h;
+      });
+      var tc=cells.filter(function(c){return c.cat===i&&c.tot;})[0];
+      tc.tot.setAttribute('x',cx); tc.tot.textContent=d[0];
+      var cc=cells.filter(function(c){return c.cat===i&&c.cl;})[0];
+      cc.cl.setAttribute('x',cx);
+      x+=w+GAP;
+    });
+  }
+  render();
+  document.querySelectorAll('[data-per]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      per=+btn.getAttribute('data-per');
+      document.querySelectorAll('[data-per]').forEach(function(x){x.setAttribute('aria-pressed', String(x===btn));});
+      render();
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauge líquido — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.pie{text-align:center;color:var(--mut);font-size:13px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gauge líquido</h1>
+  <p class="lead">Un círculo que se llena de líquido hasta el nivel del valor, con olas en la superficie. La ola se mueve más rápido cuanto mayor es el valor y el texto cambia de color al cruzar la superficie del agua.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 320" width="100%" role="img" aria-label="Círculo con líquido al 73 por ciento de avance de meta"></svg>
+    <div class="pie">Avance de meta · 73 % · Meta 100 %</div>
+    <button id="repetir" type="button">Repetir subida</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var VALOR = 73;
+var cx = 180, cy = 160, r = 110;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+var defs = el('defs', {});
+var clipCirculo = el('clipPath', { id: 'circ' });
+clipCirculo.appendChild(el('circle', { cx: cx, cy: cy, r: r }));
+defs.appendChild(clipCirculo);
+var clipAgua = el('clipPath', { id: 'agua' });
+var clipPathAgua = el('path', { d: '' });
+clipAgua.appendChild(clipPathAgua);
+defs.appendChild(clipAgua);
+svg.appendChild(defs);
+// Marco del círculo
+svg.appendChild(el('circle', { cx: cx, cy: cy, r: r, fill: 'none', stroke: 'var(--line)', 'stroke-width': 2 }));
+// Grupo de agua recortado al círculo
+var gAgua = el('g', { 'clip-path': 'url(#circ)' });
+var olaAtras = el('path', { d: '', fill: '#14b8d4', opacity: .45 });
+var olaFrente = el('path', { d: '', fill: '#0f7f86', opacity: .9 });
+gAgua.appendChild(olaAtras); gAgua.appendChild(olaFrente);
+svg.appendChild(gAgua);
+// Texto: azul sobre el fondo, blanco donde lo cubre el agua
+var tOscuro = el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'font-size': '40', 'font-weight': '700', fill: 'var(--fg)' });
+tOscuro.textContent = VALOR + ' %';
+var gBlanco = el('g', { 'clip-path': 'url(#agua)' });
+var tBlanco = el('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', 'font-size': '40', 'font-weight': '700', fill: '#ffffff' });
+tBlanco.textContent = VALOR + ' %';
+gBlanco.appendChild(tBlanco);
+svg.appendChild(tOscuro); svg.appendChild(gBlanco);
+function olaPath(nivel, fase, amp, wl){
+  var d = 'M -60 ' + (nivel + Math.sin(fase) * amp).toFixed(1);
+  for (var x = -60; x <= 420; x += 12){
+    d += ' L ' + x + ' ' + (nivel + Math.sin(fase + x / wl * Math.PI * 2) * amp).toFixed(1);
+  }
+  return d + ' L 420 400 L -60 400 Z';
+}
+var nivelFinal = cy + r - (VALOR / 100) * 2 * r;
+var t0 = null, raf = null, fase = 0, ultimo = null;
+var velocidad = 0.6 + (VALOR / 100) * 1.4; // rad/s: más valor, ola más rápida
+function easeOutCubic(p){ return 1 - Math.pow(1 - p, 3); }
+function frame(ts){
+  if (ultimo === null) ultimo = ts;
+  var dt = Math.min(0.05, (ts - ultimo) / 1000); ultimo = ts;
+  var p = Math.min(1, (ts - t0) / 1300);
+  var nivel = cy + r - easeOutCubic(p) * (VALOR / 100) * 2 * r;
+  if (!RM) fase += dt * velocidad;
+  olaAtras.setAttribute('d', olaPath(nivel + 6, fase * 0.7 + 1.5, 6, 140));
+  var dFrente = olaPath(nivel, fase, 8, 110);
+  olaFrente.setAttribute('d', dFrente);
+  clipPathAgua.setAttribute('d', dFrente);
+  raf = requestAnimationFrame(frame);
+}
+function iniciar(){
+  if (raf) cancelAnimationFrame(raf);
+  ultimo = null;
+  if (RM){
+    olaAtras.setAttribute('d', olaPath(nivelFinal + 6, 1.5, 6, 140));
+    var d = olaPath(nivelFinal, 0, 8, 110);
+    olaFrente.setAttribute('d', d); clipPathAgua.setAttribute('d', d);
+    return;
+  }
+  t0 = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden){ if (raf) cancelAnimationFrame(raf); raf = null; }
+  else if (!RM && !raf){ ultimo = null; raf = requestAnimationFrame(frame); }
+});
+document.getElementById('repetir').addEventListener('click', iniciar);
+iniciar();
+})();
+</script>
+</body>
+</html>

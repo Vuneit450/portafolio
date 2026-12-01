@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarjetas KPI con minigráfica — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:14px}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .valor{font-size:30px;font-weight:700;line-height:1}
+  .delta{font-size:12px;font-weight:700;margin-top:6px}
+  .bueno{color:#1baf7a}.malo{color:#e34948}
+  svg{width:100%;height:44px;display:block;margin-top:8px}
+  .spark{fill:none;stroke:#14b8d4;stroke-width:2;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:dibuja 1.4s ease-out forwards}
+  @keyframes dibuja{to{stroke-dashoffset:0}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Tarjetas KPI · número grande + delta + minigráfica</h1>
+  <p class="desc">La fila de Dirección: cada tarjeta cuenta hasta su valor, dibuja su serie de 30 días y muestra el delta contra el mes anterior. En «Abandono» bajar es bueno, así que la flecha se colorea al revés.</p>
+  <div class="fila" id="fila"></div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  function serie(base,amp,sube){
+    var s=[],v=base;
+    for(var i=0;i<30;i++){ v+= (Math.random()-0.5)*amp + (sube?amp*0.12:-amp*0.06); s.push(Math.max(1,v)); }
+    return s;
+  }
+  var kpis=[
+    {n:'Nivel de servicio', val:91.4, suf:' %', delta:'+2,0 pts', bueno:true, s:serie(88,3,true)},
+    {n:'Tiempo medio', val:9.1, suf:' min', delta:'−0,8 min', bueno:true, s:serie(10.4,1.2,false)},
+    {n:'Espera media', val:11, suf:' s', delta:'−3 s', bueno:true, s:serie(15,3,false)},
+    {n:'Satisfacción', val:35.9, suf:'', delta:'+4,2 pts', bueno:true, s:serie(30,4,true)},
+    {n:'Abandono', val:1.6, suf:' %', delta:'−0,4 pts', bueno:true, s:serie(2.2,0.5,false)}
+  ];
+  var fila=document.getElementById('fila');
+  kpis.forEach(function(k){
+    var div=document.createElement('div'); div.className='kpi';
+    div.innerHTML='<h2>'+k.n+'</h2><div class="valor">0'+k.suf+'</div>'+
+      '<div class="delta '+(k.bueno?'bueno':'malo')+'">'+(k.delta[0]==='−'?'↓ ':'↑ ')+k.delta+' vs mes anterior</div>';
+    var svg=document.createElementNS(NS,'svg');
+    svg.setAttribute('viewBox','0 0 180 44');
+    var min=Math.min.apply(null,k.s), max=Math.max.apply(null,k.s);
+    var X=function(i){return i/29*176+2;}, Y=function(v){return 40-(v-min)/(max-min||1)*36;};
+    var d='M '+X(0)+' '+Y(k.s[0]);
+    for(var i=1;i<30;i++) d+=' L '+X(i)+' '+Y(k.s[i]);
+    var p=document.createElementNS(NS,'path');
+    p.setAttribute('d',d); p.setAttribute('class','spark');
+    svg.appendChild(p); div.appendChild(svg);
+    fila.appendChild(div);
+    if(!reduce){
+      var len=p.getTotalLength();
+      p.style.setProperty('--len',len);
+    } else { p.style.strokeDasharray='none'; p.style.strokeDashoffset='0'; }
+    // conteo del número
+    var el=div.querySelector('.valor'), t0=null, dur=1200;
+    function fmt(v){ return (Math.round(v*10)/10).toString().replace('.',',')+k.suf; }
+    if(reduce){ el.textContent=fmt(k.val); return; }
+    function paso(ts){
+      if(!t0) t0=ts;
+      var kk=Math.min(1,(ts-t0)/dur), e=1-Math.pow(1-kk,3);
+      el.textContent=fmt(k.val*e);
+      if(kk<1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  });
+})();
+</script>
+</body>
+</html>

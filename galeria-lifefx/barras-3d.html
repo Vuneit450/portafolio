@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barras 3D</h1>
+  <p class="sub">Columnas con profundidad real: una rejilla de dos dimensiones (categoría × semana) con la altura como valor. La escena gira despacio hasta que la tomas con el mouse; pasa el cursor sobre una columna para ver su valor.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Barras 3D: valor por categoría y semana"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var CATS=['Cartera A','Cartera B','Cartera C','Cartera D','Cartera E','Cartera F'];
+  var SEM=['Semana 1','Semana 2','Semana 3','Semana 4'];
+  var COLS=['#0f7f86','#14B8D4','#12355b','#f59e0b','#e11d48','#16a34a'];
+  var DATA=[[72,64,80,88],[58,66,60,74],[84,78,90,82],[46,52,48,60],[68,74,70,79],[90,84,95,88]];
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip'), NS='http://www.w3.org/2000/svg';
+  var CX=350, CY=210, S=38, ZMAX=110;
+  var theta=0.785, auto=true, lastDrag=0;
+  function shade(hex,f){ // f<1 oscurece, f>1 aclara
+    var n=parseInt(hex.slice(1),16), r=n>>16&255, g=n>>8&255, b=n&255;
+    function c(v){return Math.max(0,Math.min(255,Math.round(v*f)));}
+    return 'rgb('+c(r)+','+c(g)+','+c(b)+')';
+  }
+  function proj(x,y,z){
+    var xr=x*Math.cos(theta)-y*Math.sin(theta), yr=x*Math.sin(theta)+y*Math.cos(theta);
+    return [CX+(xr-yr)*0.866*S, CY+(xr+yr)*0.5*S-z*S];
+  }
+  function poly(pts,fill,op){
+    var p=document.createElementNS(NS,'polygon');
+    p.setAttribute('points',pts.map(function(q){return q[0].toFixed(1)+','+q[1].toFixed(1);}).join(' '));
+    p.setAttribute('fill',fill); p.setAttribute('stroke','rgba(20,32,51,.18)'); p.setAttribute('stroke-width','0.6');
+    if(op!==undefined)p.setAttribute('opacity',op);
+    return p;
+  }
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  // cajas
+  var boxes=[];
+  for(var i=0;i<6;i++)for(var j=0;j<4;j++){
+    boxes.push({i:i,j:j,v:DATA[i][j],c:COLS[i],delay:(i+j)*70});
+  }
+  boxes.forEach(function(b){ b.target=b.v/100*1.55; }); // altura z en unidades (1.55 max)
+  var t0=performance.now();
+  function easeOutBack(x){var c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2);}
+  function draw(now){
+    var t=(now-t0)/1000;
+    if(auto && now-lastDrag>3000) theta=0.785+0.35*Math.sin(t*0.35);
+    // limpiar
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    // suelo
+    var g0=proj(-0.6,-0.6,0), g1=proj(6.6,-0.6,0), g2=proj(6.6,4.6,0), g3=proj(-0.6,4.6,0);
+    svg.appendChild(poly([g0,g1,g2,g3],'#e8eef3'));
+    // ordenar por profundidad (lejos primero)
+    var order=boxes.slice().sort(function(a,b){
+      var da=(a.i+0.4)*Math.cos(theta)-(a.j+0.4)*Math.sin(theta)+(a.i+0.4)*Math.sin(theta)+(a.j+0.4)*Math.cos(theta);
+      var db=(b.i+0.4)*Math.cos(theta)-(b.j+0.4)*Math.sin(theta)+(b.i+0.4)*Math.sin(theta)+(b.j+0.4)*Math.cos(theta);
+      return da-db;
+    });
+    order.forEach(function(b){
+      var e=Math.min(1,Math.max(0,(now-t0-b.delay)/900));
+      var h=b.target*easeOutBack(e);
+      var x0=b.i, x1=b.i+0.8, y0=b.j, y1=b.j+0.8;
+      var base=COLS[b.i];
+      // caras laterales visibles: +x siempre; +y si theta<PI/4, si no -y
+      var f1=[proj(x1,y0,0),proj(x1,y1,0),proj(x1,y1,h),proj(x1,y0,h)];
+      svg.appendChild(poly(f1,shade(base,0.62)));
+      if(theta<Math.PI/4){
+        var f2=[proj(x0,y1,0),proj(x1,y1,0),proj(x1,y1,h),proj(x0,y1,h)];
+        svg.appendChild(poly(f2,shade(base,0.8)));
+      } else {
+        var f3=[proj(x0,y0,0),proj(x1,y0,0),proj(x1,y0,h),proj(x0,y0,h)];
+        svg.appendChild(poly(f3,shade(base,0.8)));
+      }
+      var top=[proj(x0,y0,h),proj(x1,y0,h),proj(x1,y1,h),proj(x0,y1,h)];
+      svg.appendChild(poly(top,shade(base,1.25)));
+      // centro en pantalla para el tooltip
+      var cp=proj(b.i+0.4,b.j+0.4,h);
+      b.cx=cp[0]; b.cy=cp[1]; b.h=h;
+    });
+    // etiquetas de ejes AL FINAL (encima de las cajas): categorías al borde cercano, semanas al borde inferior (bajo el suelo, sin tapar las cajas)
+    CATS.forEach(function(n,i){
+      var p=proj(i+0.4,-0.9,0);
+      var tx=el('text',{x:p[0],y:p[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'}); tx.textContent=n;
+      svg.appendChild(tx);
+    });
+    SEM.forEach(function(n,j){
+      var p=proj(6.9,j+0.4,0);
+      var tx=el('text',{x:p[0],y:p[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'}); tx.textContent=n;
+      svg.appendChild(tx);
+    });
+    requestAnimationFrame(draw);
+  }
+  // arrastre para girar
+  var drag=null;
+  svg.addEventListener('pointerdown',function(e){drag={x:e.clientX,th:theta}; svg.setPointerCapture(e.pointerId);});
+  svg.addEventListener('pointermove',function(e){
+    if(drag){ theta=drag.th+(e.clientX-drag.x)*0.008; auto=false; lastDrag=performance.now(); return; }
+    var r=svg.getBoundingClientRect(), mx=(e.clientX-r.left)/r.width*720, my=(e.clientY-r.top)/r.height*460;
+    var best=null, bd=1e9;
+    boxes.forEach(function(b){var d=(b.cx-mx)*(b.cx-mx)+(b.cy-my)*(b.cy-my); if(d<bd){bd=d;best=b;}});
+    if(best && bd<1600){
+      tip.style.opacity=1;
+      tip.style.left=(best.cx/720*r.width+12)+'px';
+      tip.style.top=(best.cy/460*r.height-10)+'px';
+      tip.textContent=CATS[best.i]+' · '+SEM[best.j]+' · '+best.v;
+    } else tip.style.opacity=0;
+  });
+  svg.addEventListener('pointerup',function(){drag=null;});
+  svg.addEventListener('pointerleave',function(){tip.style.opacity=0;});
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

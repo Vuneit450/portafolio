@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minigráficos múltiples — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  .rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .panel{border:1px solid var(--line);border-radius:10px;padding:8px 10px 6px;cursor:pointer;background:#fff}
+  .panel:hover{border-color:var(--accent)}
+  .panel.atencion{border-color:#eda100;box-shadow:0 0 0 1px #eda100}
+  .panel.grande{grid-column:1/-1}
+  .panel h2{font:600 13px Inter,system-ui,sans-serif;margin:0;color:var(--fg);display:flex;justify-content:space-between;align-items:baseline}
+  .panel h2 b{font-size:15px;font-variant-numeric:tabular-nums}
+  .panel .aviso{font-size:11px;color:#a35b00;font-weight:600}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .linea{transition:stroke-dashoffset 1s ease}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  @media (prefers-reduced-motion: reduce){.linea{transition:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Minigráficos múltiples<span class="tag">minigraficos-tiempo · costo bajo</span></h1>
+  <p class="desc">Una rejilla de minigráficos de línea, uno por serie, todos con la misma escala de tiempo. Se trazan a la vez; el panel con el peor valor se resalta. Toca un panel para ampliarlo.</p>
+  <div class="rejilla" id="rejilla"></div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (6 canales, 30 días, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var SERIES=[
+    {n:'Canal A',c:'#2a78d6'},{n:'Canal B',c:'#1baf7a'},{n:'Canal C',c:'#eda100'},
+    {n:'Canal D',c:'#6250d6'},{n:'Canal E',c:'#eb6834'},{n:'Canal F',c:'#0f7f86'}
+  ];
+  var N=30;
+  SERIES.forEach(function(s,si){
+    s.v=[]; var base=52+si*5;
+    for(var i=0;i<N;i++){
+      var v=base+16*Math.sin(i/5+si*1.3)+8*Math.sin(i/2.1+si)+((Math.sin(i*6.7+si*9.1)*43758.5)%1)*7;
+      s.v.push(Math.max(8,Math.min(99,Math.round(v))));
+    }
+  });
+  var peor=SERIES.reduce(function(a,s){ return s.v[s.v.length-1]<a.v[a.v.length-1]?s:a; },SERIES[0]);
+  var rejilla=document.getElementById('rejilla');
+  function smooth(pts){
+    var d='M'+pts[0][0].toFixed(1)+','+pts[0][1].toFixed(1);
+    for(var i=0;i<pts.length-1;i++){
+      var p0=pts[i-1]||pts[i], p1=pts[i], p2=pts[i+1], p3=pts[i+2]||p2;
+      d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+','+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)
+        +' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+','+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)
+        +' '+p2[0].toFixed(1)+','+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  SERIES.forEach(function(s,si){
+    var panel=document.createElement('div');
+    panel.className='panel'+(s===peor?' atencion':'');
+    var grande=false;
+    function dibujar(){
+      panel.innerHTML='';
+      var h2=document.createElement('h2');
+      h2.innerHTML='<span>'+s.n+(s===peor?' <span class="aviso">· atención</span>':'')+'</span><b style="color:'+s.c+'">'+fmt(s.v[s.v.length-1])+'</b>';
+      panel.appendChild(h2);
+      var W=grande?620:196, H=grande?150:64, L=grande?34:2, R=4, T=grande?10:6, B=grande?20:4;
+      var svg=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Minigráfico de '+s.n});
+      var xs=[]; for(var i=0;i<N;i++) xs.push(L+i*(W-L-R)/(N-1));
+      var ys=s.v.map(function(v){ return T+(1-v/100)*(H-T-B); });
+      var pts=xs.map(function(x,i){ return [x,ys[i]]; });
+      if(grande){
+        [25,50,75,100].forEach(function(v){
+          var yy=T+(1-v/100)*(H-T-B);
+          svg.appendChild(el('line',{x1:L,x2:W-R,y1:yy,y2:yy,stroke:'#e8eef6'}));
+          svg.appendChild(el('text',{x:L-4,y:yy+3.5,'font-size':9.5,'text-anchor':'end'},v));
+        });
+        svg.appendChild(el('text',{x:L,y:H-6,'font-size':9.5},'Día 1'));
+        svg.appendChild(el('text',{x:W-R,y:H-6,'font-size':9.5,'text-anchor':'end'},'Día 30'));
+      }
+      var area=smooth(pts)+' L'+xs[N-1].toFixed(1)+','+(H-B)+' L'+xs[0].toFixed(1)+','+(H-B)+' Z';
+      svg.appendChild(el('path',{d:area,fill:s.c,'fill-opacity':0.12}));
+      var linea=el('path',{d:smooth(pts),fill:'none',stroke:s.c,'stroke-width':grande?2.4:1.8,class:'linea'});
+      svg.appendChild(linea);
+      var ult=pts[N-1];
+      svg.appendChild(el('circle',{cx:ult[0],cy:ult[1],r:grande?4:3,fill:s.c,stroke:'#fff','stroke-width':1.5}));
+      panel.appendChild(svg);
+      // trazo animado: la línea se dibuja de izquierda a derecha
+      var Ltot=linea.getTotalLength();
+      linea.style.strokeDasharray=Ltot;
+      linea.style.strokeDashoffset=Ltot;
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ linea.style.strokeDashoffset=0; }); });
+    }
+    panel.addEventListener('click',function(){ grande=!grande; panel.classList.toggle('grande',grande); dibujar(); });
+    dibujar();
+    rejilla.appendChild(panel);
+  });
+})();
+</script>
+</body>
+</html>
