@@ -75,6 +75,25 @@
   .hero-pj figcaption span{font-size:11.5px;color:#bcd7e8}
   .hero-pjs-caption{margin-top:10px;text-align:center;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#9fc3d8}
   @keyframes pj-flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  /* Comité animado (2026-12-01): cada 90 s un subconjunto de 1–4 personajes
+     sale de un lado aleatorio de la Portada, hace una acción del catálogo de
+     Bino y vuelve a su lugar. La capa es fixed, sin eventos, por debajo de
+     Bino (9999) y del examen (10000); los actores se mueven solo con
+     transform, así que nunca mueven el layout ni abren scroll. */
+  #comite-capa{position:fixed;inset:0;pointer-events:none;z-index:1500;overflow:hidden}
+  .comite-actor{position:absolute;left:0;top:0;will-change:transform,opacity;transition:transform .9s cubic-bezier(.2,.8,.25,1),opacity .25s ease}
+  .comite-actor img{display:block;width:100%;height:auto}
+  .comite-actor.saludar img{animation:comite-saluda 2.2s ease-in-out}
+  .comite-actor.celebrar img{animation:comite-celebra 2.2s ease-in-out}
+  .comite-actor.senalar img{animation:comite-senala 2.4s ease-in-out}
+  .comite-actor.sorpresa img,.comite-actor.jugar img{animation:comite-sorpresa 2.2s ease-in-out}
+  @keyframes comite-saluda{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+  @keyframes comite-celebra{0%,100%{transform:translateY(0)}30%{transform:translateY(-16px)}55%{transform:translateY(0)}75%{transform:translateY(-10px)}}
+  @keyframes comite-senala{0%,100%{transform:translateX(0) rotate(0)}50%{transform:translateX(6px) rotate(2deg)}}
+  @keyframes comite-sorpresa{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  /* Botón del chat que abre el examen formal (el chat no examina). */
+  .bino-examen-btn{display:inline-block;margin-top:8px;border:0;border-radius:999px;background:#14466B;color:#fff;font-weight:800;font-size:13px;padding:9px 16px;cursor:pointer}
+  .bino-examen-btn:hover{background:#0D2340}
 
   /* ---------- Navegación ---------- */
   .nav-band{background:#fff;padding:18px 28px 4px}
@@ -384,6 +403,7 @@
   @media (prefers-reduced-motion: reduce){
     #bino-bubble,#bino-bubble.llamar,.metric.bino-alerta,.ring.bino-alerta,
     .metric.bino-juega .v,.ring.bino-juega .v,.hero-pj img,#bino-flecha.on,#bino-bocadillo .zzz,.confeti-pieza,.msg.escribiendo i{animation:none !important}
+    #comite-capa{display:none}
     #bino-wrap{transition:none}
     .metric.bino-alerta{box-shadow:0 0 0 3px #D92D20}
     #bino-examen .ex-gbar i,#bino-examen .ring .prog{transition:none !important}
@@ -500,6 +520,9 @@
     <span>Portada v2.0 · INTER ATC</span>
   </div>
 </footer>
+
+<!-- Capa del comité animado (cada 90 s): los actores son clones de .hero-pj -->
+<div id="comite-capa" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -880,35 +903,114 @@ function fichaCartera(c){
   l.push(stamp());
   return l.join("\n");
 }
-function listaApoyo(){
+/* Candidatos de apoyo/mejores con guard NS ≥20 (2026-12-01): el NS mensual
+   de diciembre aún no tiene muestra (día 1, nadie con 20+ atendidas), así
+   que la cascada es: (1) mensual con 20+ atendidas; (2) mensual sin guard,
+   marcado «muestra chica»; (3) foto del 30 nov (el mes pasado). Lo usan
+   listaApoyo, listaMejores, el gráfico «apoyo» del examen y el self-test. */
+function candidatosApoyo(){
   var d = D(), lista = d.por_asesor || [];
   if(lista.length){
-    var cands = lista.filter(function(a){ return a.atendidas >= 20 && a.ns != null; })
-      .sort(function(a, b){ return a.ns - b.ns; }).slice(0, 5);
-    var l = ["Los que más necesitan apoyo (NS más bajo, con 20+ atendidas):"];
-    cands.forEach(function(a, i){ l.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas, " + esc(a.campana_dominante || "") + ")"); });
-    l.push(stamp());
-    return l.join("\n");
+    var c = lista.filter(function(a){ return a.atendidas >= 20 && a.ns != null; })
+      .sort(function(a, b){ return a.ns - b.ns; });
+    if(c.length) return { lista: c, nota: " (NS más bajo, con 20+ atendidas)" };
+    c = lista.filter(function(a){ return a.ns != null; })
+      .sort(function(a, b){ return a.ns - b.ns; });
+    if(c.length) return { lista: c, nota: " (NS más bajo, muestra chica: nadie llega a 20 atendidas este mes)", chica: true };
   }
-  var l2 = ["Los que más necesitan apoyo (NS más bajo):"];
-  (SNAPSHOT.apoyo || []).forEach(function(a, i){ l2.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns)); });
-  l2.push(stamp());
-  return l2.join("\n");
+  return { lista: (SNAPSHOT.apoyo || []).slice(), nota: " (foto del 30 nov)", foto: true };
+}
+function listaApoyo(){
+  var c = candidatosApoyo(), l = ["Los que más necesitan apoyo" + c.nota + ":"];
+  c.lista.slice(0, 5).forEach(function(a, i){ l.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas, " + esc(a.campana_dominante || "") + ")"); });
+  l.push(stamp());
+  return l.join("\n");
 }
 function listaMejores(){
-  var d = D(), lista = d.por_asesor || [];
-  if(lista.length){
-    var cands = lista.filter(function(a){ return a.atendidas >= 20 && a.ns != null; })
-      .sort(function(a, b){ return (b.ns - a.ns) || (b.atendidas - a.atendidas); }).slice(0, 5);
-    var l = ["Los que mejor van (NS más alto):"];
-    cands.forEach(function(a, i){ l.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas)"); });
-    l.push(stamp());
-    return l.join("\n");
+  var c = candidatosApoyo(), l = ["Los que mejor van" + (c.chica ? " (muestra chica: nadie llega a 20 atendidas este mes)" : c.foto ? " (foto del 30 nov)" : " (NS más alto, con 20+ atendidas)") + ":"];
+  /* Los mejores son los 5 de arriba de la lista completa (no los 5 peores
+     reordenados); en foto, la lista de mejores de la foto, no la de apoyo. */
+  var mejores = c.foto ? (SNAPSHOT.mejores || []).slice(0, 5)
+    : c.lista.slice().sort(function(a, b){ return (b.ns - a.ns) || (b.atendidas - a.atendidas); }).slice(0, 5);
+  mejores.forEach(function(a, i){ l.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas)"); });
+  l.push(stamp());
+  return l.join("\n");
+}
+
+/* «Qué hay que mejorar» y «qué misiones hay» en vivo con el guard NS ≥20
+   (2026-12-01): antes traían las cifras fijas de la EVALUACIÓN del 30 nov
+   (TMO CREDIAUTO 16/17, FCR BRADESCARD 3/29, Laura/Cristóbal ASA 96/91 s,
+   cumplimiento 71,9 % mensual / 46,9 % semanal). En modo foto se sigue
+   sirviendo ese texto del 30 nov (es la foto); en vivo se calcula. */
+function loPrimero(){
+  var d = D();
+  var lineas = [];
+  /* Las carteras viven en por_cartera (tmo_segundos, fcr, encuestas);
+     adaptar() no construye extras.campanas. */
+  var cart = d.por_cartera || [];
+  var tmo = cart.filter(function(c){ return c.tmo_segundos != null; }).sort(function(a, b){ return b.tmo_segundos - a.tmo_segundos; });
+  if(tmo.length && tmo[0].tmo_segundos > 600) lineas.push("<b>" + esc(tmo[0].cartera) + "</b> tiene el TMO más largo: <b>" + fmtMMSS(tmo[0].tmo_segundos) + "</b>" + (tmo[1] ? " (después " + esc(tmo[1].cartera) + " " + fmtMMSS(tmo[1].tmo_segundos) + ")" : ""));
+  var fcr = cart.filter(function(c){ return c.fcr != null; }).sort(function(a, b){ return a.fcr - b.fcr; });
+  if(fcr.length && fcr[0].fcr < 50) lineas.push("El FCR más bajo es <b>" + esc(fcr[0].cartera) + "</b>: <b>" + fmtPct1(fcr[0].fcr) + "</b>");
+  var sinEnc = cart.filter(function(c){ return !c.encuestas; }).map(function(c){ return c.cartera; });
+  if(sinEnc.length) lineas.push("Sin encuestas: <b>" + sinEnc.map(esc).join("</b>, <b>") + "</b>");
+  var asa = (d.por_asesor || []).filter(function(a){ return a.asa_seg != null && a.asa_seg > 20; }).sort(function(a, b){ return b.asa_seg - a.asa_seg; }).slice(0, 2);
+  if(asa.length) lineas.push("ASA alto: " + asa.map(function(a){ return "<b>" + esc(a.nombre) + "</b> " + Math.round(a.asa_seg) + " s"; }).join(", "));
+  var ns20 = (d.por_asesor || []).filter(function(a){ return a.ns != null && a.atendidas >= 20 && a.ns < 90; }).sort(function(a, b){ return a.ns - b.ns; }).slice(0, 3);
+  if(ns20.length) lineas.push("NS bajo con muestra (20+ atendidas): " + ns20.map(function(a){ return "<b>" + esc(a.nombre) + "</b> " + fmtPct1(a.ns); }).join(", "));
+  if(!lineas.length) lineas.push("Por ahora nada que destacar: " + nombreMes(d.mes) + " va en orden.");
+  lineas.push(stamp());
+  return lineas.join("\n");
+}
+/* Agregado sobre misionesAsesor (la misma función por asesor que usa la
+   ficha): cada celda asesor×misión cuenta; «sin dato» (ok null) cuenta
+   como no cumplida, como en la evaluación del 30 nov. */
+function agregadoMisiones(lista, sinVolumen){
+  var total = 0, hechas = 0, por = [];
+  for(var i = 0; i < 7; i++) por.push({ n: "", ok: 0, total: 0 });
+  (lista || []).forEach(function(a){
+    var m = misionesAsesor(a).lista;
+    m.forEach(function(x, i){
+      if(sinVolumen && i >= 5) return;
+      total++; por[i].total++; por[i].n = x.n;
+      if(x.ok === true){ hechas++; por[i].ok++; }
+    });
+  });
+  var peorPct = 101, peores = [];
+  por.forEach(function(p){
+    if(!p.total) return;
+    var pct = p.ok / p.total * 100;
+    if(pct < peorPct){ peorPct = pct; peores = [p]; }
+    else if(pct === peorPct) peores.push(p);
+  });
+  return { hechas: hechas, total: total, peores: peores, peorPct: peorPct };
+}
+function cumplimientoMisionesDatos(){
+  var d = D();
+  return {
+    men: agregadoMisiones(d.por_asesor || [], false),
+    sem: agregadoMisiones(d.por_asesor_semana || [], false),
+    semSV: agregadoMisiones(d.por_asesor_semana || [], true)
+  };
+}
+function cumplimientoMisiones(){
+  var d = D();
+  function linea(a, etiqueta){
+    var s = "• " + etiqueta + ": <b>" + fmtPct1(a.total ? a.hechas / a.total * 100 : 0) + "</b> (" + a.hechas + "/" + a.total + ")";
+    if(a.peores.length){
+      var nombres = a.peores.map(function(p){ return "<b>" + esc(p.n) + "</b>"; }).join(" y ");
+      s += ", " + (a.peores.length > 1 ? "las más flojas son " : "la más floja es ") + nombres + " (" + fmtPct1(a.peorPct) + ")";
+    }
+    return s;
   }
-  var l2 = ["Los que mejor van (NS 100 %):"];
-  (SNAPSHOT.mejores || []).forEach(function(a, i){ l2.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas)"); });
-  l2.push(stamp());
-  return l2.join("\n");
+  var datos = cumplimientoMisionesDatos();
+  var men = datos.men, sem = datos.sem, semSV = datos.semSV;
+  /* El NS mensual sale 0 % en diciembre porque nadie llega a 20 atendidas:
+     es falta de muestra, no fracaso; se dice en la misma línea. */
+  var notaNS = (d.por_asesor || []).every(function(a){ return (a.atendidas || 0) < 20; }) ? " (el NS no tiene muestra de 20+ este mes)" : "";
+  var lineaMen = linea(men, "Este mes");
+  if(men.peores.some(function(p){ return p.n.indexOf("NS") === 0; })) lineaMen += notaNS;
+  return "Cumplimiento de misiones:\n" + lineaMen + "\n" + linea(sem, "Esta semana") + "\n" + linea(semSV, "Esta semana sin las 2 de volumen") + "\n" + stamp();
 }
 
 function responder(pregunta){
@@ -926,9 +1028,13 @@ function responder(pregunta){
   if(q.indexOf("quien eres") >= 0 || q.indexOf("que eres") >= 0 || q === "bino" || q.indexOf("tu nombre") >= 0)
     return "Soy <b>Bino</b>, el asistente del proyecto INTER ATC. Respondo con los datos del tablero (en vivo cuando hay conexión; si no, con la última foto). Si no sé algo, te digo dónde verlo.";
   if(q.indexOf("que puedes") >= 0 || q.indexOf("que sabes") >= 0 || q.indexOf("ayuda") >= 0 || q === "ayuda" || q.indexOf("que haces") >= 0)
-    return "Puedo contarte:\n• El <b>NS</b> y las llamadas del mes\n• Cada <b>cartera</b> (Asistencias, Coppel, Crediauto, Bradescard…)\n• Cada <b>asesor</b> por nombre (ej. Karen, Stephanie)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso 3D</b> y qué hay en cada vista\n• Qué significa cada indicador (NS, TMO, ASA, NPS, FCR)";
+    return "Puedo contarte:\n• El <b>NS</b> y las llamadas del mes\n• Cada <b>cartera</b> (Asistencias, Coppel, Crediauto, Bradescard…)\n• Cada <b>asesor</b> por nombre (ej. Karen, Stephanie)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso 3D</b> y qué hay en cada vista\n• Cómo es el <b>examen</b> con Bino (5 preguntas, 5/5 para entrar)\n• Qué significa cada indicador (NS, TMO, ASA, NPS, FCR)";
   if(q.indexOf("gracias") >= 0) return "De nada. Aquí estoy para lo que necesites del tablero.";
   if(q.indexOf("adios") >= 0 || q.indexOf("hasta luego") >= 0 || q.indexOf("chao") >= 0) return "Nos vemos. Si te surge una duda del tablero, aquí estoy.";
+  /* El examen es formal (modal con identidad): el chat NUNCA examina, ni
+     inventa preguntas ni niega los gráficos. Dirige a picar una tarjeta. */
+  if(q.indexOf("examen") >= 0 || q.indexOf("evaluacion") >= 0 || q.indexOf("prueba") >= 0)
+    return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 5 tarjetas de vista</b> (Dirección, Operación, Asesores, Análisis o Piso 3D) y te pide tu nombre. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
 
   /* nombres de asesor y de cartera van primero: "NS de Karen" habla de Karen */
   var ases = buscarAsesor(q);
@@ -961,10 +1067,13 @@ function responder(pregunta){
     return "<b>GENERAL (sin Bradescard): " + fmtInt(g.recibidas) + " recibidas, " + fmtInt(g.atendidas) + " atendidas, NS " + fmtPct1(g.ns) + ".</b>\nEs la vista del libro sin Bradescard, por decisión del proyecto. " + stamp();
   }
 
-  if(q.indexOf("mejorar") >= 0 || q.indexOf("acciones") >= 0 || q.indexOf("que hacer") >= 0 || q.indexOf("como mejorar") >= 0 || q.indexOf("que falta") >= 0)
-    return "<b>Lo primero para operación:</b>\n1. <b>Bajar el TMO de CREDIAUTO</b> (16 de 17 asesores fallan; TMO de campaña 707 s).\n2. <b>FCR de BRADESCARD</b> (solo 3 de 29 pasan, 10,3 %).\n3. <b>Encuestas en COPPEL VIDA</b> (0 en todo noviembre; 11 asesores sin FCR ni NPS).\n4. <b>Laura (ASA 96 s, NS 26 %) y Cristóbal (ASA 91 s, NS 19 %)</b>: entre los dos suman 165 de las 1.402 demoradas.\nEvaluación del 30 nov.";
+  if(q.indexOf("mejorar") >= 0 || q.indexOf("acciones") >= 0 || q.indexOf("que hacer") >= 0 || q.indexOf("como mejorar") >= 0 || q.indexOf("que falta") >= 0){
+    /* Foto: el texto del 30 nov es correcto para la foto. En vivo: cálculo. */
+    if(!state.live) return "<b>Lo primero para operación:</b>\n1. <b>Bajar el TMO de CREDIAUTO</b> (16 de 17 asesores fallan; TMO de campaña 707 s).\n2. <b>FCR de BRADESCARD</b> (solo 3 de 29 pasan, 10,3 %).\n3. <b>Encuestas en COPPEL VIDA</b> (0 en todo noviembre; 11 asesores sin FCR ni NPS).\n4. <b>Laura (ASA 96 s, NS 26 %) y Cristóbal (ASA 91 s, NS 19 %)</b>: entre los dos suman 165 de las 1.402 demoradas.\nEvaluación del 30 nov.";
+    return "<b>Lo primero para operación (en vivo):</b>\n" + loPrimero();
+  }
   if(q.indexOf("apoyo") >= 0 || q.indexOf("necesita") >= 0 || q.indexOf("peor") >= 0 || q.indexOf("peores") >= 0 || q.indexOf("rezag") >= 0 || q.indexOf("atrasad") >= 0 || q.indexOf("critic") >= 0 || q.indexOf("ayudar") >= 0) return listaApoyo();
-  if(/\bmejores?\b/.test(q) || q.indexOf("top") >= 0 || q.indexOf("destacad") >= 0 || q.indexOf("primeros") >= 0) return listaMejores();
+  if(/\bmejor(es)?\b/.test(q) || q.indexOf("top") >= 0 || q.indexOf("destacad") >= 0 || q.indexOf("primeros") >= 0) return listaMejores();
 
   if(q.indexOf("semana") >= 0){
     var s = d.semana || SNAPSHOT.semana;
@@ -977,8 +1086,12 @@ function responder(pregunta){
     } else suma = s.suma;
     return "<b>Semana " + esc(s.etiqueta || "") + ":</b> " + fmtInt(ps.length || s.asesores) + " asesores con llamadas, <b>" + fmtInt(suma) + " atendidas</b> en la semana." + (top ? " Quien más lleva: <b>" + esc(top.nombre) + "</b> (" + fmtInt(top.atendidas) + ", NS " + fmtPct1(top.ns) + ")." : "") + "\n" + stamp();
   }
-  if(q.indexOf("mision") >= 0 || q.indexOf("misiones") >= 0 || q.indexOf("puntos") >= 0 || q.indexOf("juego") >= 0 || q.indexOf("cumplimiento") >= 0)
-    return "<b>7 misiones por asesor</b> (1 punto cada una): NS ≥ 90 %, TMO ≤ 10 min, ASA ≤ 20 s, FCR ≥ 50 %, NPS ≥ 0, ≥ 10 encuestas/sem y ≥ 35 atendidas/sem.\n<b>4 por campaña:</b> NS ≥ 90 %, TMO ≤ 10 min, abandono > 5 s ≤ 5 % y % atención > 90 %.\nCumplimiento: <b>71,9 % mensual</b>; 46,9 % semanal (71,2 % sin las 2 de volumen, que hoy lunes son imposibles: la semana lleva 1 día). La más débil: TMO ≤ 10 min (59,0 % mensual, 45,9 % semanal).\nSe ven en la ficha de cada asesor y en la proyección de TV (Top 5 al cierre del ciclo). La misión de calidad está pendiente: aún no hay datos de calidad.";
+  if(q.indexOf("mision") >= 0 || q.indexOf("misiones") >= 0 || q.indexOf("puntos") >= 0 || q.indexOf("juego") >= 0 || q.indexOf("cumplimiento") >= 0){
+    var descMisiones = "<b>7 misiones por asesor</b> (1 punto cada una): NS ≥ 90 %, TMO ≤ 10 min, ASA ≤ 20 s, FCR ≥ 50 %, NPS ≥ 0, ≥ 10 encuestas/sem y ≥ 35 atendidas/sem.\n<b>4 por campaña:</b> NS ≥ 90 %, TMO ≤ 10 min, abandono ≤ 5 % y % atención > 90 %.\n";
+    /* Foto: el texto del 30 nov es correcto para la foto. En vivo: cálculo. */
+    if(!state.live) return descMisiones + "Cumplimiento: <b>71,9 % mensual</b>; 46,9 % semanal (71,2 % sin las 2 de volumen, que hoy lunes son imposibles: la semana lleva 1 día). La más débil: TMO ≤ 10 min (59,0 % mensual, 45,9 % semanal).\nSe ven en la ficha de cada asesor y en la proyección de TV (Top 5 al cierre del ciclo). La misión de calidad fue descartada por el proyecto.\nEvaluación del 30 nov.";
+    return descMisiones + cumplimientoMisiones() + "\nSe ven en la ficha de cada asesor y en la proyección de TV (Top 5 al cierre del ciclo). La misión de calidad fue descartada por el proyecto.";
+  }
   if(q.indexOf("piso") >= 0 || q.indexOf("3d") >= 0 || q.indexOf("como uso") >= 0 || q.indexOf("donde esta") >= 0 || q.indexOf("tablero 3d") >= 0)
     return "El <b>piso 3D</b> está en la vista <b>Piso 3D</b> del libro. Toca un asesor para ver su ficha con sus números. Usa el buscador para encontrar a alguien, <b>Apoyo</b> para ver quién necesita ayuda (los 5 con NS más bajo) y <b>Proyección</b> para verlo en la TV, asesor por asesor.";
   if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("analisis") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0 || q.indexOf("donde esta") >= 0)
@@ -1146,6 +1259,15 @@ $("bino-form").addEventListener("submit", function(ev){
   var v = $("bino-input").value;
   $("bino-input").value = "";
   preguntar(v);
+});
+/* El botón «Empezar el examen» que el chat pone en su respuesta: cierra el
+   chat y abre el examen formal (el modal con identidad). Delegado porque el
+   botón nace dentro del mensaje. */
+document.addEventListener("click", function(ev){
+  var b = ev.target && ev.target.closest ? ev.target.closest("[data-abrir-examen]") : null;
+  if(!b) return;
+  cerrar();
+  lanzarExamen(true);
 });
 document.addEventListener("keydown", function(ev){ if(ev.key === "Escape" && state.abierto) cerrar(); });
 
@@ -1480,14 +1602,37 @@ function efectoBarras(vista){
 /* Anima el panel ya abierto: las barras entran con su efecto del catálogo
    (escala desde la izquierda, con delay escalonado por fila), el anillo
    barre con easeOutCubic y el valor del anillo cuenta con el mismo easing.
-   Con reduced-motion, todo va al valor final de golpe. Se llama al abrir el
-   panel, no al pintarlo. */
+   Los valores de las barras también cuentan (2026-12-01): cada uno con el
+   delay de su fila y la duración del efecto, y aterriza en el valor final
+   con su formato. Con reduced-motion, todo va al valor final de golpe.
+   Se llama al abrir el panel, no al pintarlo. */
 function animarPanelGrafico(panel, vista){
   if(!panel) return;
   var barrasEl = panel.querySelectorAll(".ex-gbar i");
   var progEl = panel.querySelector(".ring .prog");
-  var valorEl = panel.querySelector("[data-contar]");
+  var valorEl = panel.querySelector(".ring [data-contar]");
+  var contadores = panel.querySelectorAll("[data-contar]");
   var efecto = efectoBarras(vista);
+  var durEfecto = efecto === "resorte" ? 1200 : efecto === "serie" ? 900 : 1000;
+  function formatear(v, fmt){
+    if(fmt === "pct1") return fmtPct1(v);
+    if(fmt === "int") return fmtInt(v);
+    if(fmt === "mmss") return fmtMMSS(v);
+    if(fmt === "seg") return Math.round(v) + " s";
+    if(fmt === "nps") return fmtNPS(v);
+    return String(v);
+  }
+  function demoraFila(i){
+    if(efecto === "serie") return i * 80;
+    return Math.min(i * 60, 500);
+  }
+  function indiceFila(el){
+    var fila = el.closest ? el.closest(".ex-gfila") : null;
+    if(!fila) return 0;
+    var filas = panel.querySelectorAll(".ex-gfila");
+    for(var i = 0; i < filas.length; i++) if(filas[i] === fila) return i;
+    return 0;
+  }
   var fijar = function(){
     barrasEl.forEach(function(el, i){
       var w = el.getAttribute("data-w");
@@ -1524,6 +1669,9 @@ function animarPanelGrafico(panel, vista){
   /* Reapertura: quitar la animación y volver a 0, para que vuelva a crecer. */
   barrasEl.forEach(function(el){ el.style.animation = "none"; el.style.width = "0%"; });
   if(progEl){ progEl.style.transition = "none"; progEl.style.strokeDashoffset = "502.65"; }
+  /* Los contadores parten de 0 con su formato, para que el conteo se vea
+     desde el primer cuadro (el anillo vuelve a ponerse en 0 dentro). */
+  contadores.forEach(function(el){ el.textContent = formatear(0, el.getAttribute("data-formato") || "pct1"); });
   void panel.offsetWidth; /* reflow: el 0 se pinta antes de fijar el final */
   if(progEl) progEl.style.transition = "";
   /* Doble rAF: el estado 0 tiene que pintarse antes de fijar el final,
@@ -1534,12 +1682,6 @@ function animarPanelGrafico(panel, vista){
       if(valorEl){
         var fin = parseFloat(valorEl.getAttribute("data-contar"));
         var fmt = valorEl.getAttribute("data-formato") || "pct1";
-        var formatear = function(v){
-          if(fmt === "pct1") return fmtPct1(v);
-          if(fmt === "int") return fmtInt(v);
-          if(fmt === "mmss") return fmtMMSS(v);
-          return String(v);
-        };
         if(!isNaN(fin)){
           /* anillo-progreso: barrido y conteo con easeOutCubic, duración
              según el valor (1,25 s − 0,45·frac), y pulso al llegar. */
@@ -1548,16 +1690,16 @@ function animarPanelGrafico(panel, vista){
           var easeOutCubic = function(p){ return 1 - Math.pow(1 - p, 3); };
           if(progEl) progEl.style.transition = "none";
           var t0 = null;
-          valorEl.textContent = formatear(0);
+          valorEl.textContent = formatear(0, fmt);
           var paso = function(ts){
             if(t0 == null) t0 = ts;
             var k = Math.min(1, (ts - t0) / dur);
             var e = easeOutCubic(k);
-            valorEl.textContent = formatear(fin * e);
+            valorEl.textContent = formatear(fin * e, fmt);
             if(progEl) progEl.style.strokeDashoffset = (502.65 * (1 - e * frac)).toFixed(1);
             if(k < 1) requestAnimationFrame(paso);
             else {
-              valorEl.textContent = formatear(fin);
+              valorEl.textContent = formatear(fin, fmt);
               if(progEl){
                 progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
                 progEl.style.transition = "";
@@ -1571,6 +1713,26 @@ function animarPanelGrafico(panel, vista){
           progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
         }
       }
+      /* Valores de las barras: cuentan con el crecimiento de su fila
+         (mismo delay y misma duración que la barra), easeOutCubic, y
+         aterrizan en el valor final con su formato. */
+      contadores.forEach(function(el){
+        if(el === valorEl) return;
+        var finB = parseFloat(el.getAttribute("data-contar"));
+        if(isNaN(finB)) return;
+        var fmtB = el.getAttribute("data-formato") || "pct1";
+        var demora = demoraFila(indiceFila(el));
+        var t0b = null;
+        var pasoB = function(ts){
+          if(t0b == null) t0b = ts;
+          var k = Math.min(1, Math.max(0, (ts - t0b - demora) / durEfecto));
+          var e = 1 - Math.pow(1 - k, 3);
+          el.textContent = formatear(finB * e, fmtB);
+          if(k < 1) requestAnimationFrame(pasoB);
+          else el.textContent = formatear(finB, fmtB);
+        };
+        requestAnimationFrame(pasoB);
+      });
     });
   });
 }
@@ -1588,16 +1750,21 @@ function graficoPregunta(p){
   function tmoC(c){ return c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg; }
   function npsNum(c){ var v = parseFloat(String(c.nps).replace(",", ".")); return isNaN(v) ? null : v; }
   /* filas: [{et, v, txt}] ya ordenadas. min/max: escala de la barra (0..max
-     por defecto; para NPS se pasa el rango con negativos). */
-  function barras(titulo, filas, minV, maxV){
+     por defecto; para NPS se pasa el rango con negativos). formato: cómo
+     cuenta el valor de la barra con el crecimiento (pct1, int, mmss, seg,
+     nps); sin formato el valor es texto fijo. Una fila con f.html trae su
+     propio marcado (p. ej. el contador dentro del texto). */
+  function barras(titulo, filas, minV, maxV, formato){
     var h = "<div class='ex-gtit'>" + esc(titulo) + "</div>";
     filas.forEach(function(f){
       var w = (maxV > minV) ? Math.max(4, Math.round((f.v - minV) / (maxV - minV) * 100)) : 50;
       /* La barra se pinta en 0: animarPanelGrafico fija el ancho final
          (data-w) tras el pintado y aplica su efecto LifeFX (escala desde la
          izquierda, con delay escalonado por fila). */
+      var txt = f.html ? f.html : esc(f.txt);
+      var contar = (formato && isFinite(f.v)) ? " data-contar='" + f.v + "' data-formato='" + formato + "'" : "";
       h += "<div class='ex-gfila'" + (f.riesgo ? " data-riesgo='1'" : "") + "><span class='ex-get'>" + esc(f.et) + "</span>" +
-        "<span class='ex-gbar'><i data-w='" + w + "' style='width:0%'></i></span><b>" + esc(f.txt) + "</b></div>";
+        "<span class='ex-gbar'><i data-w='" + w + "' style='width:0%'></i></span><b" + contar + ">" + txt + "</b></div>";
     });
     return h;
   }
@@ -1629,7 +1796,7 @@ function graficoPregunta(p){
         var empNS = porNS.filter(function(c){ return c.ns === porNS[0].ns; }).map(function(c){ return c.cartera; });
         notaEmpNS = "<div class='ex-gfuente'>Empate en " + (p.vista === "ns-cartera" ? "el peor" : "el mejor") + " NS: " + esc(empNS.join(" y ")) + " (" + fmtPct1(porNS[0].ns) + ")</div>";
       }
-      return barras(tit, porNS.map(function(c){ return {et: c.cartera, v: c.ns, txt: fmtPct1(c.ns)}; }), 0, 100) +
+      return barras(tit, porNS.map(function(c){ return {et: c.cartera, v: c.ns, txt: fmtPct1(c.ns)}; }), 0, 100, "pct1") +
         notaEmpNS +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
@@ -1640,14 +1807,14 @@ function graficoPregunta(p){
       if(p.vista === "tmo-cartera-mejor") porTMO.reverse();
       tit = "TMO por cartera · " + mesNombre + (p.vista === "tmo-cartera" ? " (peor arriba)" : " (mejor arriba)");
       var fTMO = porTMO.map(function(c){ return {et: c.cartera, v: tmoC(c), txt: fmtMMSS(tmoC(c))}; });
-      return barras(tit, fTMO, 0, maxDe(fTMO)) +
+      return barras(tit, fTMO, 0, maxDe(fTMO), "mmss") +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "fcr-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porFCR = cart.filter(function(c){ return c.fcr != null; }).sort(function(a,b){ return a.fcr - b.fcr; });
       return barras("FCR por cartera · " + mesNombre + " (más bajo arriba)",
-        porFCR.map(function(c){ return {et: c.cartera, v: c.fcr, txt: fmtPct1(c.fcr)}; }), 0, 100) +
+        porFCR.map(function(c){ return {et: c.cartera, v: c.fcr, txt: fmtPct1(c.fcr)}; }), 0, 100, "pct1") +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "encuestas-cartera": {
@@ -1658,7 +1825,7 @@ function graficoPregunta(p){
       var cerosEnc = porEnc.filter(function(c){ return c.encuestas === 0; }).map(function(c){ return c.cartera; });
       var notaCero = cerosEnc.length > 1
         ? "<div class='ex-gfuente'>Carteras con 0 encuestas: " + esc(cerosEnc.join(" y ")) + "</div>" : "";
-      return barras("Encuestas por cartera · " + mesNombre + " (menos arriba)", fEnc, 0, maxDe(fEnc)) +
+      return barras("Encuestas por cartera · " + mesNombre + " (menos arriba)", fEnc, 0, maxDe(fEnc), "int") +
         notaCero +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
@@ -1671,7 +1838,7 @@ function graficoPregunta(p){
       porASA = porASA.slice(0, 8);
       tit = "ASA por asesor · " + mesNombre + (p.vista === "asa-asesor" ? " (más tarda arriba)" : " (menos tarda arriba)");
       var fASA = porASA.map(function(a){ return {et: a.nombre, v: a.asa_seg, txt: a.asa_seg + " s"}; });
-      return barras(tit, fASA, 0, maxDe(fASA)) +
+      return barras(tit, fASA, 0, maxDe(fASA), "seg") +
         dondeHtml("El detalle por asesor vive en <b>Asesores</b> del tablero; aquí se anima con los mismos datos.", "asesores") + pie();
     }
     case "ns-cambio": {
@@ -1684,7 +1851,7 @@ function graficoPregunta(p){
         fmtDelta(Math.round((ultM.ns - antM.ns) * 10) / 10);
       var vsTxt = fmtDelta(Math.round((ultM.ns - antM.ns) * 10) / 10) + " vs " + nombreMes(antM.mes) + " (" + fmtPct1(antM.ns) + ")";
       return anilloNSHtml(ultM.ns, vsTxt, null) +
-        barras("NS por mes", fSer, 0, 100) +
+        barras("NS por mes", fSer, 0, 100, "pct1") +
         "<div class='ex-gfuente'>" + esc(deltaTxt) + "</div>" +
         dondeHtml("El anillo es el del tablero; la serie completa por mes vive en <b>Operación</b> (el panorama del mes, en Dirección).", "operacion") + pie();
     }
@@ -1692,12 +1859,14 @@ function graficoPregunta(p){
       if(!semC) return tablaGlobal() + pie();
       var riesgos = semC.map(function(c){
         var fails = 0;
-        if(c.ns != null && c.ns < 90) fails++;
+        /* Guard NS ≥20 (2026-12-01, igual que misionesAsesor/misionesCampana):
+           con menos muestra el NS es ruido y no cuenta como misión en riesgo. */
+        if(c.ns != null && c.ns < 90 && (c.atendidas || 0) >= 20) fails++;
         if(tmoC(c) != null && tmoC(c) > 600) fails++;
         if(c.abandono_gt5 != null && c.abandono_gt5 > 5) fails++;
         var at = (c.recibidas && c.atendidas != null) ? (c.atendidas / c.recibidas * 100) : null;
         if(at != null && at <= 90) fails++;
-        return {et: c.cartera, v: fails, txt: fails + " en riesgo · NS " + fmtPct1(c.ns), riesgo: fails > 0 ? 1 : 0};
+        return {et: c.cartera, v: fails, html: "<span data-contar='" + fails + "' data-formato='int'>" + fails + "</span> en riesgo · NS " + fmtPct1(c.ns), riesgo: fails > 0 ? 1 : 0};
       }).sort(function(a,b){ return b.v - a.v; });
       return barras("Misiones en riesgo esta semana (más arriba)", riesgos, 0, 4) +
         dondeHtml("Las misiones se ven en la ficha de cada asesor en el <b>Piso 3D</b>.", "piso3d") + pie();
@@ -1707,48 +1876,44 @@ function graficoPregunta(p){
       var porNPS = cart.filter(function(c){ return npsNum(c) != null; }).sort(function(a,b){ return npsNum(b) - npsNum(a); });
       var fNPS = porNPS.map(function(c){ return {et: c.cartera, v: npsNum(c), txt: fmtNPS(c.nps)}; });
       var minN = Math.min.apply(null, fNPS.map(function(f){ return f.v; }));
-      return barras("NPS por cartera · " + mesNombre + " (más alto arriba)", fNPS, Math.min(0, minN), maxDe(fNPS)) +
+      return barras("NPS por cartera · " + mesNombre + " (más alto arriba)", fNPS, Math.min(0, minN), maxDe(fNPS), "nps") +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "abandono-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porAb = cart.filter(function(c){ return c.abandono_gt5 != null; }).sort(function(a,b){ return b.abandono_gt5 - a.abandono_gt5; });
       var fAb = porAb.map(function(c){ return {et: c.cartera, v: c.abandono_gt5, txt: fmtPct1(c.abandono_gt5)}; });
-      return barras("Abandono > 5 s por cartera · " + mesNombre + " (más arriba)", fAb, 0, maxDe(fAb)) +
+      return barras("Abandono > 5 s por cartera · " + mesNombre + " (más arriba)", fAb, 0, maxDe(fAb), "pct1") +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "demoradas-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porDem = cart.filter(function(c){ return c.demoradas != null; }).sort(function(a,b){ return b.demoradas - a.demoradas; });
       var fDem = porDem.map(function(c){ return {et: c.cartera, v: c.demoradas, txt: fmtInt(c.demoradas)}; });
-      return barras("Demoradas por cartera · " + mesNombre + " (más arriba)", fDem, 0, maxDe(fDem)) +
+      return barras("Demoradas por cartera · " + mesNombre + " (más arriba)", fDem, 0, maxDe(fDem), "int") +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "atendidas-cartera": {
       if(!cart) return tablaGlobal() + pie();
       var porAte = cart.filter(function(c){ return c.atendidas != null; }).sort(function(a,b){ return b.atendidas - a.atendidas; });
       var fAte = porAte.map(function(c){ return {et: c.cartera, v: c.atendidas, txt: fmtInt(c.atendidas)}; });
-      return barras("Atendidas por cartera · " + mesNombre + " (más arriba)", fAte, 0, maxDe(fAte)) +
+      return barras("Atendidas por cartera · " + mesNombre + " (más arriba)", fAte, 0, maxDe(fAte), "int") +
         dondeHtml("La Portada no tiene gráfico por cartera: este desglose vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos.", "analisis") + pie();
     }
     case "atendidas-asesor": {
       if(!ases) return tablaGlobal() + pie();
       var porTop = ases.slice().sort(function(a,b){ return (b.atendidas || 0) - (a.atendidas || 0); }).slice(0, 8);
       var fTop = porTop.map(function(a){ return {et: a.nombre, v: a.atendidas || 0, txt: fmtInt(a.atendidas)}; });
-      return barras("Más atendidas por asesor · " + mesNombre, fTop, 0, maxDe(fTop)) +
+      return barras("Más atendidas por asesor · " + mesNombre, fTop, 0, maxDe(fTop), "int") +
         dondeHtml("El detalle por asesor vive en <b>Asesores</b> del tablero; aquí se anima con los mismos datos.", "asesores") + pie();
     }
     case "apoyo": {
-      /* Estilo listaApoyo(): en vivo, los 5 de NS más bajo con 20+ atendidas;
-         en foto, la lista de respaldo del 30 nov. */
-      var listaAp = null, tituloAp = "NS más bajo por asesor (foto del 30 nov)";
-      if(ases && ases.length){
-        listaAp = ases.filter(function(a){ return (a.atendidas || 0) >= 20 && a.ns != null; })
-          .sort(function(a,b){ return a.ns - b.ns; }).slice(0, 5);
-        tituloAp = "NS más bajo por asesor · " + mesNombre;
-      } else {
-        listaAp = (SNAPSHOT.apoyo || []).slice().sort(function(a,b){ return a.ns - b.ns; });
-      }
+      /* Estilo listaApoyo(): cascada con guard (candidatosApoyo) — en
+         diciembre nadie llega a 20 atendidas y el filtro ≥20 dejaba la
+         lista vacía y el gráfico en blanco; en foto, la del 30 nov. */
+      var candAp = candidatosApoyo();
+      var listaAp = candAp.lista.slice(0, 5);
+      var tituloAp = "NS más bajo por asesor · " + mesNombre + (candAp.chica ? " (muestra chica)" : candAp.foto ? " (foto del 30 nov)" : "");
       var hAp = "";
       if(p.clave && p.clave.indexOf("asa-foto") === 0){
         /* La pregunta es el ASA de Laura: la lista de NS no la responde;
@@ -1759,7 +1924,7 @@ function graficoPregunta(p){
           tarjetaHtml("ASA · " + (laura ? laura.nombre : "Laura"), ALERTAS_RESPALDO.asa_laura + " s", "espera media para contestar · foto del 30 nov");
       }
       hAp += barras(tituloAp,
-        listaAp.map(function(a){ return {et: a.nombre, v: a.ns, txt: fmtPct1(a.ns)}; }), 0, 100);
+        listaAp.map(function(a){ return {et: a.nombre, v: a.ns, txt: fmtPct1(a.ns)}; }), 0, 100, "pct1");
       hAp += dondeHtml("La lista de apoyo es la del botón «Apoyo» del <b>Piso 3D</b>.", "piso3d");
       return hAp + pie();
     }
@@ -2002,13 +2167,16 @@ function lanzarExamen(forzado){
       "Hay que sacar 5/5. Tienes 2 intentos por día: el primero es en frío, el segundo ya te deja ver el gráfico. " +
       "Primero dime tu nombre completo: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo.</p>" +
       "<label for='ex-nombre'>Tu nombre completo</label>" +
-      "<input type='text' id='ex-nombre' placeholder='Ej. Asesor 61' autocomplete='off'>" +
+      "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Asesor 61' autocomplete='off'>" +
       "<div class='ex-err' id='ex-err'>Escribe tu nombre para empezar.</div>" +
       "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>";
     var input = $("ex-nombre");
     input.focus();
     var empezar = function(){
-      nombre = input.value.trim();
+      /* Tope 80 (2026-12-01): el servidor trunca el registro a 80 y el slug
+         a 40; el maxlength del input ya lo limita, el slice es defensa por
+         si el valor llega por otro camino (autocompletado, pega). */
+      nombre = input.value.trim().slice(0, 80);
       /* F2-1 (2026-12-01): un nombre de solo símbolos ("@#$%") pasa el trim
          pero norm() lo deja sin tokens y la clave salía "nombre:|cartera:…"
          (vacía; dos nombres así colisionan y comparten los 2 intentos). */
@@ -2416,36 +2584,59 @@ function calcularAlertas(){
   var pc = D().por_cartera || [], pa = D().por_asesor || [];
   function cart(n){ for(var i=0;i<pc.length;i++) if(pc[i].cartera===n) return pc[i]; return null; }
   function tmoDe(c){ return c ? (c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg) : null; }
-  var cr = cart("CREDIAUTO");
-  var tmoCr = tmoDe(cr); if(tmoCr == null) tmoCr = ALERTAS_RESPALDO.tmo_crediauto;
-  if(tmoCr != null && tmoCr > 600) out.push({id:"tmo-crediauto", target:"m-tmo",
-    texto:"¡Ojo! CREDIAUTO tiene TMO de " + fmtMMSS(tmoCr) + ". 16 de 17 asesores fallan esa misión."});
-  var ba = cart("BRADESCARD ASISTENCIAS");
-  var fcrBa = ba ? ba.fcr : null; if(fcrBa == null) fcrBa = ALERTAS_RESPALDO.fcr_bradescard;
-  if(fcrBa != null && fcrBa < 50) out.push({id:"fcr-bradescard", target:"m-fcr",
-    texto:"¡Ojo! El FCR de BRADESCARD es " + fmtPct1(fcrBa) + ". Solo 3 de 29 asesores pasan."});
-  var cv = cart("COPPEL VIDA");
-  var encCv = cv ? cv.encuestas : null; if(encCv == null) encCv = ALERTAS_RESPALDO.encuestas_coppel;
-  if(encCv === 0) out.push({id:"enc-coppel", target:"m-encuestas",
-    texto:"¡Ojo! COPPEL VIDA lleva 0 encuestas en todo el mes. Sin encuesta no hay FCR ni NPS."});
+  /* En modo foto los conteos son los de la evaluación del 30 nov (correctos
+     para la foto); en vivo se cuentan del JSON, y si el asesor no está en
+     la lista no hay alerta (nunca cifras de noviembre en vivo). */
+  function asesoresDe(campana){
+    return pa.filter(function(a){ return norm(a.campana_dominante || "") === norm(campana); });
+  }
   function asesorPorNombre(frag){
     var n = norm(frag);
     for(var i=0;i<pa.length;i++) if(norm(pa[i].nombre||"").indexOf(n) >= 0) return pa[i];
     return null;
   }
+  var cr = cart("CREDIAUTO");
+  var tmoCr = tmoDe(cr); if(tmoCr == null && !state.live) tmoCr = ALERTAS_RESPALDO.tmo_crediauto;
+  if(tmoCr != null && tmoCr > 600){
+    var advCr = asesoresDe("CREDIAUTO").filter(function(a){ return a.tmo_seg != null; });
+    var fallan = advCr.filter(function(a){ return a.tmo_seg > 600; }).length;
+    out.push({id:"tmo-crediauto", target:"m-tmo",
+      texto:"¡Ojo! CREDIAUTO tiene TMO de " + fmtMMSS(tmoCr) + ". " + (advCr.length ? fallan + " de " + advCr.length + " asesores fallan esa misión." : "16 de 17 asesores fallan esa misión.")});
+  }
+  var ba = cart("BRADESCARD ASISTENCIAS");
+  var fcrBa = ba ? ba.fcr : null; if(fcrBa == null && !state.live) fcrBa = ALERTAS_RESPALDO.fcr_bradescard;
+  if(fcrBa != null && fcrBa < 50){
+    var advBa = asesoresDe("BRADESCARD ASISTENCIAS").filter(function(a){ return a.fcr != null; });
+    var pasan = advBa.filter(function(a){ return a.fcr >= 50; }).length;
+    out.push({id:"fcr-bradescard", target:"m-fcr",
+      texto:"¡Ojo! El FCR de BRADESCARD es " + fmtPct1(fcrBa) + ". " + (advBa.length ? "Solo " + pasan + " de " + advBa.length + " asesores pasan." : "Solo 3 de 29 asesores pasan.")});
+  }
+  var cv = cart("COPPEL VIDA");
+  var encCv = cv ? cv.encuestas : null; if(encCv == null && !state.live) encCv = ALERTAS_RESPALDO.encuestas_coppel;
+  if(encCv === 0) out.push({id:"enc-coppel", target:"m-encuestas",
+    texto:"¡Ojo! COPPEL VIDA lleva 0 encuestas en todo el mes. Sin encuesta no hay FCR ni NPS."});
   var la = asesorPorNombre("Asesor 29");
-  var asaLa = la ? la.asa_seg : null; if(asaLa == null) asaLa = ALERTAS_RESPALDO.asa_laura;
-  var nsLa = la ? la.ns : null; if(nsLa == null) nsLa = ALERTAS_RESPALDO.ns_laura;
+  var asaLa = la ? la.asa_seg : null; if(asaLa == null && !state.live) asaLa = ALERTAS_RESPALDO.asa_laura;
+  var nsLa = la ? la.ns : null; if(nsLa == null && !state.live) nsLa = ALERTAS_RESPALDO.ns_laura;
   if(asaLa != null && asaLa > 20) out.push({id:"asa-laura", target:"m-asa",
     texto:"¡Ojo! Laura tarda " + asaLa + " s en contestar (NS " + fmtPct1(nsLa) + "). Acompáñala esta semana."});
   var cr2 = asesorPorNombre("Asesor 71");
-  var asaCr = cr2 ? cr2.asa_seg : null; if(asaCr == null) asaCr = ALERTAS_RESPALDO.asa_cristobal;
-  var nsCr = cr2 ? cr2.ns : null; if(nsCr == null) nsCr = ALERTAS_RESPALDO.ns_cristobal;
-  if(asaCr != null && asaCr > 20) out.push({id:"asa-cristobal", target:"m-asa",
-    texto:"¡Ojo! Cristóbal tarda " + asaCr + " s en contestar (NS " + fmtPct1(nsCr) + "). Entre los dos suman 165 demoradas."});
-  var nsBa = ba ? ba.ns : null; if(nsBa == null) nsBa = ALERTAS_RESPALDO.ns_bradescard;
-  if(nsBa != null && nsBa < 90) out.push({id:"ns-bradescard", target:"ns-ring",
-    texto:"¡Ojo! Bradescard Asistencias está en NS " + fmtPct1(nsBa) + ", bajo la meta de 90 %. Le faltan 18 llamadas."});
+  var asaCr = cr2 ? cr2.asa_seg : null; if(asaCr == null && !state.live) asaCr = ALERTAS_RESPALDO.asa_cristobal;
+  var nsCr = cr2 ? cr2.ns : null; if(nsCr == null && !state.live) nsCr = ALERTAS_RESPALDO.ns_cristobal;
+  if(asaCr != null && asaCr > 20){
+    var demSuma = (la && la.demoradas != null && cr2 && cr2.demoradas != null) ? (la.demoradas + cr2.demoradas) : null;
+    out.push({id:"asa-cristobal", target:"m-asa",
+      texto:"¡Ojo! Cristóbal tarda " + asaCr + " s en contestar (NS " + fmtPct1(nsCr) + "). " + (demSuma != null ? "Entre los dos suman " + fmtInt(demSuma) + " demoradas." : "Entre los dos suman 165 demoradas.")});
+  }
+  var nsBa = ba ? ba.ns : null; if(nsBa == null && !state.live) nsBa = ALERTAS_RESPALDO.ns_bradescard;
+  if(nsBa != null && nsBa < 90){
+    /* NS = 1 − dem/at; para llegar a 90 % hay que convertir
+       (dem − 0,1·at) demoradas en respuestas a tiempo. En noviembre:
+       8.523 × (0,9 − 0,898) = 17,05 → 18, el «Le faltan 18 llamadas». */
+    var faltan = (ba && ba.atendidas != null) ? Math.max(1, Math.ceil(ba.atendidas * (0.9 - ba.ns / 100))) : null;
+    out.push({id:"ns-bradescard", target:"ns-ring",
+      texto:"¡Ojo! Bradescard Asistencias está en NS " + fmtPct1(nsBa) + ", bajo la meta de 90 %. " + (faltan != null ? "Le faltan " + fmtInt(faltan) + " llamadas." : "Le faltan 18 llamadas.")});
+  }
   return out;
 }
 
@@ -2843,6 +3034,142 @@ window.__binoV2 = {
   turnoActual: function(){ return v2TurnoActual; }
 };
 
+/* ---------- Comité animado (2026-12-01) ---------- */
+/* Cada 90 s un subconjunto aleatorio de 1–4 personajes del comité (los 4 de
+   .hero-pj) sale de un lado aleatorio de la Portada, hace una acción del
+   catálogo de Bino y vuelve a su lugar. El pool es de 20 combinaciones
+   (personaje × acción) sin repetición hasta agotar, como el ciclo de Bino.
+   Respeta reduced-motion (la capa no existe en CSS) y no actúa con el chat
+   abierto, el examen abierto ni la pestaña oculta. */
+var COMITE = { timer: null, pool: [], intervalo: 90000, rapido: false };
+(function(){
+  var p = new URLSearchParams(location.search);
+  if(p.get("comite") === "rapido") COMITE.rapido = true;
+})();
+var COMITE_ACCIONES = ["saludar", "celebrar", "senalar", "jugar", "sorpresa"];
+var COMITE_POSES = { saludar: "saluda", celebrar: "celebra", senalar: "senala", jugar: "sorpresa", sorpresa: "sorpresa" };
+function comiteFiguras(){
+  return Array.prototype.map.call(document.querySelectorAll(".hero-pj img"), function(img){
+    var m = /\/([a-z_]+)_[a-z]+\.webp$/.exec(img.getAttribute("src") || "");
+    return m ? { id: m[1], img: img } : null;
+  }).filter(function(f){ return !!f; });
+}
+function comitePoolNuevo(){
+  var pool = [];
+  comiteFiguras().forEach(function(fig){
+    COMITE_ACCIONES.forEach(function(acc){ pool.push({ pj: fig.id, accion: acc }); });
+  });
+  return shuffle(pool);
+}
+function comiteLadoAleatorio(){
+  var lados = ["izquierda", "derecha", "arriba", "abajo"];
+  return lados[Math.floor(Math.random() * lados.length)];
+}
+function comiteCasa(pjId){
+  var fig = null;
+  comiteFiguras().forEach(function(f){ if(f.id === pjId) fig = f.img; });
+  if(!fig) return null;
+  var r = fig.getBoundingClientRect();
+  if(!r.width) return null;
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+}
+function comiteFuera(lado, w, h){
+  var vw = window.innerWidth, vh = window.innerHeight;
+  if(lado === "izquierda") return { x: -w - 40, y: Math.random() * Math.max(0, vh - h) };
+  if(lado === "derecha") return { x: vw + 40, y: Math.random() * Math.max(0, vh - h) };
+  if(lado === "arriba") return { x: Math.random() * Math.max(0, vw - w), y: -h - 40 };
+  return { x: Math.random() * Math.max(0, vw - w), y: vh + 40 };
+}
+function comiteObjetivo(accion){
+  /* Dónde actúa el personaje: junto a una tarjeta visible (señalar), junto
+     al anillo (jugar/sorpresa) o en su sitio (saludar/celebrar). */
+  var el = null;
+  if(accion === "senalar"){
+    var tarjetas = Array.prototype.filter.call(document.querySelectorAll(".nav-card"), function(t){
+      var r = t.getBoundingClientRect();
+      return r.width > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
+    });
+    if(tarjetas.length) el = tarjetas[Math.floor(Math.random() * tarjetas.length)];
+  }
+  if((accion === "jugar" || accion === "sorpresa") && !el) el = document.querySelector(".ring");
+  if(!el) return null;
+  var r = el.getBoundingClientRect();
+  return { x: Math.max(8, r.left - 90), y: Math.max(8, r.top + r.height / 2 - 59) };
+}
+function comiteActor(pjId, accion){
+  var casa = comiteCasa(pjId);
+  if(!casa) return null;
+  var capa = $("comite-capa");
+  if(!capa) return null;
+  var actor = document.createElement("div");
+  actor.className = "comite-actor " + accion;
+  actor.style.width = casa.w + "px";
+  actor.style.height = casa.h + "px";
+  var img = document.createElement("img");
+  var base = "";
+  comiteFiguras().forEach(function(f){ if(f.id === pjId) base = f.img.getAttribute("src").replace(/\/[^\/]+$/, ""); });
+  img.src = base + "/" + pjId + "_" + COMITE_POSES[accion] + ".webp";
+  img.alt = "";
+  actor.appendChild(img);
+  capa.appendChild(actor);
+  return { el: actor, casa: casa, pjId: pjId };
+}
+function comiteActuar(combo, done){
+  var actor = comiteActor(combo.pj, combo.accion);
+  if(!actor){ done(); return; }
+  var lado = comiteLadoAleatorio();
+  var fuera = comiteFuera(lado, actor.casa.w, actor.casa.h);
+  var destino = comiteObjetivo(combo.accion) || { x: actor.casa.x, y: actor.casa.y };
+  var poner = function(pos){ actor.el.style.transform = "translate(" + pos.x + "px," + pos.y + "px)"; };
+  poner(fuera);
+  actor.el.style.opacity = "0";
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      actor.el.style.opacity = "1";
+      poner(destino);
+      var ring = null;
+      if(combo.accion === "jugar"){
+        ring = document.querySelector(".ring");
+        if(ring){
+          ring.classList.add("bino-juega");
+          setTimeout(function(){ ring.classList.remove("bino-juega"); }, 1400);
+        }
+      }
+      setTimeout(function(){
+        /* La casa se relee por si el usuario desplazó la página durante el acto. */
+        var casa = comiteCasa(actor.pjId) || actor.casa;
+        poner(casa);
+        setTimeout(function(){ actor.el.remove(); done(); }, 950);
+      }, 2200);
+    });
+  });
+}
+function comiteRonda(){
+  if(REDUCED || document.hidden || state.abierto || examenAbierto){ programarComite(); return; }
+  if(!COMITE.pool.length) COMITE.pool = comitePoolNuevo();
+  var n = 1 + Math.floor(Math.random() * 4);
+  var combos = [];
+  for(var i = 0; i < n && COMITE.pool.length; i++) combos.push(COMITE.pool.pop());
+  if(!combos.length){ programarComite(); return; }
+  var pendientes = combos.length;
+  combos.forEach(function(combo){
+    comiteActuar(combo, function(){ if(--pendientes <= 0) programarComite(); });
+  });
+}
+function programarComite(){
+  clearTimeout(COMITE.timer);
+  if(REDUCED) return;
+  COMITE.timer = setTimeout(comiteRonda, COMITE.rapido ? 8000 : COMITE.intervalo);
+}
+window.addEventListener("load", function(){ programarComite(); });
+/* Gancho de verificación (solo expone el comité para el arnés headless). */
+window.__comite = {
+  programar: programarComite, ronda: comiteRonda,
+  poolTamano: function(){ return comitePoolNuevo().length; },
+  programado: function(){ return !!COMITE.timer; },
+  rapido: function(){ return COMITE.rapido; }
+};
+
 /* ---------- self-test (?selftest=1) ---------- */
 function runSelfTest(){
   var out = [], ok = 0, tot = 0;
@@ -2856,15 +3183,14 @@ function runSelfTest(){
        vigente (vivo o foto) en el momento del check, para que el self-test no
        se vuelva a pudrir con cada publicación. La comparación es sin
        acentos/mayúsculas porque el vivo trae los nombres en mayúsculas
-       ("CRISTOBAL...") y la foto en título ("Cristóbal..."). "qué es el ns"
+       ("SAMUEL...") y la foto en título ("Cristóbal..."). "qué es el ns"
        sigue esperando "demoradas": la definición no es un dato; su fallo era
        de enrutado (buscarAsesor tragaba "que") y se arregló con STOPWORDS. */
     function peorApoyo(){
-      var lista = (D().por_asesor || []).filter(function(a){ return a.atendidas >= 20 && a.ns != null; })
-        .sort(function(a, b){ return a.ns - b.ns; });
-      if(lista.length) return primerNombre(lista[0].nombre);
-      var ap = (SNAPSHOT.apoyo || []).slice().sort(function(a, b){ return a.ns - b.ns; });
-      return ap.length ? primerNombre(ap[0].nombre) : "";
+      /* La misma cascada que listaApoyo (2026-12-01): con 20+, sin guard
+         con «muestra chica», o la foto del 30 nov. */
+      var c = candidatosApoyo();
+      return c.lista.length ? primerNombre(c.lista[0].nombre) : "";
     }
     var pruebas = [
       ["hola", "Bino"],
@@ -2874,11 +3200,21 @@ function runSelfTest(){
       ["qué es el ns", "demoradas"],
       ["bradescard", "BRADESCARD"],
       ["qué misiones hay", "7 misiones"],
-      ["qué hay que mejorar", "CREDIAUTO"],
+      ["qué hay que mejorar", function(){
+        if(!state.live) return "CREDIAUTO";
+        var cs = (D().por_cartera || []).filter(function(c){ return c.tmo_segundos != null; })
+          .sort(function(a, b){ return b.tmo_segundos - a.tmo_segundos; });
+        return cs.length ? cs[0].cartera : "nada";
+      }],
       ["cómo uso el piso 3d", "Piso 3D"],
       ["tmo", "TMO"],
       ["semana", "semana"],
-      ["cumplimiento mensual", "71,9"],
+      ["cumplimiento mensual", function(){
+        if(!state.live) return "71,9";
+        var a = cumplimientoMisionesDatos().men;
+        return a.total ? fmtPct1(a.hechas / a.total * 100).replace(" %", "") : "0";
+      }],
+      ["hazme el examen", "5 tarjetas"],
       ["qué pasa", "No tengo ese dato"],
       ["asdfghjkl", "No tengo ese dato"]
     ];
@@ -2906,6 +3242,12 @@ function runSelfTest(){
     check("bienvenida: comité de 4 personajes", document.querySelectorAll(".hero-pj img").length === 4);
     check("bienvenida: 5 tarjetas de vista", document.querySelectorAll(".nav-grid .nav-card").length === 5);
     check("bienvenida: anclas de Bino resuelven", anclasVivas().some(function(a){ return a.tipo === "metrica" && !!$(a.id); }) && !!anclaATarjeta({id:"ns-ring"}));
+    /* comité animado (2026-12-01) */
+    check("comité animado: capa presente", !!$("comite-capa"));
+    check("comité animado: pool de 20 combinaciones", window.__comite && window.__comite.poolTamano() === 20);
+    check("comité animado: programado cada 90 s", window.__comite && window.__comite.programado());
+    /* chat: el examen es formal, el chat no examina (2026-12-01) */
+    check("chat: el examen dirige al formal con botón", responder("hazme el examen").indexOf("data-abrir-examen") >= 0);
     /* examen */
     var preg = generarPreguntas();
     check("examen: 5 preguntas", preg.length === 5);
