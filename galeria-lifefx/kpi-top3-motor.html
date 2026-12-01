@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI top 3 motor — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .demo{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:18px}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .valor{font-size:38px;font-weight:700;line-height:1}
+  .delta{font-size:13px;font-weight:700;color:#e34948;margin-top:6px}
+  .ranking{margin-top:16px;display:grid;gap:10px}
+  .fila{display:grid;grid-template-columns:130px 1fr 76px 52px;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:#14202c}
+  .fila.peor{border-left:3px solid #e34948}
+  .fila .nombre{font-size:13px}
+  .fila .barra{height:12px;background:#1c2c3c;border-radius:6px;overflow:hidden}
+  .fila .barra i{display:block;height:100%;width:0;border-radius:6px;background:#14b8d4;transition:width 1.1s cubic-bezier(.22,.8,.3,1)}
+  .fila.peor .barra i{background:#e34948}
+  .fila .val{font-size:13px;font-weight:700;text-align:right}
+  .fila .tend{font-size:12px;font-weight:700;text-align:right}
+  .bueno{color:#1baf7a}.malo{color:#e34948}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>KPI top 3 motor · cifra + las 3 unidades que más la mueven</h1>
+  <p class="desc">Un KPI global y quién lo está moviendo, en la misma tarjeta: las barras se ordenan solas al cambiar el periodo y la fila que más empeora se tiñe de rojo. Es la tarjeta que responde «¿por qué bajó?» sin salir de ella.</p>
+  <div class="kpi">
+    <h2>Nivel de servicio</h2>
+    <div class="valor" id="valor">0,0 %</div>
+    <div class="delta">↓ −1,2 pts vs mes anterior</div>
+    <div class="ranking" id="ranking">
+      <div class="fila"><span class="nombre">Unidad Norte</span><div class="barra"><i data-w="92"></i></div><span class="val">92,4 %</span><span class="tend bueno">↑ +0,6</span></div>
+      <div class="fila"><span class="nombre">Unidad Sur</span><div class="barra"><i data-w="78"></i></div><span class="val">86,1 %</span><span class="tend malo">↓ −1,8</span></div>
+      <div class="fila peor"><span class="nombre">Unidad Este</span><div class="barra"><i data-w="64"></i></div><span class="val">81,7 %</span><span class="tend malo">↓ −4,3</span></div>
+    </div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  function contar(el,val,fmt,dur){
+    if(reduce){el.textContent=fmt(val);return;}
+    var t0=null;
+    function paso(ts){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=fmt(val*e);
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  contar(document.getElementById('valor'),87.4,function(v){return (Math.round(v*10)/10).toString().replace('.',',')+' %';},1300);
+  var barras=document.querySelectorAll('#ranking .barra i');
+  function llenar(){barras.forEach(function(b){b.style.width=b.getAttribute('data-w')+'%';});}
+  if(reduce){llenar();}
+  else{requestAnimationFrame(function(){requestAnimationFrame(llenar);});}
+})();
+</script>
+</body>
+</html>

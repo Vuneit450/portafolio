@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de confusión — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .metricas{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  .metricas b{color:#14b8d4}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .celda{stroke:#0d1620;stroke-width:2;cursor:pointer}
+  .celda:hover{filter:brightness(1.25)}
+  .celda.cascada{animation:entrar .5s ease-out both}
+  @keyframes entrar{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+  .celda text{pointer-events:none}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz de confusión · aciertos y errores</h1>
+  <p class="desc">Filas = clase real, columnas = clase predicha. La diagonal (aciertos) va en azul intenso y los errores en rojo. El botón cambia de binaria 2×2 a multiclase 5×5.</p>
+  <button id="modo">Ver multiclase 5×5</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Matriz de confusión">
+    <g id="lienzo"></g>
+  </svg>
+  <div class="metricas" id="metricas"></div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var lienzo=document.getElementById('lienzo'), met=document.getElementById('metricas');
+  var bin={
+    clases:['Positivo','Negativo'], m:[[124,4],[14,38]],
+    met:'<b>Precisión</b> 96,9 % · <b>Recall</b> 89,9 % · <b>F1</b> 93,2 % · <b>Exactitud</b> 90,0 %'
+  };
+  var multi={
+    clases:['Clase A','Clase B','Clase C','Clase D','Clase E'],
+    m:[[58,5,0,0,0],[6,47,2,0,0],[0,3,63,0,0],[0,0,0,51,7],[0,0,0,4,44]],
+    met:'<b>Exactitud global</b> 90,7 % · Las clases A y B se confunden entre sí (5 y 6 casos) y también D y E (7 y 4 casos).'
+  };
+  var esMulti=false;
+  function dibujar(d){
+    lienzo.innerHTML='';
+    var n=d.clases.length;
+    var CW=n===2?170:88, CH=n===2?120:56;
+    var X0=n===2?150:100, Y0=n===2?70:70;
+    var max=0; d.m.forEach(function(f){f.forEach(function(v){if(v>max)max=v;});});
+    // títulos de ejes
+    var t1=document.createElementNS(NS,'text');
+    t1.setAttribute('x',X0+n*CW/2); t1.setAttribute('y',30);
+    t1.setAttribute('fill','#9aa9b9'); t1.setAttribute('font-size','12'); t1.setAttribute('text-anchor','middle');
+    t1.textContent='Clase predicha →'; lienzo.appendChild(t1);
+    var t2=document.createElementNS(NS,'text');
+    t2.setAttribute('x',20); t2.setAttribute('y',Y0+n*CH/2);
+    t2.setAttribute('fill','#9aa9b9'); t2.setAttribute('font-size','12'); t2.setAttribute('text-anchor','middle');
+    t2.setAttribute('transform','rotate(-90 20 '+(Y0+n*CH/2)+')');
+    t2.textContent='Clase real →'; lienzo.appendChild(t2);
+    var idx=0;
+    for(var f=0;f<n;f++){
+      var lf=document.createElementNS(NS,'text');
+      lf.setAttribute('x',X0-8); lf.setAttribute('y',Y0+f*CH+CH/2+4);
+      lf.setAttribute('fill','#9aa9b9'); lf.setAttribute('font-size','11'); lf.setAttribute('text-anchor','end');
+      lf.textContent=d.clases[f]; lienzo.appendChild(lf);
+      var lc=document.createElementNS(NS,'text');
+      lc.setAttribute('x',X0+f*CW+CW/2); lc.setAttribute('y',Y0-8);
+      lc.setAttribute('fill','#9aa9b9'); lc.setAttribute('font-size','11'); lc.setAttribute('text-anchor','middle');
+      lc.textContent=d.clases[f]; lienzo.appendChild(lc);
+      for(var c=0;c<n;c++){
+        var v=d.m[f][c];
+        var g=document.createElementNS(NS,'g');
+        g.setAttribute('class','celda'+(reduce?'':' cascada'));
+        if(!reduce) g.style.animationDelay=(idx*0.07)+'s';
+        g.style.transformBox='fill-box'; g.style.transformOrigin='center';
+        var r=document.createElementNS(NS,'rect');
+        r.setAttribute('x',X0+c*CW); r.setAttribute('y',Y0+f*CH);
+        r.setAttribute('width',CW-2); r.setAttribute('height',CH-2);
+        var diag=f===c;
+        r.setAttribute('fill',diag?'#2a78d6':'#e34948');
+        r.setAttribute('fill-opacity',(0.12+0.85*(v/max)).toFixed(2));
+        g.appendChild(r);
+        var tv=document.createElementNS(NS,'text');
+        tv.setAttribute('x',X0+c*CW+CW/2); tv.setAttribute('y',Y0+f*CH+CH/2+(n===2?6:4));
+        tv.setAttribute('fill','#e6edf4'); tv.setAttribute('font-size',n===2?22:15); tv.setAttribute('font-weight','700'); tv.setAttribute('text-anchor','middle');
+        tv.textContent=v; g.appendChild(tv);
+        var tt=document.createElementNS(NS,'title');
+        tt.textContent='Real: '+d.clases[f]+' · Predicha: '+d.clases[c]+' → '+v+' casos'+(diag?' (acierto)':' (error)');
+        g.appendChild(tt);
+        lienzo.appendChild(g);
+        idx++;
+      }
+    }
+    met.innerHTML=d.met;
+  }
+  dibujar(bin);
+  var btn=document.getElementById('modo');
+  btn.addEventListener('click',function(){
+    esMulti=!esMulti;
+    btn.textContent=esMulti?'Ver binaria 2×2':'Ver multiclase 5×5';
+    dibujar(esMulti?multi:bin);
+  });
+})();
+</script>
+</body>
+</html>

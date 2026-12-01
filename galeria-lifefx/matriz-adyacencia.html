@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de adyacencia — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .celda{stroke:#0d1620;stroke-width:2;cursor:pointer;transition:opacity .3s}
+  .celda:hover{stroke:#fff}
+  .tenue{opacity:.15}
+  @media (prefers-reduced-motion: reduce){*{transition:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz de adyacencia · flujos entre áreas</h1>
+  <p class="desc">La celda (i, j) es el volumen que va del área i al área j, con totales por fila (sale) y por columna (entra) en los márgenes. Pasa el cursor por una celda para iluminar su fila y su columna. El botón cambia entre volumen absoluto y porcentaje de la fila.</p>
+  <button id="escala">Ver porcentaje de la fila</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Matriz de adyacencia de flujos">
+    <g id="lienzo"></g>
+  </svg>
+  <div class="lectura" id="lectura">Total de flujos: 13.740 · el mayor es Área B → Área C con 1.540.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var areas=['Área A','Área B','Área C','Área D','Área E','Área F'];
+  var m=[
+    [0,1240,860,420,180,90],
+    [980,0,1540,610,240,130],
+    [720,1310,0,890,310,160],
+    [380,540,760,0,420,210],
+    [150,210,290,380,0,95],
+    [80,120,150,190,85,0]
+  ];
+  var totF=m.map(function(f){return f.reduce(function(a,b){return a+b;},0);});
+  var totC=[0,1,2,3,4,5].map(function(c){return m.reduce(function(a,f){return a+f[c];},0);});
+  var max=1540, X0=90,Y0=50,C=64;
+  var lienzo=document.getElementById('lienzo'), lectura=document.getElementById('lectura');
+  var modo='abs', celdas=[];
+  function dibujar(){
+    lienzo.innerHTML=''; celdas=[];
+    var t1=document.createElementNS(NS,'text');
+    t1.setAttribute('x',X0+3*C); t1.setAttribute('y',26);
+    t1.setAttribute('fill','#9aa9b9'); t1.setAttribute('font-size','12'); t1.setAttribute('text-anchor','middle');
+    t1.textContent='Destino →'; lienzo.appendChild(t1);
+    var t2=document.createElementNS(NS,'text');
+    t2.setAttribute('x',20); t2.setAttribute('y',Y0+3*C);
+    t2.setAttribute('fill','#9aa9b9'); t2.setAttribute('font-size','12'); t2.setAttribute('text-anchor','middle');
+    t2.setAttribute('transform','rotate(-90 20 '+(Y0+3*C)+')');
+    t2.textContent='Origen →'; lienzo.appendChild(t2);
+    for(var f=0;f<6;f++){
+      var lf=document.createElementNS(NS,'text');
+      lf.setAttribute('x',X0-8); lf.setAttribute('y',Y0+f*C+C/2+4);
+      lf.setAttribute('fill','#9aa9b9'); lf.setAttribute('font-size','11'); lf.setAttribute('text-anchor','end');
+      lf.textContent=areas[f]; lienzo.appendChild(lf);
+      var lc=document.createElementNS(NS,'text');
+      lc.setAttribute('x',X0+f*C+C/2); lc.setAttribute('y',Y0-8);
+      lc.setAttribute('fill','#9aa9b9'); lc.setAttribute('font-size','11'); lc.setAttribute('text-anchor','middle');
+      lc.textContent=areas[f].replace('Área ',''); lienzo.appendChild(lc);
+      for(var c=0;c<6;c++){
+        var v=m[f][c];
+        var g=document.createElementNS(NS,'g');
+        var r=document.createElementNS(NS,'rect');
+        r.setAttribute('x',X0+c*C); r.setAttribute('y',Y0+f*C);
+        r.setAttribute('width',C-2); r.setAttribute('height',C-2);
+        if(f===c){ r.setAttribute('fill','#263445'); }
+        else{
+          r.setAttribute('fill','#14b8d4');
+          r.setAttribute('fill-opacity',(modo==='abs'?(0.08+0.9*v/max):(0.08+0.9*(v/totF[f]))).toFixed(2));
+        }
+        r.setAttribute('class','celda');
+        g.appendChild(r);
+        var tv=document.createElementNS(NS,'text');
+        tv.setAttribute('x',X0+c*C+C/2); tv.setAttribute('y',Y0+f*C+C/2+4);
+        tv.setAttribute('fill',f===c?'#5f7285':'#e6edf4'); tv.setAttribute('font-size','12'); tv.setAttribute('font-weight','700'); tv.setAttribute('text-anchor','middle');
+        tv.textContent=f===c?'—':(modo==='abs'?v:(100*v/totF[f]).toFixed(0)+'%');
+        g.appendChild(tv);
+        (function(f2,c2,v2){
+          g.addEventListener('mouseenter',function(){
+            celdas.forEach(function(cd){
+              cd.g.classList.toggle('tenue',!(cd.f===f2||cd.c===c2));
+            });
+            lectura.textContent=areas[f2]+' → '+areas[c2]+': '+v2.toLocaleString('es-MX')+' ('+(100*v2/totF[f2]).toFixed(1)+'% de lo que sale de '+areas[f2]+')';
+          });
+          g.addEventListener('mouseleave',function(){
+            celdas.forEach(function(cd){cd.g.classList.remove('tenue');});
+          });
+        })(f,c,v);
+        lienzo.appendChild(g);
+        celdas.push({g:g,f:f,c:c});
+      }
+      // total fila
+      var tf=document.createElementNS(NS,'text');
+      tf.setAttribute('x',X0+6*C+8); tf.setAttribute('y',Y0+f*C+C/2+4);
+      tf.setAttribute('fill','#14b8d4'); tf.setAttribute('font-size','12'); tf.setAttribute('font-weight','700');
+      tf.textContent=totF[f].toLocaleString('es-MX'); lienzo.appendChild(tf);
+    }
+    var lt=document.createElementNS(NS,'text');
+    lt.setAttribute('x',X0+6*C+8); lt.setAttribute('y',Y0-8);
+    lt.setAttribute('fill','#9aa9b9'); lt.setAttribute('font-size','11');
+    lt.textContent='Sale'; lienzo.appendChild(lt);
+    for(var c2=0;c2<6;c2++){
+      var tc=document.createElementNS(NS,'text');
+      tc.setAttribute('x',X0+c2*C+C/2); tc.setAttribute('y',Y0+6*C+20);
+      tc.setAttribute('fill','#14b8d4'); tc.setAttribute('font-size','12'); tc.setAttribute('font-weight','700'); tc.setAttribute('text-anchor','middle');
+      tc.textContent=totC[c2].toLocaleString('es-MX'); lienzo.appendChild(tc);
+    }
+    var le=document.createElementNS(NS,'text');
+    le.setAttribute('x',X0-8); le.setAttribute('y',Y0+6*C+20);
+    le.setAttribute('fill','#9aa9b9'); le.setAttribute('font-size','11'); le.setAttribute('text-anchor','end');
+    le.textContent='Entra'; lienzo.appendChild(le);
+  }
+  dibujar();
+  var btn=document.getElementById('escala');
+  btn.addEventListener('click',function(){
+    modo=modo==='abs'?'pct':'abs';
+    btn.textContent=modo==='abs'?'Ver porcentaje de la fila':'Ver volumen absoluto';
+    dibujar();
+  });
+})();
+</script>
+</body>
+</html>

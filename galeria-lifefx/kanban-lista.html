@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · kanban-lista — Tablero por estado ↔ lista</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+#panel.tablero{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start}
+#panel.lista{display:block}
+.col{background:#f1f4f8;border:1px solid #dfe5ee;border-radius:8px;padding:8px;min-height:60px}
+.col h2{margin:2px 4px 8px;font-size:13px}
+.col h2 .n{float:right;color:#4a5a75;font-weight:600}
+.col .card{margin-bottom:8px}
+#panel.lista .col{display:none}
+#panel.lista .card{margin-bottom:8px}
+.card{background:#fff;border:1px solid #dfe5ee;border-left:4px solid #1baf7a;border-radius:8px;padding:10px 12px}
+.card.vigilar{border-left-color:#eda100}
+.card.actuar{border-left-color:#d92d20}
+.card h3{margin:0 0 2px;font-size:13px;color:#16203a;font-weight:600}
+.card .v{font-size:22px;font-weight:700;color:#0d2340}
+.card .d{font-size:12px;color:#4a5a75}
+.card.destello{animation:destello 1.2s ease}
+@keyframes destello{0%{box-shadow:0 0 0 0 rgba(27,175,122,.7)}100%{box-shadow:0 0 0 12px rgba(27,175,122,0)}}
+#panel.lista .col-titulo{display:block;font-size:13px;color:#4a5a75;margin:0 0 8px}
+.col-titulo{display:none}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph de layout</span></header>
+<main>
+<h1>Tablero por estado ↔ lista <code>kanban-lista</code></h1>
+<p class="desc">Las 12 tarjetas de cartera en 3 columnas por estado según su NS (En meta ≥ 90 / Vigilar 80–89 / Actuar &lt; 80), o en una lista ordenada de mejor a peor NS. En tablero, cada tarjeta cae en su columna; al pasar a lista, todas vuelan a su posición por ranking y la que cruza el 90 % destella en verde. Es el semáforo convertido en layout de trabajo: dónde actuar primero.</p>
+<div class="demo">
+<div class="ctrl" role="group" aria-label="Layout del panel">
+<button id="bTablero" aria-pressed="true">Tablero</button>
+<button id="bLista" aria-pressed="false">Lista</button>
+</div>
+<div id="panel" class="tablero">
+<p class="col-titulo" id="tituloLista">Ordenadas de mejor a peor nivel de servicio</p>
+<div class="col" data-col="meta"><h2>En meta <span class="n">2</span></h2></div>
+<div class="col" data-col="vigilar"><h2>Vigilar <span class="n">4</span></h2></div>
+<div class="col" data-col="actuar"><h2>Actuar <span class="n">6</span></h2></div>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos · BINATSA.</b> El layout elegido se guarda. La tarjeta que cruza el 90 % destella en verde al llegar a su sitio.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/kanban-lista.js) ===== */
+// Morph de layout tablero ↔ lista: las tarjetas de cartera se ordenan en 3
+// columnas por estado (En meta / Vigilar / Actuar, según su NS) o en una lista
+// ordenada de mejor a peor. Al cambiar, las tarjetas vuelan con FLIP a su
+// columna o a su posición por ranking; la que cruza el 90 % destella en verde.
+function flipMorph(root, mutate) {
+  var cards = Array.prototype.slice.call(root.querySelectorAll('[data-flip]'));
+  var reduced = document.body.classList.contains('noanim');
+  var first = cards.map(function (el) { return el.getBoundingClientRect(); });
+  mutate();
+  if (reduced) return;
+  cards.forEach(function (el, i) {
+    if (!el.isConnected) return;
+    var f = first[i], l = el.getBoundingClientRect();
+    if (f.width === 0 || l.width === 0) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: Math.min(i, 8) * 30 }); return; }
+    var dx = f.left - l.left, dy = f.top - l.top;
+    var sx = f.width / l.width, sy = f.height / l.height;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) return;
+    el.animate([
+      { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')', opacity: .55 },
+      { transform: 'translate(0,0) scale(1,1)', opacity: 1 }
+    ], { duration: 550, delay: Math.min(i, 8) * 30, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+  });
+}
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+LifeFX.efecto('kanban-lista', { titulo: 'Tablero por estado ↔ lista', para: ['paneles', 'tarjetas'], costo: 'medio', descripcion: 'Las tarjetas de cartera en 3 columnas por estado (En meta / Vigilar / Actuar) o en una lista ordenada de mejor a peor NS. La que cruza el 90 % destella en verde.', aplicar: function (c) {
+  var panel = c.el, layout = c.layout || 'lista';
+  var cards = Array.prototype.slice.call(panel.querySelectorAll('.card'));
+  var cols = { meta: panel.querySelector('[data-col="meta"]'), vigilar: panel.querySelector('[data-col="vigilar"]'), actuar: panel.querySelector('[data-col="actuar"]') };
+  var ordenadas = cards.slice().sort(function (a, b) { return (+b.getAttribute('data-ns')) - (+a.getAttribute('data-ns')); });
+  flipMorph(panel, function () {
+    panel.classList.remove('tablero', 'lista');
+    panel.classList.add(layout);
+    if (layout === 'tablero') {
+      ordenadas.forEach(function (card) {
+        var ns = +card.getAttribute('data-ns');
+        cols[ns >= 90 ? 'meta' : (ns >= 80 ? 'vigilar' : 'actuar')].appendChild(card);
+      });
+    } else {
+      ordenadas.forEach(function (card) { panel.appendChild(card); });
+    }
+  });
+  if (layout === 'lista' && !document.body.classList.contains('noanim')) {
+    ordenadas.forEach(function (card) {
+      if (+card.getAttribute('data-ns') >= 90) {
+        card.classList.remove('destello');
+        void card.offsetWidth;
+        card.classList.add('destello');
+      }
+    });
+  }
+  store('lifefx-kanban-lista', layout);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 12 carteras, tablero por estado ↔ lista por ranking. */
+(function () {
+  var panel = document.getElementById('panel');
+  var bT = document.getElementById('bTablero'), bL = document.getElementById('bLista');
+  var datos = [
+    ['Cartera A', 94.2, '▲ 0,8 pts'], ['Cartera B', 91.5, '▲ 0,4 pts'],
+    ['Cartera C', 88.7, '▲ 0,6 pts'], ['Cartera D', 86.1, '▼ 0,3 pts'],
+    ['Cartera E', 84.3, '▲ 0,2 pts'], ['Cartera F', 81.8, '▼ 0,5 pts'],
+    ['Cartera G', 79.6, '▲ 0,1 pts'], ['Cartera H', 77.2, '▼ 0,4 pts'],
+    ['Cartera I', 74.9, '▲ 0,3 pts'], ['Cartera J', 72.4, '▼ 0,6 pts'],
+    ['Cartera K', 68.8, '▲ 0,2 pts'], ['Cartera L', 63.5, '▼ 0,8 pts']
+  ];
+  var cols = { meta: panel.querySelector('[data-col="meta"]'), vigilar: panel.querySelector('[data-col="vigilar"]'), actuar: panel.querySelector('[data-col="actuar"]') };
+  datos.forEach(function (d) {
+    var card = document.createElement('div');
+    card.className = 'card' + (d[1] >= 90 ? '' : (d[1] >= 80 ? ' vigilar' : ' actuar'));
+    card.setAttribute('data-flip', '');
+    card.setAttribute('data-ns', d[1]);
+    card.innerHTML = '<h3>' + d[0] + '</h3><div class="v">' + String(d[1]).replace('.', ',') + ' %</div><div class="d">' + d[2] + ' vs mes anterior</div>';
+    cols[d[1] >= 90 ? 'meta' : (d[1] >= 80 ? 'vigilar' : 'actuar')].appendChild(card);
+  });
+  function setLayout(l) {
+    LifeFX.efectos['kanban-lista'].aplicar({ el: panel, layout: l });
+    bT.setAttribute('aria-pressed', l === 'tablero' ? 'true' : 'false');
+    bL.setAttribute('aria-pressed', l === 'lista' ? 'true' : 'false');
+  }
+  bT.addEventListener('click', function () { setLayout('tablero'); });
+  bL.addEventListener('click', function () { setLayout('lista'); });
+  var saved = read('lifefx-kanban-lista');
+  if (saved === 'lista') setLayout('lista');
+})();
+</script>
+</body>
+</html>

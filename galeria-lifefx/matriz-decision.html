@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de decisión ponderada — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  .pesos{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-bottom:14px}
+  .pesos label{font-size:12px;color:#9aa9b9;display:flex;align-items:center;gap:8px}
+  .pesos input{flex:1;accent-color:#14b8d4}
+  .pesos b{color:#e6edf4;min-width:38px;text-align:right}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;text-align:center;border-bottom:1px solid #263445}
+  th{color:#9aa9b9;font-size:12px}
+  td:first-child,th:first-child{text-align:left;font-weight:600}
+  .total{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  .barra{height:10px;border-radius:5px;background:#2a78d6;transition:width .6s cubic-bezier(.2,.8,.2,1);min-width:4px}
+  .barra.ganadora{background:#eda100}
+  .corona{color:#eda100;font-size:16px}
+  tr.ganadora td{background:rgba(237,161,0,.08)}
+  @media (prefers-reduced-motion: reduce){.barra{transition:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz de decisión ponderada · 5 opciones</h1>
+  <p class="desc">Cada celda es el puntaje 1–5 de la opción en ese criterio. Mueve los pesos y los totales se recalculan en vivo; la corona salta a la nueva ganadora.</p>
+  <div class="pesos" id="pesos"></div>
+  <table>
+    <thead><tr><th>Opción</th><th>Costo</th><th>Impacto</th><th>Esfuerzo</th><th>Riesgo</th><th style="text-align:right">Total ponderado</th><th></th></tr></thead>
+    <tbody id="cuerpo"></tbody>
+  </table>
+  <div class="lectura" id="lectura">Ganadora: Opción A con 4,25 / 5.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var CRIT=['Costo','Impacto','Esfuerzo','Riesgo'];
+  var pesos=[30,40,15,15];
+  var opciones=[
+    {n:'Opción A',v:[4,5,3,4]},
+    {n:'Opción B',v:[5,3,4,3]},
+    {n:'Opción C',v:[3,4,5,5]},
+    {n:'Opción D',v:[2,5,2,2]},
+    {n:'Opción E',v:[4,4,4,4]}
+  ];
+  var pesosDiv=document.getElementById('pesos'), cuerpo=document.getElementById('cuerpo');
+  var lectura=document.getElementById('lectura');
+  var sliders=[];
+  CRIT.forEach(function(c,i){
+    var lab=document.createElement('label');
+    lab.textContent=c;
+    var inp=document.createElement('input');
+    inp.type='range'; inp.min=0; inp.max=60; inp.step=5; inp.value=pesos[i];
+    inp.setAttribute('aria-label','Peso de '+c);
+    var b=document.createElement('b');
+    b.textContent=pesos[i]+' %';
+    lab.appendChild(inp); lab.appendChild(b);
+    pesosDiv.appendChild(lab);
+    sliders.push({inp:inp,b:b});
+    inp.addEventListener('input',function(){
+      pesos[i]=+inp.value;
+      b.textContent=pesos[i]+' %';
+      recalcular();
+    });
+  });
+  var filas=[];
+  opciones.forEach(function(o){
+    var tr=document.createElement('tr');
+    var td0=document.createElement('td'); td0.textContent=o.n; tr.appendChild(td0);
+    o.v.forEach(function(v){
+      var td=document.createElement('td'); td.textContent=v; tr.appendChild(td);
+    });
+    var tdT=document.createElement('td');
+    var wrap=document.createElement('div'); wrap.className='total';
+    var barra=document.createElement('div'); barra.className='barra';
+    var num=document.createElement('b');
+    wrap.appendChild(barra); wrap.appendChild(num);
+    tdT.appendChild(wrap); tr.appendChild(tdT);
+    var tdC=document.createElement('td');
+    var corona=document.createElement('span'); corona.className='corona'; corona.textContent='';
+    tdC.appendChild(corona); tr.appendChild(tdC);
+    cuerpo.appendChild(tr);
+    filas.push({tr:tr,barra:barra,num:num,corona:corona,o:o});
+  });
+  function recalcular(){
+    var suma=pesos.reduce(function(a,b){return a+b;},0);
+    var tot=filas.map(function(f){
+      var t=0;
+      f.o.v.forEach(function(v,i){ t+=v*(pesos[i]/suma); });
+      return t;
+    });
+    var max=Math.max.apply(null,tot);
+    var win=tot.indexOf(max);
+    filas.forEach(function(f,i){
+      f.barra.style.width=(tot[i]/5*160)+'px';
+      f.barra.classList.toggle('ganadora',i===win);
+      f.num.textContent=tot[i].toFixed(2);
+      f.corona.textContent=i===win?'★':'';
+      f.tr.classList.toggle('ganadora',i===win);
+    });
+    lectura.textContent='Ganadora: '+filas[win].o.n+' con '+tot[win].toFixed(2)+' / 5 · Pesos normalizados a 100 % (suma actual: '+suma+' %).';
+  }
+  recalcular();
+})();
+</script>
+</body>
+</html>

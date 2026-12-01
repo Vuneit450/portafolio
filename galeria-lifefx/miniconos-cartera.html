@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Miniconos por grupo — Incertidumbre · LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px 16px 40px; display: flex; justify-content: center; }
+  .card { background: #ffffff; border-radius: 14px; box-shadow: 0 2px 10px rgba(18, 53, 91, .08); max-width: 720px; width: 100%; padding: 24px 24px 18px; }
+  h1 { font-size: 22px; line-height: 1.25; color: #12355b; margin-bottom: 6px; }
+  .desc { font-size: 14px; line-height: 1.55; color: #43536b; margin-bottom: 16px; }
+  .desc b { color: #142033; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .mini { background: #f8fafc; border: 1px solid #e6ebf0; border-radius: 10px; padding: 10px 10px 8px; }
+  .mini h2 { font-size: 12px; color: #12355b; margin-bottom: 2px; }
+  .mini .sub { font-size: 11px; color: #6b7a8c; margin-bottom: 4px; }
+  .mini svg { display: block; width: 100%; height: auto; }
+  .mini .band95 { fill: rgba(42, 120, 214, .14); }
+  .mini .band50 { fill: rgba(42, 120, 214, .30); }
+  .mini .line-obs { fill: none; stroke: #0f7f86; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .mini .line-fc { fill: none; stroke: #2a78d6; stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 4 3; }
+  .mini .split { stroke: #8a97a6; stroke-width: .8; stroke-dasharray: 3 3; }
+  .mini .tick { font-size: 8.5px; fill: #8a97a6; font-family: system-ui, sans-serif; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; font-size: 12.5px; color: #43536b; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 22px; height: 10px; border-radius: 3px; display: inline-block; }
+  .sw-line { width: 22px; height: 0; border-top: 3px solid #0f7f86; border-radius: 2px; }
+  .sw-line-fc { width: 22px; height: 0; border-top: 3px dashed #2a78d6; border-radius: 2px; }
+  .foot { margin-top: 16px; font-size: 11.5px; color: #8a97a6; text-align: right; }
+  .foot b { color: #6b7a8c; }
+  .fade-in { opacity: 0; transition: opacity 1s ease .2s; }
+  .fade-in.go { opacity: 1; }
+  @media (max-width: 560px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (prefers-reduced-motion: reduce) {
+    .fade-in { transition: none; opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Miniconos por grupo · Doce fan charts</h1>
+    <p class="desc">Doce mini-conos en rejilla, uno por grupo, <b>todos con la misma escala</b>: cada panel es un fan chart en miniatura y se comparan los pronósticos de todos los grupos de un vistazo — cuál sube, cuál se abre, cuál se queda plano. Datos de ejemplo.</p>
+
+    <div class="grid fade-in" id="grid"></div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:rgba(42,120,214,.30)"></i> Banda 50 %</span>
+      <span><i class="sw" style="background:rgba(42,120,214,.14)"></i> Banda 95 %</span>
+      <span><i class="sw-line"></i> Observado</span>
+      <span><i class="sw-line-fc"></i> Pronóstico</span>
+    </div>
+
+    <p class="foot">Plantilla LifeFX · <b>BINATSA</b></p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var fmt = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /* Misma escala para los 12 paneles */
+  var V_MIN = 60, V_MAX = 200;
+  var N_OBS = 8, N_FC = 10;
+  var W = 150, H = 96, L = 4, R = 4, T = 6, B = 14;
+  var PLOT_W = W - L - R, PLOT_H = H - T - B;
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function smooth(pts) {
+    var d = "M " + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += " C " + c1x.toFixed(1) + " " + c1y.toFixed(1) + ", " + c2x.toFixed(1) + " " + c2y.toFixed(1) + ", " + p2[0].toFixed(1) + " " + p2[1].toFixed(1);
+    }
+    return d;
+  }
+  function X(i) { return L + (i / (N_OBS + N_FC - 1)) * PLOT_W; }
+  function Y(v) { return T + (1 - (v - V_MIN) / (V_MAX - V_MIN)) * PLOT_H; }
+  function bandPath(fc, q, k) {
+    var top = [], bot = [];
+    for (var i = 0; i <= N_FC; i++) {
+      var w = q === 50 ? 1.6 * Math.sqrt(i) : 4.4 * Math.sqrt(i);
+      top.push([X(N_OBS - 1 + i), Y(fc[i] + w)]);
+      bot.push([X(N_OBS - 1 + i), Y(fc[i] - w)]);
+    }
+    var d = smooth(top);
+    var rev = bot.slice().reverse();
+    d += " L " + rev[0][0].toFixed(1) + " " + rev[0][1].toFixed(1);
+    for (var j = 0; j < rev.length - 1; j++) {
+      var q0 = rev[Math.max(0, j - 1)], q1 = rev[j], q2 = rev[j + 1], q3 = rev[Math.min(rev.length - 1, j + 2)];
+      var a1x = q1[0] + (q2[0] - q0[0]) / 6, a1y = q1[1] + (q2[1] - q0[1]) / 6;
+      var a2x = q2[0] - (q3[0] - q1[0]) / 6, a2y = q2[1] - (q3[1] - q1[1]) / 6;
+      d += " C " + a1x.toFixed(1) + " " + a1y.toFixed(1) + ", " + a2x.toFixed(1) + " " + a2y.toFixed(1) + ", " + q2[0].toFixed(1) + " " + q2[1].toFixed(1);
+    }
+    return d + " Z";
+  }
+
+  var gridEl = document.getElementById("grid");
+  for (var k = 0; k < 12; k++) {
+    var rnd = mulberry32(1000 + k * 17);
+    var inicio = 85 + rnd() * 35;
+    var drift = (rnd() - 0.35) * 3.4; /* algunos suben, otros planos o bajan */
+    var obs = [inicio];
+    for (var i = 1; i < N_OBS; i++) obs.push(obs[i - 1] + drift * 0.6 + (rnd() - 0.5) * 4);
+    var fc = [obs[N_OBS - 1]];
+    for (var f = 1; f <= N_FC; f++) fc.push(fc[f - 1] + drift + (rnd() - 0.5) * 1.4);
+
+    var box = document.createElement("div");
+    box.className = "mini";
+    var h2 = document.createElement("h2");
+    h2.textContent = "Grupo " + String.fromCharCode(65 + k);
+    box.appendChild(h2);
+    var sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = "Pronóstico: " + fmt.format(fc[N_FC]) + " · ±" + fmt.format(Math.round(4.4 * Math.sqrt(N_FC)));
+    box.appendChild(sub);
+
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Mini cono de pronóstico del Grupo " + String.fromCharCode(65 + k));
+    el("path", { d: bandPath(fc, 95, k), "class": "band95" }, svg);
+    el("path", { d: bandPath(fc, 50, k), "class": "band50" }, svg);
+    var ptsObs = [], ptsFc = [];
+    for (var a = 0; a < N_OBS; a++) ptsObs.push([X(a), Y(obs[a])]);
+    for (var b = 0; b <= N_FC; b++) ptsFc.push([X(N_OBS - 1 + b), Y(fc[b])]);
+    el("path", { d: smooth(ptsObs), "class": "line-obs" }, svg);
+    el("path", { d: smooth(ptsFc), "class": "line-fc" }, svg);
+    el("line", { x1: X(N_OBS - 1), y1: T, x2: X(N_OBS - 1), y2: T + PLOT_H, "class": "split" }, svg);
+    var t0 = el("text", { x: L, y: H - 3, "class": "tick" }, svg);
+    t0.textContent = "hoy";
+    var t1 = el("text", { x: W - R, y: H - 3, "text-anchor": "end", "class": "tick" }, svg);
+    t1.textContent = "+10 d";
+    box.appendChild(svg);
+    gridEl.appendChild(box);
+  }
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function start() { gridEl.classList.add("go"); }
+  if (reduced) { start(); }
+  else { requestAnimationFrame(function () { requestAnimationFrame(start); }); }
+})();
+</script>
+</body>
+</html>

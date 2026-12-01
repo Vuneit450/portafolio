@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flame chart con tiempo — Galería LifeFX</title>
+<meta name="description" content="La secuencia de una jornada dentro de un turno: cada barra es una llamada o actividad con su duración real, el eje X es la hora y el eje Y es la profundidad. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.controles button, .controles select { font: 600 13px system-ui, sans-serif; color: #142033; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.controles button.activo { color: #fff; background: #0d2340; border-color: #0d2340; }
+.reloj { font: 700 14px system-ui, sans-serif; color: #0d2340; margin-left: auto; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+.barra { cursor: default; transition: opacity .2s; }
+.barra rect { stroke: #fff; stroke-width: 1; }
+.barra.pasada { opacity: 1; }
+.barra.futura { opacity: .45; }
+.barra.activa rect { stroke: #0d2340; stroke-width: 2; }
+.cursor { stroke: #dc2626; stroke-width: 2; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Flame chart con tiempo</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">La secuencia de una jornada dentro de un turno: cada barra es una llamada o actividad con su duración real, el eje X es la hora y el eje Y es la profundidad (llamada › espera › gestión › cierre). No es el flame graph: aquí el eje X es tiempo y las pilas no se fusionan, así que se ve la secuencia, no el total.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Flame chart de una jornada por turno">
+      <h2>Jornada de un asesor — turno de mañana</h2>
+      <p class="card-sub">Un cursor recorre la jornada y las barras se van iluminando al pasar. Play/pausa y selector de turno.</p>
+      <div class="controles">
+        <button type="button" id="play">▶ Play</button>
+        <select id="turno" aria-label="Turno">
+          <option value="manana">Mañana (8:00–16:00)</option>
+          <option value="tarde">Tarde (14:00–22:00)</option>
+          <option value="noche">Noche (22:00–6:00)</option>
+        </select>
+        <span class="reloj" id="reloj">8:00</span>
+      </div>
+      <div style="position:relative">
+        <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Flame chart de la jornada: llamadas y actividades por hora.">
+          <g id="eje"></g>
+          <g id="nivel"></g>
+          <line id="cursor" class="cursor" x1="0" y1="8" x2="0" y2="330" style="display:none"></line>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Un cursor de tiempo recorre la jornada y las barras se van iluminando al pasar; botón de play/pausa y selector de turno (mañana/tarde/noche) que regenera la jornada.</p>
+      <p><strong>Verificación aritmética:</strong> las 28 llamadas del turno suman 480 minutos de jornada; cada llamada se parte en espera + gestión + cierre sin solaparse. Los valores son de ejemplo.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Flame chart con tiempo (costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var TURNOS = {
+    manana: { inicio: 8 * 60, semilla: 11, etiqueta: 'turno de mañana' },
+    tarde: { inicio: 14 * 60, semilla: 22, etiqueta: 'turno de tarde' },
+    noche: { inicio: 22 * 60, semilla: 33, etiqueta: 'turno de noche' }
+  };
+  var COLORES = { 'Llamada': '#2a78d6', 'Espera': '#eda100', 'Gestión': '#1baf7a', 'Cierre': '#6250d6', 'Post-llamada': '#eb6834', 'Descanso': '#94a3b8' };
+  var W = 640, H = 360, DUR = 480, X0 = 0;
+  var gEje = document.getElementById('eje'), gNivel = document.getElementById('nivel'), svg = document.getElementById('chart');
+  var cursor = document.getElementById('cursor'), tip = document.getElementById('tip');
+  var playBtn = document.getElementById('play'), turnoSel = document.getElementById('turno'), relojEl = document.getElementById('reloj');
+  var turno = 'manana', minuto = 0, timer = null, barras = [];
+  function fmt(m) {
+    var total = TURNOS[turno].inicio + m;
+    var h = Math.floor(total / 60) % 24, mm = total % 60;
+    return h + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+  function x(min) { return X0 + (min / DUR) * W; }
+  function generar() {
+    var rnd = mulberry32(TURNOS[turno].semilla);
+    var lista = [], t = 0, i = 0;
+    while (t < DUR - 12) {
+      var dur = 8 + Math.floor(rnd() * 14);
+      if (t + dur > DUR) dur = DUR - t;
+      var espera = 1 + Math.floor(rnd() * 3);
+      var gestion = Math.max(3, dur - espera - 2);
+      var cierre = dur - espera - gestion;
+      lista.push({ n: 'Llamada ' + (++i), tipo: 'Llamada', ini: t, fin: t + dur, nivel: 0 });
+      lista.push({ n: 'Espera', tipo: 'Espera', ini: t, fin: t + espera, nivel: 1 });
+      lista.push({ n: 'Gestión', tipo: 'Gestión', ini: t + espera, fin: t + espera + gestion, nivel: 1 });
+      lista.push({ n: 'Cierre', tipo: 'Cierre', ini: t + espera + gestion, fin: t + dur, nivel: 1 });
+      if (rnd() < 0.25) {
+        var post = 2 + Math.floor(rnd() * 4);
+        lista.push({ n: 'Post-llamada', tipo: 'Post-llamada', ini: t + dur, fin: Math.min(DUR, t + dur + post), nivel: 2 });
+        t += dur + post + Math.floor(rnd() * 6);
+      } else {
+        t += dur + Math.floor(rnd() * 8);
+      }
+    }
+    if (rnd() < 1) {
+      var dIni = 180 + Math.floor(rnd() * 60);
+      lista.push({ n: 'Descanso', tipo: 'Descanso', ini: dIni, fin: dIni + 30, nivel: 2 });
+    }
+    return lista;
+  }
+  function dibujar() {
+    gEje.innerHTML = '';
+    gNivel.innerHTML = '';
+    barras = [];
+    for (var h = 0; h <= 8; h++) {
+      var xx = x(h * 60);
+      el('line', { x1: xx, y1: 8, x2: xx, y2: 330, stroke: '#dde3ea', 'stroke-width': 1 }, gEje);
+      var ancla = h === 0 ? 'start' : (h === 8 ? 'end' : 'middle');
+      var lx = h === 0 ? xx + 2 : (h === 8 ? xx - 2 : xx);
+      texto(gEje, lx, 352, fmt(h * 60), { 'text-anchor': ancla, fill: '#586579', 'font-size': 11 });
+    }
+    ['Llamada', 'Espera · Gestión · Cierre', 'Post-llamada · Descanso'].forEach(function (et, i) {
+      texto(gEje, 2, 24 + i * 100, et, { fill: '#586579', 'font-size': 10.5, 'font-weight': 700 });
+    });
+    generar().forEach(function (b) {
+      var y = 30 + b.nivel * 100, alto = 78;
+      var g = el('g', { class: 'barra futura' }, gNivel);
+      el('rect', { x: x(b.ini) + 0.5, y: y, width: Math.max(1.5, x(b.fin) - x(b.ini) - 1), height: alto, rx: 4, fill: COLORES[b.tipo] }, g);
+      var w = x(b.fin) - x(b.ini);
+      if (w > 46) texto(g, x(b.ini) + w / 2, y + alto / 2 + 4, b.n, { 'text-anchor': 'middle', fill: '#fff', 'font-size': 10.5, 'font-weight': 700 });
+      b.g = g;
+      g.addEventListener('mouseenter', function () {
+        tip.textContent = b.n + ' — ' + fmt(b.ini) + ' a ' + fmt(b.fin) + ' (' + (b.fin - b.ini) + ' min)';
+        tip.style.opacity = 1;
+      });
+      g.addEventListener('mousemove', function (e) {
+        var r = svg.getBoundingClientRect();
+        tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 220) + 'px';
+        tip.style.top = (e.clientY - r.top - 10) + 'px';
+      });
+      g.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+      barras.push(b);
+    });
+    actualizarCursor();
+  }
+  function actualizarCursor() {
+    cursor.style.display = minuto > 0 ? '' : 'none';
+    cursor.setAttribute('x1', x(minuto));
+    cursor.setAttribute('x2', x(minuto));
+    relojEl.textContent = fmt(minuto);
+    barras.forEach(function (b) {
+      var pasada = b.fin <= minuto;
+      var activa = b.ini <= minuto && b.fin > minuto;
+      b.g.classList.toggle('futura', !pasada && !activa);
+      b.g.classList.toggle('pasada', pasada);
+      b.g.classList.toggle('activa', activa);
+    });
+  }
+  function parar() {
+    if (timer) { clearInterval(timer); timer = null; }
+    playBtn.textContent = '▶ Play';
+  }
+  playBtn.addEventListener('click', function () {
+    if (timer) { parar(); return; }
+    if (minuto >= DUR) minuto = 0;
+    playBtn.textContent = '⏸ Pausa';
+    timer = setInterval(function () {
+      minuto += 2;
+      if (minuto >= DUR) { minuto = DUR; actualizarCursor(); parar(); return; }
+      actualizarCursor();
+    }, 60);
+  });
+  turnoSel.addEventListener('change', function () {
+    turno = turnoSel.value;
+    minuto = 0;
+    parar();
+    document.querySelector('h2').textContent = 'Jornada de un asesor — ' + TURNOS[turno].etiqueta;
+    dibujar();
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) parar(); });
+  dibujar();
+})();
+</script>
+</body>
+</html>

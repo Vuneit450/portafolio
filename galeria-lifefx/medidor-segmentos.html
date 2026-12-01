@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medidor por segmentos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--pista:#e6ebf0;--verde:#1baf7a;--ambar:#f2a541;--rojo:#d92d20}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--pista:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px;margin-right:8px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.seg{transition:fill .25s, opacity .25s}
+.late{animation:late 1.4s ease-in-out infinite}
+@keyframes late{0%,100%{opacity:1}50%{opacity:.45}}
+.resumen{margin-top:10px;font-size:14px;color:var(--mut)}
+.resumen b{color:var(--fg);font-size:18px}
+.pausa *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Medidor por segmentos</h1>
+  <p class="lead">Una tira de 10 bloques, como las barras de señal del teléfono: se encienden tantos bloques como el valor, con color por zona. Lectura a distancia, ideal para TV y proyección.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 560 150" width="100%" role="img" aria-label="Medidor por segmentos: 9 de 10 bloques encendidos, 87 por ciento"></svg>
+    <p class="resumen"><b id="lectura">87 %</b> · <span id="conteo">9 de 10 bloques</span></p>
+    <div>
+      <button id="repetir" type="button">Repetir animación</button>
+      <button id="cambiar" type="button">Probar 62 %</button>
+    </div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var casos = [
+  { valor: 87, etiqueta: 'Probar 62 %' },
+  { valor: 62, etiqueta: 'Probar 100 %' },
+  { valor: 100, etiqueta: 'Volver a 87 %' }
+];
+var idx = 0;
+var svg = document.getElementById('graf');
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function colorBloque(i){ return i < 8 ? 'var(--verde)' : (i === 8 ? 'var(--ambar)' : 'var(--rojo)'); }
+var bloques = [];
+for (var i = 0; i < 10; i++){
+  var b = el('rect', { x: 20 + i * 52, y: 40, width: 44, height: 64, rx: 6, fill: 'var(--pista)', 'class': 'seg' });
+  svg.appendChild(b);
+  var t = el('text', { x: 42 + i * 52, y: 128, 'text-anchor': 'middle', 'font-size': '11', fill: 'var(--mut)' });
+  t.textContent = (i + 1) * 10; svg.appendChild(t);
+  bloques.push(b);
+}
+var lectura = document.getElementById('lectura');
+var conteo = document.getElementById('conteo');
+function encendidos(valor){ return Math.round(valor / 10); }
+function pintar(valor){
+  var n = encendidos(valor);
+  bloques.forEach(function(b, i){
+    var on = i < n;
+    b.setAttribute('fill', on ? colorBloque(i) : 'var(--pista)');
+    b.classList.toggle('late', on && i === n - 1);
+  });
+  lectura.textContent = valor + ' %';
+  conteo.textContent = n + ' de 10 bloques';
+}
+function animar(valor, desdeCero){
+  var n = encendidos(valor);
+  if (RM){ pintar(valor); return; }
+  // Enciende en cascada; si el valor baja, apaga en orden inverso
+  var actual = animar.ultimo === undefined ? 0 : encendidos(animar.ultimo);
+  var paso = n >= actual ? 1 : -1;
+  var i = actual;
+  function tick(){
+    if (paso > 0 ? i >= n : i <= n){
+      animar.ultimo = valor;
+      pintar(valor);
+      return;
+    }
+    i += paso;
+    var parcial = i * 10;
+    // Pinta hasta el bloque i (sin el latido intermedio)
+    bloques.forEach(function(b, j){
+      var on = j < i;
+      b.setAttribute('fill', on ? colorBloque(j) : 'var(--pista)');
+      b.classList.remove('late');
+    });
+    lectura.textContent = Math.min(valor, parcial) + ' %';
+    conteo.textContent = i + ' de 10 bloques';
+    setTimeout(tick, 90);
+  }
+  tick();
+}
+document.getElementById('repetir').addEventListener('click', function(){ animar.ultimo = 0; animar(casos[idx].valor, true); });
+document.getElementById('cambiar').addEventListener('click', function(){
+  idx = (idx + 1) % casos.length;
+  document.getElementById('cambiar').textContent = casos[idx].etiqueta;
+  animar(casos[idx].valor, false);
+});
+document.addEventListener('visibilitychange', function(){ document.body.classList.toggle('pausa', document.hidden); });
+pintar(0);
+animar(casos[0].valor, true);
+})();
+</script>
+</body>
+</html>

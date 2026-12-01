@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz McKinsey 3×3 — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .zona{stroke:#0d1620;stroke-width:2;transition:filter .3s}
+  .zona.iluminada{filter:brightness(1.5)}
+  .burbuja{cursor:pointer;transition:r .8s cubic-bezier(.2,.8,.2,1)}
+  .burbuja:hover{stroke:#fff;stroke-width:2}
+  .burbuja.caer{animation:caer .9s cubic-bezier(.34,1.56,.64,1) both}
+  @keyframes caer{from{transform:translateY(-260px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#9aa9b9;margin-top:10px}
+  .leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz McKinsey 3×3 · atractivo × fortaleza</h1>
+  <p class="desc">8 unidades de negocio en 3 zonas de decisión. El tamaño de la burbuja es el volumen; el botón lo cambia a margen. Pasa el cursor por una zona para ver su recomendación.</p>
+  <button id="tamano">Tamaño por margen</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Matriz McKinsey 3 por 3">
+    <g id="zonas"></g>
+    <g id="burbujas"></g>
+    <text x="345" y="392" fill="#9aa9b9" font-size="12" text-anchor="middle">Fortaleza competitiva →</text>
+    <text x="18" y="205" fill="#9aa9b9" font-size="12" text-anchor="middle" transform="rotate(-90 18 205)">Atractivo del mercado →</text>
+  </svg>
+  <div class="leyenda">
+    <span><i style="background:#1baf7a"></i>Invertir / Crecer</span>
+    <span><i style="background:#eda100"></i>Selectivo</span>
+    <span><i style="background:#e34948"></i>Cosechar / Desinvertir</span>
+  </div>
+  <div class="lectura" id="lectura">Pasa el cursor por una zona para ver su recomendación.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var X0=90,Y0=20,CW=170,CH=103;
+  // a: atractivo 3 alto, 2 medio, 1 bajo (fila); f: fortaleza 1 débil, 2 media, 3 fuerte (columna)
+  function zona(a,f){
+    if((a===3&&f>=2)||(a===2&&f===3)) return {c:'#1baf7a',n:'Invertir / Crecer',r:'Invertir y crecer: asignar recursos para ganar posición.'};
+    if((a===3&&f===1)||(a===2&&f===2)||(a===1&&f===3)) return {c:'#eda100',n:'Selectivo',r:'Selectivo: invertir solo donde el retorno sea claro.'};
+    return {c:'#e34948',n:'Cosechar / Desinvertir',r:'Cosechar o desinvertir: limitar inversión y evaluar salida.'};
+  }
+  var unidades=[
+    {n:'Unidad A',a:3,f:3,vol:420,margen:28},
+    {n:'Unidad B',a:3,f:2,vol:310,margen:22},
+    {n:'Unidad C',a:2,f:3,vol:260,margen:31},
+    {n:'Unidad D',a:2,f:2,vol:180,margen:15},
+    {n:'Unidad E',a:3,f:1,vol:140,margen:9},
+    {n:'Unidad F',a:1,f:3,vol:200,margen:18},
+    {n:'Unidad G',a:1,f:1,vol:90,margen:6},
+    {n:'Unidad H',a:2,f:1,vol:120,margen:11}
+  ];
+  var zonasG=document.getElementById('zonas'), burb=document.getElementById('burbujas');
+  var lectura=document.getElementById('lectura');
+  var rects={};
+  for(var a=3;a>=1;a--)for(var f=1;f<=3;f++){
+    var z=zona(a,f);
+    var x=X0+(f-1)*CW, y=Y0+(3-a)*CH;
+    var r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',x); r.setAttribute('y',y);
+    r.setAttribute('width',CW-2); r.setAttribute('height',CH-2);
+    r.setAttribute('fill',z.c); r.setAttribute('fill-opacity','.28');
+    r.setAttribute('class','zona');
+    r.addEventListener('mouseenter',function(zz){
+      return function(){
+        lectura.textContent=zz.n+' — '+zz.r;
+        Object.keys(rects).forEach(function(k){rects[k].classList.remove('iluminada');});
+        rects[zz.n+zz.c]&&rects[zz.n+zz.c].classList.add('iluminada');
+      };
+    }(z));
+    zonasG.appendChild(r);
+    rects[z.n+z.c]=r;
+  }
+  var FORT=['Débil','Media','Fuerte'], ATR=['Bajo','Medio','Alto'];
+  for(var k=0;k<3;k++){
+    var tx=document.createElementNS(NS,'text');
+    tx.setAttribute('x',X0+k*CW+CW/2); tx.setAttribute('y',Y0+3*CH+18);
+    tx.setAttribute('fill','#9aa9b9'); tx.setAttribute('font-size','11'); tx.setAttribute('text-anchor','middle');
+    tx.textContent=FORT[k]; zonasG.appendChild(tx);
+    var ty=document.createElementNS(NS,'text');
+    ty.setAttribute('x',X0-8); ty.setAttribute('y',Y0+k*CH+CH/2+4);
+    ty.setAttribute('fill','#9aa9b9'); ty.setAttribute('font-size','11'); ty.setAttribute('text-anchor','end');
+    ty.textContent=ATR[2-k]; zonasG.appendChild(ty);
+  }
+  var modo='vol', nodos=[];
+  function radio(u){
+    var v=modo==='vol'?u.vol:u.margen*12;
+    var max=modo==='vol'?420:31*12;
+    return 10+Math.sqrt(v/max)*22;
+  }
+  unidades.forEach(function(u,i){
+    var cx=X0+(u.f-1)*CW+CW/2+((i%2)?-28:28);
+    var cy=Y0+(3-u.a)*CH+CH/2+((i%3)-1)*18;
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',cx); c.setAttribute('cy',cy);
+    c.setAttribute('r',radio(u));
+    c.setAttribute('fill',zona(u.a,u.f).c); c.setAttribute('fill-opacity','.8');
+    c.setAttribute('class','burbuja'+(reduce?'':' caer'));
+    if(!reduce) c.style.animationDelay=(i*0.1)+'s';
+    var t=document.createElementNS(NS,'title');
+    t.textContent=u.n+' · Atractivo '+ATR[u.a-1]+' · Fortaleza '+FORT[u.f-1]+' · Volumen '+u.vol+' · Margen '+u.margen+'% · '+zona(u.a,u.f).n;
+    c.appendChild(t);
+    c.addEventListener('mouseenter',function(){
+      var z=zona(u.a,u.f);
+      lectura.textContent=u.n+' — Atractivo '+ATR[u.a-1]+', Fortaleza '+FORT[u.f-1]+' · Volumen '+u.vol+' · Margen '+u.margen+' % · Zona: '+z.n;
+    });
+    burb.appendChild(c);
+    nodos.push({c:c,u:u});
+    var et=document.createElementNS(NS,'text');
+    et.setAttribute('x',cx); et.setAttribute('y',cy+4);
+    et.setAttribute('fill','#0d1620'); et.setAttribute('font-size','11'); et.setAttribute('font-weight','700'); et.setAttribute('text-anchor','middle');
+    et.setAttribute('pointer-events','none');
+    et.textContent=u.n.replace('Unidad ','');
+    burb.appendChild(et);
+  });
+  var btn=document.getElementById('tamano');
+  btn.addEventListener('click',function(){
+    modo=modo==='vol'?'margen':'vol';
+    btn.textContent=modo==='vol'?'Tamaño por margen':'Tamaño por volumen';
+    nodos.forEach(function(n){ n.c.setAttribute('r',radio(n.u)); });
+  });
+})();
+</script>
+</body>
+</html>

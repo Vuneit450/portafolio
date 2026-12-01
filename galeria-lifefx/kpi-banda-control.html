@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI banda de control — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .demo{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:18px;position:relative}
+  .insignia{position:absolute;top:14px;right:14px;font-size:12px;font-weight:700;color:#e34948;background:rgba(227,73,72,.14);border:1px solid rgba(227,73,72,.45);border-radius:999px;padding:4px 11px}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .valor{font-size:38px;font-weight:700;line-height:1}
+  .delta{font-size:13px;font-weight:700;color:#1baf7a;margin-top:6px}
+  .fuera{font-size:13px;color:#e34948;margin-top:4px}
+  svg.spark{width:100%;height:120px;display:block;margin-top:12px}
+  .spark .linea{fill:none;stroke:#14b8d4;stroke-width:2;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:dibuja 1.4s ease-out forwards}
+  .spark .limite{stroke:#5f7285;stroke-width:1.5;stroke-dasharray:5 5}
+  .spark .banda{fill:rgba(20,184,212,.06);stroke:none}
+  .spark .punto-fuera{fill:#0d1620;stroke:#e34948;stroke-width:2.5}
+  @keyframes dibuja{to{stroke-dashoffset:0}}
+  .leyenda{display:flex;gap:16px;font-size:12px;color:#9aa9b9;margin-top:6px}
+  .leyenda i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>KPI banda de control · cifra + sparkline con límites + veredicto</h1>
+  <p class="desc">Un KPI diario con su banda de control y su veredicto: la minigráfica lleva los límites ±3σ en punteado, los puntos fuera de límite se marcan con anillo rojo y la insignia dice si está en control. Distinto de la carta-control: aquí la banda es el contexto de una tarjeta KPI con veredicto legible.</p>
+  <div class="kpi">
+    <span class="insignia">● Fuera de control</span>
+    <h2>Nivel de servicio</h2>
+    <div class="valor" id="valor">0,0 %</div>
+    <div class="delta">↑ +1,8 pts vs mes anterior</div>
+    <div class="fuera">2 días fuera de límite este mes</div>
+    <svg class="spark" viewBox="0 0 640 120" id="spark" preserveAspectRatio="none"></svg>
+    <div class="leyenda"><span><i style="background:#14b8d4"></i>Valor diario</span><span><i style="background:#5f7285"></i>Límites ±3σ (82 / 95)</span><span style="margin-left:auto">anillo rojo: fuera de límite</span></div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  function contar(el,val,fmt,dur){
+    if(reduce){el.textContent=fmt(val);return;}
+    var t0=null;
+    function paso(ts){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=fmt(val*e);
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  contar(document.getElementById('valor'),88.6,function(v){return (Math.round(v*10)/10).toString().replace('.',',')+' %';},1300);
+  var NS='http://www.w3.org/2000/svg';
+  var s=[87.1,88.3,87.8,89.0,88.5,89.4,88.9,96.1,88.2,87.6,88.8,89.2,88.4,87.9,88.6,89.1,88.0,87.4,88.9,89.5,88.7,79.8,88.3,89.0,88.6,89.3,88.1,88.8,89.2,88.6];
+  var UCL=95,LCL=82;
+  var svg=document.getElementById('spark');
+  var min=76,max=98;
+  var X=function(i){return i/29*636+2;},Y=function(v){return 110-(v-min)/(max-min)*100;};
+  var banda=document.createElementNS(NS,'rect');
+  banda.setAttribute('x',0);banda.setAttribute('y',Y(UCL));banda.setAttribute('width',640);banda.setAttribute('height',Y(LCL)-Y(UCL));
+  banda.setAttribute('class','banda');
+  function limite(v){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',0);l.setAttribute('x2',640);l.setAttribute('y1',Y(v));l.setAttribute('y2',Y(v));
+    l.setAttribute('class','limite');return l;
+  }
+  var d='M '+X(0)+' '+Y(s[0]);
+  for(var i=1;i<30;i++)d+=' L '+X(i)+' '+Y(s[i]);
+  var linea=document.createElementNS(NS,'path');
+  linea.setAttribute('d',d);linea.setAttribute('class','linea');
+  svg.appendChild(banda);svg.appendChild(limite(UCL));svg.appendChild(limite(LCL));svg.appendChild(linea);
+  s.forEach(function(v,i){
+    if(v>UCL||v<LCL){
+      var c=document.createElementNS(NS,'circle');
+      c.setAttribute('cx',X(i));c.setAttribute('cy',Y(v));c.setAttribute('r','5.5');c.setAttribute('class','punto-fuera');
+      svg.appendChild(c);
+    }
+  });
+  if(reduce){linea.style.strokeDasharray='none';linea.style.strokeDashoffset='0';}
+  else{linea.style.setProperty('--len',linea.getTotalLength());}
+})();
+</script>
+</body>
+</html>

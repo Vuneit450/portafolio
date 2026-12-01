@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI insignias y nivel — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .demo{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:18px}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .valor{font-size:38px;font-weight:700;line-height:1}
+  .valor small{font-size:18px;color:#9aa9b9}
+  .delta{font-size:13px;font-weight:700;color:#1baf7a;margin-top:6px}
+  .medallas{display:flex;gap:18px;margin-top:18px;justify-content:center}
+  .medalla{text-align:center;opacity:0;transform:scale(.4);animation:pop .45s cubic-bezier(.2,1.4,.4,1) forwards}
+  .medalla:nth-child(1){animation-delay:.2s}
+  .medalla:nth-child(2){animation-delay:.45s}
+  .medalla:nth-child(3){animation-delay:.7s}
+  @keyframes pop{to{opacity:1;transform:scale(1)}}
+  .medalla svg{width:56px;height:64px;display:block}
+  .medalla .nombre{font-size:11px;color:#9aa9b9;margin-top:4px}
+  .medalla .rango{font-size:11px;font-weight:700}
+  .progreso{margin-top:18px}
+  .progreso .etiqueta{display:flex;justify-content:space-between;font-size:12px;color:#9aa9b9}
+  .progreso .etiqueta b{color:#eda100}
+  .barra{height:12px;background:#1c2c3c;border-radius:6px;overflow:hidden;margin-top:6px}
+  .barra i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#14b8d4,#1baf7a);transition:width 1.3s cubic-bezier(.22,.8,.3,1)}
+  .niveles{display:flex;justify-content:space-between;font-size:11px;color:#5f7285;margin-top:6px}
+  .niveles .hecho{color:#1baf7a;font-weight:700}
+  .niveles .siguiente{color:#eda100;font-weight:700}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.medalla{opacity:1;transform:scale(1)}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>KPI insignias y nivel · puntos, medallas y progreso al siguiente nivel</h1>
+  <p class="desc">El puntaje como en un videojuego: las medallas nuevas entran con un pop y la barra se llena con easing. Es la tarjeta del piso gamificado: ningún otro tipo combina medallas con progreso de nivel.</p>
+  <div class="kpi">
+    <h2>Puntos de la semana</h2>
+    <div class="valor"><span id="valor">0</span> <small>pts</small></div>
+    <div class="delta">↑ +2 pts esta semana</div>
+    <div class="medallas">
+      <div class="medalla">
+        <svg viewBox="0 0 56 64"><polygon points="18,8 38,8 32,26 24,26" fill="#e34948"/><circle cx="28" cy="38" r="17" fill="#ffd166" stroke="#b8860b" stroke-width="2"/><text x="28" y="44" text-anchor="middle" font-size="16" fill="#3a2a00">★</text></svg>
+        <div class="nombre">Mejor TMO</div><div class="rango" style="color:#ffd166">Oro</div>
+      </div>
+      <div class="medalla">
+        <svg viewBox="0 0 56 64"><polygon points="18,8 38,8 32,26 24,26" fill="#e34948"/><circle cx="28" cy="38" r="17" fill="#c0c8d0" stroke="#7d8894" stroke-width="2"/><text x="28" y="44" text-anchor="middle" font-size="16" fill="#2a3138">★</text></svg>
+        <div class="nombre">Menos detractores</div><div class="rango" style="color:#c0c8d0">Plata</div>
+      </div>
+      <div class="medalla">
+        <svg viewBox="0 0 56 64"><polygon points="18,8 38,8 32,26 24,26" fill="#e34948"/><circle cx="28" cy="38" r="17" fill="#d08a4b" stroke="#8a5a2b" stroke-width="2"/><text x="28" y="44" text-anchor="middle" font-size="16" fill="#3a2200">★</text></svg>
+        <div class="nombre">Más encuestas</div><div class="rango" style="color:#d08a4b">Bronce</div>
+      </div>
+    </div>
+    <div class="progreso">
+      <div class="etiqueta"><span>Nivel actual: <b>Plata</b></span><span>Faltan <b>2 puntos</b> para Oro</span></div>
+      <div class="barra"><i id="barraNivel"></i></div>
+      <div class="niveles"><span class="hecho">✓ Bronce · 3</span><span class="hecho">✓ Plata · 5</span><span class="siguiente">○ Oro · 7</span></div>
+    </div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  function contar(el,val,dur){
+    if(reduce){el.textContent=val;return;}
+    var t0=null;
+    function paso(ts){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=Math.round(val*e);
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  contar(document.getElementById('valor'),5,1200);
+  var barra=document.getElementById('barraNivel');
+  if(reduce){barra.style.width='71.4%';}
+  else{requestAnimationFrame(function(){requestAnimationFrame(function(){barra.style.width='71.4%';});});}
+})();
+</script>
+</body>
+</html>
