@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendario + horizonte — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .dia{opacity:0;animation:entra .3s ease forwards;cursor:pointer}
+  @keyframes entra{to{opacity:1}}
+  .dia:hover{stroke:#142033;stroke-width:1.4}
+  .dia.atenuado{opacity:.22}
+  .banda{cursor:pointer}
+  .banda:hover{opacity:.85}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut);margin-top:4px;flex-wrap:wrap}
+  .leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
+  button{font:600 12px/1 Inter,system-ui,sans-serif;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;margin:8px 4px 0 0}
+  button:hover{border-color:var(--navy)}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.dia{opacity:1}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Calendario + horizonte<span class="tag">combo · costo medio</span></h1>
+  <p class="desc">El total en celdas y, debajo, una banda compacta por grupo, todas sobre el mismo eje de tiempo. Pasa el cursor por un día para ver un corte vertical en todas las bandas; clic en una banda para recolorear el calendario con ese grupo.</p>
+  <div id="cal"></div>
+  <div id="horizonte" style="margin-top:10px"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre un día para ver el corte en las bandas.</p>
+  <button id="reset" type="button">Ver total</button>
+  <div class="leyenda"><i style="background:#2a78d6"></i> Grupo A <i style="background:#1baf7a"></i> Grupo B <i style="background:#eda100"></i> Grupo C <i style="background:#6250d6"></i> Grupo D</div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (unidades por día, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function hash(n){var x=Math.sin(n*12.9898)*43758.5453;return x-Math.floor(x);}
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var DIAS=['lun','mar','mié','jue','vie','sáb','dom'];
+  var CAT=['Grupo A','Grupo B','Grupo C','Grupo D'];
+  var CCOL=['#2a78d6','#1baf7a','#eda100','#6250d6'];
+  var CCOL_OSC=['#14466b','#0d7a52','#a86e00','#3d2f8a'];
+  var dias=[];(function(){var d=new Date(2026,0,1);while(d.getFullYear()===2026){dias.push(new Date(d));d.setDate(d.getDate()+1);}})();
+  var N=dias.length;
+  function totalDia(i){var f=dias[i],w=(f.getDay()+6)%7;var b=52+18*Math.sin(i/31)+10*Math.sin(i/9.7);if(w>=5)b*=0.5;if(f.getMonth()===11)b*=1.2;return Math.max(4,Math.round(b+hash(i)*16));}
+  function partesDia(i){var s=[0.34+0.10*Math.sin(i/47),0.28+0.08*Math.sin(i/61+2),0.22+0.07*Math.sin(i/53+4),0.16+0.06*Math.sin(i/71+1)];var t=s[0]+s[1]+s[2]+s[3];return s.map(function(x){return x/t;});}
+  function valsDia(i){var t=totalDia(i),p=partesDia(i);return p.map(function(x){return Math.round(t*x);});}
+  function colSemana(i){return Math.floor((i+3)/7);}
+  function filaDia(i){return (i+3)%7;}
+  function colorAzul(v){if(v<20)return '#ebedf0';if(v<35)return '#d6e6f8';if(v<50)return '#9cc3ec';if(v<65)return '#5b9bd5';if(v<85)return '#2a78d6';return '#14466b';}
+  function fechaTxt(i){var f=dias[i];return f.getDate()+' de '+MESES[f.getMonth()]+' de '+f.getFullYear();}
+  var lectura=document.getElementById('lectura');
+
+  /* --- agregados semanales por grupo --- */
+  var SEM=53;
+  var semCat=[[],[],[],[]];
+  for(var w=0;w<SEM;w++){
+    var vc=[0,0,0,0];
+    dias.forEach(function(f,i){if(colSemana(i)===w){var v=valsDia(i);for(var c=0;c<4;c++)vc[c]+=v[c];}});
+    for(var c=0;c<4;c++)semCat[c].push(vc[c]);
+  }
+  var maxSemCat=0;semCat.forEach(function(arr){arr.forEach(function(v){maxSemCat=Math.max(maxSemCat,v);});});
+
+  /* --- heatmap --- */
+  var W=660,L=26,T=16,cw=12,rh=12;
+  var svgCal=el('svg',{viewBox:'0 0 '+W+' 100',role:'img','aria-label':'Heatmap de calendario del total diario'});
+  var visto={};
+  dias.forEach(function(f,i){var c=colSemana(i);if(f.getDate()<=7&&!visto[f.getMonth()]){visto[f.getMonth()]=1;svgCal.appendChild(el('text',{x:L+c*cw,y:10,'font-size':9},MESES[f.getMonth()]));}});
+  DIAS.forEach(function(n,r){if(r%2===0)svgCal.appendChild(el('text',{x:2,y:T+r*rh+9,'font-size':9},n));});
+  var celdas=[];
+  dias.forEach(function(f,i){
+    var r=el('rect',{x:L+colSemana(i)*cw,y:T+filaDia(i)*rh,width:10,height:10,rx:2,fill:colorAzul(totalDia(i)),class:'dia'});
+    r.style.animationDelay=Math.min(i*4,1400)+'ms';
+    r.appendChild(el('title',{},fechaTxt(i)+': '+totalDia(i)+' unidades'));
+    svgCal.appendChild(r);celdas.push(r);
+  });
+  document.getElementById('cal').appendChild(svgCal);
+
+  /* --- bandas de horizonte --- */
+  var BH=34,H=4*BH+24,R=8,B=20;
+  var xh=function(w){return L+w/(SEM-1)*(W-L-R);};
+  var svgH=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Bandas de horizonte por grupo'});
+  var visto2={};
+  dias.forEach(function(f,i){if(f.getDate()===1&&!visto2[f.getMonth()]){visto2[f.getMonth()]=1;var xx=xh(colSemana(i));svgH.appendChild(el('text',{x:xx,y:H-6,'font-size':9,'text-anchor':'middle'},MESES[f.getMonth()]));}});
+  var corte=el('line',{stroke:'#142033','stroke-width':1.2,'stroke-dasharray':'3 3',visibility:'hidden'});
+  var bandas=[];
+  for(var c=0;c<4;c++){
+    var y0=4+c*BH;
+    var base=y0+BH-4;
+    var esc=(BH-8)/maxSemCat;
+    var mid=maxSemCat/2;
+    // capa clara: valor completo
+    var d1='M'+semCat[c].map(function(v,w){return xh(w).toFixed(1)+' '+(base-v*esc).toFixed(1);}).join(' L')+' L'+xh(SEM-1).toFixed(1)+' '+base+' L'+xh(0).toFixed(1)+' '+base+' Z';
+    var g=el('g',{class:'banda'});g.dataset.c=c;
+    g.appendChild(el('path',{d:d1,fill:CCOL[c],opacity:0.45}));
+    // capa oscura: lo que supera la mitad (efecto horizonte plegado)
+    var d2='M'+semCat[c].map(function(v,w){var vv=Math.max(0,v-mid);return xh(w).toFixed(1)+' '+(base-vv*esc).toFixed(1);}).join(' L')+' L'+xh(SEM-1).toFixed(1)+' '+base+' L'+xh(0).toFixed(1)+' '+base+' Z';
+    g.appendChild(el('path',{d:d2,fill:CCOL_OSC[c],opacity:0.8}));
+    g.appendChild(el('text',{x:2,y:y0+13,'font-size':10,fill:CCOL[c],'font-weight':'600'},CAT[c]));
+    svgH.appendChild(g);bandas.push(g);
+  }
+  svgH.appendChild(corte);
+  document.getElementById('horizonte').appendChild(svgH);
+
+  /* --- sincronización --- */
+  var filtro=null;
+  function filtrar(c){
+    filtro=c;
+    if(c===null){
+      celdas.forEach(function(cell,i){cell.setAttribute('fill',colorAzul(totalDia(i)));cell.classList.remove('atenuado');});
+      lectura.textContent='Pasa el cursor sobre un día para ver el corte en las bandas.';
+    }else{
+      var maxD=0;for(var i=0;i<N;i++)maxD=Math.max(maxD,valsDia(i)[c]);
+      celdas.forEach(function(cell,i){cell.setAttribute('fill',colorAzul(Math.round(valsDia(i)[c]/maxD*100)));cell.classList.remove('atenuado');});
+      lectura.innerHTML='Calendario recoloreado con <b>'+CAT[c]+'</b> · clic en «Ver total» para volver.';
+    }
+  }
+  celdas.forEach(function(cell,i){
+    cell.addEventListener('mouseenter',function(){
+      var w=colSemana(i);
+      corte.setAttribute('x1',xh(w));corte.setAttribute('x2',xh(w));corte.setAttribute('y1',4);corte.setAttribute('y2',4*BH);corte.setAttribute('visibility','visible');
+      var v=valsDia(i);
+      lectura.innerHTML='<b>'+fechaTxt(i)+'</b> · total <b>'+fmt(totalDia(i))+'</b> · '+CAT.map(function(cn,k){return cn+' '+v[k];}).join(' · ');
+    });
+    cell.addEventListener('mouseleave',function(){corte.setAttribute('visibility','hidden');});
+  });
+  bandas.forEach(function(g){g.addEventListener('click',function(){filtrar(+g.dataset.c);});});
+  document.getElementById('reset').addEventListener('click',function(){filtrar(null);});
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+})();
+</script>
+</body>
+</html>

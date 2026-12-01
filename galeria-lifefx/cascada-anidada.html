@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cascada-anidada — Cascada jerárquica con desglose al picar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button[hidden]{display:none}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.et{font-size:11px;fill:#4a5a75}.val{font-size:12px;font-weight:600;fill:#16203a;text-anchor:middle}
+.conn{stroke:#94a3b8;stroke-dasharray:3 3}
+.pica{cursor:pointer}.pica:hover{opacity:.8}
+body.noanim *{animation:none!important}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.entra .b{transform-box:fill-box;transform-origin:50% 100%;animation:crece .7s cubic-bezier(.2,.7,.3,1) both}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de cascada</span></header>
+<main>
+<h1>Cascada jerárquica con desglose al picar <code>cascada-anidada</code></h1>
+<p class="desc">El puente general arriba; al picar un escalón se abre en su lugar su propio mini-puente con los sub-pasos que lo forman. El sub-puente hereda el color del paso.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Cascada anidada con desglose al picar"></svg>
+</div>
+<div class="ctrl"><button id="volver" hidden>← Puente general</button><span id="miga" class="nota" style="align-self:center"></span></div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Saldo inicial 100 → Ventas +40, Costos −25, Gastos −10 → total 105. Pica un escalón para ver su desglose.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cascada-anidada.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cascada-anidada.js) ===== */
+// Cascada anidada: el escalón picado se expande en cascada hacia abajo y
+// empuja el resto; el sub-puente hereda el color del paso y la miga de pan
+// vuelve al nivel superior.
+LifeFX.efecto('cascada-anidada', { titulo: 'Cascada jerárquica con desglose al picar', para: ['cascada'], costo: 'medio', descripcion: 'El puente general arriba; al picar un escalón se abre en su lugar su propio mini-puente con los sub-pasos que lo forman. El sub-puente hereda el color del paso.', aplicar: function (c) {
+  var svg = c.svg; if (!svg) return;
+  svg.classList.remove('entra'); void svg.getBoundingClientRect(); svg.classList.add('entra');
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: nivel 0 con 3 pasos; cada paso tiene su sub-puente. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(x, y, s, a, p) { var t = el('text', a || {}, p); t.textContent = s; t.setAttribute('x', x); t.setAttribute('y', y); return t; }
+  var C = { sube: '#1baf7a', baja: '#eb6834', total: '#0d2340', base: '#14466b' };
+  var nivel0 = { inicio: 100, pasos: [
+    { et: 'Ventas', d: 40, sub: [{ et: 'Nuevas', d: 22 }, { et: 'Renovaciones', d: 12 }, { et: 'Ampliaciones', d: 6 }] },
+    { et: 'Costos', d: -25, sub: [{ et: 'Material', d: -12 }, { et: 'Personal', d: -8 }, { et: 'Logística', d: -5 }] },
+    { et: 'Gastos', d: -10, sub: [{ et: 'Oficina', d: -6 }, { et: 'Viajes', d: -4 }] }
+  ] };
+  var L = 50, R = 16, T = 26, B = 36, W = 640, H = 360, pw = W - L - R, ph = H - T - B;
+  var volver = document.getElementById('volver'), miga = document.getElementById('miga');
+  function dibujar(inicio, pasos, titulo, colorPaso) {
+    svg.textContent = '';
+    var cum = [inicio]; pasos.forEach(function (p) { cum.push(cum[cum.length - 1] + p.d); });
+    var total = cum[cum.length - 1];
+    var vmax = Math.max.apply(null, cum.concat([0])) * 1.06, vmin = Math.min.apply(null, cum.concat([0])) * 1.06;
+    function Y(v) { return T + (vmax - v) / (vmax - vmin) * ph; }
+    var n = pasos.length + 2, slot = pw / n, bw = slot * 0.58;
+    el('line', { x1: L, y1: Y(0), x2: W - R, y2: Y(0), stroke: '#c4cede', 'stroke-width': 1 }, svg);
+    if (titulo) txt(L, 18, titulo, { 'class': 'val', 'text-anchor': 'start' }, svg);
+    function barra(i, y0, y1, fill, pica, paso) {
+      var r = el('rect', { 'class': 'b' + (pica ? ' pica' : ''), x: L + i * slot + (slot - bw) / 2, y: Y(Math.max(y0, y1)), width: bw, height: Math.max(1, Y(Math.min(y0, y1)) - Y(Math.max(y0, y1))), rx: 3, fill: fill }, svg);
+      if (pica) r.addEventListener('click', function () { dibujar(0, paso.sub, paso.et + ' · desglose', paso.d >= 0 ? C.sube : C.baja); volver.hidden = false; miga.textContent = 'Puente general › ' + paso.et; });
+      return r;
+    }
+    barra(0, 0, inicio, C.base, false);
+    txt(L + slot / 2, H - 14, 'Saldo inicial', { 'class': 'et', 'text-anchor': 'middle' }, svg);
+    txt(L + slot / 2, Y(inicio) - 8, inicio, { 'class': 'val' }, svg);
+    for (var i = 0; i < pasos.length; i++) {
+      var p = pasos[i], col = colorPaso || (p.d >= 0 ? C.sube : C.baja);
+      barra(i + 1, cum[i], cum[i + 1], col, !!p.sub, p);
+      txt(L + (i + 1) * slot + slot / 2, H - 14, p.et, { 'class': 'et', 'text-anchor': 'middle' }, svg);
+      txt(L + (i + 1) * slot + slot / 2, Y(Math.max(cum[i], cum[i + 1])) - 8, (p.d > 0 ? '+' : '') + p.d, { 'class': 'val' }, svg);
+      el('line', { 'class': 'conn', x1: L + (i + 1) * slot + slot / 2 + bw / 2, x2: L + (i + 2) * slot + (slot - bw) / 2, y1: Y(cum[i + 1]), y2: Y(cum[i + 1]), stroke: '#94a3b8', 'stroke-width': 1 }, svg);
+    }
+    var ti = pasos.length + 1;
+    barra(ti, 0, total, C.total, false);
+    txt(L + ti * slot + slot / 2, H - 14, 'Total', { 'class': 'et', 'text-anchor': 'middle' }, svg);
+    txt(L + ti * slot + slot / 2, Y(Math.max(0, total)) - 8, total, { 'class': 'val' }, svg);
+    LifeFX.efectos['cascada-anidada'].aplicar({ svg: svg, u: LifeFX.u });
+  }
+  volver.addEventListener('click', function () {
+    dibujar(nivel0.inicio, nivel0.pasos, '', null); volver.hidden = true; miga.textContent = '';
+  });
+  dibujar(nivel0.inicio, nivel0.pasos, '', null);
+})();
+</script>
+</body>
+</html>

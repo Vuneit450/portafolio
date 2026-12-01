@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heatmap de celdas que se fusionan — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--blue:#2a78d6;--navy:#0D2340;--teal:#14B8D4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#0f7f86;background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.seg button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.seg button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.note b{color:var(--navy)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Heatmap de celdas que se fusionan</h1>
+  <p class="sub">La serie como celdas de color: al agregar, 7 celdas de día se deslizan una hacia otra y se convierten en una sola celda de semana, con el color promedio de las 7. Al bajar, una celda se parte en sus días.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <div class="seg" role="group" aria-label="Agregación">
+      <button type="button" data-agg="dia" class="active">Día</button>
+      <button type="button" data-agg="semana">Semana</button>
+      <button type="button" data-agg="mes">Mes</button>
+    </div>
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Heatmap por agregación"></svg>
+    <div class="note" id="note"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  "use strict";
+  var NS='http://www.w3.org/2000/svg';
+  var W=640,H=360,PL=46,PR=14,PT=16,PB=32,plotW=W-PL-PR,plotH=H-PT-PB;
+  var svg=document.getElementById('chart'), noteEl=document.getElementById('note');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var animating=false;
+
+  function mulberry32(a){return function(){a|=0;a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+  var rand=mulberry32(20261130), daily=[];
+  for(var d=0;d<360;d++){
+    var v=60+22*Math.sin(2*Math.PI*d/7)+14*Math.sin(2*Math.PI*d/30)+(rand()-0.5)*36;
+    daily.push(Math.max(8,Math.round(v)));
+  }
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var VMIN=20, VMAX=110;
+  function cell(d0,d1,label){
+    var vals=daily.slice(d0,d1), mean=vals.reduce(function(a,b){return a+b;},0)/vals.length;
+    return {label:label,value:Math.round(mean*10)/10,d0:d0,d1:d1};
+  }
+  function agg(aggName){
+    var out=[],i;
+    if(aggName==='dia'){ for(i=330;i<360;i++) out.push(cell(i,i+1,String(i-329))); }
+    else if(aggName==='semana'){ for(i=0;i<12;i++) out.push(cell(276+i*7,276+i*7+7,'S'+(i+1))); }
+    else { for(i=0;i<12;i++) out.push(cell(i*30,i*30+30,MESES[i])); }
+    return out;
+  }
+  /* escala de color: claro -> azul -> azul marino */
+  function colorFor(v){
+    var t=Math.max(0,Math.min(1,(v-VMIN)/(VMAX-VMIN)));
+    var c1=[219,234,254], c2=[42,120,214], c3=[13,35,64];
+    var a,b,f;
+    if(t<0.5){ a=c1; b=c2; f=t/0.5; } else { a=c2; b=c3; f=(t-0.5)/0.5; }
+    var c=a.map(function(x,i){ return Math.round(x+(b[i]-x)*f); });
+    return 'rgb('+c[0]+','+c[1]+','+c[2]+')';
+  }
+  function el(t,a,parent){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+  var cellsG=el('g',{}), labG=el('g',{});
+  function layout(items){
+    var cols=items.length>20?10:6, rows=Math.ceil(items.length/cols);
+    var gap=6, cw=(plotW-(cols-1)*gap)/cols, ch=(plotH-(rows-1)*gap)/rows;
+    return items.map(function(it,i){
+      var col=i%cols, row=Math.floor(i/cols);
+      return {it:it,x:PL+col*(cw+gap),y:PT+row*(ch+gap),w:cw,h:ch};
+    });
+  }
+  function renderCells(g){
+    while(cellsG.firstChild) cellsG.removeChild(cellsG.firstChild);
+    while(labG.firstChild) labG.removeChild(labG.firstChild);
+    g.forEach(function(c){
+      var r=el('rect',{x:c.x.toFixed(1),y:c.y.toFixed(1),width:Math.max(1,c.w).toFixed(1),height:Math.max(1,c.h).toFixed(1),rx:6,fill:colorFor(c.v)},cellsG);
+      var tt=document.createElementNS(NS,'title'); tt.textContent=c.it.label+': '+c.v; r.appendChild(tt);
+      if(c.w>52 && c.h>26){
+        var t=el('text',{x:(c.x+c.w/2).toFixed(1),y:(c.y+c.h/2+4).toFixed(1),'text-anchor':'middle',fill:'#fff','font-weight':600},labG);
+        t.textContent=c.it.label;
+        var t2=el('text',{x:(c.x+c.w/2).toFixed(1),y:(c.y+c.h/2+19).toFixed(1),'text-anchor':'middle',fill:'#fff'},labG);
+        t2.textContent=c.v;
+      }
+    });
+  }
+  function startGeo(prev,target){
+    return target.map(function(t){
+      var over=prev.filter(function(p){ return p.it.d0<t.it.d1 && p.it.d1>t.it.d0; });
+      if(!over.length) return {it:t.it,x:t.x,y:t.y,w:1,h:1,v:t.v};
+      var cx=0,cy=0,tw=0,sv=0;
+      over.forEach(function(p){ cx+=(p.x+p.w/2)*p.w*p.h; cy+=(p.y+p.h/2)*p.w*p.h; tw+=p.w*p.h; sv+=p.v*p.w*p.h; });
+      cx=cx/Math.max(1,tw); cy=cy/Math.max(1,tw);
+      var w=Math.max(1,Math.max.apply(null,over.map(function(p){return p.x+p.w;}))-Math.min.apply(null,over.map(function(p){return p.x;})));
+      var h=Math.max(1,Math.max.apply(null,over.map(function(p){return p.y+p.h;}))-Math.min.apply(null,over.map(function(p){return p.y;})));
+      return {it:t.it,x:cx-w/2,y:cy-h/2,w:w,h:h,v:sv/Math.max(1,tw)};
+    });
+  }
+  function animate(dur,onFrame,done){
+    if(reduced){ onFrame(1); if(done)done(); return; }
+    var acc=0,last=null;
+    function frame(ts){
+      if(last===null) last=ts;
+      var dt=ts-last; last=ts;
+      if(!document.hidden) acc+=dt;
+      var p=Math.min(1,acc/dur), e=1-Math.pow(1-p,3);
+      onFrame(e);
+      if(p<1) requestAnimationFrame(frame); else { onFrame(1); if(done)done(); }
+    }
+    requestAnimationFrame(frame);
+  }
+  var cur=null;
+  function show(aggName,btn){
+    if(animating) return;
+    var items=agg(aggName);
+    var base=layout(items).map(function(g){ return {it:g.it,x:g.x,y:g.y,w:g.w,h:g.h,v:g.it.value}; });
+    var from=cur?startGeo(cur,base):base;
+    document.querySelectorAll('.seg button').forEach(function(b){ b.classList.remove('active'); });
+    if(btn) btn.classList.add('active');
+    var min=Math.min.apply(null,items.map(function(i){return i.value;})), max=Math.max.apply(null,items.map(function(i){return i.value;}));
+    noteEl.innerHTML=items.length+' celdas · valor medio entre <b>'+min+'</b> y <b>'+max+'</b> · agregación <b>'+aggName+'</b>';
+    animating=true;
+    animate(650,function(e){
+      var g=base.map(function(t,i){
+        var f=from[i];
+        function L(a,b){ return a+(b-a)*e; }
+        return {it:t.it,x:L(f.x,t.x),y:L(f.y,t.y),w:Math.max(1,L(f.w,t.w)),h:Math.max(1,L(f.h,t.h)),v:L(f.v,t.v)};
+      });
+      renderCells(g);
+    },function(){
+      cur=base; animating=false; renderCells(base);
+    });
+  }
+  document.querySelectorAll('.seg button').forEach(function(b){
+    b.addEventListener('click',function(){ show(b.getAttribute('data-agg'),b); });
+  });
+  show('dia',document.querySelector('.seg button[data-agg="dia"]'));
+})();
+</script>
+</body>
+</html>

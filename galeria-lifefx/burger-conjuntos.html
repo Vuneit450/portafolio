@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · burger-conjuntos — Burger Charts</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button.activo{background:#14b8d4;color:#0d2340;font-weight:700}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+#detalle{font-size:13px;color:#14466b;font-weight:600;min-height:18px;margin-top:8px}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>diagrama de conjuntos</span></header>
+<main>
+<h1>Burger Charts <code>burger-conjuntos</code></h1>
+<p class="desc">Cada intersección es una «hamburguesa»: los conjuntos que participan se apilan como capas horizontales y el ancho de la capa es el tamaño de la intersección; un «pincho» vertical une las capas de los conjuntos que NO participan para mantener la unidad. Pica una hamburguesa para desplegar sus capas con sus conteos.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 500" role="img" aria-label="Burger Charts de intersecciones de conjuntos">
+  <g id="burgers" font-family="inherit"></g>
+</svg>
+<div id="detalle"></div>
+</div>
+<div class="ctrl">
+<button id="porTam" class="activo">Ordenar por tamaño</button>
+<button id="porNum">Ordenar por nº de conjuntos</button>
+<button id="replay">Repetir entrada</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Canales Web, Teléfono y App sobre 1.000 clientes de ejemplo; las 7 intersecciones suman 940 (60 no usan ningún canal). Basado en Riehmann, Kiesel &amp; Froehlich 2025, «Burger Charts: A Quantitative Display of Set Intersections» (EuroVis).</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/burger-conjuntos.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/burger-conjuntos.js) ===== */
+// Burger Charts: las capas se apilan de arriba a abajo como si se armara la
+// hamburguesa; el pincho se dibuja al final; al picar una hamburguesa se
+// despliegan sus capas con sus conteos.
+LifeFX.efecto('burger-conjuntos', { titulo: 'Burger Charts', para: ['conjuntos'], costo: 'bajo', descripcion: 'Cada intersección es una hamburguesa: los conjuntos que participan se apilan como capas y el ancho de la capa es el tamaño de la intersección; un pincho vertical une las capas de los conjuntos que no participan.', aplicar: function (c) {
+  var D = 420;
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  // c.capas: [{el, y}] — caen una a una hasta apilarse.
+  (c.capas || []).forEach(function (m, i) {
+    var t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - i * 70) / D)), e = ease(p);
+      m.el.setAttribute('transform', 'translate(0 ' + ((1 - e) * -30).toFixed(1) + ')');
+      m.el.setAttribute('opacity', e.toFixed(2));
+      if (p < 1) requestAnimationFrame(f);
+      else { m.el.setAttribute('transform', ''); m.el.setAttribute('opacity', 1); }
+    }
+    m.el.setAttribute('opacity', 0);
+    requestAnimationFrame(f);
+  });
+  // c.pinchos: [{el}] — se dibujan al final (crecen de arriba a abajo).
+  (c.pinchos || []).forEach(function (m, i) {
+    var t0 = null, y2 = +m.el.getAttribute('y2'), y1 = +m.el.getAttribute('y1');
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - 300 - i * 70) / 300));
+      m.el.setAttribute('y2', (y1 + (y2 - y1) * p).toFixed(1));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.setAttribute('y2', y1);
+    requestAnimationFrame(f);
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 7 hamburguesas (3 conjuntos); capas + pincho por fila. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var conjuntos = [
+    { nombre: 'Web', color: '#0d2340' },
+    { nombre: 'Teléfono', color: '#14b8d4' },
+    { nombre: 'App', color: '#6250d6' }
+  ];
+  // [máscara W=1,T=2,A=4, conteo]
+  var burgers = [
+    [1, 220], [2, 145], [4, 120], [3, 120], [5, 85], [6, 55], [7, 95]
+  ];
+  var g = document.getElementById('burgers');
+  var detalle = document.getElementById('detalle');
+  var X0 = 190, MAXW = 250, PASO = 66, Y0 = 18;
+  function nombre(mask) {
+    return conjuntos.filter(function (c, i) { return mask & (1 << i); }).map(function (c) { return c.nombre; }).join(' · ');
+  }
+  function grado(mask) { var n = 0; while (mask) { n += mask & 1; mask >>= 1; } return n; }
+  function mk(t, a, padre) {
+    var e = document.createElementNS(NS, t);
+    for (var k in a) e.setAttribute(k, a[k]);
+    (padre || g).appendChild(e);
+    return e;
+  }
+  var filas = burgers.map(function (bg, idx) {
+    var mask = bg[0], n = bg[1];
+    var fila = mk('g', { style: 'cursor:pointer' });
+    var lab = mk('text', { x: 8, y: 34, 'font-size': 12.5, fill: '#4a5a75' }, fila);
+    lab.textContent = nombre(mask);
+    var w = Math.max(30, n / 220 * MAXW);
+    var partes = [];
+    var capas = [];
+    conjuntos.forEach(function (c, i) {
+      if (mask & (1 << i)) partes.push(i);
+    });
+    var alto = partes.length * 18 + (partes.length - 1) * 3;
+    var y = (PASO - alto) / 2;
+    partes.forEach(function (ci) {
+      var r = mk('rect', { x: X0, y: y, width: w.toFixed(1), height: 18, rx: 5, fill: conjuntos[ci].color }, fila);
+      capas.push(r);
+      var t = mk('text', { x: X0 + 8, y: y + 13, 'font-size': 11, fill: '#fff', 'font-weight': 700 }, fila);
+      t.textContent = conjuntos[ci].nombre;
+      y += 21;
+    });
+    // Pincho: línea vertical a la derecha con un punto por conjunto NO participante.
+    var noPart = conjuntos.map(function (c, i) { return i; }).filter(function (i) { return !(mask & (1 << i)); });
+    var px = X0 + w + 26;
+    var pincho = null;
+    if (noPart.length) {
+      pincho = mk('line', { x1: px, y1: (PASO - alto) / 2, x2: px, y2: (PASO - alto) / 2 + alto, stroke: '#8a97ab', 'stroke-width': 2 }, fila);
+      noPart.forEach(function (ci, k) {
+        var py = (PASO - alto) / 2 + alto + 14 + k * 0; // puntos sobre el pincho
+        mk('circle', { cx: px, cy: (PASO - alto) / 2 + 8 + k * 14, r: 5, fill: '#fff', stroke: conjuntos[ci].color, 'stroke-width': 2 }, fila);
+      });
+      var tl = mk('text', { x: px + 10, y: (PASO - alto) / 2 + 12, 'font-size': 10.5, fill: '#6b7a94' }, fila);
+      tl.textContent = 'sin: ' + noPart.map(function (ci) { return conjuntos[ci].nombre; }).join(', ');
+    }
+    var num = mk('text', { x: X0 + w + (noPart.length ? 26 + 10 + (tl ? tl.getComputedTextLength() : 0) + 8 : 12), y: 34, 'font-size': 14, 'font-weight': 700, fill: '#16203a' }, fila);
+    num.textContent = n;
+    fila.addEventListener('click', function () {
+      filas.forEach(function (o) { o.g.setAttribute('opacity', o === filaObj ? 1 : 0.4); });
+      detalle.textContent = nombre(mask) + ': ' + n + ' clientes — capas: ' + partes.map(function (ci) { return conjuntos[ci].nombre + ' ' + n; }).join(' · ') + (noPart.length ? ' — fuera: ' + noPart.map(function (ci) { return conjuntos[ci].nombre; }).join(', ') : ' — participan los 3');
+    });
+    var filaObj = { g: fila, capas: capas, pincho: pincho, mask: mask, n: n };
+    return filaObj;
+  });
+  var orden = burgers.map(function (_, i) { return i; }).sort(function (a, b) { return burgers[b][1] - burgers[a][1]; });
+  function colocar(ord, animar) {
+    ord.forEach(function (idx, pos) {
+      var y = Y0 + PASO * pos;
+      var fila = filas[idx];
+      if (!animar) { fila.g.setAttribute('transform', 'translate(0 ' + y + ')'); return; }
+      var cur = (fila.g.getAttribute('transform') || '').match(/translate\(0 ([-\d.]+)\)/);
+      var y0 = cur ? +cur[1] : y, t0 = null;
+      (function (f, de, a) {
+        function fr(now) {
+          if (t0 == null) t0 = now;
+          var p = Math.min(1, (now - t0) / 500);
+          var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          f.g.setAttribute('transform', 'translate(0 ' + (de + (a - de) * e).toFixed(1) + ')');
+          if (p < 1) requestAnimationFrame(fr);
+        }
+        requestAnimationFrame(fr);
+      })(fila, y0, y);
+    });
+  }
+  function entrada() {
+    filas.forEach(function (o) { o.g.setAttribute('opacity', 1); });
+    detalle.textContent = '';
+    var capas = [], pinchos = [];
+    filas.forEach(function (o) {
+      o.capas.forEach(function (c) { capas.push({ el: c, y: 0 }); });
+      if (o.pincho) pinchos.push({ el: o.pincho });
+    });
+    LifeFX.efectos['burger-conjuntos'].aplicar({
+      svg: document.getElementById('demo'), u: LifeFX.u, capas: capas, pinchos: pinchos
+    });
+  }
+  colocar(orden, false);
+  entrada();
+  document.getElementById('porTam').addEventListener('click', function () {
+    document.getElementById('porTam').classList.add('activo');
+    document.getElementById('porNum').classList.remove('activo');
+    orden = burgers.map(function (_, i) { return i; }).sort(function (a, b) { return burgers[b][1] - burgers[a][1]; });
+    colocar(orden, true);
+  });
+  document.getElementById('porNum').addEventListener('click', function () {
+    document.getElementById('porNum').classList.add('activo');
+    document.getElementById('porTam').classList.remove('activo');
+    orden = burgers.map(function (_, i) { return i; }).sort(function (a, b) {
+      return grado(burgers[a][0]) - grado(burgers[b][0]) || burgers[b][1] - burgers[a][1];
+    });
+    colocar(orden, true);
+  });
+  document.getElementById('replay').addEventListener('click', entrada);
+})();
+</script>
+</body>
+</html>

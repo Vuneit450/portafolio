@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · barra-piruleta — Barras ↔ piruleta</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph entre tipos de gráfico</span></header>
+<main>
+<h1>Barras ↔ piruleta <code>barra-piruleta</code></h1>
+<p class="desc">El mismo ranking como barras gruesas y como piruleta (palo fino + punto). Cada barra se adelgaza hasta ser un palo y su punta brota como punto.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Barras que se convierten en piruleta"></svg>
+</div>
+<div class="ctrl"><button id="b0" aria-pressed="true">Barras</button><button id="b1" aria-pressed="false">Piruleta</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Barras y piruleta con los mismos 6 valores. La piruleta deja respirar el ranking y el punto marca el valor exacto.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/barra-piruleta.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/barra-piruleta.js) ===== */
+// El mismo ranking como barras gruesas y como piruleta (palo fino + punto): cada barra se adelgaza hasta ser un palo y su punta brota como punto; al volver, el punto se estira hasta ser barra.
+LifeFX.efecto('barra-piruleta', { titulo: 'Barras ↔ piruleta', para: [['barras-h', 'lollipop']], costo: 'bajo', descripcion: 'El mismo ranking como barras gruesas y como piruleta (palo fino + punto): cada barra se adelgaza hasta ser un palo y su punta brota como punto; al volver, el punto se estira hasta ser barra.', aplicar: function (c) {
+  var u = c.u, D = c.dur || 650, N = 40;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function muestra(d) {
+    var tmp = u.mk('path', { d: d, fill: 'none' });
+    var holder = document.getElementById('fxMorphTmp');
+    if (!holder) { holder = document.createElementNS(u.NS, 'svg'); holder.setAttribute('id', 'fxMorphTmp'); holder.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); document.body.appendChild(holder); }
+    holder.appendChild(tmp);
+    var L = 0; try { L = tmp.getTotalLength(); } catch (e) { L = 0; }
+    var pts = [], i, p;
+    for (i = 0; i < N; i++) { p = tmp.getPointAtLength(L * i / N); pts.push([p.x, p.y]); }
+    holder.removeChild(tmp);
+    return pts;
+  }
+  function interp(a, b, t) {
+    return 'M' + a.map(function (p, i) { return (p[0] + (b[i][0] - p[0]) * t).toFixed(1) + ' ' + (p[1] + (b[i][1] - p[1]) * t).toFixed(1); }).join(' L') + ' Z';
+  }
+  var pares = (c.morph || []).map(function (m) { return { el: m.el, a: muestra(m.de), b: muestra(m.a) }; });
+  var noanim = document.body.classList.contains('noanim');
+  function aplica(e) {
+    pares.forEach(function (m) { m.el.setAttribute('d', interp(m.a, m.b, e)); });
+    (c.attrs || []).forEach(function (a) {
+      for (var k in a.to) { a.el.setAttribute(k, (a.from[k] + (a.to[k] - a.from[k]) * e).toFixed(2)); }
+    });
+    if (c.custom) c.custom(e);
+  }
+  if (noanim) { aplica(1); if (c.onDone) c.onDone(); return; }
+  var t0 = null;
+  function frame(now) {
+    if (t0 === null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    aplica(ease(p));
+    if (p < 1) requestAnimationFrame(frame);
+    else if (c.onDone) c.onDone();
+  }
+  requestAnimationFrame(frame);
+} });
+/* ===== FIN EFECTO ===== */
+</script>
+<script>
+/* Demo: Barras ↔ piruleta. */
+(function () {
+  'use strict';
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  var COL = ['#14466b', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#eb6834', '#0d2340'];
+  function mk(t, a, parent) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(x, y, s, parent, a) { var t = mk('text', a || {}, parent); t.setAttribute('x', x); t.setAttribute('y', y); t.textContent = s; return t; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  var efecto = LifeFX.efectos['barra-piruleta'];
+  var modo = 'barras';
+  window.__modo = modo;
+  svg.dataset.modo = modo;
+  function setBotones(a, b) {
+    var b0 = document.getElementById('b0'), b1 = document.getElementById('b1');
+    if (b0) b0.setAttribute('aria-pressed', a ? 'true' : 'false');
+    if (b1) b1.setAttribute('aria-pressed', b ? 'true' : 'false');
+  }
+
+  var cats = ['Cat A', 'Cat B', 'Cat C', 'Cat D', 'Cat E', 'Cat F'];
+  var vals = [74, 62, 55, 48, 39, 28];
+  var x0 = 150, esc = 5.2, rowY = function (i) { return 55 + i * 44; };
+  var g = mk('g', {'font-family': 'inherit', 'font-size': '13', fill: '#4a5a75'}, svg);
+  cats.forEach(function (c, i) { txt(140, rowY(i) + 22, c, g, {'text-anchor': 'end'}); });
+  var bars = [], dots = [], labs = [];
+  vals.forEach(function (v, i) {
+    bars.push(mk('rect', {x: x0, y: rowY(i) + 9, width: v * esc, height: 26, fill: COL[i], rx: 4}, g));
+    dots.push(mk('circle', {cx: x0 + v * esc, cy: rowY(i) + 22, r: 0, fill: COL[i], stroke: '#fff', 'stroke-width': 2, opacity: 0}, g));
+    labs.push(txt(x0 + v * esc + 12, rowY(i) + 27, String(v), g, {fill: '#16203a', 'font-weight': '600'}));
+  });
+  function spec(aPir) {
+    var attrs = [];
+    vals.forEach(function (v, i) {
+      attrs.push({el: bars[i], from: aPir ? {y: rowY(i) + 9, height: 26} : {y: rowY(i) + 19, height: 6}, to: aPir ? {y: rowY(i) + 19, height: 6} : {y: rowY(i) + 9, height: 26}});
+      attrs.push({el: dots[i], from: {r: aPir ? 0 : 7, opacity: aPir ? 0 : 1}, to: {r: aPir ? 7 : 0, opacity: aPir ? 1 : 0}});
+    });
+    return {u: LifeFX.u, attrs: attrs, dur: 600, onDone: function () { modo = aPir ? 'piruleta' : 'barras'; window.__modo = modo; svg.dataset.modo = modo; }};
+  }
+  function morph(aPir) { if ((aPir && modo === 'piruleta') || (!aPir && modo === 'barras')) return; setBotones(!aPir, aPir); efecto.aplicar(spec(aPir)); }
+  document.getElementById('b0').addEventListener('click', function () { morph(false); });
+  document.getElementById('b1').addEventListener('click', function () { morph(true); });
+
+})();
+</script>
+</body>
+</html>

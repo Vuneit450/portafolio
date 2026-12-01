@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · calor-superficie-3d — Calor que se vuelve superficie 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06);position:relative}
+.demo svg{width:100%;height:auto;display:block;touch-action:none}
+.demo svg.gira{cursor:grab}.demo svg.gira:active{cursor:grabbing}
+.tip{position:absolute;pointer-events:none;background:#0d2340;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.sec{background:#fff;color:#14466b;border:1px solid #14466b}
+button.sec:hover{background:#eaf2fb}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Calor que se vuelve superficie 3D <code>calor-superficie-3d</code></h1>
+<p class="desc">La misma matriz de calor en dos lecturas: en plano, el color es el valor; en 3D, el color se convierte en altura y la matriz se vuelve un terreno de picos y valles que se gira con el mouse. Al pasar a 3D cada celda se levanta en oleada por filas, y los picos se levantan más y más tarde.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 680 430" role="img" aria-label="Matriz de calor 7 por 12: día de la semana por hora, valor de 0 a 100"></svg>
+<div class="tip" id="tip"></div>
+</div>
+<div class="ctrl">
+  <button id="vista">Ver en 3D</button>
+  <button id="modo" class="sec">Modo 3D: Color + Altura</button>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Matriz 7 × 12 (día de la semana × hora), valores 0–100. El morph dura 600 ms con easing; en 3D arrastra con el mouse para girar la superficie.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/calor-superficie-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/calor-superficie-3d.js) ===== */
+// Calor ↔ superficie 3D: una matriz de calor (día × hora) se lee en plano por
+// color y en 3D por altura. El morph es un parámetro m 0→1 (~600 ms, easing):
+// cada celda interpola sus esquinas entre el rectángulo plano y la cara
+// superior de su caja isométrica, y se levanta en oleada por filas — los
+// picos (valores altos) se levantan más y más tarde. En 3D la escena gira
+// con arrastre del mouse. Modos 3D: color+altura, solo altura, solo color.
+LifeFX.efecto('calor-superficie-3d', { titulo: 'Calor que se vuelve superficie 3D', para: ['mapas-calor', 'superficies'], costo: 'medio', descripcion: 'La misma matriz de calor en dos lecturas: en plano, el color es el valor; en 3D, el color se convierte en altura y la matriz se vuelve un terreno de picos y valles que se gira con el mouse.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS;
+  var DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  var HORAS = ['8h', '9h', '10h', '11h', '12h', '13h', '14h', '15h', '16h', '17h', '18h', '19h'];
+  // Matriz genérica de ejemplo 7 × 12, valores 0–100.
+  var DATA = [
+    [22, 31, 45, 58, 66, 71, 74, 70, 62, 48, 35, 24],
+    [28, 38, 52, 64, 73, 80, 84, 78, 68, 54, 40, 27],
+    [25, 34, 48, 61, 70, 76, 82, 76, 65, 51, 38, 26],
+    [30, 42, 55, 68, 78, 86, 90, 84, 72, 58, 43, 30],
+    [35, 48, 62, 74, 84, 92, 96, 90, 78, 64, 48, 33],
+    [18, 26, 38, 50, 58, 64, 68, 62, 54, 42, 30, 20],
+    [12, 18, 28, 38, 46, 52, 55, 50, 42, 32, 22, 14]
+  ];
+  var W = 680, H = 430;
+  var X0 = 72, Y0 = 52, CW = 49.5, CH = 43, GAP = 2; // rejilla 2D
+  var CX = 340, CY = 118, S = 22, ZMAX = 2.2;        // proyección 3D
+  var theta = 0.62, m = 0, mTarget = 0, mFrom = 0, mT0 = null;
+  var modo = 'ambas'; // 'ambas' | 'altura' | 'color'
+  var noanim = document.body.classList.contains('noanim');
+  var DUR = 600, DMAX = 0.35; // duración del morph y retardo máximo de la oleada
+  var cells = [];
+  for (var r = 0; r < 7; r++) for (var q = 0; q < 12; q++) {
+    cells.push({ r: r, q: q, v: DATA[r][q], delay: (r * 0.045 + (DATA[r][q] / 100) * 0.22) });
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function mixHex(a, b, t) {
+    var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    function ch(s, d) { return Math.round(lerp(s, d, t)); }
+    var R = ch(pa >> 16 & 255, pb >> 16 & 255), G = ch(pa >> 8 & 255, pb >> 8 & 255), B = ch(pa & 255, pb & 255);
+    return 'rgb(' + R + ',' + G + ',' + B + ')';
+  }
+  function calor(v) { // escala azul #0d2340 → #14b8d4 → #eda100
+    var t = v / 100;
+    return t < 0.5 ? mixHex('#0d2340', '#14b8d4', t * 2) : mixHex('#14b8d4', '#eda100', (t - 0.5) * 2);
+  }
+  function shade(rgb, f) {
+    var mm = rgb.match(/\d+/g); if (!mm) return rgb;
+    function ch(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + ch(+mm[0]) + ',' + ch(+mm[1]) + ',' + ch(+mm[2]) + ')';
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+  function proj(x, y, z) {
+    var xr = x * Math.cos(theta) - y * Math.sin(theta), yr = x * Math.sin(theta) + y * Math.cos(theta);
+    return [CX + (xr - yr) * 0.866 * S, CY + (xr + yr) * 0.5 * S - z * S, xr + yr];
+  }
+  function p2(r, q) { // esquina superior-izquierda 2D de la celda
+    return [X0 + q * CW + GAP / 2, Y0 + r * CH + GAP / 2, CW - GAP, CH - GAP];
+  }
+  function poly(pts, fill, op) {
+    var p = document.createElementNS(NS, 'polygon');
+    p.setAttribute('points', pts.map(function (pt) { return pt[0].toFixed(1) + ',' + pt[1].toFixed(1); }).join(' '));
+    p.setAttribute('fill', fill); p.setAttribute('stroke', 'rgba(13,35,64,.16)'); p.setAttribute('stroke-width', '0.6');
+    if (op !== undefined) p.setAttribute('opacity', op);
+    return p;
+  }
+  function text(x, y, s, a, bold, fill) {
+    var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle', fill: fill || '#4a5a75', 'font-size': '12' });
+    if (bold) t.setAttribute('font-weight', '600');
+    t.textContent = s; return t;
+  }
+  function draw() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    // Orden por profundidad (lejos primero) según la proyección actual.
+    var order = cells.slice().sort(function (a, b) {
+      var pa = proj(a.q + 0.5, a.r + 0.5, 0), pb = proj(b.q + 0.5, b.r + 0.5, 0);
+      return pa[2] - pb[2];
+    });
+    // Suelo 3D (aparece con el morph).
+    if (m > 0.01) {
+      var g0 = proj(-0.6, -0.6, 0), g1 = proj(12.6, -0.6, 0), g2 = proj(12.6, 7.6, 0), g3 = proj(-0.6, 7.6, 0);
+      svg.appendChild(poly([g0, g1, g2, g3], '#e8eef3', m * 0.9));
+    }
+    order.forEach(function (cel) {
+      var r = cel.r, q = cel.q, v = cel.v;
+      var rect = p2(r, q);
+      var x0 = q, x1 = q + 0.92, y0 = r, y1 = r + 0.92;
+      // Oleada: cada celda levanta su altura con retardo por fila y por valor.
+      var lift = m <= 0 ? 0 : easeOut(Math.min(1, Math.max(0, (m - cel.delay) / (1 - DMAX))));
+      var hFull = (modo === 'color') ? 0.12 : (v / 100) * ZMAX; // solo color: relieve casi plano
+      var h = hFull * lift;
+      var base = (modo === 'altura') ? '#2a78d6' : calor(v);
+      var c2d = [[rect[0], rect[1]], [rect[0] + rect[2], rect[1]], [rect[0] + rect[2], rect[1] + rect[3]], [rect[0], rect[1] + rect[3]]];
+      var top3 = [proj(x0, y0, h), proj(x1, y0, h), proj(x1, y1, h), proj(x0, y1, h)];
+      var bot3 = [proj(x0, y0, 0), proj(x1, y0, 0), proj(x1, y1, 0), proj(x0, y1, 0)];
+      var top = c2d.map(function (p, i) { return [lerp(p[0], top3[i][0], m), lerp(p[1], top3[i][1], m)]; });
+      var bot = c2d.map(function (p, i) { return [lerp(p[0], bot3[i][0], m), lerp(p[1], bot3[i][1], m)]; });
+      // Caras laterales visibles (solo con relieve).
+      if (m > 0.02 && h > 0.02) {
+        svg.appendChild(poly([bot[1], bot[2], top[2], top[1]], shade(base, 0.62)));
+        if (theta < Math.PI / 4) svg.appendChild(poly([bot[2], bot[3], top[3], top[2]], shade(base, 0.8)));
+        else svg.appendChild(poly([bot[0], bot[1], top[1], top[0]], shade(base, 0.8)));
+      }
+      svg.appendChild(poly(top, m > 0.02 ? shade(base, 1.08) : base));
+      // Centro en pantalla para el tooltip y la etiqueta de valor.
+      var cp = [lerp((c2d[0][0] + c2d[2][0]) / 2, (top[0][0] + top[2][0]) / 2, m), lerp((c2d[0][1] + c2d[2][1]) / 2, (top[0][1] + top[2][1]) / 2, m)];
+      cel.cx = cp[0]; cel.cy = cp[1];
+      if (m < 0.5) { // valor legible en la vista plana
+        var tv = text(cp[0], cp[1] + 4, v, 'middle', true, v > 55 ? '#0d2340' : '#ffffff');
+        tv.setAttribute('opacity', (1 - m * 2).toFixed(2));
+        tv.setAttribute('font-size', '11');
+        svg.appendChild(tv);
+      }
+    });
+    // Etiquetas de ejes: planas (opacidad 1-m) e isométricas (opacidad m).
+    DIAS.forEach(function (d, i) {
+      var t2 = text(X0 - 10, Y0 + i * CH + CH / 2 + 4, d, 'end', true, '#16203a');
+      t2.setAttribute('opacity', (1 - m).toFixed(2)); svg.appendChild(t2);
+      if (m > 0.02) {
+        var p = proj(-0.9, i + 0.46, 0);
+        var t3 = text(p[0], p[1] + 4, d, 'end', true, '#16203a');
+        t3.setAttribute('opacity', m.toFixed(2));
+        t3.setAttribute('style', 'paint-order:stroke;stroke:#fff;stroke-width:3px');
+        svg.appendChild(t3);
+      }
+    });
+    HORAS.forEach(function (h, j) {
+      var t2 = text(X0 + j * CW + CW / 2, Y0 - 10, h, 'middle', false);
+      t2.setAttribute('opacity', (1 - m).toFixed(2)); svg.appendChild(t2);
+      if (m > 0.02) {
+        var p = proj(j + 0.46, 7.9, 0);
+        var t3 = text(p[0], p[1] + 4, h, 'middle', false);
+        t3.setAttribute('opacity', m.toFixed(2));
+        t3.setAttribute('style', 'paint-order:stroke;stroke:#fff;stroke-width:3px');
+        svg.appendChild(t3);
+      }
+    });
+  }
+  function step(now) {
+    if (mT0 != null) {
+      var p = Math.min(1, (now - mT0) / DUR);
+      m = lerp(mFrom, mTarget, ease(p));
+      if (p >= 1) { m = mTarget; mT0 = null; }
+    }
+  }
+  function loop(now) {
+    if (!document.hidden) { step(now); draw(); }
+    requestAnimationFrame(loop);
+  }
+  // Arrastre para girar (solo en 3D).
+  var drag = null;
+  svg.addEventListener('pointerdown', function (e) {
+    if (mTarget < 1 && m < 0.5) return;
+    drag = { x: e.clientX, th: theta };
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (drag) { theta = drag.th + (e.clientX - drag.x) * 0.008; return; }
+    if (c.onHover) {
+      var r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * W, my = (e.clientY - r.top) / r.height * H;
+      var best = null, bd = 1e9;
+      cells.forEach(function (cel) { var d = (cel.cx - mx) * (cel.cx - mx) + (cel.cy - my) * (cel.cy - my); if (d < bd) { bd = d; best = cel; } });
+      c.onHover(best && bd < 1600 ? best : null, mx, my, r);
+    }
+  });
+  svg.addEventListener('pointerup', function () { drag = null; });
+  svg.addEventListener('pointerleave', function () { drag = null; if (c.onHover) c.onHover(null); });
+  c.api = {
+    vista: function (a3d) {
+      mTarget = a3d ? 1 : 0; mFrom = m; mT0 = performance.now();
+      if (noanim) { m = mTarget; mT0 = null; }
+      svg.classList.toggle('gira', !!a3d);
+      return mTarget;
+    },
+    modo: function (mm) { modo = mm; return modo; },
+    es3d: function () { return mTarget === 1; },
+    modoActual: function () { return modo; }
+  };
+  requestAnimationFrame(loop);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: matriz 7 × 12 con interruptor 2D | 3D y botón de modo 3D. */
+(function () {
+  var svg = document.getElementById('demo'), tip = document.getElementById('tip');
+  var DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  var HORAS = ['8h', '9h', '10h', '11h', '12h', '13h', '14h', '15h', '16h', '17h', '18h', '19h'];
+  var ctx = { svg: svg, u: LifeFX.u, FX: LifeFX, onHover: function (cel, mx, my, r) {
+    if (!cel) { tip.style.opacity = 0; return; }
+    tip.style.opacity = 1;
+    tip.style.left = (cel.cx / 680 * r.width + 12) + 'px';
+    tip.style.top = (cel.cy / 430 * r.height - 8) + 'px';
+    tip.textContent = DIAS[cel.r] + ' · ' + HORAS[cel.q] + ' · ' + cel.v;
+  } };
+  LifeFX.efectos['calor-superficie-3d'].aplicar(ctx);
+  var api = ctx.api, btnVista = document.getElementById('vista'), btnModo = document.getElementById('modo');
+  var MODOS = ['ambas', 'altura', 'color'];
+  var ETIQ = { ambas: 'Modo 3D: Color + Altura', altura: 'Modo 3D: Solo altura', color: 'Modo 3D: Solo color' };
+  btnVista.addEventListener('click', function () {
+    var a3d = api.vista(!api.es3d());
+    btnVista.textContent = a3d ? 'Ver en 2D' : 'Ver en 3D';
+  });
+  btnModo.addEventListener('click', function () {
+    var i = (MODOS.indexOf(api.modoActual()) + 1) % MODOS.length;
+    api.modo(MODOS[i]);
+    btnModo.textContent = ETIQ[MODOS[i]];
+  });
+})();
+</script>
+</body>
+</html>

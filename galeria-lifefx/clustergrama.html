@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clustergrama — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  .celda{cursor:pointer}
+  .celda:hover{stroke:#fff;stroke-width:2}
+  .fila{transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+  .columna{transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+  .rama{cursor:pointer}
+  .rama:hover polyline{stroke:#14b8d4;stroke-width:3}
+  .atenuado{opacity:.18}
+  .resaltado{opacity:1}
+  @media (prefers-reduced-motion: reduce){.fila,.columna{transition:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Clustergrama · heatmap con dos dendrogramas</h1>
+  <p class="desc">12 áreas × 6 métricas. Al cargar, filas y columnas se reordenan solas hasta su agrupamiento: los bloques de color revelan qué áreas se comportan igual. Pica una rama del dendrograma para resaltar su grupo.</p>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Clustergrama">
+    <g id="dendF"></g>
+    <g id="dendC"></g>
+    <g id="filas"></g>
+  </svg>
+  <div class="lectura" id="lectura">Tres grupos: Áreas 01–04 altas en M1–M2 · Áreas 05–08 altas en M3–M4 · Áreas 09–12 altas en M5–M6.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var X0=100,Y0=70,CW=83,CH=23;
+  var filasN=['Área 01','Área 02','Área 03','Área 04','Área 05','Área 06','Área 07','Área 08','Área 09','Área 10','Área 11','Área 12'];
+  var colsN=['M1','M2','M3','M4','M5','M6'];
+  var datos=[
+    [88,82,38,30,18,22],[92,85,34,28,14,26],[85,90,40,33,20,18],[90,80,36,30,16,24],
+    [42,36,88,82,48,40],[38,32,92,85,44,38],[45,40,85,90,50,44],[40,34,89,80,46,42],
+    [18,22,48,42,90,85],[14,18,44,38,92,88],[20,26,50,45,86,90],[16,20,46,40,88,82]
+  ];
+  // orden inicial mezclado -> orden agrupado (ya es el de filasN)
+  var ordenF0=[2,6,0,10,4,8,1,11,3,7,5,9]; // índices de filasN en posición inicial
+  var ordenC0=[2,0,4,1,5,3]; // índices de colsN en posición inicial
+  var gFilas=document.getElementById('filas'), lectura=document.getElementById('lectura');
+  var gruposF=[{n:'Grupo A · Áreas 01–04',filas:[0,1,2,3]},{n:'Grupo B · Áreas 05–08',filas:[4,5,6,7]},{n:'Grupo C · Áreas 09–12',filas:[8,9,10,11]}];
+  var gruposC=[{n:'Métricas M1–M2',cols:[0,1]},{n:'Métricas M3–M4',cols:[2,3]},{n:'Métricas M5–M6',cols:[4,5]}];
+  var celdas=[];
+  // una <g> por fila; dentro, las celdas se colocan por columna (cada celda es una <g> con transform x)
+  var filaG=[];
+  for(var fi=0;fi<12;fi++){
+    var g=document.createElementNS(NS,'g');
+    g.setAttribute('class','fila');
+    var yIni=ordenF0.indexOf(fi)*CH;
+    g.setAttribute('transform','translate(0,'+(Y0+yIni)+')');
+    var lab=document.createElementNS(NS,'text');
+    lab.setAttribute('x',X0-8); lab.setAttribute('y',CH/2+4);
+    lab.setAttribute('fill','#9aa9b9'); lab.setAttribute('font-size','11'); lab.setAttribute('text-anchor','end');
+    lab.textContent=filasN[fi]; g.appendChild(lab);
+    for(var ci=0;ci<6;ci++){
+      var cg=document.createElementNS(NS,'g');
+      cg.setAttribute('class','columna');
+      var xIni=ordenC0.indexOf(ci)*CW;
+      cg.setAttribute('transform','translate('+(X0+xIni)+',0)');
+      var v=datos[fi][ci];
+      var r=document.createElementNS(NS,'rect');
+      r.setAttribute('x',0); r.setAttribute('y',0);
+      r.setAttribute('width',CW-2); r.setAttribute('height',CH-2);
+      r.setAttribute('fill','#2a78d6');
+      r.setAttribute('fill-opacity',(0.08+0.9*v/100).toFixed(2));
+      r.setAttribute('class','celda');
+      var tt=document.createElementNS(NS,'title');
+      tt.textContent=filasN[fi]+' · '+colsN[ci]+' = '+v;
+      r.appendChild(tt);
+      r.addEventListener('mouseenter',function(f2,c2,v2){
+        return function(){ lectura.textContent=filasN[f2]+' · '+colsN[c2]+' = '+v2+' (0–100)'; };
+      }(fi,ci,v));
+      cg.appendChild(r);
+      g.appendChild(cg);
+      celdas.push({g:cg,fi:fi,ci:ci});
+    }
+    gFilas.appendChild(g);
+    filaG.push(g);
+  }
+  // etiquetas de columnas (se mueven con el reordenamiento)
+  var colLabs=[];
+  for(var cj=0;cj<6;cj++){
+    var tg=document.createElementNS(NS,'g');
+    tg.setAttribute('class','columna');
+    tg.setAttribute('transform','translate('+(X0+ordenC0.indexOf(cj)*CW+CW/2)+',0)');
+    var tl=document.createElementNS(NS,'text');
+    tl.setAttribute('x',0); tl.setAttribute('y',Y0-8);
+    tl.setAttribute('fill','#9aa9b9'); tl.setAttribute('font-size','11'); tl.setAttribute('text-anchor','middle');
+    tl.textContent=colsN[cj]; tg.appendChild(tl);
+    gFilas.appendChild(tg);
+    colLabs.push(tg);
+  }
+  // dendrogramas (posición final, agrupada)
+  function ramaF(gi){
+    var g=gruposF[gi];
+    var y1=Y0+g.filas[0]*CH+CH/2, y2=Y0+g.filas[3]*CH+CH/2, ym=(y1+y2)/2;
+    var grp=document.createElementNS(NS,'g');
+    grp.setAttribute('class','rama');
+    var pl=document.createElementNS(NS,'polyline');
+    pl.setAttribute('points','20,'+y1+' 55,'+y1+' 55,'+y2+' 20,'+y2+' 55,'+ym+' 92,'+ym);
+    pl.setAttribute('fill','none'); pl.setAttribute('stroke','#9aa9b9'); pl.setAttribute('stroke-width','1.5');
+    grp.appendChild(pl);
+    grp.addEventListener('click',function(){
+      var activos={};
+      g.filas.forEach(function(f){activos[f]=true;});
+      filaG.forEach(function(fg,i){
+        fg.classList.toggle('atenuado',!activos[i]);
+        fg.classList.toggle('resaltado',!!activos[i]);
+      });
+      lectura.textContent=g.n+' resaltado · las demás áreas se atenúan. Pica otra rama o el título para restaurar.';
+    });
+    return grp;
+  }
+  function ramaC(gi){
+    var g=gruposC[gi];
+    var x1=X0+g.cols[0]*CW+CW/2, x2=X0+g.cols[1]*CW+CW/2, xm=(x1+x2)/2;
+    var grp=document.createElementNS(NS,'g');
+    grp.setAttribute('class','rama');
+    var pl=document.createElementNS(NS,'polyline');
+    pl.setAttribute('points',x1+',62 '+x1+',30 '+x2+',30 '+x2+',62 '+xm+',30 '+xm+',8');
+    pl.setAttribute('fill','none'); pl.setAttribute('stroke','#9aa9b9'); pl.setAttribute('stroke-width','1.5');
+    grp.appendChild(pl);
+    grp.addEventListener('click',function(){
+      var activos={};
+      g.cols.forEach(function(c){activos[c]=true;});
+      celdas.forEach(function(cd){
+        cd.g.classList.toggle('atenuado',!activos[cd.ci]);
+        cd.g.classList.toggle('resaltado',!!activos[cd.ci]);
+      });
+      lectura.textContent=g.n+' resaltadas · el resto de columnas se atenúa. Pica otra rama para cambiar.';
+    });
+    return grp;
+  }
+  var dF=document.getElementById('dendF'), dC=document.getElementById('dendC');
+  gruposF.forEach(function(_,gi){ dF.appendChild(ramaF(gi)); });
+  gruposC.forEach(function(_,gi){ dC.appendChild(ramaC(gi)); });
+  // restaurar al picar el título
+  document.querySelector('h1').addEventListener('click',function(){
+    filaG.forEach(function(fg){fg.classList.remove('atenuado','resaltado');});
+    celdas.forEach(function(cd){cd.g.classList.remove('atenuado','resaltado');});
+    lectura.textContent='Tres grupos: Áreas 01–04 altas en M1–M2 · Áreas 05–08 altas en M3–M4 · Áreas 09–12 altas en M5–M6.';
+  });
+  // reordenar a la posición agrupada
+  setTimeout(function(){
+    filaG.forEach(function(fg,fi){
+      fg.setAttribute('transform','translate(0,'+(Y0+fi*CH)+')');
+    });
+    celdas.forEach(function(cd){
+      cd.g.setAttribute('transform','translate('+(X0+cd.ci*CW)+',0)');
+    });
+    colLabs.forEach(function(tg,cj){
+      tg.setAttribute('transform','translate('+(X0+cj*CW+CW/2)+',0)');
+    });
+  }, reduce?0:400);
+})();
+</script>
+</body>
+</html>

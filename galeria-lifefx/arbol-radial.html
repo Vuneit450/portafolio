@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · arbol-radial — Árbol radial (radial tidy tree)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+@keyframes pulso{0%,100%{opacity:1}50%{opacity:.3}}
+.pulso{animation:pulso 1.6s ease-in-out infinite}
+.nodo{cursor:pointer}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>jerarquía radial · árbol</span></header>
+<main>
+<h1>Árbol radial (radial tidy tree) <code>arbol-radial</code></h1>
+<p class="desc">La jerarquía empresa → área → equipo → persona dibujada en círculo, con la raíz en el centro y las ramas hacia fuera; la longitud de cada rama refleja su profundidad. Es el organigrama en redondo.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Árbol radial de ejemplo"></svg></div>
+<div class="ctrl"><button id="expandir">Expandir todo</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Jerarquía de 4 niveles, 40 personas. Toca un área o un equipo para colapsar o expandir su rama; las hojas con el volumen más bajo parpadean suave. <b>BINATSA</b>.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/arbol-radial.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/arbol-radial.js) ===== */
+// Árbol radial: las ramas crecen desde la raíz hacia fuera en oleada, nivel
+// por nivel, y las hojas aparecen al final con un pequeño pop.
+LifeFX.efecto('arbol-radial', { titulo: 'Árbol radial (radial tidy tree)', para: ['red', 'jerarquia'], costo: 'medio', descripcion: 'La jerarquía dibujada en círculo, con la raíz en el centro y las ramas hacia fuera; la longitud de cada rama refleja su profundidad. Las ramas crecen en oleada desde la raíz.', aplicar: function (c) {
+  var marks = c.marks || [], edges = c.edges || [];
+  marks.forEach(function (m, i) { var d = m._d || 0; m.style.opacity = '0'; m.style.transition = 'opacity .3s ease ' + (d * 120 + i * 6) + 'ms'; requestAnimationFrame(function () { m.style.opacity = '1'; }); });
+  edges.forEach(function (e, i) { try { var L = e.getTotalLength(); e.style.strokeDasharray = L; e.style.strokeDashoffset = L; e.style.transition = 'stroke-dashoffset .4s ease ' + (100 + i * 10) + 'ms'; requestAnimationFrame(function () { e.style.strokeDashoffset = '0'; }); } catch (x) {} });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: jerarquía genérica empresa → área → equipo → persona, en radial. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg', CX = 320, CY = 180, R = 152;
+  function mk(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+  var GRUPOS = [{ n: 'Ventas', c: '#2a78d6', p: 'V' }, { n: 'Soporte', c: '#1baf7a', p: 'S' }, { n: 'Operaciones', c: '#eda100', p: 'O' }, { n: 'Calidad', c: '#6250d6', p: 'C' }];
+  var NODOS = [];
+  GRUPOS.forEach(function (g, gi) { for (var i = 0; i < 10; i++) NODOS.push({ id: g.p + '-' + ('0' + (i + 1)).slice(-2), g: gi, v: Math.round(10 + rnd() * 90) }); });
+  function jerarquia() {
+    return { n: 'Empresa', hijos: GRUPOS.map(function (g, gi) {
+      var per = NODOS.filter(function (x) { return x.g === gi; });
+      function hoja(x) { return { n: x.id, v: x.v, c: g.c }; }
+      return { n: g.n, c: g.c, hijos: [
+        { n: 'Equipo 1', hijos: per.slice(0, 3).map(hoja) },
+        { n: 'Equipo 2', hijos: [{ n: 'Sub A', hijos: per.slice(3, 5).map(hoja) }, { n: 'Sub B', hijos: per.slice(5, 6).map(hoja) }] },
+        { n: 'Equipo 3', hijos: per.slice(6, 10).map(hoja) }
+      ] };
+    }) };
+  }
+  var raiz = jerarquia();
+  var colapsados = new Set();
+  function esHoja(n) { return !n.hijos || colapsados.has(n); }
+  function layout(raizN, a0, a1) {
+    var hojas = [];
+    (function rec(n) { if (esHoja(n)) hojas.push(n); else n.hijos.forEach(rec); })(raizN);
+    var maxP = 0;
+    (function prof(n, d) { n.d = d; if (d > maxP) maxP = d; if (!esHoja(n)) n.hijos.forEach(function (h) { prof(h, d + 1); }); })(raizN, 0);
+    hojas.forEach(function (h, i) { h.a = a0 + (a1 - a0) * (i + 0.5) / hojas.length; });
+    (function rad(n) { if (!esHoja(n)) { n.hijos.forEach(rad); n.a = n.hijos.reduce(function (s, h) { return s + h.a; }, 0) / n.hijos.length; } n.r = n.d / maxP * R; })(raizN);
+    return { hojas: hojas, maxP: maxP };
+  }
+  function polarR(r, a) { return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; }
+  function enlace(p, h) {
+    var p1 = polarR(p.r, p.a), p2 = polarR(h.r, h.a), rm = (p.r + h.r) / 2;
+    var c1 = polarR(rm, p.a), c2 = polarR(rm, h.a);
+    return 'M' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' C' + c1[0].toFixed(1) + ' ' + c1[1].toFixed(1) + ' ' + c2[0].toFixed(1) + ' ' + c2[1].toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+  }
+  var gEnlaces = mk('g', {}), gNodos = mk('g', {});
+  svg.appendChild(gEnlaces); svg.appendChild(gNodos);
+  var todosNodos = [], todosEnlaces = [];
+  function dibujar() {
+    gEnlaces.innerHTML = ''; gNodos.innerHTML = '';
+    todosNodos = []; todosEnlaces = [];
+    layout(raiz, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2);
+    var minV = Math.min.apply(null, NODOS.map(function (n) { return n.v; }));
+    (function rec(n) {
+      if (esHoja(n)) return;
+      n.hijos.forEach(function (h) {
+        var p = mk('path', { d: enlace(n, h), fill: 'none', stroke: h.c || '#94a3b8', 'stroke-width': 1.4, opacity: 0.7 });
+        gEnlaces.appendChild(p); todosEnlaces.push(p);
+        rec(h);
+      });
+    })(raiz);
+    (function recN(n) {
+      var p = polarR(n.r, n.a);
+      var g = mk('g', { 'class': 'nodo' });
+      g._d = n.d;
+      var esHojaN = esHoja(n);
+      var radio = n.d === 0 ? 6 : (esHojaN ? 3.5 : 5);
+      var c = mk('circle', { cx: p[0], cy: p[1], r: radio, fill: n.c || '#0d2340', stroke: '#fff', 'stroke-width': 1.5 });
+      if (esHojaN && n.v !== undefined && n.v <= minV + 12) c.setAttribute('class', 'pulso');
+      var t = mk('title', {});
+      t.textContent = n.n + (n.v !== undefined ? ' · vol. ' + n.v : (n.hijos ? ' · ' + n.hijos.length + ' ramas' : ''));
+      g.appendChild(c); g.appendChild(t);
+      if (n.d === 0) {
+        var lab = mk('text', { x: p[0], y: p[1] + 16, 'text-anchor': 'middle', 'font-size': 11, fill: '#4a5a75', 'font-weight': 700 });
+        lab.textContent = n.n;
+        g.appendChild(lab);
+      } else if (!esHojaN) {
+        var lab2 = mk('text', { x: p[0], y: p[1] - 9, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#4a5a75', 'font-weight': 700 });
+        lab2.textContent = n.n + (colapsados.has(n) ? ' [+]' : '');
+        g.appendChild(lab2);
+      }
+      if (n.hijos) g.addEventListener('click', function () {
+        if (colapsados.has(n)) colapsados.delete(n); else colapsados.add(n);
+        dibujar();
+        LifeFX.efectos['arbol-radial'].aplicar({ svg: svg, marks: todosNodos, edges: todosEnlaces, u: LifeFX.u, FX: LifeFX });
+      });
+      gNodos.appendChild(g); todosNodos.push(g);
+      if (!esHojaN) n.hijos.forEach(recN);
+    })(raiz);
+  }
+  document.getElementById('expandir').addEventListener('click', function () {
+    colapsados.clear();
+    dibujar();
+    LifeFX.efectos['arbol-radial'].aplicar({ svg: svg, marks: todosNodos, edges: todosEnlaces, u: LifeFX.u, FX: LifeFX });
+  });
+  dibujar();
+  LifeFX.efectos['arbol-radial'].aplicar({ svg: svg, marks: todosNodos, edges: todosEnlaces, u: LifeFX.u, FX: LifeFX });
+  window.__probe = function () {
+    return 'nodos=' + todosNodos.length + '|colapsados=' + colapsados.size + '|op=' + (todosNodos[1] ? window.getComputedStyle(todosNodos[1]).opacity : '?');
+  };
+})();
+</script>
+</body>
+</html>

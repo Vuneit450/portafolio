@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cascada-espejo — Dos puentes enfrentados sobre el mismo eje</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.et{font-size:11px;fill:#4a5a75}.val{font-size:12px;font-weight:600;fill:#16203a;text-anchor:middle}
+.eje{font-size:11px;font-weight:600;fill:#14466b}
+.gem{cursor:pointer}
+body.noanim *{animation:none!important}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.entra .b{transform-box:fill-box;transform-origin:50% 100%;animation:crece .7s cubic-bezier(.2,.7,.3,1) both}
+.entra .b.abajo{transform-origin:50% 0}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de cascada</span></header>
+<main>
+<h1>Dos puentes enfrentados sobre el mismo eje <code>cascada-espejo</code></h1>
+<p class="desc">Dos cascadas espejo, una hacia arriba y una hacia abajo, compartiendo el eje central: periodo actual arriba, periodo anterior abajo, mismos pasos. Pasa el cursor sobre un paso y su gemelo del otro lado se ilumina con la diferencia.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Dos cascadas espejo sobre un eje común"></svg>
+</div>
+<div class="ctrl"><span id="dif" class="nota">Pasa el cursor sobre un paso para comparar los dos periodos.</span></div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Periodo A: 90 → +18 −9 +14 −6 +7 → 114. Periodo B: 90 → +12 −14 +9 −3 +4 → 98.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cascada-espejo.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cascada-espejo.js) ===== */
+// Cascada espejo: ambas mitades se dibujan a la vez en espejo sobre un eje
+// común; al pasar el cursor sobre un paso, su gemelo del otro lado se
+// ilumina y muestra la diferencia.
+LifeFX.efecto('cascada-espejo', { titulo: 'Dos puentes enfrentados sobre el mismo eje', para: ['cascada'], costo: 'medio', descripcion: 'Dos cascadas espejo, una hacia arriba y una hacia abajo, compartiendo el eje central: periodo actual arriba, periodo anterior abajo, mismos pasos. El cursor ilumina el paso gemelo con su diferencia.', aplicar: function (c) {
+  var svg = c.svg; if (!svg) return;
+  svg.classList.remove('entra'); void svg.getBoundingClientRect(); svg.classList.add('entra');
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: dos periodos × 5 pasos, inicio 90 en ambos. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(x, y, s, a, p) { var t = el('text', a || {}, p); t.textContent = s; t.setAttribute('x', x); t.setAttribute('y', y); return t; }
+  var C = { sube: '#1baf7a', baja: '#eb6834', total: '#0d2340', base: '#14466b' };
+  var etiquetas = ['Inicio', 'Paso 1', 'Paso 2', 'Paso 3', 'Paso 4', 'Paso 5', 'Total'];
+  var A = { inicio: 90, d: [18, -9, 14, -6, 7] };
+  var B = { inicio: 90, d: [12, -14, 9, -3, 4] };
+  var L = 50, R = 16, T = 24, W = 640, H = 360, pw = W - L - R;
+  var EJE = 180, ph = 140; // altura de cada mitad
+  var vmax = 125;
+  function dibujar() {
+    var cumA = [A.inicio]; A.d.forEach(function (d) { cumA.push(cumA[cumA.length - 1] + d); });
+    var cumB = [B.inicio]; B.d.forEach(function (d) { cumB.push(cumB[cumB.length - 1] + d); });
+    var n = 7, slot = pw / n, bw = slot * 0.58;
+    function YA(v) { return EJE - (v / vmax) * ph; }
+    function YB(v) { return EJE + (v / vmax) * ph; }
+    el('line', { x1: L, y1: EJE, x2: W - R, y2: EJE, stroke: '#0d2340', 'stroke-width': 2 }, svg);
+    txt(L, 14, 'Periodo A ↑ arriba · Periodo B ↓ abajo', { 'class': 'eje' }, svg);
+    var rects = [];
+    function mitad(cum, d, YAfn, arriba, tag) {
+      for (var i = 0; i < n; i++) {
+        var y0, y1, fill;
+        if (i === 0) { y0 = 0; y1 = cum[0]; fill = C.base; }
+        else if (i === n - 1) { y0 = 0; y1 = cum[cum.length - 1]; fill = C.total; }
+        else { y0 = cum[i - 1]; y1 = cum[i]; fill = d[i - 1] >= 0 ? C.sube : C.baja; }
+        var top = Math.min(YAfn(y0), YAfn(y1)), h = Math.abs(YAfn(y0) - YAfn(y1));
+        var r = el('rect', { 'class': 'b gem' + (arriba ? '' : ' abajo'), x: L + i * slot + (slot - bw) / 2, y: top, width: bw, height: Math.max(1, h), rx: 3, fill: fill, 'data-i': i, 'data-tag': tag, style: 'animation-delay:' + (i * 0.05) + 's' }, svg);
+        rects.push(r);
+        if (arriba) {
+          txt(L + i * slot + slot / 2, top - 6, i === 0 ? cum[0] : (i === n - 1 ? cum[cum.length - 1] : (d[i - 1] > 0 ? '+' : '') + d[i - 1]), { 'class': 'val' }, svg);
+        } else {
+          txt(L + i * slot + slot / 2, top + h + 14, i === 0 ? cum[0] : (i === n - 1 ? cum[cum.length - 1] : (d[i - 1] > 0 ? '+' : '') + d[i - 1]), { 'class': 'val' }, svg);
+        }
+      }
+    }
+    mitad(cumA, A.d, YA, true, 'A');
+    mitad(cumB, B.d, YB, false, 'B');
+    etiquetas.forEach(function (et, i) {
+      txt(L + i * slot + slot / 2, H - 6, et, { 'class': 'et', 'text-anchor': 'middle' }, svg);
+    });
+    var dif = document.getElementById('dif');
+    rects.forEach(function (r) {
+      r.addEventListener('mouseenter', function () {
+        var i = +r.getAttribute('data-i');
+        rects.forEach(function (x) { x.style.opacity = +x.getAttribute('data-i') === i ? 1 : 0.3; });
+        var va = i === 0 ? cumA[0] : (i === n - 1 ? cumA[cumA.length - 1] : A.d[i - 1]);
+        var vb = i === 0 ? cumB[0] : (i === n - 1 ? cumB[cumB.length - 1] : B.d[i - 1]);
+        var dd = va - vb;
+        dif.innerHTML = '<b>' + etiquetas[i] + ':</b> A ' + va + ' · B ' + vb + ' · diferencia ' + (dd > 0 ? '+' : '') + dd;
+      });
+      r.addEventListener('mouseleave', function () {
+        rects.forEach(function (x) { x.style.opacity = 1; });
+        dif.textContent = 'Pasa el cursor sobre un paso para comparar los dos periodos.';
+      });
+    });
+    LifeFX.efectos['cascada-espejo'].aplicar({ svg: svg, u: LifeFX.u });
+  }
+  dibujar();
+})();
+</script>
+</body>
+</html>

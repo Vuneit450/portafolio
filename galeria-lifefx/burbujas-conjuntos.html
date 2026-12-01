@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · burbujas-conjuntos — Bubble Sets</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button.apagado{opacity:.45}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>diagrama de conjuntos</span></header>
+<main>
+<h1>Bubble Sets <code>burbujas-conjuntos</code></h1>
+<p class="desc">Sobre una nube de puntos (cada punto = un cliente, posicionado por dos métricas genéricas), un contorno suave envuelve a los miembros de cada conjunto, como una burbuja. Los puntos derivan despacio y el contorno los sigue; los botones encienden o apagan cada conjunto para ver cómo se reacomoda la burbuja.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Bubble Sets sobre una nube de puntos">
+  <g id="burbujas" font-family="inherit"></g>
+</svg>
+</div>
+<div class="ctrl">
+<button id="bW" data-set="0">Web</button>
+<button id="bT" data-set="1">Teléfono</button>
+<button id="bA" data-set="2">App</button>
+<button id="replay">Repetir entrada</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 42 clientes de ejemplo posicionados por dos métricas inventadas; cada contorno es el casco convexo suavizado de sus miembros. Basado en Collins, Penn &amp; Carpendale 2009, «Bubble Sets».</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/burbujas-conjuntos.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/burbujas-conjuntos.js) ===== */
+// Bubble Sets: el contorno "respira" alrededor de sus puntos; los puntos
+// derivan despacio y el contorno los sigue (casco convexo suavizado por frame).
+LifeFX.efecto('burbujas-conjuntos', { titulo: 'Bubble Sets', para: ['conjuntos'], costo: 'alto', descripcion: 'Un contorno suave envuelve a los miembros de cada conjunto sobre una nube de puntos; los puntos derivan despacio y el contorno los sigue.', aplicar: function (c) {
+  // c.iniciar: función que arranca la deriva (la demo la pasa).
+  if (typeof c.iniciar === 'function') c.iniciar();
+  // c.puntos: [{el}] — aparecen con fundido escalonado.
+  (c.puntos || []).forEach(function (m, i) {
+    var t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - i * 30) / 400));
+      m.el.setAttribute('opacity', p.toFixed(2));
+      if (p < 1) requestAnimationFrame(f);
+    }
+    m.el.setAttribute('opacity', 0);
+    requestAnimationFrame(f);
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 42 puntos con deriva; casco convexo suavizado por conjunto y frame. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var conjuntos = [
+    { nombre: 'Web', color: '#0d2340' },
+    { nombre: 'Teléfono', color: '#14b8d4' },
+    { nombre: 'App', color: '#6250d6' }
+  ];
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var rnd = mulberry32(20261130);
+  var puntos = [];
+  var membresias = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 6, 0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 3, 0, 1, 4, 5, 2, 3, 6, 0, 1, 2, 4, 5, 3, 6, 0];
+  // Centros de cada conjunto: las burbujas quedan distintas y se solapan solo
+  // donde los conjuntos comparten miembros (el centro de un punto de 2
+  // conjuntos es el punto medio de los dos centros).
+  var centros = [{ x: 230, y: 170 }, { x: 420, y: 150 }, { x: 330, y: 260 }];
+  for (var i = 0; i < 42; i++) {
+    var m = membresias[i], cx, cy;
+    if (m === 6) { cx = 320; cy = 180; }
+    else if (m < 3) { cx = centros[m].x; cy = centros[m].y; }
+    else {
+      var a = m === 3 ? [0, 1] : m === 4 ? [0, 2] : [1, 2];
+      cx = (centros[a[0]].x + centros[a[1]].x) / 2;
+      cy = (centros[a[0]].y + centros[a[1]].y) / 2;
+    }
+    var spread = m === 6 ? 200 : 130;
+    puntos.push({
+      x: Math.max(70, Math.min(570, cx + (rnd() - 0.5) * spread)),
+      y: Math.max(50, Math.min(310, cy + (rnd() - 0.5) * (spread * 0.8))),
+      vx: (rnd() - 0.5) * 10, vy: (rnd() - 0.5) * 10,
+      set: m // 0=W, 1=T, 2=A, 3=W+T, 4=W+A, 5=T+A, 6=ninguno
+    });
+  }
+  var g = document.getElementById('burbujas');
+  function mk(t, a, padre) {
+    var e = document.createElementNS(NS, t);
+    for (var k in a) e.setAttribute(k, a[k]);
+    (padre || g).appendChild(e);
+    return e;
+  }
+  var burbujas = conjuntos.map(function (c) {
+    return mk('path', { fill: c.color, 'fill-opacity': 0.16, stroke: c.color, 'stroke-width': 2 });
+  });
+  var circulos = puntos.map(function (p) {
+    var color = p.set === 6 ? '#8a97ab' : conjuntos[p.set < 3 ? p.set : (p.set === 3 ? 0 : p.set === 4 ? 0 : 1)].color;
+    return mk('circle', { cx: p.x, cy: p.y, r: 4.5, fill: color, stroke: '#fff', 'stroke-width': 1 });
+  });
+  function casco(pts) {
+    if (pts.length < 3) return null;
+    var s = pts.slice().sort(function (a, b) { return a.x - b.x || a.y - b.y; });
+    function cruz(o, a, b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); }
+    var inf = [], sup = [];
+    s.forEach(function (p) {
+      while (inf.length >= 2 && cruz(inf[inf.length - 2], inf[inf.length - 1], p) <= 0) inf.pop();
+      inf.push(p);
+    });
+    for (var i = s.length - 1; i >= 0; i--) {
+      var p = s[i];
+      while (sup.length >= 2 && cruz(sup[sup.length - 2], sup[sup.length - 1], p) <= 0) sup.pop();
+      sup.push(p);
+    }
+    inf.pop(); sup.pop();
+    return inf.concat(sup);
+  }
+  function suave(hull) {
+    var n = hull.length, cx = 0, cy = 0;
+    hull.forEach(function (p) { cx += p.x; cy += p.y; });
+    cx /= n; cy /= n;
+    var pts = hull.map(function (p) {
+      var dx = p.x - cx, dy = p.y - cy, d = Math.hypot(dx, dy) || 1;
+      return { x: p.x + dx / d * 14, y: p.y + dy / d * 14 };
+    });
+    var d = 'M' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var i = 0; i < n; i++) {
+      var p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      var c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+      var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+      d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+    }
+    return d + ' Z';
+  }
+  var encendido = [true, true, true];
+  function enConjunto(p, ci) {
+    if (ci === 0) return p.set === 0 || p.set === 3 || p.set === 4;
+    if (ci === 1) return p.set === 1 || p.set === 3 || p.set === 5;
+    return p.set === 2 || p.set === 4 || p.set === 5;
+  }
+  function dibujar() {
+    conjuntos.forEach(function (c, ci) {
+      var h = encendido[ci] ? casco(puntos.filter(function (p) { return enConjunto(p, ci); })) : null;
+      burbujas[ci].setAttribute('d', h && h.length >= 3 ? suave(h) : '');
+    });
+    puntos.forEach(function (p, i) {
+      circulos[i].setAttribute('cx', p.x.toFixed(1));
+      circulos[i].setAttribute('cy', p.y.toFixed(1));
+    });
+  }
+  var corriendo = false;
+  function iniciar() {
+    if (corriendo) return;
+    corriendo = true;
+    LifeFX.tick(function (dt) {
+      puntos.forEach(function (p) {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.x < 70 || p.x > 570) p.vx *= -1;
+        if (p.y < 50 || p.y > 310) p.vy *= -1;
+        p.x = Math.max(70, Math.min(570, p.x));
+        p.y = Math.max(50, Math.min(310, p.y));
+      });
+      dibujar();
+    });
+  }
+  dibujar();
+  LifeFX.efectos['burbujas-conjuntos'].aplicar({
+    svg: document.getElementById('demo'), u: LifeFX.u,
+    iniciar: iniciar,
+    puntos: circulos.map(function (c) { return { el: c }; })
+  });
+  document.querySelectorAll('.ctrl button[data-set]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var ci = +btn.getAttribute('data-set');
+      encendido[ci] = !encendido[ci];
+      btn.classList.toggle('apagado', !encendido[ci]);
+      dibujar();
+    });
+  });
+  document.getElementById('replay').addEventListener('click', function () {
+    LifeFX.efectos['burbujas-conjuntos'].aplicar({
+      svg: document.getElementById('demo'), u: LifeFX.u,
+      puntos: circulos.map(function (c) { return { el: c }; })
+    });
+  });
+})();
+</script>
+</body>
+</html>

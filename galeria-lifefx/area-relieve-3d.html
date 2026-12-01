@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · area-relieve-3d — Área que se levanta como relieve</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.leyenda{display:flex;gap:16px;flex-wrap:wrap;margin:2px 2px 10px;font-size:13px;color:#4a5a75}
+.leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;gap:0;border-radius:8px;overflow:hidden}
+.seg button{border-radius:0}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.on{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+button:disabled{background:#b9c3d0;cursor:not-allowed}
+.ctrl .etq{font-size:13px;color:#4a5a75;margin-left:6px}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph 2D ↔ 3D</span></header>
+<main>
+<h1>Área relieve 3D <code>area-relieve-3d</code></h1>
+<p class="desc">Un gráfico de área apilada que se levanta como un relieve: la altura es el valor y el color sigue siendo la serie. Al pasar a 3D, las tres series se ven como cordilleras una detrás de otra; las crestas se levantan en oleada de izquierda a derecha.</p>
+<div class="demo">
+<div class="leyenda">
+<span><i style="background:#2a78d6"></i>Serie A</span>
+<span><i style="background:#14b8d4"></i>Serie B</span>
+<span><i style="background:#1baf7a"></i>Serie C</span>
+</div>
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Área apilada de ejemplo de 3 series por 12 meses que se levanta como relieve en 3D"></svg>
+</div>
+<div class="ctrl">
+<div class="seg" role="group" aria-label="Modo">
+<button id="m2d" class="on">2D</button>
+<button id="m3d">3D</button>
+</div>
+<span class="etq">Vista 3D:</span>
+<div class="seg" role="group" aria-label="Vista 3D">
+<button id="vFront" class="on" disabled>Frontal</button>
+<button id="vCen" disabled>Cenital</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Tres series genéricas de 12 meses (Mes 1–12), valores entre 10 y 90. El morph 2D → 3D dura 600 ms con easing; en 3D la escena se inclina y cada cresta se levanta en oleada de izquierda a derecha.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/area-relieve-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/area-relieve-3d.js) ===== */
+// Área relieve 3D: un área apilada plana que se levanta como un terreno. La
+// altura es el valor y el color sigue siendo la serie; con varias series
+// apiladas se ven como cordilleras una detrás de otra. El morph es un
+// parámetro 0→1 (2D→3D) animado ~600 ms con easing; cada vértice lleva su
+// propio avance en oleada de izquierda a derecha. La proyección es
+// isométrica en SVG puro (sin WebGL): se interpola punto a punto entre la
+// posición plana y la proyectada. Vistas Frontal (elevación baja, relieve
+// alto) y Cenital (desde arriba, relieve bajo) solo en estado 3D.
+LifeFX.efecto('area-relieve-3d', { titulo: 'Área relieve 3D', para: ['area', 'area-apilada'], costo: 'medio', descripcion: 'Un gráfico de área que se levanta como un relieve (terreno): la altura es el valor y el color sigue siendo la serie; con varias series apiladas se ven como cordilleras una detrás de otra.', aplicar: function (c) {
+  var svg = c.svg, u = c.u;
+  var REDUCED = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.body.classList.contains('noanim');
+  var DATA = c.data || { meses: ['Mes 1', 'Mes 2', 'Mes 3', 'Mes 4', 'Mes 5', 'Mes 6', 'Mes 7', 'Mes 8', 'Mes 9', 'Mes 10', 'Mes 11', 'Mes 12'], series: [
+    { nombre: 'Serie A', color: '#2a78d6', vals: [42, 48, 55, 50, 62, 70, 66, 74, 68, 80, 76, 88] },
+    { nombre: 'Serie B', color: '#14b8d4', vals: [30, 26, 34, 40, 38, 46, 52, 48, 56, 50, 58, 64] },
+    { nombre: 'Serie C', color: '#1baf7a', vals: [18, 22, 20, 28, 26, 32, 30, 38, 34, 42, 40, 48] }
+  ] };
+  var N = DATA.meses.length, S = DATA.series.length;
+  // Apilado: zBot/zTop por serie y mes.
+  var zBot = [], zTop = [];
+  for (var s = 0; s < S; s++) {
+    zBot[s] = []; zTop[s] = [];
+    for (var i = 0; i < N; i++) {
+      var b = s === 0 ? 0 : zTop[s - 1][i];
+      zBot[s][i] = b; zTop[s][i] = b + DATA.series[s].vals[i];
+    }
+  }
+  // Profundidad (y): la serie A (base del apilado) va al frente, C atrás.
+  var DEPTH = [2.6, 1.3, 0], HALF = 0.45;
+  // Geometría 2D plana.
+  var X0 = 56, X1 = 616, BASE = 310, YSCALE = 1.15;
+  // Vistas 3D: th = giro en planta, ph = elevación, S = escala, cx/cy = centro.
+  var VIEWS = {
+    frontal: { th: 0.6, ph: 0.49, S: 48, cx: 290, cy: 200 },
+    cenital: { th: 0.6, ph: 1.26, S: 34, cx: 290, cy: 150 }
+  };
+  var cur = { m: 0, th: 0.6, ph: 0.49, S: 48, cx: 290, cy: 200 };
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    function cl(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + cl(r) + ',' + cl(g) + ',' + cl(b) + ')';
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function flat(i, z) { return [X0 + i / (N - 1) * (X1 - X0), BASE - z * YSCALE]; }
+  function proj3(i, y, z) {
+    var x = i * 0.62, z3 = z / 100 * 1.6;
+    var xr = x * Math.cos(cur.th) - y * Math.sin(cur.th);
+    var yr = x * Math.sin(cur.th) + y * Math.cos(cur.th);
+    return [cur.cx + xr * cur.S, cur.cy + yr * cur.S * Math.sin(cur.ph) - z3 * cur.S * Math.cos(cur.ph)];
+  }
+  // Oleada de izquierda a derecha: cada columna lleva su propio avance.
+  function lm(i) { return Math.min(1, Math.max(0, cur.m * 1.5 - (i / (N - 1)) * 0.5)); }
+  function P(i, y, z, local) {
+    var f = flat(i, z), q = proj3(i, y, z), t = local ? lm(i) : cur.m;
+    return [f[0] + (q[0] - f[0]) * t, f[1] + (q[1] - f[1]) * t];
+  }
+  function poly(pts, fill, op) {
+    var p = u.mk('polygon', { points: pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '), fill: fill, stroke: 'rgba(13,35,64,.15)', 'stroke-width': '0.5' });
+    if (op !== undefined) p.setAttribute('opacity', op);
+    return p;
+  }
+  function text(x, y, str, attrs) {
+    var t = u.mk('text', attrs || {});
+    t.setAttribute('x', x.toFixed(1)); t.setAttribute('y', y.toFixed(1));
+    t.textContent = str;
+    return t;
+  }
+  function draw() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var m = cur.m;
+    // Suelo (solo visible en 3D; en 2D colapsa sobre la línea base).
+    svg.appendChild(poly([P(-0.7, -0.7, 0), P(7.5, -0.7, 0), P(7.5, 3.7, 0), P(-0.7, 3.7, 0)], '#e8eef3', Math.max(0, m)));
+    // Rejilla y eje Y del estado 2D (se desvanecen al pasar a 3D).
+    [0, 50, 100, 150, 200].forEach(function (v) {
+      var y = BASE - v * YSCALE;
+      var ln = u.mk('line', { x1: X0, y1: y, x2: X1, y2: y, stroke: v === 0 ? '#c6cfdb' : '#e3e8ef', 'stroke-width': '1' });
+      ln.setAttribute('opacity', 1 - m); svg.appendChild(ln);
+      var lb = text(X0 - 8, y + 4, String(v), { 'text-anchor': 'end', 'font-size': '11.5', fill: '#6b7a94' });
+      lb.setAttribute('opacity', 1 - m); svg.appendChild(lb);
+    });
+    // Series de atrás hacia adelante (C, B, A): cada una es una losa con
+    // cara superior, cara frontal (la banda apilada en 2D) y cara del extremo.
+    for (var s = S - 1; s >= 0; s--) {
+      var col = DATA.series[s].color, y = DEPTH[s], y0 = y - HALF, y1 = y + HALF;
+      var top = [], front = [], k;
+      for (k = 0; k < N; k++) top.push(P(k, y0, zTop[s][k], true));
+      for (k = N - 1; k >= 0; k--) top.push(P(k, y1, zTop[s][k], true));
+      for (k = 0; k < N; k++) front.push(P(k, y1, zTop[s][k], true));
+      for (k = N - 1; k >= 0; k--) front.push(P(k, y1, zBot[s][k], true));
+      var end = [P(N - 1, y0, zBot[s][N - 1], true), P(N - 1, y1, zBot[s][N - 1], true), P(N - 1, y1, zTop[s][N - 1], true), P(N - 1, y0, zTop[s][N - 1], true)];
+      svg.appendChild(poly(end, shade(col, 0.55)));
+      svg.appendChild(poly(front, shade(col, 0.72)));
+      svg.appendChild(poly(top, col, 0.95));
+      // Valor final de la serie, al extremo derecho.
+      var mid = (zBot[s][N - 1] + zTop[s][N - 1]) / 2;
+      var lp = P(N - 1, y, mid, false);
+      var lab = text(lp[0] + 8, lp[1] + 4, String(DATA.series[s].vals[N - 1]), { 'font-size': '12', 'font-weight': '700', fill: shade(col, 0.7), style: 'paint-order:stroke;stroke:#fff;stroke-width:3px' });
+      svg.appendChild(lab);
+    }
+    // Etiquetas de mes: en 2D sobre la base, en 3D al borde delantero del suelo.
+    for (var i = 0; i < N; i++) {
+      var p = P(i, 3.55, 0, false);
+      svg.appendChild(text(p[0], p[1] + 16, DATA.meses[i], { 'text-anchor': 'middle', 'font-size': '11.5', fill: '#4a5a75' }));
+    }
+  }
+  // Motor de animación: interpola {m, th, ph, S, cx, cy} hacia el objetivo.
+  var tw = null, raf = null, lastT = 0;
+  function tween(to, dur) {
+    if (REDUCED) { for (var k in to) cur[k] = to[k]; draw(); return; }
+    tw = { elapsed: 0, dur: dur, from: {}, to: to };
+    for (var k2 in to) tw.from[k2] = cur[k2];
+    lastT = 0;
+    if (raf == null) raf = requestAnimationFrame(step);
+  }
+  function step(now) {
+    if (!tw) { raf = null; return; }
+    var dt = lastT ? Math.min(50, now - lastT) : 0; lastT = now;
+    if (!document.hidden) tw.elapsed += dt; // la animación se pausa con la pestaña oculta
+    var p = Math.min(1, tw.elapsed / tw.dur), e = ease(p);
+    for (var k in tw.to) cur[k] = tw.from[k] + (tw.to[k] - tw.from[k]) * e;
+    draw();
+    if (p < 1) raf = requestAnimationFrame(step);
+    else { tw = null; raf = null; }
+  }
+  function setModo(modo) {
+    var to = { m: modo === '3d' ? 1 : 0 };
+    tween(to, 600);
+  }
+  function setVista(vista) {
+    var v = VIEWS[vista] || VIEWS.frontal;
+    tween({ th: v.th, ph: v.ph, S: v.S, cx: v.cx, cy: v.cy }, 500);
+  }
+  draw();
+  return { setModo: setModo, setVista: setVista, dibujar: draw };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 3 series × 12 meses, controles 2D | 3D y vista Frontal | Cenital. */
+(function () {
+  var svg = document.getElementById('demo');
+  var api = LifeFX.efectos['area-relieve-3d'].aplicar({ svg: svg, u: LifeFX.u, FX: LifeFX });
+  var b2 = document.getElementById('m2d'), b3 = document.getElementById('m3d');
+  var bf = document.getElementById('vFront'), bc = document.getElementById('vCen');
+  function setModo(modo) {
+    api.setModo(modo);
+    b2.classList.toggle('on', modo === '2d');
+    b3.classList.toggle('on', modo === '3d');
+    bf.disabled = bc.disabled = (modo === '2d');
+  }
+  function setVista(vista) {
+    api.setVista(vista);
+    bf.classList.toggle('on', vista === 'frontal');
+    bc.classList.toggle('on', vista === 'cenital');
+  }
+  b2.addEventListener('click', function () { setModo('2d'); });
+  b3.addEventListener('click', function () { setModo('3d'); });
+  bf.addEventListener('click', function () { setVista('frontal'); });
+  bc.addEventListener('click', function () { setVista('cenital'); });
+})();
+</script>
+</body>
+</html>

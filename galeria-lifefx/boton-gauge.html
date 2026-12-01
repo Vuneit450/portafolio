@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · boton-gauge — Velocímetro A ↔ B con botón</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.chip.subida{background:#e3f5ec;color:#157347}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Velocímetro A ↔ B con botón <code>boton-gauge</code></h1>
+<p class="desc">El mismo velocímetro en dos periodos: al pulsar el botón la aguja barre del valor del Mes A al valor del Mes B y aparece el delta en puntos junto a la meta.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Velocímetro de ejemplo que barre entre dos periodos con botón"></svg>
+</div>
+<div class="ctrl"><button id="btnA" aria-pressed="true">Mes A</button><button id="btnB" aria-pressed="false">Mes B</button><span class="chip subida" id="delta">Δ +22 pts</span><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Escala 0–100, meta 75. Mes A 62, Mes B 84. Las bandas son 0–50, 50–75 y 75–100; la aguja barre con easing en 700 ms.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/boton-gauge.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/boton-gauge.js) ===== */
+// Velocímetro A ↔ B con botón: la aguja barre del valor del periodo A al
+// valor del periodo B con easing; el número hace odómetro y se muestra el
+// delta en puntos junto a la meta fija.
+LifeFX.efecto('boton-gauge', { titulo: 'Velocímetro A ↔ B con botón', para: ['gauge'], costo: 'bajo', descripcion: 'El mismo velocímetro en dos periodos: al pulsar el botón la aguja barre del valor del periodo A al valor del periodo B y aparece el delta en puntos junto a la meta.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS;
+  var valA = c.valA, valB = c.valB, meta = c.meta;
+  var CX = 320, CY = 250, R = 170, RI = 128, D = 700;
+  function ang(v) { return Math.PI * (1 - v / 100); }
+  function pt(r, a) { return [CX + r * Math.cos(a), CY - r * Math.sin(a)]; }
+  function banda(v0, v1, color) {
+    var a0 = ang(v0), a1 = ang(v1);
+    var p1 = pt(R, a0), p2 = pt(R, a1), p3 = pt(RI, a1), p4 = pt(RI, a0);
+    return 'M' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' A' + R + ' ' + R + ' 0 0 1 ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) +
+      ' L' + p3[0].toFixed(1) + ' ' + p3[1].toFixed(1) + ' A' + RI + ' ' + RI + ' 0 0 0 ' + p4[0].toFixed(1) + ' ' + p4[1].toFixed(1) + ' Z';
+  }
+  svg.appendChild(u.mk('path', { d: banda(0, 50, 0), fill: '#eb6834', opacity: 0.85 }));
+  svg.appendChild(u.mk('path', { d: banda(50, 75, 0), fill: '#eda100', opacity: 0.85 }));
+  svg.appendChild(u.mk('path', { d: banda(75, 100, 0), fill: '#1baf7a', opacity: 0.85 }));
+  var m = pt(R, ang(meta));
+  svg.appendChild(u.mk('line', { x1: m[0], y1: m[1], x2: pt(RI - 14, ang(meta))[0], y2: pt(RI - 14, ang(meta))[1], stroke: '#0d2340', 'stroke-width': 3 }));
+  var tm = u.mk('text', { x: pt(R + 18, ang(meta))[0], y: pt(R + 18, ang(meta))[1] + 5, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#0d2340' }); tm.textContent = 'Meta ' + meta; svg.appendChild(tm);
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    var p = pt(R + 16, ang(v));
+    var t = u.mk('text', { x: p[0], y: p[1] + 4, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a5a75' }); t.textContent = v; svg.appendChild(t);
+  });
+  var aguja = u.mk('g', {}); svg.appendChild(aguja);
+  aguja.appendChild(u.mk('line', { x1: CX, y1: CY, x2: CX, y2: CY - R + 26, stroke: '#0d2340', 'stroke-width': 5, 'stroke-linecap': 'round' }));
+  aguja.appendChild(u.mk('circle', { cx: CX, cy: CY, r: 14, fill: '#0d2340', stroke: '#fff', 'stroke-width': 3 }));
+  var num = u.mk('text', { x: CX, y: CY - 58, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 800, fill: '#0d2340' }); num.textContent = valA; svg.appendChild(num);
+  var lab = u.mk('text', { x: CX, y: CY - 34, 'text-anchor': 'middle', 'font-size': 13, fill: '#4a5a75' }); lab.textContent = 'de 100'; svg.appendChild(lab);
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function pintar(v) {
+    var deg = -90 + v * 1.8;
+    aguja.setAttribute('transform', 'rotate(' + deg.toFixed(1) + ' ' + CX + ' ' + CY + ')');
+    num.textContent = Math.round(v);
+  }
+  var estado = 'A', vActual = valA;
+  function ir(destino) {
+    if (destino === estado) return;
+    estado = destino;
+    var v0 = vActual, v1 = destino === 'A' ? valA : valB;
+    if (c.btnA) c.btnA.setAttribute('aria-pressed', destino === 'A' ? 'true' : 'false');
+    if (c.btnB) c.btnB.setAttribute('aria-pressed', destino === 'B' ? 'true' : 'false');
+    if (c.delta) { var d = valB - valA; c.delta.textContent = 'Δ ' + (d >= 0 ? '+' : '') + d + ' pts'; }
+    if (c.lectura) c.lectura.textContent = 'Mes A ' + valA + ' · Mes B ' + valB + ' · meta ' + meta + (v1 >= meta ? ' (cumple meta)' : ' (debajo de meta)') + '.';
+    if (document.body.classList.contains('noanim')) { vActual = v1; pintar(v1); return; }
+    var t0 = null;
+    function f(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D), e = ease(p);
+      vActual = v0 + (v1 - v0) * e;
+      pintar(vActual);
+      if (p < 1) requestAnimationFrame(f); else { vActual = v1; pintar(v1); }
+    }
+    requestAnimationFrame(f);
+  }
+  if (c.btnA) c.btnA.addEventListener('click', function () { ir('A'); });
+  if (c.btnB) c.btnB.addEventListener('click', function () { ir('B'); });
+  if (c.delta) { var d0 = valB - valA; c.delta.textContent = 'Δ ' + (d0 >= 0 ? '+' : '') + d0 + ' pts'; }
+  if (c.lectura) c.lectura.textContent = 'Mes A ' + valA + ' · Mes B ' + valB + ' · meta ' + meta + (valA >= meta ? ' (cumple meta)' : ' (debajo de meta)') + '.';
+  pintar(valA);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: Mes A 62 vs Mes B 84, meta 75 (valores genéricos). */
+(function () {
+  LifeFX.efectos['boton-gauge'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, valA: 62, valB: 84, meta: 75, btnA: document.getElementById('btnA'), btnB: document.getElementById('btnB'), delta: document.getElementById('delta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

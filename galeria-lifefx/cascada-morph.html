@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cascada-morph — La cascada que cambia de forma</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button.act{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.et{font-size:11px;fill:#4a5a75}.val{font-size:12px;font-weight:600;fill:#16203a;text-anchor:middle}
+.conn{stroke:#94a3b8;stroke-dasharray:3 3;transition:opacity .4s}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de cascada</span></header>
+<main>
+<h1>La cascada que cambia de forma <code>cascada-morph</code></h1>
+<p class="desc">El mismo puente (inicio → pasos → total) cambia de forma con un botón: cascada, barras apiladas o barras simples, sin cambiar los datos. El total queda fijo como ancla visual.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Cascada de ejemplo que cambia de forma con botón"></svg>
+</div>
+<div class="ctrl">
+<button id="m-cascada" class="act">Cascada</button>
+<button id="m-apiladas">Apiladas</button>
+<button id="m-simples">Simples</button>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Saldo inicial 100 → +30 −12 +8 −5 → total 121. El morph dura 600 ms; el mismo botón sirve para personalizar el tablero.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cascada-morph.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cascada-morph.js) ===== */
+// Cascada que cambia de forma con botón: el mismo puente (inicio → pasos →
+// total) se reacomoda entre cascada flotante, barras apiladas y barras
+// simples, interpolando cada rectángulo con easing suave. El total queda
+// fijo como ancla visual; los conectores solo viven en modo cascada.
+LifeFX.efecto('cascada-morph', { titulo: 'La cascada que cambia de forma', para: ['cascada'], costo: 'medio', descripcion: 'El mismo puente cambia de forma con un botón: cascada flotante, barras apiladas o barras simples, sin cambiar los datos. El total queda fijo como ancla visual.', aplicar: function (c) {
+  // c.redibujar(modo): la demo pasa su función de dibujo; el efecto solo
+  // dispara la forma inicial y deja el cambio de modo en los botones.
+  if (c && typeof c.redibujar === 'function') c.redibujar(c.modo || 'cascada');
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: inicio 100, +30 −12 +8 −5, total 121. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(x, y, s, a, p) { var t = el('text', a || {}, p); t.textContent = s; t.setAttribute('x', x); t.setAttribute('y', y); return t; }
+  var inicio = 100, deltas = [30, -12, 8, -5];
+  var etiquetas = ['Saldo inicial', 'Ventas', 'Devoluciones', 'Ajustes', 'Cargos'];
+  var cum = [inicio]; deltas.forEach(function (d) { cum.push(cum[cum.length - 1] + d); });
+  var total = cum[cum.length - 1];
+  var L = 50, R = 16, T = 26, B = 36, W = 640, H = 360, pw = W - L - R, ph = H - T - B;
+  var vmax = Math.max.apply(null, cum) * 1.06, vmin = 0;
+  function Y(v) { return T + (vmax - v) / (vmax - vmin) * ph; }
+  var n = etiquetas.length + 1, slot = pw / n, bw = slot * 0.62;
+  var C = { sube: '#1baf7a', baja: '#eb6834', total: '#0d2340', base: '#14466b' };
+  el('line', { x1: L, y1: Y(0), x2: W - R, y2: Y(0), stroke: '#c4cede', 'stroke-width': 1 }, svg);
+  var grupos = [], conns = [], labels = [];
+  for (var i = 0; i < n; i++) {
+    grupos.push(el('g', {}, svg));
+    txt(L + i * slot + slot / 2, H - 14, i === 0 ? etiquetas[0] : (i === n - 1 ? 'Total' : etiquetas[i]), { 'class': 'et', 'text-anchor': 'middle' }, svg);
+    labels.push(txt(L + i * slot + slot / 2, Y(0) - 8, '', { 'class': 'val' }, svg));
+    if (i < n - 1) conns.push(el('line', { 'class': 'conn', stroke: '#94a3b8', 'stroke-width': 1 }, svg));
+  }
+  function seg(y0, y1, fill) { return { y0: Math.min(y0, y1), y1: Math.max(y0, y1), fill: fill }; }
+  function geo(modo, i) {
+    var d = deltas[i - 1];
+    if (modo === 'cascada') {
+      if (i === 0) return [seg(0, inicio, C.base)];
+      if (i === n - 1) return [seg(0, total, C.total)];
+      return [seg(cum[i - 1], cum[i], d >= 0 ? C.sube : C.baja)];
+    }
+    if (modo === 'apiladas') {
+      var s = [seg(0, inicio, C.base)];
+      for (var j = 1; j <= i && j < n - 1; j++) s.push(seg(cum[j - 1], cum[j], deltas[j - 1] >= 0 ? C.sube : C.baja));
+      if (i === n - 1) { s = [seg(0, inicio, C.base)]; for (var k = 1; k < n - 1; k++) s.push(seg(cum[k - 1], cum[k], deltas[k - 1] >= 0 ? C.sube : C.baja)); }
+      return s;
+    }
+    // simples
+    if (i === 0) return [seg(0, inicio, C.base)];
+    if (i === n - 1) return [seg(0, total, C.total)];
+    return [seg(0, d, d >= 0 ? C.sube : C.baja)];
+  }
+  function valorTop(modo, i) {
+    if (modo === 'simples') return i === 0 ? inicio : (i === n - 1 ? total : deltas[i - 1]);
+    return i === 0 ? inicio : cum[i - 1 >= n - 1 ? n - 2 : i - 1] && (i === n - 1 ? total : cum[i]);
+  }
+  function fmt(v) { return (v > 0 ? '+' : '') + v; }
+  function tween(dur, fn) {
+    if (document.body.classList.contains('noanim')) { fn(1); return; }
+    var t0 = null;
+    function f(t) { if (t0 === null) t0 = t; var p = Math.min(1, (t - t0) / dur); var e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; fn(e); if (p < 1) requestAnimationFrame(f); else fn(1); }
+    requestAnimationFrame(f);
+  }
+  var modoActual = 'cascada';
+  function redibujar(modo) {
+    modoActual = modo;
+    var anims = [];
+    for (var i = 0; i < n; i++) {
+      var segs = geo(modo, i), g = grupos[i];
+      while (g.childNodes.length < segs.length) el('rect', { rx: 3, fill: '#ccc' }, g);
+      while (g.childNodes.length > segs.length) g.removeChild(g.lastChild);
+      segs.forEach(function (s, j) {
+        var r = g.childNodes[j];
+        var x = L + i * slot + (slot - bw) / 2, ty = Y(s.y1), th = Math.max(1, Y(s.y0) - Y(s.y1));
+        r.setAttribute('fill', s.fill);
+        anims.push({ el: r, fx: +r.getAttribute('x') || x, fy: +r.getAttribute('y') || Y(0), fw: +r.getAttribute('width') || bw, fh: +r.getAttribute('height') || 0, tx: x, ty: ty, tw: bw, th: th, texto: false });
+      });
+      var lab = labels[i], v = valorTop(modo, i);
+      lab.textContent = modo === 'simples' && i > 0 && i < n - 1 ? fmt(v) : v;
+      var ly = Y(Math.max(0, v)) - 8;
+      anims.push({ el: lab, fx: +lab.getAttribute('x') || L + i * slot + slot / 2, fy: +lab.getAttribute('y') || ly, tx: L + i * slot + slot / 2, ty: ly, texto: true });
+    }
+    conns.forEach(function (cn, i) {
+      cn.setAttribute('x1', L + i * slot + slot / 2 + bw / 2);
+      cn.setAttribute('x2', L + (i + 1) * slot + (slot - bw) / 2);
+      cn.setAttribute('y1', Y(cum[i])); cn.setAttribute('y2', Y(cum[i]));
+      cn.style.opacity = modo === 'cascada' ? 1 : 0;
+    });
+    tween(600, function (e) {
+      anims.forEach(function (a) {
+        a.el.setAttribute('x', (a.fx + (a.tx - a.fx) * e).toFixed(1));
+        a.el.setAttribute('y', (a.fy + (a.ty - a.fy) * e).toFixed(1));
+        if (!a.texto) { a.el.setAttribute('width', (a.fw + (a.tw - a.fw) * e).toFixed(1)); a.el.setAttribute('height', (a.fh + (a.th - a.fh) * e).toFixed(1)); }
+      });
+    });
+    ['cascada', 'apiladas', 'simples'].forEach(function (m) {
+      document.getElementById('m-' + m).classList.toggle('act', m === modo);
+    });
+  }
+  ['cascada', 'apiladas', 'simples'].forEach(function (m) {
+    document.getElementById('m-' + m).addEventListener('click', function () { redibujar(m); });
+  });
+  LifeFX.efectos['cascada-morph'].aplicar({ svg: svg, u: LifeFX.u, modo: 'cascada', redibujar: redibujar });
+})();
+</script>
+</body>
+</html>

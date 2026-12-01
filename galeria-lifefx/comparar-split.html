@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · comparar-split — Split lado a lado ↔ apiladas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+#panel{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{background:#f8fafc;border:1px solid #dfe5ee;border-radius:8px;padding:12px;cursor:pointer;text-align:left;width:100%}
+.card:hover{border-color:#14b8d4}
+.card h3{margin:0 0 4px;font-size:13px;color:#4a5a75;font-weight:600}
+.card .v{font-size:26px;font-weight:700;color:#0d2340}
+.card .d{font-size:12px;color:#1baf7a}.card .d.neg{color:#d92d20}
+.card .spark{width:100%;height:36px;display:block;margin-top:6px}
+.card .extra{font-size:12.5px;color:#4a5a75;margin:6px 0 0}
+.card.seleccionada{outline:2px solid #14b8d4;outline-offset:2px}
+#zonaSplit{display:none;gap:0}
+#zonaSplit.activa{display:flex}
+#zonaSplit.apiladas{flex-direction:column}
+.mitad{flex:1 1 50%;min-width:0}
+.mitad .card{height:100%;cursor:default}
+.mitad .card .v{font-size:34px}
+.mitad .card .spark{height:60px}
+#divisoria{flex:0 0 10px;cursor:col-resize;background:#dfe5ee;border-radius:5px;margin:0 4px;position:relative}
+#divisoria::after{content:"";position:absolute;left:4px;top:50%;transform:translateY(-50%);width:2px;height:40px;background:#8a97ad;border-radius:1px}
+#zonaSplit.apiladas #divisoria{display:none}
+#panel.split{display:none}
+#ctrlSplit{display:none}
+#ctrlSplit.activa{display:flex}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>morph de layout</span></header>
+<main>
+<h1>Comparar en split <code>comparar-split</code></h1>
+<p class="desc">Dos tarjetas elegidas lado a lado en split 50/50 con una línea divisoria que se puede arrastrar para dar más ancho a un lado, o apiladas una sobre otra para leerlas en vertical. Al picar [Comparar], la segunda tarjeta vuela hasta quedar junto a la primera; al salir del modo, cada tarjeta vuelve a su celda del mosaico.</p>
+<div class="demo">
+<div class="ctrl" id="ctrlMosaico"><button id="bComparar">Comparar</button><span class="nota" id="ayuda">Pica 2 tarjetas para compararlas</span></div>
+<div class="ctrl" id="ctrlSplit"><button id="bLado" aria-pressed="true">Lado a lado</button><button id="bApiladas" aria-pressed="false">Apiladas</button><button id="bVolver">Volver al mosaico</button></div>
+<div id="panel">
+<button class="card" data-flip data-id="a"><h3>Cartera A</h3><div class="v">94,2 %</div><div class="d">▲ 0,8 pts</div><svg class="spark" data-spark="92,93,92,94,94,94" aria-hidden="true"></svg><p class="extra">Nivel de servicio este mes. 312 atendidas, 4 demoradas.</p></button>
+<button class="card" data-flip data-id="b"><h3>Cartera B</h3><div class="v">91,5 %</div><div class="d">▲ 0,4 pts</div><svg class="spark" data-spark="90,91,91,91,92,92" aria-hidden="true"></svg><p class="extra">Nivel de servicio este mes. 268 atendidas, 9 demoradas.</p></button>
+<button class="card" data-flip data-id="c"><h3>Cartera C</h3><div class="v">88,7 %</div><div class="d">▲ 0,6 pts</div><svg class="spark" data-spark="87,88,88,89,89,89" aria-hidden="true"></svg><p class="extra">Nivel de servicio este mes. 241 atendidas, 11 demoradas.</p></button>
+<button class="card" data-flip data-id="d"><h3>Cartera D</h3><div class="v">86,1 %</div><div class="d neg">▼ 0,3 pts</div><svg class="spark" data-spark="87,87,86,86,86,86" aria-hidden="true"></svg><p class="extra">Nivel de servicio este mes. 198 atendidas, 14 demoradas.</p></button>
+<button class="card" data-flip data-id="e"><h3>Cartera E</h3><div class="v">84,3 %</div><div class="d">▲ 0,2 pts</div><svg class="spark" data-spark="83,84,84,84,84,84" aria-hidden="true"></svg><p class="extra">Nivel de servicio este mes. 176 atendidas, 15 demoradas.</p></button>
+<button class="card" data-flip data-id="f"><h3>Cartera F</h3><div class="v">81,8 %</div><div class="d neg">▼ 0,5 pts</div><svg class="spark" data-spark="83,83,82,82,82,82" aria-hidden="true"></svg><p class="extra">Nivel de servicio este mes. 154 atendidas, 17 demoradas.</p></button>
+</div>
+<div id="zonaSplit">
+<div class="mitad" id="mitad1"></div>
+<div id="divisoria" title="Arrastra para repartir el ancho"></div>
+<div class="mitad" id="mitad2"></div>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos · BINATSA.</b> Distinto de la mancuerna (<i>dumbbell</i>): esa compara dos VALORES dentro de un gráfico; esta compara dos TARJETAS completas en el layout.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/comparar-split.js) ===== */
+// Morph de layout split: dos tarjetas elegidas quedan lado a lado en split
+// 50/50 con una divisoria arrastrable, o apiladas una sobre otra. Al picar
+// [Comparar], la segunda tarjeta vuela hasta quedar junto a la primera; al
+// salir del modo, cada tarjeta vuelve a su celda del mosaico con FLIP.
+function flipMorph(root, mutate) {
+  var cards = Array.prototype.slice.call(root.querySelectorAll('[data-flip]'));
+  var reduced = document.body.classList.contains('noanim');
+  var first = cards.map(function (el) { return el.getBoundingClientRect(); });
+  mutate();
+  if (reduced) return;
+  cards.forEach(function (el, i) {
+    if (!el.isConnected) return;
+    var f = first[i], l = el.getBoundingClientRect();
+    if (f.width === 0 || l.width === 0) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: Math.min(i, 8) * 30 }); return; }
+    var dx = f.left - l.left, dy = f.top - l.top;
+    var sx = f.width / l.width, sy = f.height / l.height;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) return;
+    el.animate([
+      { transform: 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')', opacity: .55 },
+      { transform: 'translate(0,0) scale(1,1)', opacity: 1 }
+    ], { duration: 550, delay: Math.min(i, 8) * 30, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+  });
+}
+LifeFX.efecto('comparar-split', { titulo: 'Split lado a lado ↔ apiladas', para: ['paneles', 'tarjetas'], costo: 'medio', descripcion: 'Dos tarjetas elegidas lado a lado en split 50/50 con divisoria arrastrable, o apiladas una sobre otra. Al salir, cada tarjeta vuelve a su celda.', aplicar: function (c) {
+  var panel = c.el, zona = document.getElementById('zonaSplit');
+  var m1 = document.getElementById('mitad1'), m2 = document.getElementById('mitad2');
+  var ctrlSplit = document.getElementById('ctrlSplit'), ctrlMosaico = document.getElementById('ctrlMosaico');
+  var modo = c.modo || 'mosaico';
+  var sel = c.seleccionadas || [];
+  flipMorph(panel, function () {
+    if (modo === 'mosaico') {
+      zona.classList.remove('activa', 'apiladas');
+      panel.classList.remove('split');
+      Array.prototype.forEach.call(panel.querySelectorAll('.card'), function (card) { panel.appendChild(card); });
+      if (ctrlSplit) ctrlSplit.classList.remove('activa');
+      if (ctrlMosaico) ctrlMosaico.style.display = 'flex';
+    } else {
+      var cards = {};
+      Array.prototype.forEach.call(panel.querySelectorAll('.card'), function (card) { cards[card.getAttribute('data-id')] = card; });
+      if (cards[sel[0]]) m1.appendChild(cards[sel[0]]);
+      if (cards[sel[1]]) m2.appendChild(cards[sel[1]]);
+      m1.style.flex = '1 1 50%'; m2.style.flex = '1 1 50%';
+      zona.classList.add('activa');
+      zona.classList.toggle('apiladas', modo === 'apiladas');
+      panel.classList.add('split');
+      if (ctrlSplit) ctrlSplit.classList.add('activa');
+      if (ctrlMosaico) ctrlMosaico.style.display = 'none';
+    }
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 6 carteras, elegir 2 y comparar en split o apiladas. */
+(function () {
+  var panel = document.getElementById('panel');
+  var cards = Array.prototype.slice.call(panel.querySelectorAll('.card'));
+  var sel = [];
+  var ayuda = document.getElementById('ayuda');
+  var bLado = document.getElementById('bLado'), bApil = document.getElementById('bApiladas');
+  document.querySelectorAll('.spark').forEach(function (svg) {
+    var vals = svg.getAttribute('data-spark').split(',').map(Number);
+    var max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
+    var pts = vals.map(function (v, i) { return (i * 120 / (vals.length - 1)).toFixed(1) + ',' + (32 - ((v - min) / (max - min || 1)) * 28).toFixed(1); }).join(' ');
+    svg.setAttribute('viewBox', '0 0 120 36');
+    svg.innerHTML = '<polyline points="' + pts + '" fill="none" stroke="#14b8d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  });
+  function syncSel() {
+    cards.forEach(function (card) { card.classList.toggle('seleccionada', sel.indexOf(card.getAttribute('data-id')) >= 0); });
+    ayuda.textContent = sel.length === 0 ? 'Pica 2 tarjetas para compararlas' : (sel.length === 1 ? 'Elegida 1 de 2 — pica otra' : '2 elegidas — pica [Comparar]');
+  }
+  cards.forEach(function (card) {
+    card.addEventListener('click', function () {
+      var id = card.getAttribute('data-id');
+      var i = sel.indexOf(id);
+      if (i >= 0) sel.splice(i, 1);
+      else if (sel.length < 2) sel.push(id);
+      else { sel.shift(); sel.push(id); }
+      syncSel();
+    });
+  });
+  document.getElementById('bComparar').addEventListener('click', function () {
+    if (sel.length < 2) sel = cards.slice(0, 2).map(function (c) { return c.getAttribute('data-id'); });
+    syncSel();
+    LifeFX.efectos['comparar-split'].aplicar({ el: panel, modo: 'lado', seleccionadas: sel });
+    bLado.setAttribute('aria-pressed', 'true');
+    bApil.setAttribute('aria-pressed', 'false');
+  });
+  bLado.addEventListener('click', function () {
+    LifeFX.efectos['comparar-split'].aplicar({ el: panel, modo: 'lado', seleccionadas: sel });
+    bLado.setAttribute('aria-pressed', 'true');
+    bApil.setAttribute('aria-pressed', 'false');
+  });
+  bApil.addEventListener('click', function () {
+    LifeFX.efectos['comparar-split'].aplicar({ el: panel, modo: 'apiladas', seleccionadas: sel });
+    bLado.setAttribute('aria-pressed', 'false');
+    bApil.setAttribute('aria-pressed', 'true');
+  });
+  document.getElementById('bVolver').addEventListener('click', function () {
+    LifeFX.efectos['comparar-split'].aplicar({ el: panel, modo: 'mosaico' });
+    sel = [];
+    syncSel();
+  });
+  // Divisoria arrastrable: reparte el ancho entre las dos mitades.
+  var div = document.getElementById('divisoria'), m1 = document.getElementById('mitad1'), m2 = document.getElementById('mitad2');
+  var arrastrando = false;
+  div.addEventListener('pointerdown', function (e) { arrastrando = true; div.setPointerCapture(e.pointerId); });
+  div.addEventListener('pointermove', function (e) {
+    if (!arrastrando) return;
+    var zona = document.getElementById('zonaSplit');
+    if (zona.classList.contains('apiladas')) return;
+    var r = zona.getBoundingClientRect();
+    var p = Math.max(20, Math.min(80, ((e.clientX - r.left) / r.width) * 100));
+    m1.style.flex = '0 0 ' + p.toFixed(1) + '%';
+    m2.style.flex = '1 1 auto';
+  });
+  div.addEventListener('pointerup', function () { arrastrando = false; });
+})();
+</script>
+</body>
+</html>

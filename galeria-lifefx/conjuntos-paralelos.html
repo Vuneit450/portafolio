@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conjuntos paralelos — conjuntos-paralelos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #33475b; padding: 24px 16px; display: flex; justify-content: center; }
+  .card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 14px; width: 100%; max-width: 700px; box-shadow: 0 1px 3px rgba(13, 35, 64, .06); }
+  h1 { font-size: 18px; color: #0D2340; font-weight: 700; letter-spacing: -.2px; }
+  h1 code { font-size: 13px; color: #14466b; font-weight: 600; }
+  .sub { font-size: 12px; color: #7a8ba0; margin-top: 4px; }
+  .desc { font-size: 13.5px; color: #4a5a75; margin-top: 10px; line-height: 1.45; }
+  .ctrl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .ctrl button, .foot button { background: #14466b; color: #fff; border: 0; border-radius: 8px; padding: 8px 13px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .ctrl button:hover, .foot button:hover { background: #0d2340; }
+  .ctrl button.sec { background: #e8eef6; color: #0D2340; border: 1px solid #dbe4ef; }
+  .ctrl button.sec:hover { background: #dbe4ef; }
+  .ctrl button.act { background: #14b8d4; }
+  .ctrl label { font-size: 12.5px; color: #4a5a75; }
+  .ctrl input[type=range] { accent-color: #14466b; width: 150px; }
+  svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+  .col-titulo { font-size: 12px; font-weight: 700; fill: #0D2340; text-anchor: middle; }
+  .cat { font-size: 11.5px; fill: #33475b; }
+  .cat-v { font-size: 10.5px; fill: #7a8ba0; }
+  .dentro { font-size: 11px; fill: #0D2340; font-weight: 600; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .dentro-v { font-size: 10px; fill: #33475b; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .lectura { font-size: 12.5px; color: #14466b; min-height: 18px; margin-top: 6px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e8eef6; margin-top: 8px; padding-top: 10px; font-size: 11.5px; color: #7a8ba0; }
+  .ribbon { cursor: pointer; transition: opacity .18s ease; }
+  .bloque { cursor: pointer; transition: opacity .18s ease; }
+  body.noanim * { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Conjuntos paralelos <code>conjuntos-paralelos</code></h1>
+    <p class="sub">Datos de ejemplo · BINATSA</p>
+    <p class="desc">Cinco dimensiones en fila: canal → servicio → turno → resultado → encuesta. Cada cinta conserva el color de su categoría de origen de punta a punta. Clic en una categoría para aislarla; arrastra un título de eje para reordenar.</p>
+    <div class="ctrl"><button id="reset-orden" type="button" class="sec">Restaurar orden</button></div>
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Conjuntos paralelos con cinco ejes categóricos y color por origen">
+      <defs id="defs"></defs>
+      <g id="plot"></g>
+    </svg>
+    <p class="lectura" id="lectura">Pasa el cursor sobre una cinta o un bloque para ver su ruta.</p>
+    <div class="foot"><span>Datos de ejemplo · BINATSA</span><button id="replay" type="button">↻ Repetir animación</button></div>
+  </div>
+<script>
+
+/* ===== NÚCLEO ALUVIAL (compartido por los 12 tipos de la ronda 2) ===== */
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(REDUCED)document.body.classList.add('noanim');
+var PALETTE=['#2a78d6','#1baf7a','#eda100','#6250d6','#eb6834','#14b8d4','#0d2340'];
+function el(t,a,parent){var n=document.createElementNS(NS,t);for(var k in a)n.setAttribute(k,a[k]);if(parent)parent.appendChild(n);return n;}
+function fmt(v){return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function easeOut(p){return 1-Math.pow(1-p,3);}
+function easeInOut(p){return p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;}
+function clamp01(p){return Math.max(0,Math.min(1,p));}
+function leer(txt){var n=document.getElementById('lectura');if(n)n.textContent=txt;}
+function resaltar(svg,keep){
+  svg.querySelectorAll('.ribbon,.bloque').forEach(function(n){
+    n.style.opacity=(!keep||keep.indexOf(n.id)>=0)?'':'0.08';
+  });
+}
+/* Layout: cols=[{titulo,cats:[{nombre,valor,color}]}], flows=[{de:[ci,ki],a:[cj,lj],valor,color}] */
+function aluvialLayout(cols,flows,g){
+  var x0=g.x0,x1=g.x1,y0=g.y0,y1=g.y1,colW=g.colW||26,gap=(g.gap==null?6:g.gap);
+  var n=cols.length,span=n>1?(x1-x0-colW)/(n-1):0,H=y1-y0;
+  var blocks=[],ribbons=[],colScale=[];
+  cols.forEach(function(c,ci){
+    var tot=c.cats.reduce(function(a,k){return a+k.valor;},0)||1;
+    var avail=H-gap*(c.cats.length-1);
+    colScale.push(avail/tot);
+    var y=y0;
+    c.cats.forEach(function(k,ki){
+      var h=Math.max(2,k.valor*colScale[ci]);
+      blocks.push({col:ci,idx:ki,nombre:k.nombre,valor:k.valor,color:k.color||PALETTE[(ki+ci)%PALETTE.length],x:x0+ci*span,y:y,h:h,w:colW,rib:[]});
+      y+=h+gap;
+    });
+  });
+  function at(ci,ki){for(var i=0;i<blocks.length;i++){if(blocks[i].col===ci&&blocks[i].idx===ki)return blocks[i];}return null;}
+  var outSum={},inSum={};
+  flows.forEach(function(f,i){
+    var s=at(f.de[0],f.de[1]),t=at(f.a[0],f.a[1]);if(!s||!t)return;
+    var ks=f.de.join(':'),kt=f.a.join(':');
+    var yo=outSum[ks]||0,yi=inSum[kt]||0;
+    var hs=f.valor*colScale[f.de[0]],ht=f.valor*colScale[f.a[0]];
+    var r={i:i,f:f,s:s,t:t,y0s:s.y+yo,y1s:s.y+yo+hs,y0t:t.y+yi,y1t:t.y+yi+ht,color:f.color||s.color,valor:f.valor};
+    ribbons.push(r);
+    s.rib.push('r'+i);t.rib.push('r'+i);
+    outSum[ks]=yo+hs;inSum[kt]=yi+ht;
+  });
+  return {blocks:blocks,ribbons:ribbons,span:span,colW:colW,x0:x0,x1:x1,y0:y0,y1:y1,cols:cols};
+}
+function ribbonPath(r,x1,x2){
+  var dx=Math.max(24,(x2-x1)*0.45);
+  return 'M'+x1.toFixed(1)+' '+r.y0s.toFixed(1)
+    +' C '+(x1+dx).toFixed(1)+' '+r.y0s.toFixed(1)+', '+(x2-dx).toFixed(1)+' '+r.y0t.toFixed(1)+', '+x2.toFixed(1)+' '+r.y0t.toFixed(1)
+    +' L '+x2.toFixed(1)+' '+r.y1t.toFixed(1)
+    +' C '+(x2-dx).toFixed(1)+' '+r.y1t.toFixed(1)+', '+(x1+dx).toFixed(1)+' '+r.y1s.toFixed(1)+', '+x1.toFixed(1)+' '+r.y1s.toFixed(1)+' Z';
+}
+function blockPath(b){return 'M'+b.x.toFixed(1)+' '+b.y.toFixed(1)+' h'+b.w.toFixed(1)+' v'+b.h.toFixed(1)+' h'+(-b.w).toFixed(1)+' Z';}
+/* Construye cols+flows desde matrices entre columnas adyacentes (totales consistentes). */
+function desdeMatrices(titulos,nombresPorCol,mats){
+  var nCols=titulos.length,tot=[];
+  for(var c=0;c<nCols;c++){
+    var t=[];
+    if(c===0){for(var i=0;i<mats[0].length;i++){t.push(mats[0][i].reduce(function(a,b){return a+b;},0));}}
+    else{var m=mats[c-1];for(var j=0;j<m[0].length;j++){var s=0;for(var i=0;i<m.length;i++)s+=m[i][j];t.push(s);}}
+    tot.push(t);
+  }
+  var cols=[],flows=[];
+  for(var c=0;c<nCols;c++){
+    cols.push({titulo:titulos[c],cats:nombresPorCol[c].map(function(nm,i){return {nombre:nm,valor:tot[c][i],color:PALETTE[(i+c)%PALETTE.length]};})});
+  }
+  mats.forEach(function(m,k){
+    for(var i=0;i<m.length;i++)for(var j=0;j<m[i].length;j++){
+      if(m[i][j]>0)flows.push({de:[k,i],a:[k+1,j],valor:m[i][j]});
+    }
+  });
+  return {cols:cols,flows:flows};
+}
+/* Construye cols+flows desde caminos completos (conjuntos paralelos). */
+function desdeCaminos(dims,caminos){
+  var nDims=dims.length,tot=[];
+  for(var d=0;d<nDims;d++){
+    var t=dims[d].map(function(){return 0;});
+    caminos.forEach(function(cm){t[cm[d]]+=cm[nDims];});
+    tot.push(t);
+  }
+  var cols=[];
+  for(var d=0;d<nDims;d++){
+    cols.push({titulo:'',cats:dims[d].map(function(nm,i){return {nombre:nm,valor:tot[d][i],color:PALETTE[i%PALETTE.length]};})});
+  }
+  var flows=[],map={};
+  caminos.forEach(function(cm){
+    for(var d=0;d<nDims-1;d++){
+      var key=d+':'+cm[d]+':'+cm[d+1];
+      if(!map[key]){map[key]={de:[d,cm[d]],a:[d+1,cm[d+1]],valor:0,color:PALETTE[cm[0]%PALETTE.length],origen:cm[0]};flows.push(map[key]);}
+      map[key].valor+=cm[nDims];
+    }
+  });
+  return {cols:cols,flows:flows};
+}
+/* Morph entre dos paths cerrados por muestreo de puntos (técnica morph-forma). */
+var __holder=null;
+function __getHolder(){if(!__holder){__holder=document.createElementNS(NS,'svg');__holder.setAttribute('style','position:absolute;width:0;height:0;visibility:hidden');document.body.appendChild(__holder);}return __holder;}
+function samplePath(d,n){
+  var tmp=el('path',{d:d,fill:'none'},__getHolder());
+  var L=0;try{L=tmp.getTotalLength();}catch(e){L=0;}
+  var pts=[];
+  for(var i=0;i<n;i++){var p;try{p=tmp.getPointAtLength(L*i/n);}catch(e){p={x:0,y:0};}pts.push([p.x,p.y]);}
+  tmp.remove();return pts;
+}
+function morphPath(node,dTo,dur,done){
+  var dFrom=node.getAttribute('d');
+  if(REDUCED||!dFrom||dFrom===dTo){node.setAttribute('d',dTo);if(done)done();return;}
+  var N=32,a=samplePath(dFrom,N),b=samplePath(dTo,N),t0=null;
+  function frame(ts){
+    if(document.hidden){requestAnimationFrame(frame);return;}
+    if(t0==null)t0=ts;
+    var p=clamp01((ts-t0)/dur),e=easeInOut(p);
+    node.setAttribute('d','M'+a.map(function(pt,i){return (pt[0]+(b[i][0]-pt[0])*e).toFixed(1)+' '+(pt[1]+(b[i][1]-pt[1])*e).toFixed(1);}).join(' L')+' Z');
+    if(p<1)requestAnimationFrame(frame);else if(done)done();
+  }
+  requestAnimationFrame(frame);
+}
+/* Barrido de entrada: las cintas crecen de izquierda a derecha (pausa con pestaña oculta). */
+function entrada(svg,plot,dur){
+  var defs=svg.querySelector('#defs');
+  var old=defs.querySelector('#clip-entrada');if(old)old.remove();
+  var clip=el('clipPath',{id:'clip-entrada'},defs);
+  var rect=el('rect',{x:0,y:0,width:0,height:360},clip);
+  plot.setAttribute('clip-path','url(#clip-entrada)');
+  if(REDUCED){rect.setAttribute('width',640);return;}
+  var t0=null;
+  function frame(ts){
+    if(document.hidden){requestAnimationFrame(frame);return;}
+    if(t0==null)t0=ts;
+    var p=clamp01((ts-t0)/(dur||900));
+    rect.setAttribute('width',(640*easeOut(p)).toFixed(1));
+    if(p<1)requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+/* Render estándar: cintas debajo, bloques encima, etiquetas dentro o a los lados, títulos de columna. */
+function renderAlluvial(svg,L,opts){
+  opts=opts||{};
+  var plot=svg.querySelector('#plot');
+  plot.removeAttribute('clip-path');
+  plot.innerHTML='';
+  var gR=el('g',{},plot),gB=el('g',{},plot),gL=el('g',{},plot);
+  var colTot=L.cols.map(function(c){return c.cats.reduce(function(a,k){return a+k.valor;},0)||1;});
+  L.ribbons.forEach(function(r){
+    var x1=r.s.x+L.colW,x2=r.t.x;
+    var p=el('path',{d:ribbonPath(r,x1,x2),fill:r.color,'fill-opacity':0.5,'class':'ribbon',id:'r'+r.i},gR);
+    var t=el('title',{},p);t.textContent=r.s.nombre+' → '+r.t.nombre+': '+fmt(r.valor)+' casos';
+    p.addEventListener('mouseenter',function(){
+      resaltar(svg,['r'+r.i,'b'+r.s.col+'-'+r.s.idx,'b'+r.t.col+'-'+r.t.idx]);
+      leer(r.s.nombre+' → '+r.t.nombre+': '+fmt(r.valor)+' casos');
+    });
+    p.addEventListener('mouseleave',function(){resaltar(svg,null);});
+    r.node=p;r.x1=x1;r.x2=x2;
+  });
+  L.blocks.forEach(function(b){
+    var bid='b'+b.col+'-'+b.idx;
+    var p=el('path',{d:blockPath(b),fill:b.color,'class':'bloque',id:bid},gB);
+    var t=el('title',{},p);t.textContent=b.nombre+': '+fmt(b.valor)+' casos ('+Math.round(100*b.valor/colTot[b.col])+' % de la columna)';
+    p.addEventListener('mouseenter',function(){
+      var keep=[bid];
+      b.rib.forEach(function(rid){
+        keep.push(rid);
+        var rr=L.ribbons[+rid.slice(1)];
+        keep.push('b'+rr.s.col+'-'+rr.s.idx,'b'+rr.t.col+'-'+rr.t.idx);
+      });
+      resaltar(svg,keep);
+      leer(b.nombre+': '+fmt(b.valor)+' casos · '+Math.round(100*b.valor/colTot[b.col])+' % de '+L.cols[b.col].titulo);
+    });
+    p.addEventListener('mouseleave',function(){resaltar(svg,null);});
+    b.node=p;
+    var cx=b.x+b.w/2;
+    if(b.h>=30){
+      var tn=el('text',{x:cx,y:b.y+b.h/2-2,'class':'dentro'},gL);tn.textContent=b.nombre;
+      var tv=el('text',{x:cx,y:b.y+b.h/2+12,'class':'dentro-v'},gL);tv.textContent=fmt(b.valor);
+    }else if(b.h>=16){
+      var tn2=el('text',{x:cx,y:b.y+b.h/2+4,'class':'dentro'},gL);tn2.textContent=b.nombre;
+    }else if(opts.lado!==false){
+      var nCol=L.cols.length;
+      if(b.col===0){
+        var tl=el('text',{x:b.x-6,y:b.y+b.h/2+4,'text-anchor':'end','class':'cat'},gL);tl.textContent=b.nombre;
+      }else if(b.col===nCol-1){
+        var tr=el('text',{x:b.x+b.w+6,y:b.y+b.h/2+4,'class':'cat'},gL);tr.textContent=b.nombre;
+      }
+    }
+  });
+  L.cols.forEach(function(c,ci){
+    var x=L.blocks.filter(function(b){return b.col===ci;})[0].x+L.colW/2;
+    var t=el('text',{x:x,y:L.y0-12,'class':'col-titulo'},gL);t.textContent=c.titulo;
+  });
+  return L;
+}
+/* fin del núcleo aluvial */
+
+
+(function(){
+  var svg=document.getElementById('chart');
+  var DIMS=[
+    ['Teléfono','Chat','Correo'],
+    ['Servicio A','Servicio B','Servicio C','Servicio D'],
+    ['Mañana','Tarde','Noche'],
+    ['Resuelto','Transferido','Sin resolver'],
+    ['Promotor','Neutral','Detractor']
+  ];
+  var TITULOS=['Canal','Servicio','Turno','Resultado','Encuesta'];
+  // caminos: [canal, servicio, turno, resultado, encuesta, valor]
+  var CAMINOS=[
+    [0,0,0,0,0,120],[0,0,1,0,0,60],[0,1,0,0,1,80],[0,1,2,1,2,40],[0,2,1,2,2,50],[0,3,0,0,0,70],
+    [1,0,0,0,0,90],[1,1,1,0,1,70],[1,2,2,1,1,60],[1,3,1,2,2,60],[1,0,1,0,1,70],
+    [2,0,0,0,0,50],[2,1,1,1,2,40],[2,2,2,2,2,60],[2,3,0,0,1,80]
+  ];
+  var orden=[0,1,2,3,4]; // orden actual de las dimensiones
+  var aislado=null; // índice de categoría de origen aislada (o null)
+  function dibujar(animar){
+    var dims=orden.map(function(i){return DIMS[i];});
+    var tit=orden.map(function(i){return TITULOS[i];});
+    var caminos=CAMINOS.map(function(cm){return orden.map(function(i){return cm[i];}).concat([cm[5]]);});
+    var d=desdeCaminos(dims,caminos);
+    d.cols.forEach(function(c,i){c.titulo=tit[i];});
+    var L=aluvialLayout(d.cols,d.flows,{x0:70,x1:570,y0:56,y1:322,colW:20,gap:5});
+    renderAlluvial(svg,L,{});
+    // color de cinta = color de la categoría de origen (primera columna visible)
+    L.ribbons.forEach(function(r){r.node.setAttribute('fill',r.color);});
+    // clic en bloque: aísla todas sus rutas
+    L.blocks.forEach(function(b){
+      b.node.addEventListener('click',function(){
+        if(aislado===b.col+':'+b.idx){aislado=null;resaltar(svg,null);leer('Pasa el cursor para seguir una ruta · clic en una categoría para aislarla');return;}
+        aislado=b.col+':'+b.idx;
+        var keep=[b.node.id];
+        b.rib.forEach(function(rid){
+          keep.push(rid);
+          var rr=L.ribbons[+rid.slice(1)];
+          keep.push('b'+rr.s.col+'-'+rr.s.idx,'b'+rr.t.col+'-'+rr.t.idx);
+        });
+        resaltar(svg,keep);
+        leer('Aislado: '+b.nombre+' · '+fmt(b.valor)+' casos · clic de nuevo para soltar');
+      });
+    });
+    if(animar!==false)entrada(svg,svg.querySelector('#plot'),800);
+  }
+  // reordenar ejes: arrastrar el título de una columna
+  var drag=null;
+  svg.addEventListener('pointerdown',function(ev){
+    var t=ev.target;
+    if(t.tagName==='text'&&t.getAttribute('class')==='col-titulo'){
+      var ci=orden.indexOf(TITULOS.indexOf(t.textContent));
+      drag={ci:ci,x0:ev.clientX,moved:false};
+      ev.preventDefault();
+    }
+  });
+  svg.addEventListener('pointermove',function(ev){
+    if(!drag)return;
+    if(Math.abs(ev.clientX-drag.x0)>40){drag.moved=true;}
+  });
+  svg.addEventListener('pointerup',function(ev){
+    if(!drag)return;
+    var dx=ev.clientX-drag.x0,ci=drag.ci;
+    drag=null;
+    if(Math.abs(dx)<=40)return;
+    var nj=ci+(dx>0?1:-1);
+    if(nj<0||nj>=orden.length)return;
+    var tmp=orden[ci];orden[ci]=orden[nj];orden[nj]=tmp;
+    aislado=null;
+    dibujar(true);
+    leer('Ejes reordenados: '+orden.map(function(i){return TITULOS[i];}).join(' → '));
+  });
+  document.getElementById('reset-orden').addEventListener('click',function(){orden=[0,1,2,3,4];aislado=null;dibujar(true);leer('Orden original restaurado');});
+  window.__entrada=function(){entrada(svg,svg.querySelector('#plot'),900);};
+  dibujar(true);
+  leer('Pasa el cursor para seguir una ruta · clic en una categoría para aislarla · arrastra un título para reordenar ejes');
+  document.getElementById('replay').addEventListener('click',function(){dibujar(true);});
+})();
+LifeFX.efecto('conjuntos-paralelos',{titulo:'Conjuntos paralelos',para:['flujo','categorías'],costo:'medio',
+  descripcion:'Cinco dimensiones categóricas en fila: cada cinta conserva el color de su categoría de origen de punta a punta, así se sigue una identidad completa. Clic aísla una categoría; los ejes se reordenan arrastrando.',
+  aplicar:function(c){if(window.__entrada)window.__entrada();}});
+
+</script>
+</body>
+</html>

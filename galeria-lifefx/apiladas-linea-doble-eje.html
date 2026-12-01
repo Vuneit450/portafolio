@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras apiladas + línea de doble eje — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100;--violet:#6250d6;--green:#1baf7a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.seg{transition:opacity .25s, height .5s, y .5s}
+.trazo{stroke-dasharray:900;stroke-dashoffset:900;animation:dibuja 1.2s ease-out .6s forwards}
+@keyframes dibuja{to{stroke-dashoffset:0}}
+.punto{transform-box:fill-box;transform-origin:center;animation:pop .35s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.cat{transition:opacity .2s}.cat.dim{opacity:.3}
+.legend{display:flex;gap:8px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;color:var(--mut);cursor:pointer}
+.legend button.off{opacity:.45}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barras apiladas + línea de doble eje</h1>
+  <p class="sub">La composición Y la calidad en un solo vistazo: qué parte del total es cada estado y cómo rinde el total. Al picar un estado en la leyenda se atenúa en todas las barras; la línea, que es del total, no se mueve.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Barras apiladas por categoría con línea de tasa del total"></svg>
+    <div class="legend">
+      <button data-seg="0"><i style="background:#0f7f86"></i>Estado A</button>
+      <button data-seg="1"><i style="background:#14B8D4"></i>Estado B</button>
+      <button data-seg="2"><i style="background:#eda100"></i>Estado C</button>
+      <button id="lgLinea"><i style="background:#6250d6"></i>Tasa del total (%)</button>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var CATS=['Grupo A','Grupo B','Grupo C','Grupo D','Grupo E','Grupo F'];
+  var DATA=[[68,22,10],[74,18,8],[61,27,12],[82,12,6],[70,20,10],[77,15,8]]; // 3 estados por categoría
+  var TASA=[88,91,84,93,87,90]; // % del total por categoría
+  var COL=['#0f7f86','#14B8D4','#eda100'];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=56, X1=664, BASE=330, TOP=30, STEP=(X1-X0)/6, BW=52;
+  var H=BASE-TOP, VMAX=120;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return BASE-(v/VMAX)*H;}
+  function yT(p){return BASE-(p/100)*H;}
+  [0,30,60,90,120].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:yV(v),y2:yV(v),stroke:'#eef1f5','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  [0,25,50,75,100].forEach(function(p){
+    var t=el('text',{x:X1+8,y:yT(p)+4}); t.textContent=p+'%'; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  var gStack=el('g',{}), gLinea=el('g',{});
+  var pts=[];
+  CATS.forEach(function(cat,i){
+    var cx=X0+i*STEP+STEP/2, acc=0;
+    var g=el('g',{class:'cat'});
+    DATA[i].forEach(function(v,j){
+      var h=(v/VMAX)*H;
+      var r=el('rect',{x:cx-BW/2,y:yV(acc+v),width:BW,height:h,fill:COL[j],class:'seg','data-seg':j,rx:j===2?4:0});
+      g.appendChild(r); acc+=v;
+    });
+    var tot=el('text',{x:cx,y:yV(acc)-8,'text-anchor':'middle','font-weight':700,fill:'#142033'}); tot.textContent=acc; g.appendChild(tot);
+    var lab=el('text',{x:cx,y:BASE+20,'text-anchor':'middle'}); lab.textContent=cat; g.appendChild(lab);
+    pts.push([cx,yT(TASA[i])]);
+    g.addEventListener('mouseenter',function(ev){
+      svg.querySelectorAll('.cat').forEach(function(o){o.classList.toggle('dim',o!==g);});
+      tip.innerHTML='<b>'+cat+'</b><br>Estado A: '+DATA[i][0]+' · B: '+DATA[i][1]+' · C: '+DATA[i][2]+'<br>Total: '+acc+' · Tasa: '+TASA[i]+'%';
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-200)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    g.addEventListener('mouseleave',function(){
+      svg.querySelectorAll('.cat').forEach(function(o){o.classList.remove('dim');});
+      tip.style.opacity=0;
+    });
+    gStack.appendChild(g);
+  });
+  svg.appendChild(gStack);
+  var d='M'+pts.map(function(p){return p[0]+' '+p[1];}).join(' L');
+  gLinea.appendChild(el('path',{d:d,fill:'none',stroke:'#6250d6','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round',class:RM?'':'trazo'}));
+  pts.forEach(function(p,i){
+    var c=el('circle',{cx:p[0],cy:p[1],r:5,fill:'#fff',stroke:'#6250d6','stroke-width':2.5,class:RM?'':'punto'});
+    if(!RM) c.style.animationDelay=(0.6+i*0.12)+'s';
+    gLinea.appendChild(c);
+  });
+  svg.appendChild(gLinea);
+  // interruptores de leyenda: atenuar un estado en todas las barras
+  document.querySelectorAll('.legend button[data-seg]').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var s=btn.getAttribute('data-seg'), off=btn.classList.toggle('off');
+      svg.querySelectorAll('.seg[data-seg="'+s+'"]').forEach(function(r){r.style.opacity=off?0.15:1;});
+    });
+  });
+  var bL=document.getElementById('lgLinea');
+  bL.addEventListener('click',function(){var off=gLinea.style.display==='none';gLinea.style.display=off?'':'none';bL.classList.toggle('off',!off);});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord + tabla — Galería LifeFX</title>
+<meta name="description" content="Las transferencias entre servicios como cintas en un círculo; al picar un servicio, la tabla lista todos sus flujos. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f3f6f9; }
+tbody tr.sel { background: #e6f4f5; }
+tbody tr:last-child td { border-bottom: none; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; color: #fff; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.arco { cursor: pointer; }
+.cinta { transition: opacity .25s; }
+body.noanim .cinta { transition: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Chord + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Las transferencias entre servicios como cintas en un círculo; al picar un servicio, la tabla lista todos sus flujos, ordenados de mayor a menor. Efecto LifeFX: chord + tabla de flujos (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Diagrama de acordes con tabla de flujos">
+      <h2>Transferencias entre servicios</h2>
+      <p class="card-sub">Pica un servicio y la tabla muestra sus flujos. Pasa el cursor por una fila y solo esa cinta queda encendida.</p>
+      <div class="combo">
+        <svg id="chord" viewBox="0 0 560 400" role="img" aria-label="Diagrama de acordes de 6 servicios.">
+          <g id="cintas"></g>
+          <g id="arcos"></g>
+          <g id="etiquetas"></g>
+        </svg>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Flujos del servicio</div>
+          <table id="tabla">
+            <thead><tr><th>Destino</th><th class="num">Volumen</th><th class="num">% del total</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button id="limpiar" type="button">Quitar selección</button>
+        <span class="sel" id="sel">Ningún servicio seleccionado</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Diagrama de acordes + tabla sincronizada: al seleccionar un servicio, las demás cintas se atenúan y la tabla se reordena con deslizamiento de filas; pasar el cursor por una fila resalta solo esa cinta.</p>
+      <p><strong>Verificación aritmética:</strong> 6 servicios, 30 flujos (todos los pares ordenados, sin autoflujos). El total de la matriz es 6,988 transferencias y coincide con la suma de las salidas de cada servicio; el par más fuerte es Soporte → Ventas, 438.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales). La misma matriz de transferencias alimenta al diagrama de arco de esta ronda.</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Chord + tabla (nuevo, costo medio). Respeta <code>prefers-reduced-motion</code>. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(4242);
+
+  var SERV = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  /* Matriz de transferencias (misma semilla que el diagrama de arco de la ronda 1) */
+  var M = [];
+  for (var i = 0; i < 6; i++) {
+    M.push([]);
+    for (var j = 0; j < 6; j++) {
+      M[i].push(i === j ? 0 : 40 + Math.floor(rnd() * 400));
+    }
+  }
+  /* Par más fuerte fijado para coherencia con la ronda 1 */
+  M[1][0] = 438;
+  var total = 0;
+  M.forEach(function (r) { r.forEach(function (v) { total += v; }); });
+  var salidas = M.map(function (r) { return r.reduce(function (a, b) { return a + b; }, 0); });
+  var entradas = [0, 0, 0, 0, 0, 0];
+  M.forEach(function (r) { r.forEach(function (v, j) { entradas[j] += v; }); });
+
+  var CX = 280, CY = 200, R = 150, R2 = 128;
+  var gC = document.getElementById('cintas'), gA = document.getElementById('arcos'), gE = document.getElementById('etiquetas');
+  function polar(r, a) { return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; }
+  function arcD(r, a0, a1) {
+    var p0 = polar(r, a0), p1 = polar(r, a1);
+    var large = (a1 - a0) > Math.PI ? 1 : 0;
+    return 'M ' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1);
+  }
+  /* Ángulos por servicio: proporción de (salidas + entradas) */
+  var peso = SERV.map(function (s, i) { return salidas[i] + entradas[i]; });
+  var pTot = peso.reduce(function (a, b) { return a + b; }, 0);
+  var ang = [], a = -Math.PI / 2;
+  peso.forEach(function (p, i) {
+    var span = p / pTot * Math.PI * 2;
+    ang.push({ a0: a + 0.02, a1: a + span - 0.02, mid: a + span / 2 });
+    a += span;
+  });
+  /* Sub-arcos de salida dentro de cada servicio, en orden de destino */
+  var sub = [];
+  SERV.forEach(function (s, i) {
+    var list = [];
+    var cur = ang[i].a0;
+    for (var j = 0; j < 6; j++) {
+      if (M[i][j] === 0) continue;
+      var span = M[i][j] / salidas[i] * (ang[i].a1 - ang[i].a0);
+      list.push({ j: j, a0: cur, a1: cur + span, v: M[i][j] });
+      cur += span;
+    }
+    sub.push(list);
+  });
+  var cintasEl = [];
+  var cintaDe = {};
+  for (var i2 = 0; i2 < 6; i2++) {
+    for (var j2 = 0; j2 < 6; j2++) {
+      if (M[i2][j2] === 0) continue;
+      var sA = sub[i2].filter(function (x) { return x.j === j2; })[0];
+      var sB = sub[j2].filter(function (x) { return x.j === i2; })[0];
+      if (i2 > j2) continue; /* una cinta por par no dirigido */
+      var a1 = sA.a0, a2 = sA.a1, b1 = sB.a0, b2 = sB.a1;
+      var pA1 = polar(R2, a1), pA2 = polar(R2, a2), pB1 = polar(R2, b1), pB2 = polar(R2, b2);
+      var d = 'M ' + pA1[0].toFixed(1) + ' ' + pA1[1].toFixed(1) +
+        ' A ' + R2 + ' ' + R2 + ' 0 0 1 ' + pA2[0].toFixed(1) + ' ' + pA2[1].toFixed(1) +
+        ' Q ' + CX + ' ' + CY + ' ' + pB2[0].toFixed(1) + ' ' + pB2[1].toFixed(1) +
+        ' A ' + R2 + ' ' + R2 + ' 0 0 1 ' + pB1[0].toFixed(1) + ' ' + pB1[1].toFixed(1) +
+        ' Q ' + CX + ' ' + CY + ' ' + pA1[0].toFixed(1) + ' ' + pA1[1].toFixed(1) + ' Z';
+      var c = el('path', { d: d, fill: SERV[i2].c, opacity: 0.45, class: 'cinta' }, gC);
+      cintasEl.push(c);
+      cintaDe[i2 + '-' + j2] = c;
+      cintaDe[j2 + '-' + i2] = c;
+    }
+  }
+  var arcosEl = SERV.map(function (s, i) {
+    var p = el('path', { d: arcD(R, ang[i].a0, ang[i].a1), fill: 'none', stroke: s.c, 'stroke-width': 14, class: 'arco' }, gA);
+    p.addEventListener('click', function () { seleccionar(i); });
+    var cos = Math.cos(ang[i].mid);
+    var anchor = cos > 0.35 ? 'start' : (cos < -0.35 ? 'end' : 'middle');
+    var lx = CX + (R + 14) * cos + (anchor === 'start' ? 6 : (anchor === 'end' ? -6 : 0));
+    var mid = [lx, CY + (R + 14) * Math.sin(ang[i].mid)];
+    var t = el('text', { x: mid[0], y: mid[1], 'text-anchor': anchor, 'dominant-baseline': 'middle', 'font-size': 12.5, fill: '#142033', 'font-weight': 600 }, gE);
+    t.textContent = s.n;
+    return p;
+  });
+  /* Etiqueta central con el total */
+  var tc = el('text', { x: CX, y: CY - 4, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#142033' }, gE);
+  tc.textContent = total.toLocaleString('es-MX');
+  var tc2 = el('text', { x: CX, y: CY + 16, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#586579' }, gE);
+  tc2.textContent = 'transferencias';
+
+  var seleccionado = null;
+  function fila(dest, v, pct, esSel) {
+    var tr = document.createElement('tr');
+    if (esSel) tr.className = 'sel';
+    tr.innerHTML = '<td><span class="pill" style="background:' + SERV[dest].c + '">' + SERV[dest].n.slice(0, 3) + '</span> ' + SERV[dest].n + '</td><td class="num">' + v.toLocaleString('es-MX') + '</td><td class="num">' + pct + ' %</td>';
+    tr.addEventListener('mouseenter', function () {
+      cintasEl.forEach(function (c) { c.setAttribute('opacity', 0.06); });
+      var c = cintaDe[seleccionado + '-' + dest];
+      if (c) c.setAttribute('opacity', 0.9);
+    });
+    tr.addEventListener('mouseleave', function () { resaltarCintas(seleccionado); });
+    tr.addEventListener('click', function () { seleccionar(dest); });
+    return tr;
+  }
+  function resaltarCintas(sel) {
+    cintasEl.forEach(function (c, k) { c.setAttribute('opacity', sel === null ? 0.45 : 0.08); });
+    if (sel !== null) {
+      for (var j = 0; j < 6; j++) {
+        var c1 = cintaDe[sel + '-' + j]; if (c1) c1.setAttribute('opacity', 0.85);
+        var c2 = cintaDe[j + '-' + sel]; if (c2) c2.setAttribute('opacity', 0.85);
+      }
+    }
+  }
+  function seleccionar(i) {
+    seleccionado = i;
+    var s = SERV[i];
+    resaltarCintas(i);
+    document.getElementById('tabla-titulo').textContent = s.n + ' — ' + salidas[i].toLocaleString('es-MX') + ' salidas · ' + entradas[i].toLocaleString('es-MX') + ' entradas';
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    var orden = [];
+    for (var j = 0; j < 6; j++) { if (M[i][j] > 0) orden.push(j); }
+    orden.sort(function (a, b) { return M[i][b] - M[i][a]; });
+    orden.forEach(function (j, k) {
+      var tr = fila(j, M[i][j], (M[i][j] / salidas[i] * 100).toFixed(1), false);
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, k * 55); }
+      tb.appendChild(tr);
+    });
+    document.getElementById('sel').textContent = s.n + ' — ' + orden.length + ' destinos · total de salidas ' + salidas[i].toLocaleString('es-MX');
+  }
+  function limpiar() {
+    seleccionado = null;
+    resaltarCintas(null);
+    document.getElementById('tabla-titulo').textContent = 'Flujos del servicio';
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('sel').textContent = 'Ningún servicio seleccionado';
+  }
+  document.getElementById('limpiar').addEventListener('click', limpiar);
+  seleccionar(1);
+})();
+</script>
+</body>
+</html>

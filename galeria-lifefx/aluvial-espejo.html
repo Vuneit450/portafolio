@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aluvial espejo — aluvial-espejo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #33475b; padding: 24px 16px; display: flex; justify-content: center; }
+  .card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 14px; width: 100%; max-width: 700px; box-shadow: 0 1px 3px rgba(13, 35, 64, .06); }
+  h1 { font-size: 18px; color: #0D2340; font-weight: 700; letter-spacing: -.2px; }
+  h1 code { font-size: 13px; color: #14466b; font-weight: 600; }
+  .sub { font-size: 12px; color: #7a8ba0; margin-top: 4px; }
+  .desc { font-size: 13.5px; color: #4a5a75; margin-top: 10px; line-height: 1.45; }
+  .ctrl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .ctrl button, .foot button { background: #14466b; color: #fff; border: 0; border-radius: 8px; padding: 8px 13px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .ctrl button:hover, .foot button:hover { background: #0d2340; }
+  .ctrl button.sec { background: #e8eef6; color: #0D2340; border: 1px solid #dbe4ef; }
+  .ctrl button.sec:hover { background: #dbe4ef; }
+  .ctrl button.act { background: #14b8d4; }
+  .ctrl label { font-size: 12.5px; color: #4a5a75; }
+  .ctrl input[type=range] { accent-color: #14466b; width: 150px; }
+  svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+  .col-titulo { font-size: 12px; font-weight: 700; fill: #0D2340; text-anchor: middle; }
+  .cat { font-size: 11.5px; fill: #33475b; }
+  .cat-v { font-size: 10.5px; fill: #7a8ba0; }
+  .dentro { font-size: 11px; fill: #0D2340; font-weight: 600; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .dentro-v { font-size: 10px; fill: #33475b; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .lectura { font-size: 12.5px; color: #14466b; min-height: 18px; margin-top: 6px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e8eef6; margin-top: 8px; padding-top: 10px; font-size: 11.5px; color: #7a8ba0; }
+  .ribbon { cursor: pointer; transition: opacity .18s ease; }
+  .bloque { cursor: pointer; transition: opacity .18s ease; }
+  body.noanim * { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Aluvial espejo <code>aluvial-espejo</code></h1>
+    <p class="sub">Datos de ejemplo · BINATSA</p>
+    <p class="desc">Una columna central de la que salen dos flujos espejados: hacia arriba el bueno y hacia abajo el malo, cada uno con sus dos columnas siguientes. El slider mueve el umbral que separa ambos.</p>
+    <div class="ctrl"><label>Umbral bueno: <input id="umbral" type="range" min="30" max="90" step="1" value="64"></label><span id="umbral-etq" style="font-size:12.5px;color:#14466b;font-weight:700"></span></div>
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Aluvial espejo con dos flujos divergentes desde una columna central">
+      <defs id="defs"></defs>
+      <g id="plot"></g>
+    </svg>
+    <p class="lectura" id="lectura">Pasa el cursor sobre una cinta o un bloque para ver su ruta.</p>
+    <div class="foot"><span>Datos de ejemplo · BINATSA</span><button id="replay" type="button">↻ Repetir animación</button></div>
+  </div>
+<script>
+
+/* ===== NÚCLEO ALUVIAL (compartido por los 12 tipos de la ronda 2) ===== */
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(REDUCED)document.body.classList.add('noanim');
+var PALETTE=['#2a78d6','#1baf7a','#eda100','#6250d6','#eb6834','#14b8d4','#0d2340'];
+function el(t,a,parent){var n=document.createElementNS(NS,t);for(var k in a)n.setAttribute(k,a[k]);if(parent)parent.appendChild(n);return n;}
+function fmt(v){return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function easeOut(p){return 1-Math.pow(1-p,3);}
+function easeInOut(p){return p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;}
+function clamp01(p){return Math.max(0,Math.min(1,p));}
+function leer(txt){var n=document.getElementById('lectura');if(n)n.textContent=txt;}
+function resaltar(svg,keep){
+  svg.querySelectorAll('.ribbon,.bloque').forEach(function(n){
+    n.style.opacity=(!keep||keep.indexOf(n.id)>=0)?'':'0.08';
+  });
+}
+/* Layout: cols=[{titulo,cats:[{nombre,valor,color}]}], flows=[{de:[ci,ki],a:[cj,lj],valor,color}] */
+function aluvialLayout(cols,flows,g){
+  var x0=g.x0,x1=g.x1,y0=g.y0,y1=g.y1,colW=g.colW||26,gap=(g.gap==null?6:g.gap);
+  var n=cols.length,span=n>1?(x1-x0-colW)/(n-1):0,H=y1-y0;
+  var blocks=[],ribbons=[],colScale=[];
+  cols.forEach(function(c,ci){
+    var tot=c.cats.reduce(function(a,k){return a+k.valor;},0)||1;
+    var avail=H-gap*(c.cats.length-1);
+    colScale.push(avail/tot);
+    var y=y0;
+    c.cats.forEach(function(k,ki){
+      var h=Math.max(2,k.valor*colScale[ci]);
+      blocks.push({col:ci,idx:ki,nombre:k.nombre,valor:k.valor,color:k.color||PALETTE[(ki+ci)%PALETTE.length],x:x0+ci*span,y:y,h:h,w:colW,rib:[]});
+      y+=h+gap;
+    });
+  });
+  function at(ci,ki){for(var i=0;i<blocks.length;i++){if(blocks[i].col===ci&&blocks[i].idx===ki)return blocks[i];}return null;}
+  var outSum={},inSum={};
+  flows.forEach(function(f,i){
+    var s=at(f.de[0],f.de[1]),t=at(f.a[0],f.a[1]);if(!s||!t)return;
+    var ks=f.de.join(':'),kt=f.a.join(':');
+    var yo=outSum[ks]||0,yi=inSum[kt]||0;
+    var hs=f.valor*colScale[f.de[0]],ht=f.valor*colScale[f.a[0]];
+    var r={i:i,f:f,s:s,t:t,y0s:s.y+yo,y1s:s.y+yo+hs,y0t:t.y+yi,y1t:t.y+yi+ht,color:f.color||s.color,valor:f.valor};
+    ribbons.push(r);
+    s.rib.push('r'+i);t.rib.push('r'+i);
+    outSum[ks]=yo+hs;inSum[kt]=yi+ht;
+  });
+  return {blocks:blocks,ribbons:ribbons,span:span,colW:colW,x0:x0,x1:x1,y0:y0,y1:y1,cols:cols};
+}
+function ribbonPath(r,x1,x2){
+  var dx=Math.max(24,(x2-x1)*0.45);
+  return 'M'+x1.toFixed(1)+' '+r.y0s.toFixed(1)
+    +' C '+(x1+dx).toFixed(1)+' '+r.y0s.toFixed(1)+', '+(x2-dx).toFixed(1)+' '+r.y0t.toFixed(1)+', '+x2.toFixed(1)+' '+r.y0t.toFixed(1)
+    +' L '+x2.toFixed(1)+' '+r.y1t.toFixed(1)
+    +' C '+(x2-dx).toFixed(1)+' '+r.y1t.toFixed(1)+', '+(x1+dx).toFixed(1)+' '+r.y1s.toFixed(1)+', '+x1.toFixed(1)+' '+r.y1s.toFixed(1)+' Z';
+}
+function blockPath(b){return 'M'+b.x.toFixed(1)+' '+b.y.toFixed(1)+' h'+b.w.toFixed(1)+' v'+b.h.toFixed(1)+' h'+(-b.w).toFixed(1)+' Z';}
+/* Construye cols+flows desde matrices entre columnas adyacentes (totales consistentes). */
+function desdeMatrices(titulos,nombresPorCol,mats){
+  var nCols=titulos.length,tot=[];
+  for(var c=0;c<nCols;c++){
+    var t=[];
+    if(c===0){for(var i=0;i<mats[0].length;i++){t.push(mats[0][i].reduce(function(a,b){return a+b;},0));}}
+    else{var m=mats[c-1];for(var j=0;j<m[0].length;j++){var s=0;for(var i=0;i<m.length;i++)s+=m[i][j];t.push(s);}}
+    tot.push(t);
+  }
+  var cols=[],flows=[];
+  for(var c=0;c<nCols;c++){
+    cols.push({titulo:titulos[c],cats:nombresPorCol[c].map(function(nm,i){return {nombre:nm,valor:tot[c][i],color:PALETTE[(i+c)%PALETTE.length]};})});
+  }
+  mats.forEach(function(m,k){
+    for(var i=0;i<m.length;i++)for(var j=0;j<m[i].length;j++){
+      if(m[i][j]>0)flows.push({de:[k,i],a:[k+1,j],valor:m[i][j]});
+    }
+  });
+  return {cols:cols,flows:flows};
+}
+/* Construye cols+flows desde caminos completos (conjuntos paralelos). */
+function desdeCaminos(dims,caminos){
+  var nDims=dims.length,tot=[];
+  for(var d=0;d<nDims;d++){
+    var t=dims[d].map(function(){return 0;});
+    caminos.forEach(function(cm){t[cm[d]]+=cm[nDims];});
+    tot.push(t);
+  }
+  var cols=[];
+  for(var d=0;d<nDims;d++){
+    cols.push({titulo:'',cats:dims[d].map(function(nm,i){return {nombre:nm,valor:tot[d][i],color:PALETTE[i%PALETTE.length]};})});
+  }
+  var flows=[],map={};
+  caminos.forEach(function(cm){
+    for(var d=0;d<nDims-1;d++){
+      var key=d+':'+cm[d]+':'+cm[d+1];
+      if(!map[key]){map[key]={de:[d,cm[d]],a:[d+1,cm[d+1]],valor:0,color:PALETTE[cm[0]%PALETTE.length],origen:cm[0]};flows.push(map[key]);}
+      map[key].valor+=cm[nDims];
+    }
+  });
+  return {cols:cols,flows:flows};
+}
+/* Morph entre dos paths cerrados por muestreo de puntos (técnica morph-forma). */
+var __holder=null;
+function __getHolder(){if(!__holder){__holder=document.createElementNS(NS,'svg');__holder.setAttribute('style','position:absolute;width:0;height:0;visibility:hidden');document.body.appendChild(__holder);}return __holder;}
+function samplePath(d,n){
+  var tmp=el('path',{d:d,fill:'none'},__getHolder());
+  var L=0;try{L=tmp.getTotalLength();}catch(e){L=0;}
+  var pts=[];
+  for(var i=0;i<n;i++){var p;try{p=tmp.getPointAtLength(L*i/n);}catch(e){p={x:0,y:0};}pts.push([p.x,p.y]);}
+  tmp.remove();return pts;
+}
+function morphPath(node,dTo,dur,done){
+  var dFrom=node.getAttribute('d');
+  if(REDUCED||!dFrom||dFrom===dTo){node.setAttribute('d',dTo);if(done)done();return;}
+  var N=32,a=samplePath(dFrom,N),b=samplePath(dTo,N),t0=null;
+  function frame(ts){
+    if(document.hidden){requestAnimationFrame(frame);return;}
+    if(t0==null)t0=ts;
+    var p=clamp01((ts-t0)/dur),e=easeInOut(p);
+    node.setAttribute('d','M'+a.map(function(pt,i){return (pt[0]+(b[i][0]-pt[0])*e).toFixed(1)+' '+(pt[1]+(b[i][1]-pt[1])*e).toFixed(1);}).join(' L')+' Z');
+    if(p<1)requestAnimationFrame(frame);else if(done)done();
+  }
+  requestAnimationFrame(frame);
+}
+/* Barrido de entrada: las cintas crecen de izquierda a derecha (pausa con pestaña oculta). */
+function entrada(svg,plot,dur){
+  var defs=svg.querySelector('#defs');
+  var old=defs.querySelector('#clip-entrada');if(old)old.remove();
+  var clip=el('clipPath',{id:'clip-entrada'},defs);
+  var rect=el('rect',{x:0,y:0,width:0,height:360},clip);
+  plot.setAttribute('clip-path','url(#clip-entrada)');
+  if(REDUCED){rect.setAttribute('width',640);return;}
+  var t0=null;
+  function frame(ts){
+    if(document.hidden){requestAnimationFrame(frame);return;}
+    if(t0==null)t0=ts;
+    var p=clamp01((ts-t0)/(dur||900));
+    rect.setAttribute('width',(640*easeOut(p)).toFixed(1));
+    if(p<1)requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+/* Render estándar: cintas debajo, bloques encima, etiquetas dentro o a los lados, títulos de columna. */
+function renderAlluvial(svg,L,opts){
+  opts=opts||{};
+  var plot=svg.querySelector('#plot');
+  plot.removeAttribute('clip-path');
+  plot.innerHTML='';
+  var gR=el('g',{},plot),gB=el('g',{},plot),gL=el('g',{},plot);
+  var colTot=L.cols.map(function(c){return c.cats.reduce(function(a,k){return a+k.valor;},0)||1;});
+  L.ribbons.forEach(function(r){
+    var x1=r.s.x+L.colW,x2=r.t.x;
+    var p=el('path',{d:ribbonPath(r,x1,x2),fill:r.color,'fill-opacity':0.5,'class':'ribbon',id:'r'+r.i},gR);
+    var t=el('title',{},p);t.textContent=r.s.nombre+' → '+r.t.nombre+': '+fmt(r.valor)+' casos';
+    p.addEventListener('mouseenter',function(){
+      resaltar(svg,['r'+r.i,'b'+r.s.col+'-'+r.s.idx,'b'+r.t.col+'-'+r.t.idx]);
+      leer(r.s.nombre+' → '+r.t.nombre+': '+fmt(r.valor)+' casos');
+    });
+    p.addEventListener('mouseleave',function(){resaltar(svg,null);});
+    r.node=p;r.x1=x1;r.x2=x2;
+  });
+  L.blocks.forEach(function(b){
+    var bid='b'+b.col+'-'+b.idx;
+    var p=el('path',{d:blockPath(b),fill:b.color,'class':'bloque',id:bid},gB);
+    var t=el('title',{},p);t.textContent=b.nombre+': '+fmt(b.valor)+' casos ('+Math.round(100*b.valor/colTot[b.col])+' % de la columna)';
+    p.addEventListener('mouseenter',function(){
+      var keep=[bid];
+      b.rib.forEach(function(rid){
+        keep.push(rid);
+        var rr=L.ribbons[+rid.slice(1)];
+        keep.push('b'+rr.s.col+'-'+rr.s.idx,'b'+rr.t.col+'-'+rr.t.idx);
+      });
+      resaltar(svg,keep);
+      leer(b.nombre+': '+fmt(b.valor)+' casos · '+Math.round(100*b.valor/colTot[b.col])+' % de '+L.cols[b.col].titulo);
+    });
+    p.addEventListener('mouseleave',function(){resaltar(svg,null);});
+    b.node=p;
+    var cx=b.x+b.w/2;
+    if(b.h>=30){
+      var tn=el('text',{x:cx,y:b.y+b.h/2-2,'class':'dentro'},gL);tn.textContent=b.nombre;
+      var tv=el('text',{x:cx,y:b.y+b.h/2+12,'class':'dentro-v'},gL);tv.textContent=fmt(b.valor);
+    }else if(b.h>=16){
+      var tn2=el('text',{x:cx,y:b.y+b.h/2+4,'class':'dentro'},gL);tn2.textContent=b.nombre;
+    }else if(opts.lado!==false){
+      var nCol=L.cols.length;
+      if(b.col===0){
+        var tl=el('text',{x:b.x-6,y:b.y+b.h/2+4,'text-anchor':'end','class':'cat'},gL);tl.textContent=b.nombre;
+      }else if(b.col===nCol-1){
+        var tr=el('text',{x:b.x+b.w+6,y:b.y+b.h/2+4,'class':'cat'},gL);tr.textContent=b.nombre;
+      }
+    }
+  });
+  L.cols.forEach(function(c,ci){
+    var x=L.blocks.filter(function(b){return b.col===ci;})[0].x+L.colW/2;
+    var t=el('text',{x:x,y:L.y0-12,'class':'col-titulo'},gL);t.textContent=c.titulo;
+  });
+  return L;
+}
+/* fin del núcleo aluvial */
+
+
+(function(){
+  var svg=document.getElementById('chart');
+  var VERDE='#1baf7a',ROJO='#d92d20';
+  var slider=document.getElementById('umbral');
+  var etq=document.getElementById('umbral-etq');
+  // bloques: 0 central, 1 U1 Resuelto, 2 U2 En meta, 3 U2 Fuera, 4 D1 No resuelto, 5 D2 Abandono, 6 D2 Sin resolver
+  // cintas: 0 central→U1, 1 central→D1, 2 U1→En meta, 3 U1→Fuera, 4 D1→Abandono, 5 D1→Sin resolver
+  var XS={c:70,u1:250,u2:430,d1:250,d2:430},COLW=26;
+  var YT=60,YB=300; // alto total del espejo
+  function geometria(p){
+    var bueno=Math.round(1000*p),malo=1000-bueno;
+    var enMeta=Math.round(bueno*0.75),fuera=bueno-enMeta;
+    var aband=Math.round(malo*0.55),sinres=malo-aband;
+    var h=function(v){return v*(YB-YT)/1000;};
+    var bloques=[
+      {id:'c',x:XS.c,y:YT,h:YB-YT,nombre:'Contactos',valor:1000,color:'#14466b'},
+      {id:'u1',x:XS.u1,y:YT,h:h(bueno),nombre:'Resuelto',valor:bueno,color:VERDE},
+      {id:'u2a',x:XS.u2,y:YT,h:h(enMeta),nombre:'En meta',valor:enMeta,color:VERDE},
+      {id:'u2b',x:XS.u2,y:YT+h(enMeta)+4,h:h(fuera)-4,nombre:'Fuera de meta',valor:fuera,color:'#7bc8a4'},
+      {id:'d1',x:XS.d1,y:YB-h(malo),h:h(malo),nombre:'No resuelto',valor:malo,color:ROJO},
+      {id:'d2a',x:XS.d2,y:YB-h(malo),h:h(aband)-4,nombre:'Abandono',valor:aband,color:ROJO},
+      {id:'d2b',x:XS.d2,y:YB-h(malo)+h(aband),h:h(sinres),nombre:'Sin resolver',valor:sinres,color:'#e88a84'}
+    ];
+    var cintas=[
+      {id:'r0',x1:XS.c+COLW,x2:XS.u1,y0s:YT,y1s:YT+h(bueno),y0t:YT,y1t:YT+h(bueno),color:VERDE,valor:bueno,s:'Contactos',t:'Resuelto'},
+      {id:'r1',x1:XS.c+COLW,x2:XS.d1,y0s:YB-h(malo),y1s:YB,y0t:YB-h(malo),y1t:YB,color:ROJO,valor:malo,s:'Contactos',t:'No resuelto'},
+      {id:'r2',x1:XS.u1+COLW,x2:XS.u2,y0s:YT,y1s:YT+h(enMeta),y0t:YT,y1t:YT+h(enMeta),color:VERDE,valor:enMeta,s:'Resuelto',t:'En meta'},
+      {id:'r3',x1:XS.u1+COLW,x2:XS.u2,y0s:YT+h(enMeta),y1s:YT+h(bueno),y0t:YT+h(enMeta)+4,y1t:YT+h(bueno),color:'#7bc8a4',valor:fuera,s:'Resuelto',t:'Fuera de meta'},
+      {id:'r4',x1:XS.d1+COLW,x2:XS.d2,y0s:YB-h(malo),y1s:YB-h(malo)+h(aband)-4,y0t:YB-h(malo),y1t:YB-h(malo)+h(aband)-4,color:ROJO,valor:aband,s:'No resuelto',t:'Abandono'},
+      {id:'r5',x1:XS.d1+COLW,x2:XS.d2,y0s:YB-h(malo)+h(aband),y1s:YB,y0t:YB-h(malo)+h(aband),y1t:YB,color:'#e88a84',valor:sinres,s:'No resuelto',t:'Sin resolver'}
+    ];
+    return {bloques:bloques,cintas:cintas,bueno:bueno,malo:malo};
+  }
+  function dibujar(p,animar){
+    var g=geometria(p);
+    var plot=svg.querySelector('#plot');
+    if(!dibujar.nodos){
+      plot.innerHTML='';
+      var gR=el('g',{},plot),gB=el('g',{},plot),gL=el('g',{},plot);
+      var nodos={rib:{},blk:{},lab:{}};
+      g.cintas.forEach(function(r){
+        var pn=el('path',{d:ribbonPath(r,r.x1,r.x2),fill:r.color,'fill-opacity':0.5,'class':'ribbon',id:r.id},gR);
+        var t=el('title',{},pn);
+        pn.addEventListener('mouseenter',function(){leer(r.s+' → '+r.t+': '+fmt(r.valor)+' casos');});
+        nodos.rib[r.id]=pn;
+      });
+      g.bloques.forEach(function(b){
+        var pn=el('path',{d:'M'+b.x+' '+b.y+' h'+COLW+' v'+b.h+' h'+(-COLW)+' Z',fill:b.color,'class':'bloque',id:'b'+b.id},gB);
+        var t=el('title',{},pn);
+        pn.addEventListener('mouseenter',function(){leer(b.nombre+': '+fmt(b.valor)+' casos');});
+        nodos.blk[b.id]=pn;
+        var lab=el('text',{x:b.x+COLW/2,y:0,'class':'dentro'},gL);
+        nodos.lab[b.id]=lab;
+      });
+      // títulos
+      [['Central',XS.c],['Bueno',XS.u1],['Bueno',XS.u2],['Malo',XS.d1],['Malo',XS.d2]].forEach(function(tt,i){
+        var t=el('text',{x:tt[1]+COLW/2,y:44,'class':'col-titulo'},gL);t.textContent=tt[0];
+      });
+      // barra de balance
+      var bb=el('g',{id:'balance'},plot);
+      var bv=el('rect',{x:110,y:336,width:420,height:10,rx:5,fill:'#e8eef6'},bb);
+      var bg=el('rect',{id:'bal-verde',x:110,y:336,width:269,height:10,rx:5,fill:VERDE},bb);
+      var br=el('rect',{id:'bal-rojo',x:379,y:336,width:151,height:10,rx:5,fill:ROJO},bb);
+      nodos.balance={g:bg,r:br};
+      dibujar.nodos=nodos;
+      dibujar.gL=gL;
+    }
+    var nodos=dibujar.nodos;
+    g.cintas.forEach(function(r){
+      var d=ribbonPath(r,r.x1,r.x2);
+      if(animar)morphPath(nodos.rib[r.id],d,600);
+      else nodos.rib[r.id].setAttribute('d',d);
+      nodos.rib[r.id].querySelector('title').textContent=r.s+' → '+r.t+': '+fmt(r.valor)+' casos';
+    });
+    g.bloques.forEach(function(b){
+      var d='M'+b.x+' '+b.y.toFixed(1)+' h'+COLW+' v'+b.h.toFixed(1)+' h'+(-COLW)+' Z';
+      if(animar)morphPath(nodos.blk[b.id],d,600);
+      else nodos.blk[b.id].setAttribute('d',d);
+      nodos.blk[b.id].querySelector('title').textContent=b.nombre+': '+fmt(b.valor)+' casos';
+      var lab=nodos.lab[b.id];
+      lab.setAttribute('y',(b.y+b.h/2+4).toFixed(1));
+      lab.textContent=b.h>=16?b.nombre+' · '+fmt(b.valor):'';
+    });
+    nodos.balance.g.setAttribute('width',Math.round(420*g.bueno/1000));
+    nodos.balance.r.setAttribute('x',110+Math.round(420*g.bueno/1000));
+    nodos.balance.r.setAttribute('width',Math.round(420*g.malo/1000));
+    etq.textContent='Umbral bueno: '+Math.round(p*100)+' % · bueno '+fmt(g.bueno)+' · malo '+fmt(g.malo);
+    leer('Balance: '+fmt(g.bueno)+' buenos ('+Math.round(p*100)+' %) frente a '+fmt(g.malo)+' malos');
+  }
+  slider.addEventListener('input',function(){dibujar(+slider.value/100,true);});
+  window.__entrada=function(){dibujar(0.64,false);entrada(svg,svg.querySelector('#plot'),900);};
+  dibujar(0.64,false);
+  entrada(svg,svg.querySelector('#plot'),900);
+  document.getElementById('replay').addEventListener('click',function(){dibujar(+slider.value/100,false);entrada(svg,svg.querySelector('#plot'),900);});
+})();
+LifeFX.efecto('aluvial-espejo',{titulo:'Aluvial espejo',para:['flujo','divergencia'],costo:'medio',
+  descripcion:'Una columna central de la que salen dos flujos espejados: hacia arriba el bueno y hacia abajo el malo. Un slider mueve el umbral que separa ambos y las cintas se reasignan con transición.',
+  aplicar:function(c){if(window.__entrada)window.__entrada();}});
+
+</script>
+</body>
+</html>

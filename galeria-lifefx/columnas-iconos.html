@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Columnas-iconos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.tel{transform-box:fill-box;transform-origin:center}
+.cae{animation:cae .4s ease both}
+@keyframes cae{0%{transform:translateY(-60px);opacity:0}75%{transform:translateY(2px);opacity:1}100%{transform:translateY(0);opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Columnas-iconos</h1>
+  <p class="lead">Una columna por día de semana, formada apilando teléfonos: la altura se lee contando iconos de la pila. Los teléfonos caen desde arriba y se apilan con un leve rebote; la columna más alta deja una estela.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 380" width="100%" role="img" aria-label="Llamadas por día de semana en pilas de teléfonos"></svg>
+    <div style="font-size:13px;color:var(--mut);margin-top:6px">1 teléfono = 20 llamadas · ejemplo · Datos de ejemplo</div>
+    <button id="cambiar" type="button">Cambiar semana</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+var SETS = [
+  [9, 12, 11, 13, 11, 5, 2],
+  [7, 10, 13, 9, 12, 6, 3]
+];
+var COLORES = ['#0f7f86', '#1baf7a', '#eda100', '#6250d6', '#eb6834', '#0f7f86', '#1baf7a'];
+var set = 0;
+var BASE_Y = 340, PASO = 22, ANCHO_COL = 78, X0 = 30;
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function dibujar(){
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var datos = SETS[set];
+  var max = Math.max.apply(null, datos);
+  var maxI = datos.indexOf(max);
+  datos.forEach(function(n, ci){
+    var x = X0 + ci * ANCHO_COL;
+    // estela de la columna más alta
+    if (ci === maxI){
+      var est = el('line', {x1:x+26, y1:BASE_Y - n * PASO - 26, x2:x+26, y2:BASE_Y - n * PASO - 6,
+        stroke:'#eda100', 'stroke-width':3, 'stroke-dasharray':'4 4', 'stroke-linecap':'round'});
+      svg.appendChild(est);
+      var mx = el('text', {x:x+26, y:BASE_Y - n * PASO - 32, 'font-size':12, 'font-weight':700, 'text-anchor':'middle', fill:'#eda100'});
+      mx.textContent = 'Máxima';
+      svg.appendChild(mx);
+    }
+    for (var i = 0; i < n; i++){
+      var y = BASE_Y - (i + 1) * PASO;
+      var g = el('g', {'class':'tel'});
+      if (!RM){ g.classList.add('cae'); g.style.animationDelay = (i * 70 + ci * 60) + 'ms'; }
+      g.appendChild(el('path', {d:'M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z', fill:COLORES[ci], transform:'translate(' + (x+14) + ',' + y + ') scale(0.85)'}));
+      svg.appendChild(g);
+    }
+    var num = el('text', {x:x+26, y:BASE_Y - n * PASO - 10, 'font-size':14, 'font-weight':700, 'text-anchor':'middle', fill:COLORES[ci]});
+    num.textContent = (n * 20).toLocaleString('es-MX');
+    svg.appendChild(num);
+    var lab = el('text', {x:x+26, y:BASE_Y + 22, 'font-size':13, 'font-weight':600, 'text-anchor':'middle', fill:'var(--fg)'});
+    lab.textContent = DIAS[ci];
+    svg.appendChild(lab);
+  });
+  var eje = el('line', {x1:X0-8, y1:BASE_Y+2, x2:X0 + 7 * ANCHO_COL - 8, y2:BASE_Y+2, stroke:'var(--line)', 'stroke-width':1.5});
+  svg.appendChild(eje);
+}
+document.getElementById('cambiar').addEventListener('click', function(){ set = 1 - set; dibujar(); });
+dibujar();
+})();
+</script>
+</body>
+</html>

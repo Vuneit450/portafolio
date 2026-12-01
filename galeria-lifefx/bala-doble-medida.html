@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bullet con dos medidas — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .barra{transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .destella{animation:dest 1s ease-in-out 2}
+  @keyframes dest{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Bullet con dos medidas · actual contra anterior</h1>
+  <p class="desc">Un solo bullet, dos barras contra una meta: la barra clara y fina es el periodo anterior y la oscura es el actual. Se lee de un vistazo si se mejoró, sin un segundo gráfico.</p>
+  <button id="replay">Reproducir</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Bullet con medida actual y anterior contra la meta">
+    <!-- bandas de rango -->
+    <g id="bandas">
+      <rect x="60" y="120" width="312" height="70" fill="#232e3d"/>
+      <rect x="372" y="120" width="104" height="70" fill="#3a3423"/>
+      <rect x="476" y="120" width="104" height="70" fill="#1d3a2e"/>
+    </g>
+    <g font-size="12" fill="#9aa9b9" text-anchor="middle">
+      <text x="60" y="212">0</text><text x="164" y="212">20</text><text x="268" y="212">40</text><text x="372" y="212">60</text><text x="476" y="212">80</text><text x="580" y="212">100</text>
+    </g>
+    <!-- barra anterior (fantasma) -->
+    <rect id="anterior" class="barra" x="60" y="140" width="0" height="14" rx="3" fill="#7fa8d9"/>
+    <!-- barra actual -->
+    <rect id="actual" class="barra" x="60" y="160" width="0" height="26" rx="3" fill="#2a78d6"/>
+    <!-- meta -->
+    <line id="meta" x1="528" y1="112" x2="528" y2="198" stroke="#eda100" stroke-width="3" opacity="0"/>
+    <text x="528" y="100" fill="#eda100" font-size="12" text-anchor="middle">meta 90 %</text>
+    <g font-size="13" fill="#e6edf4">
+      <text x="60" y="250">Actual</text>
+      <text id="cifraActual" x="60" y="272" font-size="28" font-weight="700" fill="#1baf7a">—</text>
+      <text x="300" y="250">Anterior</text>
+      <text id="cifraAnt" x="300" y="272" font-size="28" font-weight="700" fill="#7fa8d9">—</text>
+      <text x="60" y="316" fill="#9aa9b9" font-size="13">Nivel de servicio del mes, en % · la meta es 90 %</text>
+      <text id="delta" x="470" y="272" font-size="28" font-weight="700" fill="#1baf7a" opacity="0">+2,0 pts</text>
+    </g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var x0=60, escala=5.2; // px por punto
+  var anterior=89, actual=91, meta=90;
+  function pintar(){
+    document.getElementById('anterior').setAttribute('width', anterior*escala);
+    document.getElementById('actual').setAttribute('width', actual*escala);
+    document.getElementById('actual').setAttribute('fill','#1baf7a');
+    document.getElementById('cifraAnt').textContent=anterior+' %';
+    document.getElementById('cifraActual').textContent=actual+' %';
+    var d=document.getElementById('delta'); d.setAttribute('opacity','1');
+    d.classList.add('destella');
+    document.getElementById('meta').setAttribute('opacity','1');
+  }
+  function animar(){
+    var a=document.getElementById('anterior'), b=document.getElementById('actual');
+    a.setAttribute('width',0); b.setAttribute('width',0); b.setAttribute('fill','#2a78d6');
+    document.getElementById('cifraAnt').textContent='—';
+    document.getElementById('cifraActual').textContent='—';
+    document.getElementById('delta').setAttribute('opacity','0');
+    document.getElementById('meta').setAttribute('opacity','0');
+    if(reduce){ pintar(); return; }
+    setTimeout(function(){
+      a.setAttribute('width', anterior*escala);
+      document.getElementById('cifraAnt').textContent=anterior+' %';
+    }, 300);
+    setTimeout(function(){
+      b.setAttribute('width', actual*escala);
+      document.getElementById('cifraActual').textContent=actual+' %';
+    }, 1200);
+    setTimeout(pintar, 2300);
+  }
+  document.getElementById('replay').addEventListener('click',animar);
+  animar();
+})();
+</script>
+</body>
+</html>
