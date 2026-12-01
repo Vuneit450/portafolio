@@ -1200,6 +1200,41 @@ function texturaEstrella(rango){
   x.lineWidth=6; x.strokeStyle=c.borde; x.stroke();
   var t=new THREE.CanvasTexture(cv); _texEstrella[rango]=t; return t;
 }
+/* ---------- Plaquita con el primer nombre (2026-11-30, Jonathan) ----------
+   Primer nombre = primera palabra de a.nombre (KAREN de «Asesor 61»). Sin desambiguación: hay varias KAREN y sus placas
+   dicen lo mismo; la ficha y el buscador ya desambiguan. Sin nombre no
+   hay placa. Píldora blanca con texto oscuro en negrita (Archivo,
+   mayúsculas), sprite canvas como el medallón, a la DERECHA del medallón
+   (o de la estrella, si es el icono más a la derecha) a la misma altura
+   (y=2.55); si no hay ni medallón ni estrella, centrada en x=0. El borde
+   derecho nunca pasa de ~3.2 unidades del centro del asesor. */
+function primerNombre(a){
+  if(!a||!a.nombre) return null;
+  var n=String(a.nombre).trim().split(/\s+/)[0];
+  return n||null;
+}
+var _texPlaca={}, _aspectoPlaca={};
+function texturaPlaca(nombre){
+  if(_texPlaca[nombre]) return _texPlaca[nombre];
+  var cv=document.createElement('canvas'); cv.height=96;
+  var x=cv.getContext('2d');
+  var tam=52;
+  x.font='800 '+tam+'px Archivo, sans-serif';
+  var tw=x.measureText(nombre.toUpperCase()).width;
+  while(tw>300&&tam>32){ tam-=4; x.font='800 '+tam+'px Archivo, sans-serif'; tw=x.measureText(nombre.toUpperCase()).width; }
+  cv.width=Math.ceil(tw)+68; /* padding 34 a cada lado */
+  x=cv.getContext('2d');
+  x.font='800 '+tam+'px Archivo, sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  var r=48;
+  x.beginPath();
+  x.moveTo(r,2); x.arcTo(cv.width-2,2,cv.width-2,94,r); x.arcTo(cv.width-2,94,2,94,r);
+  x.arcTo(2,94,2,2,r); x.arcTo(2,2,cv.width-2,2,r); x.closePath();
+  x.fillStyle='#ffffff'; x.fill();
+  x.lineWidth=3; x.strokeStyle='rgba(0,0,0,.25)'; x.stroke();
+  x.fillStyle='#16222b';
+  x.fillText(nombre.toUpperCase(),cv.width/2,50);
+  var t=new THREE.CanvasTexture(cv); _texPlaca[nombre]=t; _aspectoPlaca[nombre]=cv.width/96; return t;
+}
 function refrescarSpriteInsignia(o,a){
   var ins=insigniaDe(a);
   if(ins&&ins.nivel){ o.badge.visible=true; o.badgeMat.map=texturaMedallon(ins.nivel,ins.puntos); o.badgeMat.needsUpdate=true; }
@@ -1211,14 +1246,36 @@ function refrescarSpriteInsignia(o,a){
   var n=(o.badge.visible?1:0)+(o.star.visible?1:0);
   o.badge.position.x=(n===2)?-0.5:0;
   o.star.position.x=(n===2)?0.5:0;
+  /* Plaquita con el primer nombre, a la derecha del icono más a la
+     derecha (medallón o estrella), a la misma altura; sin iconos,
+     centrada. El medallón y la estrella no se mueven. */
+  var pn=primerNombre(a);
+  if(pn){
+    o.placa.visible=true;
+    o.placaMat.map=texturaPlaca(pn); o.placaMat.needsUpdate=true;
+    var anchoPlaca=0.58*(_aspectoPlaca[pn]||1.5);
+    var ancla=null; /* borde derecho del icono más a la derecha */
+    if(o.badge.visible&&o.star.visible) ancla=0.5+0.4;
+    else if(o.badge.visible) ancla=0.525;
+    else if(o.star.visible) ancla=0.4;
+    if(ancla===null){ o.placa.position.x=0; }
+    else{
+      var wMax=3.2-ancla-0.12; /* hueco 0.12, borde derecho tope 3.2 */
+      if(anchoPlaca>wMax) anchoPlaca=wMax;
+      o.placa.position.x=ancla+0.12+anchoPlaca/2;
+    }
+    o.placa.scale.set(anchoPlaca,0.58,1);
+  } else o.placa.visible=false;
 }
 function crearSpriteInsignia(a){
   var bm=new THREE.SpriteMaterial({map:texturaMedallon('bronce',3),transparent:true});
   var badge=new THREE.Sprite(bm); badge.scale.set(1.05,1.05,1); badge.position.set(0,2.55,0.68);
   var sm=new THREE.SpriteMaterial({map:texturaEstrella(1),transparent:true});
   var star=new THREE.Sprite(sm); star.scale.set(0.8,0.8,1); star.position.set(0,2.55,0.68);
-  var grp=new THREE.Group(); grp.add(badge); grp.add(star);
-  var o={grp:grp,badge:badge,star:star,badgeMat:bm,starMat:sm,mats:[bm,sm]};
+  var pm=new THREE.SpriteMaterial({map:texturaPlaca('A'),transparent:true});
+  var placa=new THREE.Sprite(pm); placa.scale.set(1,0.58,1); placa.position.set(0,2.55,0.68);
+  var grp=new THREE.Group(); grp.add(badge); grp.add(star); grp.add(placa);
+  var o={grp:grp,badge:badge,star:star,placa:placa,badgeMat:bm,starMat:sm,placaMat:pm,mats:[bm,sm,pm]};
   refrescarSpriteInsignia(o,a);
   return o;
 }
@@ -1649,6 +1706,15 @@ window.__construirEscena=function(){
             ctx.font='bold 14px Archivo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
             ctx.fillText('★',mx(d.x)-17,mz(d.z)-13);
           }
+          /* Plaquita 2D con el primer nombre: RETIRADA antes del push
+             (ver INSIGNIAS.md, «2D: pendiente de decisión»). La posición
+             decidida (centrada bajo el punto, mz+23) cae justo sobre el
+             medallón/estrella de la fila de abajo: las filas están a
+             37,8 px en 2D, no a 55 px; 17/78 píldoras quedaban con el
+             nombre truncado («NOEM», «KARL», «FRANCIS»). El código
+             completo queda guardado en
+             ~/workspace/piso-3d-placas/index-con-placa-2d.html por si
+             Jonathan acepta ese compromiso o elige otra posición. */
           ctx.globalAlpha=dimApoyo?0.13:1;
           if(esApoyo){
             var rol=apoyoRol[a.id]||{rol:'peor',chica:false};
@@ -2394,7 +2460,7 @@ window.__construirEscena=function(){
   window.__avatarAspecto=function(){ return AG3.map(function(o){ return o.aspecto; }); };
   /* Sprites de insignia/medalla visibles (verificación): cuántos
      medallones y estrellas pinta el piso, por asesor. */
-  window.__spritesInsignia=function(){ return AG3.map(function(o){ return {id:o.a.id, badge:o.insignia?o.insignia.badge.visible:false, star:o.insignia?o.insignia.star.visible:false}; }); };
+  window.__spritesInsignia=function(){ return AG3.map(function(o){ return {id:o.a.id, badge:o.insignia?o.insignia.badge.visible:false, star:o.insignia?o.insignia.star.visible:false, placa:o.insignia?o.insignia.placa.visible:false, placaTexto:o.insignia?primerNombre(o.a):null, placaX:o.insignia?o.insignia.placa.position.x:null, placaAncho:o.insignia?o.insignia.placa.scale.x:null}; }); };
   animate();
 };</script>
 
