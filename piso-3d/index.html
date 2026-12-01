@@ -182,6 +182,8 @@
       /* Segmentador de misiones (orden Jonathan 2026-12-01): solo la
          misión seleccionada se ve; cada segmento lleva su marca de
          estado (✓/✗/–) y color, así el cumplimiento se ve ahí mismo.
+         Arranca en la primera no cumplida (✕ o sin dato); si las 7
+         están cumplidas, arranca en NS.
          [hidden] no sirve aquí (display:flex lo pisa): se usa .sel. */
       .misiones-asesor .mision{display:none}
       .misiones-asesor .mision.sel{display:flex}
@@ -885,6 +887,10 @@ function contenidoMisionesAsesor(a){
   var ms=misionesAsesor(a);
   if(!ms) return '<div class="misiones-asesor"><h3>Misiones de la semana</h3><p class="empty">Sin dato semanal todavía: el JSON en vivo aún no trae la semana.</p>'+contenidoMedallasMes(a)+'</div>';
   var pts=0; ms.forEach(function(m){ if(m.val!==null&&m.ok) pts++; });
+  /* La selección arranca en la primera misión no cumplida (✕ o sin
+     dato), en el orden NS, TMO, ASA, FCR, NPS, ENC, AT; si las 7
+     están cumplidas se queda en NS (orden Jonathan 2026-12-01). */
+  var ini=0; ms.some(function(m,i){ if(m.val===null||!m.ok){ ini=i; return true; } return false; });
   var corto={ns:'NS',tmo:'TMO',asa:'ASA',fcr:'FCR',nps:'NPS',enc:'ENC',at:'AT'};
   var h='<div class="misiones-asesor"><h3>Misiones de la semana · '+pts+' de '+ms.length+' · '+pts+(pts===1?' punto':' puntos')+'</h3>';
   h+=contenidoInsignias(a);
@@ -892,11 +898,11 @@ function contenidoMisionesAsesor(a){
   ms.forEach(function(m,i){
     var est=m.val===null?'sindato':(m.ok?'ok':'no');
     var mk=m.val===null?'–':(m.ok?'✓':'✕');
-    h+='<button type="button" data-mision-seg="'+i+'" class="'+est+'" aria-pressed="'+(i===0?'true':'false')+'">'+(corto[m.id]||m.id)+'<span class="mk">'+mk+'</span></button>';
+    h+='<button type="button" data-mision-seg="'+i+'" class="'+est+'" aria-pressed="'+(i===ini?'true':'false')+'">'+(corto[m.id]||m.id)+'<span class="mk">'+mk+'</span></button>';
   });
   h+='</div>';
   ms.forEach(function(m,i){
-    h+='<div class="mision'+(i===0?' sel':'')+'" data-mision-det="'+i+'"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
+    h+='<div class="mision'+(i===ini?' sel':'')+'" data-mision-det="'+i+'"><span class="lab">'+m.lab+'</span><span class="val">'+(m.val===null?sindatoHtml():('<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>')))+'</span></div>';
   });
   h+='<p class="empty">Semana '+etiquetaSemana()+' · 1 punto por misión cumplida.</p></div>';
   return h;
