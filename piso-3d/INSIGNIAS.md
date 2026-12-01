@@ -97,27 +97,29 @@ se ven los medallones: identificar al asesor sin picarlo.)
   (`refrescarSpriteInsignia`, llamado también en `actualizarInsignias3D`
   al refrescar el JSON) y su material va en `o.mats`, así que el
   atenuado (filtro / Apoyo) lo afecta como al resto.
-- **2D: PENDIENTE DE DECISIÓN (no pusheada)**. La posición decidida
-  (píldora centrada bajo el punto, mz+23, alto 11 px, tope 44 px) NO
-  cabe: la verificación headless midió el plano real y las filas están
-  a **37,8 px** en vertical (escritorios a ~47,3 px en horizontal), no
-  a 55 px como se supuso. La píldora a mz+23 cae justo sobre el
-  medallón/estrella de la fila de abajo (centros a 1,8 px): **17/78
-  píldoras quedaban con el nombre truncado** («NOEM», «KARL»,
-  «FRANCIS», «HUNAB»…) porque el medallón de abajo se pinta encima;
-  los números de los medallones quedaban intactos y los 17 nombres
-  seguían identificables por el prefijo, pero se ve como un error.
-  No hay otro hueco limpio a esta densidad: a la derecha del medallón
-  tapa la estrella del vecino, y los únicos huecos sin solape miden
-  ≤30 px (a los lados del punto) o 19 px (entre estrella y medallón),
-  insuficientes para un primer nombre legible; ensanchar las filas
-  cambiaría el piso 3D ya aprobado. Opciones para Jonathan: (a) aceptar
-  el truncado en 2D, (b) dejar la 2D sin placa, (c) otra posición que
-  él elija. El código 2D completo queda guardado en
-  `~/workspace/piso-3d-placas/index-con-placa-2d.html` (con su
-  `window.__cajas2D` de verificación) para re-aplicarlo en cuanto
-  decida; la captura con el defecto es
-  `~/workspace/piso-3d-placas/shot-2d-general.png`.
+- **2D: RESUELTA 2026-12-01 (decisión de Jonathan: «acomoda la placa
+  para que quepan las medallas»)**. La píldora NO va bajo el punto
+  (mz+23 cae sobre el medallón/estrella de la fila de abajo: filas a
+  37,8 px; 17/78 nombres quedaban truncados) ni a la derecha del
+  medallón (tapa la estrella del vecino: escritorios a 47,3 px).
+  Va en la banda entre los iconos y el escritorio: el medallón y la
+  estrella suben 12 px (centro mz-25) y la placa va centrada en
+  (mx, mz-11,5), alto 10 px, fuente 8 px (baja a 7 y a 6 si el nombre
+  no cabe), ancho tope 46 px. La estrella va 3 px a la derecha
+  (mx-14) porque su tinta (13 px, medida en canvas) rozaba 1,25 px
+  el medallón del vecino; con mx-14 la holgura es 1,75 px. Los
+  rótulos de zona/área suben 2 px (base +14) y fijan
+  `textBaseline='alphabetic'` (el bucle de escritorios deja 'middle'
+  y un segundo draw2D los bajaría 4,5 px hasta rozar los medallones
+  de la fila 1). Holguras mínimas medidas con el JSON 2026-12-01
+  07:11 (78 asesores, 42 medallones, 11 estrellas): placa↔medallón
+  0,5 px, placa↔escritorio 0,5 px, medallón↔escritorio de arriba
+  1,06 px, medallón↔título 2,87 px. Verificación headless
+  (`test-placa2d.py` en `~/workspace/piso-3d-placas-2d/`): 19/19
+  a 1920 y 390 px, 78/78 placas con el nombre correcto, 0 solapes
+  (cajas + tinta + píxeles del canvas real), 0 errores de consola;
+  la 3D quedó intacta (42 medallones y 11 estrellas iguales en 2D
+  y 3D). `?v=20261201-0003`.
 - Funciones nuevas: `primerNombre`, `texturaPlaca` (caché por nombre,
   como `_texMedallon`); tercer sprite `placa` en el grupo de
   `crearSpriteInsignia`; `window.__spritesInsignia` incluye ahora
@@ -130,7 +132,9 @@ se ven los medallones: identificar al asesor sin picarlo.)
   intactos; borde derecho máximo de placa 3,09 (tope 3,2). La 2D con
   placa se verificó aparte y FALLÓ solo el chequeo de cajas (17
   solapes con el vecino de la fila de abajo, ver arriba); por eso no
-  se pusheó la 2D.
+  se pusheó entonces. La posición nueva (banda entre iconos y
+  escritorio, ver arriba) se verificó aparte con `test-placa2d.py`
+  (`~/workspace/piso-3d-placas-2d/`): 19/19, 0 solapes.
 
 ## Resultados con el JSON 2026-11-30 22:46 (verificación)
 
