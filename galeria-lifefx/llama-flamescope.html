@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlameScope — Galería LifeFX</title>
+<meta name="description" content="Un mapa de calor donde el eje X son ventanas de tiempo (cada 15 minutos de la jornada), el eje Y es la pila de actividad y el color es la intensidad. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.controles button { font: 600 13px system-ui, sans-serif; color: #142033; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.controles button.activo { color: #fff; background: #0d2340; border-color: #0d2340; }
+.detalle { font-size: 13px; color: #586579; margin: 10px 0 0; }
+.detalle b { color: #142033; }
+.escala { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #586579; margin: 10px 0 0; }
+.escala .barra { flex: 1; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #1e3a5f, #0f7f86, #eda100, #ea580c, #dc2626); }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+.celda-calor { cursor: pointer; }
+.celda-calor rect { stroke: #fff; stroke-width: 1; }
+.celda-calor.sel rect { stroke: #0d2340; stroke-width: 2.5; }
+.celda-calor:hover rect { stroke: #0d2340; stroke-width: 2; }
+.mini rect { stroke: #fff; stroke-width: 1; }
+@keyframes entra { from { opacity: 0; } to { opacity: 1; } }
+.mini { animation: entra .5s ease both; }
+body.noanim .mini { animation: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>FlameScope</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Un mapa de calor donde el eje X son ventanas de tiempo (cada 15 minutos de la jornada), el eje Y es la pila de actividad y el color es la intensidad (cuánto tiempo pasó ahí). Revela patrones periódicos que un flame graph plano esconde, como el pico de espera de cada hora en punto.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="FlameScope: calor de pilas en el tiempo">
+      <h2>Jornada 8:00–16:00 — 32 ventanas de 15 minutos</h2>
+      <p class="card-sub">Pasa el cursor sobre una celda caliente para ver su mini flame graph; el botón alterna entre el calor y el flame graph de la ventana seleccionada.</p>
+      <div class="controles" id="controles">
+        <button type="button" data-vista="calor" class="activo">Calor</button>
+        <button type="button" data-vista="llama">Flame graph de la ventana</button>
+      </div>
+      <div style="position:relative">
+        <svg id="scope" viewBox="0 0 640 360" role="img" aria-label="FlameScope: mapa de calor de pilas por ventana de tiempo.">
+          <g id="eje"></g>
+          <g id="nivel"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <p class="detalle" id="detalle"></p>
+      <div class="escala"><span>Frío · poco tiempo</span><div class="barra"></div><span>Caliente · mucho tiempo</span></div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Al pasar el cursor sobre una celda caliente, se abre el mini flame graph de esa ventana de tiempo; un botón alterna entre el calor y el flame graph de la ventana seleccionada.</p>
+      <p><strong>Verificación aritmética:</strong> cada ventana de 15 minutos reparte sus 15 minutos entre las 6 pilas (la suma por columna es ≈15:00); la ventana más caliente es la de las 9:00, con 5,1 min en espera. Los valores son de ejemplo.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · FlameScope (costo alto). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var PILAS = ['Llamada', 'Espera', 'Gestión', 'Cierre', 'Post-llamada', 'Descanso'];
+  var COLORES_PILA = { 'Llamada': '#2a78d6', 'Espera': '#eda100', 'Gestión': '#1baf7a', 'Cierre': '#6250d6', 'Post-llamada': '#eb6834', 'Descanso': '#94a3b8' };
+  var VENTANAS = 32, X0 = 110, Y0 = 20, CW = 14, CH = 44, GAP = 2;
+  var W = 640, H = 360;
+  var gEje = document.getElementById('eje'), gNivel = document.getElementById('nivel'), svg = document.getElementById('scope');
+  var tip = document.getElementById('tip'), detalleEl = document.getElementById('detalle');
+  var vista = 'calor', seleccion = 4; /* ventana de las 9:00, la más caliente */
+  /* matriz[ventana][pila] = minutos (0–15), suma por ventana = 15 */
+  var rnd = mulberry32(20261130);
+  var matriz = [];
+  for (var v = 0; v < VENTANAS; v++) {
+    var horaEnPunto = v % 4 === 0;
+    var fila = [];
+    var base = [6, horaEnPunto ? 5.5 : 2, 4, 1.5, 1, 0];
+    var total = base.reduce(function (a, b) { return a + b; }, 0);
+    for (var p = 0; p < 6; p++) {
+      var val = base[p] * (0.8 + rnd() * 0.4);
+      fila.push(val);
+    }
+    var suma = fila.reduce(function (a, b) { return a + b; }, 0);
+    matriz.push(fila.map(function (x) { return +(x * 15 / suma).toFixed(1); }));
+  }
+  function colorCalor(t) { /* t 0..1, normalizado al máximo de la matriz */
+    var stops = [[30, 58, 95], [15, 127, 134], [237, 161, 0], [234, 88, 12], [220, 38, 38]];
+    var x = t * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+    var c = stops[i].map(function (v, j) { return Math.round(v + (stops[i + 1][j] - v) * f); });
+    return 'rgb(' + c.join(',') + ')';
+  }
+  var maxVal = 0;
+  matriz.forEach(function (fila) { fila.forEach(function (v) { if (v > maxVal) maxVal = v; }); });
+  function fmtHora(v) {
+    var total = 8 * 60 + v * 15;
+    return Math.floor(total / 60) + ':' + (total % 60 === 0 ? '00' : total % 60);
+  }
+  function dibujarCalor() {
+    gEje.innerHTML = '';
+    gNivel.innerHTML = '';
+    PILAS.forEach(function (p, i) {
+      texto(gEje, X0 - 8, Y0 + i * (CH + GAP) + CH / 2 + 4, p, { 'text-anchor': 'end', fill: '#586579', 'font-size': 11, 'font-weight': 700 });
+    });
+    for (var h = 0; h <= 8; h++) {
+      var xx = X0 + h * 4 * (CW + GAP) - GAP / 2;
+      texto(gEje, xx, Y0 + 6 * (CH + GAP) + 18, fmtHora(h * 4), { 'text-anchor': 'middle', fill: '#586579', 'font-size': 11 });
+    }
+    for (var vv = 0; vv < VENTANAS; vv++) {
+      for (var pp = 0; pp < 6; pp++) {
+        (function (v, p) {
+          var val = matriz[v][p];
+          var g = el('g', { class: 'celda-calor' + (v === seleccion ? ' sel' : '') }, gNivel);
+          el('rect', { x: X0 + v * (CW + GAP), y: Y0 + p * (CH + GAP), width: CW, height: CH, rx: 3, fill: colorCalor(val / maxVal) }, g);
+          g.addEventListener('mouseenter', function () {
+            seleccion = v;
+            dibujarDetalle();
+            tip.textContent = fmtHora(v) + ' · ' + PILAS[p] + ': ' + val.toFixed(1) + ' min de 15:00';
+            tip.style.opacity = 1;
+            document.querySelectorAll('.celda-calor').forEach(function (c) { c.classList.remove('sel'); });
+            g.classList.add('sel');
+          });
+          g.addEventListener('mousemove', function (e) {
+            var r = svg.getBoundingClientRect();
+            tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 240) + 'px';
+            tip.style.top = (e.clientY - r.top - 10) + 'px';
+          });
+          g.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+          g.addEventListener('click', function () { seleccion = v; vista = 'llama'; actualizarControles(); dibujarLlama(); });
+        })(vv, pp);
+      }
+    }
+    dibujarDetalle();
+  }
+  function dibujarDetalle() {
+    var fila = matriz[seleccion];
+    var top = fila.map(function (v, i) { return { p: PILAS[i], v: v }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 3);
+    detalleEl.innerHTML = 'Ventana <b>' + fmtHora(seleccion) + '</b> · la pila más caliente es <b>' + top[0].p + '</b> (' + top[0].v.toFixed(1) + ' min), seguida de <b>' + top[1].p + '</b> (' + top[1].v.toFixed(1) + ' min) y <b>' + top[2].p + '</b> (' + top[2].v.toFixed(1) + ' min).';
+  }
+  function dibujarLlama() {
+    gEje.innerHTML = '';
+    gNivel.innerHTML = '';
+    var fila = matriz[seleccion];
+    var total = 15;
+    var y = Y0 + 6 * (CH + GAP) + 8;
+    texto(gEje, X0, y - 8, 'Flame graph de la ventana ' + fmtHora(seleccion) + ' — 15:00 repartidos entre las 6 pilas', { fill: '#142033', 'font-size': 12.5, 'font-weight': 700 });
+    var gRoot = el('g', { class: 'mini' }, gNivel);
+    el('rect', { x: X0, y: y, width: 32 * (CW + GAP), height: 34, rx: 4, fill: '#0d2340' }, gRoot);
+    texto(gRoot, X0 + 16 * (CW + GAP), y + 21, 'Ventana ' + fmtHora(seleccion) + ' · 15:00', { 'text-anchor': 'middle', fill: '#fff', 'font-size': 12, 'font-weight': 700 });
+    var pos = X0, yy = y - 40;
+    fila.forEach(function (val, i) {
+      if (val < 0.4) return;
+      var w = (val / total) * 32 * (CW + GAP);
+      var g = el('g', { class: 'mini' }, gNivel);
+      el('rect', { x: pos + 1, y: yy, width: Math.max(0, w - 2), height: 34, rx: 4, fill: COLORES_PILA[PILAS[i]] }, g);
+      if (w > 70) texto(g, pos + w / 2, yy + 21, PILAS[i] + ' ' + val.toFixed(1) + ' min', { 'text-anchor': 'middle', fill: '#fff', 'font-size': 11, 'font-weight': 700 });
+      pos += w;
+    });
+    dibujarDetalle();
+  }
+  function actualizarControles() {
+    document.querySelectorAll('#controles button').forEach(function (b) {
+      b.classList.toggle('activo', b.getAttribute('data-vista') === vista);
+    });
+  }
+  document.getElementById('controles').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    vista = b.getAttribute('data-vista');
+    actualizarControles();
+    if (vista === 'calor') dibujarCalor(); else dibujarLlama();
+  });
+  dibujarCalor();
+})();
+</script>
+</body>
+</html>

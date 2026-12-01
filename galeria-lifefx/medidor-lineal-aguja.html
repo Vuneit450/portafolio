@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medidor lineal con puntero — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .parpadea{animation:parp 1s ease-in-out infinite}
+  @keyframes parp{0%,100%{opacity:1}50%{opacity:.3}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Medidor lineal con puntero · el voltímetro del KPI</h1>
+  <p class="desc">Una regla con zonas de color y un puntero triangular que señala el valor: la medida no es una barra que se llena, es una aguja que apunta. La marca gruesa es la meta.</p>
+  <button id="probar">Probar 72 % (zona roja)</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Medidor lineal con puntero en 87 por ciento y meta en 90">
+    <!-- zonas -->
+    <g>
+      <rect x="60" y="150" width="416" height="34" fill="#e34948" opacity=".55"/>
+      <rect x="476" y="150" width="52" height="34" fill="#eda100" opacity=".65"/>
+      <rect x="528" y="150" width="52" height="34" fill="#1baf7a" opacity=".65"/>
+    </g>
+    <!-- graduación -->
+    <g id="ticks" font-size="11" fill="#9aa9b9" text-anchor="middle"></g>
+    <!-- meta -->
+    <line x1="528" y1="138" x2="528" y2="196" stroke="#e6edf4" stroke-width="4"/>
+    <text x="528" y="126" fill="#e6edf4" font-size="12" text-anchor="middle">meta 90 %</text>
+    <!-- puntero -->
+    <g id="puntero" transform="translate(60,150)">
+      <polygon points="0,0 14,0 7,16" fill="#e6edf4"/>
+      <line x1="7" y1="16" x2="7" y2="34" stroke="#e6edf4" stroke-width="2"/>
+    </g>
+    <g font-size="13" fill="#e6edf4">
+      <text x="60" y="250">Nivel de servicio</text>
+      <text id="cifra" x="60" y="286" font-size="32" font-weight="700">—</text>
+      <text id="zona" x="60" y="320" fill="#eda100" font-size="13">Zona ámbar · a 3 pts de la meta</text>
+    </g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var x0=60, escala=5.2, meta=90;
+  var ticks=document.getElementById('ticks');
+  for(var v=0; v<=100; v+=10){
+    var l=document.createElementNS(NS,'line');
+    l.setAttribute('x1',x0+v*escala); l.setAttribute('x2',x0+v*escala);
+    l.setAttribute('y1',184); l.setAttribute('y2', v%20===0?196:191);
+    l.setAttribute('stroke','#9aa9b9'); l.setAttribute('stroke-width','1');
+    ticks.appendChild(l);
+    if(v%20===0){
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('x',x0+v*escala); t.setAttribute('y',210); t.textContent=v;
+      ticks.appendChild(t);
+    }
+  }
+  var puntero=document.getElementById('puntero'), cifra=document.getElementById('cifra'),
+      zona=document.getElementById('zona');
+  function zonaDe(v){
+    if(v<80) return {nombre:'Zona roja · por debajo del mínimo', color:'#e34948', parp:true};
+    if(v<90) return {nombre:'Zona ámbar · a '+(meta-v)+' pts de la meta', color:'#eda100', parp:false};
+    return {nombre:'Zona verde · en meta ✓', color:'#1baf7a', parp:false};
+  }
+  function fijar(v){
+    puntero.setAttribute('transform','translate('+(x0+v*escala-7)+',150)');
+    cifra.textContent=v+' %';
+    var z=zonaDe(v);
+    zona.textContent=z.nombre; zona.setAttribute('fill',z.color);
+    cifra.setAttribute('fill', z.color);
+    puntero.classList.toggle('parpadea', z.parp && !reduce);
+  }
+  function animar(destino){
+    var inicio=0, t0=null, dur=1400;
+    puntero.classList.remove('parpadea');
+    if(reduce){ fijar(destino); return; }
+    function paso(ts){
+      if(!t0) t0=ts;
+      var k=Math.min(1,(ts-t0)/dur);
+      // sobreimpulso: easeOutBack
+      var c1=1.70158, c3=c1+1;
+      var e=1+c3*Math.pow(k-1,3)+c1*Math.pow(k-1,2);
+      var v=Math.round(inicio+(destino-inicio)*Math.min(1,e));
+      fijar(v);
+      if(k<1) requestAnimationFrame(paso);
+      else { fijar(destino); }
+    }
+    requestAnimationFrame(paso);
+  }
+  var enRojo=false;
+  document.getElementById('probar').addEventListener('click',function(){
+    enRojo=!enRojo;
+    this.textContent=enRojo ? 'Volver a 87 % (zona ámbar)' : 'Probar 72 % (zona roja)';
+    animar(enRojo?72:87);
+  });
+  animar(87);
+})();
+</script>
+</body>
+</html>

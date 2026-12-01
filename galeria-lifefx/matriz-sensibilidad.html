@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabla de sensibilidad de dos vías — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .celda{stroke:#0d1620;stroke-width:2;cursor:pointer;transition:opacity .2s}
+  .celda:hover{stroke:#fff}
+  .celda.base{stroke:#fff;stroke-width:3}
+  .tenue{opacity:.3}
+  @media (prefers-reduced-motion: reduce){*{transition:none}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Tabla de sensibilidad · dos entradas</h1>
+  <p class="desc">Filas = precio (90–110), columnas = volumen (80–120); cada celda es el margen resultante. La celda base (100 × 100) lleva un anillo. El botón cambia la escala de color entre divergente y secuencial.</p>
+  <button id="escala">Ver escala secuencial</button>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Tabla de sensibilidad de dos vías">
+    <g id="lienzo"></g>
+  </svg>
+  <div class="lectura" id="lectura">Celda base: precio 100 × volumen 100 = margen 40. Pasa el cursor por la tabla.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var PRECIOS=[90,95,100,105,110], VOLS=[80,90,100,110,120];
+  var BASE=40;
+  function res(p,v){ return (p-60)*v/100; }
+  var lienzo=document.getElementById('lienzo'), lectura=document.getElementById('lectura');
+  var X0=110,Y0=50,CW=96,CH=56, modo='div';
+  var celdas=[];
+  function colorDiv(v){
+    var t=Math.max(-1,Math.min(1,(v-BASE)/20));
+    // rojo #e34948 -> fondo #14202c -> verde #1baf7a
+    var from=t<0?[227,73,72]:[20,32,44], to=t<0?[20,32,44]:[27,175,122];
+    var a=Math.abs(t);
+    var r=Math.round(from[0]+(to[0]-from[0])*a);
+    var g=Math.round(from[1]+(to[1]-from[1])*a);
+    var b=Math.round(from[2]+(to[2]-from[2])*a);
+    return 'rgb('+r+','+g+','+b+')';
+  }
+  function colorSec(v){
+    var t=(v-24)/(60-24);
+    return 'rgba(20,184,212,'+(0.1+0.85*t).toFixed(2)+')';
+  }
+  function dibujar(){
+    lienzo.innerHTML=''; celdas=[];
+    var t1=document.createElementNS(NS,'text');
+    t1.setAttribute('x',X0+2.5*CW); t1.setAttribute('y',26);
+    t1.setAttribute('fill','#9aa9b9'); t1.setAttribute('font-size','12'); t1.setAttribute('text-anchor','middle');
+    t1.textContent='Volumen →'; lienzo.appendChild(t1);
+    var t2=document.createElementNS(NS,'text');
+    t2.setAttribute('x',20); t2.setAttribute('y',Y0+2.5*CH);
+    t2.setAttribute('fill','#9aa9b9'); t2.setAttribute('font-size','12'); t2.setAttribute('text-anchor','middle');
+    t2.setAttribute('transform','rotate(-90 20 '+(Y0+2.5*CH)+')');
+    t2.textContent='Precio →'; lienzo.appendChild(t2);
+    VOLS.forEach(function(v,ci){
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('x',X0+ci*CW+CW/2); t.setAttribute('y',Y0-8);
+      t.setAttribute('fill','#9aa9b9'); t.setAttribute('font-size','12'); t.setAttribute('text-anchor','middle');
+      t.textContent=v; lienzo.appendChild(t);
+    });
+    PRECIOS.forEach(function(p,fi){
+      var t=document.createElementNS(NS,'text');
+      t.setAttribute('x',X0-8); t.setAttribute('y',Y0+fi*CH+CH/2+4);
+      t.setAttribute('fill','#9aa9b9'); t.setAttribute('font-size','12'); t.setAttribute('text-anchor','end');
+      t.textContent=p; lienzo.appendChild(t);
+      VOLS.forEach(function(v,ci){
+        var val=res(p,v);
+        var g=document.createElementNS(NS,'g');
+        var r=document.createElementNS(NS,'rect');
+        r.setAttribute('x',X0+ci*CW); r.setAttribute('y',Y0+fi*CH);
+        r.setAttribute('width',CW-2); r.setAttribute('height',CH-2);
+        r.setAttribute('fill',modo==='div'?colorDiv(val):colorSec(val));
+        var esBase=p===100&&v===100;
+        r.setAttribute('class','celda'+(esBase?' base':''));
+        g.appendChild(r);
+        var tv=document.createElementNS(NS,'text');
+        tv.setAttribute('x',X0+ci*CW+CW/2); tv.setAttribute('y',Y0+fi*CH+CH/2+5);
+        tv.setAttribute('fill','#e6edf4'); tv.setAttribute('font-size','15'); tv.setAttribute('font-weight','700'); tv.setAttribute('text-anchor','middle');
+        tv.textContent=val.toFixed(0); g.appendChild(tv);
+        (function(p2,v2,val2,fi2,ci2){
+          g.addEventListener('mouseenter',function(){
+            celdas.forEach(function(cd){
+              cd.g.classList.toggle('tenue',!(cd.fi===fi2||cd.ci===ci2));
+            });
+            lectura.textContent='Precio '+p2+' × Volumen '+v2+' = margen '+val2.toFixed(0)+' · '+(val2>BASE?'por encima de la base (+'+(val2-BASE).toFixed(0)+')':val2<BASE?'por debajo de la base ('+(val2-BASE).toFixed(0)+')':'celda base');
+          });
+          g.addEventListener('mouseleave',function(){
+            celdas.forEach(function(cd){cd.g.classList.remove('tenue');});
+          });
+        })(p,v,val,fi,ci);
+        lienzo.appendChild(g);
+        celdas.push({g:g,fi:fi,ci:ci});
+      });
+    });
+  }
+  dibujar();
+  var btn=document.getElementById('escala');
+  btn.addEventListener('click',function(){
+    modo=modo==='div'?'sec':'div';
+    btn.textContent=modo==='div'?'Ver escala secuencial':'Ver escala divergente';
+    dibujar();
+  });
+})();
+</script>
+</body>
+</html>

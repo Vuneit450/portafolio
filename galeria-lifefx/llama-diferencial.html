@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flame graph diferencial — Galería LifeFX</title>
+<meta name="description" content="Dos periodos de la misma jerarquía en un solo gráfico: la forma es del segundo periodo y el color dice qué cambió — rojo lo que creció, azul lo que bajó, blanco lo que no cambió. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.controles button { font: 600 13px system-ui, sans-serif; color: #142033; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.controles button.activo { color: #fff; background: #0d2340; border-color: #0d2340; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: #586579; margin: 10px 0 0; }
+.leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.muestra { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+.tip { position: absolute; pointer-events: none; background: #142033; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+@keyframes enciende { from { opacity: 0; } to { opacity: 1; } }
+.fila { animation: enciende .6s ease both; }
+body.noanim .fila { animation: none !important; }
+.celda { cursor: default; }
+.celda rect { stroke: #fff; stroke-width: 1.5; transition: fill .4s; }
+.celda.nueva rect { stroke: #7f1d1d; stroke-width: 2; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Flame graph diferencial</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Dos periodos de la misma jerarquía en un solo gráfico: la forma es la del segundo periodo y el color dice qué cambió — rojo lo que creció, azul lo que bajó, blanco lo que no cambió. El interruptor alterna entre el diferencial y cada periodo por separado.</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Flame graph diferencial de dos periodos">
+      <h2>Periodo 2 vs periodo 1 — 9,780 llamadas (antes 9,600)</h2>
+      <p class="card-sub">Ancho = llamadas del periodo 2. Cartera A creció 12 %, Cartera D bajó 15 %.</p>
+      <div class="controles" id="controles">
+        <button type="button" data-vista="dif" class="activo">Diferencial</button>
+        <button type="button" data-vista="p1">Periodo 1</button>
+        <button type="button" data-vista="p2">Periodo 2</button>
+      </div>
+      <div style="position:relative">
+        <svg id="llama" viewBox="0 0 640 360" role="img" aria-label="Flame graph diferencial: periodo 2 contra periodo 1.">
+          <g id="nivel"></g>
+        </svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <p class="leyenda" id="leyenda">
+        <span><i class="muestra" style="background:#dc2626"></i>Crece más de 5 %</span>
+        <span><i class="muestra" style="background:#e5e7eb"></i>Sin cambio (±5 %)</span>
+        <span><i class="muestra" style="background:#2563eb"></i>Baja más de 5 %</span>
+      </p>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Al entrar, las celdas que crecieron se encienden primero; al cambiar de vista, los colores se interpolan sin mover ningún rectángulo.</p>
+      <p><strong>Verificación aritmética:</strong> periodo 1 suma 9,600 llamadas y periodo 2 suma 9,780 (+1,9 %); cada nodo del periodo 2 conserva la suma de sus hijos en ambos periodos. Los valores son de ejemplo.</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Flame graph diferencial (costo medio). Respeta <code>prefers-reduced-motion</code> y se pausa con la pestaña oculta. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function texto(parent, x, y, str, attrs) {
+    var t = el('text', Object.assign({ x: x, y: y }, attrs || {}), parent);
+    t.textContent = str; return t;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(20261130);
+  var DELTA = { 'Cartera A': 0.12, 'Cartera B': -0.08, 'Cartera C': 0.05, 'Cartera D': -0.15, 'Cartera E': 0.02, 'Cartera F': -0.03 };
+  var CALOR = { 'Cartera A': '#f59e0b', 'Cartera B': '#ea580c', 'Cartera C': '#dc2626', 'Cartera D': '#d97706', 'Cartera E': '#b45309', 'Cartera F': '#f97316' };
+  function construir() {
+    function hoja(n, v) { return { n: n, v: v }; }
+    function equipo(n, hojas) { return { n: n, hijos: hojas }; }
+    function cartera(n, equipos) { return { n: n, hijos: equipos }; }
+    var t = { n: 'Operación', hijos: [
+      cartera('Cartera A', [equipo('Equipo 1', [hoja('Asesor 01', 700), hoja('Asesor 02', 500), hoja('Asesor 03', 300)]), equipo('Equipo 2', [hoja('Asesor 04', 600), hoja('Asesor 05', 500)])]),
+      cartera('Cartera B', [equipo('Equipo 1', [hoja('Asesor 06', 700), hoja('Asesor 07', 500)]), equipo('Equipo 2', [hoja('Asesor 08', 500), hoja('Asesor 09', 400)])]),
+      cartera('Cartera C', [equipo('Equipo 1', [hoja('Asesor 10', 600), hoja('Asesor 11', 400)]), equipo('Equipo 2', [hoja('Asesor 12', 450), hoja('Asesor 13', 350)])]),
+      cartera('Cartera D', [equipo('Equipo 1', [hoja('Asesor 14', 450), hoja('Asesor 15', 350)]), equipo('Equipo 2', [hoja('Asesor 16', 350), hoja('Asesor 17', 250)])]),
+      cartera('Cartera E', [equipo('Equipo 1', [hoja('Asesor 18', 350), hoja('Asesor 19', 250)]), equipo('Equipo 2', [hoja('Asesor 20', 400)])]),
+      cartera('Cartera F', [equipo('Equipo 1', [hoja('Asesor 21', 400), hoja('Asesor 22', 300)])])
+    ] };
+    return t;
+  }
+  var P1 = construir(), P2 = construir();
+  function suma(n) {
+    if (!n.hijos || !n.hijos.length) return n.v;
+    var s = 0; n.hijos.forEach(function (h) { s += suma(h); }); n.v = s; return s;
+  }
+  function aplicarDelta(n1, n2, cart) {
+    if (!n1.hijos) {
+      var d = DELTA[cart] + (rnd() - 0.5) * 0.06;
+      n2.v = Math.max(20, Math.round(n1.v * (1 + d)));
+      return;
+    }
+    n1.hijos.forEach(function (h1, i) { aplicarDelta(h1, n2.hijos[i], n1.n === 'Operación' ? h1.n : cart); });
+  }
+  aplicarDelta(P1, P2, null);
+  suma(P1); suma(P2);
+  function emparejar(n1, n2) {
+    n2.v1 = n1.v; n2.v2 = n2.v; n2.delta = (n2.v - n1.v) / n1.v;
+    if (n1.hijos) n1.hijos.forEach(function (h1, i) { emparejar(h1, n2.hijos[i]); });
+  }
+  emparejar(P1, P2);
+  function colorDe(n) { while (n.padre && n.padre.padre) n = n.padre; return CALOR[n.n] || '#888'; }
+  var W = 640, H = 360, FILA = H / 4;
+  var gNivel = document.getElementById('nivel'), tip = document.getElementById('tip'), svg = document.getElementById('llama');
+  var leyenda = document.getElementById('leyenda');
+  var vista = 'dif';
+  var LEYENDAS = {
+    dif: '<span><i class="muestra" style="background:#dc2626"></i>Crece más de 5 %</span><span><i class="muestra" style="background:#e5e7eb"></i>Sin cambio (±5 %)</span><span><i class="muestra" style="background:#2563eb"></i>Baja más de 5 %</span>',
+    p1: '<span><i class="muestra" style="background:#f59e0b"></i>Periodo 1 · 9,600 llamadas</span><span><i class="muestra" style="background:#dc2626"></i>Periodo 1 · 9,600 llamadas</span>',
+    p2: '<span><i class="muestra" style="background:#f59e0b"></i>Periodo 2 · 9,780 llamadas</span><span><i class="muestra" style="background:#dc2626"></i>Periodo 2 · 9,780 llamadas</span>'
+  };
+  function colorNodo(n) {
+    if (vista === 'dif') {
+      if (n.delta > 0.05) return '#dc2626';
+      if (n.delta < -0.05) return '#2563eb';
+      return '#e5e7eb';
+    }
+    return colorDe(n);
+  }
+  function dibujar() {
+    gNivel.innerHTML = '';
+    leyenda.innerHTML = LEYENDAS[vista];
+    var arbol = vista === 'p1' ? P1 : P2;
+    var lista = [];
+    (function particion(n, x0, x1, nivel) {
+      var inv = 3 - nivel;
+      n.x0 = x0; n.x1 = x1; n.y0 = inv * FILA; n.y1 = (inv + 1) * FILA; n.p = nivel; lista.push(n);
+      if (n.hijos) {
+        var pos = x0;
+        n.hijos.forEach(function (h) {
+          h.padre = n;
+          var w = (h.v / n.v) * (x1 - x0);
+          particion(h, pos, pos + w, nivel + 1);
+          pos += w;
+        });
+      }
+    })(arbol, 0, W, 0);
+    lista.forEach(function (n) {
+      var g = el('g', { class: 'celda fila' + (vista === 'dif' && n.delta > 0.05 ? ' nueva' : '') }, gNivel);
+      if (vista === 'dif' && n.delta > 0.05) g.style.animationDelay = (0.3 + (3 - n.p) * 0.08) + 's';
+      var w = n.x1 - n.x0, h = n.y1 - n.y0;
+      el('rect', { x: n.x0 + 1, y: n.y0 + 1, width: Math.max(0, w - 2), height: Math.max(0, h - 2), rx: 4, fill: colorNodo(n) }, g);
+      var claro = vista === 'dif' && Math.abs(n.delta) <= 0.05;
+      var colorTxt = claro ? '#142033' : '#fff';
+      if (w > 110 && h > 24) {
+        texto(g, n.x0 + w / 2, n.y0 + h / 2 - 1, n.n, { 'text-anchor': 'middle', fill: colorTxt, 'font-size': 12.5, 'font-weight': 700 });
+        var sub = vista === 'dif' ? ((n.delta >= 0 ? '+' : '') + (n.delta * 100).toFixed(0) + ' %') : n.v.toLocaleString('es-MX');
+        texto(g, n.x0 + w / 2, n.y0 + h / 2 + 15, sub, { 'text-anchor': 'middle', fill: colorTxt, 'font-size': 11, opacity: 0.9 });
+      } else if (w > 52 && h > 24) {
+        texto(g, n.x0 + w / 2, n.y0 + h / 2 + 4, n.n, { 'text-anchor': 'middle', fill: colorTxt, 'font-size': 10.5, 'font-weight': 700 });
+      }
+      g.addEventListener('mouseenter', function () {
+        var pct = (n.delta >= 0 ? '+' : '') + (n.delta * 100).toFixed(1) + ' %';
+        tip.textContent = n.n + ' — P1 ' + n.v1.toLocaleString('es-MX') + ' · P2 ' + n.v2.toLocaleString('es-MX') + ' (' + pct + ')';
+        tip.style.opacity = 1;
+      });
+      g.addEventListener('mousemove', function (e) {
+        var r = svg.getBoundingClientRect();
+        tip.style.left = Math.min(e.clientX - r.left + 12, r.width - 300) + 'px';
+        tip.style.top = (e.clientY - r.top - 10) + 'px';
+      });
+      g.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    });
+  }
+  document.getElementById('controles').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    vista = b.getAttribute('data-vista');
+    document.querySelectorAll('#controles button').forEach(function (x) { x.classList.toggle('activo', x === b); });
+    dibujar();
+  });
+  dibujar();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de riesgo 5×5 — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  .celda{stroke:#0d1620;stroke-width:2;cursor:pointer}
+  .celda:hover{filter:brightness(1.35)}
+  .celda.encender{animation:encender .7s ease-out both}
+  @keyframes encender{from{opacity:0}to{opacity:1}}
+  .punto{cursor:pointer}
+  .punto circle{stroke:#0d1620;stroke-width:2}
+  .punto text{fill:#0d1620;font-size:11px;font-weight:700;text-anchor:middle;pointer-events:none}
+  .punto.caer{animation:caer .8s cubic-bezier(.34,1.56,.64,1) both}
+  @keyframes caer{from{transform:translateY(-240px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#9aa9b9;margin-top:10px}
+  .leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz de riesgo 5×5 · probabilidad × impacto</h1>
+  <p class="desc">12 riesgos ubicados por probabilidad (rara → casi segura) e impacto (insignificante → severo). El puntaje es probabilidad × impacto y las celdas se agrupan en 4 bandas. Pasa el cursor por un punto para ver su detalle.</p>
+  <svg viewBox="0 0 640 400" role="img" aria-label="Matriz de riesgo 5 por 5">
+    <g id="rejilla"></g>
+    <g id="puntos"></g>
+    <text x="345" y="392" fill="#9aa9b9" font-size="12" text-anchor="middle">Impacto →</text>
+    <text x="18" y="205" fill="#9aa9b9" font-size="12" text-anchor="middle" transform="rotate(-90 18 205)">Probabilidad →</text>
+  </svg>
+  <div class="leyenda">
+    <span><i style="background:#1baf7a"></i>Baja (1–4)</span>
+    <span><i style="background:#eda100"></i>Moderada (5–9)</span>
+    <span><i style="background:#eb6834"></i>Alta (10–15)</span>
+    <span><i style="background:#e34948"></i>Crítica (16–25)</span>
+  </div>
+  <div class="lectura" id="lectura">Pasa el cursor por un riesgo para ver su puntaje y responsable.</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var X0=90,Y0=20,CW=102,CH=62;
+  var IMP=['Insignificante','Menor','Moderado','Mayor','Severo'];
+  var PROB=['Rara','Improbable','Posible','Probable','Casi segura'];
+  function banda(s){return s<=4?'#1baf7a':s<=9?'#eda100':s<=15?'#eb6834':'#e34948';}
+  function nombreBanda(s){return s<=4?'Baja':s<=9?'Moderada':s<=15?'Alta':'Crítica';}
+  var riesgos=[
+    {n:1,t:'Retraso de proveedor',p:4,i:4,r:'Logística'},
+    {n:2,t:'Caída de sistema',p:2,i:5,r:'TI'},
+    {n:3,t:'Fuga de talento',p:3,i:3,r:'RRHH'},
+    {n:4,t:'Cambio de norma',p:2,i:4,r:'Legal'},
+    {n:5,t:'Ciberataque',p:1,i:5,r:'TI'},
+    {n:6,t:'Falla de energía',p:3,i:2,r:'Operaciones'},
+    {n:7,t:'Demanda baja',p:4,i:2,r:'Comercial'},
+    {n:8,t:'Error de facturación',p:5,i:2,r:'Finanzas'},
+    {n:9,t:'Proveedor único',p:3,i:4,r:'Logística'},
+    {n:10,t:'Rotación alta',p:4,i:3,r:'RRHH'},
+    {n:11,t:'Incidente de datos',p:1,i:4,r:'TI'},
+    {n:12,t:'Huelga de transporte',p:2,i:3,r:'Logística'}
+  ];
+  var rej=document.getElementById('rejilla');
+  var ordenBanda=['#1baf7a','#eda100','#eb6834','#e34948'];
+  for(var p=5;p>=1;p--){
+    for(var i=1;i<=5;i++){
+      var s=p*i, x=X0+(i-1)*CW, y=Y0+(5-p)*CH;
+      var r=document.createElementNS(NS,'rect');
+      r.setAttribute('x',x); r.setAttribute('y',y);
+      r.setAttribute('width',CW-2); r.setAttribute('height',CH-2);
+      r.setAttribute('fill',banda(s)); r.setAttribute('fill-opacity','.55');
+      r.setAttribute('class','celda'+(reduce?'':' encender'));
+      if(!reduce) r.style.animationDelay=(ordenBanda.indexOf(banda(s))*0.25+0.05*(i+p))+'s';
+      var t=document.createElementNS(NS,'title');
+      t.textContent='Probabilidad '+p+' × Impacto '+i+' = '+s+' · '+nombreBanda(s);
+      r.appendChild(t); rej.appendChild(r);
+    }
+  }
+  // ejes
+  for(var k=0;k<5;k++){
+    var tx=document.createElementNS(NS,'text');
+    tx.setAttribute('x',X0+k*CW+CW/2); tx.setAttribute('y',Y0+5*CH+18);
+    tx.setAttribute('fill','#9aa9b9'); tx.setAttribute('font-size','11'); tx.setAttribute('text-anchor','middle');
+    tx.textContent=(k+1)+' · '+IMP[k]; rej.appendChild(tx);
+    var ty=document.createElementNS(NS,'text');
+    ty.setAttribute('x',X0-8); ty.setAttribute('y',Y0+k*CH+CH/2+4);
+    ty.setAttribute('fill','#9aa9b9'); ty.setAttribute('font-size','11'); ty.setAttribute('text-anchor','end');
+    ty.textContent=(5-k)+' · '+PROB[4-k]; rej.appendChild(ty);
+  }
+  var capa=document.getElementById('puntos'), lectura=document.getElementById('lectura');
+  var usados={};
+  riesgos.forEach(function(rg,idx){
+    var key=rg.p+'-'+rg.i; usados[key]=(usados[key]||0)+1;
+    var off=usados[key]-1;
+    var cx=X0+(rg.i-1)*CW+CW/2+((off%2)?-16:16)*(off?1:0);
+    var cy=Y0+(5-rg.p)*CH+CH/2+((off>=2)?14:-14)*(off?1:0);
+    var g=document.createElementNS(NS,'g');
+    g.setAttribute('class','punto'+(reduce?'':' caer'));
+    if(!reduce) g.style.animationDelay=(0.6+idx*0.08)+'s';
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',cx); c.setAttribute('cy',cy); c.setAttribute('r',13);
+    c.setAttribute('fill','#e6edf4');
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',cx); t.setAttribute('y',cy+4); t.textContent=rg.n;
+    g.appendChild(c); g.appendChild(t);
+    g.addEventListener('mouseenter',function(){
+      var s=rg.p*rg.i;
+      lectura.textContent='Riesgo '+rg.n+' · '+rg.t+' — Probabilidad '+rg.p+' × Impacto '+rg.i+' = '+s+' · Banda '+nombreBanda(s)+' · Responsable: '+rg.r;
+    });
+    capa.appendChild(g);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de dispersión — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .lectura{font-size:13px;color:#e6edf4;background:#0d1620;border:1px solid #263445;border-radius:8px;padding:8px 12px;margin-top:12px;min-height:36px}
+  .controles{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .controles label{font-size:13px;color:#9aa9b9}
+  select{background:#0d1620;color:#e6edf4;border:1px solid #263445;border-radius:8px;padding:6px 10px;font-size:13px}
+  .celda{cursor:pointer}
+  .celda:hover rect.fondo{stroke:#14b8d4;stroke-width:2}
+  .celda.seleccionada rect.fondo{stroke:#14b8d4;stroke-width:2}
+  .punto{animation:entrar .5s ease-out both}
+  @keyframes entrar{from{opacity:0}to{opacity:.85}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Matriz de dispersión · 4 métricas</h1>
+  <p class="desc">60 puntos, cada celda fuera de la diagonal es el scatter de una pareja de métricas y la diagonal lleva su histograma. Pica una celda para ampliarla con su línea de tendencia.</p>
+  <div class="controles">
+    <label for="grupo">Color por turno</label>
+    <select id="grupo">
+      <option value="todos">Todos (un color)</option>
+      <option value="turno">Por turno</option>
+    </select>
+    <span id="detalleTitulo" style="font-size:13px;color:#9aa9b9">Pica una celda para verla en grande.</span>
+  </div>
+  <svg id="matriz" viewBox="0 0 640 420" role="img" aria-label="Matriz de dispersión"></svg>
+  <svg id="detalle" viewBox="0 0 640 230" role="img" aria-label="Detalle de la pareja seleccionada" style="margin-top:12px"></svg>
+  <div class="lectura" id="lectura">NS, TMO, ASA y NPS · 60 puntos de ejemplo (20 por turno).</div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var MET=['NS','TMO','ASA','NPS'];
+  var GRUPOS=['Mañana','Tarde','Noche'];
+  var COLORES={todos:'#14b8d4','Mañana':'#2a78d6','Tarde':'#eda100','Noche':'#6250d6'};
+  // generador determinista
+  var seed=42;
+  function rnd(){ seed=(seed*1103515245+12345)%2147483648; return seed/2147483648; }
+  var puntos=[];
+  for(var i=0;i<60;i++){
+    var ns=78+rnd()*22;
+    puntos.push({
+      ns:ns,
+      tmo:300+(100-ns)*15+rnd()*120,
+      asa:5+(100-ns)*0.8+rnd()*15,
+      nps:-20+(ns-78)*3+rnd()*30-15,
+      grupo:GRUPOS[i%3]
+    });
+  }
+  var claves=['ns','tmo','asa','nps'];
+  var min={}, max={};
+  claves.forEach(function(k){
+    min[k]=Math.min.apply(null,puntos.map(function(p){return p[k];}));
+    max[k]=Math.max.apply(null,puntos.map(function(p){return p[k];}));
+  });
+  var porTurno=false, sel=null;
+  var X0=40,Y0=30,CW=148,CH=92;
+  var matriz=document.getElementById('matriz'), det=document.getElementById('detalle');
+  var lectura=document.getElementById('lectura'), titulo=document.getElementById('detalleTitulo');
+  function esc(k,v,w){ return (v-min[k])/(max[k]-min[k])*w; }
+  function dibujarMatriz(){
+    matriz.innerHTML='';
+    for(var f=0;f<4;f++){
+      var lf=document.createElementNS(NS,'text');
+      lf.setAttribute('x',X0-6); lf.setAttribute('y',Y0+f*CH+CH/2+4);
+      lf.setAttribute('fill','#9aa9b9'); lf.setAttribute('font-size','11'); lf.setAttribute('text-anchor','end');
+      lf.textContent=MET[f]; matriz.appendChild(lf);
+      var lc=document.createElementNS(NS,'text');
+      lc.setAttribute('x',X0+f*CW+CW/2); lc.setAttribute('y',Y0-8);
+      lc.setAttribute('fill','#9aa9b9'); lc.setAttribute('font-size','11'); lc.setAttribute('text-anchor','middle');
+      lc.textContent=MET[f]; matriz.appendChild(lc);
+      for(var c=0;c<4;c++){
+        var g=document.createElementNS(NS,'g');
+        g.setAttribute('class','celda'+(sel&&sel[0]===f&&sel[1]===c?' seleccionada':''));
+        var fondo=document.createElementNS(NS,'rect');
+        fondo.setAttribute('x',X0+c*CW); fondo.setAttribute('y',Y0+f*CH);
+        fondo.setAttribute('width',CW-2); fondo.setAttribute('height',CH-2);
+        fondo.setAttribute('fill','#0d1620'); fondo.setAttribute('stroke','#263445');
+        fondo.setAttribute('class','fondo');
+        g.appendChild(fondo);
+        if(f===c){
+          // histograma
+          var bins=[0,0,0,0,0,0];
+          puntos.forEach(function(p){
+            var b=Math.min(5,Math.floor((p[claves[f]]-min[claves[f]])/(max[claves[f]]-min[claves[f]])*6));
+            bins[b]++;
+          });
+          var bw=(CW-8)/6, mh=Math.max.apply(null,bins);
+          bins.forEach(function(b,bi){
+            var r=document.createElementNS(NS,'rect');
+            r.setAttribute('x',X0+c*CW+4+bi*bw);
+            r.setAttribute('y',Y0+f*CH+CH-6-(b/mh)*(CH-16));
+            r.setAttribute('width',bw-2); r.setAttribute('height',(b/mh)*(CH-16));
+            r.setAttribute('fill','#2a78d6'); r.setAttribute('fill-opacity','.8');
+            g.appendChild(r);
+          });
+        }else{
+          puntos.forEach(function(p,pi){
+            var cx=X0+c*CW+4+esc(claves[c],p[claves[c]],CW-10);
+            var cy=Y0+f*CH+CH-4-esc(claves[f],p[claves[f]],CH-10);
+            var pt=document.createElementNS(NS,'circle');
+            pt.setAttribute('cx',cx); pt.setAttribute('cy',cy); pt.setAttribute('r',2.6);
+            pt.setAttribute('fill',porTurno?COLORES[p.grupo]:COLORES.todos);
+            pt.setAttribute('fill-opacity','.85');
+            pt.setAttribute('class',reduce?'':'punto');
+            if(!reduce) pt.style.animationDelay=(pi*0.008)+'s';
+            g.appendChild(pt);
+          });
+        }
+        (function(f2,c2){
+          g.addEventListener('click',function(){
+            if(f2===c2) return;
+            sel=[f2,c2];
+            dibujarMatriz(); dibujarDetalle();
+          });
+        })(f,c);
+        matriz.appendChild(g);
+      }
+    }
+  }
+  function dibujarDetalle(){
+    det.innerHTML='';
+    if(!sel){ return; }
+    var f=sel[0], c=sel[1];
+    var kx=claves[c], ky=claves[f];
+    var X=70,Y=20,W=520,H=170;
+    titulo.textContent=MET[c]+' (horizontal) × '+MET[f]+' (vertical) · línea de tendencia en vivo';
+    // ejes
+    var ej=document.createElementNS(NS,'g');
+    ej.setAttribute('stroke','#263445');
+    [[X,Y,X,Y+H],[X,Y+H,X+W,Y+H]].forEach(function(l){
+      var ln=document.createElementNS(NS,'line');
+      ln.setAttribute('x1',l[0]); ln.setAttribute('y1',l[1]);
+      ln.setAttribute('x2',l[2]); ln.setAttribute('y2',l[3]);
+      ej.appendChild(ln);
+    });
+    det.appendChild(ej);
+    // regresión lineal
+    var mx=0,my=0;
+    puntos.forEach(function(p){mx+=p[kx];my+=p[ky];});
+    mx/=60; my/=60;
+    var num=0,den=0;
+    puntos.forEach(function(p){num+=(p[kx]-mx)*(p[ky]-my); den+=(p[kx]-mx)*(p[kx]-mx);});
+    var b=den?num/den:0, a=my-b*mx;
+    var r2=0, ssTot=0;
+    puntos.forEach(function(p){var pr=a+b*p[kx]; r2+=(p[ky]-pr)*(p[ky]-pr); ssTot+=(p[ky]-my)*(p[ky]-my);});
+    var R2=ssTot?(1-r2/ssTot):0;
+    var l1=document.createElementNS(NS,'line');
+    l1.setAttribute('x1',X); l1.setAttribute('y1',Y+H-esc(ky,a+b*min[kx],H));
+    l1.setAttribute('x2',X+W); l1.setAttribute('y2',Y+H-esc(ky,a+b*max[kx],H));
+    l1.setAttribute('stroke','#eb6834'); l1.setAttribute('stroke-width','2');
+    det.appendChild(l1);
+    puntos.forEach(function(p){
+      var pt=document.createElementNS(NS,'circle');
+      pt.setAttribute('cx',X+esc(kx,p[kx],W)); pt.setAttribute('cy',Y+H-esc(ky,p[ky],H));
+      pt.setAttribute('r',4); pt.setAttribute('fill',porTurno?COLORES[p.grupo]:COLORES.todos);
+      pt.setAttribute('fill-opacity','.85');
+      var tt=document.createElementNS(NS,'title');
+      tt.textContent=MET[c]+' '+p[kx].toFixed(1)+' · '+MET[f]+' '+p[ky].toFixed(1)+' · Turno '+p.grupo;
+      pt.appendChild(tt);
+      det.appendChild(pt);
+    });
+    var lx=document.createElementNS(NS,'text');
+    lx.setAttribute('x',X+W/2); lx.setAttribute('y',Y+H+18);
+    lx.setAttribute('fill','#9aa9b9'); lx.setAttribute('font-size','11'); lx.setAttribute('text-anchor','middle');
+    lx.textContent=MET[c]+' ('+min[kx].toFixed(0)+' – '+max[kx].toFixed(0)+')'; det.appendChild(lx);
+    var ly=document.createElementNS(NS,'text');
+    ly.setAttribute('x',16); ly.setAttribute('y',Y+H/2);
+    ly.setAttribute('fill','#9aa9b9'); ly.setAttribute('font-size','11'); ly.setAttribute('text-anchor','middle');
+    ly.setAttribute('transform','rotate(-90 16 '+(Y+H/2)+')');
+    ly.textContent=MET[f]+' ('+min[ky].toFixed(0)+' – '+max[ky].toFixed(0)+')'; det.appendChild(ly);
+    lectura.textContent=MET[c]+' × '+MET[f]+' · R² = '+R2.toFixed(2)+' · pendiente '+(b>=0?'+':'')+b.toFixed(2)+' · 60 puntos';
+  }
+  document.getElementById('grupo').addEventListener('change',function(e){
+    porTurno=e.target.value==='turno';
+    dibujarMatriz(); dibujarDetalle();
+  });
+  dibujarMatriz();
+  sel=[1,0]; dibujarMatriz(); dibujarDetalle();
+})();
+</script>
+</body>
+</html>

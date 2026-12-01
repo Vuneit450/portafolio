@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI comparador triple — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .demo{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:18px}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .triple{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center}
+  .col .etiqueta{font-size:12px;color:#9aa9b9;text-transform:uppercase;letter-spacing:.04em}
+  .col .cifra{font-size:32px;font-weight:700;line-height:1.1;margin-top:4px}
+  .col.actual .cifra{color:#14b8d4}
+  .col .sub{font-size:12px;color:#5f7285;margin-top:4px}
+  .mancuerna{width:100%;height:78px;display:block;margin-top:10px}
+  .mancuerna .conector{stroke:#14b8d4;stroke-width:3;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:dibuja 1.2s ease-out .3s forwards}
+  .mancuerna .punto{opacity:0;animation:pop .4s ease-out forwards}
+  .mancuerna .punto.ant{animation-delay:.3s}
+  .mancuerna .punto.act{animation-delay:1.3s}
+  @keyframes dibuja{to{stroke-dashoffset:0}}
+  @keyframes pop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+  .delta-linea{font-size:13px;font-weight:700;color:#1baf7a;text-align:center;margin-top:2px}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.mancuerna .punto{opacity:1}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>KPI comparador triple · actual, anterior y meta en tres cifras</h1>
+  <p class="desc">Un KPI con sus tres referencias juntas, sin hacer cuentas: la mini mancuerna une actual con anterior y el punto «actual» es verde si superó al anterior. Distinto del dumbbell solo: aquí la mancuerna es el elemento de comparación dentro de una tarjeta de 3 cifras.</p>
+  <div class="kpi">
+    <h2>Nivel de servicio</h2>
+    <div class="triple">
+      <div class="col actual"><div class="etiqueta">Actual</div><div class="cifra" id="vActual">0,0 %</div><div class="sub">este mes</div></div>
+      <div class="col"><div class="etiqueta">Anterior</div><div class="cifra" id="vAnt">0,0 %</div><div class="sub">mes anterior</div></div>
+      <div class="col"><div class="etiqueta">Meta</div><div class="cifra">90,0 %</div><div class="sub">estándar</div></div>
+    </div>
+    <svg class="mancuerna" viewBox="0 0 640 78" id="mancuerna" preserveAspectRatio="none"></svg>
+    <div class="delta-linea">↑ +1,8 pts vs mes anterior · faltan 1,4 pts para la meta</div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  function contar(el,val,fmt,dur){
+    if(reduce){el.textContent=fmt(val);return;}
+    var t0=null;
+    function paso(ts){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=fmt(val*e);
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  function fmt(v){return (Math.round(v*10)/10).toString().replace('.',',')+' %';}
+  contar(document.getElementById('vActual'),88.6,fmt,1300);
+  contar(document.getElementById('vAnt'),86.8,fmt,1300);
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('mancuerna');
+  // escala 80–95 % → x 40–600
+  var X=function(v){return 40+(v-80)/15*560;};
+  var y=34;
+  var linea=document.createElementNS(NS,'line');
+  linea.setAttribute('x1',X(86.8));linea.setAttribute('x2',X(88.6));
+  linea.setAttribute('y1',y);linea.setAttribute('y2',y);
+  linea.setAttribute('class','conector');
+  var pAnt=document.createElementNS(NS,'circle');
+  pAnt.setAttribute('cx',X(86.8));pAnt.setAttribute('cy',y);pAnt.setAttribute('r','9');
+  pAnt.setAttribute('fill','#9aa9b9');pAnt.setAttribute('class','punto ant');
+  var pAct=document.createElementNS(NS,'circle');
+  pAct.setAttribute('cx',X(88.6));pAct.setAttribute('cy',y);pAct.setAttribute('r','9');
+  pAct.setAttribute('fill','#1baf7a');pAct.setAttribute('class','punto act');
+  var tAnt=document.createElementNS(NS,'text');
+  tAnt.setAttribute('x',X(86.8));tAnt.setAttribute('y',y+30);tAnt.setAttribute('fill','#9aa9b9');tAnt.setAttribute('font-size','12');tAnt.setAttribute('text-anchor','middle');
+  tAnt.textContent='86,8 %';
+  var tAct=document.createElementNS(NS,'text');
+  tAct.setAttribute('x',X(88.6));tAct.setAttribute('y',y+30);tAct.setAttribute('fill','#1baf7a');tAct.setAttribute('font-size','12');tAct.setAttribute('font-weight','700');tAct.setAttribute('text-anchor','middle');
+  tAct.textContent='88,6 %';
+  svg.appendChild(linea);svg.appendChild(pAnt);svg.appendChild(pAct);svg.appendChild(tAnt);svg.appendChild(tAct);
+  if(reduce){linea.style.strokeDasharray='none';linea.style.strokeDashoffset='0';}
+  else{var len=Math.abs(X(88.6)-X(86.8));linea.style.setProperty('--len',len);}
+})();
+</script>
+</body>
+</html>

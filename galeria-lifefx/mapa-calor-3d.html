@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de calor 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mapa de calor 3D</h1>
+  <p class="sub">Un campo de calor continuo sobre un plano inclinado: el color es el valor y la altura también es el valor. Las celdas son contiguas y forman un terreno de color sin huecos. Pasa el cursor: la celda se eleva y lee su valor.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Mapa de calor 3D: valor por fila y columna"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:245,s:22,theta0:-0.35});
+  var M=FX3.matrizCalor(), COLS=12, ROWS=12, H=2.2;
+  var cells=[], hovered=null;
+  function draw(now,t){
+    var g=sc.reduced?1:Math.min(1,t/1.2);
+    g=g*g*(3-2*g);
+    sc.clear();
+    var p0=sc.proj(-0.6,-0.6,0), p1=sc.proj(COLS+0.6,-0.6,0), p2=sc.proj(COLS+0.6,ROWS+0.6,0), p3=sc.proj(-0.6,ROWS+0.6,0);
+    svg.appendChild(sc.poly([p0,p1,p2,p3],'#e8eef3'));
+    cells=[];
+    for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+      var lift=(hovered && hovered.c===c && hovered.r===r)?0.22:0;
+      var z=M[r][c]/100*H*g+lift;
+      var a=sc.proj(c,r,z), b=sc.proj(c+1,r,z), d=sc.proj(c+1,r+1,z), e=sc.proj(c,r+1,z);
+      var depth=(a[2]+b[2]+d[2]+e[2])/4;
+      cells.push({pts:[a,b,d,e],depth:depth,c:c,r:r,v:M[r][c],
+        cx:(a[0]+b[0]+d[0]+e[0])/4, cy:(a[1]+b[1]+d[1]+e[1])/4});
+    }
+    cells.sort(function(x,y){return x.depth-y.depth;});
+    cells.forEach(function(cell){
+      var isHov=hovered && hovered.c===cell.c && hovered.r===cell.r;
+      svg.appendChild(sc.poly(cell.pts,FX3.ramp(cell.v/100),1,
+        isHov?{stroke:'#eb6834','stroke-width':'2'}:undefined));
+    });
+    for(var c2=0;c2<COLS;c2+=2){
+      var pa=sc.proj(c2+0.5,-0.95,0);
+      var tx=sc.el('text',{x:pa[0],y:pa[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      tx.textContent='C'+(c2+1); svg.appendChild(tx);
+    }
+    for(var r2=0;r2<ROWS;r2+=2){
+      var pb=sc.proj(-0.95,r2+0.5,0);
+      var ty=sc.el('text',{x:pb[0]-6,y:pb[1]+4,'text-anchor':'end','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      ty.textContent='F'+(r2+1); svg.appendChild(ty);
+    }
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(cells,sp[0],sp[1],30);
+    if(best){ hovered={c:best.c,r:best.r}; sc.showTip(best.cx,best.cy,'Fila '+(best.r+1)+' · Col '+(best.c+1)+' · '+best.v,sp[2]); }
+    else { hovered=null; tip.style.opacity=0; }
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

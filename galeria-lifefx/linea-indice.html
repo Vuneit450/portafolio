@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea indexada a 100 — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--navy:#0D2340;--teal:#14B8D4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#0f7f86;background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.seg .lbl{font-size:13px;color:var(--mut);margin-right:2px}
+.seg button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.seg button.active{background:var(--navy);border-color:var(--navy);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.seg button.ser[aria-pressed="true"]{background:#e7f3f3;border-color:var(--teal);color:#0f7f86}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.note b{color:var(--navy)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Línea indexada a 100</h1>
+  <p class="sub">Tres series de niveles muy distintos, rebasadas a 100 en el inicio del periodo elegido: se compara el CRECIMIENTO relativo, no el nivel. Al cambiar de agregación, las líneas se re-anclan a 100 y se re-dibujan desde ahí.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <div class="seg" role="group" aria-label="Agregación">
+      <span class="lbl">Periodo:</span>
+      <button type="button" data-agg="dia" class="active">Día</button>
+      <button type="button" data-agg="semana">Semana</button>
+      <button type="button" data-agg="mes">Mes</button>
+    </div>
+    <div class="seg" role="group" aria-label="Series">
+      <span class="lbl">Series:</span>
+      <button type="button" class="ser" data-ser="0" aria-pressed="true">Serie A</button>
+      <button type="button" class="ser" data-ser="1" aria-pressed="true">Serie B</button>
+      <button type="button" class="ser" data-ser="2" aria-pressed="true">Serie C</button>
+    </div>
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Líneas indexadas a 100"></svg>
+    <div class="note" id="note"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  "use strict";
+  var NS='http://www.w3.org/2000/svg';
+  var W=640,H=360,PL=46,PR=14,PT=16,PB=32,plotW=W-PL-PR,plotH=H-PT-PB;
+  var svg=document.getElementById('chart'), noteEl=document.getElementById('note');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var animating=false;
+  var COLORS=['#2a78d6','#1baf7a','#eda100'];
+  var NAMES=['Serie A','Serie B','Serie C'];
+
+  function mulberry32(a){return function(){a|=0;a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+  var rand=mulberry32(20261130);
+  /* tres series con niveles muy distintos (6, 60 y 600) */
+  var RAW=[];
+  for(var s=0;s<3;s++){
+    var base=[6,60,600][s], amp=[1.2,9,80][s], trend=[0.02,0.12,1.1][s], arr=[];
+    for(var d=0;d<360;d++){
+      var v=base+amp*Math.sin(2*Math.PI*d/11+s)+trend*d+(rand()-0.5)*amp*1.4;
+      arr.push(Math.max(base*0.4,v));
+    }
+    RAW.push(arr);
+  }
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  function meanOf(arr,a,b){ var s=0; for(var i=a;i<b;i++) s+=arr[i]; return s/(b-a); }
+  function aggSeries(aggName){
+    /* devuelve por serie una lista de valores medios por periodo */
+    var out=[],s,i;
+    for(s=0;s<3;s++){
+      var vals=[];
+      if(aggName==='dia'){ for(i=330;i<360;i++) vals.push(RAW[s][i]); }
+      else if(aggName==='semana'){ for(i=0;i<12;i++) vals.push(meanOf(RAW[s],276+i*7,276+i*7+7)); }
+      else { for(i=0;i<12;i++) vals.push(meanOf(RAW[s],i*30,i*30+30)); }
+      var b0=vals[0];
+      out.push(vals.map(function(v){ return Math.round(v/b0*1000)/10; }));
+    }
+    return out;
+  }
+  function labels(aggName){
+    if(aggName==='dia'){ var o=[]; for(var i=1;i<=30;i++) o.push(String(i)); return o; }
+    if(aggName==='semana'){ var o2=[]; for(var i=1;i<=12;i++) o2.push('S'+i); return o2; }
+    return MESES.slice();
+  }
+  function el(t,a,parent){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+  var gridG=el('g',{}), xG=el('g',{}), linesG=el('g',{});
+  function drawGrid(ymin,ymax){
+    while(gridG.firstChild) gridG.removeChild(gridG.firstChild);
+    for(var i=0;i<=4;i++){
+      var v=ymin+(ymax-ymin)*i/4, y=PT+plotH*(1-i/4);
+      el('line',{x1:PL,y1:y,x2:W-PR,y2:y,stroke:'#dde3ea','stroke-width':1},gridG);
+      var t=el('text',{x:PL-6,y:y+4,'text-anchor':'end'},gridG); t.textContent=Math.round(v);
+    }
+    el('line',{x1:PL,y1:PT+plotH,x2:W-PR,y2:PT+plotH,stroke:'#dde3ea','stroke-width':1.5},gridG);
+  }
+  function drawX(labs){
+    while(xG.firstChild) xG.removeChild(xG.firstChild);
+    labs.forEach(function(lab,i){
+      var t=el('text',{x:PL+(i+0.5)/labs.length*plotW,y:H-8,'text-anchor':'middle'},xG); t.textContent=lab;
+    });
+  }
+  function ptsOf(vals,ymin,ymax){
+    return vals.map(function(v,i){ return {x:PL+(i+0.5)/vals.length*plotW, y:PT+plotH*(1-(v-ymin)/(ymax-ymin))}; });
+  }
+  function resample(pts,N){
+    if(pts.length===N) return pts.map(function(p){return {x:p.x,y:p.y};});
+    var out=[],i;
+    for(i=0;i<N;i++){
+      var pos=i/(N-1)*(pts.length-1), lo=Math.floor(pos), hi=Math.min(pts.length-1,lo+1), f=pos-lo;
+      out.push({x:pts[lo].x+(pts[hi].x-pts[lo].x)*f, y:pts[lo].y+(pts[hi].y-pts[lo].y)*f});
+    }
+    return out;
+  }
+  function pathD(pts){ return 'M '+pts.map(function(p){return p.x.toFixed(1)+' '+p.y.toFixed(1);}).join(' L '); }
+  function renderLines(allPts,vis){
+    while(linesG.firstChild) linesG.removeChild(linesG.firstChild);
+    allPts.forEach(function(pts,si){
+      if(!vis[si]) return;
+      el('path',{d:pathD(pts),fill:'none',stroke:COLORS[si],'stroke-width':2.5,'stroke-linejoin':'round','stroke-linecap':'round'},linesG);
+      var last=pts[pts.length-1];
+      el('circle',{cx:last.x,cy:last.y,r:4,fill:'#fff',stroke:COLORS[si],'stroke-width':2},linesG);
+    });
+  }
+  function animate(dur,onFrame,done){
+    if(reduced){ onFrame(1); if(done)done(); return; }
+    var acc=0,last=null;
+    function frame(ts){
+      if(last===null) last=ts;
+      var dt=ts-last; last=ts;
+      if(!document.hidden) acc+=dt;
+      var p=Math.min(1,acc/dur), e=1-Math.pow(1-p,3);
+      onFrame(e);
+      if(p<1) requestAnimationFrame(frame); else { onFrame(1); if(done)done(); }
+    }
+    requestAnimationFrame(frame);
+  }
+  var agg='dia', vis=[true,true,true], cur=null, curLo=0, curHi=1;
+  function show(){
+    if(animating) return;
+    var data=aggSeries(agg), labs=labels(agg);
+    var all=[];
+    data.forEach(function(v){ all=all.concat(v); });
+    var lo=Math.min.apply(null,all), hi=Math.max.apply(null,all);
+    var pad=(hi-lo)*0.15||5; lo=Math.floor(lo-pad); hi=Math.ceil(hi+pad);
+    var targets=data.map(function(v){ return ptsOf(v,lo,hi); });
+    var froms=cur?cur.map(function(c,si){ return resample(c,60); }):targets.map(function(t){ return resample(t,60); });
+    var tos=targets.map(function(t){ return resample(t,60); });
+    var fLo=curLo, fHi=curHi;
+    drawX(labs);
+    /* línea de referencia 100 */
+    var y100=PT+plotH*(1-(100-lo)/(hi-lo));
+    var ref=el('line',{x1:PL,y1:y100,x2:W-PR,y2:y100,stroke:'#0D2340','stroke-width':1,'stroke-dasharray':'4 4'},gridG);
+    var rt=el('text',{x:W-PR-2,y:y100-5,'text-anchor':'end'},gridG); rt.textContent='100';
+    var ends=data.map(function(v,si){ return NAMES[si]+': '+v[v.length-1]; });
+    noteEl.innerHTML='Al final del periodo — '+ends.map(function(e){return '<b>'+e+'</b>';}).join(' · ');
+    animating=true;
+    animate(650,function(e){
+      var ymLo=fLo+(lo-fLo)*e, ymHi=fHi+(hi-fHi)*e;
+      drawGrid(ymLo,ymHi);
+      var y100e=PT+plotH*(1-(100-ymLo)/(ymHi-ymLo));
+      ref.setAttribute('y1',y100e); ref.setAttribute('y2',y100e); rt.setAttribute('y',y100e-5);
+      var cur2=tos.map(function(to,si){
+        return to.map(function(tp,i){
+          var fp=froms[si][i];
+          return {x:fp.x+(tp.x-fp.x)*e, y:fp.y+(tp.y-fp.y)*e};
+        });
+      });
+      renderLines(cur2,vis);
+    },function(){
+      cur=targets; curLo=lo; curHi=hi; animating=false;
+      drawGrid(lo,hi);
+      var y100b=PT+plotH*(1-(100-lo)/(hi-lo));
+      ref.setAttribute('y1',y100b); ref.setAttribute('y2',y100b); rt.setAttribute('y',y100b-5);
+      renderLines(targets,vis);
+    });
+  }
+  document.querySelectorAll('.seg button[data-agg]').forEach(function(b){
+    b.addEventListener('click',function(){
+      agg=b.getAttribute('data-agg');
+      document.querySelectorAll('.seg button[data-agg]').forEach(function(x){ x.classList.remove('active'); });
+      b.classList.add('active');
+      show();
+    });
+  });
+  document.querySelectorAll('.seg button.ser').forEach(function(b){
+    b.addEventListener('click',function(){
+      var si=parseInt(b.getAttribute('data-ser'),10);
+      vis[si]=!vis[si];
+      b.setAttribute('aria-pressed',String(vis[si]));
+      if(cur) renderLines(cur,vis);
+    });
+  });
+  show();
+})();
+</script>
+</body>
+</html>

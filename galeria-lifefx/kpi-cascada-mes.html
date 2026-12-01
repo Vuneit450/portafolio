@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI cascada del mes — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .demo{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 16px}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .kpi{background:#0d1620;border:1px solid #263445;border-radius:10px;padding:18px}
+  .cols{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center}
+  .kpi h2{font-size:12px;color:#9aa9b9;margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .valor{font-size:38px;font-weight:700;line-height:1}
+  .delta{font-size:13px;font-weight:700;color:#1baf7a;margin-top:6px}
+  .mayor{font-size:13px;color:#9aa9b9;margin-top:10px}
+  .mayor b{color:#1baf7a}
+  svg.cascada{width:100%;height:190px;display:block}
+  .cascada .barra{opacity:0;transform:translateY(-18px);animation:cae .5s ease-out forwards}
+  .cascada .barra:nth-child(1){animation-delay:.1s}
+  .cascada .barra:nth-child(2){animation-delay:.35s}
+  .cascada .barra:nth-child(3){animation-delay:.6s}
+  .cascada .barra:nth-child(4){animation-delay:.85s}
+  .cascada .barra:nth-child(5){animation-delay:1.1s}
+  .cascada .conector{opacity:0;animation:aparece .4s ease-out forwards}
+  .cascada .conector:nth-child(6){animation-delay:.35s}
+  .cascada .conector:nth-child(7){animation-delay:.6s}
+  .cascada .conector:nth-child(8){animation-delay:.85s}
+  .cascada .conector:nth-child(9){animation-delay:1.1s}
+  @keyframes cae{to{opacity:1;transform:translateY(0)}}
+  @keyframes aparece{to{opacity:1}}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.cascada .barra,.cascada .conector{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <h1>KPI cascada del mes · cifra + mini cascada de cómo se construyó el mes</h1>
+  <p class="desc">Un KPI acumulado y de dónde salió, paso a paso: las barras de la cascada caen en su sitio en orden y la barra final (el total) se destaca. Distinto de la cascada sola: aquí la cascada es el desglose dentro de una tarjeta KPI.</p>
+  <div class="kpi">
+    <div class="cols">
+      <div>
+        <h2>Nivel de servicio</h2>
+        <div class="valor" id="valor">0,0 %</div>
+        <div class="delta">↑ +1,8 pts vs mes anterior</div>
+        <div class="mayor">Mayor entrada: <b>+3,8 pts (semana 2)</b></div>
+      </div>
+      <svg class="cascada" viewBox="0 0 420 190" id="cascada" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  function contar(el,val,fmt,dur){
+    if(reduce){el.textContent=fmt(val);return;}
+    var t0=null;
+    function paso(ts){
+      if(document.hidden){requestAnimationFrame(paso);return;}
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/dur),e=1-Math.pow(1-k,3);
+      el.textContent=fmt(val*e);
+      if(k<1)requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  }
+  contar(document.getElementById('valor'),88.6,function(v){return (Math.round(v*10)/10).toString().replace('.',',')+' %';},1300);
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('cascada');
+  // escala 78–92 % → y 170–14
+  var Y=function(v){return 170-(v-78)/14*156;};
+  var pasos=[
+    {et:'Inicio', v0:78, v1:84.2, c:'#5f7285', txt:'84,2'},
+    {et:'Sem. 1', v0:84.2, v1:85.6, c:'#1baf7a', txt:'+1,4'},
+    {et:'Sem. 2', v0:85.6, v1:89.4, c:'#1baf7a', txt:'+3,8'},
+    {et:'Sem. 3', v0:89.4, v1:87.3, c:'#e34948', txt:'−2,1'},
+    {et:'Sem. 4', v0:78, v1:88.6, c:'#14b8d4', txt:'88,6', total:true}
+  ];
+  var bw=58,gap=22,x=8;
+  pasos.forEach(function(p,i){
+    var g=document.createElementNS(NS,'g');g.setAttribute('class','barra');
+    var yTop=Math.min(Y(p.v0),Y(p.v1)),h=Math.abs(Y(p.v1)-Y(p.v0));
+    var r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',x);r.setAttribute('y',yTop);r.setAttribute('width',bw);r.setAttribute('height',Math.max(h,3));
+    r.setAttribute('rx','3');r.setAttribute('fill',p.c);
+    if(p.total){r.setAttribute('stroke','#e6edf4');r.setAttribute('stroke-width','1.5');}
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x+bw/2);t.setAttribute('y',yTop-6);t.setAttribute('fill','#e6edf4');t.setAttribute('font-size','12');t.setAttribute('font-weight','700');t.setAttribute('text-anchor','middle');
+    t.textContent=p.txt;
+    var e=document.createElementNS(NS,'text');
+    e.setAttribute('x',x+bw/2);e.setAttribute('y',184);e.setAttribute('fill','#9aa9b9');e.setAttribute('font-size','11');e.setAttribute('text-anchor','middle');
+    e.textContent=p.et;
+    g.appendChild(r);g.appendChild(t);g.appendChild(e);
+    svg.appendChild(g);
+    if(i<pasos.length-1){
+      var l=document.createElementNS(NS,'line');
+      l.setAttribute('x1',x+bw);l.setAttribute('x2',x+bw+gap);l.setAttribute('y1',Y(p.v1));l.setAttribute('y2',Y(p.v1));
+      l.setAttribute('stroke','#5f7285');l.setAttribute('stroke-width','1.5');l.setAttribute('stroke-dasharray','3 3');
+      l.setAttribute('class','conector');
+      svg.appendChild(l);
+    }
+    x+=bw+gap;
+  });
+})();
+</script>
+</body>
+</html>

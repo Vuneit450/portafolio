@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Línea con puntos de tamaño variable — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.trazo{stroke-dasharray:1200;stroke-dashoffset:1200;animation:dibuja 1.4s ease-out .4s forwards}
+@keyframes dibuja{to{stroke-dashoffset:0}}
+.burbuja{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.2,.9,.3,1.5) both;cursor:pointer;transition:opacity .2s}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.burbuja:hover{opacity:.75}
+.pulso{transform-box:fill-box;transform-origin:center;animation:pulso 1.8s ease-out 2.2s infinite}
+@keyframes pulso{0%{transform:scale(1);opacity:.7}70%{transform:scale(2.2);opacity:0}100%{transform:scale(2.2);opacity:0}}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Línea con puntos de tamaño variable</h1>
+  <p class="sub">Una tendencia donde cada punto pesa distinto: la línea dice hacia dónde va, el tamaño del punto dice con cuánto volumen. Se ve de un vistazo si el mejor mes fue con mucho o poco volumen.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Línea de tasa mensual con burbujas de tamaño proporcional al volumen"></svg>
+    <div class="legend">
+      <span><i style="background:#eda100"></i>Tasa en meta (%)</span>
+      <span><i style="background:#0f7f86"></i>Tamaño del punto = volumen del mes</span>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  var TASA=[88,91,86,90,84,89,82,87,85,80,83,86];
+  var VOL=[420,510,465,620,705,660,780,840,790,910,960,880];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=56, X1=684, BASE=330, TOP=30, STEP=(X1-X0)/12;
+  var H=BASE-TOP;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yT(p){return BASE-((p-70)/30)*H;}
+  [70,80,90,100].forEach(function(p){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:yT(p),y2:yT(p),stroke:'#eef1f5','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yT(p)+4,'text-anchor':'end'}); t.textContent=p+'%'; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  var pts=MESES.map(function(m,i){return [X0+i*STEP+STEP/2, yT(TASA[i])];});
+  var d='M'+pts.map(function(p){return p[0]+' '+p[1];}).join(' L');
+  svg.appendChild(el('path',{d:d,fill:'none',stroke:'#eda100','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round',class:RM?'':'trazo'}));
+  var vmin=Math.min.apply(null,VOL), vmax=Math.max.apply(null,VOL);
+  // orden de aparición: la burbuja más grande, última
+  var orden=VOL.map(function(v,i){return i;}).sort(function(a,b){return VOL[a]-VOL[b];});
+  var delayPorIdx={};
+  orden.forEach(function(idx,k){delayPorIdx[idx]=0.6+k*0.09;});
+  MESES.forEach(function(m,i){
+    var r=6+((VOL[i]-vmin)/(vmax-vmin))*14;
+    var c=el('circle',{cx:pts[i][0],cy:pts[i][1],r:r,fill:'#0f7f86','fill-opacity':0.85,stroke:'#fff','stroke-width':2,class:'burbuja'});
+    if(!RM) c.style.animationDelay=delayPorIdx[i]+'s';
+    c.addEventListener('mouseenter',function(ev){
+      tip.innerHTML='<b>'+m+'</b><br>Tasa en meta: '+TASA[i]+'%<br>Volumen: '+VOL[i]+' unidades';
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-180)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    c.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+    svg.appendChild(c);
+    var lab=el('text',{x:pts[i][0],y:BASE+20,'text-anchor':'middle'}); lab.textContent=m; svg.appendChild(lab);
+    if(i===MESES.length-1){
+      var p=el('circle',{cx:pts[i][0],cy:pts[i][1],r:r,fill:'none',stroke:'#0f7f86','stroke-width':2,class:RM?'':'pulso'});
+      svg.appendChild(p);
+      var tag=el('text',{x:pts[i][0],y:pts[i][1]-r-10,'text-anchor':'middle','font-weight':700,fill:'#142033'}); tag.textContent='mes actual'; svg.appendChild(tag);
+    }
+  });
+})();
+</script>
+</body>
+</html>
