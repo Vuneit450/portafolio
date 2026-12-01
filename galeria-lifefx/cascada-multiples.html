@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cascada-multiples — Un mini-puente por grupo, misma escala</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button[hidden]{display:none}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.et{font-size:10px;fill:#4a5a75}.val{font-size:11px;font-weight:600;fill:#16203a;text-anchor:middle}
+.mini{cursor:pointer}.mini:hover rect.marco{stroke:#14b8d4}
+.conn{stroke:#94a3b8;stroke-dasharray:2 2}
+body.noanim *{animation:none!important}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.entra .b{transform-box:fill-box;transform-origin:50% 100%;animation:crece .6s cubic-bezier(.2,.7,.3,1) both}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de cascada</span></header>
+<main>
+<h1>Un mini-puente por grupo, misma escala <code>cascada-multiples</code></h1>
+<p class="desc">Varias cascadas pequeñas lado a lado, todas con la misma escala, para comparar de un vistazo qué puente se cae y cuál se sostiene. Pica una para ampliarla.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Seis mini cascadas con la misma escala"></svg>
+</div>
+<div class="ctrl"><button id="volver" hidden>← Volver a las 6</button><span id="miga" class="nota" style="align-self:center"></span></div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> 6 mini-puentes de inicio 50 con 4 pasos cada uno, misma escala. El peor total queda con borde rojo suave.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cascada-multiples.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cascada-multiples.js) ===== */
+// Cascada en pequeños múltiples: las mini-cascadas se dibujan en oleada de
+// izquierda a derecha con la misma escala; la de peor total queda con borde
+// rojo suave; picar una la amplía.
+LifeFX.efecto('cascada-multiples', { titulo: 'Un mini-puente por grupo, misma escala', para: ['cascada'], costo: 'medio', descripcion: 'Varias cascadas pequeñas lado a lado, todas con la misma escala, para comparar de un vistazo qué puente se cae y cuál se sostiene. Picar una la amplía.', aplicar: function (c) {
+  var svg = c.svg; if (!svg) return;
+  svg.classList.remove('entra'); void svg.getBoundingClientRect(); svg.classList.add('entra');
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 6 mini-puentes, inicio 50, 4 pasos, misma escala. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(x, y, s, a, p) { var t = el('text', a || {}, p); t.textContent = s; t.setAttribute('x', x); t.setAttribute('y', y); return t; }
+  var C = { sube: '#1baf7a', baja: '#eb6834', total: '#0d2340', base: '#14466b' };
+  var grupos = [
+    { et: 'Grupo A', d: [20, -8, 12, -5] },
+    { et: 'Grupo B', d: [10, -14, 6, -3] },
+    { et: 'Grupo C', d: [25, -5, 8, -12] },
+    { et: 'Grupo D', d: [8, -6, 4, -2] },
+    { et: 'Grupo E', d: [30, -18, 10, -7] },
+    { et: 'Grupo F', d: [12, -10, 15, -20] }
+  ];
+  var inicio = 50;
+  var totales = grupos.map(function (g) { return inicio + g.d.reduce(function (a, b) { return a + b; }, 0); });
+  var peor = totales.indexOf(Math.min.apply(null, totales));
+  var VMAX = 85;
+  var volver = document.getElementById('volver'), miga = document.getElementById('miga');
+  function puente(parent, ox, oy, w, h, d, titulo, grande) {
+    var cum = [inicio]; d.forEach(function (x) { cum.push(cum[cum.length - 1] + x); });
+    var total = cum[cum.length - 1];
+    var L = ox + 6, R = ox + w - 6, T = oy + (grande ? 26 : 20), B = oy + h - (grande ? 26 : 16);
+    function Y(v) { return T + (VMAX - v) / VMAX * (B - T); }
+    var n = d.length + 2, slot = (R - L) / n, bw = slot * 0.56;
+    el('line', { x1: L, y1: Y(0), x2: R, y2: Y(0), stroke: '#c4cede', 'stroke-width': 1 }, parent);
+    txt(ox + w / 2, oy + 12, titulo, { 'class': 'val', 'font-size': grande ? 14 : 11 }, parent);
+    for (var i = 0; i < n; i++) {
+      var y0, y1, fill;
+      if (i === 0) { y0 = 0; y1 = inicio; fill = C.base; }
+      else if (i === n - 1) { y0 = 0; y1 = total; fill = C.total; }
+      else { y0 = cum[i - 1]; y1 = cum[i]; fill = d[i - 1] >= 0 ? C.sube : C.baja; }
+      el('rect', { 'class': 'b', x: L + i * slot + (slot - bw) / 2, y: Y(Math.max(y0, y1)), width: bw, height: Math.max(1, Y(Math.min(y0, y1)) - Y(Math.max(y0, y1))), rx: 2, fill: fill, style: 'animation-delay:' + (i * 0.05) + 's' }, parent);
+      if (grande) {
+        txt(L + i * slot + slot / 2, Y(Math.max(y0, y1)) - 6, i === 0 ? inicio : (i === n - 1 ? total : (d[i - 1] > 0 ? '+' : '') + d[i - 1]), { 'class': 'val' }, parent);
+        if (i < n - 1) el('line', { 'class': 'conn', x1: L + i * slot + slot / 2 + bw / 2, x2: L + (i + 1) * slot + (slot - bw) / 2, y1: Y(cum[i]), y2: Y(cum[i]), stroke: '#94a3b8', 'stroke-width': 1 }, parent);
+      }
+    }
+    txt(ox + w / 2, B + 14, 'Total ' + total, { 'class': 'val', 'font-size': grande ? 13 : 11 }, parent);
+  }
+  function vistaGeneral() {
+    svg.textContent = '';
+    var cw = 640 / 3, ch = 360 / 2;
+    grupos.forEach(function (g, i) {
+      var ox = (i % 3) * cw, oy = Math.floor(i / 3) * ch;
+      var mini = el('g', { 'class': 'mini' }, svg);
+      el('rect', { 'class': 'marco', x: ox + 4, y: oy + 4, width: cw - 8, height: ch - 8, rx: 8, fill: 'none', stroke: i === peor ? '#eb6834' : '#dfe5ee', 'stroke-width': i === peor ? 2 : 1 }, mini);
+      puente(mini, ox, oy, cw, ch, g.d, g.et + (i === peor ? ' · peor total' : ''), false);
+      mini.addEventListener('click', function () { vistaAmpliada(i); });
+    });
+    LifeFX.efectos['cascada-multiples'].aplicar({ svg: svg, u: LifeFX.u });
+  }
+  function vistaAmpliada(i) {
+    svg.textContent = '';
+    puente(svg, 20, 20, 600, 320, grupos[i].d, grupos[i].et + ' · total ' + totales[i], true);
+    volver.hidden = false; miga.textContent = 'Mini-puentes › ' + grupos[i].et;
+    LifeFX.efectos['cascada-multiples'].aplicar({ svg: svg, u: LifeFX.u });
+  }
+  volver.addEventListener('click', function () { vistaGeneral(); volver.hidden = true; miga.textContent = ''; });
+  vistaGeneral();
+})();
+</script>
+</body>
+</html>

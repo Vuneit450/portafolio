@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bullet vertical — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .col{transition:height .9s cubic-bezier(.2,.8,.2,1),y .9s cubic-bezier(.2,.8,.2,1)}
+  .meta{transition:opacity .3s}
+  .parpadea{animation:parp 1.2s ease-in-out infinite}
+  @keyframes parp{0%,100%{opacity:1}50%{opacity:.3}}
+  .destella{animation:dest 1s ease-in-out 2}
+  @keyframes dest{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Bullet vertical · cinco KPIs en fila</h1>
+  <p class="desc">El bullet clásico de Stephen Few girado 90°: la columna crece desde la base sobre las bandas de rango y la línea marca la meta. Cuando el valor queda corto, la meta parpadea en ámbar.</p>
+  <button id="replay">Reproducir</button>
+  <svg id="svg" viewBox="0 0 640 360" role="img" aria-label="Cinco bullets verticales con su meta">
+    <g font-size="12" fill="#9aa9b9" text-anchor="middle">
+      <text x="20" y="56">100</text><text x="20" y="126">75</text><text x="20" y="196">50</text><text x="20" y="266">25</text><text x="20" y="306">0</text>
+    </g>
+    <g id="cols"></g>
+    <g font-size="12" fill="#9aa9b9" text-anchor="middle" id="etiquetas"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  // valor y meta en % de la escala; TMO: 9 min de 12 de escala, meta máx 10 min
+  var datos=[
+    {kpi:'Nivel de servicio', valor:87, meta:90, sub:'87 % · meta 90 %'},
+    {kpi:'Atención', valor:96, meta:95, sub:'96 % · meta 95 %'},
+    {kpi:'FCR', valor:62, meta:50, sub:'62 % · meta 50 %'},
+    {kpi:'Encuestas', valor:80, meta:90, sub:'8 de 10 · meta 90 %'},
+    {kpi:'TMO', valor:75, meta:83, sub:'9 min · máx 10 min'}
+  ];
+  var base=300, alto=260, w=46, paso=118, x0=72;
+  function yDe(p){ return base - alto*p/100; }
+  var gCols=document.getElementById('cols'), gEtiq=document.getElementById('etiquetas');
+  datos.forEach(function(d,i){
+    var x=x0+i*paso;
+    var g=document.createElementNS(NS,'g');
+    // bandas de rango: bajo 0-60, regular 60-80, bueno 80-100
+    [[0,60,'#232e3d'],[60,80,'#3a3423'],[80,100,'#1d3a2e']].forEach(function(b){
+      var r=document.createElementNS(NS,'rect');
+      r.setAttribute('x',x-w/2); r.setAttribute('y',yDe(b[1]));
+      r.setAttribute('width',w); r.setAttribute('height',yDe(b[0])-yDe(b[1]));
+      r.setAttribute('fill',b[2]); g.appendChild(r);
+    });
+    // columna de valor (empieza en 0)
+    var col=document.createElementNS(NS,'rect');
+    col.setAttribute('x',x-w/2+9); col.setAttribute('y',base); col.setAttribute('width',w-18);
+    col.setAttribute('height',0); col.setAttribute('rx',3);
+    col.setAttribute('fill','#2a78d6'); col.setAttribute('class','col');
+    col.setAttribute('data-valor',d.valor); col.setAttribute('data-meta',d.meta);
+    g.appendChild(col);
+    // línea de meta
+    var meta=document.createElementNS(NS,'line');
+    meta.setAttribute('x1',x-w/2-6); meta.setAttribute('x2',x+w/2+6);
+    meta.setAttribute('y1',yDe(d.meta)); meta.setAttribute('y2',yDe(d.meta));
+    meta.setAttribute('stroke','#eda100'); meta.setAttribute('stroke-width',3);
+    meta.setAttribute('class','meta'); meta.setAttribute('opacity','0');
+    meta.setAttribute('data-enmeta', d.valor>=d.meta ? '1':'0');
+    g.appendChild(meta);
+    gCols.appendChild(g);
+    // etiquetas
+    var t1=document.createElementNS(NS,'text');
+    t1.setAttribute('x',x); t1.setAttribute('y',322); t1.textContent=d.kpi; gEtiq.appendChild(t1);
+    var t2=document.createElementNS(NS,'text');
+    t2.setAttribute('x',x); t2.setAttribute('y',340); t2.setAttribute('fill','#5f7285');
+    t2.textContent=d.sub; gEtiq.appendChild(t2);
+  });
+  function animar(){
+    var cols=gCols.querySelectorAll('.col'), metas=gCols.querySelectorAll('.meta');
+    cols.forEach(function(c,i){
+      var v=+c.getAttribute('data-valor');
+      setTimeout(function(){
+        if(reduce){ c.setAttribute('y',yDe(v)); c.setAttribute('height',base-yDe(v)); }
+        else { c.setAttribute('y',yDe(v)); c.setAttribute('height',base-yDe(v)); }
+        c.setAttribute('fill', v>=+c.getAttribute('data-meta') ? '#1baf7a' : '#2a78d6');
+      }, reduce?0:i*220);
+    });
+    metas.forEach(function(m,i){
+      setTimeout(function(){
+        m.setAttribute('opacity','1');
+        if(m.getAttribute('data-enmeta')==='1'){ m.classList.add('destella'); }
+        else { m.setAttribute('stroke','#eda100'); m.classList.add('parpadea'); }
+      }, reduce?0:1100+i*220);
+    });
+  }
+  document.getElementById('replay').addEventListener('click',function(){
+    gCols.querySelectorAll('.col').forEach(function(c){
+      c.setAttribute('y',base); c.setAttribute('height',0); c.setAttribute('fill','#2a78d6');
+    });
+    gCols.querySelectorAll('.meta').forEach(function(m){
+      m.setAttribute('opacity','0'); m.classList.remove('parpadea','destella');
+    });
+    setTimeout(animar,60);
+  });
+  animar();
+})();
+</script>
+</body>
+</html>

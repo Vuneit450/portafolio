@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calendario + área de umbral — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .dia{opacity:0;animation:entra .3s ease forwards;cursor:pointer}
+  @keyframes entra{to{opacity:1}}
+  .dia:hover{stroke:#142033;stroke-width:1.4}
+  .dia.sel{stroke:#142033;stroke-width:1.6}
+  .metaLinea{stroke:#142033;stroke-width:1.4;stroke-dasharray:5 4}
+  .metaLinea.flash{animation:flash .45s ease 3}
+  @keyframes flash{0%,100%{opacity:1}50%{opacity:.2}}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut);margin-top:4px;flex-wrap:wrap}
+  .leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
+  button{font:600 12px/1 Inter,system-ui,sans-serif;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer;margin:8px 4px 0 0}
+  button:hover{border-color:var(--navy)}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.dia{opacity:1}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Calendario + área de umbral<span class="tag">combo · costo bajo</span></h1>
+  <p class="desc">El índice diario en celdas y, debajo, el área contra la meta del 90: verde encima, rojo debajo. El color de cada celda es el color del tramo de ese día. Clic en un día para leer cuántos puntos quedó sobre o bajo la meta.</p>
+  <div id="cal"></div>
+  <div id="area" style="margin-top:10px"></div>
+  <p class="lectura" id="lectura">Pasa el cursor sobre un día para ver su índice.</p>
+  <button id="reset" type="button">Quitar selección</button>
+  <div class="leyenda">Sobre la meta <i style="background:#5ecf9b"></i><i style="background:#1baf7a"></i> · Bajo la meta <i style="background:#f48a6d"></i><i style="background:#eb6834"></i> · Meta 90 (línea punteada)</div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (índice diario 0–100, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function hash(n){var x=Math.sin(n*12.9898)*43758.5453;return x-Math.floor(x);}
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  var DIAS=['lun','mar','mié','jue','vie','sáb','dom'];
+  var META=90;
+  var dias=[];(function(){var d=new Date(2026,0,1);while(d.getFullYear()===2026){dias.push(new Date(d));d.setDate(d.getDate()+1);}})();
+  var N=dias.length;
+  function indice(i){var f=dias[i],w=(f.getDay()+6)%7;var b=64+20*Math.sin(i/29)+9*Math.sin(i/7.7);if(w>=5)b-=14;if(f.getMonth()===11)b+=8;return Math.max(6,Math.min(99,Math.round(b+hash(i)*16)));}
+  function colSemana(i){return Math.floor((i+3)/7);}
+  function filaDia(i){return (i+3)%7;}
+  function colorCelda(v){
+    if(v>=META){var t=(v-META)/10;if(t<0.4)return '#d8f3e5';if(t<0.75)return '#a7e6c6';return '#1baf7a';}
+    var d=(META-v)/META;if(d<0.25)return '#fde8e0';if(d<0.5)return '#fbc3ae';if(d<0.75)return '#f48a6d';return '#eb6834';
+  }
+  function fechaTxt(i){var f=dias[i];return f.getDate()+' de '+MESES[f.getMonth()]+' de '+f.getFullYear();}
+  var lectura=document.getElementById('lectura');
+
+  /* --- heatmap --- */
+  var W=660,L=26,T=16,cw=12,rh=12;
+  var svgCal=el('svg',{viewBox:'0 0 '+W+' 100',role:'img','aria-label':'Heatmap de calendario del índice diario'});
+  var visto={};
+  dias.forEach(function(f,i){var c=colSemana(i);if(f.getDate()<=7&&!visto[f.getMonth()]){visto[f.getMonth()]=1;svgCal.appendChild(el('text',{x:L+c*cw,y:10,'font-size':9},MESES[f.getMonth()]));}});
+  DIAS.forEach(function(n,r){if(r%2===0)svgCal.appendChild(el('text',{x:2,y:T+r*rh+9,'font-size':9},n));});
+  var celdas=[];
+  dias.forEach(function(f,i){
+    var r=el('rect',{x:L+colSemana(i)*cw,y:T+filaDia(i)*rh,width:10,height:10,rx:2,fill:colorCelda(indice(i)),class:'dia'});
+    r.style.animationDelay=Math.min(i*4,1400)+'ms';
+    r.appendChild(el('title',{},fechaTxt(i)+': índice '+indice(i)));
+    svgCal.appendChild(r);celdas.push(r);
+  });
+  document.getElementById('cal').appendChild(svgCal);
+
+  /* --- área de umbral --- */
+  var H=150,R=8,B=20;
+  var x=function(i){return L+i/(N-1)*(W-L-R);};
+  var y=function(v){return 10+(1-v/100)*(H-10-B);};
+  var yMeta=y(META);
+  var svgA=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Área del índice contra la meta 90'});
+  var defs=el('defs',{});
+  var clipV=el('clipPath',{id:'clipVerde'});clipV.appendChild(el('rect',{x:0,y:0,width:W,height:yMeta}));
+  var clipR=el('clipPath',{id:'clipRojo'});clipR.appendChild(el('rect',{x:0,y:yMeta,width:W,height:H-yMeta}));
+  defs.appendChild(clipV);defs.appendChild(clipR);svgA.appendChild(defs);
+  var visto2={};
+  dias.forEach(function(f,i){if(f.getDate()===1&&!visto2[f.getMonth()]){visto2[f.getMonth()]=1;var xx=x(i);svgA.appendChild(el('line',{x1:xx,y1:10,x2:xx,y2:H-B,stroke:'#eef1f4'}));svgA.appendChild(el('text',{x:xx,y:H-6,'font-size':9,'text-anchor':'middle'},MESES[f.getMonth()]));}});
+  var dArea='M'+x(0)+' '+yMeta+' L'+dias.map(function(f,i){return x(i).toFixed(1)+' '+y(indice(i)).toFixed(1);}).join(' L')+' L'+x(N-1)+' '+yMeta+' Z';
+  svgA.appendChild(el('path',{d:dArea,fill:'#1baf7a',opacity:0.55,'clip-path':'url(#clipVerde)'}));
+  svgA.appendChild(el('path',{d:dArea,fill:'#eb6834',opacity:0.55,'clip-path':'url(#clipRojo)'}));
+  var dLine='M'+dias.map(function(f,i){return x(i).toFixed(1)+' '+y(indice(i)).toFixed(1);}).join(' L');
+  svgA.appendChild(el('path',{d:dLine,fill:'none',stroke:'#142033','stroke-width':1.6,'stroke-linejoin':'round'}));
+  var metaLinea=el('line',{x1:L,y1:yMeta,x2:W-R,y2:yMeta,class:'metaLinea'});
+  svgA.appendChild(metaLinea);
+  svgA.appendChild(el('text',{x:W-R,y:yMeta-5,'font-size':9,'text-anchor':'end',fill:'#142033'},'meta 90'));
+  var punto=el('circle',{r:4.5,fill:'#142033',stroke:'#fff','stroke-width':1.5,visibility:'hidden'});
+  svgA.appendChild(punto);
+  document.getElementById('area').appendChild(svgA);
+
+  /* --- sincronización --- */
+  var sel=null,lado=null;
+  function marcar(i){
+    var v=indice(i),nuevoLado=v>=META?'sobre':'bajo';
+    sel=i;
+    punto.setAttribute('cx',x(i));punto.setAttribute('cy',y(v));punto.setAttribute('visibility','visible');
+    celdas.forEach(function(c,k){c.classList.toggle('sel',k===i);});
+    var d=v-META;
+    lectura.innerHTML='<b>'+fechaTxt(i)+'</b> · índice <b>'+v+'</b> · '+(d>=0?'<b>'+d+' puntos sobre la meta</b>':'<b>'+(-d)+' puntos bajo la meta</b>');
+    if(lado!==null&&nuevoLado!==lado){metaLinea.classList.remove('flash');void metaLinea.getBoundingClientRect();metaLinea.classList.add('flash');}
+    lado=nuevoLado;
+  }
+  celdas.forEach(function(c,i){
+    c.addEventListener('mouseenter',function(){
+      var v=indice(i),d=v-META;
+      lectura.innerHTML='<b>'+fechaTxt(i)+'</b> · índice <b>'+v+'</b> · '+(d>=0?d+' puntos sobre la meta':(-d)+' puntos bajo la meta');
+    });
+    c.addEventListener('click',function(){marcar(i);});
+  });
+  document.getElementById('reset').addEventListener('click',function(){
+    sel=null;lado=null;punto.setAttribute('visibility','hidden');
+    celdas.forEach(function(c){c.classList.remove('sel');});
+    lectura.textContent='Pasa el cursor sobre un día para ver su índice.';
+  });
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  marcar(200);
+})();
+</script>
+</body>
+</html>

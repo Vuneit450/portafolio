@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bagplot (boxplot 2D) — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .pt { fill: #2a78d6; fill-opacity: .45; opacity: 0; transition: opacity .3s ease; }
+  .pt.on { opacity: 1; }
+  .pt.atipico { fill: #eb6834; fill-opacity: 1; }
+  .bolsa { fill: #2a78d6; fill-opacity: .35; stroke: #2a78d6; stroke-width: 2;
+    stroke-linejoin: round; opacity: 0; transition: opacity .6s ease; }
+  .bolsa.on { opacity: 1; }
+  .valla { fill: none; stroke: #14466B; stroke-width: 1.6; stroke-dasharray: 6 4;
+    stroke-linejoin: round; opacity: 0; transition: opacity .6s ease; }
+  .valla.on { opacity: 1; }
+  .mediana { fill: #eb6834; opacity: 0; transition: opacity .6s ease; }
+  .mediana.on { opacity: 1; animation: late 2s ease-in-out infinite; }
+  @keyframes late { 0%,100% { r: 4; } 50% { r: 6; } }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .pt, .bolsa, .valla, .mediana { transition: none; opacity: 1; }
+    .mediana.on { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Bagplot — el boxplot en 2D</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Conjunto de datos">
+      <button id="btnA" class="active">Simétrico</button>
+      <button id="btnB">Sesgado</button>
+      <button id="btnC">Con atípicos</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Bagplot: bolsa con el 50 por ciento central, valla y atípicos">
+      <g id="grid"></g>
+      <g id="puntos"></g>
+      <path id="valla" class="valla" d=""/>
+      <path id="bolsa" class="bolsa" d=""/>
+      <circle id="mediana" class="mediana" r="4"/>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#2a78d6"></i>Bolsa — el 50 % central</span>
+      <span><i class="dot" style="background:#14466B"></i>Valla — bolsa ×3 (como los bigotes)</span>
+      <span><i class="dot" style="background:#eb6834"></i>Atípicos fuera de la valla</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Puntos de ejemplo<b id="nPts">&mdash;</b><span>espera vs duración</span></div>
+      <div class="stat">Dentro de la bolsa<b id="enBolsa">&mdash;</b><span>la mitad de los datos</span></div>
+      <div class="stat">Atípicos<b id="nAti">&mdash;</b><span>fuera de la valla</span></div>
+    </div>
+    <p class="readout" id="readout">Ubicación, dispersión, sesgo y atípicos en un solo polígono: la generalización 2D del boxplot.</p>
+    <p class="nota">Bagplot de Rousseeuw, Ruts y Tukey (1999). La bolsa se aproxima aquí por profundidad de Mahalanobis: el casco convexo del 50 % de puntos más cercanos al centro; la valla es la bolsa inflada ×3 desde el punto mediano.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  var conjuntos = {
+    A: CK.mezcla(CK.mulberry32(81), [{ mx: 55, my: 9, sx: 18, sy: 3.2, rho: 0.45, n: 240 }]),
+    B: CK.mezcla(CK.mulberry32(82), [
+      { mx: 40, my: 6, sx: 12, sy: 2, rho: 0.4, n: 190 },
+      { mx: 95, my: 15, sx: 18, sy: 3.5, rho: 0.1, n: 50 }]),
+    C: CK.mezcla(CK.mulberry32(83), [
+      { mx: 55, my: 9, sx: 16, sy: 2.8, rho: 0.4, n: 220 },
+      { mx: 110, my: 18, sx: 4, sy: 1, rho: 0, n: 12 },
+      { mx: 8, my: 17, sx: 3, sy: 1, rho: 0, n: 8 }])
+  };
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var ptsG = document.getElementById("puntos");
+  var bolsaP = document.getElementById("bolsa");
+  var vallaP = document.getElementById("valla");
+  var medianaC = document.getElementById("mediana");
+  var timers = [];
+
+  function poligono(poly) {
+    return poly.map(function (p, i) {
+      return (i === 0 ? "M" : "L") + px(p.x / X1).toFixed(1) + " " + py(p.y / Y1).toFixed(1);
+    }).join(" ") + " Z";
+  }
+  function puntoEnPoligono(p, poly) {
+    var dentro = false, i, j;
+    for (i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
+      if (((yi > p.y) !== (yj > p.y)) &&
+          (p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi)) dentro = !dentro;
+    }
+    return dentro;
+  }
+
+  function dibujar(pts, animar) {
+    timers.forEach(clearTimeout); timers = [];
+    ptsG.innerHTML = "";
+    bolsaP.classList.remove("on"); vallaP.classList.remove("on"); medianaC.classList.remove("on");
+    var cov = CK.mediaCov(pts);
+    var dist = CK.mahal(pts, cov);
+    var idx = pts.map(function (p, i) { return i; })
+      .sort(function (a, b) { return dist[a] - dist[b]; });
+    var mitad = idx.slice(0, Math.floor(pts.length / 2));
+    var bolsaPts = mitad.map(function (i) { return pts[i]; });
+    var bolsa = CK.casco(bolsaPts);
+    // punto mediano: el de menor distancia de Mahalanobis
+    var med = pts[idx[0]];
+    // valla: bolsa inflada ×3 desde el punto mediano
+    var valla = bolsa.map(function (p) {
+      return { x: med.x + (p.x - med.x) * 3, y: med.y + (p.y - med.y) * 3 };
+    });
+    var ati = 0;
+    pts.forEach(function (p, i) {
+      var esAti = !puntoEnPoligono(p, valla);
+      if (esAti) ati++;
+      var c = CK.el("circle", {
+        "class": "pt" + (esAti ? " atipico" : ""),
+        cx: px(p.x / X1).toFixed(1), cy: py(p.y / Y1).toFixed(1), r: esAti ? 3.4 : 2.6
+      }, ptsG);
+      var delay = reducido || !animar ? 0 : i * 3;
+      if (delay) timers.push(setTimeout(function () { c.classList.add("on"); }, delay));
+      else c.classList.add("on");
+    });
+    bolsaP.setAttribute("d", poligono(bolsa));
+    vallaP.setAttribute("d", poligono(valla));
+    medianaC.setAttribute("cx", px(med.x / X1));
+    medianaC.setAttribute("cy", py(med.y / Y1));
+    var t0 = reducido || !animar ? 0 : 600;
+    timers.push(setTimeout(function () { bolsaP.classList.add("on"); }, t0));
+    timers.push(setTimeout(function () { vallaP.classList.add("on"); }, t0 + 400));
+    timers.push(setTimeout(function () { medianaC.classList.add("on"); }, t0 + 800));
+    document.getElementById("nPts").textContent = pts.length;
+    document.getElementById("enBolsa").textContent = mitad.length + " (" + Math.round(mitad.length / pts.length * 100) + " %)";
+    document.getElementById("nAti").textContent = ati;
+    document.getElementById("readout").innerHTML =
+      ati > 0 ? "Hay <b>" + ati + "</b> atípicos fuera de la valla, marcados en rojo." :
+      "Sin atípicos fuera de la valla: todos los datos caen dentro de lo normal.";
+  }
+
+  var actual = "A";
+  function activar(cual) {
+    actual = cual;
+    ["A", "B", "C"].forEach(function (c) {
+      document.getElementById("btn" + c).classList.toggle("active", c === cual);
+    });
+    dibujar(conjuntos[cual], true);
+  }
+  ["A", "B", "C"].forEach(function (c) {
+    document.getElementById("btn" + c).addEventListener("click", function () { activar(c); });
+  });
+  dibujar(conjuntos.A, true);
+})();
+</script>
+</body>
+</html>

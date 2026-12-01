@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hexmap mundial + waffle — LifeFX</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0D2340}
+.tarjeta{max-width:980px;margin:24px auto;background:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(13,35,64,.12);padding:22px 26px 16px}
+h1{font-size:22px;margin:0 0 4px}.sub{margin:0 0 14px;color:#586579;font-size:14px}
+.cuerpo{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap}
+.mapa{flex:1 1 520px;min-width:320px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px}
+.panel{flex:1 1 300px;min-width:280px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px}
+.panel h2{font-size:15px;margin:2px 0 10px;color:#0D2340}
+.panel .nota{font-size:12.5px;color:#586579;margin:0 0 8px}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:12px 2px 4px;font-size:12.5px;color:#586579}
+.leyenda .muestra{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.controles{margin:10px 2px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 13px system-ui,sans-serif;color:#fff;background:#0D2340;border:0;border-radius:999px;padding:8px 16px;cursor:pointer}
+button.sec{background:#fff;color:#0D2340;border:1.5px solid #0D2340}
+button:hover{opacity:.85}button[disabled]{opacity:.45;cursor:default}
+.estado{min-height:20px;margin:10px 2px 0;font-size:13.5px;color:#0D2340}
+footer{margin-top:8px;padding-top:10px;border-top:1px solid #e8eef6;font-size:12px;color:#8a97a8}
+footer b{color:#586579}
+.zona{cursor:pointer;transition:opacity .3s,fill .3s}
+.zona:hover{opacity:.82}
+.zona.sel{stroke:#0D2340;stroke-width:2.2}
+.zona.aten{opacity:.22}
+.fila{cursor:default}
+.fila:hover{background:#eef4fa}
+@keyframes parpadeo{0%,100%{opacity:1}50%{opacity:.45}}
+.alerta{animation:parpadeo 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="tarjeta"><header><h1>Hexmap mundial + waffle</h1><p class="sub">Hexmap mundial por valor y waffle 10×10 con el porcentaje de meta de la región picada, rellenado en cascada con odómetro.</p></header><div class="cuerpo"><div class="mapa"><svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Mapa mundial"></svg></div><div class="panel"><h2 id="tituloPanel">Mundo — 0% de la meta</h2><div id="panel"></div></div></div><div class="controles"><button id="btnTodo" class="sec">Ver todo</button></div><div class="estado" id="estado"></div><footer>Datos de ejemplo · <b>BINATSA</b> · LifeFX — Geometría: Natural Earth (CC0) · Datos de ejemplo</footer></div><script src="datos/mundo.js"></script><script src="datos/mapas-kit.js"></script><script>
+var NS='http://www.w3.org/2000/svg';
+var RM=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function $(s){return document.querySelector(s);}
+function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);if(padre)padre.appendChild(e);return e;}
+function rng(seed){var a=seed>>>0;return function(){a|=0;a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+function hx(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+function mix(h1,h2,t){var a=hx(h1),b=hx(h2);return 'rgb('+Math.round(a[0]+(b[0]-a[0])*t)+','+Math.round(a[1]+(b[1]-a[1])*t)+','+Math.round(a[2]+(b[2]-a[2])*t)+')';}
+function esc(n){return n.toLocaleString('es-MX');}
+function colorV(v){if(v<60)return mix('#e34948','#eda100',v/60);return mix('#eda100','#1baf7a',Math.min(1,(v-60)/40));}
+function tween(ms,fn,done){if(RM||ms<=0){fn(1);if(done)done();return;}var t0=performance.now();function pas(t){var p=Math.min(1,(t-t0)/ms);fn(p);if(p<1){if(!document.hidden)requestAnimationFrame(pas);else{fn(1);if(done)done();}}else if(done)done();}requestAnimationFrame(pas);}
+
+function regionDe(lon,lat){if(lat<-8&&lon>110)return 'Oceanía';if(lon<-30)return 'Américas';if(lon<40&&lat>35)return 'Europa';if(lon<55&&lat<35)return 'África';return 'Asia';}
+function datosPais(id){var r=rng(parseInt(id,10)*31+7);
+var ch=['Canal A','Canal B','Canal C','Canal D'].map(function(n){return {n:n,v:Math.round(5+r()*45)};});
+var met=['Cobertura','Respuesta','Resolución','Satisfacción','Retención'].map(function(n){return {n:n,v:Math.round(55+r()*43)};});
+return {ch:ch,met:met};}
+var REGIONES=['Américas','Europa','África','Asia','Oceanía'];
+
+var K=window.MAPKIT;
+var svg=$('#mapa');
+var selRegion=null;
+var hexes=[];
+MUNDO.paises.forEach(function(p){
+  var c=K.centroide(p);var xy=K.eq(c[0],c[1]);
+  var v=K.valorPais(p);if(v===null)v=50;
+  var h=el('path',{d:K.hexPath(xy[0],xy[1],7),fill:colorV(v),stroke:'#fff','stroke-width':1,class:'zona','data-zona':regionDe(c[0],c[1])},svg);
+  var t=document.createElementNS(NS,'title');t.textContent=p.n+' · '+regionDe(c[0],c[1])+' · índice '+v;svg.appendChild(t);
+  h.addEventListener('click',function(){seleccionar(regionDe(c[0],c[1]));});
+  h.addEventListener('mouseenter',function(){$('#estado').textContent=p.n+' — '+regionDe(c[0],c[1])+' · índice '+v+' de ejemplo';});
+  hexes.push(h);
+});
+$('#btnTodo').addEventListener('click',function(){seleccionar(null);});
+function pctRegion(region){
+  if(region===null){var s=0,n=0;MUNDO.paises.forEach(function(p){var v=K.valorPais(p);if(v!==null){s+=v;n++;}});return Math.round(s/n);}
+  var r=rng(region.length*977+13);return 55+Math.round(r()*40);
+}
+function dibujar(region){
+  var panel=$('#panel');
+  var pct=pctRegion(region);
+  $('#tituloPanel').textContent=(region===null?'Mundo':'Región '+region)+' — '+pct+'% de la meta';
+  var celdas='';
+  for(var i=0;i<100;i++){
+    var llena=i<pct;
+    celdas+='<span data-i="'+i+'" style="display:inline-block;width:14px;height:14px;border-radius:3px;margin:1.5px;background:'+(llena?'#1baf7a':'#e6edf3')+';transition:background .3s '+(llena?(i*8)+'ms':'0ms')+'"></span>';
+  }
+  panel.innerHTML='<div style="text-align:center"><div style="font-size:34px;font-weight:800;color:#0D2340" id="odometro">0%</div>'
+    +'<div style="max-width:190px;margin:6px auto;text-align:left">'+celdas+'</div></div>'
+    +'<p class="nota">El waffle se rellena en cascada hasta el porcentaje de la región picada; las celdas que faltan quedan en gris. Pica un hexágono para cambiar de región.</p>';
+  var od=$('#odometro');
+  if(RM){od.textContent=pct+'%';}
+  else{tween(900,function(p){od.textContent=Math.round(pct*p)+'%';});}
+  hexes.forEach(function(h){var reg=h.getAttribute('data-zona');h.style.opacity=(region===null||reg===region)?1:.25;});
+}
+function seleccionar(region){selRegion=region;dibujar(region);
+  $('#estado').textContent=region===null?'Sin selección: el waffle muestra el mundo.':region+' seleccionada.';}
+dibujar(null);
+</script></body></html>

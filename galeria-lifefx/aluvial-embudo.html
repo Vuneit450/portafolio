@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aluvial embudo con fuga — aluvial-embudo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f7fb; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #33475b; padding: 24px 16px; display: flex; justify-content: center; }
+  .card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 14px; width: 100%; max-width: 700px; box-shadow: 0 1px 3px rgba(13, 35, 64, .06); }
+  h1 { font-size: 18px; color: #0D2340; font-weight: 700; letter-spacing: -.2px; }
+  h1 code { font-size: 13px; color: #14466b; font-weight: 600; }
+  .sub { font-size: 12px; color: #7a8ba0; margin-top: 4px; }
+  .desc { font-size: 13.5px; color: #4a5a75; margin-top: 10px; line-height: 1.45; }
+  .ctrl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .ctrl button, .foot button { background: #14466b; color: #fff; border: 0; border-radius: 8px; padding: 8px 13px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .ctrl button:hover, .foot button:hover { background: #0d2340; }
+  .ctrl button.sec { background: #e8eef6; color: #0D2340; border: 1px solid #dbe4ef; }
+  .ctrl button.sec:hover { background: #dbe4ef; }
+  .ctrl button.act { background: #14b8d4; }
+  .ctrl label { font-size: 12.5px; color: #4a5a75; }
+  .ctrl input[type=range] { accent-color: #14466b; width: 150px; }
+  svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+  .col-titulo { font-size: 12px; font-weight: 700; fill: #0D2340; text-anchor: middle; }
+  .cat { font-size: 11.5px; fill: #33475b; }
+  .cat-v { font-size: 10.5px; fill: #7a8ba0; }
+  .dentro { font-size: 11px; fill: #0D2340; font-weight: 600; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .dentro-v { font-size: 10px; fill: #33475b; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+  .lectura { font-size: 12.5px; color: #14466b; min-height: 18px; margin-top: 6px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e8eef6; margin-top: 8px; padding-top: 10px; font-size: 11.5px; color: #7a8ba0; }
+  .ribbon { cursor: pointer; transition: opacity .18s ease; }
+  .bloque { cursor: pointer; transition: opacity .18s ease; }
+  body.noanim * { animation: none !important; transition: none !important; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Aluvial embudo con fuga <code>aluvial-embudo</code></h1>
+    <p class="sub">Datos de ejemplo · BINATSA</p>
+    <p class="desc">Las etapas de un proceso con sus categorías por canal: en cada paso una cinta gris se desprende hacia abajo, la fuga, y se acumula en el colector inferior.</p>
+    <div class="ctrl"><button id="per-a" type="button" class="act">Periodo A</button><button id="per-b" type="button">Periodo B</button></div>
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Aluvial embudo con fuga por etapa y colector acumulado">
+      <defs id="defs"></defs>
+      <g id="plot"></g>
+    </svg>
+    <p class="lectura" id="lectura">Pasa el cursor sobre una cinta o un bloque para ver su ruta.</p>
+    <div class="foot"><span>Datos de ejemplo · BINATSA</span><button id="replay" type="button">↻ Repetir animación</button></div>
+  </div>
+<script>
+
+/* ===== NÚCLEO ALUVIAL (compartido por los 12 tipos de la ronda 2) ===== */
+'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(REDUCED)document.body.classList.add('noanim');
+var PALETTE=['#2a78d6','#1baf7a','#eda100','#6250d6','#eb6834','#14b8d4','#0d2340'];
+function el(t,a,parent){var n=document.createElementNS(NS,t);for(var k in a)n.setAttribute(k,a[k]);if(parent)parent.appendChild(n);return n;}
+function fmt(v){return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function easeOut(p){return 1-Math.pow(1-p,3);}
+function easeInOut(p){return p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;}
+function clamp01(p){return Math.max(0,Math.min(1,p));}
+function leer(txt){var n=document.getElementById('lectura');if(n)n.textContent=txt;}
+function resaltar(svg,keep){
+  svg.querySelectorAll('.ribbon,.bloque').forEach(function(n){
+    n.style.opacity=(!keep||keep.indexOf(n.id)>=0)?'':'0.08';
+  });
+}
+/* Layout: cols=[{titulo,cats:[{nombre,valor,color}]}], flows=[{de:[ci,ki],a:[cj,lj],valor,color}] */
+function aluvialLayout(cols,flows,g){
+  var x0=g.x0,x1=g.x1,y0=g.y0,y1=g.y1,colW=g.colW||26,gap=(g.gap==null?6:g.gap);
+  var n=cols.length,span=n>1?(x1-x0-colW)/(n-1):0,H=y1-y0;
+  var blocks=[],ribbons=[],colScale=[];
+  cols.forEach(function(c,ci){
+    var tot=c.cats.reduce(function(a,k){return a+k.valor;},0)||1;
+    var avail=H-gap*(c.cats.length-1);
+    colScale.push(avail/tot);
+    var y=y0;
+    c.cats.forEach(function(k,ki){
+      var h=Math.max(2,k.valor*colScale[ci]);
+      blocks.push({col:ci,idx:ki,nombre:k.nombre,valor:k.valor,color:k.color||PALETTE[(ki+ci)%PALETTE.length],x:x0+ci*span,y:y,h:h,w:colW,rib:[]});
+      y+=h+gap;
+    });
+  });
+  function at(ci,ki){for(var i=0;i<blocks.length;i++){if(blocks[i].col===ci&&blocks[i].idx===ki)return blocks[i];}return null;}
+  var outSum={},inSum={};
+  flows.forEach(function(f,i){
+    var s=at(f.de[0],f.de[1]),t=at(f.a[0],f.a[1]);if(!s||!t)return;
+    var ks=f.de.join(':'),kt=f.a.join(':');
+    var yo=outSum[ks]||0,yi=inSum[kt]||0;
+    var hs=f.valor*colScale[f.de[0]],ht=f.valor*colScale[f.a[0]];
+    var r={i:i,f:f,s:s,t:t,y0s:s.y+yo,y1s:s.y+yo+hs,y0t:t.y+yi,y1t:t.y+yi+ht,color:f.color||s.color,valor:f.valor};
+    ribbons.push(r);
+    s.rib.push('r'+i);t.rib.push('r'+i);
+    outSum[ks]=yo+hs;inSum[kt]=yi+ht;
+  });
+  return {blocks:blocks,ribbons:ribbons,span:span,colW:colW,x0:x0,x1:x1,y0:y0,y1:y1,cols:cols};
+}
+function ribbonPath(r,x1,x2){
+  var dx=Math.max(24,(x2-x1)*0.45);
+  return 'M'+x1.toFixed(1)+' '+r.y0s.toFixed(1)
+    +' C '+(x1+dx).toFixed(1)+' '+r.y0s.toFixed(1)+', '+(x2-dx).toFixed(1)+' '+r.y0t.toFixed(1)+', '+x2.toFixed(1)+' '+r.y0t.toFixed(1)
+    +' L '+x2.toFixed(1)+' '+r.y1t.toFixed(1)
+    +' C '+(x2-dx).toFixed(1)+' '+r.y1t.toFixed(1)+', '+(x1+dx).toFixed(1)+' '+r.y1s.toFixed(1)+', '+x1.toFixed(1)+' '+r.y1s.toFixed(1)+' Z';
+}
+function blockPath(b){return 'M'+b.x.toFixed(1)+' '+b.y.toFixed(1)+' h'+b.w.toFixed(1)+' v'+b.h.toFixed(1)+' h'+(-b.w).toFixed(1)+' Z';}
+/* Construye cols+flows desde matrices entre columnas adyacentes (totales consistentes). */
+function desdeMatrices(titulos,nombresPorCol,mats){
+  var nCols=titulos.length,tot=[];
+  for(var c=0;c<nCols;c++){
+    var t=[];
+    if(c===0){for(var i=0;i<mats[0].length;i++){t.push(mats[0][i].reduce(function(a,b){return a+b;},0));}}
+    else{var m=mats[c-1];for(var j=0;j<m[0].length;j++){var s=0;for(var i=0;i<m.length;i++)s+=m[i][j];t.push(s);}}
+    tot.push(t);
+  }
+  var cols=[],flows=[];
+  for(var c=0;c<nCols;c++){
+    cols.push({titulo:titulos[c],cats:nombresPorCol[c].map(function(nm,i){return {nombre:nm,valor:tot[c][i],color:PALETTE[(i+c)%PALETTE.length]};})});
+  }
+  mats.forEach(function(m,k){
+    for(var i=0;i<m.length;i++)for(var j=0;j<m[i].length;j++){
+      if(m[i][j]>0)flows.push({de:[k,i],a:[k+1,j],valor:m[i][j]});
+    }
+  });
+  return {cols:cols,flows:flows};
+}
+/* Construye cols+flows desde caminos completos (conjuntos paralelos). */
+function desdeCaminos(dims,caminos){
+  var nDims=dims.length,tot=[];
+  for(var d=0;d<nDims;d++){
+    var t=dims[d].map(function(){return 0;});
+    caminos.forEach(function(cm){t[cm[d]]+=cm[nDims];});
+    tot.push(t);
+  }
+  var cols=[];
+  for(var d=0;d<nDims;d++){
+    cols.push({titulo:'',cats:dims[d].map(function(nm,i){return {nombre:nm,valor:tot[d][i],color:PALETTE[i%PALETTE.length]};})});
+  }
+  var flows=[],map={};
+  caminos.forEach(function(cm){
+    for(var d=0;d<nDims-1;d++){
+      var key=d+':'+cm[d]+':'+cm[d+1];
+      if(!map[key]){map[key]={de:[d,cm[d]],a:[d+1,cm[d+1]],valor:0,color:PALETTE[cm[0]%PALETTE.length],origen:cm[0]};flows.push(map[key]);}
+      map[key].valor+=cm[nDims];
+    }
+  });
+  return {cols:cols,flows:flows};
+}
+/* Morph entre dos paths cerrados por muestreo de puntos (técnica morph-forma). */
+var __holder=null;
+function __getHolder(){if(!__holder){__holder=document.createElementNS(NS,'svg');__holder.setAttribute('style','position:absolute;width:0;height:0;visibility:hidden');document.body.appendChild(__holder);}return __holder;}
+function samplePath(d,n){
+  var tmp=el('path',{d:d,fill:'none'},__getHolder());
+  var L=0;try{L=tmp.getTotalLength();}catch(e){L=0;}
+  var pts=[];
+  for(var i=0;i<n;i++){var p;try{p=tmp.getPointAtLength(L*i/n);}catch(e){p={x:0,y:0};}pts.push([p.x,p.y]);}
+  tmp.remove();return pts;
+}
+function morphPath(node,dTo,dur,done){
+  var dFrom=node.getAttribute('d');
+  if(REDUCED||!dFrom||dFrom===dTo){node.setAttribute('d',dTo);if(done)done();return;}
+  var N=32,a=samplePath(dFrom,N),b=samplePath(dTo,N),t0=null;
+  function frame(ts){
+    if(document.hidden){requestAnimationFrame(frame);return;}
+    if(t0==null)t0=ts;
+    var p=clamp01((ts-t0)/dur),e=easeInOut(p);
+    node.setAttribute('d','M'+a.map(function(pt,i){return (pt[0]+(b[i][0]-pt[0])*e).toFixed(1)+' '+(pt[1]+(b[i][1]-pt[1])*e).toFixed(1);}).join(' L')+' Z');
+    if(p<1)requestAnimationFrame(frame);else if(done)done();
+  }
+  requestAnimationFrame(frame);
+}
+/* Barrido de entrada: las cintas crecen de izquierda a derecha (pausa con pestaña oculta). */
+function entrada(svg,plot,dur){
+  var defs=svg.querySelector('#defs');
+  var old=defs.querySelector('#clip-entrada');if(old)old.remove();
+  var clip=el('clipPath',{id:'clip-entrada'},defs);
+  var rect=el('rect',{x:0,y:0,width:0,height:360},clip);
+  plot.setAttribute('clip-path','url(#clip-entrada)');
+  if(REDUCED){rect.setAttribute('width',640);return;}
+  var t0=null;
+  function frame(ts){
+    if(document.hidden){requestAnimationFrame(frame);return;}
+    if(t0==null)t0=ts;
+    var p=clamp01((ts-t0)/(dur||900));
+    rect.setAttribute('width',(640*easeOut(p)).toFixed(1));
+    if(p<1)requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+/* Render estándar: cintas debajo, bloques encima, etiquetas dentro o a los lados, títulos de columna. */
+function renderAlluvial(svg,L,opts){
+  opts=opts||{};
+  var plot=svg.querySelector('#plot');
+  plot.removeAttribute('clip-path');
+  plot.innerHTML='';
+  var gR=el('g',{},plot),gB=el('g',{},plot),gL=el('g',{},plot);
+  var colTot=L.cols.map(function(c){return c.cats.reduce(function(a,k){return a+k.valor;},0)||1;});
+  L.ribbons.forEach(function(r){
+    var x1=r.s.x+L.colW,x2=r.t.x;
+    var p=el('path',{d:ribbonPath(r,x1,x2),fill:r.color,'fill-opacity':0.5,'class':'ribbon',id:'r'+r.i},gR);
+    var t=el('title',{},p);t.textContent=r.s.nombre+' → '+r.t.nombre+': '+fmt(r.valor)+' casos';
+    p.addEventListener('mouseenter',function(){
+      resaltar(svg,['r'+r.i,'b'+r.s.col+'-'+r.s.idx,'b'+r.t.col+'-'+r.t.idx]);
+      leer(r.s.nombre+' → '+r.t.nombre+': '+fmt(r.valor)+' casos');
+    });
+    p.addEventListener('mouseleave',function(){resaltar(svg,null);});
+    r.node=p;r.x1=x1;r.x2=x2;
+  });
+  L.blocks.forEach(function(b){
+    var bid='b'+b.col+'-'+b.idx;
+    var p=el('path',{d:blockPath(b),fill:b.color,'class':'bloque',id:bid},gB);
+    var t=el('title',{},p);t.textContent=b.nombre+': '+fmt(b.valor)+' casos ('+Math.round(100*b.valor/colTot[b.col])+' % de la columna)';
+    p.addEventListener('mouseenter',function(){
+      var keep=[bid];
+      b.rib.forEach(function(rid){
+        keep.push(rid);
+        var rr=L.ribbons[+rid.slice(1)];
+        keep.push('b'+rr.s.col+'-'+rr.s.idx,'b'+rr.t.col+'-'+rr.t.idx);
+      });
+      resaltar(svg,keep);
+      leer(b.nombre+': '+fmt(b.valor)+' casos · '+Math.round(100*b.valor/colTot[b.col])+' % de '+L.cols[b.col].titulo);
+    });
+    p.addEventListener('mouseleave',function(){resaltar(svg,null);});
+    b.node=p;
+    var cx=b.x+b.w/2;
+    if(b.h>=30){
+      var tn=el('text',{x:cx,y:b.y+b.h/2-2,'class':'dentro'},gL);tn.textContent=b.nombre;
+      var tv=el('text',{x:cx,y:b.y+b.h/2+12,'class':'dentro-v'},gL);tv.textContent=fmt(b.valor);
+    }else if(b.h>=16){
+      var tn2=el('text',{x:cx,y:b.y+b.h/2+4,'class':'dentro'},gL);tn2.textContent=b.nombre;
+    }else if(opts.lado!==false){
+      var nCol=L.cols.length;
+      if(b.col===0){
+        var tl=el('text',{x:b.x-6,y:b.y+b.h/2+4,'text-anchor':'end','class':'cat'},gL);tl.textContent=b.nombre;
+      }else if(b.col===nCol-1){
+        var tr=el('text',{x:b.x+b.w+6,y:b.y+b.h/2+4,'class':'cat'},gL);tr.textContent=b.nombre;
+      }
+    }
+  });
+  L.cols.forEach(function(c,ci){
+    var x=L.blocks.filter(function(b){return b.col===ci;})[0].x+L.colW/2;
+    var t=el('text',{x:x,y:L.y0-12,'class':'col-titulo'},gL);t.textContent=c.titulo;
+  });
+  return L;
+}
+/* fin del núcleo aluvial */
+
+
+(function(){
+  var svg=document.getElementById('chart');
+  var PERIODOS={
+    A:{m1:[[370,20,10,20],[10,270,30,40],[0,10,140,80]],
+       m2:[[310,30,10,30],[10,200,40,50],[0,10,90,80]],
+       m3:[[250,40,10,20],[10,140,40,50],[0,10,50,80]]},
+    B:{m1:[[380,20,10,10],[10,280,40,20],[0,10,150,70]],
+       m2:[[330,30,10,20],[10,220,40,40],[0,10,130,60]],
+       m3:[[290,30,10,10],[10,190,30,30],[0,10,70,100]]}
+  };
+  var NOMBRES=[['Teléfono','Chat','Correo'],['Teléfono','Chat','Correo','Fuga'],['Teléfono','Chat','Correo','Fuga'],['Teléfono','Chat','Correo','Fuga']];
+  var per='A';
+  function dibujar(animar){
+    var P=PERIODOS[per];
+    var d=desdeMatrices(['Contacto','Atendido','Gestionado','Cerrado'],NOMBRES,[P.m1,P.m2,P.m3]);
+    // la fuga en gris
+    d.cols.forEach(function(c){c.cats.forEach(function(k){if(k.nombre==='Fuga')k.color='#9aa7b8';});});
+    d.flows.forEach(function(f){if(d.cols[f.a[0]].cats[f.a[1]].nombre==='Fuga')f.color='#9aa7b8';});
+    var L=aluvialLayout(d.cols,d.flows,{x0:90,x1:550,y0:56,y1:300,colW:24,gap:5});
+    renderAlluvial(svg,L,{});
+    var fugas=[d.cols[1].cats[3].valor,d.cols[2].cats[3].valor,d.cols[3].cats[3].valor];
+    var tot=fugas[0]+fugas[1]+fugas[2];
+    var bar=svg.querySelector('#colector');
+    if(!bar){
+      bar=document.createElementNS('http://www.w3.org/2000/svg','g');
+      bar.setAttribute('id','colector');
+      svg.querySelector('#plot').appendChild(bar);
+    }
+    bar.innerHTML='';
+    var g=bar;
+    var t1=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t1.setAttribute('x',320);t1.setAttribute('y',338);t1.setAttribute('text-anchor','middle');
+    t1.setAttribute('style','font-size:12px;fill:#33475b;font-weight:700');
+    t1.textContent='Fuga acumulada: '+fmt(tot)+' de 1.000 contactos ('+Math.round(100*tot/1000)+' %) · por etapa: '+fugas.map(function(f){return fmt(f);}).join(' + ');
+    g.appendChild(t1);
+    var r=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('x',110);r.setAttribute('y',346);r.setAttribute('width',420);r.setAttribute('height',8);r.setAttribute('rx',4);r.setAttribute('fill','#e8eef6');
+    g.appendChild(r);
+    var r2=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r2.setAttribute('x',110);r2.setAttribute('y',346);r2.setAttribute('width',Math.round(420*tot/1000));r2.setAttribute('height',8);r2.setAttribute('rx',4);r2.setAttribute('fill','#9aa7b8');
+    g.appendChild(r2);
+    if(animar!==false)entrada(svg,svg.querySelector('#plot'),800);
+    leer('Periodo '+per+' · fuga total '+fmt(tot)+' · la cinta gris es lo que se pierde en cada etapa');
+  }
+  document.getElementById('per-a').addEventListener('click',function(){per='A';this.classList.add('act');document.getElementById('per-b').classList.remove('act');dibujar(true);});
+  document.getElementById('per-b').addEventListener('click',function(){per='B';this.classList.add('act');document.getElementById('per-a').classList.remove('act');dibujar(true);});
+  window.__entrada=function(){entrada(svg,svg.querySelector('#plot'),900);};
+  dibujar(true);
+  document.getElementById('replay').addEventListener('click',function(){dibujar(true);});
+})();
+LifeFX.efecto('aluvial-embudo',{titulo:'Aluvial embudo con fuga',para:['flujo','proceso'],costo:'medio',
+  descripcion:'Las etapas de un proceso con sus categorías: en cada paso una cinta gris se desprende hacia abajo, la fuga, y se acumula en un colector inferior. Se ve a la vez la conversión y dónde se pierde.',
+  aplicar:function(c){if(window.__entrada)window.__entrada();}});
+
+</script>
+</body>
+</html>

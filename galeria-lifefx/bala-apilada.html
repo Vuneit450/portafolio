@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bullet con la medida descompuesta — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .tramo{transition:width .7s cubic-bezier(.2,.8,.2,1),x .7s cubic-bezier(.2,.8,.2,1),opacity .3s;cursor:pointer}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Bullet apilado · de qué se compone el total</h1>
+  <p class="desc">La barra del valor real está segmentada por origen: cada tramo es una parte del total y la marca de meta sigue siendo una sola línea. Pasa el cursor sobre un tramo para ver su aporte.</p>
+  <button id="replay">Reproducir</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Bullet con la medida descompuesta por turno">
+    <g>
+      <rect x="60" y="120" width="312" height="64" fill="#232e3d"/>
+      <rect x="372" y="120" width="104" height="64" fill="#3a3423"/>
+      <rect x="476" y="120" width="104" height="64" fill="#1d3a2e"/>
+    </g>
+    <g font-size="12" fill="#9aa9b9" text-anchor="middle">
+      <text x="60" y="206">0</text><text x="164" y="206">20</text><text x="268" y="206">40</text><text x="372" y="206">60</text><text x="476" y="206">80</text><text x="580" y="206">100</text>
+    </g>
+    <g id="tramos"></g>
+    <line id="meta" x1="528" y1="112" x2="528" y2="192" stroke="#eda100" stroke-width="3" opacity="0"/>
+    <text x="528" y="100" fill="#eda100" font-size="12" text-anchor="middle">meta 90 %</text>
+    <g font-size="13" fill="#e6edf4">
+      <text x="60" y="250">Atendidas del mes, por turno · total 92 % de la meta mensual</text>
+      <text id="detalle" x="60" y="282" font-size="20" font-weight="700">Pasa el cursor sobre un tramo</text>
+      <g id="leyenda" font-size="12" fill="#9aa9b9">
+        <rect x="60" y="306" width="12" height="12" fill="#2a78d6"/><text x="78" y="316">Mañana · 38</text>
+        <rect x="190" y="306" width="12" height="12" fill="#1baf7a"/><text x="208" y="316">Tarde · 34</text>
+        <rect x="300" y="306" width="12" height="12" fill="#6250d6"/><text x="318" y="316">Noche · 20</text>
+      </g>
+    </g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var x0=60, escala=5.2;
+  var partes=[
+    {nombre:'Mañana', valor:38, color:'#2a78d6'},
+    {nombre:'Tarde', valor:34, color:'#1baf7a'},
+    {nombre:'Noche', valor:20, color:'#6250d6'}
+  ];
+  var total=partes.reduce(function(s,p){return s+p.valor;},0);
+  var g=document.getElementById('tramos'), detalle=document.getElementById('detalle');
+  var rects=[];
+  partes.forEach(function(p){
+    var r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',x0); r.setAttribute('y',136);
+    r.setAttribute('width',0); r.setAttribute('height',32);
+    r.setAttribute('fill',p.color); r.setAttribute('class','tramo');
+    r.setAttribute('data-nombre',p.nombre); r.setAttribute('data-valor',p.valor);
+    r.addEventListener('mouseover',function(){
+      rects.forEach(function(o){ o.setAttribute('opacity', o===r ? '1' : '.35'); });
+      detalle.textContent=p.nombre+': '+p.valor+' de '+total+' ('+Math.round(p.valor/total*100)+' % del total)';
+    });
+    r.addEventListener('mouseout',function(){
+      rects.forEach(function(o){ o.setAttribute('opacity','1'); });
+      detalle.textContent='Pasa el cursor sobre un tramo';
+    });
+    g.appendChild(r); rects.push(r);
+  });
+  function animar(){
+    var x=x0;
+    rects.forEach(function(r,i){
+      var v=+r.getAttribute('data-valor');
+      r.setAttribute('x',x); r.setAttribute('width',0);
+      setTimeout(function(){
+        r.setAttribute('width', v*escala);
+      }, reduce?0:300+i*450);
+      x+=v*escala;
+    });
+    setTimeout(function(){
+      document.getElementById('meta').setAttribute('opacity','1');
+    }, reduce?0:300+partes.length*450);
+  }
+  document.getElementById('replay').addEventListener('click',function(){
+    document.getElementById('meta').setAttribute('opacity','0');
+    animar();
+  });
+  animar();
+})();
+</script>
+</body>
+</html>

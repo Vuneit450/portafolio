@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cajas-arcoiris — Rainbow boxes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}button.activo{background:#14b8d4;color:#0d2340;font-weight:700}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+#detalle{font-size:13px;color:#14466b;font-weight:600;min-height:18px;margin-top:8px}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>diagrama de conjuntos</span></header>
+<main>
+<h1>Rainbow boxes <code>cajas-arcoiris</code></h1>
+<p class="desc">Cada elemento es una columna y cada conjunto es una caja que cubre las columnas de sus elementos; las cajas se apilan como un arcoíris. De un vistazo se ve qué elementos comparten conjuntos y cuáles son únicos. Pasa el cursor sobre una caja para resaltar sus columnas.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 330" role="img" aria-label="Rainbow boxes de conjuntos">
+  <g id="arcoiris" font-family="inherit"></g>
+</svg>
+<div id="detalle"></div>
+</div>
+<div class="ctrl">
+<button id="porSim" class="activo">Agrupar por similitud</button>
+<button id="porNum">Orden por cliente</button>
+<button id="replay">Repetir entrada</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 12 clientes de ejemplo y 4 canales (Web, Teléfono, Tienda, App). Las cajas se parten donde el orden no puede mantener un conjunto junto; agrupar por similitud reduce los cortes. Basado en Lamy et al., «Rainbow boxes» (2017).</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cajas-arcoiris.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cajas-arcoiris.js) ===== */
+// Rainbow boxes: las cajas caen en cascada al entrar; al pasar el cursor
+// sobre una caja se resaltan sus columnas y se atenúan las demás.
+LifeFX.efecto('cajas-arcoiris', { titulo: 'Rainbow boxes', para: ['conjuntos'], costo: 'medio', descripcion: 'Cada elemento es una columna y cada conjunto es una caja que cubre las columnas de sus elementos; las cajas se apilan como un arcoíris.', aplicar: function (c) {
+  var D = 500;
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  // c.cajas: [{el, y}] — caen en cascada desde arriba.
+  (c.cajas || []).forEach(function (m, i) {
+    var t0 = null;
+    function f(now) {
+      if (!m.el.isConnected) return;
+      if (t0 == null) t0 = now;
+      var p = Math.max(0, Math.min(1, (now - t0 - i * 110) / D)), e = ease(p);
+      m.el.setAttribute('transform', 'translate(0 ' + ((1 - e) * -46).toFixed(1) + ')');
+      m.el.setAttribute('opacity', e.toFixed(2));
+      if (p < 1) requestAnimationFrame(f);
+      else { m.el.setAttribute('transform', ''); m.el.setAttribute('opacity', 1); }
+    }
+    m.el.setAttribute('opacity', 0);
+    requestAnimationFrame(f);
+  });
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 12 clientes de ejemplo, 4 canales; cajas por rachas contiguas. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var conjuntos = [
+    { id: 'W', nombre: 'Web', color: '#0d2340' },
+    { id: 'T', nombre: 'Teléfono', color: '#14b8d4' },
+    { id: 'S', nombre: 'Tienda', color: '#eda100' },
+    { id: 'A', nombre: 'App', color: '#6250d6' }
+  ];
+  // Clientes de ejemplo: [nombre, máscara W=1,T=2,S=4,A=8]
+  var clientes = [
+    ['Cliente 01', 1], ['Cliente 02', 3], ['Cliente 03', 11], ['Cliente 04', 9],
+    ['Cliente 05', 13], ['Cliente 06', 5], ['Cliente 07', 7], ['Cliente 08', 15],
+    ['Cliente 09', 14], ['Cliente 10', 6], ['Cliente 11', 10], ['Cliente 12', 2]
+  ];
+  var g = document.getElementById('arcoiris');
+  var detalle = document.getElementById('detalle');
+  var X0 = 16, ANCHO = 50, PASO = 52, FILAS = [52, 102, 152, 202];
+  function mk(t, a, padre) {
+    var e = document.createElementNS(NS, t);
+    for (var k in a) e.setAttribute(k, a[k]);
+    (padre || g).appendChild(e);
+    return e;
+  }
+  var ordenSim = [11, 1, 2, 10, 8, 9, 6, 7, 4, 5, 3, 0]; // índices de clientes: T, WT, WTA, TA, TSA, TS, WTS, WTSA, WSA, WS, WA, W
+  var ordenNum = clientes.map(function (_, i) { return i; });
+  var gCols = mk('g', {}), gCajas = mk('g', {});
+  var colGrupos = [];
+  clientes.forEach(function (cl, i) {
+    var col = mk('g', {}, gCols);
+    mk('rect', { x: 0, y: 40, width: ANCHO, height: 218, fill: '#f4f6f9', rx: 4 }, col);
+    var t = mk('text', { x: ANCHO / 2, y: 276, 'font-size': 10.5, 'text-anchor': 'middle', fill: '#4a5a75' }, col);
+    t.textContent = cl[0].replace('Cliente ', 'C');
+    colGrupos.push(col);
+  });
+  var cajasEls = [];
+  function dibujarCajas(orden) {
+    cajasEls.forEach(function (c) { c.remove(); });
+    cajasEls = [];
+    conjuntos.forEach(function (c, ci) {
+      var ini = null;
+      function cierra(fin) {
+        if (ini === null) return;
+        var x1 = X0 + PASO * ini, x2 = X0 + PASO * fin + ANCHO;
+        var caja = mk('g', { style: 'cursor:pointer' }, gCajas);
+        mk('rect', { x: x1, y: FILAS[ci], width: x2 - x1, height: 34, rx: 7, fill: c.color, 'fill-opacity': 0.85 }, caja);
+        var n = orden.filter(function (idx) { return clientes[idx][1] & (1 << ci); }).length;
+        var t = mk('text', { x: x1 + 10, y: FILAS[ci] + 22, 'font-size': 13, 'font-weight': 700, fill: '#fff' }, caja);
+        t.textContent = c.nombre + ' · ' + n;
+        caja.addEventListener('mouseenter', function () {
+          colGrupos.forEach(function (col, i) {
+            var en = !!(clientes[i][1] & (1 << ci));
+            col.setAttribute('opacity', en ? 1 : 0.25);
+          });
+          detalle.textContent = c.nombre + ': ' + n + ' de 12 clientes usan este canal';
+        });
+        caja.addEventListener('mouseleave', function () {
+          colGrupos.forEach(function (col) { col.setAttribute('opacity', 1); });
+          detalle.textContent = '';
+        });
+        cajasEls.push(caja);
+        ini = null;
+      }
+      orden.forEach(function (idx, pos) {
+        var en = !!(clientes[idx][1] & (1 << ci));
+        if (en && ini === null) ini = pos;
+        if (!en && ini !== null) cierra(pos - 1);
+      });
+      cierra(orden.length - 1);
+    });
+  }
+  function colocar(orden, animar) {
+    orden.forEach(function (idx, pos) {
+      var x = X0 + PASO * pos;
+      var col = colGrupos[idx];
+      if (!animar) { col.setAttribute('transform', 'translate(' + x + ' 0)'); return; }
+      var cur = (col.getAttribute('transform') || '').match(/translate\(([-\d.]+)/);
+      var x0 = cur ? +cur[1] : x, t0 = null;
+      (function (c, de, a) {
+        function f(now) {
+          if (t0 == null) t0 = now;
+          var p = Math.min(1, (now - t0) / 500);
+          var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          c.setAttribute('transform', 'translate(' + (de + (a - de) * e).toFixed(1) + ' 0)');
+          if (p < 1) requestAnimationFrame(f);
+        }
+        requestAnimationFrame(f);
+      })(col, x0, x);
+    });
+  }
+  function entrada() {
+    LifeFX.efectos['cajas-arcoiris'].aplicar({
+      svg: document.getElementById('demo'), u: LifeFX.u,
+      cajas: cajasEls.map(function (c) { return { el: c, y: 0 }; })
+    });
+  }
+  var orden = ordenSim;
+  colocar(orden, false);
+  dibujarCajas(orden);
+  entrada();
+  document.getElementById('porSim').addEventListener('click', function () {
+    document.getElementById('porSim').classList.add('activo');
+    document.getElementById('porNum').classList.remove('activo');
+    orden = ordenSim;
+    colocar(orden, true);
+    setTimeout(function () { dibujarCajas(orden); entrada(); }, 520);
+  });
+  document.getElementById('porNum').addEventListener('click', function () {
+    document.getElementById('porNum').classList.add('activo');
+    document.getElementById('porSim').classList.remove('activo');
+    orden = ordenNum;
+    colocar(orden, true);
+    setTimeout(function () { dibujarCajas(orden); entrada(); }, 520);
+  });
+  document.getElementById('replay').addEventListener('click', entrada);
+})();
+</script>
+</body>
+</html>
