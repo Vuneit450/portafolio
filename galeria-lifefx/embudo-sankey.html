@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo + Sankey de salidas — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo + Sankey de salidas · a dónde se va la pérdida</h1>
+  <p class="desc">La pérdida de cada etapa no desaparece: fluye en cintas hacia su motivo de salida. Pasa el cursor por un motivo para ver de qué huecos sale.</p>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo con cintas Sankey de motivos de salida">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta'];
+  var VALS=[1000,620,480,340];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6'];
+  var MOTIVOS=[
+    {n:'Sin contacto',c:'#e34948',porHueco:[190,60,55]},
+    {n:'Rechazó',c:'#f5a623',porHueco:[110,45,50]},
+    {n:'No contesta',c:'#8fb7e6',porHueco:[80,35,35]}
+  ];
+  var PERDIDAS=[380,140,140];
+  var cintas=[], particulas=[];
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function huecoY(i){return 110+i*72;}
+  function motivoY(m){return 86+m*96;}
+  function bordeDer(i){ // x del borde derecho del embudo en el hueco i
+    return 140+VALS[i+1]/1000*110;
+  }
+  function dibujar(){
+    g.innerHTML=''; cintas=[]; particulas=[];
+    txt(140,28,'Embudo',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    txt(545,28,'Motivos de salida',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    // embudo
+    VALS.forEach(function(val,i){
+      var y=48+i*72, h=52;
+      var wT=val/1000*220, wB=(i<3? VALS[i+1]/1000*220 : val/1000*220*0.8);
+      var p=el('path',{d:'M '+(140-wT/2)+' '+y+' L '+(140+wT/2)+' '+y+' L '+(140+wB/2)+' '+(y+h)+' L '+(140-wB/2)+' '+(y+h)+' Z',fill:COLORES[i],class:'entrada'});
+      p.style.animationDelay=(i*0.12)+'s';
+      txt(140,y+21,ETAPAS[i],{fill:'#0d1620','font-weight':'700','text-anchor':'middle'});
+      txt(140,y+39,val+' casos',{fill:'#0d1620','text-anchor':'middle'});
+      if(i<3)txt(140,huecoY(i)+4,'−'+PERDIDAS[i],{fill:'#e34948','font-size':11,'font-weight':'700','text-anchor':'middle'});
+    });
+    // cintas por hueco y motivo
+    MOTIVOS.forEach(function(mot,m){
+      var my=motivoY(m), total=mot.porHueco.reduce(function(a,b){return a+b;},0);
+      // banda de salida en el hueco: reparte 26 px entre motivos
+      var cum=0;
+      PERDIDAS.forEach(function(perd,i){
+        var v=mot.porHueco[i];
+        var gy=huecoY(i);
+        var y0=gy-13+cum/perd*26, y1=y0+v/perd*26;
+        cum+=v;
+        // banda de llegada: reparte 26 px en la fila del motivo
+        var cumT=0;
+        for(var j=0;j<i;j++)cumT+=mot.porHueco[j];
+        var z0=my+cumT/total*26, z1=z0+v/total*26;
+        var x0=bordeDer(i), x1=470, mx=(x0+x1)/2;
+        var d='M '+x0+' '+y0.toFixed(1)+' C '+mx+' '+y0.toFixed(1)+', '+mx+' '+z0.toFixed(1)+', '+x1+' '+z0.toFixed(1)
+          +' L '+x1+' '+z1.toFixed(1)+' C '+mx+' '+z1.toFixed(1)+', '+mx+' '+y1.toFixed(1)+', '+x0+' '+y1.toFixed(1)+' Z';
+        var path=el('path',{d:d,fill:mot.c,opacity:0.5,'data-m':m,class:'cinta'});
+        cintas.push({path:path,m:m});
+        if(!reduce){
+          var dot=el('circle',{r:3,fill:'#ffffff',opacity:0.85});
+          particulas.push({dot:dot,path:path,len:path.getTotalLength(),fase:Math.random(),vel:0.35+Math.random()*0.2});
+        }
+      });
+      // fila del motivo
+      var barra=el('g',{'data-m':m});
+      txt(470,my-8,mot.n,{fill:'#e6edf4','font-weight':'700'});
+      el('rect',{x:470,y:my,width:total/305*150,height:26,rx:6,fill:mot.c,opacity:0.85},barra);
+      txt(470+total/305*150+8,my+18,total+' casos',{fill:'#e6edf4','font-size':12,'font-weight':'700'});
+    });
+    txt(320,388,'Pérdida total: 660 de 1.000 casos · la mayor salida es «Sin contacto» (305)',{fill:'#9aa9b9','font-size':12,'text-anchor':'middle'});
+  }
+  function resaltar(m){
+    cintas.forEach(function(c){c.path.setAttribute('opacity',m==null?0.5:(c.m===m?0.8:0.12));});
+  }
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-m]'):null;
+    if(t)resaltar(+t.getAttribute('data-m'));
+  });
+  svg.addEventListener('mouseleave',function(){resaltar(null);});
+  dibujar();
+  if(!reduce){
+    var t0=performance.now();
+    (function anim(t){
+      if(!document.hidden){
+        var s=(t-t0)/1000;
+        particulas.forEach(function(p){
+          var u=((s*p.vel+p.fase)%1);
+          var pt=p.path.getPointAtLength(p.len*u);
+          p.dot.setAttribute('cx',pt.x); p.dot.setAttribute('cy',pt.y);
+        });
+      }
+      requestAnimationFrame(anim);
+    })(t0);
+  }
+})();
+</script>
+</body>
+</html>

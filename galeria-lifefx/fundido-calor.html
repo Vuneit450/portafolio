@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · fundido-calor — Calendario heatmap A ↔ B con fundido</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.demo svg rect.celda{transition:fill .45s ease}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button[aria-pressed="true"]{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+body.noanim .demo svg rect.celda{transition:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Calendario heatmap A ↔ B con fundido <code>fundido-calor</code></h1>
+<p class="desc">El mismo calendario heatmap en dos meses: al pulsar el botón las celdas funden su color del Mes A al Mes B, celda por celda en cascada. Se ve qué días cambiaron.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Calendario heatmap de ejemplo que funde entre dos meses celda por celda"></svg>
+</div>
+<div class="ctrl"><button id="btnA" aria-pressed="true">Mes A</button><button id="btnB" aria-pressed="false">Mes B</button><span class="chip" id="etiqueta">Mes A</span><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 5 semanas × 7 días, valores 0–100 por día. El fundido usa transición CSS de <code>fill</code> con retardo escalonado de 18 ms por celda (cascada en orden de lectura).</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/fundido-calor.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/fundido-calor.js) ===== */
+// Calendario heatmap A ↔ B con fundido: las celdas funden su color del mes A
+// al mes B con transición CSS de fill y retardo escalonado por celda
+// (cascada en orden de lectura). Sin animación con prefers-reduced-motion.
+LifeFX.efecto('fundido-calor', { titulo: 'Calendario heatmap A ↔ B con fundido', para: ['calor'], costo: 'muy bajo', descripcion: 'El mismo calendario heatmap en dos meses: al pulsar el botón las celdas funden su color del mes A al mes B, celda por celda en cascada. Se ve qué días cambiaron.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS;
+  var valA = c.valA, valB = c.valB, dias = c.dias;
+  var X0 = 60, Y0 = 34, CEL = 74, GAP = 6;
+  function escala(v) {
+    var stops = [[0, [235, 240, 245]], [50, [127, 179, 224]], [100, [13, 35, 64]]];
+    v = Math.max(0, Math.min(100, v));
+    var a = stops[0], b = stops[2];
+    for (var i = 0; i < stops.length - 1; i++) { if (v <= stops[i + 1][0]) { a = stops[i]; b = stops[i + 1]; break; } }
+    var t = (v - a[0]) / Math.max(1, b[0] - a[0]);
+    var rgb = [0, 1, 2].map(function (k) { return Math.round(a[1][k] + (b[1][k] - a[1][k]) * t); });
+    return 'rgb(' + rgb.join(',') + ')';
+  }
+  dias.forEach(function (d, j) {
+    var t = u.mk('text', { x: X0 + j * (CEL + GAP) + CEL / 2, y: 20, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#4a5a75' }); t.textContent = d; svg.appendChild(t);
+  });
+  var celdas = [];
+  for (var sem = 0; sem < 5; sem++) {
+    var ts = u.mk('text', { x: X0 - 12, y: Y0 + sem * (CEL + GAP) + CEL / 2 + 5, 'text-anchor': 'end', 'font-size': 12, fill: '#6b7a94' }); ts.textContent = 'S' + (sem + 1); svg.appendChild(ts);
+    for (var d = 0; d < 7; d++) {
+      var i = sem * 7 + d;
+      var r = u.mk('rect', { class: 'celda', x: X0 + d * (CEL + GAP), y: Y0 + sem * (CEL + GAP), width: CEL, height: CEL, rx: 6, fill: escala(valA[i]) });
+      r.style.transitionDelay = (i * 18) + 'ms';
+      svg.appendChild(r); celdas.push(r);
+      var tv = u.mk('text', { x: X0 + d * (CEL + GAP) + CEL / 2, y: Y0 + sem * (CEL + GAP) + CEL / 2 + 5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: valA[i] > 55 ? '#fff' : '#14466b' });
+      tv.textContent = valA[i]; svg.appendChild(tv);
+      r._txt = tv;
+    }
+  }
+  var estado = 'A';
+  function ir(destino) {
+    if (destino === estado) return;
+    estado = destino;
+    var vals = destino === 'A' ? valA : valB;
+    celdas.forEach(function (r, i) {
+      r.setAttribute('fill', escala(vals[i]));
+      r._txt.textContent = vals[i];
+      r._txt.setAttribute('fill', vals[i] > 55 ? '#fff' : '#14466b');
+    });
+    if (c.btnA) c.btnA.setAttribute('aria-pressed', destino === 'A' ? 'true' : 'false');
+    if (c.btnB) c.btnB.setAttribute('aria-pressed', destino === 'B' ? 'true' : 'false');
+    if (c.etiqueta) c.etiqueta.textContent = destino === 'A' ? 'Mes A' : 'Mes B';
+    if (c.lectura) {
+      var mA = valA.reduce(function (a, b) { return a + b; }, 0) / valA.length;
+      var mB = valB.reduce(function (a, b) { return a + b; }, 0) / valB.length;
+      c.lectura.textContent = 'Promedio diario: Mes A ' + mA.toFixed(1) + ' → Mes B ' + mB.toFixed(1) + ' (diferencia ' + (mB - mA >= 0 ? '+' : '') + (mB - mA).toFixed(1) + ').';
+    }
+  }
+  if (c.btnA) c.btnA.addEventListener('click', function () { ir('A'); });
+  if (c.btnB) c.btnB.addEventListener('click', function () { ir('B'); });
+  if (c.lectura) {
+    var mA0 = valA.reduce(function (a, b) { return a + b; }, 0) / valA.length;
+    var mB0 = valB.reduce(function (a, b) { return a + b; }, 0) / valB.length;
+    c.lectura.textContent = 'Promedio diario: Mes A ' + mA0.toFixed(1) + ' → Mes B ' + mB0.toFixed(1) + ' (diferencia ' + (mB0 - mA0 >= 0 ? '+' : '') + (mB0 - mA0).toFixed(1) + ').';
+  }
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 35 días, Mes A vs Mes B (valores genéricos 0–100). */
+(function () {
+  var valA = [42, 55, 61, 38, 70, 64, 49, 58, 66, 47, 73, 52, 60, 44, 69, 57, 63, 40, 75, 51, 62, 46, 68, 59, 71, 43, 65, 54, 77, 48, 67, 56, 72, 50, 61];
+  var valB = [58, 47, 72, 63, 45, 78, 55, 41, 69, 74, 50, 66, 38, 71, 53, 80, 44, 67, 49, 76, 57, 70, 42, 64, 48, 73, 59, 81, 46, 68, 54, 75, 43, 62, 52];
+  var dias = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  LifeFX.efectos['fundido-calor'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, valA: valA, valB: valB, dias: dias, btnA: document.getElementById('btnA'), btnB: document.getElementById('btnB'), etiqueta: document.getElementById('etiqueta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

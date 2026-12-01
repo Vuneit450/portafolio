@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo + matriz de calor — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#263445;color:#e6edf4;border:1px solid #14b8d4;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;margin:0 0 10px}
+  button:hover{background:#14b8d4;color:#0d1620}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo + matriz de calor · etapa × segmento</h1>
+  <p class="desc">El embudo muestra el volumen global; la matriz, la conversión de cada segmento en cada etapa. Pasa el cursor por una celda para iluminar su etapa y su columna; pica una celda para ver el embudo solo de ese segmento.</p>
+  <button id="btnGlobal">Ver embudo global</button>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo con matriz de calor de conversión por etapa y segmento">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var SEG=['Canal A','Canal B','Canal C','Canal D'];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6','#6250d6'];
+  var GLOBAL=[1000,620,480,340,187];
+  var POR_SEG=[
+    [320,210,160,110,62],
+    [280,170,130,90,52],
+    [220,130,100,75,40],
+    [180,110,90,65,33]
+  ];
+  var MATRIZ=[
+    [100,100,100,100],
+    [66,61,59,61],
+    [76,76,77,82],
+    [69,69,75,72],
+    [56,58,53,51]
+  ];
+  var segSel=null, hover=null;
+  function mix(a,b,k){return a.map(function(x,i){return Math.round(x+(b[i]-x)*k);});}
+  function colorCelda(v){
+    var t=Math.max(0,Math.min(1,(v-45)/55));
+    var rojo=[227,73,72], ambar=[245,166,35], verde=[27,175,122];
+    var c=t<0.5?mix(rojo,ambar,t*2):mix(ambar,verde,(t-0.5)*2);
+    return 'rgb('+c[0]+','+c[1]+','+c[2]+')';
+  }
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  function dibujar(anim){
+    g.innerHTML='';
+    var vals=segSel==null?GLOBAL:POR_SEG[segSel];
+    var max=vals[0];
+    txt(130,28,'Embudo'+(segSel==null?' global':' · '+SEG[segSel]),{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    txt(455,28,'Conversión por etapa × segmento',{fill:'#9aa9b9','font-weight':'700','text-anchor':'middle'});
+    vals.forEach(function(val,i){
+      var y=48+i*66, h=46;
+      var wT=val/max*200, wB=(i<4? vals[i+1]/max*200 : val/max*200*0.82);
+      var op=(hover==null||hover.r===i)?1:0.35;
+      var p=el('path',{d:'M '+(130-wT/2)+' '+y+' L '+(130+wT/2)+' '+y+' L '+(130+wB/2)+' '+(y+h)+' L '+(130-wB/2)+' '+(y+h)+' Z',fill:COLORES[i],opacity:op,class:anim?'entrada':''});
+      if(anim)p.style.animationDelay=(i*0.1)+'s';
+      txt(130,y+19,ETAPAS[i],{fill:'#0d1620','font-size':11,'font-weight':'700','text-anchor':'middle',opacity:op});
+      txt(130,y+37,Math.round(val)+' casos',{fill:'#0d1620','font-size':11,'text-anchor':'middle',opacity:op});
+    });
+    SEG.forEach(function(s,c){
+      txt(290+c*82+39,42,s,{fill:hover!=null&&hover.c===c?'#14b8d4':'#9aa9b9','font-size':11,'font-weight':hover!=null&&hover.c===c?'700':'400','text-anchor':'middle'});
+    });
+    MATRIZ.forEach(function(fila,r){
+      fila.forEach(function(v,c){
+        var x=290+c*82, y=48+r*66;
+        var op=(hover==null||(hover.r===r&&hover.c===c))?1:0.45;
+        el('rect',{x:x,y:y,width:78,height:46,rx:6,fill:colorCelda(v),opacity:op,'data-r':r,'data-c':c,style:'cursor:pointer'});
+        txt(x+39,y+29,v+' %',{fill:'#0d1620','font-size':12,'font-weight':'700','text-anchor':'middle',opacity:op});
+      });
+    });
+    var peor={v:101,r:0,c:0};
+    MATRIZ.forEach(function(fila,r){fila.forEach(function(v,c){if(r>0&&v<peor.v)peor={v:v,r:r,c:c};});});
+    txt(455,388,'Peor celda: '+ETAPAS[peor.r]+' × '+SEG[peor.c]+' ('+peor.v+' %)',{fill:'#e34948','font-size':12,'text-anchor':'middle'});
+  }
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-r]'):null;
+    if(t){hover={r:+t.getAttribute('data-r'),c:+t.getAttribute('data-c')};dibujar(false);}
+  });
+  svg.addEventListener('mouseleave',function(){hover=null;dibujar(false);});
+  svg.addEventListener('click',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-r]'):null;
+    if(t){segSel=+t.getAttribute('data-c');dibujar(true);}
+  });
+  document.getElementById('btnGlobal').addEventListener('click',function(){
+    segSel=null; dibujar(true);
+  });
+  dibujar(true);
+})();
+</script>
+</body>
+</html>

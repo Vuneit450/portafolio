@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Histograma 2D — Contorno y densidad 2D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f7fb; color: #33475b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px; }
+  .card { width: 100%; max-width: 720px; background: #fff;
+    border: 1px solid #dbe4ef; border-radius: 12px; padding: 20px 22px 16px; }
+  h1 { font-size: 19px; margin: 0 0 2px; color: #0D2340; }
+  .sub { font-size: 12px; color: #7a8a9b; margin: 0 0 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .controls button { border: 1px solid #dbe4ef; background: #f4f7fb; color: #33475b;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+    font-family: inherit; transition: background .2s, color .2s, border-color .2s; }
+  .controls button:hover { border-color: #2a78d6; }
+  .controls button.active { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { font-size: 11px; fill: #7a8a9b; }
+  .axis-title { font-size: 12px; fill: #33475b; }
+  .grid { stroke: #dbe4ef; stroke-width: 1; }
+  .celda { stroke: #fff; stroke-width: 0.8; opacity: 0;
+    transition: opacity .4s ease, fill .5s ease; }
+  .celda.on { opacity: 1; }
+  .celda.max { animation: late 2s ease-in-out infinite; }
+  @keyframes late { 0%,100% { stroke-width: 0.8; } 50% { stroke-width: 3; stroke: #eb6834; } }
+  .escala { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #7a8a9b; margin-top: 6px; }
+  .escala .rampa { flex: 1; height: 10px; border-radius: 5px;
+    background: linear-gradient(90deg,#eef4fc,#d3e3f7,#a9c6ee,#7ba7e2,#4a86d2,#2a78d6,#14466B); }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 4px; border-radius: 2px; display: inline-block; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { flex: 1 1 140px; background: #f4f7fb; border: 1px solid #dbe4ef;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; }
+  .stat b { display: block; font-size: 18px; color: #0D2340; margin-top: 2px; }
+  .readout { font-size: 12px; color: #7a8a9b; min-height: 16px; margin-top: 8px; }
+  .readout b { color: #33475b; }
+  .nota { font-size: 11px; color: #7a8a9b; margin: 12px 0 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .celda { transition: none; opacity: 1; }
+    .celda.max { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Histograma 2D — bins rectangulares</h1>
+    <p class="sub">Datos de ejemplo &middot; BINATSA</p>
+
+    <div class="controls" role="group" aria-label="Tamaño de bin">
+      <button id="btnGrueso" class="active">Bin grueso (8 × 6)</button>
+      <button id="btnFino">Bin fino (16 × 12)</button>
+      <button id="btnDatos">Cambiar datos</button>
+    </div>
+
+    <svg id="chart" viewBox="0 0 640 360" role="img"
+         aria-label="Histograma bidimensional: celdas rectangulares coloreadas por conteo">
+      <g id="grid"></g>
+      <g id="celdas"></g>
+      <text class="axis-title" x="336" y="352" text-anchor="middle">Espera (s)</text>
+      <text class="axis-title" x="16" y="160" text-anchor="middle" transform="rotate(-90 16 160)">Duración (min)</text>
+    </svg>
+
+    <div class="escala"><span>0 puntos</span><div class="rampa"></div><span id="maxEscala">—</span></div>
+
+    <div class="legend">
+      <span><i class="dot" style="background:#2a78d6"></i>Color = cuántos puntos cayeron en la celda</span>
+      <span><i class="dot" style="background:#eb6834"></i>La celda más llena pulsa</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">Puntos de ejemplo<b id="nPts">&mdash;</b><span>espera vs duración</span></div>
+      <div class="stat">Celda máxima<b id="celdaMax">&mdash;</b><span>puntos en una sola celda</span></div>
+      <div class="stat">Celdas con datos<b id="celdasN">&mdash;</b><span>de la rejilla total</span></div>
+    </div>
+    <p class="readout" id="readout">Conteos exactos, sin suavizado: lo que ves es lo que hay, celda por celda. Pasa el cursor sobre una celda para ver su conteo.</p>
+    <p class="nota">Versión rectangular y exacta del hexbin: celdas rectangulares, conteo exacto, sin suavizado.</p>
+  </div>
+
+<script src="datos/contorno-kit.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CK = window.ContornoKit;
+  var reducido = CK.reducido();
+  var X0 = 0, X1 = 120, Y0 = 0, Y1 = 20;
+  var W = 640, H = 360, L = 52, R = 620, T = 20, B = 300;
+  function px(u) { return L + u * (R - L); }
+  function py(v) { return B - v * (B - T); }
+  var conjuntos = [
+    CK.mezcla(CK.mulberry32(61), [
+      { mx: 55, my: 9, sx: 18, sy: 3.2, rho: 0.45, n: 900 },
+      { mx: 95, my: 15, sx: 14, sy: 3, rho: 0.1, n: 300 }]),
+    CK.mezcla(CK.mulberry32(62), [
+      { mx: 35, my: 6, sx: 12, sy: 2.2, rho: 0.3, n: 700 },
+      { mx: 85, my: 13, sx: 13, sy: 2.6, rho: -0.2, n: 600 }])
+  ];
+  var ci = 0, nx = 8, ny = 6;
+  var grid = document.getElementById("grid");
+  CK.ejes(grid,
+    function (v) { return px(v / 120); },
+    function (v) { return py(v / 20); },
+    X0, X1, Y0, Y1, [0, 30, 60, 90, 120], [0, 5, 10, 15, 20], L, R, T, B);
+
+  var celdasG = document.getElementById("celdas");
+  var RAMPA = ["#eef4fc", "#d3e3f7", "#a9c6ee", "#7ba7e2", "#4a86d2", "#2a78d6", "#14466B"];
+  var timers = [];
+
+  function colorDe(f) {
+    var i = Math.min(RAMPA.length - 1, Math.floor(f * RAMPA.length));
+    return RAMPA[i];
+  }
+  function dibujar(pts, animar) {
+    timers.forEach(clearTimeout); timers = [];
+    celdasG.innerHTML = "";
+    var counts = new Array(nx * ny).fill(0);
+    pts.forEach(function (p) {
+      var ix = Math.min(nx - 1, Math.max(0, Math.floor((p.x - X0) / (X1 - X0) * nx)));
+      var iy = Math.min(ny - 1, Math.max(0, Math.floor((p.y - Y0) / (Y1 - Y0) * ny)));
+      counts[iy * nx + ix]++;
+    });
+    var max = 0, conDatos = 0, bi = 0, i;
+    for (i = 0; i < counts.length; i++) {
+      if (counts[i] > max) { max = counts[i]; bi = i; }
+      if (counts[i] > 0) conDatos++;
+    }
+    var rects = [];
+    for (var iy = 0; iy < ny; iy++) {
+      for (var ix = 0; ix < nx; ix++) {
+        var c = counts[iy * nx + ix];
+        if (c === 0) continue;
+        var r = CK.el("rect", {
+          "class": "celda" + (iy * nx + ix === bi ? " max" : ""),
+          x: px(ix / nx).toFixed(1), y: py((iy + 1) / ny).toFixed(1),
+          width: ((R - L) / nx).toFixed(1), height: ((B - T) / ny).toFixed(1),
+          fill: colorDe(c / max)
+        }, celdasG);
+        r.addEventListener("mousemove", (function (cc, x0, y0) {
+          return function () {
+            document.getElementById("readout").innerHTML =
+              "Celda <b>" + Math.round(x0) + "–" + Math.round(x0 + (X1 - X0) / nx) + " s</b> · " +
+              "<b>" + y0.toFixed(1) + "–" + (y0 + (Y1 - Y0) / ny).toFixed(1) + " min</b>: <b>" + cc + "</b> puntos.";
+          };
+        })(c, ix * (X1 - X0) / nx, iy * (Y1 - Y0) / ny));
+        rects.push({ el: r, c: c });
+      }
+    }
+    // entrada en oleada: las más llenas primero y más fuerte
+    rects.sort(function (a, b) { return b.c - a.c; });
+    rects.forEach(function (rc, j) {
+      var delay = reducido || !animar ? 0 : j * 12;
+      if (delay) timers.push(setTimeout(function () { rc.el.classList.add("on"); }, delay));
+      else rc.el.classList.add("on");
+    });
+    document.getElementById("nPts").textContent = pts.length;
+    document.getElementById("celdaMax").textContent = max + " puntos";
+    document.getElementById("celdasN").textContent = conDatos + " de " + (nx * ny);
+    document.getElementById("maxEscala").textContent = max + " puntos";
+    document.getElementById("readout").textContent =
+      "Conteos exactos, sin suavizado: lo que ves es lo que hay, celda por celda. Pasa el cursor sobre una celda para ver su conteo.";
+  }
+
+  function activar(nxN, nyN, btn) {
+    nx = nxN; ny = nyN;
+    document.getElementById("btnGrueso").classList.toggle("active", btn === "btnGrueso");
+    document.getElementById("btnFino").classList.toggle("active", btn === "btnFino");
+    dibujar(conjuntos[ci], true);
+  }
+  document.getElementById("btnGrueso").addEventListener("click", function () { activar(8, 6, "btnGrueso"); });
+  document.getElementById("btnFino").addEventListener("click", function () { activar(16, 12, "btnFino"); });
+  document.getElementById("btnDatos").addEventListener("click", function () {
+    ci = (ci + 1) % conjuntos.length;
+    dibujar(conjuntos[ci], true);
+  });
+  dibujar(conjuntos[0], true);
+})();
+</script>
+</body>
+</html>

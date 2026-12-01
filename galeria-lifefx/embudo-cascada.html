@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embudo + cascada de pérdidas — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  .entrada{animation:cae .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes cae{from{transform:translateY(-14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .gota{animation:goteo 3s linear infinite}
+  @keyframes goteo{0%{transform:translateY(0);opacity:0}12%{opacity:1}88%{opacity:1}100%{transform:translateY(300px);opacity:0}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Embudo + cascada de pérdidas · cada salto tiene su barra</h1>
+  <p class="desc">El hueco entre etapas no es vacío: es un puente de cascada con su propia barra de pérdida. El flujo cae de trapecio en trapecio; la pérdida mayor queda en rojo.</p>
+  <svg id="svg" viewBox="0 0 640 400" role="img" aria-label="Embudo con barras de cascada de pérdida entre etapas">
+    <g id="lienzo"></g>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.getElementById('svg'), g=document.getElementById('lienzo');
+  var ETAPAS=['Visita','Registro','Contacto','Propuesta','Cierre'];
+  var VALS=[1000,620,480,340,187];
+  var COLORES=['#14b8d4','#1baf7a','#f5a623','#8fb7e6','#6250d6'];
+  function el(n,at,padre){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);(padre||g).appendChild(e);return e;}
+  function txt(x,y,s,o){var t=el('text',Object.assign({x:x,y:y,fill:'#e6edf4','font-size':12},o||{}));t.textContent=s;return t;}
+  var maxPerd=Math.max.apply(null,VALS.map(function(v,i){return i<4? v-VALS[i+1]:0;}));
+  // columna vertebral con goteo
+  el('line',{x1:170,y1:44,x2:170,y2:372,stroke:'#263445','stroke-width':1,'stroke-dasharray':'3 5'});
+  var gota=el('circle',{cx:170,cy:56,r:5,fill:'#14b8d4',class:'gota'});
+  VALS.forEach(function(val,i){
+    var y=48+i*66, h=46;
+    var wT=val/1000*260, wB=(i<4? VALS[i+1]/1000*260 : val/1000*260*0.82);
+    var p=el('path',{d:'M '+(170-wT/2)+' '+y+' L '+(170+wT/2)+' '+y+' L '+(170+wB/2)+' '+(y+h)+' L '+(170-wB/2)+' '+(y+h)+' Z',fill:COLORES[i],'data-i':i,class:'entrada'});
+    p.style.animationDelay=(i*0.12)+'s';
+    txt(170,y+19,ETAPAS[i],{fill:'#0d1620','font-weight':'700','text-anchor':'middle'});
+    txt(170,y+37,val+' casos',{fill:'#0d1620','text-anchor':'middle'});
+    if(i<4){
+      var perd=val-VALS[i+1], conv=Math.round(VALS[i+1]/val*100);
+      var gy=y+46+10, bw=perd/maxPerd*200;
+      var mayor=perd===maxPerd;
+      var r=el('rect',{x:340,y:gy-9,width:bw,height:18,rx:4,fill:mayor?'#e34948':'#f5a623','data-i':i,class:'entrada'});
+      r.style.animationDelay=(0.5+i*0.15)+'s';
+      txt(340+bw+8,gy+4,'−'+perd+' · '+conv+' %',{fill:mayor?'#e34948':'#f5a623','font-size':12,'font-weight':'700'});
+      txt(332,gy+4,ETAPAS[i]+' → '+ETAPAS[i+1],{fill:'#9aa9b9','font-size':10,'text-anchor':'end'});
+    }
+  });
+  txt(170,392,'Pérdida total: 813 de 1.000 casos',{fill:'#9aa9b9','font-size':12,'text-anchor':'middle'});
+  txt(480,392,'La mayor pérdida: Visita → Registro (−380)',{fill:'#e34948','font-size':12,'text-anchor':'middle'});
+  svg.addEventListener('mouseover',function(ev){
+    var t=ev.target.closest?ev.target.closest('[data-i]'):null;
+    var i=t?+t.getAttribute('data-i'):null;
+    g.querySelectorAll('[data-i]').forEach(function(n){
+      n.setAttribute('opacity',i==null||+n.getAttribute('data-i')===i?1:0.35);
+    });
+  });
+  svg.addEventListener('mouseleave',function(){
+    g.querySelectorAll('[data-i]').forEach(function(n){n.setAttribute('opacity',1);});
+  });
+})();
+</script>
+</body>
+</html>

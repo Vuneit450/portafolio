@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estrellas-valoración — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0;--oro:#eda100}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.estrella{transform-box:fill-box;transform-origin:center}
+.enciende{animation:enciende .3s ease both}
+@keyframes enciende{0%{transform:scale(.4);opacity:.2}100%{transform:scale(1);opacity:1}}
+.destello{animation:destello .5s ease 1}
+@keyframes destello{0%,100%{opacity:1}50%{opacity:.25}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Estrellas-valoración</h1>
+  <p class="lead">Una puntuación de 0 a 5 como estrellas que se llenan: entera, media o vacía. El valor se lee contando estrellas llenas. Al llegar a 5, destellan una vez.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 300" width="100%" role="img" aria-label="Satisfacción por cartera en estrellas"></svg>
+    <div style="font-size:13px;color:var(--mut);margin-top:6px">Promedio de encuestas · ejemplo · Datos de ejemplo</div>
+    <button id="repetir" type="button">Repetir encendido</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var DATOS = [
+  {n:'Cartera A', v:4.5}, {n:'Cartera B', v:3.0},
+  {n:'Cartera C', v:5.0}, {n:'Cartera D', v:2.5}
+];
+var clipN = 0;
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function puntosEstrella(cx, cy, r){
+  var pts = [];
+  for (var i = 0; i < 10; i++){
+    var ang = -Math.PI/2 + i * Math.PI/5;
+    var rr = i % 2 === 0 ? r : r * 0.45;
+    pts.push((cx + rr * Math.cos(ang)).toFixed(1) + ',' + (cy + rr * Math.sin(ang)).toFixed(1));
+  }
+  return pts.join(' ');
+}
+function estrella(cx, cy, frac, delay){
+  var g = el('g', {'class':'estrella'});
+  if (!RM && delay !== null) g.style.animationDelay = delay + 'ms';
+  if (!RM) g.classList.add('enciende');
+  g.appendChild(el('polygon', {points:puntosEstrella(cx, cy, 15), fill:'var(--vacio)', stroke:'var(--line)', 'stroke-width':1}));
+  if (frac > 0){
+    var id = 'ec' + (clipN++);
+    var cp = el('clipPath', {id:id});
+    cp.appendChild(el('rect', {x:cx-15, y:cy-15, width:30*frac, height:30}));
+    svg.appendChild(cp);
+    var cg = el('g', {'clip-path':'url(#' + id + ')'});
+    cg.appendChild(el('polygon', {points:puntosEstrella(cx, cy, 15), fill:'#eda100'}));
+    g.appendChild(cg);
+  }
+  return g;
+}
+function dibujar(){
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  clipN = 0;
+  DATOS.forEach(function(d, ri){
+    var y = 30 + ri * 66;
+    var t = el('text', {x:8, y:y+6, 'font-size':15, 'font-weight':600, fill:'var(--fg)'});
+    t.textContent = d.n;
+    svg.appendChild(t);
+    var enteras = Math.floor(d.v), frac = d.v - enteras;
+    var fila = el('g', {});
+    for (var i = 0; i < 5; i++){
+      var f = i < enteras ? 1 : (i === enteras ? frac : 0);
+      fila.appendChild(estrella(170 + i * 38, y, f, RM ? null : i * 220));
+    }
+    if (d.v === 5 && !RM) fila.classList.add('destello');
+    svg.appendChild(fila);
+    var c = el('text', {x:170 + 5 * 38 + 8, y:y+6, 'font-size':16, 'font-weight':700, fill:'#eda100'});
+    c.textContent = d.v.toFixed(1) + ' / 5';
+    svg.appendChild(c);
+  });
+}
+document.getElementById('repetir').addEventListener('click', dibujar);
+dibujar();
+})();
+</script>
+</body>
+</html>

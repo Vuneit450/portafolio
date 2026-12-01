@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Árbol en espiral</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}
+body{background:#f4f7fb;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#33475b;padding:24px 16px;display:flex;justify-content:center}
+.card{background:#fff;border:1px solid #dbe4ef;border-radius:12px;padding:20px 22px 14px;width:100%;max-width:700px;box-shadow:0 1px 3px rgba(13,35,64,.06)}
+h1{font-size:18px;color:#0D2340;font-weight:700;letter-spacing:-.2px}
+.sub{font-size:12px;color:#7a8ba0;margin-top:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:12px;color:#33475b;margin-top:12px}
+.legend .item{display:flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.legend .note{color:#7a8ba0;font-size:11.5px}
+svg{width:100%;height:auto;display:block;margin-top:6px}
+.tick{font-size:10.5px;fill:#7a8ba0}
+.glabel{font-size:11px;font-weight:700;fill:#0D2340}
+.gstat{font-size:10px;fill:#7a8ba0}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e8eef6;margin-top:4px;padding-top:10px;font-size:11.5px;color:#7a8ba0}
+.foot button{background:#e8eef6;color:#0D2340;border:1px solid #dbe4ef;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+.foot button:hover{background:#dbe4ef}
+.link{fill:none;stroke-width:1.5}
+.leaf{cursor:default}
+@keyframes blink{50%{opacity:.2}}
+.pulse{animation:blink 1.2s ease-in-out infinite}
+.dim{opacity:.12!important}
+@media (prefers-reduced-motion: reduce){.pulse{animation:none}}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>Árbol en espiral</h1>
+<p class="sub">Datos de ejemplo · BINATSA</p>
+<div class="legend"><span class="item"><span class="dot" style="background:#1baf7a"></span>≥ 90 %</span><span class="item"><span class="dot" style="background:#eda100"></span>80–90 %</span><span class="item"><span class="dot" style="background:#eb6834"></span>&lt; 80 %</span><span class="note">Datos de ejemplo · BINATSA</span></div>
+<svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Árbol en espiral"><defs id="defs"></defs><g id="plot"></g></svg>
+<div class="foot"><span>La jerarquía enrollada en una espiral · clic en un nodo para girar la espiral hasta centrarlo</span><button id="replay" type="button">↻ Repetir animación</button></div>
+</div>
+<script>
+(function () {
+"use strict";
+
+function mulberry32(a){return function(){a|=0;a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+var rand=mulberry32(20261130);
+var GC=["#2a78d6","#1baf7a","#eda100","#6250d6","#eb6834","#14B8D4","#d64570","#7a9e1b","#8e44ad","#c77d2e","#3f8f7a","#5b7fa6"];
+function metColor(m){return m>=90?"#1baf7a":m>=80?"#eda100":"#eb6834";}
+var GROUPS=[];
+for(var gi=0;gi<12;gi++){var mem=[];var n=4+Math.floor(rand()*4);for(var mi=0;mi<n;mi++){mem.push({id:"G"+gi+"L"+mi,name:"Miembro "+String(gi*8+mi+1).padStart(2,"0"),vol:1+Math.floor(rand()*200),met:Math.round(62+rand()*38)});}GROUPS.push({id:"G"+gi,name:"Grupo "+String.fromCharCode(65+gi),color:GC[gi],children:mem});}
+var TREE={id:"R",name:"Operación",children:GROUPS};
+var NS="http://www.w3.org/2000/svg";
+var plot=document.getElementById("plot");
+function el(t,a,p){var n=document.createElementNS(NS,t);for(var k in a)n.setAttribute(k,a[k]);(p||plot).appendChild(n);return n;}
+function P(cx,cy,r,deg){var a=(deg-90)*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)];}
+var reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function easeOut(p){return 1-Math.pow(1-p,3);}
+function clamp01(p){return Math.max(0,Math.min(1,p));}
+function tween(ms,step,done){if(reduced){step(1);if(done)done();return;}var s=null;function fr(ts){if(s===null)s=ts;var q=clamp01((ts-s)/ms);step(easeOut(q));if(q<1)requestAnimationFrame(fr);else if(done)done();}requestAnimationFrame(fr);}
+function layoutRadial(root,rG,rL){var leaves=[];(function walk(n){if(!n.children){leaves.push(n);return;}n.children.forEach(walk);})(root);var step=360/leaves.length,i=0;leaves.forEach(function(l){l.ang=(i+0.5)*step;i++;});(function sa(n){if(!n.children)return;n.children.forEach(sa);n.ang=n.children.reduce(function(s,c){return s+c.ang;},0)/n.children.length;})(root);root.r=0;root.children.forEach(function(g){g.r=rG;g.children.forEach(function(l){l.r=rL;});});return leaves;}
+function radialLink(a1,r1,a2,r2,cx,cy){var p1=P(cx,cy,r1,a1),p2=P(cx,cy,r2,a2),rm=(r1+r2)/2,c1=P(cx,cy,rm,a1),c2=P(cx,cy,rm,a2);return "M"+p1[0].toFixed(1)+" "+p1[1].toFixed(1)+" C"+c1[0].toFixed(1)+" "+c1[1].toFixed(1)+" "+c2[0].toFixed(1)+" "+c2[1].toFixed(1)+" "+p2[0].toFixed(1)+" "+p2[1].toFixed(1);}
+function elbowLink(a1,r1,a2,r2,cx,cy){var p1=P(cx,cy,r1,a1),p2=P(cx,cy,r2,a2),pe=P(cx,cy,r1,a2);var large=Math.abs(a2-a1)>180?1:0,sweep=a2>a1?1:0;return "M"+p1[0].toFixed(1)+" "+p1[1].toFixed(1)+" A"+r1+" "+r1+" 0 "+large+" "+sweep+" "+pe[0].toFixed(1)+" "+pe[1].toFixed(1)+" L"+p2[0].toFixed(1)+" "+p2[1].toFixed(1);}
+function tip(node,text){var t=document.createElementNS(NS,"title");t.textContent=text;node.appendChild(t);}
+window.addEventListener("load",function(){document.body.setAttribute("data-ow",document.documentElement.scrollWidth>window.innerWidth?"1":"0");});
+
+
+var CX=320,CY=180;
+var spiralG=el("g",{}),nodesG=el("g",{});
+var order=[TREE];
+TREE.children.forEach(function(g){order.push(g);g.children.forEach(function(l){order.push(l);});});
+var N=order.length,TH_MAX=4.5*Math.PI;
+function spiralPoint(i){var th=i*(TH_MAX/(N-1));var r=8+10.5*th;return{th:th,r:r,x:CX+r*Math.cos(th-Math.PI/2),y:CY+r*Math.sin(th-Math.PI/2)};}
+var guide="M";
+for(var i=0;i<=120;i++){var th=i*(TH_MAX/120);var r=8+10.5*th;var x=CX+r*Math.cos(th-Math.PI/2),y=CY+r*Math.sin(th-Math.PI/2);guide+=(i===0?"":" L")+x.toFixed(1)+" "+y.toFixed(1);}
+el("path",{d:guide,fill:"none",stroke:"#e8eef6","stroke-width":1},spiralG);
+var nodeEls=[];
+order.forEach(function(n,i){
+  var p=spiralPoint(i);
+  n._th=p.th;n._x=p.x;n._y=p.y;
+  var isLeaf=!n.children;
+  var c=el("circle",{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:n===TREE?10:(isLeaf?3.5:6),fill:n===TREE?"#0D2340":(isLeaf?metColor(n.met):n.color),stroke:"#fff","stroke-width":1.2,"class":"leaf",opacity:reduced?1:0},nodesG);
+  tip(c,n.name+(n.met!==undefined?" · métrica "+n.met+" % · volumen "+n.vol:""));
+  if(isLeaf&&n.met<80){var ring=el("circle",{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:6.5,fill:"none",stroke:"#eb6834","stroke-width":1.2,"class":"pulse",opacity:reduced?1:0},nodesG);nodeEls.push({n:ring,delay:i*18,fade:true});}
+  nodeEls.push({n:c,delay:i*18,fade:true});
+  if(!isLeaf&&n!==TREE){
+    var lb=el("text",{x:p.x.toFixed(1),y:(p.y-10).toFixed(1),"text-anchor":"middle","class":"glabel","font-size":"10px",opacity:reduced?1:0},nodesG);
+    lb.textContent=n.name.replace("Grupo ","G");
+    nodeEls.push({n:lb,delay:i*18,fade:true});
+  }
+  if(n!==TREE){
+    c.style.cursor="pointer";
+    c.addEventListener("click",function(){
+      var targetRot=(-p.th*180/Math.PI+90);
+      var cur=parseFloat(spiralG.getAttribute("data-rot")||"0");
+      var from=cur;
+      tween(700,function(q){var r=from+(targetRot-from)*q;spiralG.setAttribute("transform","rotate("+r.toFixed(1)+" "+CX+" "+CY+")");nodesG.setAttribute("transform","rotate("+r.toFixed(1)+" "+CX+" "+CY+")");spiralG.setAttribute("data-rot",r.toFixed(1));});
+    });
+  }
+});
+var rt=el("text",{x:CX,y:CY-16,"text-anchor":"middle","class":"glabel"},nodesG);rt.textContent="Operación";
+function play(){
+  nodeEls.forEach(function(o){
+    o.n.setAttribute("opacity",reduced?1:0);
+    if(reduced)return;
+    setTimeout(function(){var s=null;function fr(ts){if(s===null)s=ts;var q=clamp01((ts-s)/300);o.n.setAttribute("opacity",easeOut(q).toFixed(2));if(q<1)requestAnimationFrame(fr);}requestAnimationFrame(fr);},o.delay);
+  });
+}
+play();
+document.getElementById("replay").addEventListener("click",play);
+
+})();
+</script>
+</body>
+</html>

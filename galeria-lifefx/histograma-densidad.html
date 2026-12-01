@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Histograma + curva de densidad — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bin{transition:height .6s ease, y .6s ease;transform-box:fill-box;transform-origin:center bottom;animation:crece .7s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.bin.destello{animation:crece .7s cubic-bezier(.2,.9,.3,1.2) both, destello 1s ease 1.3s 1}
+@keyframes destello{0%,100%{opacity:1}50%{opacity:.35}}
+.curva{transition:opacity .4s}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap;align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;color:var(--mut);cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Histograma + curva de densidad</h1>
+  <p class="sub">La forma de una distribución con su curva suave encima: los bins dicen cuántos, la curva dice dónde se concentra. La zona sombreada es el 80 % central; el bin más alto destella una vez.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Histograma de 10 bins con curva de densidad y zona central sombreada"></svg>
+    <div class="legend">
+      <span><i style="background:#0f7f86"></i>Histograma (frecuencia)</span>
+      <span><i style="background:#eda100"></i>Curva de densidad</span>
+      <span><i style="background:rgba(20,184,212,.25)"></i>80 % central</span>
+      <button id="btnPeriodo">Cambiar periodo</button>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=56, X1=684, BASE=330, TOP=30, H=BASE-TOP;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function muestras(seed){
+    var rnd=mulberry32(seed), out=[];
+    for(var i=0;i<120;i++){
+      var u=0; for(var k=0;k<6;k++) u+=rnd(); u=u/6; // aprox. normal 0..1
+      out.push(Math.max(2,Math.min(98,Math.round(18+u*72))));
+    }
+    return out;
+  }
+  function kde(xs, x, bw){
+    var s=0;
+    for(var i=0;i<xs.length;i++){var z=(x-xs[i])/bw; s+=Math.exp(-0.5*z*z);}
+    return s/(xs.length*bw*Math.sqrt(2*Math.PI));
+  }
+  function smooth(pts){ // Catmull-Rom -> bezier
+    if(pts.length<2) return '';
+    var d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+    for(var i=0;i<pts.length-1;i++){
+      var p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)];
+      var c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6;
+      var c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
+      d+=' C'+c1x.toFixed(1)+' '+c1y.toFixed(1)+' '+c2x.toFixed(1)+' '+c2y.toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+    }
+    return d;
+  }
+  var gBins=el('g',{}), gCurva=el('g',{class:'curva'});
+  svg.appendChild(gBins); svg.appendChild(gCurva);
+  // eje base y etiquetas
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  for(var v=0;v<=100;v+=20){var t=el('text',{x:X0+(v/100)*(X1-X0),y:BASE+20,'text-anchor':'middle'});t.textContent=v;svg.appendChild(t);}
+  var seed=7, binRects=[], curvaPath=null, zonaPath=null;
+  function dibujar(animar){
+    var xs=muestras(seed);
+    var bins=new Array(10).fill(0);
+    xs.forEach(function(v){bins[Math.min(9,Math.floor(v/10))]++;});
+    var maxBin=Math.max.apply(null,bins);
+    var bw=(X1-X0)/10;
+    var maxBinIdx=bins.indexOf(maxBin);
+    if(binRects.length===0){
+      bins.forEach(function(n,i){
+        var r=el('rect',{x:X0+i*bw+3,y:BASE,width:bw-6,height:0,rx:3,fill:'#0f7f86',class:'bin'});
+        if(!RM) r.style.animationDelay=(i*0.06)+'s';
+        r.addEventListener('mouseenter',function(ev){
+          tip.innerHTML='<b>Bin '+(i*10)+'–'+((i+1)*10)+'</b><br>'+n+' valores ('+Math.round(n/xs.length*100)+' %)';
+          tip.style.opacity=1;
+          var rc=card.getBoundingClientRect();
+          tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-160)+'px';
+          tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+        });
+        r.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+        gBins.appendChild(r); binRects.push(r);
+      });
+    }
+    bins.forEach(function(n,i){
+      var h=(n/maxBin)*H*0.92, r=binRects[i];
+      r.setAttribute('y',BASE-h); r.setAttribute('height',h);
+      r.classList.toggle('destello', i===maxBinIdx);
+    });
+    // curva KDE
+    var pts=[];
+    for(var x=0;x<=100;x+=2){
+      var d=kde(xs,x,8);
+      pts.push([X0+(x/100)*(X1-X0), d]);
+    }
+    var dmax=Math.max.apply(null,pts.map(function(p){return p[1];}));
+    pts=pts.map(function(p){return [p[0], BASE-(p[1]/dmax)*H*0.92];});
+    var sorted=xs.slice().sort(function(a,b){return a-b;});
+    var p10=sorted[Math.floor(sorted.length*0.1)], p90=sorted[Math.floor(sorted.length*0.9)];
+    var sub=pts.filter(function(p){var xv=(p[0]-X0)/(X1-X0)*100;return xv>=p10&&xv<=p90;});
+    var zonaD=smooth(sub)+' L'+sub[sub.length-1][0]+' '+BASE+' L'+sub[0][0]+' '+BASE+' Z';
+    if(!zonaPath){
+      zonaPath=el('path',{d:zonaD,fill:'rgba(20,184,212,.22)'}); gCurva.appendChild(zonaPath);
+      curvaPath=el('path',{d:smooth(pts),fill:'none',stroke:'#eda100','stroke-width':3,'stroke-linejoin':'round'}); gCurva.appendChild(curvaPath);
+    } else {
+      zonaPath.setAttribute('d',zonaD);
+      curvaPath.setAttribute('d',smooth(pts));
+    }
+    var lab=el('text',{x:X0+( (p10+p90)/2/100)*(X1-X0),y:TOP+6,'text-anchor':'middle',fill:'#0f7f86','font-weight':700});
+    lab.textContent='80 % central: '+p10+'–'+p90;
+    var old=gCurva.querySelector('.zlab'); if(old) old.remove();
+    lab.setAttribute('class','zlab'); gCurva.appendChild(lab);
+  }
+  dibujar(true);
+  document.getElementById('btnPeriodo').addEventListener('click',function(){
+    seed=(seed*13+5)%1000; dibujar(false);
+  });
+})();
+</script>
+</body>
+</html>

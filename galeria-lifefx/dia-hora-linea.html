@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Día×hora + línea 24 h — LifeFX</title>
+<style>
+  :root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+  .card{max-width:700px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px 14px}
+  h1{font:700 19px/1.2 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+  .tag{display:inline-block;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:#e7f3f3;border-radius:999px;padding:3px 8px;margin-left:8px;vertical-align:middle}
+  .desc{color:var(--mut);font-size:13px;margin:6px 0 10px}
+  svg{display:block;width:100%;height:auto}
+  svg text{fill:var(--mut);font-family:Inter,system-ui,sans-serif}
+  .celda{cursor:pointer}
+  .celda:hover{stroke:#142033;stroke-width:1.4}
+  .celda.sel{stroke:#142033;stroke-width:1.6}
+  .celda.columna{stroke:#142033;stroke-width:1.2}
+  .lectura{font-size:13px;color:var(--mut);min-height:20px;margin-top:8px}
+  .lectura b{color:var(--fg)}
+  .leyenda{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mut);margin-top:4px;flex-wrap:wrap}
+  .leyenda i{width:11px;height:11px;border-radius:2px;display:inline-block}
+  footer{font-size:11.5px;color:var(--mut);margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .pausado *{animation-play-state:paused!important}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Día×hora + línea 24 h<span class="tag">combo · costo bajo</span></h1>
+  <p class="desc">La semana en 168 celdas (7 días × 24 horas) y, debajo, el perfil horario del día elegido. Clic en una celda para ver el perfil de ese día con la hora marcada; pasa el cursor por una fila para cambiar de día; pasa el cursor por la línea para iluminar esa hora en el mapa.</p>
+  <div id="mapa"></div>
+  <div id="perfil" style="margin-top:10px"></div>
+  <p class="lectura" id="lectura">Perfil del miércoles. Clic en una celda para cambiar de día.</p>
+  <div class="leyenda">Menos <i style="background:#ebedf0"></i><i style="background:#d6e6f8"></i><i style="background:#9cc3ec"></i><i style="background:#5b9bd5"></i><i style="background:#2a78d6"></i><i style="background:#14466b"></i> Más</div>
+  <footer>LifeFX · BINATSA — datos de ejemplo (unidades por hora, valores ilustrativos).</footer>
+</div>
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  function el(t,at,txt){var e=document.createElementNS(NS,t);for(var k in at)e.setAttribute(k,at[k]);if(txt!=null)e.textContent=txt;return e;}
+  function hash(n){var x=Math.sin(n*12.9898)*43758.5453;return x-Math.floor(x);}
+  var DIAS=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
+  var DIASC=['lun','mar','mié','jue','vie','sáb','dom'];
+  function valorHora(d,h){
+    var pico=8+26*Math.exp(-Math.pow(h-11,2)/18)+20*Math.exp(-Math.pow(h-17,2)/14);
+    var noche=h<6||h>21?0.35:1;
+    var fin=d>=5?0.45:1;
+    return Math.max(1,Math.round(pico*noche*fin*(0.85+0.3*hash(d*24+h))));
+  }
+  function colorAzul(v){if(v<8)return '#ebedf0';if(v<14)return '#d6e6f8';if(v<22)return '#9cc3ec';if(v<30)return '#5b9bd5';if(v<40)return '#2a78d6';return '#14466b';}
+  var lectura=document.getElementById('lectura');
+
+  /* --- mapa 7x24 --- */
+  var W=660,L=44,T=18,cw=25,rh=15;
+  var svgM=el('svg',{viewBox:'0 0 '+W+' 128',role:'img','aria-label':'Mapa día por hora de la semana'});
+  for(var h=0;h<24;h++){if(h%3===0)svgM.appendChild(el('text',{x:L+h*cw+cw/2,y:10,'font-size':9,'text-anchor':'middle'},h+':00'));}
+  DIAS.forEach(function(n,d){svgM.appendChild(el('text',{x:2,y:T+d*rh+11,'font-size':10},DIASC[d]));});
+  var celdas=[];
+  for(var d=0;d<7;d++){
+    for(var h=0;h<24;h++){
+      var r=el('rect',{x:L+h*cw,y:T+d*rh,width:23,height:13,rx:2,fill:colorAzul(valorHora(d,h)),class:'celda'});
+      r.dataset.d=d;r.dataset.h=h;
+      r.appendChild(el('title',{},DIAS[d]+' '+h+':00 · '+valorHora(d,h)+' unidades'));
+      svgM.appendChild(r);celdas.push(r);
+    }
+  }
+  document.getElementById('mapa').appendChild(svgM);
+
+  /* --- perfil 24 h --- */
+  var H=140,R=8,B=20;
+  var xp=function(h){return L+h/23*(W-L-R);};
+  var maxV=48;
+  var yp=function(v){return 10+(1-v/maxV)*(H-10-B);};
+  var svgP=el('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Perfil de 24 horas del día elegido'});
+  for(var h=0;h<24;h+=3){
+    svgP.appendChild(el('line',{x1:xp(h),y1:10,x2:xp(h),y2:H-B,stroke:'#eef1f4'}));
+    svgP.appendChild(el('text',{x:xp(h),y:H-6,'font-size':9,'text-anchor':'middle'},h+':00'));
+  }
+  var linea=el('path',{fill:'none',stroke:'#2a78d6','stroke-width':1.8,'stroke-linejoin':'round'});
+  var area=el('path',{fill:'#2a78d6',opacity:0.08});
+  var marca=el('line',{stroke:'#142033','stroke-width':1.2,'stroke-dasharray':'3 3',visibility:'hidden'});
+  var punto=el('circle',{r:4.5,fill:'#142033',stroke:'#fff','stroke-width':1.5,visibility:'hidden'});
+  svgP.appendChild(area);svgP.appendChild(linea);svgP.appendChild(marca);svgP.appendChild(punto);
+  var overlay=el('rect',{x:L,y:10,width:W-L-R,height:H-10-B,fill:'transparent'});
+  svgP.appendChild(overlay);
+  document.getElementById('perfil').appendChild(svgP);
+
+  /* --- sincronización --- */
+  var diaSel=2,horaSel=null;
+  function dibujarPerfil(d,h){
+    diaSel=d;horaSel=h;
+    var pts=[];for(var hh=0;hh<24;hh++)pts.push(valorHora(d,hh));
+    var dL='M'+pts.map(function(v,hh){return xp(hh).toFixed(1)+' '+yp(v).toFixed(1);}).join(' L');
+    linea.setAttribute('d',dL);
+    area.setAttribute('d',dL+' L'+xp(23).toFixed(1)+' '+yp(0)+' L'+xp(0).toFixed(1)+' '+yp(0)+' Z');
+    if(h!==null&&h!==undefined){
+      marca.setAttribute('x1',xp(h));marca.setAttribute('x2',xp(h));marca.setAttribute('y1',10);marca.setAttribute('y2',H-B);marca.setAttribute('visibility','visible');
+      punto.setAttribute('cx',xp(h));punto.setAttribute('cy',yp(pts[h]));punto.setAttribute('visibility','visible');
+      lectura.innerHTML='Perfil del <b>'+DIAS[d]+'</b> · '+h+':00 con <b>'+pts[h]+' unidades</b> · pico del día: '+Math.max.apply(null,pts)+' unidades';
+    }else{
+      marca.setAttribute('visibility','hidden');punto.setAttribute('visibility','hidden');
+      lectura.innerHTML='Perfil del <b>'+DIAS[d]+'</b> · pico del día: '+Math.max.apply(null,pts)+' unidades · clic en una celda para marcar una hora';
+    }
+    celdas.forEach(function(c){
+      c.classList.toggle('sel',+c.dataset.d===d&&+c.dataset.h===h);
+    });
+  }
+  function iluminarColumna(h){
+    celdas.forEach(function(c){c.classList.toggle('columna',+c.dataset.h===h);});
+  }
+  celdas.forEach(function(c){
+    c.addEventListener('mouseenter',function(){dibujarPerfil(+c.dataset.d,horaSel);});
+    c.addEventListener('click',function(){dibujarPerfil(+c.dataset.d,+c.dataset.h);});
+  });
+  overlay.addEventListener('mousemove',function(e){
+    var r=svgP.getBoundingClientRect();
+    var px=(e.clientX-r.left)/r.width*W;
+    var h=Math.round((px-L)/(W-L-R)*23);
+    h=Math.max(0,Math.min(23,h));
+    iluminarColumna(h);
+  });
+  overlay.addEventListener('mouseleave',function(){iluminarColumna(-1);});
+  overlay.addEventListener('click',function(e){
+    var r=svgP.getBoundingClientRect();
+    var px=(e.clientX-r.left)/r.width*W;
+    var h=Math.round((px-L)/(W-L-R)*23);
+    dibujarPerfil(diaSel,Math.max(0,Math.min(23,h)));
+  });
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  dibujarPerfil(2,null);
+})();
+</script>
+</body>
+</html>

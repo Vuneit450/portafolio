@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escalera de metas Bronce / Plata / Oro — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  button:disabled{opacity:.5;cursor:default}
+  .marcador{transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+  .pulso{animation:pulso 1.6s ease-in-out infinite}
+  @keyframes pulso{0%,100%{opacity:.55}50%{opacity:1}}
+  .chispa{animation:chispa 1s ease-out forwards;transform-box:fill-box;transform-origin:center}
+  @keyframes chispa{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(2.2)}}
+  .destella{animation:dest 1s ease-in-out 3}
+  @keyframes dest{0%,100%{opacity:1}50%{opacity:.3}}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Escalera de metas · Bronce, Plata, Oro</h1>
+  <p class="desc">El medidor con forma de juego: el marcador sube peldaño a peldaño según los puntos ganados. El peldaño alcanzado se enciende con una chispa y el siguiente pulsa mostrando cuántos puntos faltan.</p>
+  <button id="punto">Ganar un punto (+1)</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Escalera de metas con el marcador en 4 puntos, en Plata, a 3 del Oro">
+    <g id="escalera"></g>
+    <g id="marcador" class="marcador">
+      <circle r="17" fill="#14b8d4"/>
+      <text id="ptsMarcador" y="6" font-size="16" font-weight="700" fill="#0d1620" text-anchor="middle">4</text>
+    </g>
+    <g id="chispas"></g>
+    <text id="estado" x="400" y="120" font-size="18" font-weight="700" fill="#e6edf4">En Plata · 4 pts</text>
+    <text id="falta" x="400" y="148" font-size="13" fill="#eda100">Faltan 3 pts para el Oro</text>
+    <text x="400" y="180" font-size="13" fill="#9aa9b9">Cada misión cumplida suma 1 punto.</text>
+    <text x="400" y="202" font-size="13" fill="#9aa9b9">La semana tiene 7 misiones.</text>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var pel=[
+    {nombre:'Bronce', umbral:3, color:'#cd7f32', y:250},
+    {nombre:'Plata', umbral:5, color:'#c0c0c0', y:170},
+    {nombre:'Oro', umbral:7, color:'#ffd166', y:90}
+  ];
+  var puntos=4;
+  var g=document.getElementById('escalera'), marcador=document.getElementById('marcador'),
+      chispas=document.getElementById('chispas'),
+      estado=document.getElementById('estado'), falta=document.getElementById('falta'),
+      ptsMarcador=document.getElementById('ptsMarcador');
+  // barandilla
+  var bar=document.createElementNS(NS,'line');
+  bar.setAttribute('x1',118); bar.setAttribute('y1',276);
+  bar.setAttribute('x2',298); bar.setAttribute('y2',69);
+  bar.setAttribute('stroke','#263445'); bar.setAttribute('stroke-width','3');
+  g.appendChild(bar);
+  var rects={}, labels={};
+  pel.forEach(function(p,i){
+    var x=90+i*90;
+    var r=document.createElementNS(NS,'rect');
+    r.setAttribute('x',x); r.setAttribute('y',p.y);
+    r.setAttribute('width',120); r.setAttribute('height',22); r.setAttribute('rx',6);
+    r.setAttribute('fill','#263445'); r.setAttribute('stroke',p.color); r.setAttribute('stroke-width','1.5');
+    r.setAttribute('class','peldano');
+    g.appendChild(r); rects[p.nombre]=r;
+    var t=document.createElementNS(NS,'text');
+    t.setAttribute('x',x+60); t.setAttribute('y',p.y+15);
+    t.setAttribute('font-size','12'); t.setAttribute('fill','#9aa9b9');
+    t.setAttribute('text-anchor','middle');
+    t.textContent=p.nombre+' · '+p.umbral+' pts';
+    g.appendChild(t); labels[p.nombre]=t;
+  });
+  function posDe(pts){
+    // el marcador se para ENCIMA de cada peldaño: Bronce (150,233), Plata (240,153), Oro (330,73)
+    var base={x:150,y:233}, mid={x:240,y:153}, top={x:330,y:73}, suelo={x:150,y:272};
+    if(pts<=0) return suelo;
+    if(pts<=3) return {x:suelo.x+(base.x-suelo.x)*(pts/3), y:suelo.y+(base.y-suelo.y)*(pts/3)};
+    if(pts<=5) return {x:base.x+(mid.x-base.x)*(pts-3)/2, y:base.y+(mid.y-base.y)*(pts-3)/2};
+    return {x:mid.x+(top.x-mid.x)*(pts-5)/2, y:mid.y+(top.y-mid.y)*(pts-5)/2};
+  }
+  function nivelDe(pts){
+    if(pts>=7) return 'Oro';
+    if(pts>=5) return 'Plata';
+    if(pts>=3) return 'Bronce';
+    return 'Sin nivel';
+  }
+  function chispaEn(x,y,color){
+    if(reduce) return;
+    var c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',x); c.setAttribute('cy',y); c.setAttribute('r',14);
+    c.setAttribute('fill','none'); c.setAttribute('stroke',color); c.setAttribute('stroke-width','2');
+    c.setAttribute('class','chispa');
+    chispas.appendChild(c);
+    setTimeout(function(){ chispas.removeChild(c); }, 1100);
+  }
+  function pintar(animado){
+    var pos=posDe(puntos);
+    marcador.setAttribute('transform','translate('+pos.x+','+pos.y+')');
+    ptsMarcador.textContent=puntos;
+    var nivel=nivelDe(puntos);
+    pel.forEach(function(p){
+      var r=rects[p.nombre];
+      var alcanzado=puntos>=p.umbral;
+      r.setAttribute('fill', alcanzado ? p.color : '#263445');
+      labels[p.nombre].setAttribute('fill', alcanzado ? '#0d1620' : '#9aa9b9');
+      r.classList.toggle('pulso', !alcanzado && puntos>=p.umbral-2 && puntos<p.umbral && !reduce);
+    });
+    if(nivel==='Oro'){
+      estado.textContent='¡Oro alcanzado! · 7 pts';
+      estado.setAttribute('fill','#ffd166');
+      falta.textContent='Nivel máximo · 7 de 7 misiones';
+      falta.setAttribute('fill','#1baf7a');
+      marcador.classList.add('destella');
+    } else {
+      estado.textContent='En '+nivel+' · '+puntos+' pts';
+      estado.setAttribute('fill','#e6edf4');
+      var sig=pel.find(function(p){ return puntos<p.umbral; });
+      falta.textContent='Faltan '+(sig.umbral-puntos)+' pts para '+(sig.nombre==='Oro'?'el Oro':'la '+sig.nombre);
+      falta.setAttribute('fill','#eda100');
+      marcador.classList.remove('destella');
+    }
+  }
+  document.getElementById('punto').addEventListener('click',function(){
+    if(puntos>=7){ this.disabled=true; return; }
+    puntos++;
+    var p=pel.find(function(pp){ return pp.umbral===puntos; });
+    if(p){
+      var pos=posDe(puntos);
+      setTimeout(function(){ chispaEn(pos.x,pos.y,p.color); }, reduce?0:900);
+    }
+    if(puntos>=7){ this.disabled=true; this.textContent='Oro alcanzado ✓'; }
+    pintar();
+  });
+  // subida inicial del marcador desde 0
+  if(reduce){ pintar(); }
+  else {
+    puntos=0; pintar();
+    var t0=null, dur=1600, dest=4;
+    (function paso(ts){
+      if(t0===null) t0=ts;
+      var k=Math.min(1,(ts-t0)/dur);
+      puntos=Math.round(dest*k);
+      pintar();
+      if(k<1) requestAnimationFrame(paso);
+      else { puntos=dest; pintar(); }
+    })(0);
+  }
+})();
+</script>
+</body>
+</html>

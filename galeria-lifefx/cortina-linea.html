@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cortina-linea — Línea A ↔ B con cortina</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block;touch-action:none}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Línea A ↔ B con cortina <code>cortina-linea</code></h1>
+<p class="desc">Una serie en dos periodos sobre los mismos ejes: a la izquierda del divisor la línea del Mes A, a la derecha la del Mes B. El salto en el divisor ES la diferencia. Arrastra el divisor, haz clic a cada lado o usa las flechas.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Línea de ejemplo en dos periodos con cortina arrastrable"></svg>
+</div>
+<div class="ctrl"><span class="chip">Mes A · izquierda</span><span class="chip">Mes B · derecha</span><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 12 puntos por periodo (enero–diciembre), valores 0–100. Cada línea vive en su propia capa con <code>clip-path</code>; el eje y la rejilla no se cortan.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cortina-linea.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cortina-linea.js) ===== */
+// Línea A ↔ B con cortina: dos series sobre los mismos ejes, cada una en una
+// capa recortada con clip-path a un lado del divisor arrastrable. El salto en
+// el divisor es la diferencia entre periodos.
+LifeFX.efecto('cortina-linea', { titulo: 'Línea A ↔ B con cortina', para: ['lineas'], costo: 'bajo', descripcion: 'Una serie en dos periodos sobre los mismos ejes: a la izquierda del divisor la línea del periodo A, a la derecha la del periodo B. El salto en el divisor es la diferencia.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS, W = 640, H = 360;
+  var valA = c.valA, valB = c.valB, meses = c.meses;
+  var L = 44, R = 16, T = 30, B = 40, PW = W - L - R, PH = H - T - B;
+  function X(i) { return L + PW * i / (valA.length - 1); }
+  function Y(v) { return T + PH * (1 - v / 100); }
+  function linea(vals) {
+    return 'M' + vals.map(function (v, i) { return X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }).join(' L');
+  }
+  var uid = u.id('cl');
+  var defs = u.mk('defs', {});
+  var clipA = u.mk('clipPath', { id: uid + 'a' }); clipA.appendChild(u.mk('rect', { x: 0, y: 0, width: W / 2, height: H }));
+  var clipB = u.mk('clipPath', { id: uid + 'b' }); clipB.appendChild(u.mk('rect', { x: W / 2, y: 0, width: W / 2, height: H }));
+  defs.appendChild(clipA); defs.appendChild(clipB); svg.appendChild(defs);
+  var rej = u.mk('g', { stroke: '#e3e9f2', 'stroke-width': 1 });
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    rej.appendChild(u.mk('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+    var t = u.mk('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6b7a94' }); t.textContent = v; rej.appendChild(t);
+  });
+  meses.forEach(function (m, i) { var t = u.mk('text', { x: X(i), y: H - 14, 'text-anchor': 'middle', 'font-size': 11, fill: '#6b7a94' }); t.textContent = m; rej.appendChild(t); });
+  svg.appendChild(rej);
+  function capa(vals, color) {
+    var g = u.mk('g', {});
+    g.appendChild(u.mk('path', { d: linea(vals), fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    vals.forEach(function (v, i) { g.appendChild(u.mk('circle', { cx: X(i), cy: Y(v), r: 4.5, fill: '#fff', stroke: color, 'stroke-width': 2.5 })); });
+    return g;
+  }
+  var gA = capa(valA, '#14b8d4'); gA.setAttribute('clip-path', 'url(#' + uid + 'a)'); svg.appendChild(gA);
+  var gB = capa(valB, '#14466b'); gB.setAttribute('clip-path', 'url(#' + uid + 'b)'); svg.appendChild(gB);
+  var labA = u.mk('text', { x: L, y: 18, 'font-size': 13, 'font-weight': 700, fill: '#14b8d4' }); labA.textContent = 'Mes A'; svg.appendChild(labA);
+  var labB = u.mk('text', { x: W - R, y: 18, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); labB.textContent = 'Mes B'; svg.appendChild(labB);
+  var lineaDiv = u.mk('line', { y1: T - 8, y2: H - B + 4, stroke: '#14466b', 'stroke-width': 3 }); svg.appendChild(lineaDiv);
+  var mango = u.mk('g', { tabindex: 0, role: 'slider', 'aria-label': 'Divisor entre Mes A y Mes B', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 50, style: 'cursor:ew-resize;outline:none' });
+  mango.appendChild(u.mk('rect', { x: -15, y: H / 2 - 19, width: 30, height: 38, rx: 9, fill: '#14466b', stroke: '#fff', 'stroke-width': 2 }));
+  var fl = u.mk('text', { x: 0, y: H / 2 + 5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#fff' }); fl.textContent = '‹ ›'; mango.appendChild(fl);
+  svg.appendChild(mango);
+  var pos = W / 2;
+  function pintar() {
+    clipA.firstChild.setAttribute('width', pos);
+    clipB.firstChild.setAttribute('x', pos); clipB.firstChild.setAttribute('width', W - pos);
+    lineaDiv.setAttribute('x1', pos); lineaDiv.setAttribute('x2', pos);
+    mango.setAttribute('transform', 'translate(' + pos + ' 0)');
+    mango.setAttribute('aria-valuenow', Math.round(pos / W * 100));
+    if (c.lectura) {
+      var idx = Math.max(0, Math.min(valA.length - 1, Math.round((pos - L) / PW * (valA.length - 1))));
+      c.lectura.textContent = 'En ' + meses[idx] + ': Mes A ' + valA[idx] + ' · Mes B ' + valB[idx] + ' (diferencia ' + (valB[idx] - valA[idx] >= 0 ? '+' : '') + (valB[idx] - valA[idx]) + ').';
+    }
+  }
+  function aSvg(ev) { var r = svg.getBoundingClientRect(); return (ev.clientX - r.left) * W / r.width; }
+  var arr = false;
+  svg.addEventListener('pointerdown', function (ev) { arr = true; svg.setPointerCapture(ev.pointerId); pos = Math.max(0, Math.min(W, aSvg(ev))); pintar(); });
+  svg.addEventListener('pointermove', function (ev) { if (arr) { pos = Math.max(0, Math.min(W, aSvg(ev))); pintar(); } });
+  svg.addEventListener('pointerup', function () { arr = false; });
+  mango.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowLeft') { pos = Math.max(0, pos - 16); pintar(); ev.preventDefault(); }
+    if (ev.key === 'ArrowRight') { pos = Math.min(W, pos + 16); pintar(); ev.preventDefault(); }
+    if (ev.key === 'Home') { pos = 0; pintar(); ev.preventDefault(); }
+    if (ev.key === 'End') { pos = W; pintar(); ev.preventDefault(); }
+  });
+  pintar();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 12 meses, Mes A vs Mes B (valores genéricos 0–100). */
+(function () {
+  var meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var valA = [42, 48, 45, 55, 61, 58, 66, 71, 68, 74, 79, 83];
+  var valB = [38, 44, 52, 50, 57, 64, 62, 69, 76, 72, 81, 88];
+  LifeFX.efectos['cortina-linea'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, meses: meses, valA: valA, valB: valB, lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

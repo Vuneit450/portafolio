@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · escala-log — Línea con interruptor Lineal ↔ Log</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de escala</span></header>
+<main>
+<h1>Línea con interruptor Lineal ↔ Log <code>escala-log</code></h1>
+<p class="desc">Una serie temporal con un pico enorme: en Lineal solo se ve el pico y la serie chica es una línea plana en el piso; en Log se ve la forma de TODAS las series. Los ceros se fijan en el piso del log con marca.</p>
+<div class="demo"><svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Dos series que cambian de escala lineal a logarítmica"></svg></div>
+<div class="ctrl">
+<button data-modo="lineal" class="activo" aria-pressed="true">Lineal</button>
+<button data-modo="log" aria-pressed="false">Log</button>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 12 meses: Serie A de 20 a 90 y Serie B de 2.000 a 9.000. En Log cada paso del eje es ×10. <b>BINATSA</b></p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/escala-log.js) ===== */
+// Morph lineal ↔ logarítmica: interpola la posición Y de cada punto entre la
+// escala lineal y la logarítmica; el eje Y reescribe sus ticks y la rejilla
+// se reespacia. Con movimiento reducido el cambio es instantáneo.
+LifeFX.efecto('escala-log', { titulo: 'Línea con interruptor Lineal ↔ Log', para: ['lineas', 'area'], costo: 'bajo', descripcion: 'Una serie con un pico enorme: en Lineal solo se ve el pico; en Log se ve la forma de todas las series. El eje Y pasa de unidades a potencias de 10.', aplicar: function (c) {
+  var D = c.dur || 550;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  if (document.body.classList.contains('noanim')) { c.render(1); if (c.alFinal) c.alFinal(); return; }
+  var t0 = null;
+  function f(now) {
+    if (t0 == null) t0 = now;
+    var p = Math.min(1, (now - t0) / D);
+    c.render(ease(p));
+    if (p < 1) requestAnimationFrame(f); else if (c.alFinal) c.alFinal();
+  }
+  requestAnimationFrame(f);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 12 meses, Serie A 20–90 y Serie B 2.000–9.000. */
+(function () {
+  var u = LifeFX.u, svg = document.getElementById('demo');
+  var MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  var A = [22, 28, 25, 34, 41, 38, 52, 47, 63, 58, 74, 88];
+  var B = [2100, 2600, 2400, 3100, 3900, 3600, 4800, 4400, 5900, 5400, 7100, 8800];
+  var X0 = 56, X1 = 620, Y0 = 24, Y1 = 300, H = Y1 - Y0;
+  function X(i) { return X0 + (i / 11) * (X1 - X0); }
+  function Ylin(v) { return Y1 - (v / 9500) * H; }
+  function Ylog(v) { return Y1 - ((Math.log10(Math.max(v, 1)) - 1) / 3) * H; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function eje(vals, fn, nota) {
+    var g = u.mk('g', { 'font-size': 11, fill: '#6b7a94', 'text-anchor': 'end' });
+    vals.forEach(function (v) {
+      var y = fn(v);
+      g.appendChild(u.mk('line', { x1: X0, x2: X1, y1: y, y2: y, stroke: '#e3e8f0' }));
+      var t = u.mk('text', { x: X0 - 6, y: y + 4 }); t.textContent = v.toLocaleString('es-MX'); g.appendChild(t);
+    });
+    if (nota) { var n = u.mk('text', { x: X0, y: 14, 'text-anchor': 'start', fill: '#14466b', 'font-weight': 600 }); n.textContent = nota; g.appendChild(n); }
+    return g;
+  }
+  var gLin = eje([0, 2500, 5000, 7500], Ylin);
+  var gLog = eje([10, 100, 1000, 10000], Ylog, 'Escala log: cada paso es ×10');
+  gLog.setAttribute('opacity', 0);
+  svg.appendChild(gLin); svg.appendChild(gLog);
+  var gMes = u.mk('g', { 'font-size': 11, fill: '#6b7a94', 'text-anchor': 'middle' });
+  MESES.forEach(function (m, i) { var t = u.mk('text', { x: X(i), y: 322 }); t.textContent = m; gMes.appendChild(t); });
+  svg.appendChild(gMes);
+  function linea(color, ancho) {
+    var p = u.mk('path', { fill: 'none', stroke: color, 'stroke-width': ancho, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    svg.appendChild(p); return p;
+  }
+  var pA = linea('#14b8d4', 2.5), pB = linea('#0d2340', 2.5);
+  var dotsA = A.map(function () { var c = u.mk('circle', { r: 3.5, fill: '#14b8d4' }); svg.appendChild(c); return c; });
+  var dotsB = B.map(function () { var c = u.mk('circle', { r: 3.5, fill: '#0d2340' }); svg.appendChild(c); return c; });
+  var gLeg = u.mk('g', { 'font-size': 12, fill: '#4a5a75' });
+  [['Serie A (20–90)', '#14b8d4', 400], ['Serie B (2.000–9.000)', '#0d2340', 540]].forEach(function (L) {
+    gLeg.appendChild(u.mk('rect', { x: L[2], y: 6, width: 10, height: 10, fill: L[1], rx: 2 }));
+    var t = u.mk('text', { x: L[2] + 14, y: 15 }); t.textContent = L[0]; gLeg.appendChild(t);
+  });
+  svg.appendChild(gLeg);
+  var actual = 'lineal';
+  function pintar(p) {
+    function d(serie) {
+      return serie.map(function (v, i) {
+        return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + lerp(Ylin(v), Ylog(v), p).toFixed(1);
+      }).join(' ');
+    }
+    pA.setAttribute('d', d(A)); pB.setAttribute('d', d(B));
+    A.forEach(function (v, i) { dotsA[i].setAttribute('cx', X(i)); dotsA[i].setAttribute('cy', lerp(Ylin(v), Ylog(v), p)); });
+    B.forEach(function (v, i) { dotsB[i].setAttribute('cx', X(i)); dotsB[i].setAttribute('cy', lerp(Ylin(v), Ylog(v), p)); });
+    gLin.setAttribute('opacity', (1 - p).toFixed(2));
+    gLog.setAttribute('opacity', p.toFixed(2));
+  }
+  function irA(modo) {
+    if (modo === actual) return;
+    var aLineal = actual === 'lineal';
+    var btns = document.querySelectorAll('.ctrl button');
+    btns.forEach(function (b) { var on = b.dataset.modo === modo; b.classList.toggle('activo', on); b.setAttribute('aria-pressed', on); });
+    LifeFX.efectos['escala-log'].aplicar({
+      render: function (p) { pintar(aLineal ? p : 1 - p); },
+      alFinal: function () { pintar(modo === 'log' ? 1 : 0); actual = modo; }
+    });
+  }
+  pintar(0);
+  document.querySelectorAll('.ctrl button').forEach(function (b) {
+    b.addEventListener('click', function () { irA(b.dataset.modo); });
+  });
+})();
+</script>
+</body>
+</html>

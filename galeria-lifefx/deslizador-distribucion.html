@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · deslizador-distribucion — Curva de densidad A ↔ B con deslizador</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+input[type=range]{flex:1;min-width:220px;accent-color:#14466b}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Curva de densidad A ↔ B con deslizador <code>deslizador-distribucion</code></h1>
+<p class="desc">La misma curva de densidad en dos periodos: al mover el deslizador la forma se morphosea de la distribución del Mes A a la del Mes B — se ve si el grueso se movió, se ensanchó o se partió en dos.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Curva de densidad de ejemplo que se morphosea entre dos periodos con un deslizador"></svg>
+</div>
+<div class="ctrl"><button id="play">▶ Reproducir</button><input id="rango" type="range" min="0" max="100" value="0" aria-label="Mezcla entre Mes A y Mes B"><span class="chip" id="etiqueta">Mes A · 0 %</span></div>
+<div class="ctrl"><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Densidad estimada (KDE) de 0 a 100. Mes A: un pico en 30 y otro menor en 55. Mes B: pico en 45 y otro en 70. La media viaja con la curva.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/deslizador-distribucion.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/deslizador-distribucion.js) ===== */
+// Curva de densidad A ↔ B con deslizador: se muestrean las dos densidades
+// (mezcla de gaussianas) en los mismos puntos x y se interpola la altura
+// punto a punto; la curva se dibuja suave (Catmull-Rom → Bézier) y la media
+// viaja con ella.
+LifeFX.efecto('deslizador-distribucion', { titulo: 'Curva de densidad A ↔ B con deslizador', para: ['densidad'], costo: 'medio', descripcion: 'La misma curva de densidad en dos periodos: al mover el deslizador la forma se morphosea de la distribución del periodo A a la del periodo B — se ve si el grueso se movió, se ensanchó o se partió en dos.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS, W = 640, H = 340;
+  var mixA = c.mezclaA, mixB = c.mezclaB, N = 64;
+  var L = 44, R = 16, T = 26, B = 40, PW = W - L - R, PH = H - T - B;
+  function gauss(x, mu, sd) { return Math.exp(-((x - mu) * (x - mu)) / (2 * sd * sd)) / (sd * 2.5066); }
+  function dens(x, mix) { return mix.reduce(function (a, g) { return a + g[2] * gauss(x, g[0], g[1]); }, 0); }
+  function media(mix) { return mix.reduce(function (a, g) { return a + g[0] * g[2]; }, 0); }
+  var xs = [], dA = [], dB = [];
+  for (var i = 0; i < N; i++) { var x = 100 * i / (N - 1); xs.push(x); dA.push(dens(x, mixA)); dB.push(dens(x, mixB)); }
+  var dmax = Math.max.apply(null, dA.concat(dB)) * 1.1;
+  function X(v) { return L + PW * v / 100; }
+  function Y(d) { return T + PH * (1 - d / dmax); }
+  var rej = u.mk('g', { stroke: '#e3e9f2', 'stroke-width': 1 });
+  [0, 25, 50, 75, 100].forEach(function (v) {
+    rej.appendChild(u.mk('line', { x1: X(v), x2: X(v), y1: T, y2: H - B }));
+    var t = u.mk('text', { x: X(v), y: H - 14, 'text-anchor': 'middle', 'font-size': 11, fill: '#6b7a94' }); t.textContent = v; rej.appendChild(t);
+  });
+  svg.appendChild(rej);
+  var defs = u.mk('defs', {});
+  var grad = u.mk('linearGradient', { id: u.id('gd'), x1: 0, y1: 0, x2: 0, y2: 1 });
+  grad.appendChild(u.mk('stop', { offset: '0%', 'stop-color': '#14b8d4', 'stop-opacity': 0.55 }));
+  grad.appendChild(u.mk('stop', { offset: '100%', 'stop-color': '#14b8d4', 'stop-opacity': 0.06 }));
+  defs.appendChild(grad); svg.appendChild(defs);
+  var gid = grad.getAttribute('id');
+  var area = u.mk('path', { fill: 'url(#' + gid + ')' }); svg.appendChild(area);
+  var cur = u.mk('path', { fill: 'none', stroke: '#14466b', 'stroke-width': 3, 'stroke-linejoin': 'round' }); svg.appendChild(cur);
+  var mA = u.mk('line', { y1: T, y2: H - B, stroke: '#14b8d4', 'stroke-width': 2, 'stroke-dasharray': '5 4' }); svg.appendChild(mA);
+  var mB = u.mk('line', { y1: T, y2: H - B, stroke: '#eb6834', 'stroke-width': 2, 'stroke-dasharray': '5 4' }); svg.appendChild(mB);
+  var mT = u.mk('line', { y1: T, y2: H - B, stroke: '#0d2340', 'stroke-width': 2.5 }); svg.appendChild(mT);
+  function suave(pts) {
+    var d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+    }
+    return d;
+  }
+  var t = 0;
+  function pintar() {
+    var pts = xs.map(function (x, i) { return [X(x), Y(dA[i] + (dB[i] - dA[i]) * t)]; });
+    var d = suave(pts);
+    cur.setAttribute('d', d);
+    area.setAttribute('d', d + ' L' + X(100) + ' ' + (H - B) + ' L' + X(0) + ' ' + (H - B) + ' Z');
+    mA.setAttribute('x1', X(media(mixA))); mA.setAttribute('x2', X(media(mixA)));
+    mB.setAttribute('x1', X(media(mixB))); mB.setAttribute('x2', X(media(mixB)));
+    var mm = media(mixA) + (media(mixB) - media(mixA)) * t;
+    mT.setAttribute('x1', X(mm)); mT.setAttribute('x2', X(mm));
+    if (c.rango) c.rango.value = Math.round(t * 100);
+    if (c.etiqueta) c.etiqueta.textContent = (t < 0.5 ? 'Mes A' : 'Mes B') + ' · ' + Math.round(t * 100) + ' %';
+    if (c.lectura) c.lectura.textContent = 'Media: Mes A ' + media(mixA).toFixed(1) + ' → Mes B ' + media(mixB).toFixed(1) + ' · ahora ' + mm.toFixed(1) + '.';
+  }
+  function setT(nt) { t = Math.max(0, Math.min(1, nt)); pintar(); }
+  if (c.rango) c.rango.addEventListener('input', function () { setT(+c.rango.value / 100); });
+  if (c.play) c.play.addEventListener('click', function () {
+    if (document.body.classList.contains('noanim')) { setT(1); return; }
+    var t0 = null, D = 1200;
+    function paso(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D);
+      setT(p);
+      if (p < 1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  });
+  pintar();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: mezcla de gaussianas [media, desviación, peso] por periodo. */
+(function () {
+  var mezclaA = [[30, 8, 0.6], [55, 12, 0.4]];
+  var mezclaB = [[45, 6, 0.5], [70, 10, 0.5]];
+  LifeFX.efectos['deslizador-distribucion'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, mezclaA: mezclaA, mezclaB: mezclaB, rango: document.getElementById('rango'), play: document.getElementById('play'), etiqueta: document.getElementById('etiqueta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

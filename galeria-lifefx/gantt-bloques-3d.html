@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · gantt-bloques-3d — Gantt que se convierte en maqueta 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block;touch-action:none;cursor:grab}
+.demo svg:active{cursor:grabbing}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+button:disabled{background:#9fb0c4;cursor:not-allowed}
+.seg{display:flex;border-radius:8px;overflow:hidden;border:1px solid #14466b}
+.seg button{border-radius:0}
+.seg button+button{border-left:1px solid #0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Gantt que se convierte en maqueta 3D <code>gantt-bloques-3d</code></h1>
+<p class="desc">Un Gantt plano se levanta como una maqueta: cada barra de tarea se extrude en un bloque 3D sobre el plano del tiempo, los carriles quedan separados en profundidad y los solapes se ven desde arriba. Las tareas críticas (en rojo) se levantan más alto que el resto y la línea de «hoy» se convierte en un muro vertical que cruza la maqueta. Arrastra con el mouse para girar la escena en 3D.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 680 380" role="img" aria-label="Gantt de ejemplo de 6 equipos y 8 tareas que se convierte en maqueta 3D"></svg>
+</div>
+<div class="ctrl">
+  <div class="seg" role="group" aria-label="Modo de vista">
+    <button id="btn2d" class="activo" type="button">2D</button>
+    <button id="btn3d" type="button">3D</button>
+  </div>
+  <button id="btnFrente" type="button" disabled>Vista de frente</button>
+  <button id="btnCenital" type="button" disabled>Vista cenital</button>
+  <button id="btnIso" type="button" disabled>Isométrica</button>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> 6 equipos × 8 tareas en una escala de 12 unidades de tiempo; 2 tareas críticas en rojo. El morph dura 600 ms con easing suave; en 3D arrastra para girar (horizontal: giro, vertical: inclinación).</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/gantt-bloques-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/gantt-bloques-3d.js) ===== */
+// Gantt que se convierte en maqueta 3D: un parámetro m (0→1) interpola entre
+// la proyección plana del Gantt y la proyección isométrica; las barras se
+// extruden en bloques (las críticas, más altos) y la línea de «hoy» se
+// levanta como un muro vertical. Arrastre para girar (azimut + inclinación).
+LifeFX.efecto('gantt-bloques-3d', { titulo: 'Gantt que se convierte en maqueta 3D', para: ['gantt', 'barras-h', 'lineas-tiempo'], costo: 'medio', descripcion: 'Un Gantt plano se levanta como una maqueta: cada barra se extrude en un bloque 3D sobre el plano del tiempo, los carriles quedan separados en profundidad y los solapes se ven desde arriba. Las tareas críticas se levantan más alto y la línea de hoy se convierte en un muro vertical.', aplicar: function (c) {
+  var D = 600, REDUCED = document.body.classList.contains('noanim');
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // c.morph: { de, a, onUpdate(m) } — anima m de 0 (plano) a 1 (maqueta).
+  var m = c.morph || {};
+  var de = (m.de == null ? 0 : m.de), a = (m.a == null ? 1 : m.a);
+  if (REDUCED || de === a) { if (m.onUpdate) m.onUpdate(a); return; }
+  var el = 0, last = null;
+  function f(now) {
+    if (document.hidden) { last = null; requestAnimationFrame(f); return; } // pausa con la pestaña oculta
+    if (last == null) last = now;
+    el += now - last; last = now;
+    var p = Math.min(1, el / D);
+    if (m.onUpdate) m.onUpdate(de + (a - de) * ease(p));
+    if (p < 1) requestAnimationFrame(f);
+  }
+  requestAnimationFrame(f);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 6 carriles (Equipo 1–6) × 8 tareas, escala de 12 unidades, hoy = 7. */
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = document.getElementById('demo');
+  var REDUCED = document.body.classList.contains('noanim');
+  var EQUIPOS = ['Equipo 1', 'Equipo 2', 'Equipo 3', 'Equipo 4', 'Equipo 5', 'Equipo 6'];
+  var HOY = 7, UNIDADES = 12;
+  var TAREAS = [
+    { lane: 0, ini: 0, dur: 3, et: 'T1 · Diseño', c: '#2a78d6' },
+    { lane: 0, ini: 4, dur: 4, et: 'T2 · Desarrollo', c: '#14b8d4' },
+    { lane: 1, ini: 1, dur: 5, et: 'T3 · Pruebas', c: '#1baf7a' },
+    { lane: 2, ini: 2, dur: 3, et: 'T4 · Revisión', c: '#d92d20', crit: true },
+    { lane: 2, ini: 6, dur: 4, et: 'T5 · Ajustes', c: '#6250d6' },
+    { lane: 3, ini: 0, dur: 6, et: 'T6 · Integración', c: '#eda100' },
+    { lane: 4, ini: 3, dur: 5, et: 'T7 · Despliegue', c: '#eb6834' },
+    { lane: 5, ini: 5, dur: 4, et: 'T8 · Cierre', c: '#d92d20', crit: true }
+  ];
+  // Estado: m = morph 0 (2D) → 1 (3D); theta = azimut, elev = inclinación.
+  var st = { m: 0, theta: 0.6, elev: 0.5, modo3d: false };
+  var VISTAS = { iso: { theta: 0.6, elev: 0.5 }, frente: { theta: 0, elev: 0.38 }, cenital: { theta: 0.6, elev: 1.45 } };
+
+  // --- Geometría ---
+  var X0 = 96, UX = (640 - 96) / UNIDADES;   // plano 2D
+  var Y0 = 36, LH = 42;                      // 6 carriles → 36..288
+  var CX = 330, CY = 205, S = 21, SZ = 58;   // isométrico
+  function plano(x, y) { return [X0 + x * UX, Y0 + y * LH]; }
+  function iso(x, y, z) {
+    var ct = Math.cos(st.theta), sn = Math.sin(st.theta);
+    var xr = x * ct - y * sn, yr = x * sn + y * ct;
+    return [CX + xr * S * 0.92, CY + yr * S * Math.sin(st.elev) - z * SZ];
+  }
+  function P(x, y, z) { // mezcla plano ↔ isométrico según m; la altura crece con m
+    var a = plano(x, y), b = iso(x, y, (z || 0) * st.m), m = st.m;
+    return [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m];
+  }
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    function c(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
+  }
+  function el(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function poly(pts, fill, op, stroke) {
+    var p = el('polygon', { points: pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '), fill: fill });
+    p.setAttribute('stroke', stroke || 'rgba(13,35,64,.18)'); p.setAttribute('stroke-width', '0.6');
+    if (op !== undefined) p.setAttribute('opacity', op);
+    return p;
+  }
+  function linea(p1, p2, stroke, w, dash) {
+    var l = el('line', { x1: p1[0].toFixed(1), y1: p1[1].toFixed(1), x2: p2[0].toFixed(1), y2: p2[1].toFixed(1), stroke: stroke, 'stroke-width': w || 1 });
+    if (dash) l.setAttribute('stroke-dasharray', dash);
+    return l;
+  }
+  function texto(x, y, txt, anchor, fill, weight) {
+    var t = el('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': anchor || 'middle', fill: fill || '#4a5a75', 'font-size': '12', style: 'paint-order:stroke;stroke:#fff;stroke-width:3px' });
+    if (weight) t.setAttribute('font-weight', weight);
+    t.textContent = txt;
+    return t;
+  }
+
+  function render() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var m = st.m;
+    // Suelo / plano del tiempo
+    svg.appendChild(poly([P(0, 0, 0), P(UNIDADES, 0, 0), P(UNIDADES, 6, 0), P(0, 6, 0)], m > 0.02 ? '#e8eef3' : '#eef2f6', 1, '#dfe5ee'));
+    // Rejilla: líneas de tiempo y separadores de carril
+    var t, i;
+    for (t = 0; t <= UNIDADES; t++) svg.appendChild(linea(P(t, 0, 0), P(t, 6, 0), '#d5dde8', 1));
+    for (i = 1; i < 6; i++) svg.appendChild(linea(P(0, i, 0), P(UNIDADES, i, 0), '#d5dde8', 1));
+    // Bloques ordenados por profundidad (lejos primero)
+    var sn = Math.sin(st.theta), ct = Math.cos(st.theta);
+    var orden = TAREAS.slice().sort(function (a, b) {
+      var da = (a.ini + a.dur / 2) * sn + (a.lane + 0.5) * ct;
+      var db = (b.ini + b.dur / 2) * sn + (b.lane + 0.5) * ct;
+      return da - db;
+    });
+    orden.forEach(function (tk) {
+      var x0 = tk.ini, x1 = tk.ini + tk.dur, y0 = tk.lane + 0.18, y1 = tk.lane + 0.82;
+      var h = tk.crit ? 1.05 : 0.55;
+      // Cara lateral +x (o −x según el giro) y cara frontal del carril
+      if (ct >= 0) svg.appendChild(poly([P(x1, y0, 0), P(x1, y1, 0), P(x1, y1, h), P(x1, y0, h)], shade(tk.c, 0.62)));
+      else svg.appendChild(poly([P(x0, y0, 0), P(x0, y1, 0), P(x0, y1, h), P(x0, y0, h)], shade(tk.c, 0.62)));
+      if (sn >= 0) svg.appendChild(poly([P(x0, y1, 0), P(x1, y1, 0), P(x1, y1, h), P(x0, y1, h)], shade(tk.c, 0.8)));
+      else svg.appendChild(poly([P(x0, y0, 0), P(x1, y0, 0), P(x1, y0, h), P(x0, y0, h)], shade(tk.c, 0.8)));
+      // Cara superior
+      svg.appendChild(poly([P(x0, y0, h), P(x1, y0, h), P(x1, y1, h), P(x0, y1, h)], shade(tk.c, 1.25)));
+      // Etiqueta: centrada en la barra (2D) o sobre la cara superior (3D)
+      var xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+      var lp = m < 0.5 ? P(xm, ym, 0) : P(xm, ym, h + 0.14);
+      var lab = texto(lp[0], lp[1] + 4, tk.et, 'middle', '#fff', '600');
+      lab.setAttribute('style', 'paint-order:stroke;stroke:rgba(13,35,64,.45);stroke-width:3px');
+      svg.appendChild(lab);
+    });
+    // Muro de «hoy»: línea en 2D, muro vertical translúcido en 3D
+    var hw = 1.35;
+    if (m > 0.02) {
+      svg.appendChild(poly([P(HOY, 0, 0), P(HOY, 6, 0), P(HOY, 6, hw), P(HOY, 0, hw)], '#d92d20', 0.18, 'rgba(217,45,32,.55)'));
+      svg.appendChild(linea(P(HOY, 0, hw), P(HOY, 6, hw), '#d92d20', 1.5));
+    }
+    svg.appendChild(linea(P(HOY, 0, 0), P(HOY, 6, 0), '#d92d20', m > 0.02 ? 1 : 1.5, '5 3'));
+    var hp = P(HOY, m > 0.5 ? 0 : -0.35, m > 0.5 ? hw + 0.18 : 0);
+    svg.appendChild(texto(hp[0], hp[1] + (m > 0.5 ? 0 : 4), 'Hoy', 'middle', '#d92d20', '700'));
+    // Etiquetas de carriles y de tiempo
+    EQUIPOS.forEach(function (n, li) {
+      var p = P(-0.45, li + 0.5, 0);
+      svg.appendChild(texto(p[0], p[1] + 4, n, 'end', '#16203a', '600'));
+    });
+    for (t = 0; t <= UNIDADES; t++) {
+      var q = P(t, 6.32, 0);
+      svg.appendChild(texto(q[0], q[1] + 4, String(t), 'middle', '#4a5a75'));
+    }
+  }
+
+  // --- Controles ---
+  var btn2d = document.getElementById('btn2d'), btn3d = document.getElementById('btn3d');
+  var btnFrente = document.getElementById('btnFrente'), btnCenital = document.getElementById('btnCenital'), btnIso = document.getElementById('btnIso');
+  function setModo(a3d) {
+    st.modo3d = a3d;
+    btn2d.classList.toggle('activo', !a3d);
+    btn3d.classList.toggle('activo', a3d);
+    btnFrente.disabled = btnCenital.disabled = btnIso.disabled = !a3d;
+    LifeFX.efectos['gantt-bloques-3d'].aplicar({
+      svg: svg, u: LifeFX.u, FX: LifeFX,
+      morph: { de: st.m, a: a3d ? 1 : 0, onUpdate: function (v) { st.m = v; render(); } }
+    });
+  }
+  // La animación de vista se hace con un único rAF sencillo:
+  function setVista(v) {
+    if (!st.modo3d) return;
+    var d = VISTAS[v];
+    if (REDUCED) { st.theta = d.theta; st.elev = d.elev; render(); return; }
+    var t0 = st.theta, e0 = st.elev, start = null;
+    function f(now) {
+      if (document.hidden) { start = null; requestAnimationFrame(f); return; }
+      if (start == null) start = now;
+      var p = Math.min(1, (now - start) / 400), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      st.theta = t0 + (d.theta - t0) * e; st.elev = e0 + (d.elev - e0) * e;
+      render();
+      if (p < 1) requestAnimationFrame(f);
+    }
+    requestAnimationFrame(f);
+  }
+  btn2d.addEventListener('click', function () { setModo(false); });
+  btn3d.addEventListener('click', function () { setModo(true); });
+  btnFrente.addEventListener('click', function () { setVista('frente'); });
+  btnCenital.addEventListener('click', function () { setVista('cenital'); });
+  btnIso.addEventListener('click', function () { setVista('iso'); });
+
+  // --- Arrastre para girar en 3D ---
+  var drag = null;
+  svg.addEventListener('pointerdown', function (e) {
+    if (!st.modo3d) return;
+    drag = { x: e.clientX, y: e.clientY, th: st.theta, el: st.elev };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    st.theta = drag.th + (e.clientX - drag.x) * 0.008;
+    st.elev = Math.max(0.15, Math.min(1.5, drag.el + (e.clientY - drag.y) * 0.005));
+    render();
+  });
+  svg.addEventListener('pointerup', function () { drag = null; });
+  svg.addEventListener('pointercancel', function () { drag = null; });
+
+  render();
+})();
+</script>
+</body>
+</html>

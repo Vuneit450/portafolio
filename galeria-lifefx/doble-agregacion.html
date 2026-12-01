@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dos agregaciones a la vez — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--blue:#2a78d6;--navy:#0D2340;--teal:#14B8D4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#0f7f86;background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.seg button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.seg button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.seg .lbl{font-size:13px;color:var(--mut);margin-right:2px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.daybar{fill:var(--blue);transition:opacity .45s ease}
+.monthline{fill:none;stroke:#0D2340;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;transition:opacity .45s ease;pointer-events:none}
+.monthdot{pointer-events:none}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.note b{color:var(--navy)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dos agregaciones a la vez</h1>
+  <p class="sub">La serie diaria como barras tenues de fondo y la mensual como línea gruesa encima: el detalle y la tendencia juntos. El interruptor cambia el foco y al picar un mes se iluminan sus días.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <div class="seg" role="group" aria-label="Foco">
+      <span class="lbl">Foco:</span>
+      <button type="button" data-foco="dia" class="active">Día</button>
+      <button type="button" data-foco="mes">Mes</button>
+    </div>
+    <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Barras diarias con línea mensual"></svg>
+    <div class="note" id="note">Pica un mes para iluminar sus días.</div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  "use strict";
+  var NS='http://www.w3.org/2000/svg';
+  var W=640,H=360,PL=46,PR=14,PT=16,PB=32,plotW=W-PL-PR,plotH=H-PT-PB;
+  var svg=document.getElementById('chart'), noteEl=document.getElementById('note');
+
+  function mulberry32(a){return function(){a|=0;a=(a+0x6D2B79F5)|0;var t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+  var rand=mulberry32(20261130), daily=[];
+  for(var d=0;d<360;d++){
+    var v=60+22*Math.sin(2*Math.PI*d/7)+14*Math.sin(2*Math.PI*d/30)+(rand()-0.5)*36;
+    daily.push(Math.max(8,Math.round(v)));
+  }
+  var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  function mean(a,b){ var s=0; for(var i=a;i<b;i++) s+=daily[i]; return s/(b-a); }
+  function sum(a,b){ var s=0; for(var i=a;i<b;i++) s+=daily[i]; return s; }
+  function el(t,a,parent){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(parent||svg).appendChild(e);return e;}
+  var gridG=el('g',{}), barsG=el('g',{}), lineG=el('g',{}), xG=el('g',{});
+  var ymin=0, ymax=Math.ceil(Math.max.apply(null,daily)*1.1/10)*10;
+  function X(d){ return PL+d/360*plotW; }
+  function Y(v){ return PT+plotH*(1-v/ymax); }
+  for(var gi=0;gi<=4;gi++){
+    var v=ymax*gi/4, y=PT+plotH*(1-gi/4);
+    el('line',{x1:PL,y1:y,x2:W-PR,y2:y,stroke:'#dde3ea','stroke-width':1},gridG);
+    var t=el('text',{x:PL-6,y:y+4,'text-anchor':'end'},gridG); t.textContent=Math.round(v);
+  }
+  el('line',{x1:PL,y1:PT+plotH,x2:W-PR,y2:PT+plotH,stroke:'#dde3ea','stroke-width':1.5},gridG);
+  var barEls=[];
+  for(var d=0;d<360;d++){
+    var bw=Math.max(1,plotW/360*0.8);
+    var r=el('rect',{x:(X(d)+(plotW/360-bw)/2).toFixed(1),y:Y(daily[d]).toFixed(1),width:bw.toFixed(1),height:Math.max(1,PT+plotH-Y(daily[d])).toFixed(1),'class':'daybar',opacity:0.28},barsG);
+    barEls.push(r);
+  }
+  var pts=[];
+  for(var m=0;m<12;m++) pts.push({x:X(m*30+15),y:Y(mean(m*30,m*30+30))});
+  var dAttr='M '+pts.map(function(p){return p.x.toFixed(1)+' '+p.y.toFixed(1);}).join(' L ');
+  var line=el('path',{d:dAttr,'class':'monthline',opacity:0.9},lineG);
+  var dots=[];
+  pts.forEach(function(p,i){
+    var c=el('circle',{cx:p.x.toFixed(1),cy:p.y.toFixed(1),r:4,fill:'#fff',stroke:'#0D2340','stroke-width':2,'class':'monthdot'},lineG);
+    dots.push(c);
+    var hit=el('rect',{x:(X(i*30)).toFixed(1),y:PT,width:(plotW/12).toFixed(1),height:plotH,fill:'transparent',style:'cursor:pointer'},lineG);
+    hit.addEventListener('click',function(){ highlightMonth(i); });
+    var tt=document.createElementNS(NS,'title'); tt.textContent=MESES[i]+': media '+Math.round(mean(i*30,i*30+30)*10)/10; hit.appendChild(tt);
+  });
+  MESES.forEach(function(mn,i){
+    var t=el('text',{x:X(i*30+15),y:H-8,'text-anchor':'middle'},xG); t.textContent=mn;
+  });
+  var foco='dia', selMonth=-1;
+  function applyFoco(){
+    var barOp=foco==='dia'?0.85:0.18, lineOp=foco==='dia'?0.45:1;
+    barEls.forEach(function(r,i){
+      var m=Math.floor(i/30);
+      r.setAttribute('opacity', selMonth>=0 ? (m===selMonth?0.95:0.07) : barOp);
+    });
+    line.setAttribute('opacity',lineOp);
+    dots.forEach(function(c){ c.setAttribute('opacity',lineOp); });
+  }
+  function highlightMonth(i){
+    selMonth=(selMonth===i)?-1:i;
+    applyFoco();
+    if(selMonth>=0){
+      noteEl.innerHTML='Mes <b>'+MESES[selMonth]+'</b>: total <b>'+sum(selMonth*30,selMonth*30+30)+'</b> en 30 días · media <b>'+Math.round(mean(selMonth*30,selMonth*30+30)*10)/10+'</b>';
+    } else {
+      noteEl.textContent='Pica un mes para iluminar sus días.';
+    }
+  }
+  document.querySelectorAll('.seg button').forEach(function(b){
+    b.addEventListener('click',function(){
+      foco=b.getAttribute('data-foco');
+      document.querySelectorAll('.seg button').forEach(function(x){ x.classList.remove('active'); });
+      b.classList.add('active');
+      applyFoco();
+    });
+  });
+  applyFoco();
+})();
+</script>
+</body>
+</html>

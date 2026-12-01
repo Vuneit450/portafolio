@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hélice 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hélice 3D</h1>
+  <p class="sub">El tiempo subiendo en hélice: cada vuelta es un periodo y la altura es el valor. La espiral gira despacio; pasa el cursor sobre un punto para leer su semana y su valor.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Hélice 3D: el tiempo sube en espiral"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:250,s:40,autoSway:false});
+  var N=52, CX0=3.2, CY0=2.6, R=2.8, H=2.6;
+  var rnd=FX3.mulberry32(21), VALS=[];
+  for(var i=0;i<N;i++) VALS.push(Math.round(25+55*(i/N)+ (rnd()-0.5)*18));
+  var pts=[], dragging=false, lastInteract=0, lastT=0;
+  svg.addEventListener('pointerdown',function(){dragging=true;lastInteract=performance.now();});
+  svg.addEventListener('pointerup',function(){dragging=false;lastInteract=performance.now();});
+  function draw(now,t){
+    var dt=lastT?Math.min(0.05,(now-lastT)/1000):0; lastT=now;
+    if(!sc.reduced && !dragging && now-lastInteract>2500) sc.setTheta(sc.theta+dt*0.25);
+    var frac=sc.reduced?1:Math.min(1,t/1.8);
+    var shown=Math.max(2,Math.floor(N*frac));
+    sc.clear();
+    var O=sc.proj(0,0,0);
+    var axis=sc.el('line',{x1:sc.proj(CX0,CY0,0)[0],y1:sc.proj(CX0,CY0,0)[1],x2:sc.proj(CX0,CY0,H)[0],y2:sc.proj(CX0,CY0,H)[1],stroke:'#94a3b8','stroke-width':'1.2','stroke-dasharray':'4 4'});
+    svg.appendChild(axis);
+    var suelo=sc.poly([sc.proj(-0.4,-0.4,0),sc.proj(6.8,-0.4,0),sc.proj(6.8,5.6,0),sc.proj(-0.4,5.6,0)],'#e8eef3');
+    svg.insertBefore(suelo,svg.firstChild);
+    var P=[];
+    for(var j=0;j<shown;j++){
+      var a=j/13*Math.PI*2;
+      var x=CX0+R*Math.cos(a), y=CY0+R*Math.sin(a), z=j/(N-1)*H;
+      var q=sc.proj(x,y,z);
+      P.push({x:q[0],y:q[1],depth:q[2],i:j,v:VALS[j]});
+    }
+    if(P.length>1){
+      var path=sc.el('path',{d:'M'+P.map(function(q){return q.x.toFixed(1)+' '+q.y.toFixed(1);}).join(' L '),
+        fill:'none',stroke:'#0D2340','stroke-width':'1.5','stroke-opacity':'0.45'});
+      svg.appendChild(path);
+    }
+    /* puntos ordenados por profundidad */
+    var order=P.slice().sort(function(a,b){return a.depth-b.depth;});
+    order.forEach(function(p){
+      svg.appendChild(sc.el('circle',{cx:p.x,cy:p.y,r:3.6,fill:FX3.ramp(p.v/100),stroke:'#fff','stroke-width':'1'}));
+    });
+    pts=P;
+    /* eje de altura */
+    var top=sc.proj(CX0,CY0,H);
+    var tx=sc.el('text',{x:top[0]+6,y:top[1]-2,'font-weight':'600',fill:'#142033'});
+    tx.textContent='Valor'; svg.appendChild(tx);
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(pts,sp[0],sp[1],30);
+    if(best) sc.showTip(best.x,best.y,'Semana '+(best.i+1)+' · '+best.v,sp[2]);
+    else tip.style.opacity=0;
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

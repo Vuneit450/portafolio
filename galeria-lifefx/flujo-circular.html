@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · flujo-circular — Proceso cíclico PDCA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button:disabled{background:#9fb0c4;cursor:default}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.estado{font-size:14px;color:#14466b;margin:10px 0 0;font-weight:600}
+.arco{fill:none;stroke:#dfe5ee;stroke-width:26;stroke-linecap:butt}
+.arco.activo{stroke:#14b8d4}
+.arco.hecho{stroke:#1baf7a}
+.etiqueta{fill:#16203a;font-size:14px;font-weight:700;text-anchor:middle}
+#ficha{fill:#eb6834;stroke:#fff;stroke-width:2}
+#anillo.vuelta .arco{animation:destello .6s ease-in-out 2}
+@keyframes destello{50%{stroke:#eda100}}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de flujo</span></header>
+<main>
+<h1>Proceso cíclico PDCA <code>flujo-circular</code></h1>
+<p class="desc">Los pasos de un ciclo de mejora en un anillo: el paso activo gira en sentido horario y se ilumina; al completar la vuelta, el anillo destella y empieza la siguiente iteración con el contador de vueltas +1.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 340" role="img" aria-label="Anillo PDCA de cuatro pasos">
+<g id="anillo">
+<path class="arco" id="ar0" d="M320,55 A105,105 0 0 1 425,160"/>
+<path class="arco" id="ar1" d="M425,160 A105,105 0 0 1 320,265"/>
+<path class="arco" id="ar2" d="M320,265 A105,105 0 0 1 215,160"/>
+<path class="arco" id="ar3" d="M215,160 A105,105 0 0 1 320,55"/>
+</g>
+<g id="etiquetas">
+<text class="etiqueta" x="320" y="34">Planear</text>
+<text class="etiqueta" x="500" y="164">Hacer</text>
+<text class="etiqueta" x="320" y="306">Verificar</text>
+<text class="etiqueta" x="140" y="164">Actuar</text>
+</g>
+<circle id="ficha" r="10" cx="320" cy="55"/>
+</svg>
+<p class="estado" id="estado">Vuelta 1 · en Planear</p>
+</div>
+<div class="ctrl"><button id="btnAvanzar">Avanzar</button><button id="btnPlay">Reproducir</button><button id="btnReset">Reiniciar</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Ciclo Planear → Hacer → Verificar → Actuar, siempre en el mismo sentido.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/flujo-circular.js) ===== */
+// Proceso cíclico: la ficha orbita por el anillo paso a paso. c = { ficha,
+// cx, cy, r, de (ángulo inicial en grados), a (ángulo final), dur }.
+LifeFX.efecto('flujo-circular', { titulo: 'Proceso cíclico PDCA', para: ['flujo', 'proceso'], costo: 'bajo', descripcion: 'Los pasos de un ciclo de mejora en un anillo: el paso activo gira en sentido horario y se ilumina; al completar la vuelta, el anillo destella y empieza la siguiente iteración con el contador de vueltas +1.', aplicar: function (c) {
+  var ficha = c.ficha;
+  function pon(ang) { var a = ang * Math.PI / 180; ficha.setAttribute('cx', c.cx + c.r * Math.cos(a)); ficha.setAttribute('cy', c.cy + c.r * Math.sin(a)); }
+  if (document.body.classList.contains('noanim')) { pon(c.a); if (c.done) c.done(); return; }
+  var t0 = null;
+  function paso(t) {
+    if (t0 === null) t0 = t;
+    var k = Math.min(1, (t - t0) / (c.dur || 600));
+    pon(c.de + (c.a - c.de) * k);
+    if (k < 1) requestAnimationFrame(paso); else if (c.done) c.done();
+  }
+  requestAnimationFrame(paso);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: anillo PDCA con vueltas contadas. */
+(function () {
+  var NOMBRES = ['Planear', 'Hacer', 'Verificar', 'Actuar'];
+  var ANG = [-90, 0, 90, 180];
+  var CX = 320, CY = 160, R = 105;
+  var ficha = document.getElementById('ficha');
+  var anillo = document.getElementById('anillo');
+  var estado = document.getElementById('estado');
+  var btnAv = document.getElementById('btnAvanzar');
+  var btnPlay = document.getElementById('btnPlay');
+  var btnReset = document.getElementById('btnReset');
+  var idx = 0, vuelta = 1, viajando = false, timer = null;
+  function pintar() {
+    for (var i = 0; i < 4; i++) {
+      var a = document.getElementById('ar' + i);
+      a.classList.toggle('activo', i === idx);
+      a.classList.toggle('hecho', i < idx);
+    }
+    estado.textContent = 'Vuelta ' + vuelta + ' · en ' + NOMBRES[idx];
+  }
+  function parar() { if (timer) { clearInterval(timer); timer = null; btnPlay.textContent = 'Reproducir'; } }
+  function avanzar() {
+    if (viajando) return;
+    viajando = true; btnAv.disabled = true;
+    var sig = (idx + 1) % 4;
+    var de = ANG[idx], a = ANG[sig];
+    if (sig === 0) a = 270; // Actuar (180) -> Planear (270) sigue en sentido horario
+    LifeFX.efectos['flujo-circular'].aplicar({
+      ficha: ficha, cx: CX, cy: CY, r: R, de: de, a: a, dur: 600,
+      done: function () {
+        idx = sig;
+        if (idx === 0) {
+          vuelta++;
+          anillo.classList.remove('vuelta'); void anillo.getBoundingClientRect(); anillo.classList.add('vuelta');
+        }
+        viajando = false; btnAv.disabled = false; pintar();
+      }
+    });
+  }
+  btnAv.addEventListener('click', avanzar);
+  btnPlay.addEventListener('click', function () {
+    if (timer) { parar(); return; }
+    btnPlay.textContent = 'Pausar';
+    timer = setInterval(avanzar, 900);
+  });
+  btnReset.addEventListener('click', function () {
+    parar(); idx = 0; vuelta = 1; viajando = false; btnAv.disabled = false;
+    ficha.setAttribute('cx', CX); ficha.setAttribute('cy', CY - R); pintar();
+  });
+  pintar();
+})();
+</script>
+</body>
+</html>

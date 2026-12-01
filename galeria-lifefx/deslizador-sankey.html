@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · deslizador-sankey — Sankey A ↔ B con deslizador</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+input[type=range]{flex:1;min-width:220px;accent-color:#14466b}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+.chip{display:inline-block;background:#e8f2fa;color:#14466b;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.lectura{font-size:13px;color:#4a5a75}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de comparación</span></header>
+<main>
+<h1>Sankey A ↔ B con deslizador <code>deslizador-sankey</code></h1>
+<p class="desc">Los mismos flujos en dos periodos: al mover el deslizador las cintas se re-encaminan — engordan, adelgazan y cambian de destino entre el estado del Mes A y el del Mes B.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Sankey de ejemplo que re-encamina sus flujos entre dos periodos con un deslizador"></svg>
+</div>
+<div class="ctrl"><button id="play">▶ Reproducir</button><input id="rango" type="range" min="0" max="100" value="0" aria-label="Mezcla entre Mes A y Mes B"><span class="chip" id="etiqueta">Mes A · 0 %</span></div>
+<div class="ctrl"><span class="lectura" id="lectura"></span></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> 3 orígenes → 3 destinos, mismos totales en los dos periodos (300). Lo que cambia es el reparto: cada cinta interpola su grosor y su ruta entre los dos estados.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/deslizador-sankey.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/deslizador-sankey.js) ===== */
+// Sankey A ↔ B con deslizador: se calculan los dos layouts completos (nodos
+// y cintas) para cada periodo y se interpola cada coordenada y cada grosor
+// con t de 0 a 1. Las cintas son bézier cúbicas con el grosor del flujo.
+LifeFX.efecto('deslizador-sankey', { titulo: 'Sankey A ↔ B con deslizador', para: ['sankey'], costo: 'alto', descripcion: 'Los mismos flujos en dos periodos: al mover el deslizador las cintas se re-encaminan — engordan, adelgazan y cambian de destino entre el estado del periodo A y el del periodo B.', aplicar: function (c) {
+  var svg = c.svg, u = c.u, NS = u.NS;
+  var fA = c.flujosA, fB = c.flujosB, orig = c.origenes, dest = c.destinos, colores = c.colores;
+  var X1 = 120, X2 = 520, NW = 14, Y0 = 30, AH = 290, GAP = 14;
+  function layout(F) {
+    var total = F.reduce(function (a, r) { return a + r.reduce(function (x, y) { return x + y; }, 0); }, 0) || 1;
+    var esc = (AH - GAP * 2) / total;
+    var ly = [], lh = [], ry = [], rh = [], y = Y0;
+    F.forEach(function (r, i) { var h = r.reduce(function (a, b) { return a + b; }, 0) * esc; ly.push(y); lh.push(h); y += h + GAP; });
+    var colTot = [0, 0, 0];
+    F.forEach(function (r) { r.forEach(function (v, j) { colTot[j] += v; }); });
+    y = Y0;
+    colTot.forEach(function (v, j) { var h = v * esc; ry.push(y); rh.push(h); y += h + GAP; });
+    var offL = [0, 0, 0], offR = [0, 0, 0], flujos = [];
+    F.forEach(function (r, i) {
+      r.forEach(function (v, j) {
+        var w = v * esc;
+        flujos.push({ i: i, j: j, y1: ly[i] + offL[i] + w / 2, y2: ry[j] + offR[j] + w / 2, w: w });
+        offL[i] += w; offR[j] += w;
+      });
+    });
+    return { ly: ly, lh: lh, ry: ry, rh: rh, flujos: flujos };
+  }
+  var LA = layout(fA), LB = layout(fB);
+  var gCintas = u.mk('g', {}); svg.appendChild(gCintas);
+  var gNodos = u.mk('g', {}); svg.appendChild(gNodos);
+  var cintas = [];
+  LA.flujos.forEach(function (f, k) {
+    var p = u.mk('path', { fill: colores[f.i], opacity: 0.55 });
+    gCintas.appendChild(p); cintas.push(p);
+  });
+  var nodosL = [], nodosR = [], txtL = [], txtR = [];
+  orig.forEach(function (nm, i) {
+    nodosL.push(gNodos.appendChild(u.mk('rect', { x: X1, width: NW, fill: colores[i] })));
+    var t = u.mk('text', { x: X1 - 10, y: 0, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); t.textContent = nm; gNodos.appendChild(t); txtL.push(t);
+  });
+  dest.forEach(function (nm, j) {
+    nodosR.push(gNodos.appendChild(u.mk('rect', { x: X2, width: NW, fill: '#14466b' })));
+    var t = u.mk('text', { x: X2 + NW + 10, y: 0, 'font-size': 13, 'font-weight': 700, fill: '#14466b' }); t.textContent = nm; gNodos.appendChild(t); txtR.push(t);
+  });
+  function cintaD(y1, y2, w) {
+    var mx = (X1 + NW + X2) / 2;
+    return 'M' + (X1 + NW) + ' ' + (y1 - w / 2) + ' C ' + mx + ' ' + (y1 - w / 2) + ', ' + mx + ' ' + (y2 - w / 2) + ', ' + X2 + ' ' + (y2 - w / 2) +
+      ' L' + X2 + ' ' + (y2 + w / 2) + ' C ' + mx + ' ' + (y2 + w / 2) + ', ' + mx + ' ' + (y1 + w / 2) + ', ' + (X1 + NW) + ' ' + (y1 + w / 2) + ' Z';
+  }
+  var t = 0;
+  function pintar() {
+    cintas.forEach(function (p, k) {
+      var a = LA.flujos[k], b = LB.flujos[k];
+      var y1 = a.y1 + (b.y1 - a.y1) * t, y2 = a.y2 + (b.y2 - a.y2) * t, w = a.w + (b.w - a.w) * t;
+      p.setAttribute('d', cintaD(y1, y2, Math.max(0.5, w)));
+      p.setAttribute('opacity', w < 1 ? 0.18 : 0.55);
+    });
+    nodosL.forEach(function (r, i) {
+      var y = LA.ly[i] + (LB.ly[i] - LA.ly[i]) * t, h = LA.lh[i] + (LB.lh[i] - LA.lh[i]) * t;
+      r.setAttribute('y', y); r.setAttribute('height', Math.max(1, h));
+      txtL[i].setAttribute('y', y + h / 2 + 5);
+    });
+    nodosR.forEach(function (r, j) {
+      var y = LA.ry[j] + (LB.ry[j] - LA.ry[j]) * t, h = LA.rh[j] + (LB.rh[j] - LA.rh[j]) * t;
+      r.setAttribute('y', y); r.setAttribute('height', Math.max(1, h));
+      txtR[j].setAttribute('y', y + h / 2 + 5);
+    });
+    if (c.rango) c.rango.value = Math.round(t * 100);
+    if (c.etiqueta) c.etiqueta.textContent = (t < 0.5 ? 'Mes A' : 'Mes B') + ' · ' + Math.round(t * 100) + ' %';
+    if (c.lectura) {
+      var mayorA = 0, mayorB = 0;
+      LA.flujos.forEach(function (f, k) { if (f.w > LA.flujos[mayorA].w) mayorA = k; if (LB.flujos[k].w > LB.flujos[mayorB].w) mayorB = k; });
+      c.lectura.textContent = 'Flujo mayor en Mes A: ' + orig[LA.flujos[mayorA].i] + ' → ' + dest[LA.flujos[mayorA].j] + '. En Mes B: ' + orig[LB.flujos[mayorB].i] + ' → ' + dest[LB.flujos[mayorB].j] + '.';
+    }
+  }
+  function setT(nt) { t = Math.max(0, Math.min(1, nt)); pintar(); }
+  if (c.rango) c.rango.addEventListener('input', function () { setT(+c.rango.value / 100); });
+  if (c.play) c.play.addEventListener('click', function () {
+    if (document.body.classList.contains('noanim')) { setT(1); return; }
+    var t0 = null, D = 1400;
+    function paso(now) {
+      if (t0 == null) t0 = now;
+      var p = Math.min(1, (now - t0) / D);
+      setT(p);
+      if (p < 1) requestAnimationFrame(paso);
+    }
+    requestAnimationFrame(paso);
+  });
+  pintar();
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 3 orígenes → 3 destinos, Mes A vs Mes B (totales genéricos, 300). */
+(function () {
+  var origenes = ['Origen A', 'Origen B', 'Origen C'];
+  var destinos = ['Destino X', 'Destino Y', 'Destino Z'];
+  var flujosA = [[70, 20, 10], [15, 60, 25], [5, 30, 65]];
+  var flujosB = [[20, 55, 25], [50, 15, 35], [30, 40, 30]];
+  var colores = ['#0d2340', '#14b8d4', '#1baf7a'];
+  LifeFX.efectos['deslizador-sankey'].aplicar({ svg: document.getElementById('demo'), u: LifeFX.u, origenes: origenes, destinos: destinos, flujosA: flujosA, flujosB: flujosB, colores: colores, rango: document.getElementById('rango'), play: document.getElementById('play'), etiqueta: document.getElementById('etiqueta'), lectura: document.getElementById('lectura') });
+})();
+</script>
+</body>
+</html>

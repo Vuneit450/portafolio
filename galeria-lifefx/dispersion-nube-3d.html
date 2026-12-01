@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · dispersion-nube-3d — Nube de puntos 2D ↔ 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06);position:relative}
+.demo svg{width:100%;height:auto;display:block;touch-action:none;cursor:grab}
+.demo svg:active{cursor:grabbing}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.activo{background:#0d2340;box-shadow:inset 0 0 0 2px #14b8d4}
+label{font-size:14px;color:#4a5a75}
+select{font:inherit;font-size:14px;color:#16203a;background:#fff;border:1px solid #dfe5ee;border-radius:8px;padding:8px 10px;cursor:pointer}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:#4a5a75;margin-top:10px}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#0d2340;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Nube de puntos 2D ↔ 3D <code>dispersion-nube-3d</code></h1>
+<p class="desc">Una nube de puntos que gana un eje Z real: los puntos se reparten en profundidad según una tercera variable y la nube se puede girar para ver su forma desde cualquier ángulo. En 2D esa variable es el tamaño del punto; en 3D es la profundidad.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 380" role="img" aria-label="Nube de 60 puntos: eje X contra eje Y, con una tercera variable como tamaño en 2D y como profundidad en 3D"></svg>
+<div class="tip" id="tip"></div>
+</div>
+<div class="ctrl">
+<button id="btn2d" class="activo">2D</button>
+<button id="btn3d">3D</button>
+<label for="ejeZ">Variable en el eje Z:</label>
+<select id="ejeZ">
+<option value="c" selected>Variable C · Eje Z</option>
+<option value="a">Variable A · Eje X</option>
+<option value="b">Variable B · Eje Y</option>
+</select>
+<button id="reset">Reiniciar vista</button>
+</div>
+<div class="leyenda" id="leyenda"></div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> 60 puntos genéricos, 3 variables (Eje X, Eje Y, Eje Z) con valores 0–100. Al pasar a 3D cada punto se desliza a su profundidad con un retardo según su distancia; la nube rota despacio hasta que la tomas con el mouse. Los puntos se achican con la profundidad (perspectiva) y los cercanos se iluminan.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/dispersion-nube-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/dispersion-nube-3d.js) ===== */
+// Nube de puntos 2D ↔ 3D: en 2D la tercera variable es el tamaño del punto;
+// al pasar a 3D se convierte en profundidad real con proyección isométrica
+// en SVG puro (sin WebGL). Cada punto se desliza a su profundidad con un
+// retardo según su distancia, la nube rota despacio hasta que el usuario la
+// toma, y la perspectiva achica los puntos lejanos e ilumina los cercanos.
+LifeFX.efecto('dispersion-nube-3d', { titulo: 'Nube de puntos 2D ↔ 3D', para: ['dispersion'], costo: 'medio', descripcion: 'Una nube de puntos que gana un eje Z real: los puntos se reparten en profundidad según una tercera variable y la nube se puede girar para ver su forma desde cualquier ángulo.', aplicar: function (c) {
+  var svg = c.svg, datos = c.datos, tip = c.tip, u = c.u;
+  var W = 640, H = 380, CX = 320, CY = 200;
+  var MX = 56, MY = 34, PW = W - MX - 30, PH = H - MY - 46; // área de trazado 2D
+  var REDUCIDO = document.body.classList.contains('noanim');
+  var DUR = 600, RETARDO_MAX = 240; // ms: duración del morph y retardo máx. por distancia
+  var estado = { m: 0, objetivo: 0, theta: 0.6, auto: !REDUCIDO, zVar: 'c', t0: 0, m0: 0, ultimoArrastre: 0 };
+  var COLORES = ['#2a78d6', '#1baf7a', '#eda100', '#6250d6', '#14b8d4', '#eb6834'];
+
+  function shade(hex, f) { // f<1 oscurece, f>1 aclara
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    function cl(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + cl(r) + ',' + cl(g) + ',' + cl(b) + ')';
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function zDe(p) { return p[estado.zVar]; } // valor 0–100 de la variable que va al eje Z
+
+  // Posición 2D: X horizontal, Y vertical, tamaño según la variable Z.
+  function pos2D(p) {
+    return [MX + p.a / 100 * PW, MY + PH - p.b / 100 * PH];
+  }
+  // Proyección isométrica con giro theta alrededor del eje vertical:
+  // x e z rotan en el plano, y sube; el eje Z sale hacia el observador.
+  function proj(x, y, z) {
+    var xr = x * Math.cos(estado.theta) - z * Math.sin(estado.theta);
+    var zr = x * Math.sin(estado.theta) + z * Math.cos(estado.theta);
+    var persp = 1 / (1 + zr * 0.28); // perspectiva: lo lejos se achica
+    return [CX + xr * 2.6 * persp, CY - y * 2.2 * persp + zr * 0.9 * persp, persp, zr];
+  }
+  function pos3D(p) {
+    var q = proj(p.a - 50, p.b - 50, zDe(p) - 50);
+    return q;
+  }
+  function el(t, a) { var e = document.createElementNS(u.NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+
+  function dibujar(now) {
+    if (document.hidden) return; // la animación se pausa con la pestaña oculta
+    // Auto-rotación lenta hasta que el usuario toma la nube (retoma a los 5 s).
+    if (estado.auto && now - estado.ultimoArrastre > 5000) estado.theta += 0.0035;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    // Progreso global del morph (0→1): guía el desvanecido de la rejilla 2D
+    // y la aparición de los ejes 3D; cada punto lleva además su propio retardo.
+    if (estado.t0) {
+      var pg = Math.min(1, Math.max(0, (now - estado.t0) / (DUR + RETARDO_MAX)));
+      estado.m = estado.m0 + (estado.objetivo - estado.m0) * ease(pg);
+    }
+    var mGlobal = estado.m;
+
+    // Rejilla y ejes 2D (se desvanecen al entrar en 3D).
+    var g = el('g', { opacity: (1 - mGlobal).toFixed(2) });
+    [0, 25, 50, 75, 100].forEach(function (v) {
+      var x = MX + v / 100 * PW, y = MY + PH - v / 100 * PH;
+      g.appendChild(el('line', { x1: x, y1: MY, x2: x, y2: MY + PH, stroke: '#e7ecf2', 'stroke-width': 1 }));
+      g.appendChild(el('line', { x1: MX, y1: y, x2: MX + PW, y2: y, stroke: '#e7ecf2', 'stroke-width': 1 }));
+      var tx = el('text', { x: x, y: MY + PH + 16, 'text-anchor': 'middle', 'font-size': 11, fill: '#6b7a94' }); tx.textContent = v; g.appendChild(tx);
+      var ty = el('text', { x: MX - 8, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6b7a94' }); ty.textContent = v; g.appendChild(ty);
+    });
+    var lx = el('text', { x: MX + PW / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a5a75' }); lx.textContent = 'Eje X'; g.appendChild(lx);
+    var ly = el('text', { x: 14, y: MY + PH / 2, 'text-anchor': 'middle', 'font-size': 12, fill: '#4a5a75', transform: 'rotate(-90 14 ' + (MY + PH / 2) + ')' }); ly.textContent = 'Eje Y'; g.appendChild(ly);
+    svg.appendChild(g);
+
+    // Ejes 3D (aparecen con el morph): X, Y y Z desde el origen.
+    if (mGlobal > 0.02) {
+      var g3 = el('g', { opacity: mGlobal.toFixed(2) });
+      var o = proj(-50, -50, -50);
+      [['X', 55, -50, -50, '#14466b'], ['Y', -50, 55, -50, '#14466b'], ['Z', -50, -50, 55, '#14b8d4']].forEach(function (eje) {
+        var q = proj(eje[1], eje[2], eje[3]);
+        g3.appendChild(el('line', { x1: o[0], y1: o[1], x2: q[0], y2: q[1], stroke: eje[4], 'stroke-width': 1.4, 'stroke-dasharray': '4 3' }));
+        var t = el('text', { x: q[0], y: q[1] - 6, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: eje[4] }); t.textContent = 'Eje ' + eje[0]; g3.appendChild(t);
+      });
+      svg.appendChild(g3);
+    }
+
+    // Puntos: cada uno con su propio retardo por distancia (profundidad).
+    var vistos = datos.map(function (p) {
+      var prof = zDe(p) / 100; // 0 lejos (o bajo) … 1 cerca (o alto)
+      var retraso = prof * RETARDO_MAX;
+      var local = estado.t0 ? Math.min(1, Math.max(0, (now - estado.t0 - retraso) / DUR)) : estado.m;
+      var mi = estado.m0 + (estado.objetivo - estado.m0) * ease(local);
+      var a = pos2D(p), b = pos3D(p);
+      var x = a[0] + (b[0] - a[0]) * mi, y = a[1] + (b[1] - a[1]) * mi;
+      var r2 = 3 + zDe(p) / 100 * 9;                 // 2D: tamaño = variable Z
+      var r3 = 5.5 * b[2] * (0.85 + 0.3 * (1 - prof)); // 3D: perspectiva
+      var r = r2 + (r3 - r2) * mi;
+      var luz = 0.72 + 0.55 * (1 - prof) * mi;         // cercanos se iluminan en 3D
+      return { p: p, x: x, y: y, r: r, zr: b[3], mi: mi, fill: shade(p.color, luz), prof: prof };
+    });
+    // Orden por profundidad: lejos primero, para que los cercanos queden encima.
+    vistos.sort(function (a, b) { return a.zr - b.zr; });
+    vistos.forEach(function (v) {
+      var cEl = el('circle', { cx: v.x.toFixed(1), cy: v.y.toFixed(1), r: Math.max(1.5, v.r).toFixed(1), fill: v.fill, stroke: '#fff', 'stroke-width': 1, opacity: 0.92 });
+      cEl.addEventListener('pointermove', function (e) { mostrarTip(v, e); });
+      cEl.addEventListener('pointerleave', function () { tip.style.opacity = 0; });
+      svg.appendChild(cEl);
+      v.el = cEl;
+    });
+    estado.vistos = vistos;
+  }
+
+  function mostrarTip(v, e) {
+    var p = v.p;
+    tip.style.opacity = 1;
+    tip.textContent = 'X ' + p.a + ' · Y ' + p.b + ' · Z ' + p.c;
+    var r = svg.getBoundingClientRect();
+    tip.style.left = ((v.x / W) * r.width + 12) + 'px';
+    tip.style.top = ((v.y / H) * r.height - 12) + 'px';
+  }
+
+  function loop(now) {
+    dibujar(now);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // Arrastre con el mouse para girar la nube (toma el control del giro).
+  var arrastre = null;
+  svg.addEventListener('pointerdown', function (e) {
+    arrastre = { x: e.clientX, th: estado.theta };
+    estado.auto = false; estado.ultimoArrastre = performance.now();
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (!arrastre) return;
+    estado.theta = arrastre.th + (e.clientX - arrastre.x) * 0.01;
+    estado.ultimoArrastre = performance.now();
+  });
+  svg.addEventListener('pointerup', function () { arrastre = null; });
+
+  function irA(objetivo) {
+    estado.m0 = estado.m; estado.objetivo = objetivo; estado.t0 = performance.now();
+    if (REDUCIDO) { estado.m = objetivo; estado.t0 = 0; } // sin animación: salto directo
+    if (objetivo === 1 && !REDUCIDO) estado.auto = true;
+    if (objetivo === 0) estado.auto = false;
+  }
+  function setZ(v) { estado.zVar = v; }
+  function reiniciar() { estado.theta = 0.6; estado.auto = estado.objetivo === 1 && !REDUCIDO; }
+  return { irA: irA, setZ: setZ, reiniciar: reiniciar, estado: estado, colores: COLORES };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: 60 puntos genéricos en 3 grupos, 3 variables (Eje X, Eje Y, Eje Z) 0–100. */
+(function () {
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(42);
+  var GRUPOS = [
+    { c: [28, 30, 32], col: '#2a78d6', nom: 'Grupo A' },
+    { c: [64, 58, 55], col: '#1baf7a', nom: 'Grupo B' },
+    { c: [44, 74, 72], col: '#eda100', nom: 'Grupo C' }
+  ];
+  var datos = [];
+  for (var i = 0; i < 60; i++) {
+    var g = GRUPOS[i % 3];
+    function v(ci) { return Math.max(2, Math.min(98, Math.round(g.c[ci] + (rnd() - 0.5) * 36))); }
+    datos.push({ a: v(0), b: v(1), c: v(2), color: g.col, grupo: g.nom });
+  }
+  var svg = document.getElementById('demo');
+  var tip = document.getElementById('tip');
+  var api = LifeFX.efectos['dispersion-nube-3d'].aplicar({ svg: svg, datos: datos, tip: tip, u: LifeFX.u, FX: LifeFX });
+  var en3D = false;
+  var b2 = document.getElementById('btn2d'), b3 = document.getElementById('btn3d');
+  function pintarBotones() { b2.classList.toggle('activo', !en3D); b3.classList.toggle('activo', en3D); }
+  b2.addEventListener('click', function () { en3D = false; api.irA(0); pintarBotones(); });
+  b3.addEventListener('click', function () { en3D = true; api.irA(1); pintarBotones(); });
+  document.getElementById('ejeZ').addEventListener('change', function (e) { api.setZ(e.target.value); });
+  document.getElementById('reset').addEventListener('click', function () { api.reiniciar(); });
+  var ley = document.getElementById('leyenda');
+  GRUPOS.forEach(function (g) {
+    var s = document.createElement('span');
+    s.innerHTML = '<i style="background:' + g.col + '"></i>' + g.nom + ' · 20 puntos';
+    ley.appendChild(s);
+  });
+})();
+</script>
+</body>
+</html>

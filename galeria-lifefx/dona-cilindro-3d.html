@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · dona-cilindro-3d — Dona cilindro 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06);position:relative}
+.demo svg{width:100%;height:auto;display:block;touch-action:none;cursor:grab}
+.demo svg:active{cursor:grabbing}
+.demo svg text{font-family:inherit}
+.tip{position:absolute;pointer-events:none;background:#0d2340;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;margin:10px 2px 0;font-size:13px;color:#4a5a75}
+.leyenda span{display:inline-flex;align-items:center;gap:6px}
+.leyenda i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.ctrl label{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#4a5a75;background:#fff;border:1px solid #dfe5ee;border-radius:8px;padding:7px 12px}
+.ctrl label b{color:#0d2340;min-width:34px;text-align:right}
+.ctrl input[type=range]{width:120px;accent-color:#14466b}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de movimiento</span></header>
+<main>
+<h1>Dona cilindro 3D <code>dona-cilindro-3d</code></h1>
+<p class="desc">Una dona que se extrude en un cilindro inclinado: las rebanadas ganan grosor, se separan en profundidad y la tarta gira con el mouse para ver la cara oculta. Al pasar el cursor sobre una rebanada, se levanta en su eje.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Dona de ejemplo que se convierte en cilindro 3D"></svg>
+<div class="tip" id="tip"></div>
+<div class="leyenda" id="leyenda"></div>
+</div>
+<div class="ctrl">
+<button id="toggle">Ver en 3D</button>
+<button id="reset">Centrar vista</button>
+<label>Inclinación <input type="range" id="tilt" min="0" max="60" value="35" step="1"> <b id="tiltVal">35°</b></label>
+<label>Grosor <input type="range" id="grosor" min="0" max="48" value="28" step="1"> <b id="grosorVal">28</b></label>
+</div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Grupos A–E: 40 / 25 / 18 / 10 / 7 (total 100). El morph 2D → 3D dura 600 ms con easing suave; en 3D arrastra con el mouse para girar la tarta.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/dona-cilindro-3d.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/dona-cilindro-3d.js) ===== */
+// Dona cilindro 3D: una dona plana se extrude en un cilindro inclinado con
+// proyección isométrica en SVG puro (sin WebGL). El morph es un parámetro
+// t 0→1 (~600 ms, easing suave): t controla a la vez la inclinación
+// (0 → inclinación del deslizador) y el grosor (0 → grosor del deslizador).
+// Las rebanadas se ordenan por profundidad, se sombrean por cara y al pasar
+// el cursor la rebanada se levanta (pop-out) en su eje. Arrastre = giro.
+LifeFX.efecto('dona-cilindro-3d', { titulo: 'Dona cilindro 3D', para: ['arcos'], costo: 'medio', descripcion: 'Una dona que se extrude en un cilindro inclinado: las rebanadas ganan grosor, se separan en profundidad y la tarta gira con el mouse para ver la cara oculta. Al pasar el cursor, la rebanada se levanta en su eje.', aplicar: function (c) {
+  var u = c.u, svg = c.svg, NS = u.NS;
+  var vals = c.valores, labs = c.etiquetas, cortas = c.cortas || labs, cols = c.colores;
+  var st = c.estado; // {t, tilt, grosor, theta, hover, pop[], drag, lastInteract, anim}
+  var R = 110, RI = 62, CX = 320, CY = 190;
+  var reduced = document.body.classList.contains('noanim');
+  var tip = document.getElementById('tip');
+  var total = vals.reduce(function (a, b) { return a + b; }, 0) || 1;
+  var a0s = [], a1s = [], acc = -Math.PI / 2;
+  vals.forEach(function (v, i) { a0s.push(acc); acc += (v / total) * Math.PI * 2; a1s.push(acc); });
+
+  function shade(hex, f) {
+    var n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    function ch(v) { return Math.max(0, Math.min(255, Math.round(v * f))); }
+    return 'rgb(' + ch(r) + ',' + ch(g) + ',' + ch(b) + ')';
+  }
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // Proyección: giro en Z (theta, arrastre) + inclinación en X (phi).
+  // Devuelve [sx, sy, profundidad] (profundidad mayor = más cerca del visor).
+  function proj(x, y, z, phi, theta) {
+    var ct = Math.cos(theta), sth = Math.sin(theta);
+    var x1 = x * ct - y * sth, y1 = x * sth + y * ct;
+    var cp = Math.cos(phi), sp = Math.sin(phi);
+    return [CX + x1, CY - y1 * cp - z * sp, y1 * sp + z * cp];
+  }
+  function pt(r, a, z, phi, theta, ox, oy) {
+    return proj(r * Math.cos(a) + (ox || 0), r * Math.sin(a) + (oy || 0), z, phi, theta);
+  }
+  function arcPts(r, a0, a1, z, phi, theta, ox, oy, n) {
+    var p = [];
+    for (var i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * i / n; p.push(pt(r, a, z, phi, theta, ox, oy)); }
+    return p;
+  }
+  function ptsStr(p) { return p.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' '); }
+  function path(d, fill, stroke) {
+    var e = u.mk('path', { d: d, fill: fill });
+    if (stroke) { e.setAttribute('stroke', stroke); e.setAttribute('stroke-width', '0.7'); }
+    svg.appendChild(e);
+    return e;
+  }
+  function poly(p, fill) {
+    var e = u.mk('polygon', { points: ptsStr(p), fill: fill, stroke: 'rgba(13,35,64,.22)', 'stroke-width': '0.6' });
+    svg.appendChild(e);
+    return e;
+  }
+  function text(x, y, s, size, weight, fill) {
+    var t = u.mk('text', { x: x.toFixed(1), y: y.toFixed(1), 'text-anchor': 'middle', 'font-size': size, 'font-weight': weight || '600', fill: fill || '#4a5a75', style: 'paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round' });
+    t.textContent = s;
+    svg.appendChild(t);
+    return t;
+  }
+  // Cara radial (corte entre rebanadas): solo se dibuja si su normal mira al visor.
+  function radialVisible(a, haciaMas, theta) {
+    var nx, ny;
+    if (haciaMas) { nx = -Math.sin(a); ny = Math.cos(a); } else { nx = Math.sin(a); ny = -Math.cos(a); }
+    var ct = Math.cos(theta), sth = Math.sin(theta);
+    return (nx * sth + ny * ct) > 0.02;
+  }
+
+  function draw() {
+    var t = st.t, phi = st.tilt * Math.PI / 180 * t, depth = st.grosor * t, theta = st.theta;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    // Sombra suave bajo el cilindro (solo en 3D).
+    if (t > 0.05) {
+      var sh = u.mk('ellipse', { cx: CX, cy: CY + 14, rx: (R + 8).toFixed(1), ry: ((R + 8) * Math.max(0.18, Math.cos(phi)) * 0.55 + 6).toFixed(1), fill: 'rgba(13,35,64,.08)' });
+      svg.appendChild(sh);
+    }
+    // Orden por profundidad: lejos primero.
+    var orden = vals.map(function (v, i) {
+      var mid = (a0s[i] + a1s[i]) / 2, rm = (R + RI) / 2;
+      var x = rm * Math.cos(mid), y = rm * Math.sin(mid);
+      var ct = Math.cos(theta), sth = Math.sin(theta);
+      var y1 = x * sth + y * ct;
+      return { i: i, key: y1 * Math.sin(phi) + (depth / 2) * Math.cos(phi) };
+    }).sort(function (a, b) { return a.key - b.key; });
+    st.centroides = [];
+    orden.forEach(function (o) {
+      var i = o.i, a0 = a0s[i], a1 = a1s[i], mid = (a0 + a1) / 2;
+      var pop = st.pop[i] || 0;
+      var ox = Math.cos(mid) * 12 * pop, oy = Math.sin(mid) * 12 * pop;
+      var base = cols[i % cols.length];
+      var N = 26;
+      if (depth > 0.5) {
+        // Pared exterior (banda entre z=0 y z=depth).
+        var out0 = arcPts(R, a0, a1, 0, phi, theta, ox, oy, N);
+        var out1 = arcPts(R, a0, a1, depth, phi, theta, ox, oy, N);
+        poly(out0.concat(out1.slice().reverse()), shade(base, 0.62));
+        // Pared interior del agujero.
+        var in0 = arcPts(RI, a0, a1, 0, phi, theta, ox, oy, N);
+        var in1 = arcPts(RI, a0, a1, depth, phi, theta, ox, oy, N);
+        poly(in0.concat(in1.slice().reverse()), shade(base, 0.85));
+        // Caras radiales (cortes) visibles.
+        [[a0, false], [a1, true]].forEach(function (par) {
+          if (!radialVisible(par[0], par[1], theta)) return;
+          var q = [pt(RI, par[0], 0, phi, theta, ox, oy), pt(R, par[0], 0, phi, theta, ox, oy), pt(R, par[0], depth, phi, theta, ox, oy), pt(RI, par[0], depth, phi, theta, ox, oy)];
+          poly(q, shade(base, 0.74));
+        });
+      }
+      // Cara superior (anillo de la rebanada).
+      var sup = arcPts(R, a0, a1, depth, phi, theta, ox, oy, N);
+      var inf = arcPts(RI, a1, a0, depth, phi, theta, ox, oy, N);
+      var d = 'M' + ptsStr(sup) + ' L' + ptsStr(inf) + ' Z';
+      path(d, base, 'rgba(13,35,64,.25)');
+      // Centroide en pantalla (para etiqueta, tooltip e hit-test).
+      var cp = pt((R + RI) / 2, mid, depth, phi, theta, ox, oy);
+      st.centroides[i] = cp;
+    });
+    // Etiquetas sobre cada rebanada.
+    vals.forEach(function (v, i) {
+      var cp = st.centroides[i];
+      if (cp) text(cp[0], cp[1] + 4, cortas[i] + ' · ' + v, 13, '600', '#16203a');
+    });
+    // Total en el centro (sobre la cara superior del agujero).
+    var cc = proj(0, 0, depth, phi, theta);
+    text(cc[0], cc[1] - 2, String(total), 22, '700', '#0d2340');
+    text(cc[0], cc[1] + 13, 'total', 11, '600', '#6b7a94');
+  }
+
+  function hitTest(mx, my) {
+    var t = st.t, phi = st.tilt * Math.PI / 180 * t, depth = st.grosor * t, theta = st.theta;
+    var cp = Math.cos(phi);
+    if (Math.abs(cp) < 0.05) cp = 0.05;
+    var x1 = mx - CX;
+    var y1 = (CY - my - (depth / 2) * Math.sin(phi)) / cp;
+    var ct = Math.cos(theta), sth = Math.sin(theta);
+    var x = x1 * ct + y1 * sth, y = -x1 * sth + y1 * ct;
+    var r = Math.sqrt(x * x + y * y);
+    if (r < RI - 16 || r > R + 16) return -1;
+    var a = Math.atan2(y, x);
+    if (a < -Math.PI / 2) a += Math.PI * 2;
+    for (var i = 0; i < vals.length; i++) {
+      if (a >= a0s[i] - 0.02 && a < a1s[i] + 0.02) return i;
+    }
+    return -1;
+  }
+  function showTip(i) {
+    if (i < 0 || !tip) { if (tip) tip.style.opacity = 0; return; }
+    var cp = st.centroides[i];
+    if (!cp) return;
+    var r = svg.getBoundingClientRect();
+    tip.style.opacity = 1;
+    tip.style.left = (cp[0] / 640 * r.width + 10) + 'px';
+    tip.style.top = (cp[1] / 360 * r.height - 12) + 'px';
+    tip.textContent = labs[i] + ' · ' + vals[i] + ' (' + vals[i] + '%)';
+  }
+
+  // Arrastre para girar + hover para pop-out.
+  svg.addEventListener('pointerdown', function (e) {
+    st.drag = { x: e.clientX, th: st.theta };
+    st.lastInteract = performance.now();
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  svg.addEventListener('pointermove', function (e) {
+    if (st.drag) {
+      st.theta = st.drag.th + (e.clientX - st.drag.x) * 0.008;
+      st.lastInteract = performance.now();
+      return;
+    }
+    var r = svg.getBoundingClientRect();
+    var mx = (e.clientX - r.left) / r.width * 640, my = (e.clientY - r.top) / r.height * 360;
+    var h = hitTest(mx, my);
+    if (h !== st.hover) { st.hover = h; showTip(h); }
+  });
+  function endDrag() { st.drag = null; }
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('pointerleave', function () { st.hover = -1; if (tip) tip.style.opacity = 0; });
+
+  // Bucle: morph animado, giro automático suave en 3D y pop-out progresivo.
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!document.hidden) {
+      if (st.anim) {
+        var p = Math.min(1, (now - st.anim.t0) / 600);
+        st.t = st.anim.from + (st.anim.to - st.anim.from) * ease(p);
+        if (p >= 1) st.anim = null;
+      }
+      if (!reduced && st.t > 0.5 && !st.drag && now - st.lastInteract > 3000) st.theta += dt * 0.12;
+      for (var i = 0; i < vals.length; i++) {
+        var goal = (st.hover === i) ? 1 : 0;
+        st.pop[i] = reduced ? goal : st.pop[i] + (goal - st.pop[i]) * Math.min(1, dt * 10);
+      }
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+  draw();
+  requestAnimationFrame(frame);
+
+  LifeFX.efectos['dona-cilindro-3d'].api = {
+    irA: function (modo) {
+      var to = (modo === '3d') ? 1 : 0;
+      if (reduced || document.body.classList.contains('noanim')) { st.t = to; st.anim = null; st.hover = -1; draw(); }
+      else st.anim = { from: st.t, to: to, t0: performance.now() };
+      st.modo = modo;
+    },
+    redibujar: draw
+  };
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: Grupos A–E (40/25/18/10/7). */
+(function () {
+  var svg = document.getElementById('demo');
+  var estado = { t: 0, tilt: 35, grosor: 28, theta: 0.35, hover: -1, pop: [0, 0, 0, 0, 0], drag: null, lastInteract: 0, anim: null, modo: '2d', centroides: [] };
+  var colores = ['#0d2340', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100'];
+  var etiquetas = ['Grupo A', 'Grupo B', 'Grupo C', 'Grupo D', 'Grupo E'];
+  var valores = [40, 25, 18, 10, 7];
+  LifeFX.efectos['dona-cilindro-3d'].aplicar({ svg: svg, tipo: 'arcos', valores: valores, etiquetas: etiquetas, cortas: ['A', 'B', 'C', 'D', 'E'], colores: colores, u: LifeFX.u, FX: LifeFX, estado: estado });
+  var api = LifeFX.efectos['dona-cilindro-3d'].api;
+  // Leyenda.
+  var ley = document.getElementById('leyenda');
+  etiquetas.forEach(function (n, i) {
+    var s = document.createElement('span');
+    var dot = document.createElement('i'); dot.style.background = colores[i];
+    s.appendChild(dot); s.appendChild(document.createTextNode(n + ' · ' + valores[i]));
+    ley.appendChild(s);
+  });
+  var btn = document.getElementById('toggle');
+  btn.addEventListener('click', function () {
+    var a3d = estado.modo !== '3d';
+    api.irA(a3d ? '3d' : '2d');
+    btn.textContent = a3d ? 'Ver en 2D' : 'Ver en 3D';
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    estado.theta = 0.35; estado.lastInteract = performance.now();
+    if (document.body.classList.contains('noanim')) api.redibujar();
+  });
+  var tilt = document.getElementById('tilt'), tiltVal = document.getElementById('tiltVal');
+  tilt.addEventListener('input', function () {
+    estado.tilt = +tilt.value; tiltVal.textContent = tilt.value + '°';
+    if (document.body.classList.contains('noanim')) api.redibujar();
+  });
+  var gro = document.getElementById('grosor'), groVal = document.getElementById('grosorVal');
+  gro.addEventListener('input', function () {
+    estado.grosor = +gro.value; groVal.textContent = gro.value;
+    if (document.body.classList.contains('noanim')) api.redibujar();
+  });
+})();
+</script>
+</body>
+</html>
