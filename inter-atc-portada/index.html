@@ -269,6 +269,8 @@
   #bino-examen .ex-btn:hover{background:#0D2340}
   #bino-examen .ex-btn:disabled{background:#98A2B3;cursor:default}
   #bino-examen .ex-prog{font-size:12px;font-weight:800;letter-spacing:1.5px;color:#5b6b7f;margin-bottom:10px}
+  #bino-examen .ex-fuente{font-size:12px;font-weight:700;color:#067647;margin-bottom:10px}
+  #bino-examen .ex-fuente.foto{color:#B54708}
   #bino-examen .ex-preg{font-size:17px;font-weight:700;line-height:1.4;color:#0D2340;margin:0 0 14px}
   #bino-examen .ex-op{display:block;width:100%;text-align:left;margin-bottom:9px;
     border:1px solid #D0D5DD;background:#fff;border-radius:12px;padding:12px 14px;
@@ -661,6 +663,19 @@ function fmtPct1(v){ if(v==null||isNaN(v)) return "sin dato"; return Number(v).t
 function fmtMMSS(s){ if(s==null||isNaN(s)) return "sin dato"; var m=Math.floor(s/60), r=Math.round(s%60); return m + ":" + (r<10?"0":"") + r; }
 function fmtNPS(v){ if(v==null) return "sin dato"; if(typeof v==="number") return (v>0?"+":"") + String(v).replace(".", ","); return v; }
 var MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+var MESES_LARGO = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function nombreMes(mesISO){
+  try{
+    var m = parseInt(String(mesISO).split("-")[1], 10);
+    if(m >= 1 && m <= 12) return MESES_LARGO[m-1];
+  }catch(e){}
+  return "el mes";
+}
+function fmtDelta(p){
+  var v = Math.round(Number(p) * 10) / 10;
+  if(isNaN(v)) return "sin dato";
+  return (v > 0 ? "+" : "") + v.toFixed(1).replace(".", ",") + " puntos";
+}
 function fmtFecha(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES[d.getMonth()]+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }catch(e){ return String(iso); } }
 function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -684,6 +699,7 @@ function adaptar(j){
     por_asesor_semana: j.por_asesor_semana || [],
     por_cartera_semana: j.por_cartera_semana || [],
     semana: j.semana || SNAPSHOT.semana,
+    serie_mensual: j.serie_mensual || [],
     asesores: (j.por_asesor || []).length
   };
 }
@@ -1467,49 +1483,130 @@ function jugarConNumeros(metricId, durMs){
 
 /* ================= Examen individual ================= */
 var examenAbierto = false;
+/* Preguntas del examen: se GENERAN con los datos del momento (vivo o foto),
+   ordenadas por importancia: primero las alertas (peor NS, peor TMO, FCR bajo,
+   0 encuestas, ASA alto, caída vs el mes anterior, misiones en riesgo) y luego
+   las globales. Cada pregunta trae 4 opciones; la correcta se calcula del JSON.
+   Nada de respuestas duras: lo que cambia en los datos, cambia en el examen. */
 function generarPreguntas(){
-  var d = D(), k = d.kpis, e = d.extras;
-  var pool = [];
+  var d = D();
+  var cands = [];
   function unica4(vals){
     var seen = {}, out = [];
     vals.forEach(function(v){ var s = String(v); if(!seen[s]){ seen[s] = true; out.push(s); } });
     return out.slice(0, 4);
   }
-  function q(pregunta, correcta, distractores){
-    var ops = unica4([correcta].concat(distractores));
-    if(ops.length < 4) return null;
-    return {pregunta:pregunta, opciones:shuffle(ops), correcta:String(correcta)};
+  function q(peso, pregunta, correcta, distractores){
+    if(correcta == null) return;
+    var ops = unica4([correcta].concat(distractores || []));
+    if(ops.length < 4) return;
+    cands.push({peso: peso, pregunta: pregunta, opciones: shuffle(ops), correcta: String(correcta)});
   }
+  function tmoC(c){ return c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg; }
+  var mesNombre = nombreMes(d.mes);
+  var cart = (d.por_cartera && d.por_cartera.length) ? d.por_cartera : null;
+  var ases = (d.por_asesor && d.por_asesor.length) ? d.por_asesor : null;
+  var serie = (d.serie_mensual && d.serie_mensual.length) ? d.serie_mensual : null;
+  var semC = (d.por_cartera_semana && d.por_cartera_semana.length) ? d.por_cartera_semana : null;
+  var k = d.kpis || {}, e = d.extras || {};
   var ns = k.ns != null ? k.ns : SNAPSHOT.kpis.ns;
-  pool.push(q("¿Cuál es el NS del mes?", fmtPct1(ns),
-    [fmtPct1(90), fmtPct1(ns - 2.0), fmtPct1(ns + 2.6)]));
+
+  if(cart){
+    /* 1. Peor NS por cartera — peso 100 */
+    var porNS = cart.filter(function(c){ return c.ns != null; }).sort(function(a,b){ return a.ns - b.ns; });
+    if(porNS.length >= 4) q(100, "¿Qué cartera tiene el peor NS en " + mesNombre + "?",
+      porNS[0].cartera, [porNS[1].cartera, porNS[2].cartera, porNS[3].cartera]);
+    /* 2. Peor TMO por cartera — peso 95 */
+    var porTMO = cart.filter(function(c){ return tmoC(c) != null; }).sort(function(a,b){ return tmoC(b) - tmoC(a); });
+    if(porTMO.length >= 4) q(95, "¿Cuál es la cartera con el peor TMO en " + mesNombre + "?",
+      porTMO[0].cartera, [porTMO[1].cartera, porTMO[2].cartera, porTMO[3].cartera]);
+    /* 3. FCR más bajo por cartera (muestra fcrN ≥ 100; si no alcanza, cualquier fcr) — peso 90 */
+    var conFCR = cart.filter(function(c){ return c.fcr != null && (c.fcrN || 0) >= 100; });
+    if(conFCR.length < 4) conFCR = cart.filter(function(c){ return c.fcr != null; });
+    var porFCR = conFCR.sort(function(a,b){ return a.fcr - b.fcr; });
+    if(porFCR.length >= 4) q(90, "¿Qué cartera tiene el FCR más bajo en " + mesNombre + "?",
+      porFCR[0].cartera, [porFCR[1].cartera, porFCR[2].cartera, porFCR[3].cartera]);
+    /* 4. 0 encuestas — peso 85; si ninguna tiene 0, la de menos encuestas — peso 55 */
+    var ceroEnc = cart.filter(function(c){ return c.encuestas === 0; });
+    if(ceroEnc.length){
+      ceroEnc.sort(function(a,b){ return (b.atendidas || 0) - (a.atendidas || 0); });
+      var pocasEnc = cart.filter(function(c){ return c.encuestas > 0; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
+      q(85, "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
+        ceroEnc[0].cartera, pocasEnc.slice(0, 3).map(function(c){ return c.cartera; }));
+    } else {
+      var porEnc = cart.filter(function(c){ return c.encuestas != null; }).sort(function(a,b){ return a.encuestas - b.encuestas; });
+      if(porEnc.length >= 4) q(55, "¿Qué cartera lleva menos encuestas en " + mesNombre + "?",
+        porEnc[0].cartera, [porEnc[1].cartera, porEnc[2].cartera, porEnc[3].cartera]);
+    }
+  }
+  if(ases){
+    /* 5. ASA más alto por asesor (atendidas ≥ 20) — peso 80 */
+    var porASA = ases.filter(function(a){ return a.asa_seg != null && (a.atendidas || 0) >= 20; })
+      .sort(function(a,b){ return b.asa_seg - a.asa_seg; });
+    if(porASA.length >= 4) q(80, "¿Quién tarda más en contestar (ASA)?",
+      porASA[0].nombre, [porASA[1].nombre, porASA[2].nombre, porASA[3].nombre]);
+  }
+  if(serie && serie.length >= 2){
+    /* 6. Cambio del NS vs el mes anterior — peso 75 */
+    var ult = serie[serie.length - 1], ant = serie[serie.length - 2];
+    if(ult.ns != null && ant.ns != null){
+      var delta = Math.round((ult.ns - ant.ns) * 10) / 10;
+      q(75, "¿Cuánto cambió el NS de " + nombreMes(ant.mes) + " a " + nombreMes(ult.mes) + "?",
+        fmtDelta(delta), [fmtDelta(delta + 1), fmtDelta(delta - 1), fmtDelta(delta + 2)]);
+    }
+  }
+  if(semC){
+    /* 7. Misiones en riesgo esta semana por cartera (NS ≥ 90, TMO ≤ 10 min,
+       abandono > 5 s ≤ 5 %, atención > 90 %) — peso 70 */
+    var riesgos = semC.map(function(c){
+      var fails = 0;
+      if(c.ns != null && c.ns < 90) fails++;
+      if(tmoC(c) != null && tmoC(c) > 600) fails++;
+      if(c.abandono_gt5 != null && c.abandono_gt5 > 5) fails++;
+      var at = (c.recibidas && c.atendidas != null) ? (c.atendidas / c.recibidas * 100) : null;
+      if(at != null && at <= 90) fails++;
+      return { cartera: c.cartera, fails: fails, ns: c.ns };
+    }).sort(function(a,b){ return (b.fails - a.fails) || ((a.ns || 0) - (b.ns || 0)); });
+    if(riesgos.length >= 4 && riesgos[0].fails > 0) q(70, "¿Qué cartera tiene más misiones en riesgo esta semana?",
+      riesgos[0].cartera, [riesgos[1].cartera, riesgos[2].cartera, riesgos[3].cartera]);
+  }
+  if(!cart){
+    /* Modo foto (sin por_cartera en vivo): mismas alertas desde la foto y la
+       evaluación de misiones del 30 nov. Nunca cifras inventadas. */
+    var apoyo = SNAPSHOT.apoyo || [];
+    if(apoyo.length >= 4) q(100, "¿Quién tiene el NS más bajo este mes?",
+      apoyo[0].nombre, [apoyo[1].nombre, apoyo[2].nombre, apoyo[3].nombre]);
+    q(95, "¿Cuál es la cartera con el peor TMO en " + mesNombre + "?",
+      "CREDIAUTO", ["BRADESCARD ASISTENCIAS", "COPPEL VIDA", "LIVERPOOL"]);
+    q(90, "¿Cuál es el FCR de BRADESCARD ASISTENCIAS?",
+      fmtPct1(ALERTAS_RESPALDO.fcr_bradescard),
+      [fmtPct1(50), fmtPct1(e.fcr != null ? e.fcr : 59.6), fmtPct1(ALERTAS_RESPALDO.fcr_bradescard + 20)]);
+    q(85, "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
+      "COPPEL VIDA", ["BRADESCARD ASISTENCIAS", "CREDIAUTO", "LIVERPOOL"]);
+    q(80, "¿Cuánto tarda Laura en contestar (ASA)?",
+      ALERTAS_RESPALDO.asa_laura + " s",
+      [(e.asa_seg != null ? e.asa_seg : 11) + " s", ALERTAS_RESPALDO.asa_cristobal + " s", "20 s"]);
+  }
+  /* Globales (relleno, menor peso) */
+  q(50, "¿Cuál es el NS de " + mesNombre + "?", fmtPct1(ns),
+    [fmtPct1(90), fmtPct1(ns - 2.0), fmtPct1(ns + 2.6)]);
   var top = topAsesores(4);
-  if(top.length >= 4) pool.push(q("¿Quién lleva más atendidas este mes?",
-    top[0].nombre, [top[1].nombre, top[2].nombre, top[3].nombre]));
-  var pcs = (D().por_cartera || []).slice().sort(function(a,b){
-    var ta = a.tmo_segundos != null ? a.tmo_segundos : a.tmo_seg;
-    var tb = b.tmo_segundos != null ? b.tmo_segundos : b.tmo_seg;
-    return (tb || 0) - (ta || 0);
-  });
-  if(pcs.length >= 4) pool.push(q("¿Cuál es la campaña con peor TMO?",
-    pcs[0].cartera, [pcs[1].cartera, pcs[2].cartera, pcs[3].cartera]));
+  if(top.length >= 4) q(45, "¿Quién lleva más atendidas en " + mesNombre + "?",
+    top[0].nombre, [top[1].nombre, top[2].nombre, top[3].nombre]);
   var rec = k.recibidas != null ? k.recibidas : SNAPSHOT.kpis.recibidas;
   var ate = k.atendidas != null ? k.atendidas : SNAPSHOT.kpis.atendidas;
-  pool.push(q("¿Cuántas llamadas recibimos en noviembre?", fmtInt(rec),
-    [fmtInt(ate), fmtInt(rec - 1000), fmtInt(rec + 1200)]));
-  pool.push(q("¿Cuántas misiones hay por asesor?", "7", ["5", "4", "12"]));
-  var fcrBa = null;
-  (D().por_cartera || []).forEach(function(c){ if(c.cartera === "BRADESCARD ASISTENCIAS") fcrBa = c.fcr; });
-  if(fcrBa == null) fcrBa = ALERTAS_RESPALDO.fcr_bradescard;
-  pool.push(q("¿Cuál es el FCR de BRADESCARD ASISTENCIAS?", fmtPct1(fcrBa),
-    [fmtPct1(50), fmtPct1(e.fcr != null ? e.fcr : 59.6), fmtPct1(fcrBa + 20)]));
-  pool.push(q("¿Cuántas encuestas lleva COPPEL VIDA en noviembre?", "0", ["11", "137", "6.704"]));
-  pool.push(q("¿Cuánto tarda Laura en contestar (ASA)?", "96 s", ["11 s", "91 s", "20 s"]));
-  pool.push(q("¿Cuántos puntos puedes ganar hoy lunes?", "5", ["7", "2", "3"]));
-  pool.push(q("¿Cuál es el NS de BRADESCARD ASISTENCIAS?", fmtPct1(ALERTAS_RESPALDO.ns_bradescard),
-    [fmtPct1(ns), fmtPct1(84.1), fmtPct1(90)]));
-  var validas = pool.filter(function(x){ return !!x; });
-  return shuffle(validas).slice(0, 5);
+  q(40, "¿Cuántas llamadas recibimos en " + mesNombre + "?", fmtInt(rec),
+    [fmtInt(ate), fmtInt(rec - 1000), fmtInt(rec + 1200)]);
+  var tmoG = k.tmo_seg != null ? k.tmo_seg : SNAPSHOT.kpis.tmo_seg;
+  q(35, "¿Cuál es el TMO de " + mesNombre + "?", fmtMMSS(tmoG),
+    [fmtMMSS(tmoG - 60), fmtMMSS(tmoG + 60), fmtMMSS(600)]);
+  var fcrG = e.fcr != null ? e.fcr : SNAPSHOT.extras.fcr;
+  q(30, "¿Cuál es el FCR de " + mesNombre + "?", fmtPct1(fcrG),
+    [fmtPct1(50), fmtPct1(fcrG + 10), fmtPct1(fcrG - 10)]);
+  q(20, "¿Cuántas misiones hay por asesor?", "7", ["5", "4", "12"]);
+
+  cands.sort(function(a,b){ return b.peso - a.peso; });
+  return cands.slice(0, 5);
 }
 function colaExamenes(){
   try{ return JSON.parse(localStorage.getItem("bino-examenes-pendientes") || "[]"); }catch(e){ return []; }
@@ -1527,13 +1624,42 @@ function enviarExamen(payload){
     body: JSON.stringify(payload)
   }).then(function(r){ return r.ok; }).catch(function(){ return false; });
 }
+/* Al abrir el examen se vuelve a pedir el JSON en vivo (GET fresco, no el de
+   la carga de la página): las preguntas salen con los datos de ese momento.
+   Si el JSON no carga, se usa lo que ya hay (vivo de la carga o foto) y se dice. */
+var examenFetchPromise = null;
+function refrescarDatosExamen(){
+  if(examenFetchPromise) return examenFetchPromise;
+  examenFetchPromise = new Promise(function(resolve){
+    var ctl = null, t = null;
+    try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
+    fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function(j){
+        if(t) clearTimeout(t);
+        if(!j || !j.kpis) throw new Error("sin kpis");
+        state.data = adaptar(j); state.live = true;
+        resolve({vivo: true, foto: false, fuente: "Datos en vivo · act. " + fmtFecha(state.data.actualizadoISO)});
+      })
+      .catch(function(){
+        if(t) clearTimeout(t);
+        var foto = (state.data === SNAPSHOT) || !state.live;
+        resolve({vivo: false, foto: foto, fuente: foto
+          ? "Sin conexión: examen con la foto del " + fmtFecha(SNAPSHOT.actualizadoISO)
+          : "Sin conexión: examen con los datos de " + fmtFecha(state.data.actualizadoISO)});
+      });
+  });
+  return examenFetchPromise;
+}
 function lanzarExamen(forzado){
   if(examenAbierto) return;
   if(!forzado && examenHechoSesion()) return;
   examenAbierto = true;
+  examenFetchPromise = null;
+  refrescarDatosExamen(); /* calienta el fetch mientras pide el nombre */
   ocultarBocadillo();
   var card = $("ex-card"), overlay = $("bino-examen");
-  var nombre = "", preguntas = [], respuestas = [], idx = 0;
+  var nombre = "", preguntas = [], respuestas = [], idx = 0, examenFuente = null;
   overlay.classList.add("on");
   function pasoNombre(){
     card.innerHTML =
@@ -1549,9 +1675,14 @@ function lanzarExamen(forzado){
     var empezar = function(){
       nombre = input.value.trim();
       if(!nombre){ $("ex-err").classList.add("on"); input.focus(); return; }
-      preguntas = generarPreguntas();
-      respuestas = []; idx = 0;
-      pasoPregunta();
+      var btn = $("ex-empezar");
+      btn.disabled = true; btn.textContent = "Cargando datos en vivo…";
+      refrescarDatosExamen().then(function(res){
+        examenFuente = res;
+        preguntas = generarPreguntas();
+        respuestas = []; idx = 0;
+        pasoPregunta();
+      });
     };
     $("ex-empezar").addEventListener("click", empezar);
     input.addEventListener("keydown", function(ev){ if(ev.key === "Enter") empezar(); });
@@ -1559,6 +1690,7 @@ function lanzarExamen(forzado){
   function pasoPregunta(){
     var p = preguntas[idx];
     var html = "<div class='ex-prog'>PREGUNTA " + (idx + 1) + " DE " + preguntas.length + "</div>" +
+      "<div class='ex-fuente" + (examenFuente && examenFuente.foto ? " foto" : "") + "'>" + esc(examenFuente ? examenFuente.fuente : stamp()) + "</div>" +
       "<p class='ex-preg'>" + esc(p.pregunta) + "</p>";
     p.opciones.forEach(function(op, i){
       html += "<button class='ex-op' type='button' data-i='" + i + "'>" + esc(op) + "</button>";
@@ -1589,7 +1721,9 @@ function lanzarExamen(forzado){
     var payload = {
       nombre: nombre, fechaISO: new Date().toISOString(),
       puntaje: puntaje, total: preguntas.length,
-      respuestas: respuestas, origen: "portada"
+      respuestas: respuestas, origen: "portada",
+      fuente: examenFuente ? examenFuente.fuente : "sin dato",
+      vivo: !!(examenFuente && examenFuente.vivo)
     };
     var html = "<h2>Resultado</h2>" +
       "<div class='ex-puntaje'>" + puntaje + " / " + preguntas.length + "</div>" +
@@ -1615,6 +1749,7 @@ function lanzarExamen(forzado){
     $("ex-cerrar").addEventListener("click", function(){
       overlay.classList.remove("on");
       examenAbierto = false;
+      examenFetchPromise = null;
       programarCiclo();
     });
   }
@@ -1702,6 +1837,8 @@ function runSelfTest(){
     check("examen: 4 opciones distintas por pregunta", preg.every(function(p){
       return p.opciones.length === 4 && new Set(p.opciones).size === 4 && p.opciones.indexOf(p.correcta) >= 0;
     }));
+    check("examen: preguntas ordenadas por importancia (peso desc)", preg.every(function(p,i){ return i === 0 || preg[i-1].peso >= p.peso; }));
+    check("examen: primera pregunta es la alerta mayor (peor NS)", /peor NS|NS más bajo/.test(preg[0].pregunta));
     check("examen: cola local disponible", typeof colaExamenes === "function");
     check("sin errores JS", window.__binoErrs.length === 0);
     if(window.__binoErrs.length) out.push("ERRORES: " + window.__binoErrs.join(" | "));
@@ -1711,6 +1848,11 @@ function runSelfTest(){
   pre.hidden = false; pre.textContent = res;
   document.title = "SELFTEST " + ok + "/" + tot;
 }
+
+/* ---------- ganchos de prueba (examen) ---------- */
+window.__binoGenerarPreguntas = generarPreguntas;
+window.__binoRefrescarExamen = refrescarDatosExamen;
+window.__binoSetDatos = function(j){ state.data = adaptar(j); state.live = true; return true; };
 
 /* ---------- inicio ---------- */
 cargarVivo();
