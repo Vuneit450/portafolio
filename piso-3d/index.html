@@ -428,8 +428,8 @@ var ASESORES=ASESORES_DATOS.map(function(r,i){
    (mismo id, mismo escritorio, misma zona): la escena 3D ya está
    construida y guarda referencias a estos objetos (AG3), así que
    reemplazar el array rompería el sincronizado de estados. El
-   emparejamiento es por nombre exacto (los 79 nombres del JSON son
-   los mismos del fallback, mismo orden por atendidas desc). Una fila
+   emparejamiento es por login (asesorPorFila: login, nombre exacto
+   o iniciales derivadas; ver el bloque LOGIN_A_NOMBRE). Una fila
    sin coincidencia y con dominante con zona se agrega sin escritorio
    (defensivo: no ocurre con los 79 actuales; sin zona se omite, no
    se inventa una); un registro del fallback sin fila en el JSON
@@ -471,6 +471,65 @@ function normalizarAsesorJSON(r){
     logins:Array.isArray(r.logins)?r.logins:null
   };
 }
+/* ============ EMPAREJAMIENTO JSON → ASESOR ============
+   La corrida 19:53 del publicador emite "nombre" como INICIALES
+   (KFCP, NGS, CJRG…) en por_asesor Y por_asesor_semana, no el nombre
+   completo de la 19:08. Las iniciales NO se derivan con seguridad
+   del nombre completo (CJRG = Asesor 71,
+   JDJP = Joshua de Jesús Pérez, JCMOS = Juan José Ramos Morales:
+   la regla de "de" no es consistente), así que el emparejamiento
+   es por LOGIN — la llave estable del publicador — con dos
+   respaldos: nombre exacto (filas con nombre completo, como la
+   19:08, y HJNM) e iniciales derivadas (asesores nuevos sin login
+   en el mapa). LOGIN_A_NOMBRE sale del JSON 19:08 (79 prefijos,
+   80 logins; Asesor 16 tiene 2 logins con el mismo prefijo
+   nsp). Verificado contra la muestra real 19:53: 78/78 mensuales
+   y 57/57 semanales resuelven por login.
+   La ficha CONSERVA el nombre completo del fallback: la fila del
+   JSON nunca sobrescribe a.nombre cuando trae iniciales. */
+var LOGIN_A_NOMBRE={"asesor-35": "Asesor 35", "asesor-11": "Asesor 11", "asesor-93": "Asesor 93", "asesor-27": "Asesor 27", "asesor-41": "Asesor 41", "asesor-25": "Asesor 25", "asesor-92": "Asesor 92", "asesor-30": "Asesor 30", "asesor-17": "Asesor 17", "asesor-01": "Asesor 01", "asesor-07": "Asesor 07", "asesor-04": "Asesor 04", "asesor-15": "Asesor 15", "asesor-55": "Asesor 55", "asesor-83": "Asesor 83", "asesor-49": "Asesor 49", "asesor-02": "Asesor 02", "asesor-44": "Asesor 44", "asesor-71": "Asesor 71", "asesor-42": "Asesor 42", "asesor-12": "Asesor 12", "asesor-81": "Asesor 81", "asesor-26": "Asesor 26", "asesor-47": "Asesor 47", "asesor-10": "Asesor 10", "asesor-79": "Asesor 79", "asesor-14": "Asesor 14", "asesor-91": "Asesor 91", "asesor-80": "Asesor 80", "asesor-20": "Asesor 20", "asesor-09": "Asesor 09", "asesor-22": "Asesor 22", "asesor-05": "Asesor 05", "asesor-03": "Asesor 03", "asesor-89": "Asesor 89", "asesor-54": "Asesor 54", "asesor-90": "Asesor 90", "asesor-77": "Asesor 77", "asesor-63": "Asesor 63", "asesor-68": "Asesor 68", "asesor-51": "Asesor 51", "asesor-43": "Asesor 43", "asesor-95": "Asesor 95", "asesor-32": "Asesor 32", "asesor-33": "Asesor 33", "asesor-61": "Asesor 61", "asesor-45": "Asesor 45", "asesor-39": "Asesor 39", "asesor-57": "Asesor 57", "asesor-58": "Asesor 58", "asesor-29": "Asesor 29", "asesor-23": "Asesor 23", "asesor-65": "Asesor 65", "asesor-28": "Asesor 28", "asesor-88": "Asesor 88", "asesor-73": "Asesor 73", "asesor-76": "Asesor 76", "asesor-18": "Asesor 18", "asesor-52": "Asesor 52", "asesor-67": "Asesor 67", "asesor-94": "Asesor 94", "asesor-78": "Asesor 78", "asesor-08": "Asesor 08", "asesor-16": "Asesor 16", "asesor-66": "Asesor 66", "asesor-96": "Asesor 96", "asesor-64": "Asesor 64", "asesor-75": "Asesor 75", "asesor-50": "Asesor 50", "asesor-87": "Asesor 87", "asesor-24": "Asesor 24", "asesor-82": "Asesor 82", "asesor-85": "Asesor 85", "asesor-74": "Asesor 74", "asesor-19": "Asesor 19", "asesor-59": "Asesor 59", "asesor-34": "Asesor 34", "asesor-56": "Asesor 56", "asesor-36": "Asesor 36"};
+function inicialesDe(nombre){
+  var s=(nombre||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  var stop={de:1,del:1,la:1,los:1,las:1,y:1};
+  var ini='';
+  s.split(/\s+/).forEach(function(w){ if(w && !stop[w]) ini+=w[0]; });
+  return ini.toUpperCase();
+}
+var POR_NOMBRE={}, POR_LOGIN={}, POR_INICIALES={};
+ASESORES.forEach(function(a){
+  POR_NOMBRE[a.nombre]=a;
+  if(a.nombre.indexOf(' ')>=0){
+    var ini=inicialesDe(a.nombre);
+    if(!POR_INICIALES[ini]) POR_INICIALES[ini]=a; /* iniciales únicas en los 79 (verificado) */
+  }
+});
+Object.keys(LOGIN_A_NOMBRE).forEach(function(pref){
+  var a=POR_NOMBRE[LOGIN_A_NOMBRE[pref]];
+  if(a) POR_LOGIN[pref]=a;
+});
+function loginPrefijo(login){
+  if(typeof login!=='string') return null;
+  return login.toLowerCase().split('@')[0];
+}
+function asesorPorFila(r){
+  if(!r) return null;
+  var pref=loginPrefijo(r.login);
+  if(pref && POR_LOGIN[pref]) return POR_LOGIN[pref];
+  if(Array.isArray(r.logins)){
+    for(var i=0;i<r.logins.length;i++){
+      var p2=loginPrefijo(r.logins[i]);
+      if(p2 && POR_LOGIN[p2]) return POR_LOGIN[p2];
+    }
+  }
+  if(typeof r.nombre==='string'){
+    if(POR_NOMBRE[r.nombre]) return POR_NOMBRE[r.nombre];
+    if(r.nombre.indexOf(' ')<0){
+      var ini=r.nombre.toUpperCase();
+      if(POR_INICIALES[ini]) return POR_INICIALES[ini];
+    }
+  }
+  return null;
+}
 function aplicarPorAsesor(lista){
   if(!Array.isArray(lista)||!lista.length) return {actualizados:0, nuevos:0};
   var porNombre={};
@@ -480,14 +539,18 @@ function aplicarPorAsesor(lista){
     var n=normalizarAsesorJSON(r);
     if(!n || n.atendidas===null) return;
     suma+=n.atendidas;
-    var a=porNombre[n.nombre];
+    var a=asesorPorFila(r)||porNombre[n.nombre];
     if(a){
       /* En su lugar: se conservan id, estado y desk (la escena 3D
          apunta a este mismo objeto). La cartera solo cambia si el
          JSON trae una dominante con zona; sin zona conocida se
          conserva la del fallback para no dejar al asesor sin sitio. */
       var cartera=n.cartera||a.cartera;
-      a.nombre=n.nombre; a.cartera=cartera; a.atendidas=n.atendidas;
+      /* La fila puede traer iniciales (KFCP): la ficha conserva el
+         nombre completo del fallback; solo se adopta el nombre de
+         la fila si trae nombre completo (con espacios). */
+      if(n.nombre.indexOf(' ')>=0) a.nombre=n.nombre;
+      a.cartera=cartera; a.atendidas=n.atendidas;
       a.demoradas=n.demoradas; a.pctEspera=n.pctEspera; a.ns=n.ns; a.asa=n.asa;
       a.esperaMedia=n.esperaMedia; a.tmo=n.tmo; a.nps=n.nps;
       a.encuestas=n.encuestas; a.transferidas=n.transferidas;
@@ -2169,12 +2232,10 @@ pintarContadores();
     ASESORES.forEach(function(a){ a.semana=null; });
     if(Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length){
       try {
-        var porNombreS={};
-        ASESORES.forEach(function(a){ porNombreS[a.nombre]=a; });
         d.por_asesor_semana.forEach(function(r){
           var n=normalizarAsesorJSON(r);
           if(!n) return;
-          var a=porNombreS[n.nombre];
+          var a=asesorPorFila(r);
           if(a){ a.semana=n; nSem++; }
         });
       } catch(e){ nSem=0; }
