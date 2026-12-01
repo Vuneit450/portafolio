@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bino · Asistente INTER ATC</title>
+<style>
+  :root{
+    --azul-oscuro:#14466B;   /* tono oscuro confirmado del proyecto */
+    --azul:#0D2340;          /* primario */
+    --acento:#14B8D4;        /* secundario */
+    --rojo:#D92D20;
+    --verde:#067647;
+    --gris:#475467;
+    --linea:#E4E7EC;
+    --fondo-msg:#F2F4F7;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:transparent;height:100%;overflow:hidden}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#101828}
+
+  /* ---------- Burbuja flotante ---------- */
+  #bino-bubble{
+    position:fixed;right:16px;bottom:16px;z-index:9999;
+    width:62px;height:62px;border:0;border-radius:50%;cursor:pointer;padding:0;
+    background:linear-gradient(145deg,var(--azul-oscuro),var(--azul));
+    box-shadow:0 8px 24px rgba(13,35,64,.45),0 0 0 3px rgba(20,184,212,.35);
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  #bino-bubble:hover{transform:scale(1.06)}
+  #bino-bubble:active{transform:scale(.97)}
+  #bino-bubble .cara{width:40px;height:40px}
+  #bino-bubble .etiqueta{
+    position:absolute;right:70px;bottom:18px;white-space:nowrap;
+    background:#fff;color:var(--azul-oscuro);font-weight:700;font-size:13px;
+    padding:6px 10px;border-radius:999px;box-shadow:0 4px 14px rgba(16,24,40,.18);
+  }
+  #bino-bubble .etiqueta small{display:block;font-weight:500;color:var(--gris);font-size:11px}
+  #bino-bubble.abierto .cara{display:none}
+  #bino-bubble.abierto .x{display:block}
+  #bino-bubble .x{display:none;color:#fff;font-size:28px;line-height:1;font-weight:300}
+  #bino-bubble.abierto .etiqueta{display:none}
+  @keyframes bino-pulso{
+    0%{box-shadow:0 8px 24px rgba(13,35,64,.45),0 0 0 3px rgba(20,184,212,.35),0 0 0 0 rgba(20,184,212,.45)}
+    70%{box-shadow:0 8px 24px rgba(13,35,64,.45),0 0 0 3px rgba(20,184,212,.35),0 0 0 16px rgba(20,184,212,0)}
+    100%{box-shadow:0 8px 24px rgba(13,35,64,.45),0 0 0 3px rgba(20,184,212,.35),0 0 0 0 rgba(20,184,212,0)}
+  }
+  #bino-bubble.llamar{animation:bino-pulso 1.6s ease-out 3}
+
+  /* ---------- Panel de chat ---------- */
+  #bino-panel{
+    position:fixed;right:16px;bottom:90px;z-index:9998;
+    width:372px;max-width:calc(100vw - 32px);
+    height:520px;max-height:calc(100vh - 110px);
+    background:#fff;border-radius:18px;overflow:hidden;
+    box-shadow:0 18px 50px rgba(16,24,40,.35),0 0 0 1px var(--linea);
+    display:flex;flex-direction:column;
+  }
+  #bino-panel[hidden]{display:none}
+  #bino-panel header{
+    background:linear-gradient(135deg,var(--azul-oscuro),var(--azul));
+    color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;flex:none;
+  }
+  #bino-panel header .mini{
+    width:38px;height:38px;border-radius:50%;flex:none;
+    background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;
+  }
+  #bino-panel header .mini svg{width:26px;height:26px}
+  #bino-panel header .tit{flex:1;min-width:0}
+  #bino-panel header .tit b{font-size:15px;display:block;line-height:1.2}
+  #bino-panel header .tit span{font-size:12px;opacity:.85;display:block;line-height:1.35}
+  #bino-panel header .tit span .punto{color:#32D583}
+  #bino-cerrar{
+    background:transparent;border:0;color:#fff;font-size:22px;cursor:pointer;
+    width:30px;height:30px;border-radius:8px;flex:none;line-height:1;
+  }
+  #bino-cerrar:hover{background:rgba(255,255,255,.15)}
+
+  #bino-messages{
+    flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px;
+    background:#fff;
+  }
+  .msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+  .msg b{font-weight:700}
+  .msg.bino{align-self:flex-start;background:var(--fondo-msg);border-bottom-left-radius:4px;color:#101828}
+  .msg.yo{align-self:flex-end;background:var(--azul-oscuro);color:#fff;border-bottom-right-radius:4px}
+  .msg .hora{display:block;font-size:10.5px;opacity:.6;margin-top:4px}
+  .msg.escribiendo{display:flex;gap:5px;align-items:center;padding:12px 14px}
+  .msg.escribiendo i{width:7px;height:7px;border-radius:50%;background:#98A2B3;animation:tec 1s infinite}
+  .msg.escribiendo i:nth-child(2){animation-delay:.15s}
+  .msg.escribiendo i:nth-child(3){animation-delay:.3s}
+  @keyframes tec{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+
+  #bino-chips{
+    flex:none;display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 4px;
+    border-top:1px solid var(--linea);background:#fff;
+  }
+  #bino-chips button{
+    border:1px solid var(--acento);background:#fff;color:var(--azul-oscuro);
+    font-size:12.5px;font-weight:600;padding:6px 10px;border-radius:999px;cursor:pointer;
+  }
+  #bino-chips button:hover{background:#E6F7FB}
+
+  #bino-form{flex:none;display:flex;gap:8px;padding:10px 12px 12px;background:#fff}
+  #bino-input{
+    flex:1;min-width:0;border:1px solid var(--linea);border-radius:999px;
+    padding:10px 14px;font-size:14px;outline:none;font-family:inherit;
+  }
+  #bino-input:focus{border-color:var(--acento);box-shadow:0 0 0 3px rgba(20,184,212,.18)}
+  #bino-enviar{
+    width:42px;height:42px;flex:none;border:0;border-radius:50%;cursor:pointer;
+    background:var(--azul-oscuro);color:#fff;font-size:17px;line-height:1;
+  }
+  #bino-enviar:hover{background:var(--azul)}
+
+  #selftest{position:fixed;left:0;top:0;z-index:1;background:#fff;color:#000;font-size:11px;white-space:pre-wrap}
+  @media (max-width:420px){
+    #bino-panel{height:460px}
+    #bino-bubble .etiqueta{display:none}
+  }
+</style>
+</head>
+<body>
+
+<button id="bino-bubble" aria-label="Abrir asistente Bino" title="Bino, asistente del proyecto">
+  <span class="etiqueta">Bino<small>¿Tienes una duda?</small></span>
+  <svg class="cara" viewBox="0 0 40 40" aria-hidden="true">
+    <circle cx="20" cy="20" r="19" fill="#FFFFFF"/>
+    <circle cx="13.5" cy="17" r="2.6" fill="#14466B"/>
+    <circle cx="26.5" cy="17" r="2.6" fill="#14466B"/>
+    <path d="M13 24.5 Q20 30.5 27 24.5" stroke="#14466B" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <circle cx="20" cy="9" r="2.2" fill="#14B8D4"/>
+  </svg>
+  <span class="x" aria-hidden="true">&times;</span>
+</button>
+
+<section id="bino-panel" hidden aria-label="Chat con Bino">
+  <header>
+    <span class="mini" aria-hidden="true">
+      <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#FFFFFF"/><circle cx="13.5" cy="17" r="2.6" fill="#14466B"/><circle cx="26.5" cy="17" r="2.6" fill="#14466B"/><path d="M13 24.5 Q20 30.5 27 24.5" stroke="#14466B" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="20" cy="9" r="2.2" fill="#14B8D4"/></svg>
+    </span>
+    <span class="tit">
+      <b>Bino</b>
+      <span><span class="punto">●</span> Asistente del proyecto INTER ATC · <span id="bino-fuente">cargando datos…</span></span>
+    </span>
+    <button id="bino-cerrar" aria-label="Cerrar chat">&times;</button>
+  </header>
+  <div id="bino-messages" role="log" aria-live="polite"></div>
+  <div id="bino-chips"></div>
+  <form id="bino-form" autocomplete="off">
+    <input id="bino-input" type="text" placeholder="Escribe tu duda…" aria-label="Escribe tu duda">
+    <button id="bino-enviar" type="submit" aria-label="Enviar">➤</button>
+  </form>
+</section>
+
+<pre id="selftest" hidden></pre>
+<script>
+(function(){
+"use strict";
+var API_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json";
+
+/* Foto de respaldo (JSON 22:06 del 30 nov 2026, regla del libro). Si hay conexión,
+   Bino usa los datos en vivo de la API y esta foto solo queda de respaldo. */
+var SNAPSHOT = {
+  actualizadoISO: "2026-11-30T22:06:38-06:00",
+  mes: "2026-11",
+  kpis: { ns: 91.4, meta_ns: 90, recibidas: 16660, atendidas: 16258, abandono: 1.6, tmo_seg: 544, nps: "+35,9" },
+  extras: { demoradas: 1402, abandonadas: 402, nivel_atencion: 97.6, asa_seg: 11, fcr: 59.6, encuestas: 6704 },
+  general: { recibidas: 6710, atendidas: 6609, ns: 93.6 },
+  bradescard: {
+    total:     { recibidas: 9950, atendidas: 9649, abandonadas: 301, ns: 89.8 },
+    atc:       { recibidas: 2624, atendidas: 2399, abandonadas: 225, ns: 84.1 },
+    retencion: { recibidas: 7326, atendidas: 7250, abandonadas: 76,  ns: 91.7 }
+  },
+  bradescard_asistencias: { recibidas: 8801, atendidas: 8523, abandonadas: 278, ns: 89.8, asa_seg: 14, tmo_seg: 476, nps: "+1,5", encuestas: 3180, fcr: 27.5 },
+  asesores: 78,
+  semana: { inicio: "2026-11-30", fin: "2026-12-06", etiqueta: "30 nov – 6 dic", asesores: 61, suma: 670 },
+  apoyo: [
+    { nombre: "Asesor 71", ns: 19.0 }, { nombre: "Asesor 29", ns: 26.0 },
+    { nombre: "Lesly", ns: 26.7 }, { nombre: "Asesor 101", ns: 63.9 },
+    { nombre: "Asesor 98", ns: 72.7 }
+  ],
+  mejores: [
+    { nombre: "Brisa", atendidas: 206, ns: 100.0 }, { nombre: "Jared", atendidas: 172, ns: 100.0 },
+    { nombre: "Asesor 102", atendidas: 61, ns: 100.0 }, { nombre: "Asesor 99", atendidas: 59, ns: 100.0 },
+    { nombre: "Salvador", atendidas: 53, ns: 100.0 }
+  ],
+  karen: { nombre: "Asesor 61", campana: "BRADESCARD ASISTENCIAS", atendidas: 564, demoradas: 43, ns: 92.4, tmo_seg: 385, asa_seg: 11, nps: -18.2, encuestas: 137, fcr: 37.4, fcrN: 115, ocupacion_pct: 41.0 },
+  stephanie: { nombre: "Asesor 75", campana: "CREDIAUTO", atendidas: 4, ns: 100.0 }
+};
+
+var state = { data: SNAPSHOT, live: false, abierto: false, saludado: false };
+window.__binoErrs = [];
+window.addEventListener("error", function(e){ window.__binoErrs.push(String(e.message||e.error||"error")); });
+
+/* ---------- formato ---------- */
+function num(v){ var n = Number(v); return isNaN(n) ? null : n; }
+function fmtInt(n){ if(n==null||isNaN(n)) return "sin dato"; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function fmtPct1(v){ if(v==null||isNaN(v)) return "sin dato"; return Number(v).toFixed(1).replace(".", ",") + " %"; }
+function fmtMMSS(s){ if(s==null||isNaN(s)) return "sin dato"; var m=Math.floor(s/60), r=Math.round(s%60); return m + ":" + (r<10?"0":"") + r; }
+function fmtNPS(v){ if(v==null) return "sin dato"; if(typeof v==="number") return (v>0?"+":"") + String(v).replace(".", ","); return v; }
+var MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function fmtFecha(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES[d.getMonth()]+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }catch(e){ return String(iso); } }
+function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function D(){ return state.data; }
+function stamp(){ return "Datos al " + fmtFecha(D().actualizadoISO) + (state.live ? " (en vivo)" : " (foto del 30 nov)"); }
+
+/* ---------- datos en vivo ---------- */
+function adaptar(j){
+  var k = {};
+  (j.kpis || []).forEach(function(x){ k[x.id] = x.valor; });
+  var e = j.extras || {};
+  return {
+    actualizadoISO: j.actualizadoISO || SNAPSHOT.actualizadoISO,
+    mes: j.mes || "2026-11",
+    kpis: { ns: num(k.ns), meta_ns: 90, recibidas: num(k.recibidas), atendidas: num(k.atendidas), abandono: num(k.abandono), tmo_seg: num(k.tmo), nps: k.nps },
+    extras: { demoradas: num(e.demoradas), abandonadas: num(e.abandonadas), nivel_atencion: num(e.nivel_atencion), asa_seg: num(e.asa_segundos), fcr: num(e.fcr), encuestas: num(e.encuestas) },
+    por_asesor: j.por_asesor || [],
+    por_cartera: j.por_cartera || [],
+    por_asesor_semana: j.por_asesor_semana || [],
+    semana: j.semana || SNAPSHOT.semana,
+    asesores: (j.por_asesor || []).length
+  };
+}
+function cargarVivo(){
+  var fuente = document.getElementById("bino-fuente");
+  var ctl = null, t = null;
+  try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
+  fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+    .then(function(j){
+      if(t) clearTimeout(t);
+      if(!j || !j.kpis) throw new Error("sin kpis");
+      state.data = adaptar(j); state.live = true;
+      fuente.textContent = "en vivo · act. " + fmtFecha(state.data.actualizadoISO);
+    })
+    .catch(function(){
+      if(t) clearTimeout(t);
+      fuente.textContent = "foto · " + fmtFecha(SNAPSHOT.actualizadoISO);
+    });
+}
+
+/* ---------- misiones ---------- */
+function misionesAsesor(a){
+  var sem = null;
+  (D().por_asesor_semana || []).forEach(function(s){
+    if(s.login === a.login || (s.logins || []).indexOf(a.login) >= 0) sem = s;
+  });
+  var m = [
+    { n: "NS ≥ 90 %", ok: a.ns != null && a.ns >= 90, v: a.ns == null ? "sin dato" : fmtPct1(a.ns) },
+    { n: "TMO ≤ 10 min", ok: a.tmo_seg != null && a.tmo_seg <= 600, v: fmtMMSS(a.tmo_seg) },
+    { n: "ASA ≤ 20 s", ok: a.asa_seg != null && a.asa_seg <= 20, v: a.asa_seg == null ? "sin dato" : a.asa_seg + " s" },
+    { n: "FCR ≥ 50 %", ok: a.fcr != null && a.fcr >= 50, v: a.fcr == null ? "sin dato" : fmtPct1(a.fcr) },
+    { n: "NPS ≥ 0", ok: a.nps != null && a.nps >= 0, v: fmtNPS(a.nps) },
+    { n: "Encuestas ≥ 10/sem", ok: sem ? sem.encuestas >= 10 : null, v: sem ? sem.encuestas + " /sem" : "sin dato" },
+    { n: "Atendidas ≥ 35/sem", ok: sem ? sem.atendidas >= 35 : null, v: sem ? sem.atendidas + " /sem" : "sin dato" }
+  ];
+  var hechas = m.filter(function(x){ return x.ok === true; }).length;
+  return { lista: m, hechas: hechas };
+}
+
+/* ---------- búsquedas ---------- */
+function buscarAsesor(q){
+  var lista = D().por_asesor || [];
+  if(!lista.length){
+    var nq = norm(q);
+    var atajos = [];
+    if("karen fernanda carrizosa palacios".indexOf(nq) >= 0 || nq.indexOf("karen") >= 0) atajos.push(SNAPSHOT.karen);
+    if("stephanie cipres rosas".indexOf(nq) >= 0 || nq.indexOf("stephanie") >= 0) atajos.push(SNAPSHOT.stephanie);
+    return atajos;
+  }
+  var nq2 = norm(q);
+  return lista.filter(function(a){
+    var nom = norm(a.nombre || ""), log = norm(a.login || "");
+    if(nom.indexOf(nq2) >= 0 || log.indexOf(nq2) >= 0) return true;
+    var partes = nom.split(" ");
+    if(partes.indexOf(nq2) >= 0) return true;
+    var palabras = nq2.split(" ").filter(function(w){ return w.length >= 3; });
+    return palabras.length > 0 && palabras.every(function(w){ return nom.indexOf(w) >= 0; });
+  });
+}
+var CARTERAS_ALIAS = [
+  ["bradescard asistencias", "BRADESCARD ASISTENCIAS"], ["asistencias", "BRADESCARD ASISTENCIAS"],
+  ["coppel vida", "COPPEL VIDA"], ["coppel", "COPPEL VIDA"],
+  ["crediauto", "CREDIAUTO"],
+  ["bradescard seguros", "BRADESCARD SEGUROS"], ["seguros", "BRADESCARD SEGUROS"],
+  ["empleados", "EMPLEADOS"],
+  ["liverpool gmm", "LIVERPOOL GMM"], ["gmm", "LIVERPOOL GMM"],
+  ["liverpool", "LIVERPOOL"], ["lala", "LALA"], ["jac", "JAC"],
+  ["suzuki", "SUZUKI"], ["moderna", "MODERNA"], ["bimbo", "BIMBO"]
+];
+function buscarCartera(q){
+  var nq = norm(q);
+  for(var i = 0; i < CARTERAS_ALIAS.length; i++){
+    if(nq.indexOf(CARTERAS_ALIAS[i][0]) >= 0) return CARTERAS_ALIAS[i][1];
+  }
+  return null;
+}
+function carteraDatos(nombre){
+  var lista = D().por_cartera || [];
+  for(var i = 0; i < lista.length; i++) if(lista[i].cartera === nombre) return lista[i];
+  if(nombre === "BRADESCARD ASISTENCIAS" && SNAPSHOT.bradescard_asistencias) return Object.assign({ cartera: nombre }, SNAPSHOT.bradescard_asistencias);
+  return null;
+}
+
+/* ---------- respuestas ---------- */
+function fichaAsesor(a){
+  var m = misionesAsesor(a);
+  var l = [];
+  l.push("<b>" + esc(a.nombre) + "</b>" + (a.campana_dominante || a.campana ? " · " + esc(a.campana_dominante || a.campana) : ""));
+  l.push("Atendidas: <b>" + fmtInt(a.atendidas) + "</b> · NS: <b>" + fmtPct1(a.ns) + "</b> · Demoradas: " + fmtInt(a.demoradas));
+  l.push("TMO: " + fmtMMSS(a.tmo_seg) + " · ASA: " + (a.asa_seg == null ? "sin dato" : a.asa_seg + " s") + " · FCR: " + fmtPct1(a.fcr) + (a.fcrN ? " (n=" + fmtInt(a.fcrN) + ")" : ""));
+  l.push("NPS: " + fmtNPS(a.nps) + " · Encuestas: " + fmtInt(a.encuestas) + (a.ocupacion_pct != null ? " · Ocupación: " + fmtPct1(a.ocupacion_pct) : ""));
+  if(a.reparto_por_servicio){
+    var rep = Object.keys(a.reparto_por_servicio).map(function(k){ return k + " " + fmtInt(a.reparto_por_servicio[k]); }).join(" + ");
+    l.push("Reparto: " + rep);
+  }
+  l.push("Misiones: <b>" + m.hechas + " de 7</b> (" + m.hechas + " puntos).");
+  l.push(stamp());
+  return l.join("\n");
+}
+function fichaCartera(c){
+  var l = [];
+  l.push("<b>" + esc(c.cartera) + "</b>");
+  l.push("Recibidas: <b>" + fmtInt(c.recibidas) + "</b> · Atendidas: <b>" + fmtInt(c.atendidas) + "</b> · NS: <b>" + fmtPct1(c.ns) + "</b>");
+  l.push("Abandonadas: " + fmtInt(c.abandonadas) + " · Demoradas: " + fmtInt(c.demoradas) + " · ASA: " + (c.asa_segundos != null ? c.asa_segundos + " s" : (c.asa_seg != null ? c.asa_seg + " s" : "sin dato")));
+  l.push("TMO: " + fmtMMSS(c.tmo_segundos != null ? c.tmo_segundos : c.tmo_seg) + " · NPS: " + fmtNPS(c.nps) + " · Encuestas: " + fmtInt(c.encuestas) + " · FCR: " + fmtPct1(c.fcr));
+  l.push(stamp());
+  return l.join("\n");
+}
+function listaApoyo(){
+  var d = D(), lista = d.por_asesor || [];
+  if(lista.length){
+    var cands = lista.filter(function(a){ return a.atendidas >= 20 && a.ns != null; })
+      .sort(function(a, b){ return a.ns - b.ns; }).slice(0, 5);
+    var l = ["Los que más necesitan apoyo (NS más bajo, con 20+ atendidas):"];
+    cands.forEach(function(a, i){ l.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas, " + esc(a.campana_dominante || "") + ")"); });
+    l.push(stamp());
+    return l.join("\n");
+  }
+  var l2 = ["Los que más necesitan apoyo (NS más bajo):"];
+  (SNAPSHOT.apoyo || []).forEach(function(a, i){ l2.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns)); });
+  l2.push(stamp());
+  return l2.join("\n");
+}
+function listaMejores(){
+  var d = D(), lista = d.por_asesor || [];
+  if(lista.length){
+    var cands = lista.filter(function(a){ return a.atendidas >= 20 && a.ns != null; })
+      .sort(function(a, b){ return (b.ns - a.ns) || (b.atendidas - a.atendidas); }).slice(0, 5);
+    var l = ["Los que mejor van (NS más alto):"];
+    cands.forEach(function(a, i){ l.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas)"); });
+    l.push(stamp());
+    return l.join("\n");
+  }
+  var l2 = ["Los que mejor van (NS 100 %):"];
+  (SNAPSHOT.mejores || []).forEach(function(a, i){ l2.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — NS " + fmtPct1(a.ns) + " (" + fmtInt(a.atendidas) + " atendidas)"); });
+  l2.push(stamp());
+  return l2.join("\n");
+}
+
+function responder(pregunta){
+  var q = norm(pregunta);
+  var d = D(), k = d.kpis, e = d.extras;
+
+  if(!q) return "Escríbeme tu duda: NS, llamadas, carteras, asesores, misiones o el piso 3D.";
+  if(/^(hola|buenos dias|buenas tardes|buenas noches|hey|que tal|saludos)\b/.test(q) || q === "hola")
+    return "Hola, soy <b>Bino</b>, el asistente del proyecto INTER ATC. Te cuento cómo van los números, qué significa cada indicador, quién necesita apoyo o cómo usar el piso 3D. ¿Por dónde empezamos?";
+  if(q.indexOf("quien eres") >= 0 || q.indexOf("que eres") >= 0 || q === "bino" || q.indexOf("tu nombre") >= 0)
+    return "Soy <b>Bino</b>, el asistente del proyecto INTER ATC. Respondo con los datos del tablero (en vivo cuando hay conexión; si no, con la última foto). Si no sé algo, te digo dónde verlo.";
+  if(q.indexOf("que puedes") >= 0 || q.indexOf("que sabes") >= 0 || q.indexOf("ayuda") >= 0 || q === "ayuda" || q.indexOf("que haces") >= 0)
+    return "Puedo contarte:\n• El <b>NS</b> y las llamadas del mes\n• Cada <b>cartera</b> (Asistencias, Coppel, Crediauto, Bradescard…)\n• Cada <b>asesor</b> por nombre (ej. Karen, Stephanie)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso 3D</b> y qué hay en cada vista\n• Qué significa cada indicador (NS, TMO, ASA, NPS, FCR)";
+  if(q.indexOf("gracias") >= 0) return "De nada. Aquí estoy para lo que necesites del tablero.";
+  if(q.indexOf("adios") >= 0 || q.indexOf("hasta luego") >= 0 || q.indexOf("chao") >= 0) return "Nos vemos. Si te surge una duda del tablero, aquí estoy.";
+
+  /* nombres de asesor y de cartera van primero: "NS de Karen" habla de Karen */
+  var ases = buscarAsesor(q);
+  if(ases && ases.length === 1) return fichaAsesor(ases[0]);
+  if(ases && ases.length > 1){
+    var l = ["Encontré " + ases.length + " asesores con ese nombre:"];
+    ases.slice(0, 5).forEach(function(a, i){ l.push((i + 1) + ". <b>" + esc(a.nombre) + "</b> — " + fmtInt(a.atendidas) + " atendidas, NS " + fmtPct1(a.ns) + " (" + esc(a.campana_dominante || "") + ")"); });
+    l.push("Escríbeme el nombre completo para ver su ficha.");
+    return l.join("\n");
+  }
+  if(q.indexOf("bradescard") >= 0 && q.indexOf("asistencias") < 0 && q.indexOf("seguros") < 0){
+    var b = d.bradescard || SNAPSHOT.bradescard;
+    var tot = null, pc = d.por_cartera || [];
+    var as = null, sg = null;
+    pc.forEach(function(c){ if(c.cartera === "BRADESCARD ASISTENCIAS") as = c; if(c.cartera === "BRADESCARD SEGUROS") sg = c; });
+    if(as && sg){
+      tot = { recibidas: as.recibidas + sg.recibidas, atendidas: as.atendidas + sg.atendidas, abandonadas: as.abandonadas + sg.abandonadas,
+        ns: (as.atendidas + sg.atendidas - as.demoradas - sg.demoradas) / (as.atendidas + sg.atendidas) * 100 };
+    } else tot = b.total;
+    return "<b>BRADESCARD TOTAL: " + fmtInt(tot.recibidas) + " recibidas, " + fmtInt(tot.atendidas) + " atendidas, NS " + fmtPct1(tot.ns) + ".</b>\n• ATC: " + fmtInt(b.atc.recibidas) + " / " + fmtInt(b.atc.atendidas) + ", NS " + fmtPct1(b.atc.ns) + ".\n• Retención: " + fmtInt(b.retencion.recibidas) + " / " + fmtInt(b.retencion.atendidas) + ", NS " + fmtPct1(b.retencion.ns) + ".\n" + stamp();
+  }
+  var cart = buscarCartera(q);
+  if(cart){
+    var cd = carteraDatos(cart);
+    if(cd) return fichaCartera(cd);
+    return "La cartera <b>" + esc(cart) + "</b> está en el tablero, pero su detalle necesita la conexión en vivo. " + stamp();
+  }
+  if(q.indexOf("general") >= 0){
+    var g = d.general || SNAPSHOT.general;
+    return "<b>GENERAL (sin Bradescard): " + fmtInt(g.recibidas) + " recibidas, " + fmtInt(g.atendidas) + " atendidas, NS " + fmtPct1(g.ns) + ".</b>\nEs la vista del libro sin Bradescard, por decisión del proyecto. " + stamp();
+  }
+
+  if(q.indexOf("mejorar") >= 0 || q.indexOf("acciones") >= 0 || q.indexOf("que hacer") >= 0 || q.indexOf("como mejorar") >= 0 || q.indexOf("que falta") >= 0)
+    return "<b>Lo primero para operación:</b>\n1. <b>Bajar el TMO de CREDIAUTO</b> (16 de 17 asesores fallan; TMO de campaña 707 s).\n2. <b>FCR de BRADESCARD</b> (solo 3 de 29 pasan, 10,3 %).\n3. <b>Encuestas en COPPEL VIDA</b> (0 en todo noviembre; 11 asesores sin FCR ni NPS).\n4. <b>Laura (ASA 96 s, NS 26 %) y Cristóbal (ASA 91 s, NS 19 %)</b>: entre los dos suman 165 de las 1.402 demoradas.\nEvaluación del 30 nov.";
+  if(q.indexOf("apoyo") >= 0 || q.indexOf("necesita") >= 0 || q.indexOf("peor") >= 0 || q.indexOf("peores") >= 0 || q.indexOf("rezag") >= 0 || q.indexOf("atrasad") >= 0 || q.indexOf("critic") >= 0 || q.indexOf("ayudar") >= 0) return listaApoyo();
+  if(/\bmejores?\b/.test(q) || q.indexOf("top") >= 0 || q.indexOf("destacad") >= 0 || q.indexOf("primeros") >= 0) return listaMejores();
+
+  if(q.indexOf("semana") >= 0){
+    var s = d.semana || SNAPSHOT.semana;
+    var suma = null, top = null;
+    var ps = d.por_asesor_semana || [];
+    if(ps.length){
+      suma = ps.reduce(function(a, x){ return a + (x.atendidas || 0); }, 0);
+      var orden = ps.slice().sort(function(a, b){ return (b.atendidas || 0) - (a.atendidas || 0); });
+      top = orden[0];
+    } else suma = s.suma;
+    return "<b>Semana " + esc(s.etiqueta || "") + ":</b> " + fmtInt(ps.length || s.asesores) + " asesores con llamadas, <b>" + fmtInt(suma) + " atendidas</b> en la semana." + (top ? " Quien más lleva: <b>" + esc(top.nombre) + "</b> (" + fmtInt(top.atendidas) + ", NS " + fmtPct1(top.ns) + ")." : "") + "\n" + stamp();
+  }
+  if(q.indexOf("mision") >= 0 || q.indexOf("misiones") >= 0 || q.indexOf("puntos") >= 0 || q.indexOf("juego") >= 0 || q.indexOf("cumplimiento") >= 0)
+    return "<b>7 misiones por asesor</b> (1 punto cada una): NS ≥ 90 %, TMO ≤ 10 min, ASA ≤ 20 s, FCR ≥ 50 %, NPS ≥ 0, ≥ 10 encuestas/sem y ≥ 35 atendidas/sem.\n<b>4 por campaña:</b> NS ≥ 90 %, TMO ≤ 10 min, abandono > 5 s ≤ 5 % y % atención > 90 %.\nCumplimiento: <b>71,9 % mensual</b>; 46,9 % semanal (71,2 % sin las 2 de volumen, que hoy lunes son imposibles: la semana lleva 1 día). La más débil: TMO ≤ 10 min (59,0 % mensual, 45,9 % semanal).\nSe ven en la ficha de cada asesor y en la proyección de TV (Top 5 al cierre del ciclo). La misión de calidad está pendiente: aún no hay datos de calidad.";
+  if(q.indexOf("mejorar") >= 0 || q.indexOf("acciones") >= 0 || q.indexOf("que hacer") >= 0 || q.indexOf("como mejorar") >= 0 || q.indexOf("que falta") >= 0)
+    return "<b>Lo primero para operación:</b>\n1. <b>Bajar el TMO de CREDIAUTO</b> (16 de 17 asesores fallan; TMO de campaña 707 s).\n2. <b>FCR de BRADESCARD</b> (solo 3 de 29 pasan, 10,3 %).\n3. <b>Encuestas en COPPEL VIDA</b> (0 en todo noviembre; 11 asesores sin FCR ni NPS).\n4. <b>Laura (ASA 96 s, NS 26 %) y Cristóbal (ASA 91 s, NS 19 %)</b>: entre los dos suman 165 de las 1.402 demoradas.\nEvaluación del 30 nov.";
+  if(q.indexOf("piso") >= 0 || q.indexOf("3d") >= 0 || q.indexOf("como uso") >= 0 || q.indexOf("donde esta") >= 0 || q.indexOf("tablero 3d") >= 0)
+    return "El <b>piso 3D</b> está en la vista <b>Piso 3D</b> del libro. Toca un asesor para ver su ficha con sus números. Usa el buscador para encontrar a alguien, <b>Apoyo</b> para ver quién necesita ayuda (los 5 con NS más bajo) y <b>Proyección</b> para verlo en la TV, asesor por asesor.";
+  if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("analisis") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0 || q.indexOf("donde esta") >= 0)
+    return "El libro tiene <b>5 vistas</b>:\n• <b>Dirección:</b> los números del mes (NS, llamadas, TMO, NPS).\n• <b>Operación:</b> el detalle operativo del día.\n• <b>Asesores:</b> la tabla por asesor.\n• <b>Análisis:</b> las comparativas por cartera.\n• <b>Piso 3D:</b> el tablero con los asesores en su escritorio.\n¿De cuál quieres saber más?";
+  if(q.indexOf("actualizado") >= 0 || q.indexOf("cuando") >= 0 || q.indexOf("corte") >= 0 || q.indexOf("fecha") >= 0 || q.indexOf("datos de") >= 0)
+    return "Los datos son de <b>noviembre 2026</b> (mes en curso), actualizados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación.";
+
+  if(/\bns\b/.test(q) || q.indexOf("nivel de servicio") >= 0 || q.indexOf("servicio") >= 0){
+    if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0 || q.indexOf("definicion") >= 0 || q.indexOf("como se calcula") >= 0 || q.indexOf("formula") >= 0)
+      return "El <b>NS (nivel de servicio)</b> es <b>1 − demoradas ÷ atendidas</b>. Demorada = atendida con espera mayor a 20 segundos (cola + pendiente). Verde desde 90 %. También se saca por asesor con la misma fórmula.";
+    return "<b>NS " + fmtPct1(k.ns) + "</b> (meta " + fmtPct1(k.meta_ns) + "). Noviembre: <b>" + fmtInt(k.recibidas) + "</b> recibidas, <b>" + fmtInt(k.atendidas) + "</b> atendidas (97,6 %). <b>" + fmtInt(e.demoradas) + "</b> demoradas (>20 s) y <b>" + fmtInt(e.abandonadas) + "</b> abandonadas.\n" + stamp();
+  }
+  if(q.indexOf("llamada") >= 0 || q.indexOf("recibida") >= 0 || q.indexOf("atendida") >= 0 || q.indexOf("volumen") >= 0 || q.indexOf("cuantas") >= 0)
+    return "Noviembre: <b>" + fmtInt(k.recibidas) + " recibidas</b>, <b>" + fmtInt(k.atendidas) + " atendidas</b> (" + fmtPct1(e.nivel_atencion) + " de atención), <b>" + fmtInt(e.abandonadas) + " abandonadas</b> y <b>" + fmtInt(e.demoradas) + " demoradas</b>.\n" + stamp();
+  if(q.indexOf("abandonad") >= 0 || q.indexOf("abandono") >= 0)
+    return "<b>" + fmtInt(e.abandonadas) + " abandonadas</b> (" + fmtPct1(k.abandono) + " > 5 s). Solo cuentan ABANDONED_QUEUE, ABANDONED_RINGING y NO_ANSWER. La ABANDONED a secas y las del escenario “default bridge” quedan fuera.\n" + stamp();
+  if(q.indexOf("demorad") >= 0)
+    return "<b>" + fmtInt(e.demoradas) + " demoradas</b> (espera mayor a 20 s). El NS es 1 − demoradas ÷ atendidas.\n" + stamp();
+  if(/\btmo\b/.test(q) || q.indexOf("tiempo medio") >= 0 || q.indexOf("duracion") >= 0){
+    if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0)
+      return "El <b>TMO</b> es el tiempo medio por llamada: pendiente + conversación + espera + poscierre. Verde hasta 10 minutos.";
+    return "<b>TMO " + fmtMMSS(k.tmo_seg) + "</b> (meta ≤ 10 min).\n" + stamp();
+  }
+  if(/\basa\b/.test(q) || q.indexOf("contestan") >= 0 || q.indexOf("tardan") >= 0){
+    if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0)
+      return "El <b>ASA</b> es el tiempo medio que tarda en contestarse una llamada. Verde hasta 20 segundos.";
+    return "<b>ASA " + (e.asa_seg == null ? "sin dato" : e.asa_seg + " s") + "</b> (verde ≤ 20 s).\n" + stamp();
+  }
+  if(/\bnps\b/.test(q) || q.indexOf("satisfaccion") >= 0 || q.indexOf("encuesta") >= 0 || q.indexOf("promotor") >= 0 || q.indexOf("detractor") >= 0){
+    if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0 || q.indexOf("como se calcula") >= 0)
+      return "El <b>NPS</b> es % promotores − % detractores. En ATC la encuesta es 0–10 (promotor 8–10, detractor 0–5); en Bradescard 1–5 (promotor 4–5, detractor 1–2); en Bimbo ≥9 / ≤6.";
+    return "<b>NPS " + fmtNPS(k.nps) + "</b>, con " + fmtInt(e.encuestas) + " encuestas en noviembre.\n" + stamp();
+  }
+  if(/\bfcr\b/.test(q) || q.indexOf("primer contacto") >= 0 || q.indexOf("resuelven") >= 0){
+    if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0)
+      return "El <b>FCR</b> es el % de llamadas resueltas en el primer contacto (sin transferencia ni rellamada).";
+    return "<b>FCR " + fmtPct1(e.fcr) + "</b> en noviembre.\n" + stamp();
+  }
+  if(q.indexOf("cartera") >= 0 || q.indexOf("campana") >= 0)
+    return "Las carteras del tablero son: <b>Asistencias, Coppel Vida, Crediauto, Bradescard (Asistencias y Seguros), Empleados, Liverpool, Liverpool GMM, Lala, Jac, Suzuki, Moderna y Bimbo</b>. Escríbeme una por nombre y te doy sus números.";
+  if(q.indexOf("asesor") >= 0)
+    return "Hay <b>" + fmtInt(d.asesores || 78) + " asesores</b> con llamadas en noviembre. Escríbeme un nombre (ej. Karen, Stephanie) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
+
+  return "No tengo ese dato en el tablero. Puedo contarte del <b>NS</b>, las <b>llamadas</b>, las <b>carteras</b>, los <b>asesores</b>, las <b>misiones</b> o el <b>piso 3D</b>. Prueba con una de esas.";
+}
+
+/* ---------- interfaz ---------- */
+var $ = function(id){ return document.getElementById(id); };
+var CHIPS = ["¿Cómo va el NS?", "¿Quién necesita apoyo?", "¿Quiénes van mejor?", "¿Qué hay que mejorar?", "¿Qué misiones hay?", "¿Cómo uso el piso 3D?", "¿Qué es el NS?"];
+function scrollAbajo(){ var m = $("bino-messages"); m.scrollTop = m.scrollHeight; }
+function addMsg(html, quien){
+  var div = document.createElement("div");
+  div.className = "msg " + quien;
+  div.innerHTML = html + '<span class="hora">' + new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) + "</span>";
+  $("bino-messages").appendChild(div);
+  scrollAbajo();
+}
+function preguntar(texto){
+  if(!texto || !texto.trim()) return;
+  addMsg(esc(texto), "yo");
+  var t = document.createElement("div");
+  t.className = "msg bino escribiendo";
+  t.innerHTML = "<i></i><i></i><i></i>";
+  $("bino-messages").appendChild(t);
+  scrollAbajo();
+  setTimeout(function(){
+    if(t.parentNode) t.parentNode.removeChild(t);
+    addMsg(responder(texto), "bino");
+  }, 380 + Math.random() * 250);
+}
+function saludar(){
+  if(state.saludado) return;
+  state.saludado = true;
+  addMsg("Hola, soy <b>Bino</b>, el asistente del proyecto INTER ATC. Te cuento cómo van los números, qué significa cada indicador, quién necesita apoyo o cómo usar el piso 3D. ¿Por dónde empezamos?", "bino");
+  var chips = $("bino-chips");
+  chips.innerHTML = "";
+  CHIPS.forEach(function(c){
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = c;
+    b.addEventListener("click", function(){ preguntar(c); });
+    chips.appendChild(b);
+  });
+}
+function abrir(){
+  state.abierto = true;
+  $("bino-panel").hidden = false;
+  $("bino-bubble").classList.add("abierto");
+  $("bino-bubble").classList.remove("llamar");
+  saludar();
+  setTimeout(function(){ $("bino-input").focus(); }, 80);
+}
+function cerrar(){
+  state.abierto = false;
+  $("bino-panel").hidden = true;
+  $("bino-bubble").classList.remove("abierto");
+}
+
+$("bino-bubble").addEventListener("click", function(){ state.abierto ? cerrar() : abrir(); });
+$("bino-cerrar").addEventListener("click", cerrar);
+$("bino-form").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var v = $("bino-input").value;
+  $("bino-input").value = "";
+  preguntar(v);
+});
+document.addEventListener("keydown", function(ev){ if(ev.key === "Escape" && state.abierto) cerrar(); });
+
+/* ---------- self-test (?selftest=1) ---------- */
+function runSelfTest(){
+  var out = [], ok = 0, tot = 0;
+  function check(nombre, cond){ tot++; if(cond) ok++; out.push((cond ? "PASS" : "FAIL") + " " + nombre); }
+  try{
+    $("bino-bubble").click();
+    check("panel visible", !$("bino-panel").hidden);
+    check("saludo presente", $("bino-messages").textContent.indexOf("Bino") >= 0);
+    check("chips presentes", $("bino-chips").children.length >= 5);
+    var pruebas = [
+      ["hola", "Bino"],
+      ["cómo va el ns", "91,4"],
+      ["quién necesita apoyo", "Cristóbal"],
+      ["karen", "KAREN FERNANDA"],
+      ["qué es el ns", "demoradas"],
+      ["bradescard", "BRADESCARD"],
+      ["qué misiones hay", "7 misiones"],
+      ["qué hay que mejorar", "CREDIAUTO"],
+      ["cómo uso el piso 3d", "Piso 3D"],
+      ["tmo", "TMO"],
+      ["semana", "semana"],
+      ["cumplimiento mensual", "71,9"],
+      ["qué pasa", "No tengo ese dato"],
+      ["asdfghjkl", "No tengo ese dato"]
+    ];
+    pruebas.forEach(function(p){
+      var r = responder(p[0]);
+      check("«" + p[0] + "» → " + p[1], typeof r === "string" && r.length > 20 && r.indexOf(p[1]) >= 0);
+    });
+    check("datos cargados", !!state.data && !!state.data.kpis);
+    check("sin errores JS", window.__binoErrs.length === 0);
+    if(window.__binoErrs.length) out.push("ERRORES: " + window.__binoErrs.join(" | "));
+  }catch(e){ out.push("ERROR " + (e && e.message)); }
+  var res = "SELFTEST " + ok + "/" + tot + (state.live ? " (en vivo)" : " (foto)") + "\n" + out.join("\n");
+  var pre = $("selftest");
+  pre.hidden = false; pre.textContent = res;
+  document.title = "SELFTEST " + ok + "/" + tot;
+}
+
+/* ---------- inicio ---------- */
+cargarVivo();
+var params = new URLSearchParams(location.search);
+if(params.get("selftest") === "1"){
+  window.addEventListener("load", function(){ setTimeout(runSelfTest, 400); });
+} else {
+  setTimeout(function(){
+    if(!state.abierto) $("bino-bubble").classList.add("llamar");
+  }, 1200);
+  if(params.get("abierto") === "1"){
+    window.addEventListener("load", function(){ setTimeout(abrir, 300); });
+  }
+}
+})();
+</script>
+</body>
+</html>
