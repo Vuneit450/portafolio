@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxels 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Voxels 3D</h1>
+  <p class="sub">La superficie hecha de cubos apilados, como un terreno de bloques: cada columna es una pila de cubos y la altura de la pila es el valor. Se lee como una maqueta. Pasa el cursor: la columna se ilumina.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Voxels 3D: superficie escalonada de cubos"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:250,s:30,theta0:-0.35});
+  var M=FX3.matrizVoxel(), N=8, DZ=0.5, SZ=0.85;
+  var cols=[], hovered=null, dirty=true, tStart=performance.now();
+  /* precalcular columnas: niveles de cubos por valor */
+  for(var r=0;r<N;r++)for(var c=0;c<N;c++){
+    var lv=Math.max(1,Math.round(M[r][c]/20));
+    cols.push({r:r,c:c,v:M[r][c],lv:lv,delay:(r+c)*90});
+  }
+  function draw(now,t){
+    if(!dirty && t>3.2) return; /* escena quieta: no redibujar */
+    dirty=false;
+    sc.clear();
+    var p0=sc.proj(-0.6,-0.6,0), p1=sc.proj(N+0.6,-0.6,0), p2=sc.proj(N+0.6,N+0.6,0), p3=sc.proj(-0.6,N+0.6,0);
+    svg.appendChild(sc.poly([p0,p1,p2,p3],'#e8eef3'));
+    var faces=[];
+    cols.forEach(function(col){
+      var x0=col.c+0.5-SZ/2, x1=col.c+0.5+SZ/2, y0=col.r+0.5-SZ/2, y1=col.r+0.5+SZ/2;
+      var base=FX3.ramp(col.v/100);
+      for(var k=0;k<col.lv;k++){
+        var e=sc.reduced?1:Math.min(1,Math.max(0,(t*1000-col.delay-k*60)/400));
+        if(e<=0)continue;
+        e=e*e*(3-2*e);
+        var z0=k*DZ, z1=k*DZ+DZ*e;
+        var top=[sc.proj(x0,y0,z1),sc.proj(x1,y0,z1),sc.proj(x1,y1,z1),sc.proj(x0,y1,z1)];
+        var sideX=[sc.proj(x1,y0,z0),sc.proj(x1,y1,z0),sc.proj(x1,y1,z1),sc.proj(x1,y0,z1)];
+        var sideY=[sc.proj(x0,y1,z0),sc.proj(x1,y1,z0),sc.proj(x1,y1,z1),sc.proj(x0,y1,z1)];
+        function dep(pts){return (pts[0][2]+pts[1][2]+pts[2][2]+pts[3][2])/4;}
+        faces.push({pts:top,fill:FX3.shade(base,1.25),depth:dep(top),col:col,top:true,k:k});
+        faces.push({pts:sideX,fill:FX3.shade(base,0.62),depth:dep(sideX),col:col,k:k});
+        faces.push({pts:sideY,fill:FX3.shade(base,0.82),depth:dep(sideY),col:col,k:k});
+      }
+    });
+    faces.sort(function(a,b){return a.depth-b.depth;});
+    faces.forEach(function(f){
+      var isHov=hovered && hovered.c===f.col.c && hovered.r===f.col.r && f.top && f.k===f.col.lv-1;
+      svg.appendChild(sc.poly(f.pts,f.fill,1,isHov?{stroke:'#eb6834','stroke-width':'2'}:undefined));
+    });
+    /* centros de columna (cara superior) para el hover */
+    cols.forEach(function(col){
+      var q=sc.proj(col.c+0.5,col.r+0.5,col.lv*DZ);
+      col.x=q[0]; col.y=q[1];
+    });
+    for(var c2=0;c2<N;c2+=2){
+      var pa=sc.proj(c2+0.5,-0.95,0);
+      var tx=sc.el('text',{x:pa[0],y:pa[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      tx.textContent='C'+(c2+1); svg.appendChild(tx);
+    }
+    for(var r2=0;r2<N;r2+=2){
+      var pb=sc.proj(-0.95,r2+0.5,0);
+      var ty=sc.el('text',{x:pb[0]-6,y:pb[1]+4,'text-anchor':'end','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      ty.textContent='F'+(r2+1); svg.appendChild(ty);
+    }
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(cols,sp[0],sp[1],34);
+    if(best){
+      if(!hovered || hovered.c!==best.c || hovered.r!==best.r){hovered=best;dirty=true;}
+      sc.showTip(best.x,best.y,'Fila '+(best.r+1)+' · Col '+(best.c+1)+' · '+best.v,sp[2]);
+    } else { if(hovered){hovered=null;dirty=true;} tip.style.opacity=0; }
+  });
+  /* el arrastre cambia theta: marcar sucio en cada movimiento */
+  svg.addEventListener('pointermove',function(){dirty=true;});
+  sc.loop(function(now,t){ draw(now,t); });
+})();
+</script>
+</body>
+</html>

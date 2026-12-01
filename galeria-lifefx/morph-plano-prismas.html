@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morph plano → prismas 3D · México · LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif}
+.card{max-width:1000px;margin:24px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+h1{font:700 22px 'Space Grotesk',system-ui,sans-serif;color:var(--navy);margin:0}
+.sub{color:var(--mut);margin:4px 0 14px}
+.controles{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.btn{font:600 13px Inter,system-ui,sans-serif;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+svg{display:block;width:100%;height:auto}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.leyenda .muestra{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.estado{min-height:20px;margin:10px 2px 0;font-size:13.5px;color:var(--fg)}
+.fuente{font-size:12px;color:var(--mut);margin:12px 0 0}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Morph plano → prismas 3D</h1>
+  <p class="sub">México plano como coroplético; al picar 3D, el mapa se inclina y cada estado se levanta como un prisma: la altura es el valor y el color es el NS. La extrusión es la transición: los estados crecen desde el suelo.</p>
+  <div class="controles">
+    <button class="btn activo" id="btn-a">Plano</button>
+    <button class="btn" id="btn-b">3D</button>
+  </div>
+  <svg id="mapa" viewBox="0 0 960 500" role="img" aria-label="Morph entre mapa plano de México y prismas 3D"></svg>
+  <div class="leyenda"><span><i class="muestra" style="background:#e34948"></i>NS 80–85 %</span><span><i class="muestra" style="background:#eda100"></i>NS 86–91 %</span><span><i class="muestra" style="background:#1baf7a"></i>NS 92–98 %</span><span>Meta: 90 %</span><span>Altura del prisma = llamadas de ejemplo</span></div>
+  <p class="estado" id="estado">Pasa el cursor sobre un estado para ver su valor.</p>
+  <p class="fuente">BINATSA · Galería LifeFX — Datos de ejemplo (genéricos, inventados). Geometría: LiveCharts2 / Natural Earth 10m (CC0).</p>
+</div>
+<script src="datos/mexico-estados.js"></script>
+<script src="datos/mapas-kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var MX = window.MX, K = window.MAPKIT;
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (s) { return document.querySelector(s); };
+  function hex2rgb(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+  function mix(c1, c2, t) { var a = hex2rgb(c1), b = hex2rgb(c2); return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * t); }).join(',') + ')'; }
+  function colorNS(ns) { if (ns < 88) return mix('#e34948', '#eda100', (ns - 80) / 8); return mix('#eda100', '#1baf7a', Math.min(1, (ns - 88) / 8)); }
+  var VB = { w: 960, h: 500, pad: 16 }, _P = null;
+  function proj() {
+    if (_P) return _P;
+    var xs = [], ys = [];
+    MX.estados.forEach(function (e) { var ps = e.g.type === 'MultiPolygon' ? e.g.coordinates : [e.g.coordinates]; ps.forEach(function (p) { p.forEach(function (r) { r.forEach(function (pt) { xs.push(pt[0]); ys.push(pt[1]); }); }); }); });
+    var mnx = Math.min.apply(null, xs), mxx = Math.max.apply(null, xs), mny = Math.min.apply(null, ys), mxy = Math.max.apply(null, ys);
+    var s = Math.min((VB.w - 2 * VB.pad) / ((mxx - mnx) * 0.921), (VB.h - 2 * VB.pad) / (mxy - mny));
+    var ox = VB.pad + ((VB.w - 2 * VB.pad) - (mxx - mnx) * 0.921 * s) / 2, oy = VB.pad + ((VB.h - 2 * VB.pad) - (mxy - mny) * s) / 2;
+    _P = { x: function (lon) { return (lon - mnx) * 0.921 * s + ox; }, y: function (lat) { return (mxy - lat) * s + oy; }, s: s };
+    return _P;
+  }
+  function pathD(g) { var P = proj(); var ps = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]; var d = ''; ps.forEach(function (p) { p.forEach(function (r) { r.forEach(function (pt, i) { d += (i === 0 ? 'M' : 'L') + P.x(pt[0]).toFixed(1) + ' ' + P.y(pt[1]).toFixed(1) + ' '; }); d += 'Z '; }); }); return d; }
+  function pt(lon, lat) { var P = proj(); return [P.x(lon), P.y(lat)]; }
+  function el(n, at, padre) { var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); if (padre) padre.appendChild(e); return e; }
+  function fmt(n) { return n.toLocaleString('es-MX'); }
+  function ease(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+
+  var svg = $('#mapa'), estado = $('#estado');
+  var bA = $('#btn-a'), bB = $('#btn-b');
+
+  // Prismas isométricos (misma técnica que mapa-3d.html): tapa desplazada
+  // [h*0.32, -h] y caras laterales solo donde la normal exterior apunta al
+  // sur o al oeste (las visibles con la tapa arriba-derecha).
+  var maxLL = Math.max.apply(null, MX.estados.map(function (e) { return e.ll; }));
+  function coordsTop(geom, sh) {
+    var ps = geom.type === 'MultiPolygon' ? geom.coordinates : [geom.coordinates];
+    var d = '';
+    ps.forEach(function (p) { p.forEach(function (r) { r.forEach(function (pt2, i) { var q = pt(pt2[0], pt2[1]); d += (i === 0 ? 'M' : 'L') + (q[0] + sh[0]).toFixed(1) + ' ' + (q[1] + sh[1]).toFixed(1) + ' '; }); d += 'Z '; }); });
+    return d;
+  }
+
+  var datos = MX.estados.map(function (e) {
+    var h = 5 + (e.ll / maxLL) * 34;
+    var sh = [h * 0.32, -h];
+    var lados = [];
+    var ps = e.g.type === 'MultiPolygon' ? e.g.coordinates : [e.g.coordinates];
+    ps.forEach(function (poly) {
+      var ring = poly[0];
+      var cx = 0, cy = 0;
+      ring.forEach(function (pt2) { var q = pt(pt2[0], pt2[1]); cx += q[0]; cy += q[1]; });
+      cx /= ring.length; cy /= ring.length;
+      for (var i = 0; i < ring.length - 1; i++) {
+        var a = pt(ring[i][0], ring[i][1]), b = pt(ring[i + 1][0], ring[i + 1][1]);
+        var mx = (a[0] + b[0]) / 2 - cx, my = (a[1] + b[1]) / 2 - cy;
+        var nx = -(b[1] - a[1]), ny = (b[0] - a[0]);
+        var len = Math.hypot(nx, ny) || 1;
+        var dot = (nx / len) * mx + (ny / len) * my;
+        var out = dot > 0 ? [nx / len, ny / len] : [-nx / len, -ny / len];
+        if (out[1] > 0.35 || out[0] < -0.35) lados.push({ a: a, b: b });
+      }
+    });
+    var c = pt(e.ct[0], e.ct[1]);
+    return { e: e, h: h, sh: sh, lados: lados, cy: c[1] };
+  });
+  // Orden de pintado: de norte a sur para que las tapas no tapen lo que no deben.
+  datos.sort(function (a, b) { return a.cy - b.cy; });
+
+  var items = datos.map(function (it) {
+    var e = it.e;
+    var g = el('g', {}, svg);
+    var base = el('path', { d: pathD(e.g), fill: colorNS(e.ns), stroke: '#fff', 'stroke-width': 1.2 }, g);
+    var gL = el('g', {}, g);
+    var ladoEls = it.lados.map(function () { return el('path', { d: '', fill: mix(colorNS(e.ns), '#0D2340', 0.22), stroke: 'none', opacity: 0 }, gL); });
+    var top = el('path', { d: pathD(e.g), fill: colorNS(e.ns), stroke: '#fff', 'stroke-width': 1, opacity: 0 }, g);
+    var ti = document.createElementNS(NS, 'title');
+    ti.textContent = e.n + ' · ' + fmt(e.ll) + ' llamadas · NS ' + e.ns + '%';
+    top.appendChild(ti);
+    var ti2 = document.createElementNS(NS, 'title');
+    ti2.textContent = e.n + ' · ' + fmt(e.ll) + ' llamadas · NS ' + e.ns + '%';
+    base.appendChild(ti2);
+    var info = e.n + ' — ' + fmt(e.ll) + ' llamadas de ejemplo · NS ' + e.ns + '%. Altura = llamadas, color = NS.';
+    [base, top].forEach(function (n2) { n2.addEventListener('mouseenter', function () { estado.textContent = info; }); });
+    return { e: e, sh: it.sh, lados: it.lados, base: base, top: top, ladoEls: ladoEls };
+  });
+
+  function dibujar(t) {
+    var e = ease(t);
+    items.forEach(function (it) {
+      var sh = [it.sh[0] * e, it.sh[1] * e];
+      it.base.setAttribute('opacity', (1 - 0.85 * e).toFixed(3));
+      it.top.setAttribute('d', coordsTop(it.e.g, sh));
+      it.top.setAttribute('opacity', e.toFixed(3));
+      it.ladoEls.forEach(function (le, li) {
+        var s2 = it.lados[li];
+        le.setAttribute('d', 'M' + s2.a[0].toFixed(1) + ' ' + s2.a[1].toFixed(1) +
+          ' L' + s2.b[0].toFixed(1) + ' ' + s2.b[1].toFixed(1) +
+          ' L' + (s2.b[0] + sh[0]).toFixed(1) + ' ' + (s2.b[1] + sh[1]).toFixed(1) +
+          ' L' + (s2.a[0] + sh[0]).toFixed(1) + ' ' + (s2.a[1] + sh[1]).toFixed(1) + ' Z');
+        le.setAttribute('opacity', (e * 0.75).toFixed(3));
+      });
+    });
+  }
+
+  var REDUCIDO = K.reducido;
+  var DUR = 800, t = 0, tDest = 0, rafId = 0;
+  function irA(dest) {
+    tDest = dest;
+    bA.classList.toggle('activo', dest === 0);
+    bB.classList.toggle('activo', dest === 1);
+    if (REDUCIDO) { t = dest; dibujar(t); return; }
+    if (rafId) cancelAnimationFrame(rafId);
+    var inicio = performance.now(), desde = t, ultimo = inicio;
+    function paso(now) {
+      var gap = now - ultimo; ultimo = now;
+      if (gap > 250) inicio += gap; // pestaña oculta: congelar la animación
+      if (document.hidden) { rafId = requestAnimationFrame(paso); return; }
+      var k = Math.max(0, Math.min(1, (now - inicio) / DUR));
+      t = desde + (tDest - desde) * ease(k);
+      dibujar(t);
+      if (k < 1) rafId = requestAnimationFrame(paso);
+      else { rafId = 0; t = tDest; dibujar(t); }
+    }
+    rafId = requestAnimationFrame(paso);
+  }
+  bA.addEventListener('click', function () { irA(0); });
+  bB.addEventListener('click', function () { irA(1); });
+  dibujar(0);
+})();
+</script>
+</body>
+</html>

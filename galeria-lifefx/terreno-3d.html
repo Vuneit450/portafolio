@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terreno 3D — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+svg:active{cursor:grabbing}
+svg text{fill:var(--mut);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:#142033;color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:6px 10px;opacity:0;transition:opacity .15s;white-space:nowrap;z-index:2}
+button{font:600 13px inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:8px 6px 0 0}
+button[aria-pressed="true"]{background:#12355b;color:#fff;border-color:#12355b}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Terreno 3D</h1>
+  <p class="sub">La superficie como un terreno topográfico: sombreado de ladera con luz que gira despacio y curvas de nivel proyectadas en el suelo. La «montaña» es la hora pico. Arrastra para girar.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 460" role="img" aria-label="Terreno 3D con relieve y curvas de nivel"></svg>
+    <div class="tip" id="tip"></div>
+    <button id="btnCurvas" type="button" aria-pressed="true">Curvas de nivel</button>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script src="datos/superficie-kit.js"></script>
+<script>
+(function(){
+  var svg=document.getElementById('chart'), tip=document.getElementById('tip');
+  var sc=FX3.createScene(svg,tip,{cx:360,cy:250,s:13,theta0:-0.35});
+  var M=FX3.matrizHora(), COLS=24, ROWS=7, H=3.0;
+  var showCurvas=true, verts=[];
+  var btn=document.getElementById('btnCurvas');
+  btn.addEventListener('click',function(){showCurvas=!showCurvas;btn.setAttribute('aria-pressed',showCurvas);});
+  var cont=FX3.contornos(M,[20,35,50,65,80]);
+  function norm(x,y,z){var l=Math.sqrt(x*x+y*y+z*z)||1;return [x/l,y/l,z/l];}
+  function draw(now,t){
+    var g=sc.reduced?1:Math.min(1,t/1.2);
+    g=g*g*(3-2*g);
+    var la=sc.reduced?0.8:t*0.15; /* la luz gira despacio */
+    var L=norm(Math.cos(la),Math.sin(la),0.7);
+    sc.clear();
+    var p0=sc.proj(-0.6,-0.6,0), p1=sc.proj(COLS+0.6,-0.6,0), p2=sc.proj(COLS+0.6,ROWS+0.6,0), p3=sc.proj(-0.6,ROWS+0.6,0);
+    svg.appendChild(sc.poly([p0,p1,p2,p3],'#e8eef3'));
+    /* curvas de nivel en el suelo */
+    if(showCurvas){
+      cont.forEach(function(cn){
+        var pts=cn.pts.map(function(q){return sc.proj(q[0],q[1],0.03);});
+        var path=sc.el('path',{d:'M'+pts.map(function(q){return q[0].toFixed(1)+' '+q[1].toFixed(1);}).join(' L '),
+          fill:'none',stroke:'#12355b','stroke-width':'1','stroke-opacity':'0.55'});
+        svg.appendChild(path);
+      });
+    }
+    var tris=[];
+    for(var r=0;r<ROWS-1;r++)for(var c=0;c<COLS-1;c++){
+      var z00=M[r][c]/100*H*g, z10=M[r][c+1]/100*H*g, z01=M[r+1][c]/100*H*g, z11=M[r+1][c+1]/100*H*g;
+      tris.push({pts:[[c,r,z00],[c+1,r,z10],[c+1,r+1,z11]],v:(M[r][c]+M[r][c+1]+M[r+1][c+1])/3});
+      tris.push({pts:[[c,r,z00],[c+1,r+1,z11],[c,r+1,z01]],v:(M[r][c]+M[r+1][c+1]+M[r+1][c])/3});
+    }
+    tris.forEach(function(tr){
+      var pp=tr.pts.map(function(q){return sc.proj(q[0],q[1],q[2]);});
+      tr.depth=(pp[0][2]+pp[1][2]+pp[2][2])/3;
+      tr.pp=pp;
+      /* normal de la cara en espacio de datos (z sin escalar por S) */
+      var a=tr.pts[0], b=tr.pts[1], cc=tr.pts[2];
+      var u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], w=[cc[0]-a[0],cc[1]-a[1],cc[2]-a[2]];
+      var n=norm(u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]);
+      if(n[2]<0){n=[-n[0],-n[1],-n[2]];}
+      var f=0.55+0.45*Math.max(0,n[0]*L[0]+n[1]*L[1]+n[2]*L[2]);
+      tr.fill=FX3.shade(FX3.ramp(tr.v/100),f);
+    });
+    tris.sort(function(a,b){return a.depth-b.depth;});
+    tris.forEach(function(tr){ svg.appendChild(sc.poly(tr.pp,tr.fill)); });
+    verts=[];
+    for(var r2=0;r2<ROWS;r2++)for(var c2=0;c2<COLS;c2+=2){
+      var q=sc.proj(c2,r2,M[r2][c2]/100*H*g);
+      verts.push({x:q[0],y:q[1],c:c2,r:r2,v:M[r2][c2]});
+    }
+    for(var c3=0;c3<COLS;c3+=4){
+      var pa=sc.proj(c3+0.5,-0.95,0);
+      var tx=sc.el('text',{x:pa[0],y:pa[1]+4,'text-anchor':'middle','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      tx.textContent='H'+(c3+1); svg.appendChild(tx);
+    }
+    for(var r3=0;r3<ROWS;r3+=2){
+      var pb=sc.proj(-0.95,r3+0.5,0);
+      var ty=sc.el('text',{x:pb[0]-6,y:pb[1]+4,'text-anchor':'end','font-weight':'600',fill:'#142033',style:'paint-order:stroke;stroke:#fff;stroke-width:3px'});
+      ty.textContent='D'+(r3+1); svg.appendChild(ty);
+    }
+  }
+  svg.addEventListener('pointermove',function(e){
+    var sp=sc.svgPoint(e);
+    var best=sc.nearest(verts,sp[0],sp[1],34);
+    if(best) sc.showTip(best.x,best.y,'Hora '+(best.c+1)+' · Día '+(best.r+1)+' · '+best.v,sp[2]);
+    else tip.style.opacity=0;
+  });
+  sc.loop(draw);
+})();
+</script>
+</body>
+</html>

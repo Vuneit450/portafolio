@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto en el tiempo — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--orange:#eb6834;--blue:#2a78d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.controls{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;color:var(--fg);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.btn.act{background:var(--navy);color:#fff;border-color:var(--navy)}
+.mes{font-size:16px;font-weight:700;color:var(--navy);min-width:90px;text-align:center}
+.bar{fill:var(--blue)}
+.bar.vital{fill:var(--navy)}
+.linea{fill:none;stroke:var(--orange);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.punto{fill:#fff;stroke:var(--orange);stroke-width:2.5}
+.crece{animation:crece .7s ease-out both;transform-origin:bottom;transform-box:fill-box}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.resumen{margin-top:12px;font-size:14px}
+.resumen b{color:var(--navy)}
+.cum{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto en el tiempo</h1>
+  <p class="sub">El Pareto mes a mes: dale a play y las barras se reordenan, la línea acumulada se redibuja y el conjunto de «vitales» cambia. La animación se pausa sola si cambias de pestaña.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Pareto animado mes a mes"></svg>
+    <div class="controls">
+      <button class="btn" id="prev">← Mes anterior</button>
+      <button class="btn act" id="play">▶ Play</button>
+      <button class="btn" id="next">Mes siguiente →</button>
+      <span class="mes" id="mes"></span>
+    </div>
+    <p class="resumen" id="resumen"></p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var MESES=[
+    {m:'Mes 1',v:[148,112,86,64,41,29,18,11]},
+    {m:'Mes 2',v:[132,118,92,58,47,33,22,9]},
+    {m:'Mes 3',v:[121,109,98,71,39,36,19,13]},
+    {m:'Mes 4',v:[110,104,88,77,52,31,24,10]},
+    {m:'Mes 5',v:[99,121,84,69,58,28,21,12]},
+    {m:'Mes 6',v:[95,128,79,73,61,34,17,14]}
+  ];
+  var NOMBRES=['Retraso','Pieza falt.','Error reg.','Daño','Stock','Doc.','Transporte','Otros'];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=56, X1=660, Y0=20, Y1=340, BW=58, GAP=14;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return Y1-(v/160)*(Y1-Y0);}
+  function yP(p){return Y1-(p/100)*(Y1-Y0);}
+  var idx=0, timer=null;
+  var reducido=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function dibujar(){
+    var mes=MESES[idx];
+    var items=NOMBRES.map(function(n,i){return {n:n,v:mes.v[i]};});
+    items.sort(function(a,b){return b.v-a.v;});
+    var total=items.reduce(function(s,d){return s+d.v;},0);
+    var cum=[], acc=0; items.forEach(function(d){acc+=d.v; cum.push(acc/total*100);});
+    var nVital=0; cum.forEach(function(c){if(c<=80) nVital++;});
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    [0,40,80,120,160].forEach(function(v){
+      svg.appendChild(el('line',{x1:X0,y1:yV(v),x2:X1,y2:yV(v),stroke:'#eef2f6','stroke-width':1}));
+      var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+    });
+    [0,25,50,75,100].forEach(function(p){
+      var t=el('text',{x:X1+8,y:yP(p)+4}); t.textContent=p+'%'; svg.appendChild(t);
+    });
+    var step=(X1-X0)/items.length, path='';
+    items.forEach(function(d,i){
+      var x=X0+i*step+GAP/2, y=yV(d.v);
+      var r=el('rect',{x:x,y:y,width:BW,height:Y1-y,rx:3,class:'bar crece'+(cum[i]<=80?' vital':'')});
+      r.style.animationDelay=(i*0.06)+'s';
+      svg.appendChild(r);
+      var vl=el('text',{x:x+BW/2,y:y-6,'text-anchor':'middle','font-weight':'700',fill:'#142033'}); vl.textContent=d.v; svg.appendChild(vl);
+      var lab=el('text',{x:x+BW/2,y:Y1+16,'text-anchor':'middle'}); lab.textContent=d.n; svg.appendChild(lab);
+      var cx=x+BW/2;
+      path+=(i===0?'M ':' L ')+cx+' '+yP(cum[i]);
+      var pl=el('text',{x:cx+6,y:yP(cum[i])+(i===items.length-1?16:-8),fill:'#eb6834','font-weight':'700',class:'cum'}); pl.textContent=cum[i].toFixed(0)+'%'; svg.appendChild(pl);
+    });
+    svg.appendChild(el('path',{d:path,class:'linea'}));
+    items.forEach(function(d,i){
+      var cx=X0+i*step+GAP/2+BW/2;
+      svg.appendChild(el('circle',{cx:cx,cy:yP(cum[i]),r:4.5,class:'punto'}));
+    });
+    document.getElementById('mes').textContent=mes.m+' de 6';
+    document.getElementById('resumen').innerHTML='En el <b>'+mes.m+'</b>, la causa principal es <b>'+items[0].n+' ('+items[0].v+')</b> y los pocos vitales son <b>'+nVital+' categorías ('+cum[nVital-1].toFixed(1)+' %)</b>.';
+  }
+  function parar(){if(timer){clearInterval(timer); timer=null; document.getElementById('play').textContent='▶ Play'; document.getElementById('play').classList.remove('act');}}
+  function arrancar(){
+    if(reducido) return;
+    timer=setInterval(function(){idx=(idx+1)%MESES.length; dibujar();},1800);
+    document.getElementById('play').textContent='⏸ Pausa'; document.getElementById('play').classList.add('act');
+  }
+  document.getElementById('play').addEventListener('click',function(){timer?parar():(idx=(idx+1)%MESES.length, dibujar(), arrancar());});
+  document.getElementById('prev').addEventListener('click',function(){parar(); idx=(idx+MESES.length-1)%MESES.length; dibujar();});
+  document.getElementById('next').addEventListener('click',function(){parar(); idx=(idx+1)%MESES.length; dibujar();});
+  document.addEventListener('visibilitychange',function(){if(document.hidden) parar();});
+  dibujar();
+})();
+</script>
+</body>
+</html>

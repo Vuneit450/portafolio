@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Violín + boxplot embebido — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100;--red:#d92d20}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.violin{transform-box:fill-box;transform-origin:center;animation:despliega .8s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes despliega{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.caja{animation:aparece .5s ease .7s both}
+@keyframes aparece{from{opacity:0}to{opacity:1}}
+.caja-grp{transform-box:fill-box;transform-origin:center;transition:transform .2s}
+.caja-grp:hover{transform:scaleX(1.5)}
+.violin.peor{stroke:#d92d20;stroke-width:2.5;animation:despliega .8s cubic-bezier(.2,.9,.3,1.1) both, late 1.6s ease 1.6s 3}
+@keyframes late{0%,100%{opacity:1}50%{opacity:.45}}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Violín + boxplot embebido</h1>
+  <p class="sub">La distribución completa con su resumen dentro: la forma del violín dice dónde se concentra, la caja dice la mediana y los cuartiles. El grupo con la mediana más baja late en rojo.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Cuatro violines de distribución con boxplot dentro"></svg>
+    <div class="legend">
+      <span><i style="background:rgba(15,127,134,.35)"></i>Violín (densidad)</span>
+      <span><i style="background:#12355b"></i>Caja (Q1 – mediana – Q3)</span>
+      <span><i style="background:#d92d20"></i>Grupo con mediana más baja</span>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=70, X1=690, BASE=330, TOP=40, H=BASE-TOP;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  var GRUPOS=[
+    {n:'Grupo A', media:62, sd:9, seed:11},
+    {n:'Grupo B', media:48, sd:14, seed:23},
+    {n:'Grupo C', media:71, sd:7, seed:37},
+    {n:'Grupo D', media:55, sd:11, seed:51}
+  ];
+  function yV(v){return BASE-(v/100)*H;}
+  [0,25,50,75,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:yV(v),y2:yV(v),stroke:'#eef1f5','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  var stats=GRUPOS.map(function(g){
+    var rnd=mulberry32(g.seed), xs=[];
+    for(var i=0;i<30;i++){
+      var u=0; for(var k=0;k<6;k++) u+=rnd(); u=u/6-0.5;
+      xs.push(Math.max(4,Math.min(97,Math.round(g.media+u*g.sd*3.4))));
+    }
+    xs.sort(function(a,b){return a-b;});
+    var q=function(p){return xs[Math.min(29,Math.floor(p*30))];};
+    return {n:g.n, xs:xs, min:xs[0], max:xs[29], q1:q(0.25), med:q(0.5), q3:q(0.75)};
+  });
+  var peor=stats.reduce(function(a,b){return b.med<a.med?b:a;});
+  var STEP=(X1-X0)/4, WMAX=58;
+  stats.forEach(function(s,gi){
+    var cx=X0+gi*STEP+STEP/2;
+    // KDE para el violín
+    function kde(x){
+      var sum=0, bw=8;
+      for(var i=0;i<s.xs.length;i++){var z=(x-s.xs[i])/bw; sum+=Math.exp(-0.5*z*z);}
+      return sum/(s.xs.length*bw*Math.sqrt(2*Math.PI));
+    }
+    var pts=[];
+    for(var v=0;v<=100;v+=2) pts.push([v,kde(v)]);
+    var dmax=Math.max.apply(null,pts.map(function(p){return p[1];}));
+    var right=pts.map(function(p){return [cx+(p[1]/dmax)*WMAX, yV(p[0])];});
+    var left=pts.slice().reverse().map(function(p){return [cx-(p[1]/dmax)*WMAX, yV(p[0])];});
+    var d='M'+right.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' L')+' L'+left.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1);}).join(' L')+' Z';
+    var viol=el('path',{d:d,fill:'rgba(15,127,134,.35)',stroke:'#0f7f86','stroke-width':1.5,class:'violin'+(s===peor?' peor':'')});
+    if(!RM) viol.style.animationDelay=(gi*0.12)+'s';
+    svg.appendChild(viol);
+    // caja dentro
+    var cg=el('g',{class:'caja-grp'});
+    var bw2=26;
+    cg.appendChild(el('line',{x1:cx,x2:cx,y1:yV(s.max),y2:yV(s.q3),stroke:'#12355b','stroke-width':2,class:'caja'}));
+    cg.appendChild(el('line',{x1:cx,x2:cx,y1:yV(s.q1),y2:yV(s.min),stroke:'#12355b','stroke-width':2,class:'caja'}));
+    cg.appendChild(el('line',{x1:cx-bw2/2,x2:cx+bw2/2,y1:yV(s.max),y2:yV(s.max),stroke:'#12355b','stroke-width':2,class:'caja'}));
+    cg.appendChild(el('line',{x1:cx-bw2/2,x2:cx+bw2/2,y1:yV(s.min),y2:yV(s.min),stroke:'#12355b','stroke-width':2,class:'caja'}));
+    cg.appendChild(el('rect',{x:cx-bw2/2,y:yV(s.q3),width:bw2,height:yV(s.q1)-yV(s.q3),fill:'#fff',stroke:'#12355b','stroke-width':2,class:'caja'}));
+    cg.appendChild(el('line',{x1:cx-bw2/2,x2:cx+bw2/2,y1:yV(s.med),y2:yV(s.med),stroke:'#d92d20','stroke-width':3,class:'caja'}));
+    cg.appendChild(el('circle',{cx:cx,cy:yV(s.med),r:3.5,fill:'#d92d20',class:'caja'}));
+    cg.addEventListener('mouseenter',function(ev){
+      tip.innerHTML='<b>'+s.n+'</b><br>Mediana: '+s.med+'<br>Q1: '+s.q1+' · Q3: '+s.q3+'<br>Mín: '+s.min+' · Máx: '+s.max;
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-170)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    cg.addEventListener('mouseleave',function(){tip.style.opacity=0;});
+    svg.appendChild(cg);
+    var lab=el('text',{x:cx,y:BASE+20,'text-anchor':'middle','font-weight':600,fill:'#142033'}); lab.textContent=s.n; svg.appendChild(lab);
+    var mlab=el('text',{x:cx,y:yV(s.med)-12,'text-anchor':'middle','font-weight':700,fill:'#d92d20'}); mlab.textContent='med '+s.med; svg.appendChild(mlab);
+  });
+})();
+</script>
+</body>
+</html>

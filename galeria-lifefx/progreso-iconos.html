@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progreso-iconos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0;--verde:#1baf7a}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:8px 8px 0 0}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.sobre{transform-box:fill-box;transform-origin:center}
+.pulso{animation:pulso 1.2s ease-in-out infinite}
+@keyframes pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.ola{animation:ola .5s ease 1}
+@keyframes ola{0%{transform:translateY(0)}40%{transform:translateY(-8px)}100%{transform:translateY(0)}}
+.pausa .pulso{animation-play-state:paused}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Progreso-iconos</h1>
+  <p class="lead">Una meta como hilera de 10 sobres iguales: cada sobre lleno = 10 % de la meta. El avance se lee contando sobres llenos. Al completar la meta, los 10 destellan en orden como una ola.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 160" width="100%" role="img" aria-label="Encuestas de la semana contra la meta, 7 de 10 sobres"></svg>
+    <div style="text-align:center;margin-top:4px"><b id="num" style="font-size:28px;color:var(--verde)">7 / 10</b><span style="display:block;color:var(--mut);font-size:13px">encuestas de la semana · meta 10 · ejemplo</span></div>
+    <button id="mas" type="button">+1 encuesta</button>
+    <button id="reiniciar" type="button">Reiniciar</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var META = 10, avance = 7;
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function sobre(x, y, lleno, i){
+  var g = el('g', {'class':'sobre'});
+  var llenoC = '#1baf7a';
+  g.appendChild(el('rect', {x:x, y:y, width:44, height:32, rx:4, fill: lleno ? llenoC : 'var(--vacio)', stroke: lleno ? llenoC : 'var(--line)', 'stroke-width':1.5}));
+  g.appendChild(el('path', {d:'M' + x + ' ' + (y+2) + ' L' + (x+22) + ' ' + (y+18) + ' L' + (x+44) + ' ' + (y+2), fill:'none', stroke: lleno ? '#fff' : 'var(--mut)', 'stroke-width':2, 'stroke-linecap':'round'}));
+  if (!lleno && i === avance && !RM) g.classList.add('pulso');
+  if (avance === META && !RM){ g.classList.add('ola'); g.style.animationDelay = (i * 90) + 'ms'; }
+  return g;
+}
+function dibujar(){
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  for (var i = 0; i < META; i++){
+    svg.appendChild(sobre(20 + i * 60, 50, i < avance, i));
+  }
+  document.getElementById('num').textContent = avance + ' / ' + META;
+  document.getElementById('mas').disabled = avance >= META;
+  svg.setAttribute('aria-label', 'Encuestas de la semana contra la meta, ' + avance + ' de 10 sobres');
+}
+document.getElementById('mas').addEventListener('click', function(){ if (avance < META){ avance++; dibujar(); } });
+document.getElementById('reiniciar').addEventListener('click', function(){ avance = 0; dibujar(); });
+document.addEventListener('visibilitychange', function(){
+  document.body.classList.toggle('pausa', document.hidden);
+});
+dibujar();
+})();
+</script>
+</body>
+</html>

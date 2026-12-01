@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto apilado — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--amber:#eda100;--orange:#eb6834;--blue:#2a78d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.seg-a{fill:var(--blue)}
+.seg-b{fill:var(--amber)}
+.linea{fill:none;stroke:var(--orange);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.punto{fill:#fff;stroke:var(--orange);stroke-width:2.5}
+.nota{margin-top:12px;font-size:14px}
+.nota b{color:var(--navy)}
+.cum{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto apilado</h1>
+  <p class="sub">Barras apiladas en orden Pareto: cada categoría se parte en dos segmentos (dentro y fuera de meta) y la línea acumulada del total pasa por encima.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Pareto de barras apiladas con línea acumulada del total"></svg>
+    <div class="legend"><span><i style="background:#2a78d6"></i>Dentro de meta</span><span><i style="background:#eda100"></i>Fuera de meta</span><span><i style="background:#eb6834"></i>Línea: acumulado del total</span></div>
+    <p class="nota" id="nota"></p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[
+    {n:'Retraso',a:96,b:52},{n:'Pieza falt.',a:71,b:41},{n:'Error reg.',a:60,b:26},{n:'Daño',a:38,b:26},
+    {n:'Stock',a:26,b:15},{n:'Doc.',a:21,b:8},{n:'Transporte',a:12,b:6},{n:'Otros',a:7,b:4}
+  ];
+  DATA.forEach(function(d){d.v=d.a+d.b;});
+  var total=DATA.reduce(function(s,d){return s+d.v;},0);
+  var totB=DATA.reduce(function(s,d){return s+d.b;},0);
+  var cum=[], acc=0; DATA.forEach(function(d){acc+=d.v; cum.push(acc/total*100);});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=56, X1=660, Y0=20, Y1=340, BW=58, GAP=14;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return Y1-(v/160)*(Y1-Y0);}
+  function yP(p){return Y1-(p/100)*(Y1-Y0);}
+  var step=(X1-X0)/DATA.length, path='';
+  [0,40,80,120,160].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,y1:yV(v),x2:X1,y2:yV(v),stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  [0,25,50,75,100].forEach(function(p){
+    var t=el('text',{x:X1+8,y:yP(p)+4}); t.textContent=p+'%'; svg.appendChild(t);
+  });
+  DATA.forEach(function(d,i){
+    var x=X0+i*step+GAP/2;
+    var yTop=yV(d.v), yMid=yV(d.b);
+    svg.appendChild(el('rect',{x:x,y:yTop,width:BW,height:yMid-yTop,rx:3,class:'seg-a'}));
+    svg.appendChild(el('rect',{x:x,y:yMid,width:BW,height:Y1-yMid,class:'seg-b'}));
+    var vl=el('text',{x:x+BW/2,y:yTop-6,'text-anchor':'middle','font-weight':'700',fill:'#142033'}); vl.textContent=d.v; svg.appendChild(vl);
+    var lab=el('text',{x:x+BW/2,y:Y1+16,'text-anchor':'middle'}); lab.textContent=d.n; svg.appendChild(lab);
+    var cx=x+BW/2;
+    path+=(i===0?'M ':' L ')+cx+' '+yP(cum[i]);
+    var pl=el('text',{x:cx+6,y:yP(cum[i])+(i===DATA.length-1?16:-8),fill:'#eb6834','font-weight':'700',class:'cum'}); pl.textContent=cum[i].toFixed(0)+'%'; svg.appendChild(pl);
+  });
+  svg.appendChild(el('path',{d:path,class:'linea'}));
+  DATA.forEach(function(d,i){
+    var cx=X0+i*step+GAP/2+BW/2;
+    svg.appendChild(el('circle',{cx:cx,cy:yP(cum[i]),r:4.5,class:'punto'}));
+  });
+  var peor=DATA.slice().sort(function(a,b){return (b.b/b.v)-(a.a/a.v);})[0];
+  document.getElementById('nota').innerHTML='Del total, <b>'+totB+' casos ('+(totB/total*100).toFixed(1)+' %)</b> están fuera de meta. '+
+    'La peor proporción es <b>'+peor.n+': '+(peor.b/peor.v*100).toFixed(0)+' % fuera de meta</b>.';
+})();
+</script>
+</body>
+</html>

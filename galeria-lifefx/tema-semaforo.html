@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tema semáforo — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#1baf7a;--navy:#12355b;--track:#e3e9ef;--estado:#1baf7a}
+body[data-estado="ambar"]{--estado:#eda100;--accent:#eda100;--card:#fffaf0}
+body[data-estado="rojo"]{--estado:#d92d20;--accent:#d92d20;--card:#fdf0ee}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif;transition:background-color .6s ease,color .6s ease}
+.wrap{max-width:640px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px;transition:color .6s ease}
+h1 code{font-size:15px;color:var(--accent)}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px;transition:color .6s ease}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;transition:background-color .6s ease,border-color .6s ease}
+.card.flash{animation:flash .5s ease-out}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--estado)}100%{box-shadow:0 0 0 16px transparent}}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin-top:12px;transition:border-color .3s ease,background-color .6s ease,color .6s ease}
+button:hover{border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+svg path{transition:stroke .6s ease}
+svg text{transition:fill .6s ease}
+.t-fg{fill:var(--fg)} .t-mut{fill:var(--mut)} .t-track{stroke:var(--track)} .t-estado{stroke:var(--estado)} .t-estado-f{fill:var(--estado)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-estado="verde">
+<div class="wrap">
+  <h1>Tema semáforo <code>tema-semaforo</code></h1>
+  <p class="lead">El gauge cambia de tema entero con el estado del valor: verde en meta, ámbar en atención y rojo en crítico. El botón simula valores que cruzan los umbrales.</p>
+  <div class="card" id="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Gauge de nivel de servicio con tema semáforo"></svg>
+    <button id="simular" type="button">Simular valor</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS='http://www.w3.org/2000/svg';
+var svg=document.getElementById('graf');
+function el(n,at){var e=document.createElementNS(NS,n);for(var k in at)e.setAttribute(k,at[k]);return e;}
+var cx=320,cy=250,r=130,PI=Math.PI;
+function arcoPath(v){
+  var a0=PI,a1=PI-(v/100)*PI;
+  var x0=cx+r*Math.cos(a0),y0=cy+r*Math.sin(a0);
+  var x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);
+  return 'M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 0 1 '+x1.toFixed(1)+' '+y1.toFixed(1);
+}
+var fondo=el('path',{d:arcoPath(100),fill:'none','stroke-width':26,'stroke-linecap':'round'});
+fondo.setAttribute('class','t-track');svg.appendChild(fondo);
+var valor=el('path',{d:arcoPath(96),fill:'none','stroke-width':26,'stroke-linecap':'round'});
+valor.setAttribute('class','t-estado');svg.appendChild(valor);
+var num=el('text',{x:cx,y:cy-8,'text-anchor':'middle','font-size':'46','font-weight':'700'});
+num.setAttribute('class','t-fg');num.textContent='96 %';
+var estadoTxt=el('text',{x:cx,y:cy+26,'text-anchor':'middle','font-size':'15','font-weight':'600'});
+estadoTxt.setAttribute('class','t-estado-f');estadoTxt.textContent='En meta';
+[0,50,100].forEach(function(v){
+  var a=PI-(v/100)*PI;
+  var t=el('text',{x:cx+(r+26)*Math.cos(a),y:cy+(r+26)*Math.sin(a)+4,'text-anchor':'middle','font-size':'11'});
+  t.setAttribute('class','t-mut');t.textContent=v;svg.appendChild(t);
+});
+var card=document.getElementById('card');
+var secuencia=[96,85,74],idx=0;
+function estadoDe(v){return v>=90?'verde':v>=80?'ambar':'rojo';}
+function nombreDe(v){return v>=90?'En meta':v>=80?'Atención':'Crítico';}
+document.getElementById('simular').addEventListener('click',function(){
+  idx=(idx+1)%secuencia.length;
+  var v=secuencia[idx];
+  valor.setAttribute('d',arcoPath(v));
+  num.textContent=v+' %';
+  estadoTxt.textContent=nombreDe(v);
+  document.body.setAttribute('data-estado',estadoDe(v));
+  if(!RM){card.classList.remove('flash');void card.offsetWidth;card.classList.add('flash');}
+});
+})();
+</script>
+</body>
+</html>

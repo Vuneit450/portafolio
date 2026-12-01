@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pareto por costo — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#0D2340;--amber:#eda100;--orange:#eb6834;--blue:#2a78d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.controls{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.controls span{font-size:13px;color:var(--mut)}
+.btn{border:1px solid var(--line);background:#fff;color:var(--fg);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.btn.act{background:var(--navy);color:#fff;border-color:var(--navy)}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.nota{margin-top:12px;font-size:14px}
+.nota b{color:var(--navy)}
+.bar{fill:var(--blue)}
+.caro{fill:var(--orange)}
+.linea{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.punto{fill:#fff;stroke-width:2.5}
+.cum{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pareto por costo</h1>
+  <p class="sub">Las barras miden frecuencia y la línea acumulada mide costo: dos cosas distintas en un solo gráfico. La causa más frecuente no siempre es la más cara.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Pareto con barras por frecuencia y línea acumulada por costo"></svg>
+    <div class="controls"><span>Línea acumulada:</span>
+      <button class="btn act" data-m="costo">Por costo</button>
+      <button class="btn" data-m="frecuencia">Por frecuencia</button>
+    </div>
+    <div class="legend"><span><i style="background:#2a78d6"></i>Barras: frecuencia (casos)</span><span><i style="background:#eb6834"></i>Línea: costo acumulado</span><span><i style="background:#0f7f86"></i>Línea: frecuencia acumulada</span></div>
+    <p class="nota" id="nota"></p>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var DATA=[
+    {n:'Retraso',v:148,c:42},{n:'Pieza falt.',v:112,c:180},{n:'Error reg.',v:86,c:25},{n:'Daño',v:64,c:210},
+    {n:'Stock',v:41,c:60},{n:'Doc.',v:29,c:15},{n:'Transporte',v:18,c:95},{n:'Otros',v:11,c:30}
+  ];
+  var totV=DATA.reduce(function(s,d){return s+d.v;},0);
+  var totC=DATA.reduce(function(s,d){return s+d.c;},0);
+  var cumV=[], cumC=[], a=0, b=0;
+  DATA.forEach(function(d){a+=d.v; b+=d.c; cumV.push(a/totV*100); cumC.push(b/totC*100);});
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=56, X1=660, Y0=20, Y1=340, BW=58, GAP=14;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return Y1-(v/160)*(Y1-Y0);}
+  function yP(p){return Y1-(p/100)*(Y1-Y0);}
+  var step=(X1-X0)/DATA.length;
+  var caroIdx=0; DATA.forEach(function(d,i){if(d.c>DATA[caroIdx].c) caroIdx=i;});
+  function dibujar(modo){
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    [0,40,80,120,160].forEach(function(v){
+      svg.appendChild(el('line',{x1:X0,y1:yV(v),x2:X1,y2:yV(v),stroke:'#eef2f6','stroke-width':1}));
+      var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+    });
+    [0,25,50,75,100].forEach(function(p){
+      var t=el('text',{x:X1+8,y:yP(p)+4}); t.textContent=p+'%'; svg.appendChild(t);
+    });
+    var cum=modo==='costo'?cumC:cumV, col=modo==='costo'?'#eb6834':'#0f7f86';
+    var path='';
+    DATA.forEach(function(d,i){
+      var x=X0+i*step+GAP/2, y=yV(d.v);
+      var r=el('rect',{x:x,y:y,width:BW,height:Y1-y,rx:3,class:'bar'+(i===caroIdx?' caro':'')});
+      svg.appendChild(r);
+      var vl=el('text',{x:x+BW/2,y:y-6,'text-anchor':'middle','font-weight':'700',fill:'#142033'}); vl.textContent=d.v; svg.appendChild(vl);
+      var lab=el('text',{x:x+BW/2,y:Y1+16,'text-anchor':'middle'}); lab.textContent=d.n; svg.appendChild(lab);
+      var cx=x+BW/2, cy=yP(cum[i]);
+      path+=(i===0?'M ':' L ')+cx+' '+cy;
+      var pl=el('text',{x:cx+6,y:cy+(i===DATA.length-1?16:-8),fill:col,'font-weight':'700',class:'cum'}); pl.textContent=cum[i].toFixed(0)+'%'; svg.appendChild(pl);
+    });
+    svg.appendChild(el('path',{d:path,class:'linea',stroke:col}));
+    DATA.forEach(function(d,i){
+      var cx=X0+i*step+GAP/2+BW/2;
+      svg.appendChild(el('circle',{cx:cx,cy:yP(cum[i]),r:4.5,class:'punto',stroke:col}));
+    });
+    document.getElementById('nota').innerHTML=
+      'La causa más frecuente es <b>Retraso (148 casos)</b>, pero la más cara es <b>Daño (210 unidades de costo)</b>: '+
+      'por frecuencia, Daño es solo la 4.ª; por costo, las 2 primeras categorías ya suman el <b>'+cumC[1].toFixed(1)+' %</b> del costo total.';
+  }
+  dibujar('costo');
+  document.querySelectorAll('.btn').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('.btn').forEach(function(x){x.classList.remove('act');});
+      b.classList.add('act'); dibujar(b.dataset.m);
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · venn-euler-morph — Morph Venn ↔ Euler con botón</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+#modo{font-size:13px;color:#14466b;font-weight:600;margin-top:10px}
+body.noanim *{animation:none!important}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>diagrama de conjuntos · morph con botón</span></header>
+<main>
+<h1>Morph Venn ↔ Euler con botón <code>venn-euler-morph</code></h1>
+<p class="desc">El mismo dato dibujado de dos formas: como Venn (todas las regiones existen, aunque estén vacías) y como Euler (solo existen las regiones reales, con áreas proporcionales). Al picar el botón, cada círculo se desplaza y se re-escala; las regiones vacías se encogen hasta desaparecer y las reales crecen.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Mismo dato como Venn y como Euler">
+  <g id="conj" font-family="inherit">
+    <circle id="cW" fill="#0d2340" fill-opacity=".5" stroke="#0d2340" stroke-width="2"/>
+    <circle id="cT" fill="#14b8d4" fill-opacity=".5" stroke="#14b8d4" stroke-width="2"/>
+    <circle id="cS" fill="#eda100" fill-opacity=".5" stroke="#eda100" stroke-width="2"/>
+    <g id="etiquetas" text-anchor="middle" font-size="13" font-weight="700" fill="#16203a"></g>
+  </g>
+</svg>
+<div id="modo">Modo Venn: las 7 regiones existen (dos están en 0).</div>
+<div style="font-size:12.5px;color:#6b7a94;margin-top:4px">En el dibujo: <b style="color:#16203a">215</b> = Web · Teléfono, <b style="color:#16203a">45</b> = Teléfono · Tienda, <b style="color:#16203a">0</b> = Web · Tienda, <b style="color:#16203a">0</b> = los 3 canales.</div>
+</div>
+<div class="ctrl"><button id="toggle">Ver como Euler</button></div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Web (520), Teléfono (415) y Tienda (240): Web·Teléfono 215, Teléfono·Tienda 45, Web·Tienda 0 y triple 0. En Euler, Web y Tienda no se tocan porque no comparten clientes; en Venn aparecen con 0.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/venn-euler-morph.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/venn-euler-morph.js) ===== */
+// Morph Venn ↔ Euler: cada círculo interpola su centro y su radio hasta la
+// posición Euler; las regiones vacías se encogen hasta desaparecer y las
+// reales crecen. Es el morph con botón aplicado a conjuntos.
+LifeFX.efecto('venn-euler-morph', { titulo: 'Morph Venn ↔ Euler con botón', para: ['conjuntos', 'morph'], costo: 'medio', descripcion: 'El mismo dato dibujado de dos formas: como Venn (todas las regiones existen, aunque estén vacías) y como Euler (solo existen las regiones reales, con áreas proporcionales).', aplicar: function (c) {
+  var D = 800;
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  // c.morph: [{el, de:{x,y,r}, a:{x,y,r}}] — interpola centro y radio.
+  var t0 = null;
+  function f(now) {
+    if (t0 == null) t0 = now;
+    var p = Math.min(1, (now - t0) / D), e = ease(p);
+    (c.morph || []).forEach(function (m) {
+      if (!m.el.isConnected) return;
+      m.el.setAttribute('cx', (m.de.x + (m.a.x - m.de.x) * e).toFixed(1));
+      m.el.setAttribute('cy', (m.de.y + (m.a.y - m.de.y) * e).toFixed(1));
+      m.el.setAttribute('r', (m.de.r + (m.a.r - m.de.r) * e).toFixed(1));
+    });
+    (c.etiquetas || []).forEach(function (m) {
+      if (!m.el.isConnected) return;
+      m.el.setAttribute('x', (m.de.x + (m.a.x - m.de.x) * e).toFixed(1));
+      m.el.setAttribute('y', (m.de.y + (m.a.y - m.de.y) * e).toFixed(1));
+      m.el.setAttribute('opacity', (m.de.op + (m.a.op - m.de.op) * e).toFixed(2));
+    });
+    if (p < 1) requestAnimationFrame(f);
+  }
+  requestAnimationFrame(f);
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: Web 520, Teléfono 415, Tienda 240; W∩T=215, T∩S=45, W∩S=0, triple=0. */
+(function () {
+  var K = 5.2;
+  var rW = K * Math.sqrt(520), rT = K * Math.sqrt(415), rS = K * Math.sqrt(240);
+  function lente(r1, r2, d) {
+    if (d >= r1 + r2) return 0;
+    if (d <= Math.abs(r1 - r2)) return Math.PI * Math.min(r1, r2) * Math.min(r1, r2);
+    var d1 = (d * d + r1 * r1 - r2 * r2) / (2 * d), d2 = d - d1;
+    return r1 * r1 * Math.acos(d1 / r1) - d1 * Math.sqrt(r1 * r1 - d1 * d1)
+         + r2 * r2 * Math.acos(d2 / r2) - d2 * Math.sqrt(r2 * r2 - d2 * d2);
+  }
+  function distancia(r1, r2, objetivo) {
+    var lo = Math.abs(r1 - r2) + 0.01, hi = r1 + r2 - 0.01;
+    for (var i = 0; i < 40; i++) {
+      var mid = (lo + hi) / 2;
+      if (lente(r1, r2, mid) > objetivo) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  // Layout Venn: triángulo simétrico.
+  var venn = {
+    W: { x: 320, y: 135, r: rW }, T: { x: 245, y: 290, r: rT }, S: { x: 395, y: 290, r: rS }
+  };
+  // Layout Euler: W y T se solapan con la lente real; S cuelga de T sin tocar W.
+  var dWT = distancia(rW, rT, Math.PI * K * K * 215);
+  var dTS = distancia(rT, rS, Math.PI * K * K * 45);
+  var eW = { x: 250, y: 180, r: rW };
+  var eT = { x: 250 + dWT, y: 180, r: rT };
+  var eS = null;
+  for (var ang = 20; ang <= 90; ang += 5) {
+    var a = ang * Math.PI / 180;
+    var cand = { x: eT.x + dTS * Math.cos(a), y: eT.y + dTS * Math.sin(a), r: rS };
+    var distW = Math.hypot(cand.x - eW.x, cand.y - eW.y);
+    if (distW >= rW + rS + 2) { eS = cand; break; }
+  }
+  if (!eS) eS = { x: eT.x, y: eT.y + dTS, r: rS };
+  var euler = { W: eW, T: eT, S: eS };
+  // Etiquetas: [texto, posición Venn, posición Euler, visible en Euler]
+  // En el dibujo solo van los números (los nombres completos están en la leyenda).
+  var etiquetas = [
+    { txt: 'Solo Web · 305', v: [320, 78], e: [eW.x - 52, eW.y], opE: 1 },
+    { txt: 'Solo Teléfono · 200', v: [172, 318], e: [eT.x + 40, eT.y + 84], opE: 1 },
+    { txt: 'Solo Tienda · 195', v: [468, 318], e: [eS.x + 20, eS.y + 60], opE: 1 },
+    { txt: '215', v: [262, 205], e: [(eW.x + eT.x) / 2, eW.y], opE: 1 },
+    { txt: '0', v: [378, 205], e: [(eW.x + eS.x) / 2, (eW.y + eS.y) / 2], opE: 0 },
+    { txt: '45', v: [320, 318], e: [(eT.x + eS.x) / 2, (eT.y + eS.y) / 2], opE: 1 },
+    { txt: '0', v: [320, 243], e: [320, 243], opE: 0 }
+  ];
+  var circ = { W: document.getElementById('cW'), T: document.getElementById('cT'), S: document.getElementById('cS') };
+  var gEtiq = document.getElementById('etiquetas');
+  var textos = etiquetas.map(function (et) {
+    var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', et.v[0]); t.setAttribute('y', et.v[1]);
+    t.textContent = et.txt;
+    gEtiq.appendChild(t);
+    return t;
+  });
+  var modo = document.getElementById('modo');
+  var btn = document.getElementById('toggle');
+  var enVenn = true;
+  function estado(layout) {
+    var st = {};
+    ['W', 'T', 'S'].forEach(function (k) {
+      st[k] = { x: +circ[k].getAttribute('cx'), y: +circ[k].getAttribute('cy'), r: +circ[k].getAttribute('r') };
+    });
+    return st;
+  }
+  function pintarInicial() {
+    ['W', 'T', 'S'].forEach(function (k) {
+      circ[k].setAttribute('cx', venn[k].x); circ[k].setAttribute('cy', venn[k].y); circ[k].setAttribute('r', venn[k].r.toFixed(1));
+    });
+  }
+  pintarInicial();
+  btn.addEventListener('click', function () {
+    var de = estado(), a = enVenn ? euler : venn;
+    var morph = ['W', 'T', 'S'].map(function (k) { return { el: circ[k], de: de[k], a: a[k] }; });
+    var etiq = etiquetas.map(function (et, i) {
+      var deE = { x: +textos[i].getAttribute('x'), y: +textos[i].getAttribute('y'), op: +textos[i].getAttribute('opacity') || 1 };
+      var pos = enVenn ? et.e : et.v;
+      return { el: textos[i], de: deE, a: { x: pos[0], y: pos[1], op: enVenn ? et.opE : 1 } };
+    });
+    LifeFX.efectos['venn-euler-morph'].aplicar({
+      svg: document.getElementById('demo'), u: LifeFX.u, morph: morph, etiquetas: etiq
+    });
+    enVenn = !enVenn;
+    btn.textContent = enVenn ? 'Ver como Euler' : 'Ver como Venn';
+    modo.textContent = enVenn
+      ? 'Modo Venn: las 7 regiones existen (dos están en 0).'
+      : 'Modo Euler: solo existen las regiones reales; Web y Tienda no se tocan.';
+  });
+})();
+</script>
+</body>
+</html>

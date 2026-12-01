@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack 3D — Esferas empaquetadas — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:680px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;position:relative}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:12px 6px 0 0}
+button:hover{border-color:var(--accent)}
+button.activo{background:var(--accent);color:#fff;border-color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+#tip{position:absolute;display:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none;z-index:5;max-width:260px}
+#tip b{font-size:13px}
+.migas{margin:0 0 10px;font-size:13px}
+.migas button{margin:0 4px 0 0;padding:4px 10px}
+.hint{font-size:12px;color:var(--mut);margin:8px 0 0}
+.burbuja{transition:cx .7s ease,cy .7s ease,r .7s ease,opacity .5s ease}
+.sube{stroke:#1baf7a !important;stroke-width:3 !important}
+.baja{stroke:#d92d20 !important;stroke-width:3 !important}
+.gemela{stroke:#0D2340 !important;stroke-width:3 !important}
+.parpadeo{animation:parpadeo 1.2s ease-in-out infinite}
+@keyframes parpadeo{0%,100%{opacity:1}50%{opacity:.45}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pack 3D — Esferas empaquetadas</h1>
+  <p class="lead">El empaquetado plano convertido en esferas con sombreado: las grandes delante, las chicas detrás, con profundidad real y giro por arrastre.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 640 360" width="100%" role="img" aria-label="Esferas empaquetadas en 3D"></svg>
+    <button id="btnPausa" type="button">Pausar giro</button>
+    <p class="hint">El empaquetado como esferas con luz desde arriba a la izquierda. Arrastra para girar la pila y ver las de atrás; pica una esfera para traerla al frente con su dato.</p>
+    <div id="tip"></div>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var PALETA = {A:'#2a78d6',B:'#1baf7a',C:'#eda100',D:'#6250d6',E:'#eb6834',F:'#0D2340'};
+var ESTADO = {verde:'#1baf7a',amarillo:'#eda100',rojo:'#d92d20'};
+var MESES = ['Ene','Feb','Mar','Abr','May','Jun'];
+var DATOS = [{"c":"A","e":"A1","n":"A-01","v":148,"at":0.93,"es":"verde","m":[113,124,131,137,142,148],"rs":0.86,"en":0.35},{"c":"A","e":"A1","n":"A-02","v":121,"at":0.88,"es":"verde","m":[94,104,110,115,119,121],"rs":0.81,"en":0.62},{"c":"A","e":"A1","n":"A-03","v":96,"at":0.71,"es":"amarillo","m":[77,85,89,93,96,96],"rs":0.64,"en":0.44},{"c":"A","e":"A2","n":"A-04","v":133,"at":0.9,"es":"verde","m":[102,113,120,125,129,133],"rs":0.83,"en":0.71},{"c":"A","e":"A2","n":"A-05","v":87,"at":0.66,"es":"amarillo","m":[69,76,80,84,86,87],"rs":0.59,"en":0.53},{"c":"A","e":"A2","n":"A-06","v":58,"at":0.48,"es":"rojo","m":[44,49,52,54,55,58],"rs":0.41,"en":0.35},{"c":"B","e":"B1","n":"B-01","v":156,"at":0.95,"es":"verde","m":[122,134,142,148,153,156],"rs":0.88,"en":0.62},{"c":"B","e":"B1","n":"B-02","v":129,"at":0.86,"es":"verde","m":[103,114,120,125,129,129],"rs":0.79,"en":0.44},{"c":"B","e":"B1","n":"B-03","v":104,"at":0.74,"es":"amarillo","m":[80,88,94,98,101,104],"rs":0.67,"en":0.71},{"c":"B","e":"B2","n":"B-04","v":141,"at":0.91,"es":"verde","m":[111,123,130,136,140,141],"rs":0.84,"en":0.53},{"c":"B","e":"B2","n":"B-05","v":93,"at":0.69,"es":"amarillo","m":[71,78,83,86,89,93],"rs":0.62,"en":0.35},{"c":"B","e":"B2","n":"B-06","v":47,"at":0.41,"es":"rojo","m":[37,40,43,45,46,47],"rs":0.34,"en":0.62},{"c":"C","e":"C1","n":"C-01","v":138,"at":0.89,"es":"verde","m":[110,122,129,134,138,138],"rs":0.82,"en":0.44},{"c":"C","e":"C1","n":"C-02","v":112,"at":0.82,"es":"verde","m":[86,95,101,105,108,112],"rs":0.75,"en":0.71},{"c":"C","e":"C1","n":"C-03","v":79,"at":0.63,"es":"amarillo","m":[62,69,73,76,78,79],"rs":0.56,"en":0.53},{"c":"C","e":"C2","n":"C-04","v":126,"at":0.87,"es":"verde","m":[96,106,112,117,121,126],"rs":0.8,"en":0.35},{"c":"C","e":"C2","n":"C-05","v":98,"at":0.72,"es":"amarillo","m":[76,84,89,93,96,98],"rs":0.65,"en":0.62},{"c":"C","e":"C2","n":"C-06","v":61,"at":0.55,"es":"rojo","m":[49,54,57,59,61,61],"rs":0.48,"en":0.44},{"c":"D","e":"D1","n":"D-01","v":152,"at":0.94,"es":"verde","m":[117,129,137,143,147,152],"rs":0.87,"en":0.71},{"c":"D","e":"D1","n":"D-02","v":118,"at":0.84,"es":"verde","m":[93,103,109,113,117,118],"rs":0.77,"en":0.53,"mg":["D","D","D","C","C","C"]},{"c":"D","e":"D1","n":"D-03","v":91,"at":0.68,"es":"amarillo","m":[69,76,81,84,87,91],"rs":0.61,"en":0.35},{"c":"D","e":"D2","n":"D-04","v":137,"at":0.9,"es":"verde","m":[107,118,125,130,134,137],"rs":0.83,"en":0.62},{"c":"D","e":"D2","n":"D-05","v":84,"at":0.61,"es":"amarillo","m":[67,74,78,82,84,84],"rs":0.54,"en":0.44},{"c":"D","e":"D2","n":"D-06","v":52,"at":0.44,"es":"rojo","m":[40,44,47,49,50,52],"rs":0.37,"en":0.71},{"c":"E","e":"E1","n":"E-01","v":144,"at":0.92,"es":"verde","m":[114,125,133,138,143,144],"rs":0.85,"en":0.53},{"c":"E","e":"E1","n":"E-02","v":117,"at":0.85,"es":"verde","m":[89,98,104,108,112,117],"rs":0.78,"en":0.35},{"c":"E","e":"E1","n":"E-03","v":88,"at":0.67,"es":"amarillo","m":[69,76,80,84,86,88],"rs":0.6,"en":0.62},{"c":"E","e":"E2","n":"E-04","v":131,"at":0.88,"es":"verde","m":[105,115,122,127,131,131],"rs":0.81,"en":0.44},{"c":"E","e":"E2","n":"E-05","v":95,"at":0.7,"es":"amarillo","m":[73,81,85,89,92,95],"rs":0.63,"en":0.71},{"c":"E","e":"E2","n":"E-06","v":55,"at":0.5,"es":"rojo","m":[43,48,51,53,55,55],"rs":0.43,"en":0.53},{"c":"F","e":"F1","n":"F-01","v":149,"at":0.93,"es":"verde","m":[113,125,132,138,143,149],"rs":0.86,"en":0.35},{"c":"F","e":"F1","n":"F-02","v":123,"at":0.86,"es":"verde","m":[96,106,112,117,121,123],"rs":0.79,"en":0.62},{"c":"F","e":"F1","n":"F-03","v":99,"at":0.73,"es":"amarillo","m":[79,87,92,96,99,99],"rs":0.66,"en":0.44},{"c":"F","e":"F2","n":"F-04","v":135,"at":0.89,"es":"verde","m":[104,115,121,127,131,135],"rs":0.82,"en":0.71},{"c":"F","e":"F2","n":"F-05","v":90,"at":0.65,"es":"amarillo","m":[71,78,83,87,89,90],"rs":0.58,"en":0.53},{"c":"F","e":"F2","n":"F-06","v":63,"at":0.57,"es":"rojo","m":[48,53,56,58,60,63],"rs":0.5,"en":0.35}];
+function el(n, at, parent){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, at){ var t = el('text', {x:x, y:y}, parent); t.textContent = s; for (var k in (at||{})) t.setAttribute(k, at[k]); return t; }
+function suma(n){ if (!n.children) return n.valor; var s = 0; n.children.forEach(function(c){ s += suma(c); }); return s; }
+function hojas(n, out){ out = out || []; if (!n.children) out.push(n); else n.children.forEach(function(c){ hojas(c, out); }); return out; }
+function tangentes(a, b, r){
+  var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), r1 = a.r + r, r2 = b.r + r;
+  if (d === 0 || d > r1 + r2 || d < Math.abs(r1 - r2)) return [];
+  var a2 = (d*d + r1*r1 - r2*r2) / (2*d), h2 = r1*r1 - a2*a2;
+  if (h2 < 0) return [];
+  var h = Math.sqrt(h2), xm = a.x + dx*a2/d, ym = a.y + dy*a2/d;
+  return [{x: xm - dy*h/d, y: ym + dx*h/d}, {x: xm + dy*h/d, y: ym - dx*h/d}];
+}
+function solapa(p, r, puestos){
+  for (var i = 0; i < puestos.length; i++){ var q = puestos[i];
+    if (Math.hypot(p.x - q.x, p.y - q.y) < q.r + r - 0.4) return true; }
+  return false;
+}
+function empaquetar(nodos){
+  var ord = nodos.slice().sort(function(a, b){ return b.r - a.r; });
+  var puestos = [];
+  ord.forEach(function(c, i){
+    if (i === 0){ c.x = 0; c.y = 0; puestos.push(c); return; }
+    if (i === 1){ c.x = puestos[0].r + c.r; c.y = 0; puestos.push(c); return; }
+    var mejor = null, mejorD = Infinity, a, b, s, p, d;
+    for (a = 0; a < puestos.length; a++) for (b = a + 1; b < puestos.length; b++){
+      var sols = tangentes(puestos[a], puestos[b], c.r);
+      for (s = 0; s < sols.length; s++){ p = sols[s];
+        if (solapa(p, c.r, puestos)) continue;
+        d = Math.hypot(p.x, p.y);
+        if (d < mejorD){ mejorD = d; mejor = p; }
+      }
+    }
+    if (!mejor){
+      for (a = 0; a < puestos.length; a++){ var q = puestos[a];
+        for (var k = 0; k < 12; k++){ var ang = k * Math.PI / 6;
+          var p2 = {x: q.x + Math.cos(ang) * (q.r + c.r), y: q.y + Math.sin(ang) * (q.r + c.r)};
+          if (solapa(p2, c.r, puestos)) continue;
+          d = Math.hypot(p2.x, p2.y);
+          if (d < mejorD){ mejorD = d; mejor = p2; }
+        }
+      }
+    }
+    if (!mejor){ var mx = 0; puestos.forEach(function(pp){ mx = Math.max(mx, pp.x + pp.r); }); mejor = {x: mx + c.r, y: 0}; }
+    c.x = mejor.x; c.y = mejor.y; puestos.push(c);
+  });
+  return puestos;
+}
+function arbol(mes){
+  var raiz = {id:'root', name:'Operación', children:[], nivel:0};
+  var porC = {};
+  DATOS.forEach(function(h){
+    var cart = (mes >= 0 && h.mg) ? h.mg[mes] : h.c;
+    var val = (mes >= 0) ? h.m[mes] : h.v;
+    if (!porC[cart]){ porC[cart] = {id:'C' + cart, name:'Cartera ' + cart, children:[], nivel:1, c:cart}; raiz.children.push(porC[cart]); }
+    var eq = porC[cart].children, e = null;
+    for (var i = 0; i < eq.length; i++) if (eq[i].name === 'Equipo ' + h.e){ e = eq[i]; break; }
+    if (!e){ e = {id:'E' + h.e, name:'Equipo ' + h.e, children:[], nivel:2, c:cart}; eq.push(e); }
+    e.children.push({id:'H' + h.n, name:h.n, valor:val, aTiempo:h.at, resueltas:h.rs, encuestas:h.en, estado:h.es, c:cart, nivel:3});
+  });
+  return raiz;
+}
+function packJerarquia(n){
+  if (!n.children || !n.children.length){ n.r = Math.sqrt(n.valor); n.x = 0; n.y = 0; return n; }
+  n.children.forEach(packJerarquia);
+  empaquetar(n.children);
+  var R = 0; n.children.forEach(function(c){ R = Math.max(R, Math.hypot(c.x, c.y) + c.r); });
+  n.r = R + 2; n.x = 0; n.y = 0; return n;
+}
+function absolutas(n, ox, oy, out){
+  n.ax = (ox || 0) + n.x; n.ay = (oy || 0) + n.y; out.push(n);
+  if (n.children) n.children.forEach(function(c){ absolutas(c, n.ax, n.ay, out); });
+  return out;
+}
+function ajuste(raiz, W, H, margen){
+  var k = Math.min((W - 2 * margen) / (2 * raiz.r), (H - 2 * margen) / (2 * raiz.r));
+  return {k:k, cx:W / 2, cy:H / 2};
+}
+var tip = document.getElementById('tip');
+function mostrarTip(html, x, y){ tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = Math.min(Math.max(x + 12, 4), 420) + 'px'; tip.style.top = Math.max(y + 10, 4) + 'px'; }
+function ocultarTip(){ tip.style.display = 'none'; }
+function tipHoja(n){ return '<b>' + n.name + '</b><br>' + n.valor + ' atendidas · A tiempo ' + Math.round(n.aTiempo * 100) + ' %<br>Cartera ' + n.c + ' · ' + (n.estado === 'verde' ? 'Cumple' : n.estado === 'amarillo' ? 'En riesgo' : 'No cumple'); }
+function svgPoint(svg, evt){ var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+
+
+var svg = document.getElementById('graf');
+var defs = el('defs', {}, svg);
+var grad = el('radialGradient', {id:'brillo', cx:'35%', cy:'30%', r:'75%'}, defs);
+el('stop', {offset:'0%', 'stop-color':'#fff', 'stop-opacity':0.75}, grad);
+el('stop', {offset:'55%', 'stop-color':'#fff', 'stop-opacity':0.12}, grad);
+el('stop', {offset:'100%', 'stop-color':'#000', 'stop-opacity':0.22}, grad);
+var hojas = DATOS.map(function(h){ return {name:h.n, valor:h.v, aTiempo:h.at, estado:h.es, c:h.c, r:Math.sqrt(h.v)}; });
+empaquetar(hojas);
+var R = 0; hojas.forEach(function(h){ R = Math.max(R, Math.hypot(h.x, h.y) + h.r); });
+var k = Math.min(560 / (2 * R), 300 / (2 * R));
+hojas.forEach(function(h){ h.bx = h.x * k; h.by = h.y * k; h.br = h.r * k; });
+var theta = 0.15, girando = true, raf = null, arrastrando = false, ultimoX = 0, seleccion = null;
+function dibujar(){
+  svg.querySelectorAll('g.esfera').forEach(function(g){ g.remove(); });
+  var lista = hojas.slice().sort(function(a, b){
+    var da = a.bx * Math.sin(theta) + a.by * Math.cos(theta);
+    var db = b.bx * Math.sin(theta) + b.by * Math.cos(theta);
+    return da - db;
+  });
+  lista.forEach(function(h){
+    var prof = (h.bx * Math.sin(theta) + h.by * Math.cos(theta)) / (R * k);
+    var sx = 320 + h.bx * Math.cos(theta);
+    var sy = 180 + h.by * 0.55 + h.bx * Math.sin(theta) * 0.28;
+    var esc = (seleccion === h ? 1.25 : 1) * (1 + 0.10 * prof);
+    var g = el('g', {'class':'esfera'}, svg);
+    el('circle', {cx:sx, cy:sy, r:h.br * esc, fill:PALETA[h.c], 'fill-opacity':0.92, stroke:'#fff', 'stroke-width':1.2}, g);
+    el('circle', {cx:sx - h.br * esc * 0.25, cy:sy - h.br * esc * 0.28, r:h.br * esc * 0.72, fill:'url(#brillo)'}, g);
+    if (h.br * esc > 24) txt(g, sx, sy + 4, h.name, {'text-anchor':'middle', 'font-size':11, 'font-weight':600, fill:'#fff', 'pointer-events':'none'});
+    g.style.cursor = 'pointer';
+    g.addEventListener('click', function(ev){
+      if (Math.abs(ev.clientX - ultimoX) > 4) return;
+      seleccion = (seleccion === h) ? null : h;
+      dibujar();
+      if (seleccion){ var r = g.getBoundingClientRect(), cr = svg.getBoundingClientRect(); mostrarTip(tipHoja(h), r.left - cr.left + r.width / 2, r.top - cr.top); }
+      else ocultarTip();
+    });
+  });
+}
+function paso(){ theta += 0.004; dibujar(); raf = requestAnimationFrame(paso); }
+function arrancar(){ if (!raf && girando && !RM && !document.hidden) raf = requestAnimationFrame(paso); }
+function parar(){ if (raf){ cancelAnimationFrame(raf); raf = null; } }
+svg.addEventListener('pointerdown', function(ev){ arrastrando = true; ultimoX = ev.clientX; parar(); svg.setPointerCapture(ev.pointerId); });
+svg.addEventListener('pointermove', function(ev){
+  if (!arrastrando) return;
+  theta += (ev.clientX - ultimoX) * 0.006;
+  ultimoX = ev.clientX;
+  dibujar();
+});
+svg.addEventListener('pointerup', function(){ arrastrando = false; arrancar(); });
+document.getElementById('btnPausa').addEventListener('click', function(){
+  girando = !girando;
+  this.textContent = girando ? 'Pausar giro' : 'Reanudar giro';
+  if (girando) arrancar(); else parar();
+});
+document.addEventListener('visibilitychange', function(){ if (document.hidden) parar(); else arrancar(); });
+dibujar(); arrancar();
+
+})();
+</script>
+</body>
+</html>

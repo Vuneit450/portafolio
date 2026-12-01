@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-detective — Encuentra el problema</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.rail{height:6px;background:#e4eaf2;border-radius:3px;overflow:hidden;margin:0 0 10px}
+.rail i{display:block;height:100%;background:#14b8d4;transition:width .45s ease}
+#stage{transition:opacity .45s ease}
+.pista{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.pista b{color:#14466b}
+.pista s{color:#9aa8bd}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button:disabled{background:#c6d2e0;cursor:default}
+.pistas{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pistas span{font-size:12.5px;background:#eef2f7;border-radius:20px;padding:5px 10px;color:#4a5a75}
+.pistas span.descartada{text-decoration:line-through;color:#9aa8bd;background:#f4f6f9}
+.pistas span.culpable{background:#fdeceb;color:#c0392b;font-weight:700}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+body.noanim #stage,body.noanim .rail i{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage,.rail i{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Encuentra el problema <code>relato-detective</code></h1>
+<p class="desc">Una investigación guiada: del síntoma al culpable en 5 pistas, descartando sospechosos en cada paso. Los descartados se tachan y se atenúan, no desaparecen.</p>
+<div class="demo">
+<div class="rail" aria-hidden="true"><i id="barra" style="width:20%"></i></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Investigación guiada en 5 pistas">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="pista" id="pista"></p>
+<div class="pistas" id="etiquetas"></div>
+<div class="ctrl">
+  <button id="sig">Siguiente pista →</button>
+  <button id="reiniciar">Volver a empezar</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Meta de NS: 90 %. El culpable se aísla y se le hace zoom; la prueba es su serie en el tiempo con la anomalía marcada.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-detective.js) ===== */
+LifeFX.efecto('relato-detective', { titulo: 'Encuentra el problema', para: ['barras-v', 'lineas', 'kpi'], costo: 'medio', descripcion: 'Investigación guiada del síntoma al culpable en 5 pistas: se divide por dimensión, se descarta lo que no explica nada, se aísla el peor grupo y se cierra con la prueba y la acción.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), pista = c.pista, etiq = c.etiq, barra = c.barra, sig = c.sig;
+  var COL = ['#0d2340', '#14b8d4', '#2a78d6', '#1baf7a', '#eda100', '#6250d6'];
+  var FRASES = [
+    'Pista 0 — El síntoma: el <b>NS está en 86 %</b>, 4 puntos bajo la meta de 90 %. ¿Dónde se pierde?',
+    'Pista 1 — ¿Es la hora? No: <s>la mañana, la tarde y la noche</s> marcan casi lo mismo. Sospechoso descartado.',
+    'Pista 2 — ¿Es la cartera? Sí: la <b>Cartera C marca 71 %</b> mientras las demás están en 88–93 %.',
+    'Pista 3 — El sospechoso: dentro de la C, el <b>Equipo 3 marca 64 %</b>. Los demás equipos están en 80–90 %.',
+    'Pista 4 — La prueba: la espera del Equipo 3 <b>subió desde el día 12</b> y no bajó. Acción: revisar su cola.'
+  ];
+  var ETIQ = ['Síntoma', 'Hora · descartada', 'Cartera C', 'Equipo 3', 'Día 12'];
+  function txt(x, y, s, a, f) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); t.textContent = s; return t; }
+  function barras(datos, yBase, esc, resaltar) {
+    datos.forEach(function (d, i) {
+      var h = d[1] * esc, x = 70 + i * 95;
+      var dim = resaltar != null && i !== resaltar;
+      stage.appendChild(u.mk('rect', { x: x, y: yBase - h, width: 60, height: h, rx: 4, fill: dim ? '#c6d2e0' : COL[i % COL.length], opacity: dim ? 0.55 : 1 }));
+      stage.appendChild(txt(x + 30, yBase + 20, d[0]));
+      var vl = txt(x + 30, yBase - h + 20, d[1] + '%'); vl.setAttribute('fill', '#fff'); vl.setAttribute('font-weight', '700'); stage.appendChild(vl);
+    });
+  }
+  function meta(y) { stage.appendChild(u.mk('line', { x1: 50, y1: y, x2: 620, y2: y, stroke: '#1baf7a', 'stroke-dasharray': '5 4', 'stroke-width': 2 })); stage.appendChild(txt(615, y - 8, 'meta 90 %', 'end', '#1baf7a')); }
+  function dibuja(p) {
+    stage.innerHTML = '';
+    if (p === 0) {
+      stage.appendChild(u.mk('rect', { x: 170, y: 60, width: 300, height: 160, rx: 10, fill: '#0d2340' }));
+      var a = txt(320, 130, 'NS 86 %'); a.setAttribute('fill', '#fff'); a.setAttribute('font-size', '34'); a.setAttribute('font-weight', '700'); stage.appendChild(a);
+      var b = txt(320, 165, 'meta 90 % · faltan 4 puntos'); b.setAttribute('fill', '#14b8d4'); stage.appendChild(b);
+      stage.appendChild(txt(320, 285, 'El síntoma'));
+    } else if (p === 1) {
+      meta(250 - 90 * 2);
+      barras([['Mañana', 86], ['Tarde', 85], ['Noche', 87], ['Madrugada', 85]], 250, 2, null);
+      stage.appendChild(txt(320, 20, 'NS por hora: todas iguales'));
+    } else if (p === 2) {
+      meta(250 - 90 * 2);
+      barras([['A', 92], ['B', 90], ['C', 71], ['D', 89], ['E', 88], ['F', 91]], 250, 2, 2);
+      stage.appendChild(txt(320, 20, 'NS por cartera: la C se separa'));
+    } else if (p === 3) {
+      meta(250 - 90 * 2);
+      barras([['Eq 1', 88], ['Eq 2', 84], ['Eq 3', 64], ['Eq 4', 80], ['Eq 5', 82]], 250, 2, 2);
+      stage.appendChild(txt(320, 20, 'Cartera C por equipo: el Equipo 3'));
+    } else {
+      var DIAS = [18, 19, 18, 20, 19, 20, 21, 20, 19, 20, 21, 34, 38, 36, 40, 39, 41, 38, 40, 42, 39, 41, 38, 40, 39, 41, 40, 38, 41, 39];
+      var pts = DIAS.map(function (v, i) { return [40 + i * 19, 250 - v * 4.4]; });
+      stage.appendChild(u.mk('polyline', { points: pts.map(function (q) { return q.join(','); }).join(' '), fill: 'none', stroke: '#eb6834', 'stroke-width': 3 }));
+      var q = pts[11]; stage.appendChild(u.mk('circle', { cx: q[0], cy: q[1], r: 7, fill: '#eb6834', stroke: '#fff', 'stroke-width': 2 }));
+      stage.appendChild(txt(q[0], q[1] - 14, 'día 12'));
+      stage.appendChild(txt(320, 20, 'Espera media del Equipo 3 (segundos por día)'));
+      stage.appendChild(txt(320, 285, 'La anomalía: subió el día 12 y no bajó'));
+    }
+  }
+  var paso = 0;
+  function renderEtiq() {
+    etiq.innerHTML = '';
+    ETIQ.forEach(function (e, i) {
+      var s = document.createElement('span');
+      s.textContent = (i + 1) + ' · ' + e;
+      if (i === 1 && paso >= 1) s.className = 'descartada';
+      if (i >= 2 && i === paso) s.className = 'culpable';
+      etiq.appendChild(s);
+    });
+  }
+  function ir(p) {
+    paso = Math.max(0, Math.min(4, p));
+    if (document.body.classList.contains('noanim')) { dibuja(paso); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { dibuja(paso); stage.style.opacity = 1; }, 220);
+    }
+    pista.innerHTML = FRASES[paso];
+    barra.style.width = ((paso + 1) / 5 * 100) + '%';
+    sig.disabled = paso === 4;
+    renderEtiq();
+  }
+  sig.addEventListener('click', function () { ir(paso + 1); });
+  c.reiniciar.addEventListener('click', function () { ir(0); });
+  dibuja(0); pista.innerHTML = FRASES[0]; renderEtiq();
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-detective'].aplicar({
+  svg: document.getElementById('demo'), pista: document.getElementById('pista'),
+  etiq: document.getElementById('etiquetas'), barra: document.getElementById('barra'),
+  sig: document.getElementById('sig'), reiniciar: document.getElementById('reiniciar'), u: LifeFX.u
+});
+</script>
+</body>
+</html>

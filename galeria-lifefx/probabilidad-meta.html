@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Probabilidad de meta — Incertidumbre · LifeFX</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px 16px 40px; display: flex; justify-content: center; }
+  .card { background: #ffffff; border-radius: 14px; box-shadow: 0 2px 10px rgba(18, 53, 91, .08); max-width: 720px; width: 100%; padding: 24px 24px 18px; }
+  h1 { font-size: 22px; line-height: 1.25; color: #12355b; margin-bottom: 6px; }
+  .desc { font-size: 14px; line-height: 1.55; color: #43536b; margin-bottom: 16px; }
+  .desc b { color: #142033; }
+  .stat { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 14px; }
+  .stat .item { font-size: 12.5px; color: #6b7a8c; }
+  .stat .item b { display: block; font-size: 19px; color: #0D2340; margin-top: 2px; }
+  .stat .item b.ok { color: #1baf7a; }
+  .chart-wrap { position: relative; width: 100%; }
+  svg { display: block; width: 100%; height: auto; }
+  .axis { stroke: #c9d4de; stroke-width: 1; }
+  .grid { stroke: #e6ebf0; stroke-width: 1; }
+  .tick { font-size: 10.5px; fill: #6b7a8c; font-family: system-ui, sans-serif; }
+  .axis-label { font-size: 11px; fill: #43536b; font-family: system-ui, sans-serif; }
+  .area-below { fill: rgba(235, 104, 52, .30); }
+  .area-above { fill: rgba(27, 175, 122, .30); }
+  .line-p { fill: none; stroke: #0D2340; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .line50 { stroke: #8a97a6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .line50-label { font-size: 10.5px; fill: #6b7a8c; font-family: system-ui, sans-serif; letter-spacing: .04em; }
+  .mark-dot { fill: #1baf7a; stroke: #ffffff; stroke-width: 2; }
+  .mark-label { font-size: 11.5px; font-weight: 700; fill: #1baf7a; font-family: system-ui, sans-serif; }
+  .hover-dot { fill: #12355b; stroke: #ffffff; stroke-width: 2; }
+  .guide { stroke: #12355b; stroke-width: 1; stroke-dasharray: 3 3; opacity: .45; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 12.5px; color: #43536b; }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 22px; height: 10px; border-radius: 3px; display: inline-block; }
+  .tooltip { position: absolute; pointer-events: none; background: #12355b; color: #ffffff; font-size: 12.5px; line-height: 1.5; padding: 8px 11px; border-radius: 8px; box-shadow: 0 4px 14px rgba(18, 53, 91, .3); opacity: 0; transform: translate(-50%, -115%); transition: opacity .15s ease; white-space: nowrap; z-index: 2; }
+  .tooltip.show { opacity: 1; }
+  .tooltip .t-title { font-weight: 700; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; opacity: .8; }
+  .tooltip .t-val { font-weight: 700; font-size: 15px; }
+  .tooltip .t-range { opacity: .9; }
+  .foot { margin-top: 16px; font-size: 11.5px; color: #8a97a6; text-align: right; }
+  .foot b { color: #6b7a8c; }
+  .reveal { clip-path: inset(0 100% 0 0); transition: clip-path 1.2s cubic-bezier(.4, 0, .2, 1); }
+  .reveal.go { clip-path: inset(0 0 0 0); }
+  .fade-in { opacity: 0; transition: opacity .8s ease .7s; }
+  .fade-in.go { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal, .fade-in { transition: none; clip-path: none; opacity: 1; }
+    .tooltip { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Probabilidad de meta · ¿Llegamos?</h1>
+    <p class="desc">La probabilidad de cerrar en meta (<b>P(valor final ≥ meta)</b>) día a día. Cuando cruza el <b>50 %</b> el área cambia de color y el día en que la meta queda asegurada queda marcado: es la única pregunta que importa, leída como un semáforo en el tiempo. Datos de ejemplo.</p>
+
+    <div class="stat">
+      <div class="item">Meta del mes<b>150</b></div>
+      <div class="item">Probabilidad hoy<b id="pHoy">—</b></div>
+      <div class="item">Meta asegurada<b id="diaAseg" class="ok">—</b></div>
+    </div>
+
+    <div class="chart-wrap" id="wrap">
+      <svg id="chart" viewBox="0 0 640 360" role="img" aria-label="Probabilidad de cerrar en meta día a día, del 30 al 90 por ciento">
+        <g id="grid"></g>
+        <g id="areas" class="reveal"></g>
+        <g id="lines" class="reveal"></g>
+        <g id="marks" class="fade-in"></g>
+        <g id="hoverLayer"></g>
+        <g id="labels"></g>
+      </svg>
+      <div class="tooltip" id="tip" role="status"></div>
+    </div>
+
+    <div class="legend">
+      <span><i class="sw" style="background:rgba(235,104,52,.35)"></i> P &lt; 50 % · en duda</span>
+      <span><i class="sw" style="background:rgba(27,175,122,.35)"></i> P ≥ 50 % · en camino</span>
+    </div>
+
+    <p class="foot">Plantilla LifeFX · <b>BINATSA</b></p>
+  </main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 640, H = 360, L = 48, R = 18, T = 18, B = 42;
+  var PLOT_W = W - L - R, PLOT_H = H - T - B;
+  var N = 30, META = 150;
+  var fmt = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  var pct = new Intl.NumberFormat("es-MX", { style: "percent", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+  /* Normal acumulada (aprox. Abramowitz–Stegun) */
+  function ncdf(x) {
+    var t = 1 / (1 + 0.2316419 * Math.abs(x));
+    var d = 0.3989423 * Math.exp(-x * x / 2);
+    var p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return x > 0 ? 1 - p : p;
+  }
+  /* P(día): la media del cierre sube de 132 a 168 y la desviación se achica al acercarse el cierre */
+  var probs = [];
+  for (var i = 0; i < N; i++) {
+    var m = 132 + (168 - 132) * (i / (N - 1));
+    var s = 22 - 12 * (i / (N - 1));
+    probs.push(1 - ncdf((META - m) / s));
+  }
+  var cross = -1;
+  for (var c = 0; c < N; c++) { if (probs[c] >= 0.5) { cross = c; break; } }
+
+  document.getElementById("pHoy").textContent = pct.format(probs[N - 1]);
+  document.getElementById("diaAseg").textContent = cross >= 0 ? "Día " + (cross + 1) : "Aún no";
+
+  function X(i) { return L + (i / (N - 1)) * PLOT_W; }
+  function Y(p) { return T + (1 - p) * PLOT_H; } /* 0..1 */
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function smooth(pts) {
+    var d = "M " + pts[0][0].toFixed(1) + " " + pts[0][1].toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += " C " + c1x.toFixed(1) + " " + c1y.toFixed(1) + ", " + c2x.toFixed(1) + " " + c2y.toFixed(1) + ", " + p2[0].toFixed(1) + " " + p2[1].toFixed(1);
+    }
+    return d;
+  }
+
+  var grid = document.getElementById("grid");
+  var areasG = document.getElementById("areas");
+  var linesG = document.getElementById("lines");
+  var marksG = document.getElementById("marks");
+  var labelsG = document.getElementById("labels");
+  var svg = document.getElementById("chart");
+
+  var steps = 4, g;
+  for (g = 0; g <= steps; g++) {
+    var pv = g / steps, y = Y(pv);
+    el("line", { x1: L, y1: y, x2: W - R, y2: y, "class": "grid" }, grid);
+    var t = el("text", { x: L - 8, y: y + 3.5, "text-anchor": "end", "class": "tick" }, grid);
+    t.textContent = pct.format(pv);
+  }
+  el("line", { x1: L, y1: T + PLOT_H, x2: W - R, y2: T + PLOT_H, "class": "axis" }, grid);
+  [0, 9, 19, 29].forEach(function (i) {
+    var tx = el("text", { x: X(i), y: H - 22, "text-anchor": "middle", "class": "tick" }, grid);
+    tx.textContent = "Día " + (i + 1);
+  });
+  var lab = el("text", { x: L + PLOT_W / 2, y: H - 6, "text-anchor": "middle", "class": "axis-label" }, grid);
+  lab.textContent = "Días del mes · probabilidad de cerrar en meta";
+
+  /* Línea del 50 % */
+  el("line", { x1: L, y1: Y(0.5), x2: W - R, y2: Y(0.5), "class": "line50" }, grid);
+  var l50 = el("text", { x: W - R - 4, y: Y(0.5) - 6, "text-anchor": "end", "class": "line50-label" }, grid);
+  l50.textContent = "50 %";
+
+  /* Áreas: una por tramo de color, partidas en el cruce */
+  function areaPath(from, to) {
+    var pts = [];
+    for (var i = from; i <= to; i++) pts.push([X(i), Y(probs[i])]);
+    var d = smooth(pts);
+    d += " L " + X(to).toFixed(1) + " " + (T + PLOT_H) + " L " + X(from).toFixed(1) + " " + (T + PLOT_H) + " Z";
+    return d;
+  }
+  if (cross > 0) {
+    el("path", { d: areaPath(0, cross), "class": "area-below" }, areasG);
+    el("path", { d: areaPath(cross, N - 1), "class": "area-above" }, areasG);
+  } else {
+    el("path", { d: areaPath(0, N - 1), "class": "area-below" }, areasG);
+  }
+  var pts = [];
+  for (var p = 0; p < N; p++) pts.push([X(p), Y(probs[p])]);
+  el("path", { d: smooth(pts), "class": "line-p" }, linesG);
+
+  /* Marca del cruce */
+  if (cross >= 0) {
+    el("circle", { cx: X(cross), cy: Y(probs[cross]), r: 6, "class": "mark-dot" }, marksG);
+    var mt = el("text", { x: Math.min(X(cross) + 10, W - 150), y: Y(probs[cross]) - 12, "class": "mark-label" }, marksG);
+    mt.textContent = "Meta asegurada · Día " + (cross + 1);
+  }
+
+  /* Hover */
+  var wrap = document.getElementById("wrap");
+  var tip = document.getElementById("tip");
+  var hoverLayer = document.getElementById("hoverLayer");
+  var guide = el("line", { x1: 0, y1: T, x2: 0, y2: T + PLOT_H, "class": "guide", visibility: "hidden" }, hoverLayer);
+  var hdot = el("circle", { r: 5, "class": "hover-dot", visibility: "hidden" }, hoverLayer);
+  svg.addEventListener("mousemove", function (evt) {
+    var r = svg.getBoundingClientRect();
+    var px = (evt.clientX - r.left) * (W / r.width);
+    var idx = Math.round((px - L) / PLOT_W * (N - 1));
+    idx = Math.max(0, Math.min(N - 1, idx));
+    guide.setAttribute("x1", X(idx)); guide.setAttribute("x2", X(idx));
+    guide.setAttribute("visibility", "visible");
+    hdot.setAttribute("cx", X(idx)); hdot.setAttribute("cy", Y(probs[idx]));
+    hdot.setAttribute("visibility", "visible");
+    tip.innerHTML = '<div class="t-title">Día ' + (idx + 1) + '</div>' +
+      '<div class="t-val">' + pct.format(probs[idx]) + '</div>' +
+      '<div class="t-range">' + (probs[idx] >= 0.5 ? "En camino · P ≥ 50 %" : "En duda · P &lt; 50 %") + '</div>';
+    var wr = wrap.getBoundingClientRect();
+    tip.style.left = ((evt.clientX - wr.left) / wr.width * 100) + "%";
+    tip.style.top = ((Y(probs[idx]) / H) * 100) + "%";
+    tip.classList.add("show");
+  });
+  svg.addEventListener("mouseleave", function () {
+    tip.classList.remove("show");
+    guide.setAttribute("visibility", "hidden");
+    hdot.setAttribute("visibility", "hidden");
+  });
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function start() {
+    document.getElementById("areas").classList.add("go");
+    document.getElementById("lines").classList.add("go");
+    document.getElementById("marks").classList.add("go");
+  }
+  if (reduced) { start(); }
+  else { requestAnimationFrame(function () { requestAnimationFrame(start); }); }
+})();
+</script>
+</body>
+</html>

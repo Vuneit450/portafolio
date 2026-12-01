@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · relato-semana — Una semana en el piso, día a día</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.dias{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.dias button{padding:8px 10px;font-size:13px}
+.dias button[aria-current="true"]{background:#14b8d4;color:#0d2340;font-weight:700}
+.frase{font-size:15px;color:#0d2340;margin:10px 2px 0;min-height:44px}
+.frase b{color:#14466b}
+.ctrl{margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 12px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.flecha{background:#e4eaf2;color:#0d2340}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+#stage{transition:opacity .45s ease}
+body.noanim #stage{transition:none!important}
+@media (prefers-reduced-motion: reduce){#stage{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>historia por pasos</span></header>
+<main>
+<h1>Una semana en el piso, día a día <code>relato-semana</code></h1>
+<p class="desc">Una semana contada día por día: cada día tiene su heatmap día×hora, sus barras y su frase. El paso final muestra la semana completa como resumen, los 7 días en una fila.</p>
+<div class="demo">
+<div class="dias" id="dias"></div>
+<svg id="demo" viewBox="0 0 640 300" role="img" aria-label="Heatmap del día y barras por hora">
+  <g id="stage" font-family="inherit" font-size="13" fill="#4a5a75"></g>
+</svg>
+<p class="frase" id="frase"></p>
+<div class="ctrl">
+  <button class="flecha" id="ant" aria-label="Día anterior">←</button>
+  <button id="play">▶ Reproducir</button>
+  <button class="flecha" id="sig" aria-label="Día siguiente">→</button>
+  <button id="cierre">Semana completa</button>
+</div>
+</div>
+<p class="nota"><b>Datos de ejemplo genéricos.</b> Autoplay: 3 s por día. Semana tipo: pico el lunes, valle el miércoles y recuperación el viernes.</p>
+</main>
+<script>
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+FX.u={NS:NS,mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}};
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/relato-semana.js) ===== */
+LifeFX.efecto('relato-semana', { titulo: 'Una semana en el piso, día a día', para: ['heatmap', 'barras-v', 'tiempo'], costo: 'medio', descripcion: 'Una semana contada día por día: cada día su heatmap día×hora, sus barras y su frase; el cierre muestra la semana completa en una fila.', aplicar: function (c) {
+  var u = c.u, stage = c.svg.querySelector('#stage'), frase = c.frase, diasEl = c.dias;
+  // Atenciones por hora (8–19 h) para cada día; la última fila es el total del día.
+  var SEM = [
+    { n: 'Lunes', h: [8, 14, 22, 30, 26, 20, 16, 24, 28, 18, 12, 8], f: 'El <b>lunes fue el pico</b> de la semana: 206 atenciones, la mayoría antes del mediodía.' },
+    { n: 'Martes', h: [7, 12, 18, 24, 22, 18, 14, 20, 22, 16, 10, 7], f: 'El martes bajó un poco: <b>190 atenciones</b>, sin sobresaltos.' },
+    { n: 'Miércoles', h: [5, 9, 14, 18, 16, 12, 10, 14, 16, 12, 8, 5], f: 'El <b>miércoles fue el valle</b>: 139 atenciones, el día más flojo.' },
+    { n: 'Jueves', h: [6, 11, 16, 22, 20, 16, 13, 18, 20, 14, 9, 6], f: 'El jueves repunta: <b>171 atenciones</b> y la tarde más cargada.' },
+    { n: 'Viernes', h: [8, 13, 20, 28, 24, 19, 15, 22, 26, 17, 11, 7], f: 'El <b>viernes se recupera</b>: 210 atenciones, casi como el lunes.' },
+    { n: 'Sábado', h: [4, 7, 10, 13, 12, 9, 7, 10, 11, 8, 5, 3], f: 'El sábado es corto: <b>99 atenciones</b> con medio equipo.' },
+    { n: 'Domingo', h: [3, 5, 8, 10, 9, 7, 5, 8, 9, 6, 4, 2], f: 'El domingo cierra suave: <b>76 atenciones</b>, guardia mínima.' }
+  ];
+  var HORAS = ['8h', '9h', '10h', '11h', '12h', '13h', '14h', '15h', '16h', '17h', '18h', '19h'];
+  function txt(x, y, s, a, f, sz, w) { var t = u.mk('text', { x: x, y: y, 'text-anchor': a || 'middle' }); if (f) t.setAttribute('fill', f); if (sz) t.setAttribute('font-size', sz); if (w) t.setAttribute('font-weight', w); t.textContent = s; return t; }
+  function color(v) {
+    // Escala de calor: claro → cian → azul oscuro.
+    var t = Math.min(1, v / 30);
+    if (t < 0.33) return '#d9ecf7';
+    if (t < 0.66) return '#14b8d4';
+    return '#0d2340';
+  }
+  function dibujaDia(i) {
+    stage.innerHTML = '';
+    var d = SEM[i], tot = d.h.reduce(function (a, b) { return a + b; }, 0);
+    stage.appendChild(txt(320, 22, d.n + ' · ' + tot + ' atenciones'));
+    // Heatmap: una fila de 12 celdas (horas).
+    d.h.forEach(function (v, j) {
+      var x = 50 + j * 46;
+      stage.appendChild(u.mk('rect', { x: x, y: 50, width: 42, height: 42, rx: 6, fill: color(v) }));
+      var t = txt(x + 21, 76, String(v)); t.setAttribute('fill', v > 18 ? '#fff' : '#0d2340'); t.setAttribute('font-weight', '700'); stage.appendChild(t);
+      stage.appendChild(txt(x + 21, 108, HORAS[j]));
+    });
+    // Barras por hora.
+    d.h.forEach(function (v, j) {
+      var h = v * 4, x = 50 + j * 46;
+      stage.appendChild(u.mk('rect', { x: x + 6, y: 250 - h, width: 30, height: h, rx: 3, fill: '#2a78d6' }));
+    });
+    stage.appendChild(txt(320, 285, 'Heatmap día×hora (arriba) y barras por hora (abajo)'));
+  }
+  function dibujaCierre() {
+    stage.innerHTML = '';
+    stage.appendChild(txt(320, 22, 'La semana completa · 1.091 atenciones'));
+    SEM.forEach(function (d, i) {
+      var tot = d.h.reduce(function (a, b) { return a + b; }, 0), h = tot * 0.8, x = 60 + i * 80;
+      stage.appendChild(u.mk('rect', { x: x, y: 250 - h, width: 50, height: h, rx: 4, fill: i === 0 ? '#0d2340' : i === 2 ? '#eda100' : '#14b8d4' }));
+      stage.appendChild(txt(x + 25, 240 - h, String(tot), 'middle', null, null, '700'));
+      stage.appendChild(txt(x + 25, 270, d.n.slice(0, 3)));
+    });
+    stage.appendChild(txt(320, 285, 'Cierre: la semana cerró 2 pts arriba de la anterior'));
+  }
+  var paso = 0, timer = null;
+  SEM.forEach(function (d, i) {
+    var b = document.createElement('button');
+    b.textContent = d.n.slice(0, 2).toUpperCase();
+    b.setAttribute('aria-label', d.n);
+    b.addEventListener('click', function () { parar(); ir(i); });
+    diasEl.appendChild(b);
+  });
+  function ir(i) {
+    paso = Math.max(0, Math.min(7, i));
+    var render = function () { if (paso === 7) dibujaCierre(); else dibujaDia(paso); };
+    if (document.body.classList.contains('noanim')) { render(); } else {
+      stage.style.opacity = 0;
+      setTimeout(function () { render(); stage.style.opacity = 1; }, 220);
+    }
+    frase.innerHTML = paso === 7
+      ? 'Cierre — <b>la semana cerró 2 pts arriba de la anterior</b>: pico el lunes, valle el miércoles, recuperación el viernes.'
+      : SEM[paso].f;
+    Array.prototype.forEach.call(diasEl.querySelectorAll('button'), function (b, j) { b.setAttribute('aria-current', String(j === paso)); });
+  }
+  function parar() { if (timer) { clearInterval(timer); timer = null; c.play.textContent = '▶ Reproducir'; } }
+  c.play.addEventListener('click', function () {
+    if (timer) { parar(); return; }
+    c.play.textContent = '⏸ Pausa';
+    timer = setInterval(function () {
+      if (document.hidden) return;
+      if (paso >= 7) { parar(); return; }
+      ir(paso + 1);
+    }, 3000);
+  });
+  c.ant.addEventListener('click', function () { parar(); ir(paso - 1); });
+  c.sig.addEventListener('click', function () { parar(); ir(paso + 1); });
+  c.cierre.addEventListener('click', function () { parar(); ir(7); });
+  dibujaDia(0); frase.innerHTML = SEM[0].f;
+  diasEl.querySelectorAll('button')[0].setAttribute('aria-current', 'true');
+} });
+/* ===== FIN EFECTO ===== */
+LifeFX.efectos['relato-semana'].aplicar({
+  svg: document.getElementById('demo'), frase: document.getElementById('frase'),
+  dias: document.getElementById('dias'), play: document.getElementById('play'),
+  ant: document.getElementById('ant'), sig: document.getElementById('sig'),
+  cierre: document.getElementById('cierre'), u: LifeFX.u
+});
+</script>
+</body>
+</html>
