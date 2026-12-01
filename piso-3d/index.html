@@ -88,15 +88,25 @@
          columna y el escenario llena el alto restante del viewport.
          La ficha (asesor, área o Misiones) es un overlay absoluto
          dentro de .scene-wrap (derecha, arriba): el canvas nunca se
-         estrecha al abrirla. La leyenda pasa a la esquina superior
-         izquierda para no quedar bajo la ficha. */
+         estrecha al abrirla. La leyenda va en la esquina inferior
+         derecha: arriba a la izquierda tapaba el rótulo
+         «ASISTENCIAS» del canvas 2D (S-11 P4; en viewports ≲1670 px
+         el lienzo se estrecha y el título cae bajo el panel, que es
+         de ancho fijo en px) y la etiqueta de suelo en 3D. Abajo a
+         la derecha no tapa ningún rótulo ni escritorio (la fila
+         inferior son áreas, sin escritorios) y no choca con la
+         ficha (arriba a la derecha) ni con el aviso (abajo a la
+         izquierda: su max-width deja 160 px libres a la derecha,
+         el ancho de la leyenda + márgenes, para que no se toquen
+         en viewports angostos). En móvil sigue la tira inferior
+         completa. */
       .stage{flex:1;min-height:0;display:flex;flex-direction:column}
       .scene-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);flex:1;min-height:0;display:flex;flex-direction:column}
       .scene-wrap{position:relative;flex:1;min-height:420px;background:#101c24}
       @media (max-width:640px){ .scene-wrap{min-height:340px} }
       .scene-wrap canvas{display:block}
-      .scene-hint{position:absolute;left:10px;bottom:10px;background:rgba(10,22,29,.82);color:#e8eff2;font-size:.78rem;padding:6px 10px;border-radius:8px;pointer-events:none;max-width:78%}
-      .legend{position:absolute;left:10px;top:10px;background:rgba(10,22,29,.82);color:#e8eff2;border-radius:8px;padding:8px 10px;font-size:.78rem}
+      .scene-hint{position:absolute;left:10px;bottom:10px;background:rgba(10,22,29,.82);color:#e8eff2;font-size:.78rem;padding:6px 10px;border-radius:8px;pointer-events:none;max-width:calc(100% - 160px)}
+      .legend{position:absolute;right:10px;bottom:10px;background:rgba(10,22,29,.82);color:#e8eff2;border-radius:8px;padding:8px 10px;font-size:.78rem}
       .legend div{display:flex;gap:7px;align-items:center;margin:2px 0}
       .dot{width:10px;height:10px;border-radius:50%;flex:none}
       @media (max-width:640px){
@@ -708,7 +718,10 @@ function setFiltro(id){
    Guardarraíl de muestra chica (atendidas < 20): el asesor NO
    entra en ningún top 5 (su cifra es ruido, no un problema real);
    queda atenuado como el resto, sin anillo. Sin dato en NS:
-   sin anillo, atenuado como el resto, nunca rojo. */
+   sin anillo, atenuado como el resto, nunca rojo. Umbral único
+   ≥ 20, el mismo de las guardas de medallas (guardaMedalla); la
+   ficha y la proyección muestran el n junto al NS (nsConN) y el
+   tooltip lo marca "muestra chica". */
 var modoApoyo=false, apoyoClasif=null, apoyoIds={}, apoyoRol={};
 function clasificarApoyo(){
   var conNs=ASESORES.filter(function(a){ return a.ns!==null && a.ns!==undefined; });
@@ -728,14 +741,26 @@ function motivoApoyo(a){
   if(!p) for(i=0;i<apoyoClasif.mejores.length;i++) if(apoyoClasif.mejores[i].id===a.id){ p=apoyoClasif.mejores[i]; rol='mejor'; break; }
   if(!p){
     if(a.ns!==null && a.ns!==undefined && (a.atendidas||0)<20)
-      return {txt:'NS '+fmtPct1(a.ns.toFixed(1))+' % · muestra chica', rol:'chica'};
+      return {txt:'NS '+fmtPct1(a.ns.toFixed(1))+' % (n='+fmt(a.atendidas)+') · muestra chica', rol:'chica'};
     return null;
   }
   var txt;
   if(rol==='peor') txt='NS '+fmtPct1(p.ns.toFixed(1))+' % · '+(p.pos===1?'el más bajo del piso':('el '+p.pos+'.º más bajo del piso'));
   else txt='NS '+fmtPct1(p.ns.toFixed(1))+' % · entre los 5 mejores del piso';
-  if(p.chica) txt+=' · muestra chica';
   return {txt:txt, rol:rol};
+}
+/* NS con su n (ficha, proyección): el NS con muestra chica
+   (< 20 atendidas) es ruido — se muestra siempre junto a su n y
+   se marca "muestra chica". Umbral único ≥ 20, el mismo de las
+   guardas de medallas (guardaMedalla) y del top-5 de Apoyo
+   (clasificarApoyo). Devuelve null si no hay NS. */
+function nsConN(o){
+  if(!o||o.ns===null||o.ns===undefined) return null;
+  var at=(typeof o.atendidas==='number')?o.atendidas:null;
+  var t='<b class="mono">'+fmtPct1(o.ns.toFixed(1))+' %</b>';
+  if(at!==null) t+=' (n='+fmt(at)+')';
+  if(at!==null&&at<20) t+=' <span class="sindato">· muestra chica</span>';
+  return t;
 }
 function leyendaApoyoHtml(){
   if(!apoyoClasif) return '<div>NS sin dato en el JSON</div>';
@@ -868,7 +893,7 @@ function contenidoFicha(a){
     filaKv('% atendidas', sindatoHtml())+
     filaKv('Abandonadas', sindatoHtml())+
     filaKv('Demoradas', '<b class="mono">'+fmt(a.demoradas)+'</b>')+
-    filaKv('Nivel de servicio', a.ns===null||a.ns===undefined?sindatoHtml():('<b class="mono">'+fmtPct1(a.ns.toFixed(1))+' %</b>'))+
+    filaKv('Nivel de servicio', nsConN(a)||sindatoHtml())+
     filaKv('TMO', '<b class="mono">'+fmtTMO(a.tmo)+'</b>')+
     filaKv('ASA', a.asa===null||a.asa===undefined?sindatoHtml():('<b class="mono">'+fmt(a.asa)+' s</b>'))+
     filaKv('Espera media', a.esperaMedia===null||a.esperaMedia===undefined?sindatoHtml():('<b class="mono">'+fmt(a.esperaMedia)+' s</b>'))+
@@ -1415,7 +1440,7 @@ function contenidoProyeccion(a){
   if(trofeos.length) h+='<div class="proy-insignias">'+trofeos.join(' · ')+'</div>';
   h+='<div class="proy-mets">'+
     metProy('Atendidas', '<b class="mono">'+fmt(src.atendidas)+'</b>')+
-    metProy('Nivel de servicio', src.ns===null||src.ns===undefined?'sin dato':'<b class="mono">'+fmtPct1(src.ns.toFixed(1))+' %</b>')+
+    metProy('Nivel de servicio', nsConN(src)||'sin dato')+
     metProy('TMO', '<b class="mono">'+fmtTMO(src.tmo||0)+'</b>')+
     metProy('ASA', src.asa===null||src.asa===undefined?'sin dato':'<b class="mono">'+fmt(src.asa)+' s</b>')+
     metProy('FCR', src.fcr===null||src.fcr===undefined?'sin dato':'<b class="mono">'+fmtPct1(src.fcr.toFixed(1))+' %</b>')+
@@ -1526,7 +1551,7 @@ function carteraDe(id){
 }
 function tooltipHtml(a){
   var c=carteraDe(a.cartera);
-  var seg=(a.ns===null||a.ns===undefined)?(' · TMO '+fmtTMO(a.tmo)):(' · NS '+fmtPct1(a.ns.toFixed(1))+' %');
+  var seg=(a.ns===null||a.ns===undefined)?(' · TMO '+fmtTMO(a.tmo)):(' · NS '+fmtPct1(a.ns.toFixed(1))+' %'+((typeof a.atendidas==='number'&&a.atendidas<20)?' · muestra chica':''));
   return '<b>'+a.nombre+'</b><br><span class="dot" style="background:'+c.css+'"></span> '+c.corto+' · '+fmt(a.atendidas)+' at.'+seg;
 }
 function posicionarTooltip(div,x,y){
