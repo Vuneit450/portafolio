@@ -2210,22 +2210,51 @@ function lanzarExamen(forzado){
       if(res.bloqueado){ pasoBloqueado(res.mensaje); return; }
       intento = res.intento === 2 ? 2 : 1;
       var prog = leerProgreso()[identidadClave];
-      if(prog && prog.intento === intento && prog.enCurso){
-        ronda = prog.ronda || 1;
+      /* F3 (2026-12-01): reanudar la MISMA ronda. Antes, un recargo a mitad
+         de ronda regeneraba 5 preguntas nuevas (las 5 de la ronda
+         interrumpida ya estaban en `usadas`) y se perdían las respuestas
+         dadas. Ahora se guardan las claves de la ronda y las respuestas, y
+         al reanudar se reconstruyen las mismas 5 preguntas en el mismo
+         orden y se salta a la primera pendiente. */
+      var reanudar = (prog && prog.intento === intento && prog.enCurso &&
+        prog.claves && prog.claves.length) ? prog : null;
+      if(reanudar){
+        ronda = reanudar.ronda || 1;
         usadas = {};
-        (prog.usadas || []).forEach(function(c){ usadas[c] = true; });
-      } else if(prog){
-        ronda = (prog.ronda || 0) + 1;
-        usadas = {};
-        (prog.usadas || []).forEach(function(c){ usadas[c] = true; });
+        (reanudar.usadas || []).forEach(function(c){ usadas[c] = true; });
+        var porClave = {};
+        candidatasExamen().forEach(function(c){ porClave[c.clave] = c; });
+        preguntas = reanudar.claves.map(function(cl){ return porClave[cl]; })
+          .filter(function(p){ return !!p; });
+        if(preguntas.length !== reanudar.claves.length){
+          /* El pool cambió (datos nuevos): ronda fresca como antes. */
+          preguntas = generarPreguntas(usadas);
+          marcarUsadas(preguntas);
+          respuestas = []; idx = 0;
+        } else {
+          respuestas = (reanudar.respuestas || []).slice();
+          idx = respuestas.length;
+        }
       } else {
-        ronda = 1; usadas = {};
+        if(prog && prog.intento === intento && prog.enCurso){
+          ronda = prog.ronda || 1;
+          usadas = {};
+          (prog.usadas || []).forEach(function(c){ usadas[c] = true; });
+        } else if(prog){
+          ronda = (prog.ronda || 0) + 1;
+          usadas = {};
+          (prog.usadas || []).forEach(function(c){ usadas[c] = true; });
+        } else {
+          ronda = 1; usadas = {};
+        }
+        preguntas = generarPreguntas(usadas);
+        marcarUsadas(preguntas);
+        respuestas = []; idx = 0;
       }
-      preguntas = generarPreguntas(usadas);
-      marcarUsadas(preguntas);
-      guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: true});
-      respuestas = []; idx = 0; consulto = {};
-      pasoPregunta();
+      guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: true,
+        claves: preguntas.map(function(p){ return p.clave; }), respuestas: respuestas});
+      consulto = {};
+      if(idx >= preguntas.length){ pasoResultado(); } else { pasoPregunta(); }
     });
   }
   function pasoBloqueado(mensaje){
@@ -2279,6 +2308,9 @@ function lanzarExamen(forzado){
         var ok = p.correctas ? p.correctas.indexOf(elegida) >= 0 : elegida === p.correcta;
         respuestas.push({pregunta:p.pregunta, opcion:elegida, correcta:ok,
           correctaTexto:(p.correctas && p.correctas.length > 1) ? p.correctas.join(" o ") : p.correcta, clave:p.clave, consultoGrafico: !!consulto[idx]});
+        /* F3: persistir la respuesta (la recarga reanuda en la siguiente). */
+        guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: true,
+          claves: preguntas.map(function(p){ return p.clave; }), respuestas: respuestas});
         botones.forEach(function(x){ x.disabled = true; });
         b.classList.add(ok ? "ok" : "mal");
         if(!ok){
@@ -2358,7 +2390,8 @@ function lanzarExamen(forzado){
           intento = 2; ronda++;
           preguntas = generarPreguntas(usadas);
           marcarUsadas(preguntas);
-          guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: true});
+          guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: true,
+            claves: preguntas.map(function(p){ return p.clave; }), respuestas: []});
           respuestas = []; idx = 0; consulto = {};
           pasoPregunta();
         });
@@ -3039,6 +3072,20 @@ window.__binoResolverIdentidad = resolverIdentidad;
 window.__binoCarterasExamen = carterasExamen;
 window.__binoClaveDeIdentidad = claveDeIdentidad;
 window.__binoEstadoExamen = estadoExamen;
+
+/* ---------- Puerta del tablero (F3, 2026-12-01) ----------
+   Sin 5/5 el tablero queda bloqueado: picar una de las 5 vistas abre el
+   examen en vez de navegar a Tableau. Al aprobar (sesión), los enlaces
+   funcionan normal. Solo cubre las 5 tarjetas de navegación; los enlaces
+   «Ver en el tablero» dentro del gráfico del intento 2 no se tocan. */
+document.querySelectorAll(".nav-card").forEach(function(a){
+  if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero");
+  a.addEventListener("click", function(ev){
+    if(examenHechoSesion()) return;
+    ev.preventDefault();
+    lanzarExamen(true);
+  });
+});
 
 /* ---------- inicio ---------- */
 cargarVivo();
