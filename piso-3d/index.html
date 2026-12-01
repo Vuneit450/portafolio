@@ -1212,6 +1212,7 @@ document.getElementById('btn-apoyo').onclick=function(){ setApoyo(!modoApoyo); }
    muestran "sin dato semanal todavía" — NUNCA se usa la mensual
    como si fuera semanal. Umbrales en MISIONES.md (staging). */
 var SEMANA=null; /* {inicio,fin,etiqueta} o null */
+var SEMANA_EXTRA=[]; /* Asesores de la semana SIN escritorio: filas de por_asesor_semana sin match en ASESORES (no están en por_asesor del mes o su campaña no tiene zona). Solo existen para la proyección TV y el Top 5: nunca crean escritorios ni entran al piso. Se reconstruye con cada JSON, junto a SEMANA. */
 var MES_VIVO=null; /* "YYYY-MM" del JSON en vivo o null */
 function mesNombre(mes){ /* "2026-12" -> "diciembre 2026" */
   if(!mes||!/^\d{4}-\d{2}$/.test(mes)) return null;
@@ -1250,9 +1251,20 @@ function puntosAsesor(a){
   var ms=misionesAsesor(a); if(!ms) return null;
   var p=0; ms.forEach(function(m){ if(m.val!==null&&m.ok) p++; }); return p;
 }
+/* Top 5 de puntos de la SEMANA sobre TODOS sus asesores (63 con el
+   JSON vivo de diciembre): los 31 del piso MÁS los de SEMANA_EXTRA.
+   El orden ya era puntos desc + atendidas desc; lo que estaba mal era
+   el conjunto (solo los 31 con escritorio): con el conjunto completo
+   entra MARIA ELENA GARNICA (4 pts, 26 at., sin escritorio) y sale
+   CLAUDIA (4 pts, menos atendidas). La diapositiva Top 5 sí iba
+   ordenada por puntos; lo que el navegador vio 3ª a Melanie era el
+   ciclo (orden por zona/escritorio, no por puntos): en el Top 5
+   Melanie es 2ª. */
 function top5Puntos(){
-  if(!(window.__semanaAsesores>0)) return null;
-  var lista=ASESORES.map(function(a){ return {a:a, p:puntosAsesor(a)}; }).filter(function(x){ return x.p!==null; });
+  var lista=ASESORES.map(function(a){ return {a:a, p:puntosAsesor(a)}; });
+  SEMANA_EXTRA.forEach(function(e){ lista.push({a:e, p:puntosAsesor(e)}); });
+  lista=lista.filter(function(x){ return x.p!==null; });
+  if(!lista.length) return null;
   lista.sort(function(x,y){ if(y.p!==x.p) return y.p-x.p; return ((y.a.semana&&y.a.semana.atendidas)||0)-((x.a.semana&&x.a.semana.atendidas)||0); });
   return lista.slice(0,5);
 }
@@ -1450,6 +1462,19 @@ function refrescarSpriteInsignia(o,a){
     }
     o.placa.scale.set(anchoPlaca,PLACA_ALTO,1);
   } else o.placa.visible=false;
+  /* Proxy de la insignia: cubre medallón, estrella y plaquita (toda la
+     fila a y=2.55) para que picar el nombre abra la ficha del asesor.
+     Sin nada visible, se oculta. */
+  var izq=null, der=null;
+  if(o.badge.visible){ izq=Math.min(izq===null?99:izq,o.badge.position.x-0.525); der=Math.max(der===null?-99:der,o.badge.position.x+0.525); }
+  if(o.star.visible){ izq=Math.min(izq===null?99:izq,o.star.position.x-0.4); der=Math.max(der===null?-99:der,o.star.position.x+0.4); }
+  if(o.placa.visible){ der=Math.max(der===null?-99:der,o.placa.position.x+o.placa.scale.x/2); if(izq===null) izq=o.placa.position.x-o.placa.scale.x/2; }
+  if(izq===null){ o.placaProxy.visible=false; }
+  else{
+    o.placaProxy.visible=true;
+    o.placaProxy.scale.set(Math.max(0.5,der-izq),PLACA_ALTO,0.6);
+    o.placaProxy.position.x=(izq+der)/2;
+  }
 }
 function crearSpriteInsignia(a){
   var bm=new THREE.SpriteMaterial({map:texturaMedallon('bronce',3),transparent:true});
@@ -1458,8 +1483,18 @@ function crearSpriteInsignia(a){
   var star=new THREE.Sprite(sm); star.scale.set(0.8,0.8,1); star.position.set(0,2.55,0.68);
   var pm=new THREE.SpriteMaterial({map:texturaPlaca('A'),transparent:true});
   var placa=new THREE.Sprite(pm); placa.scale.set(1,PLACA_ALTO,1); placa.position.set(0,2.55,0.68);
+  /* Proxy invisible para el raycast de la insignia (medallón, estrella
+     y plaquita): los sprites no están en `clickables` y el proxy del
+     avatar solo llega hasta y=2.4, así que picar el nombre no abría la
+     ficha. Caja invisible que cubre toda la fila a y=2.55; su tamaño se
+     ajusta en refrescarSpriteInsignia, que ya conoce anchos y
+     visibilidades. Se cuelga de gAg (no del grp) para que el filtro de
+     visibilidad del raycast (p.parent.parent) mire el grupo de la zona,
+     igual que el proxy del avatar. */
+  var placaProxy=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({visible:false}));
+  placaProxy.position.set(0,2.55,0.68); placaProxy.userData.asesor=a.id;
   var grp=new THREE.Group(); grp.add(badge); grp.add(star); grp.add(placa);
-  var o={grp:grp,badge:badge,star:star,placa:placa,badgeMat:bm,starMat:sm,placaMat:pm,mats:[bm,sm,pm]};
+  var o={grp:grp,badge:badge,star:star,placa:placa,placaProxy:placaProxy,badgeMat:bm,starMat:sm,placaMat:pm,mats:[bm,sm,pm]};
   refrescarSpriteInsignia(o,a);
   return o;
 }
@@ -1469,23 +1504,40 @@ function actualizarInsignias3D(){
 }
 
 /* ============ PROYECCIÓN (TV) ============ */
-/* Botón ▶ Proyección: pantalla completa y loop infinito por los
-   asesores del JSON (78 en la publicación 22:06), 10 s por asesor,
-   por zona y escritorio dentro de la zona (orden de CARTERAS,
-   escritorios en su orden). La cámara vuela al escritorio con el
-   mismo fly-to del buscador (__enfocarAsesor) y la ficha sale EN
-   GRANDE abajo. Tras el último, una diapositiva con el Top 5 de
-   puntos de la semana (10 s) y el loop vuelve a empezar.
+/* Botón ▶ Proyección: pantalla completa y loop infinito por TODOS
+   los asesores de la semana (63 con el JSON vivo de diciembre): los
+   31 con escritorio, por zona y escritorio dentro de la zona (orden
+   de CARTERAS, escritorios en su orden), y después los de la semana
+   sin escritorio, por puntos. 10 s por asesor. La cámara vuela al
+   escritorio con el mismo fly-to del buscador (__enfocarAsesor) y la
+   ficha sale EN GRANDE abajo. Tras el último, una diapositiva con el
+   Top 5 de puntos de la semana (10 s) y el loop vuelve a empezar.
    Se detiene con clic, toque o Esc: vuelve al piso normal.
    Sin panel, sin giro automático. En el plano 2D (sin WebGL) el
    fly-to es no-op pero la proyección avanza igual. */
-var proyeccion=null; /* {orden:[ids], idx, timer} o null */
+var proyeccion=null; /* {orden:[registros], idx, timer} o null */
+/* Orden del ciclo de proyección: primero los 31 con escritorio, por
+   zona y escritorio dentro de la zona (el tour del piso, con fly-to);
+   después los asesores de la semana SIN escritorio (SEMANA_EXTRA),
+   por puntos desc y atendidas desc (mismo criterio del Top 5). La
+   proyección recorre así TODOS los asesores de la semana (63 con el
+   JSON vivo de diciembre), no solo los del piso. Devuelve los
+   registros (no ids): los extras no tienen id en ASESORES. */
 function ordenProyeccion(){
   var orden=[];
   ZONAS.forEach(function(z){
-    z.desks.forEach(function(d){ orden.push(d.asesor); });
+    z.desks.forEach(function(d){ orden.push(ASESORES[d.asesor]); });
   });
-  ASESORES.forEach(function(a){ if(!a.desk && orden.indexOf(a.id)<0) orden.push(a.id); });
+  ASESORES.forEach(function(a){ if(!a.desk && orden.indexOf(a)<0) orden.push(a); });
+  var extras=SEMANA_EXTRA.slice();
+  extras.sort(function(x,y){
+    var px=puntosAsesor(x)||0, py=puntosAsesor(y)||0;
+    if(py!==px) return py-px;
+    var atx=((x.semana&&x.semana.atendidas)||0), aty=((y.semana&&y.semana.atendidas)||0);
+    if(aty!==atx) return aty-atx;
+    return (x.login||'')<(y.login||'')?-1:((x.login||'')>(y.login||'')?1:0);
+  });
+  extras.forEach(function(e){ orden.push(e); });
   return orden;
 }
 function metProy(lab, valHtml){
@@ -1499,10 +1551,11 @@ function contenidoProyeccion(a){
   var src=s||a;
   var origen=s?('Semana '+etiquetaSemana()):'Mes de '+etiquetaMes()+' (sin dato semanal todavía)';
   var c=carteraDe(a.cartera);
+  var nomCartera=(a.cartera===null&&a.campana)?a.campana:c.nombre;
   var nEscritorio=a.desk?(ZONAS[a.desk.zona].desks.findIndex(function(d){return d.asesor===a.id})+1):'—';
   var ms=misionesAsesor(a), pts=puntosAsesor(a);
   var nps=fmtNPS(src.nps);
-  var h='<h2>'+a.nombre+'</h2><div class="proy-sub">'+c.nombre+' · Escritorio '+nEscritorio+' · '+origen+'</div>';
+  var h='<h2>'+a.nombre+'</h2><div class="proy-sub">'+nomCartera+' · Escritorio '+nEscritorio+' · '+origen+'</div>';
   /* Hero: solo 3 cifras en grande — puntos, NS y TMO. Ningún
      número se repite dos veces en la ficha: la línea «N puntos ·
      N de 7 misiones» ya no existe (los puntos van aquí arriba) y
@@ -1560,8 +1613,9 @@ function contenidoProyeccionTop5(){
   h+='<div style="margin-top:16px">';
   top.forEach(function(x,i){
     var c=carteraDe(x.a.cartera);
+    var corto=(x.a.cartera===null&&x.a.campana)?x.a.campana:c.corto;
     var insT=insigniaDe(x.a);
-    h+='<div class="proy-top5-row"><span class="r">'+(i+1)+'.</span><span>'+x.a.nombre+'</span><span class="c">'+c.corto+(insT&&insT.nombre?' · 🏅 '+insT.nombre:'')+'</span><span class="p">'+x.p+(x.p===1?' punto':' puntos')+'</span></div>';
+    h+='<div class="proy-top5-row"><span class="r">'+(i+1)+'.</span><span>'+x.a.nombre+'</span><span class="c">'+corto+(insT&&insT.nombre?' · 🏅 '+insT.nombre:'')+'</span><span class="p">'+x.p+(x.p===1?' punto':' puntos')+'</span></div>';
   });
   h+='</div>';
   return h;
@@ -1580,7 +1634,7 @@ function mostrarSlideProyeccion(){
     elA.textContent='Top 5 · '+(total+1)+' / '+(total+1);
     elB.style.width='100%';
   } else {
-    var a=ASESORES[o.orden[o.idx]];
+    var a=o.orden[o.idx];
     elF.innerHTML=contenidoProyeccion(a);
     elA.textContent=(o.idx+1)+' / '+total;
     elB.style.width=Math.round(100*(o.idx+1)/(total+1))+'%';
@@ -2026,13 +2080,15 @@ window.__construirEscena=function(){
   scene.fog=new THREE.Fog(0x101c24,170,300);
   var camera=new THREE.PerspectiveCamera(48,1,0.1,500);
   camera.position.set(0,96,0.01);
-  /* Ángulo cenital: 50° desde la vertical (40° sobre el horizonte) — R2:
-     vista más empinada para que el piso llene la altura del viewport.
-     Es también el tope de inclinación del usuario (maxPolarAngle):
-     Cenital queda justo en ese límite. CENTRO_Z desplaza el objetivo
-     10u hacia el lado cercano para centrar el trapezoide en vertical
-     (ver el comentario del encuadre). */
-  var ANGULO_CENITAL=Math.PI/3.6, CENTRO_Z=10; /* R2: 50° (antes 60°) */
+  /* Ángulo cenital: 45° desde la vertical (45° sobre el horizonte) —
+     vista más empinada que R2 (50°) para que el piso llene la altura
+     del viewport: bandas 7 %/12 % → 1 %/9 % medidas en render a 1920,
+     sin achicar las plaquitas (atrás 18,7 → 19,2 px med). Es también
+     el tope de inclinación del usuario (maxPolarAngle): Cenital queda
+     justo en ese límite. CENTRO_Z desplaza el objetivo 10u hacia el
+     lado cercano para centrar el trapezoide en vertical (ver el
+     comentario del encuadre). */
+  var ANGULO_CENITAL=Math.PI/4, CENTRO_Z=10; /* 45° (R2 era 50°) */
   /* Zoom inicial (2026-12-01, a petición de Jonathan: el piso se veía
      muy pequeño y las plaquitas no se leían): la vista general arranca
      a ZOOM_INICIAL × la distancia de encuadre completo, para que
@@ -2366,6 +2422,7 @@ window.__construirEscena=function(){
       /* Insignia (medallón con puntos) + estrella de la mejor medalla:
          sprites flotando sobre la cabeza, sin tapar el avatar. */
       var sprIns=crearSpriteInsignia(a); gAg.add(sprIns.grp);
+      gAg.add(sprIns.placaProxy); clickables.push(sprIns.placaProxy); /* picar la plaquita abre la ficha */
       /* Proxy invisible para el raycast. material.visible=false lo saca
          de la lista de render (sin draw call) pero el raycast lo sigue
          encontrando: en three r128 el raycast solo mira layers, no la
@@ -2876,6 +2933,7 @@ window.__construirEscena=function(){
     SEMANA = (d.semana && typeof d.semana === 'object') ? d.semana : null;
     MES_VIVO = (typeof d.mes === 'string' && /^\d{4}-\d{2}$/.test(d.mes)) ? d.mes : null;
     var nSem = 0;
+    SEMANA_EXTRA=[];
     if (Array.isArray(d.por_asesor_semana) && d.por_asesor_semana.length) {
       try {
         d.por_asesor_semana.forEach(function (r) {
@@ -2883,8 +2941,19 @@ window.__construirEscena=function(){
           if (!n) return;
           var a = asesorPorFila(r);
           if (a) { a.semana = n; nSem++; }
+          else {
+            /* Sin match en ASESORES: asesor de la semana sin escritorio
+               (no está en por_asesor del mes o su campaña no tiene zona).
+               Solo para la proyección TV y el Top 5. */
+            var nombreX = n.nombre;
+            if (nombreX.indexOf(' ') < 0) {
+              var prefX = loginPrefijo(n.login);
+              if (prefX && LOGIN_A_NOMBRE[prefX]) nombreX = LOGIN_A_NOMBRE[prefX];
+            }
+            SEMANA_EXTRA.push({ nombre: nombreX, cartera: n.cartera, campana: (typeof r.campana_dominante === 'string' ? r.campana_dominante : null), semana: n, desk: null, login: n.login });
+          }
         });
-      } catch (e) { nSem = 0; }
+      } catch (e) { nSem = 0; SEMANA_EXTRA=[]; }
     }
     window.__semanaAsesores = nSem;
     window.__porCarteraSemanaVivo = (Array.isArray(d.por_cartera_semana) && d.por_cartera_semana.length) ? d.por_cartera_semana : null;
