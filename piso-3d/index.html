@@ -1380,7 +1380,9 @@ function texturaEstrella(rango){
    mayúsculas), sprite canvas como el medallón, a la DERECHA del medallón
    (o de la estrella, si es el icono más a la derecha) a la misma altura
    (y=2.55); si no hay ni medallón ni estrella, centrada en x=0. El borde
-   derecho nunca pasa de ~3.2 unidades del centro del asesor. */
+   derecho nunca pasa de ~3.8 unidades del centro del asesor.
+   (2026-12-01: placa más grande — alto 0.95, fuente 64 en lienzo de
+   112 — para que el primer nombre se lea en el zoom por defecto.) */
 function primerNombre(a){
   if(!a||!a.nombre) return null;
   var n=String(a.nombre).trim().split(/\s+/)[0];
@@ -1389,24 +1391,24 @@ function primerNombre(a){
 var _texPlaca={}, _aspectoPlaca={};
 function texturaPlaca(nombre){
   if(_texPlaca[nombre]) return _texPlaca[nombre];
-  var cv=document.createElement('canvas'); cv.height=96;
+  var cv=document.createElement('canvas'); cv.height=112;
   var x=cv.getContext('2d');
-  var tam=52;
+  var tam=64;
   x.font='800 '+tam+'px Archivo, sans-serif';
   var tw=x.measureText(nombre.toUpperCase()).width;
-  while(tw>300&&tam>32){ tam-=4; x.font='800 '+tam+'px Archivo, sans-serif'; tw=x.measureText(nombre.toUpperCase()).width; }
-  cv.width=Math.ceil(tw)+68; /* padding 34 a cada lado */
+  while(tw>340&&tam>36){ tam-=4; x.font='800 '+tam+'px Archivo, sans-serif'; tw=x.measureText(nombre.toUpperCase()).width; }
+  cv.width=Math.ceil(tw)+56; /* padding 28 a cada lado */
   x=cv.getContext('2d');
   x.font='800 '+tam+'px Archivo, sans-serif'; x.textAlign='center'; x.textBaseline='middle';
-  var r=48;
+  var r=50;
   x.beginPath();
-  x.moveTo(r,2); x.arcTo(cv.width-2,2,cv.width-2,94,r); x.arcTo(cv.width-2,94,2,94,r);
-  x.arcTo(2,94,2,2,r); x.arcTo(2,2,cv.width-2,2,r); x.closePath();
+  x.moveTo(r,2); x.arcTo(cv.width-2,2,cv.width-2,110,r); x.arcTo(cv.width-2,110,2,110,r);
+  x.arcTo(2,110,2,2,r); x.arcTo(2,2,cv.width-2,2,r); x.closePath();
   x.fillStyle='#ffffff'; x.fill();
   x.lineWidth=3; x.strokeStyle='rgba(0,0,0,.25)'; x.stroke();
   x.fillStyle='#16222b';
-  x.fillText(nombre.toUpperCase(),cv.width/2,50);
-  var t=new THREE.CanvasTexture(cv); _texPlaca[nombre]=t; _aspectoPlaca[nombre]=cv.width/96; return t;
+  x.fillText(nombre.toUpperCase(),cv.width/2,58);
+  var t=new THREE.CanvasTexture(cv); _texPlaca[nombre]=t; _aspectoPlaca[nombre]=cv.width/112; return t;
 }
 function refrescarSpriteInsignia(o,a){
   var ins=insigniaDe(a);
@@ -1426,18 +1428,18 @@ function refrescarSpriteInsignia(o,a){
   if(pn){
     o.placa.visible=true;
     o.placaMat.map=texturaPlaca(pn); o.placaMat.needsUpdate=true;
-    var anchoPlaca=0.58*(_aspectoPlaca[pn]||1.5);
+    var anchoPlaca=0.95*(_aspectoPlaca[pn]||1.5);
     var ancla=null; /* borde derecho del icono más a la derecha */
     if(o.badge.visible&&o.star.visible) ancla=0.5+0.4;
     else if(o.badge.visible) ancla=0.525;
     else if(o.star.visible) ancla=0.4;
     if(ancla===null){ o.placa.position.x=0; }
     else{
-      var wMax=3.2-ancla-0.12; /* hueco 0.12, borde derecho tope 3.2 */
+      var wMax=3.8-ancla-0.12; /* hueco 0.12, borde derecho tope 3.8 */
       if(anchoPlaca>wMax) anchoPlaca=wMax;
       o.placa.position.x=ancla+0.12+anchoPlaca/2;
     }
-    o.placa.scale.set(anchoPlaca,0.58,1);
+    o.placa.scale.set(anchoPlaca,0.95,1);
   } else o.placa.visible=false;
 }
 function crearSpriteInsignia(a){
@@ -1446,7 +1448,7 @@ function crearSpriteInsignia(a){
   var sm=new THREE.SpriteMaterial({map:texturaEstrella(1),transparent:true});
   var star=new THREE.Sprite(sm); star.scale.set(0.8,0.8,1); star.position.set(0,2.55,0.68);
   var pm=new THREE.SpriteMaterial({map:texturaPlaca('A'),transparent:true});
-  var placa=new THREE.Sprite(pm); placa.scale.set(1,0.58,1); placa.position.set(0,2.55,0.68);
+  var placa=new THREE.Sprite(pm); placa.scale.set(1,0.95,1); placa.position.set(0,2.55,0.68);
   var grp=new THREE.Group(); grp.add(badge); grp.add(star); grp.add(placa);
   var o={grp:grp,badge:badge,star:star,placa:placa,badgeMat:bm,starMat:sm,placaMat:pm,mats:[bm,sm,pm]};
   refrescarSpriteInsignia(o,a);
@@ -2021,6 +2023,13 @@ window.__construirEscena=function(){
      10u hacia el lado cercano para centrar el trapezoide en vertical
      (ver el comentario del encuadre). */
   var ANGULO_CENITAL=Math.PI/3, CENTRO_Z=10;
+  /* Zoom inicial (2026-12-01, a petición de Jonathan: el piso se veía
+     muy pequeño y las plaquitas no se leían): la vista general arranca
+     a ZOOM_INICIAL × la distancia de encuadre completo, para que
+     escritorios y plaquitas se vean claramente más grandes al cargar.
+     maxDistance sigue siendo 1.15× el encuadre: alejando con la rueda
+     se vuelve a ver el piso entero como antes. */
+  var ZOOM_INICIAL=0.55;
   var PUNTOS_ENCUADRE=[[-MUNDO.w/2,0,-MUNDO.d/2],[MUNDO.w/2,0,-MUNDO.d/2],[-MUNDO.w/2,0,MUNDO.d/2],[MUNDO.w/2,0,MUNDO.d/2],[-17,8.8,-MUNDO.d/2-0.7],[17,8.8,-MUNDO.d/2-0.7]];
   var vistaGeneral=true; /* true mientras la cámara está en el encuadre general (sin arrastre/zoom/enfoque) */
   var controls=new THREE.OrbitControls(camera,renderer.domElement);
@@ -2076,7 +2085,11 @@ window.__construirEscena=function(){
     controls.maxDistance=d*1.15;
     scene.fog.near=d*1.5; scene.fog.far=d*2.6;
     var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
-    var pos=new THREE.Vector3(0,d*c,CENTRO_Z+d*s), tgt=new THREE.Vector3(0,0,CENTRO_Z);
+    /* La cámara arranca a ZOOM_INICIAL×d (más cerca que el encuadre
+       completo); d sigue siendo la distancia de encuadre para
+       maxDistance, niebla y resize. */
+    var dVista=d*ZOOM_INICIAL;
+    var pos=new THREE.Vector3(0,dVista*c,CENTRO_Z+dVista*s), tgt=new THREE.Vector3(0,0,CENTRO_Z);
     vistaGeneral=true;
     if(suave){ volar(pos,tgt); } else { camera.position.copy(pos); controls.target.copy(tgt); }
   }
