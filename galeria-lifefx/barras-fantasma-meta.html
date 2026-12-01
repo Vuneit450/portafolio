@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras con la meta en contorno hueco — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .solida{transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .fantasma{transition:opacity .5s}
+  .destella{animation:dest 1s ease-in-out 2}
+  @keyframes dest{0%,100%{opacity:1}50%{opacity:.3}}
+  .fila{cursor:pointer}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Barras fantasma · la meta es el contorno</h1>
+  <p class="desc">La meta de cada grupo es una barra hueca y el valor real una barra sólida superpuesta en el mismo eje — no lado a lado. Si la sólida rebasa el contorno, el grupo está en meta.</p>
+  <button id="replay">Reproducir</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Doce grupos con su valor real sólido sobre la meta hueca">
+    <g id="grid"></g>
+    <text id="detalle" x="20" y="350" font-size="13" fill="#9aa9b9">Pasa el cursor sobre una fila para ver valor y meta</text>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var grupos=[
+    {nombre:'Grupo A', valor:97, meta:90},{nombre:'Grupo B', valor:88, meta:85},
+    {nombre:'Grupo C', valor:93, meta:95},{nombre:'Grupo D', valor:76, meta:90},
+    {nombre:'Grupo E', valor:99, meta:95},{nombre:'Grupo F', valor:84, meta:85},
+    {nombre:'Grupo G', valor:91, meta:88},{nombre:'Grupo H', valor:70, meta:85},
+    {nombre:'Grupo I', valor:95, meta:90},{nombre:'Grupo J', valor:82, meta:88},
+    {nombre:'Grupo K', valor:100, meta:92},{nombre:'Grupo L', valor:79, meta:85}
+  ];
+  var x0=90, w=430, rowH=26, yTop=8;
+  var g=document.getElementById('grid'), detalle=document.getElementById('detalle');
+  var solidas=[];
+  grupos.forEach(function(gr,i){
+    var y=yTop+i*rowH;
+    var fila=document.createElementNS(NS,'g');
+    fila.setAttribute('class','fila');
+    var et=document.createElementNS(NS,'text');
+    et.setAttribute('x',0); et.setAttribute('y',y+13); et.setAttribute('font-size','11');
+    et.setAttribute('fill','#9aa9b9'); et.textContent=gr.nombre; fila.appendChild(et);
+    // contorno hueco = meta
+    var fan=document.createElementNS(NS,'rect');
+    fan.setAttribute('x',x0); fan.setAttribute('y',y+2);
+    fan.setAttribute('width',w*gr.meta/100); fan.setAttribute('height',14);
+    fan.setAttribute('rx',3); fan.setAttribute('fill','none');
+    fan.setAttribute('stroke','#5f7285'); fan.setAttribute('stroke-width','1.5');
+    fan.setAttribute('stroke-dasharray','4 3');
+    fan.setAttribute('class','fantasma'); fan.setAttribute('opacity','0');
+    fila.appendChild(fan);
+    // barra sólida = valor real
+    var sol=document.createElementNS(NS,'rect');
+    sol.setAttribute('x',x0); sol.setAttribute('y',y+2);
+    sol.setAttribute('width',0); sol.setAttribute('height',14); sol.setAttribute('rx',3);
+    sol.setAttribute('fill','#2a78d6'); sol.setAttribute('class','solida');
+    sol.setAttribute('data-valor',gr.valor); sol.setAttribute('data-meta',gr.meta);
+    fila.appendChild(sol); solidas.push(sol);
+    // cifra
+    var cf=document.createElementNS(NS,'text');
+    cf.setAttribute('x',x0+w+10); cf.setAttribute('y',y+14); cf.setAttribute('font-size','11');
+    cf.setAttribute('fill','#e6edf4'); cf.setAttribute('class','cifra');
+    cf.setAttribute('data-valor',gr.valor);
+    fila.appendChild(cf);
+    fila.addEventListener('mouseover',function(){
+      var en=gr.valor>=gr.meta;
+      detalle.textContent=gr.nombre+': real '+gr.valor+' % · meta '+gr.meta+' % · '+(en?'en meta ✓':'a '+(gr.meta-gr.valor)+' pts de la meta');
+      detalle.setAttribute('fill', en ? '#1baf7a' : '#eda100');
+    });
+    fila.addEventListener('mouseout',function(){
+      detalle.textContent='Pasa el cursor sobre una fila para ver valor y meta';
+      detalle.setAttribute('fill','#9aa9b9');
+    });
+    g.appendChild(fila);
+  });
+  function animar(){
+    g.querySelectorAll('.fantasma').forEach(function(f,i){
+      f.setAttribute('opacity','0');
+      setTimeout(function(){ f.setAttribute('opacity','1'); }, reduce?0:80+i*60);
+    });
+    solidas.forEach(function(s,i){
+      var v=+s.getAttribute('data-valor'), m=+s.getAttribute('data-meta');
+      s.setAttribute('width',0); s.setAttribute('fill','#2a78d6');
+      s.classList.remove('destella');
+      setTimeout(function(){
+        s.setAttribute('width', w*v/100);
+        s.setAttribute('fill', v>=m ? '#1baf7a' : '#eda100');
+        if(v>=m) s.classList.add('destella');
+      }, reduce?0:400+i*70);
+    });
+    g.querySelectorAll('.cifra').forEach(function(c,i){
+      c.textContent='';
+      setTimeout(function(){ c.textContent=c.getAttribute('data-valor')+' %'; }, reduce?0:400+i*70+600);
+    });
+  }
+  document.getElementById('replay').addEventListener('click',animar);
+  animar();
+})();
+</script>
+</body>
+</html>

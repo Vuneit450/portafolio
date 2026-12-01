@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carrera de rangos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--navy:#12355b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px}
+.controls{display:flex;align-items:center;gap:12px;margin-top:12px}
+button{background:#12355b;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+button[aria-pressed="true"]{background:#0f7f86}
+input[type=range]{flex:1;accent-color:#0f7f86}
+.ticker{font-size:15px;font-weight:700;color:var(--navy);min-width:110px;text-align:right}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.fila{transition:transform .8s ease}
+.fantasma{opacity:.18}
+.puesto{font-size:13px;font-weight:700;fill:var(--navy);text-anchor:end}
+.cat-lab{font-size:12px;font-weight:600;fill:var(--fg)}
+.val{font-size:12px;font-weight:700;fill:var(--navy)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.pausado svg *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Carrera de rangos — range race</h1>
+  <p class="sub">Un ranking que cambia en el tiempo, pero con RANGOS: cada categoría es una barra flotante que se mueve y se estira mes a mes. Se ven los adelantamientos Y cómo se ensancha o se estrecha cada rango. La barra líder deja estela.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Carrera de rangos por mes"></svg>
+    <div class="controls">
+      <button id="play" aria-pressed="false">▶ Reproducir</button>
+      <input id="slider" type="range" min="0" max="10" value="0" step="1" aria-label="Mes">
+      <span class="ticker" id="ticker">Mes 1 · Ene</span>
+    </div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('pausado',document.hidden);});
+  var MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov'];
+  var CATS=[
+    {n:'Cartera A',c:'#2a78d6',v:[[58,74],[60,76],[62,78],[61,79],[64,82],[66,84],[65,85],[68,86],[70,88],[72,90],[74,92]]},
+    {n:'Cartera B',c:'#1baf7a',v:[[66,82],[65,80],[64,78],[62,76],[60,74],[58,72],[57,71],[56,70],[55,68],[54,67],[53,66]]},
+    {n:'Cartera C',c:'#eda100',v:[[50,66],[54,70],[58,74],[62,78],[66,82],[70,86],[72,88],[71,87],[73,89],[75,91],[76,92]]},
+    {n:'Cartera D',c:'#6250d6',v:[[70,86],[70,85],[69,84],[68,83],[67,82],[66,81],[65,80],[64,79],[63,78],[62,77],[61,76]]},
+    {n:'Cartera E',c:'#eb6834',v:[[45,60],[48,63],[52,67],[55,70],[58,73],[61,76],[64,79],[67,82],[70,85],[72,87],[74,89]]},
+    {n:'Cartera F',c:'#0f7f86',v:[[60,75],[61,76],[60,75],[62,77],[63,78],[62,77],[64,79],[65,80],[64,79],[66,81],[67,82]]}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var X0=150, W=470, ROW=56, TOP=16, MIN=40, MAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function x(v){return X0+(v-MIN)/(MAX-MIN)*W;}
+  [40,60,80,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:x(v),y1:TOP-6,x2:x(v),y2:TOP+CATS.length*ROW,stroke:'#eef2f6','stroke-width':1}));
+    var t=el('text',{x:x(v),y:TOP+CATS.length*ROW+22,'text-anchor':'middle'}); t.textContent=v;
+    svg.appendChild(t);
+  });
+  var filas=CATS.map(function(c){
+    var g=el('g',{class:'fila'});
+    var fant=el('rect',{class:'fantasma',x:0,y:ROW/2-8,width:0,height:16,rx:8,fill:c.c});
+    var bar=el('rect',{x:0,y:ROW/2-8,width:0,height:16,rx:8,fill:c.c});
+    var puesto=el('text',{class:'puesto',x:34,y:ROW/2+5}); 
+    var lab=el('text',{class:'cat-lab',x:44,y:ROW/2+5}); lab.textContent=c.n;
+    var med=el('line',{x1:0,y1:ROW/2-11,x2:0,y2:ROW/2+11,stroke:'#fff','stroke-width':3,'stroke-linecap':'round'});
+    var val=el('text',{class:'val',x:0,y:ROW/2+5});
+    g.appendChild(fant); g.appendChild(bar); g.appendChild(puesto); g.appendChild(lab); g.appendChild(med); g.appendChild(val);
+    svg.appendChild(g);
+    return {c:c,g:g,fant:fant,bar:bar,puesto:puesto,med:med,val:val,cur:{min:c.v[0][0],max:c.v[0][1]}};
+  });
+  var periodo=0, animando=false, timer=null;
+  function ease(t){return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
+  function pintar(p, desde){
+    var orden=CATS.map(function(c,i){
+      var mn=desde? desde[i].min+(c.v[p][0]-desde[i].min)*ease(1) : c.v[p][0];
+      var mx=desde? desde[i].max+(c.v[p][1]-desde[i].max)*ease(1) : c.v[p][1];
+      return {i:i,med:(mn+mx)/2,mn:mn,mx:mx};
+    }).sort(function(a,b){return b.med-a.med;});
+    orden.forEach(function(o,r){
+      var f=filas[o.i];
+      f.g.setAttribute('transform','translate(0,'+(TOP+r*ROW)+')');
+      f.puesto.textContent=(r+1)+'º';
+      f.bar.setAttribute('x',x(o.mn));
+      f.bar.setAttribute('width',Math.max(1,x(o.mx)-x(o.mn)));
+      f.med.setAttribute('x1',x(o.med)); f.med.setAttribute('x2',x(o.med));
+      f.val.setAttribute('x',x(o.mx)+10);
+      f.val.textContent=Math.round(o.mn)+'–'+Math.round(o.mx);
+    });
+  }
+  function irA(p){
+    if(animando) return; animando=true;
+    var desde=filas.map(function(f){return {min:f.cur.min,max:f.cur.max};});
+    document.getElementById('slider').value=p;
+    document.getElementById('ticker').textContent='Mes '+(p+1)+' · '+MESES[p];
+    var t0=null;
+    function paso(ts){
+      if(t0===null) t0=ts;
+      var k=Math.min(1,(ts-t0)/800), e=ease(k);
+      var orden=CATS.map(function(c,i){
+        var mn=desde[i].min+(c.v[p][0]-desde[i].min)*e;
+        var mx=desde[i].max+(c.v[p][1]-desde[i].max)*e;
+        return {i:i,med:(mn+mx)/2,mn:mn,mx:mx};
+      }).sort(function(a,b){return b.med-a.med;});
+      orden.forEach(function(o,r){
+        var f=filas[o.i];
+        f.g.setAttribute('transform','translate(0,'+(TOP+r*ROW)+')');
+        f.puesto.textContent=(r+1)+'º';
+        if(r===0){ f.fant.setAttribute('x',x(desde[o.i].min)); f.fant.setAttribute('width',Math.max(1,x(desde[o.i].max)-x(desde[o.i].min))); }
+        f.bar.setAttribute('x',x(o.mn));
+        f.bar.setAttribute('width',Math.max(1,x(o.mx)-x(o.mn)));
+        f.med.setAttribute('x1',x(o.med)); f.med.setAttribute('x2',x(o.med));
+        f.val.setAttribute('x',x(o.mx)+10);
+        f.val.textContent=Math.round(o.mn)+'–'+Math.round(o.mx);
+      });
+      if(k<1) requestAnimationFrame(paso);
+      else{
+        filas.forEach(function(f,i){f.cur={min:CATS[i].v[p][0],max:CATS[i].v[p][1]}; f.fant.setAttribute('width',0);});
+        periodo=p; animando=false;
+      }
+    }
+    requestAnimationFrame(paso);
+  }
+  pintar(0);
+  var btn=document.getElementById('play');
+  btn.addEventListener('click',function(){
+    if(timer){ clearInterval(timer); timer=null; btn.textContent='▶ Reproducir'; btn.setAttribute('aria-pressed','false'); return; }
+    btn.textContent='⏸ Pausa'; btn.setAttribute('aria-pressed','true');
+    timer=setInterval(function(){
+      var p=periodo+1;
+      if(p>10){ clearInterval(timer); timer=null; btn.textContent='▶ Reproducir'; btn.setAttribute('aria-pressed','false'); return; }
+      irA(p);
+    },900);
+  });
+  document.getElementById('slider').addEventListener('input',function(e){
+    if(timer){ clearInterval(timer); timer=null; btn.textContent='▶ Reproducir'; btn.setAttribute('aria-pressed','false'); }
+    irA(parseInt(e.target.value,10));
+  });
+})();
+</script>
+</body>
+</html>

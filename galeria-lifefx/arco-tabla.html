@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arco + tabla — Galería LifeFX</title>
+<meta name="description" content="Los servicios en una línea horizontal con arcos de transferencia encima; al picar un nodo, la tabla muestra sus arcos de salida y de entrada. Datos genéricos de ejemplo.">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f6f9; color: #142033; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.page { width: 100%; max-width: 1080px; margin: 0 auto; padding: 16px clamp(16px, 2.5vw, 32px) 32px; }
+.card { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.head-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+.stamp { font-size: 0.85rem; color: #586579; margin: 0; background: #f3f6f9; border: 1px solid #dde3ea; border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+.fuente { font-size: 0.9rem; color: #586579; margin: 0; }
+.card h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.card-sub { font-size: 0.88rem; color: #586579; margin: 0 0 12px; }
+.card svg { display: block; width: 100%; height: auto; }
+.combo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .combo { grid-template-columns: 1fr; } }
+.tabla-wrap { border: 1px solid #dde3ea; border-radius: 10px; overflow: hidden; }
+.tabla-titulo { font-size: 0.9rem; font-weight: 700; padding: 10px 12px; background: #f3f6f9; border-bottom: 1px solid #dde3ea; }
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #e8edf2; }
+th { color: #586579; font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f3f6f9; }
+tbody tr.sel { background: #e6f4f5; }
+tbody tr:last-child td { border-bottom: none; }
+tr.divisor td { background: #f3f6f9; font-weight: 700; font-size: 0.8rem; color: #586579; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 0.78rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; color: #fff; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.ctrl button { font: 600 13px system-ui, sans-serif; color: #142033; background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.ctrl button:hover { border-color: #0f7f86; }
+.ctrl .sel { font-size: 13px; color: #586579; }
+.arco { transition: opacity .25s; }
+.nodo-a { cursor: pointer; }
+body.noanim .arco { transition: none; }
+.note { background: #fff; border: 1px solid #dde3ea; border-radius: 12px; padding: 16px 20px; font-size: 0.9rem; color: #586579; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin-bottom: 0; }
+.note strong { color: #142033; }
+.pie { font-size: 0.82rem; color: #586579; margin: 16px 2px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="card">
+    <div class="head-top">
+      <h1>Arco + tabla</h1>
+      <p class="stamp">Datos de ejemplo · genéricos</p>
+    </div>
+    <p class="fuente">Los servicios en una línea horizontal con arcos de transferencia encima; al picar un nodo, la tabla muestra sus arcos de salida y de entrada. Efecto LifeFX: diagrama de arco + tabla de arcos (nuevo).</p>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Diagrama de arco con tabla de arcos">
+      <h2>Transferencias en línea</h2>
+      <p class="card-sub">Pica un servicio y la tabla separa sus arcos de salida y de entrada. Pasa el cursor por una fila y solo ese arco queda encendido.</p>
+      <div class="combo">
+        <svg id="arco" viewBox="0 0 560 400" role="img" aria-label="Diagrama de arco de 6 servicios.">
+          <g id="arcos"></g>
+          <g id="nodos"></g>
+          <g id="etiquetas"></g>
+        </svg>
+        <div class="tabla-wrap">
+          <div class="tabla-titulo" id="tabla-titulo">Arcos del servicio</div>
+          <table id="tabla">
+            <thead><tr><th>Destino / Origen</th><th class="num">Volumen</th><th class="num">%</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ctrl">
+        <button id="limpiar" type="button">Quitar selección</button>
+        <span class="sel" id="sel">Ningún servicio seleccionado</span>
+      </div>
+    </section>
+
+    <section class="note">
+      <p><strong>Qué se animó.</strong> Diagrama de arco + tabla sincronizada: los arcos no seleccionados se desvanecen; la tabla agrupa salida arriba y entrada abajo con un divisor. Pasar el cursor por una fila ilumina solo ese arco.</p>
+      <p><strong>Verificación aritmética:</strong> 6 servicios, 15 arcos (un arco por par no dirigido, grosor = flujo combinado). El total de la matriz es 6,988 transferencias; el par más fuerte es Soporte → Ventas, 438. Misma matriz que el chord de esta ronda (semilla 4242).</p>
+      <p><strong>Fuente:</strong> datos genéricos de ejemplo, generados para esta demostración (no son cifras reales).</p>
+    </section>
+  </main>
+
+  <p class="pie">LifeFX v1.1 · Arco + tabla (nuevo, costo bajo-medio). Respeta <code>prefers-reduced-motion</code>. · BINATSA</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (RM) document.body.classList.add('noanim');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var n = document.createElementNS(NS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var rnd = mulberry32(4242);
+  var SERV = [
+    { n: 'Ventas', c: '#0f7f86' }, { n: 'Soporte', c: '#12355b' }, { n: 'Cobranza', c: '#16a34a' },
+    { n: 'Retención', c: '#ca8a04' }, { n: 'Atención', c: '#d93025' }, { n: 'Facturación', c: '#7c3aed' }
+  ];
+  var M = [];
+  for (var i = 0; i < 6; i++) {
+    M.push([]);
+    for (var j = 0; j < 6; j++) M[i].push(i === j ? 0 : 40 + Math.floor(rnd() * 400));
+  }
+  M[1][0] = 438;
+  var salidas = M.map(function (r) { return r.reduce(function (a, b) { return a + b; }, 0); });
+  var entradas = [0, 0, 0, 0, 0, 0];
+  M.forEach(function (r) { r.forEach(function (v, j) { entradas[j] += v; }); });
+  var total = salidas.reduce(function (a, b) { return a + b; }, 0);
+
+  var X0 = 60, X1 = 500, Y = 330;
+  var xs = SERV.map(function (s, i) { return X0 + i * (X1 - X0) / 5; });
+  var gA = document.getElementById('arcos'), gN = document.getElementById('nodos'), gE = document.getElementById('etiquetas');
+  var arcoDe = {};
+  var arcosEl = [];
+  for (var i = 0; i < 6; i++) {
+    for (var j = i + 1; j < 6; j++) {
+      var comb = M[i][j] + M[j][i];
+      var mx = (xs[i] + xs[j]) / 2;
+      var h = 30 + Math.sqrt(comb) * 7;
+      var d = 'M ' + xs[i] + ' ' + Y + ' Q ' + mx + ' ' + (Y - h * 2) + ' ' + xs[j] + ' ' + Y;
+      var c = M[i][j] >= M[j][i] ? SERV[i].c : SERV[j].c;
+      var p = el('path', { d: d, fill: 'none', stroke: c, 'stroke-width': Math.max(1.5, comb / 90), opacity: 0.55, class: 'arco' }, gA);
+      arcosEl.push(p);
+      arcoDe[i + '-' + j] = p;
+      arcoDe[j + '-' + i] = p;
+    }
+  }
+  el('line', { x1: X0 - 20, y1: Y, x2: X1 + 20, y2: Y, stroke: '#c3ccd6', 'stroke-width': 1.5 }, gN);
+  SERV.forEach(function (s, i) {
+    var c = el('circle', { cx: xs[i], cy: Y, r: 11, fill: s.c, stroke: '#fff', 'stroke-width': 2, class: 'nodo-a' }, gN);
+    c.addEventListener('click', function () { seleccionar(i); });
+    var t = el('text', { x: xs[i], y: Y + 28, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 600, fill: '#142033' }, gE);
+    t.textContent = s.n;
+    var tv = el('text', { x: xs[i], y: Y + 44, 'text-anchor': 'middle', 'font-size': 11, fill: '#586579' }, gE);
+    tv.textContent = salidas[i].toLocaleString('es-MX') + ' sal.';
+  });
+
+  var seleccionado = null;
+  function resaltar(sel, soloPar) {
+    arcosEl.forEach(function (p) { p.setAttribute('opacity', sel === null ? 0.55 : 0.08); });
+    if (soloPar) {
+      var p = arcoDe[sel + '-' + soloPar];
+      if (p) p.setAttribute('opacity', 0.95);
+    } else if (sel !== null) {
+      for (var j = 0; j < 6; j++) {
+        var q = arcoDe[sel + '-' + j];
+        if (q) q.setAttribute('opacity', 0.9);
+      }
+    }
+  }
+  function filaTabla(otro, v, pct, dir) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><span class="pill" style="background:' + SERV[otro].c + '">' + SERV[otro].n.slice(0, 3) + '</span> ' + SERV[otro].n + (dir === 'sal' ? ' →' : ' ←') + '</td><td class="num">' + v.toLocaleString('es-MX') + '</td><td class="num">' + pct + ' %</td>';
+    tr.addEventListener('mouseenter', function () { resaltar(seleccionado, otro); });
+    tr.addEventListener('mouseleave', function () { resaltar(seleccionado, null); });
+    tr.addEventListener('click', function () { seleccionar(otro); });
+    return tr;
+  }
+  function seleccionar(i) {
+    seleccionado = i;
+    resaltar(i, null);
+    var s = SERV[i];
+    document.getElementById('tabla-titulo').textContent = s.n + ' — ' + salidas[i].toLocaleString('es-MX') + ' salidas · ' + entradas[i].toLocaleString('es-MX') + ' entradas';
+    var tb = document.getElementById('tbody');
+    tb.innerHTML = '';
+    var div = document.createElement('tr');
+    div.className = 'divisor';
+    div.innerHTML = '<td colspan="3">Salida — hacia</td>';
+    tb.appendChild(div);
+    var sal = [];
+    for (var j = 0; j < 6; j++) { if (M[i][j] > 0) sal.push(j); }
+    sal.sort(function (a, b) { return M[i][b] - M[i][a]; });
+    sal.forEach(function (j, k) {
+      var tr = filaTabla(j, M[i][j], (M[i][j] / salidas[i] * 100).toFixed(1), 'sal');
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, k * 50); }
+      tb.appendChild(tr);
+    });
+    var div2 = document.createElement('tr');
+    div2.className = 'divisor';
+    div2.innerHTML = '<td colspan="3">Entrada — desde</td>';
+    tb.appendChild(div2);
+    var ent = [];
+    for (var j2 = 0; j2 < 6; j2++) { if (M[j2][i] > 0) ent.push(j2); }
+    ent.sort(function (a, b) { return M[b][i] - M[a][i]; });
+    ent.forEach(function (j, k) {
+      var tr = filaTabla(j, M[j][i], (M[j][i] / entradas[i] * 100).toFixed(1), 'ent');
+      if (!RM) { tr.style.opacity = 0; setTimeout(function () { tr.style.transition = 'opacity .25s'; tr.style.opacity = 1; }, (sal.length + k) * 50); }
+      tb.appendChild(tr);
+    });
+    document.getElementById('sel').textContent = s.n + ' — ' + sal.length + ' destinos · ' + ent.length + ' orígenes';
+  }
+  function limpiar() {
+    seleccionado = null;
+    resaltar(null, null);
+    document.getElementById('tabla-titulo').textContent = 'Arcos del servicio';
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('sel').textContent = 'Ningún servicio seleccionado';
+  }
+  document.getElementById('limpiar').addEventListener('click', limpiar);
+  seleccionar(1);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeFX · cascada-apilada — Cada escalón partido por componente</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f4f6f9;color:#16203a}
+header{background:#0d2340;color:#fff;padding:10px 16px;font-size:14px}header b{color:#14b8d4}header span{opacity:.7;margin-left:8px}
+main{max-width:720px;margin:0 auto;padding:18px 16px 32px}
+h1{font-size:20px;margin:6px 0 4px}h1 code{font-size:15px;color:#14466b}
+.desc{color:#4a5a75;font-size:14px;margin:0 0 14px}
+.demo{background:#fff;border:1px solid #dfe5ee;border-radius:10px;padding:14px;box-shadow:0 2px 10px rgba(13,35,64,.06)}
+.demo svg{width:100%;height:auto;display:block}
+.ctrl{margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{background:#14466b;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button:hover{background:#0d2340}
+button.off{opacity:.45}
+button .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.nota{font-size:12.5px;color:#6b7a94}.nota b{color:#14466b}
+.et{font-size:11px;fill:#4a5a75}.val{font-size:12px;font-weight:600;fill:#16203a;text-anchor:middle}
+.seg{font-size:10.5px;fill:#fff;text-anchor:middle;pointer-events:none}
+.conn{stroke:#94a3b8;stroke-dasharray:3 3}
+body.noanim *{animation:none!important}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.entra .b{transform-box:fill-box;transform-origin:50% 100%;animation:crece .7s cubic-bezier(.2,.7,.3,1) both}
+</style>
+</head>
+<body>
+<header><b>LifeFX</b> · BINATSA <span>efecto de cascada</span></header>
+<main>
+<h1>Cada escalón partido por componente <code>cascada-apilada</code></h1>
+<p class="desc">Una cascada donde cada barra flotante está segmentada por componente: se ve qué parte aporta cada uno a cada cambio. Pasa el cursor sobre un segmento para aislarlo; la leyenda filtra componentes.</p>
+<div class="demo">
+<svg id="demo" viewBox="0 0 640 360" role="img" aria-label="Cascada apilada por componentes"></svg>
+</div>
+<div class="ctrl" id="leyenda"></div>
+<p class="nota"><b>Datos de ejemplo · BINATSA.</b> Saldo inicial 60 → Ventas +25, Costos −11, Servicios +16, Ajustes −7 → total 83. Componentes A, B y C genéricos.</p>
+</main>
+<script>
+/* Mini-núcleo LifeFX para la demo (shim): el efecto registrado abajo es el
+   mismo código que va a efectos/cascada-apilada.js; el shim solo da el contexto `c`. */
+(function(){'use strict';
+var NS='http://www.w3.org/2000/svg';
+var FX=window.LifeFX={version:'1.1',efectos:{},tickers:[],efecto:function(n,d){d.nombre=n;FX.efectos[n]=d;},tick:function(f){FX.tickers.push(f);}};
+var u=FX.u={
+ NS:NS,
+ vis:function(el){return el&&el.isConnected&&el.getClientRects().length&&!el.closest('[hidden]');},
+ mk:function(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;},
+ layer:function(svg){var g=svg.querySelector(':scope > g.lifeL');if(!g){g=u.mk('g',{class:'lifeL','pointer-events':'none','aria-hidden':'true'});svg.appendChild(g);}return g;},
+ num:function(e,a){return +e.getAttribute(a)||0;},
+ id:function(p){return (p||'fx')+Math.random().toString(36).slice(2,8);},
+ shares:function(ws){var s=ws.reduce(function(a,b){return a+b;},0)||1;return ws.map(function(w){return w/s;});},
+ center:function(els,svg){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;els.forEach(function(e){try{var b=e.getBBox();x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.width);y1=Math.max(y1,b.y+b.height);}catch(x){}});return [(x0+x1)/2,(y0+y1)/2,Math.max(x1-x0,y1-y0)/2];}
+};
+var last=0;
+function loop(t){var dt=last?(t-last)/1000:0;last=t;if(!document.hidden&&!document.body.classList.contains('noanim')){FX.tickers.forEach(function(f){try{f(dt);}catch(e){}});}requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)document.body.classList.add('noanim');
+})();
+</script>
+<script>
+/* ===== EFECTO (extraer a efectos/cascada-apilada.js) ===== */
+// Cascada apilada: cada barra flotante se segmenta por componente y crece
+// desde su base dentro del escalón; al pasar el cursor, el segmento se
+// resalta y los demás se atenúan; la leyenda filtra componentes.
+LifeFX.efecto('cascada-apilada', { titulo: 'Cada escalón partido por componente', para: ['cascada'], costo: 'medio', descripcion: 'Una cascada donde cada barra flotante está segmentada por componente: se ve qué parte aporta cada uno a cada cambio. El cursor aísla un segmento y la leyenda filtra componentes.', aplicar: function (c) {
+  var svg = c.svg; if (!svg) return;
+  svg.classList.remove('entra'); void svg.getBoundingClientRect(); svg.classList.add('entra');
+} });
+/* ===== FIN EFECTO ===== */
+
+/* Demo: inicio 60; 4 pasos × 3 componentes. */
+(function () {
+  var svg = document.getElementById('demo');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(t, a, p) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+  function txt(x, y, s, a, p) { var t = el('text', a || {}, p); t.textContent = s; t.setAttribute('x', x); t.setAttribute('y', y); return t; }
+  var inicio = 60;
+  var comps = [{ k: 'A', c: '#2a78d6' }, { k: 'B', c: '#14b8d4' }, { k: 'C', c: '#6250d6' }];
+  var pasos = [
+    { et: 'Ventas', v: [12, 8, 5] },
+    { et: 'Costos', v: [-6, -3, -2] },
+    { et: 'Servicios', v: [9, 4, 3] },
+    { et: 'Ajustes', v: [-4, -2, -1] }
+  ];
+  var activos = [true, true, true];
+  var L = 50, R = 16, T = 26, B = 36, W = 640, H = 360, pw = W - L - R, ph = H - T - B;
+  var gBars = el('g', {}, svg), gTxt = el('g', {}, svg);
+  function deltas() { return pasos.map(function (p) { return p.v.reduce(function (s, v, i) { return s + (activos[i] ? v : 0); }, 0); }); }
+  function dibujar() {
+    var d = deltas(), cum = [inicio]; d.forEach(function (x) { cum.push(cum[cum.length - 1] + x); });
+    var vmax = Math.max.apply(null, cum) * 1.06, vmin = 0;
+    function Y(v) { return T + (vmax - v) / (vmax - vmin) * ph; }
+    gBars.textContent = ''; gTxt.textContent = '';
+    el('line', { x1: L, y1: Y(0), x2: W - R, y2: Y(0), stroke: '#c4cede', 'stroke-width': 1 }, gTxt);
+    var n = pasos.length + 2, slot = pw / n, bw = slot * 0.58;
+    function barra(i, y0, y1, fill, comp) {
+      var r = el('rect', { 'class': 'b', x: L + i * slot + (slot - bw) / 2, y: Y(Math.max(y0, y1)), width: bw, height: Math.max(1, Y(Math.min(y0, y1)) - Y(Math.max(y0, y1))), rx: 3, fill: fill, 'data-comp': comp == null ? '' : comp }, gBars);
+      return r;
+    }
+    barra(0, 0, inicio, '#14466b', null);
+    txt(L + slot / 2, H - 14, 'Saldo inicial', { 'class': 'et', 'text-anchor': 'middle' }, gTxt);
+    txt(L + slot / 2, Y(inicio) - 8, inicio, { 'class': 'val' }, gTxt);
+    for (var i = 0; i < pasos.length; i++) {
+      var base = cum[i], cur = base, sgn = d[i] >= 0 ? 1 : -1;
+      comps.forEach(function (cp, j) {
+        if (!activos[j]) return;
+        var v = pasos[i].v[j];
+        var y0 = cur, y1 = cur + v; cur = y1;
+        var r = barra(i + 1, y0, y1, cp.c, j);
+        if (Math.abs(Y(y0) - Y(y1)) > 15) txt(L + (i + 1) * slot + slot / 2, (Y(y0) + Y(y1)) / 2 + 4, (v > 0 ? '+' : '') + v, { 'class': 'seg' }, gTxt);
+      });
+      txt(L + (i + 1) * slot + slot / 2, H - 14, pasos[i].et, { 'class': 'et', 'text-anchor': 'middle' }, gTxt);
+      txt(L + (i + 1) * slot + slot / 2, Y(sgn > 0 ? cum[i + 1] : cum[i]) - 8, (d[i] > 0 ? '+' : '') + d[i], { 'class': 'val' }, gTxt);
+      if (i < pasos.length) {
+        el('line', { 'class': 'conn', x1: L + (i + 1) * slot + slot / 2 + bw / 2, x2: L + (i + 2) * slot + (slot - bw) / 2, y1: Y(cum[i + 1]), y2: Y(cum[i + 1]), stroke: '#94a3b8', 'stroke-width': 1 }, gTxt);
+      }
+    }
+    var ti = pasos.length + 1;
+    barra(ti, 0, cum[cum.length - 1], '#0d2340', null);
+    txt(L + ti * slot + slot / 2, H - 14, 'Total', { 'class': 'et', 'text-anchor': 'middle' }, gTxt);
+    txt(L + ti * slot + slot / 2, Y(cum[cum.length - 1]) - 8, cum[cum.length - 1], { 'class': 'val' }, gTxt);
+    // Hover: aislar componente
+    gBars.querySelectorAll('rect[data-comp]').forEach(function (r) {
+      r.addEventListener('mouseenter', function () {
+        var c = r.getAttribute('data-comp');
+        gBars.querySelectorAll('rect').forEach(function (x) { x.style.opacity = (x.getAttribute('data-comp') === c || x.getAttribute('data-comp') === '') ? 1 : 0.3; });
+      });
+      r.addEventListener('mouseleave', function () {
+        gBars.querySelectorAll('rect').forEach(function (x) { x.style.opacity = 1; });
+      });
+    });
+    LifeFX.efectos['cascada-apilada'].aplicar({ svg: svg, u: LifeFX.u });
+  }
+  var ley = document.getElementById('leyenda');
+  comps.forEach(function (cp, j) {
+    var b = document.createElement('button');
+    b.innerHTML = '<span class="sw" style="background:' + cp.c + '"></span>Componente ' + cp.k;
+    b.addEventListener('click', function () { activos[j] = !activos[j]; b.classList.toggle('off', !activos[j]); dibujar(); });
+    ley.appendChild(b);
+  });
+  dibujar();
+})();
+</script>
+</body>
+</html>

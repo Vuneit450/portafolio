@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anillo-iconos — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--accent:#0f7f86;--navy:#12355b;--vacio:#e6ebf0}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#14202c;--fg:#e6edf4;--mut:#9aa9b9;--line:#263445;--accent:#3fc1c7;--navy:#8fb7e6;--vacio:#24364a}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;color:var(--navy);margin:0 0 4px}
+p.lead{color:var(--mut);margin:0 0 14px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:600 13px Inter,system-ui,sans-serif;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;margin:8px 8px 0 0}
+button:hover{border-color:var(--accent)}
+button.activo{border-color:var(--accent);color:var(--accent)}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+svg text{font-family:Inter,system-ui,sans-serif}
+.gota{transform-box:fill-box;transform-origin:center}
+.enciende{animation:enciende .3s ease both}
+@keyframes enciende{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.late{animation:late 1.4s ease-in-out infinite}
+@keyframes late{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+.pausa .late{animation-play-state:paused}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Anillo-iconos</h1>
+  <p class="lead">Un porcentaje como iconos dispuestos en círculo: 20 gotas = 100 %, cada una 5 %. Las encendidas son el valor; se lee contando gotas en el anillo. Se encienden en sentido horario y el número central cuenta hasta el %.</p>
+  <div class="card">
+    <svg id="graf" viewBox="0 0 360 360" width="100%" role="img" aria-label="Nivel de servicio 91 por ciento en anillo de gotas"></svg>
+    <div style="text-align:center;margin-top:4px"><span id="etiqueta" style="color:var(--mut);font-size:13px">Nivel de servicio · ejemplo · Meta 90 %</span></div>
+    <button type="button" data-m="ns" class="activo">Nivel de servicio · 91 %</button>
+    <button type="button" data-m="at">Atención · 98 %</button>
+  </div>
+  <footer>LifeFX · BINATSA — datos de ejemplo de un call center.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var NS = 'http://www.w3.org/2000/svg';
+var svg = document.getElementById('graf');
+var CX = 180, CY = 180, R = 138, N = 20;
+var METRICAS = {
+  ns: {v:91, etiqueta:'Nivel de servicio · ejemplo · Meta 90 %', color:'#0f7f86'},
+  at: {v:98, etiqueta:'% de atención · ejemplo · Meta 90 %', color:'#1baf7a'}
+};
+var metrica = 'ns', clipN = 0, raf = null;
+function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+function dibujar(){
+  if (raf) cancelAnimationFrame(raf);
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  clipN = 0;
+  var m = METRICAS[metrica];
+  var total = m.v / 5, enteras = Math.floor(total), frac = total - enteras;
+  var centro = el('text', {x:CX, y:CY+2, 'font-size':40, 'font-weight':700, 'text-anchor':'middle', fill:m.color, id:'num'});
+  var pct = el('text', {x:CX, y:CY+26, 'font-size':15, 'text-anchor':'middle', fill:'var(--mut)'});
+  pct.textContent = '%';
+  var num = document.createElementNS(NS, 'text');
+  num.setAttribute('x', CX); num.setAttribute('y', CY+2);
+  num.setAttribute('font-size', '40'); num.setAttribute('font-weight', '700');
+  num.setAttribute('text-anchor', 'middle'); num.setAttribute('fill', m.color);
+  num.textContent = '0';
+  for (var i = 0; i < N; i++){
+    var ang = -Math.PI/2 + i * (Math.PI*2 / N);
+    var x = CX + R * Math.cos(ang), y = CY + R * Math.sin(ang);
+    var g = el('g', {'class':'gota'});
+    var lleno = i < enteras ? 1 : (i === enteras ? frac : 0);
+    g.appendChild(el('path', {d:'M0-9 C4-3 6 0 6 3 A6 6 0 1 1 -6 3 C-6 0 -4-3 0-9 Z', fill:'var(--vacio)', transform:'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'}));
+    if (lleno > 0){
+      if (lleno >= 1){
+        g.appendChild(el('path', {d:'M0-9 C4-3 6 0 6 3 A6 6 0 1 1 -6 3 C-6 0 -4-3 0-9 Z', fill:m.color, transform:'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'}));
+      } else {
+        var id = 'ac' + (clipN++);
+        var cp = el('clipPath', {id:id});
+        cp.appendChild(el('rect', {x:x-7, y:y-9, width:14*lleno, height:20}));
+        svg.appendChild(cp);
+        var cg = el('g', {'clip-path':'url(#' + id + ')'});
+        cg.appendChild(el('path', {d:'M0-9 C4-3 6 0 6 3 A6 6 0 1 1 -6 3 C-6 0 -4-3 0-9 Z', fill:m.color, transform:'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'}));
+        g.appendChild(cg);
+      }
+      if (!RM){
+        g.classList.add('enciende');
+        g.style.animationDelay = (i * 55) + 'ms';
+        if (i === enteras - (frac > 0 ? 0 : 1) || (frac > 0 && i === enteras)) g.classList.add('late');
+      }
+    }
+    svg.appendChild(g);
+  }
+  svg.appendChild(num);
+  svg.appendChild(pct);
+  document.getElementById('etiqueta').textContent = m.etiqueta;
+  if (RM){ num.textContent = m.v; return; }
+  var t0 = performance.now(), dur = Math.max(600, (enteras + 1) * 55);
+  function paso(t){
+    var p = Math.min(1, (t - t0) / dur);
+    num.textContent = Math.round(m.v * p);
+    if (p < 1) raf = requestAnimationFrame(paso);
+    else num.textContent = m.v;
+  }
+  raf = requestAnimationFrame(paso);
+}
+document.querySelectorAll('button[data-m]').forEach(function(b){
+  b.addEventListener('click', function(){
+    metrica = b.getAttribute('data-m');
+    document.querySelectorAll('button[data-m]').forEach(function(x){ x.classList.toggle('activo', x === b); });
+    dibujar();
+  });
+});
+document.addEventListener('visibilitychange', function(){
+  document.body.classList.toggle('pausa', document.hidden);
+});
+dibujar();
+})();
+</script>
+</body>
+</html>

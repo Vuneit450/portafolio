@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rejilla de mini bullets — LifeFX</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1620;color:#e6edf4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;padding:24px}
+  .card{background:#14202c;border:1px solid #263445;border-radius:14px;padding:20px 22px;max-width:680px;width:100%}
+  h1{font-size:18px;margin:0 0 4px}
+  .desc{font-size:13px;color:#9aa9b9;margin:0 0 14px}
+  svg{width:100%;height:auto;display:block}
+  .nota{font-size:11px;color:#5f7285;margin:12px 0 0;text-align:right}
+  button{background:#14b8d4;color:#0d1620;border:0;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:12px}
+  button:hover{filter:brightness(1.1)}
+  .mini{transition:width .7s cubic-bezier(.2,.8,.2,1)}
+  .fila{cursor:pointer}
+  .fila:hover .fondo{stroke:#14b8d4;stroke-width:1.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Mini bullets · ¿quién está en meta?</h1>
+  <p class="desc">Doce grupos, todos con la misma escala y la misma meta (90 %), ordenados por avance. Las barras crecen en cascada; las que superan la meta se tiñen de verde y las demás quedan en ámbar.</p>
+  <button id="replay">Reproducir</button>
+  <svg viewBox="0 0 640 360" role="img" aria-label="Rejilla de doce mini bullets con meta común del 90 por ciento">
+    <g id="grid"></g>
+    <text id="detalle" x="20" y="348" font-size="13" fill="#9aa9b9">Pasa el cursor sobre una fila para ver su cifra</text>
+  </svg>
+  <p class="nota">Datos de ejemplo · BINATSA</p>
+</div>
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var NS='http://www.w3.org/2000/svg';
+  var grupos=[
+    {nombre:'Grupo A', valor:98},{nombre:'Grupo B', valor:96},{nombre:'Grupo C', valor:94},
+    {nombre:'Grupo D', valor:93},{nombre:'Grupo E', valor:91},{nombre:'Grupo F', valor:90},
+    {nombre:'Grupo G', valor:88},{nombre:'Grupo H', valor:86},{nombre:'Grupo I', valor:84},
+    {nombre:'Grupo J', valor:81},{nombre:'Grupo K', valor:76},{nombre:'Grupo L', valor:70}
+  ];
+  var meta=90, colW=200, rowH=74, xCol=20, yTop=14, barW=126;
+  var g=document.getElementById('grid'), detalle=document.getElementById('detalle');
+  var barras=[];
+  grupos.forEach(function(gr,i){
+    var cx=xCol+(i%3)*colW, cy=yTop+Math.floor(i/3)*rowH;
+    var fila=document.createElementNS(NS,'g');
+    fila.setAttribute('class','fila');
+    var fondo=document.createElementNS(NS,'rect');
+    fondo.setAttribute('x',cx-6); fondo.setAttribute('y',cy-4);
+    fondo.setAttribute('width',colW-12); fondo.setAttribute('height',rowH-14);
+    fondo.setAttribute('rx',6); fondo.setAttribute('fill','#0d1620');
+    fondo.setAttribute('class','fondo');
+    fila.appendChild(fondo);
+    var et=document.createElementNS(NS,'text');
+    et.setAttribute('x',cx); et.setAttribute('y',cy+12); et.setAttribute('font-size','12');
+    et.setAttribute('fill','#9aa9b9'); et.textContent=gr.nombre; fila.appendChild(et);
+    // banda de fondo 0-100
+    var banda=document.createElementNS(NS,'rect');
+    banda.setAttribute('x',cx); banda.setAttribute('y',cy+18);
+    banda.setAttribute('width',barW); banda.setAttribute('height',12);
+    banda.setAttribute('rx',3); banda.setAttribute('fill','#232e3d'); fila.appendChild(banda);
+    // barra de valor
+    var bar=document.createElementNS(NS,'rect');
+    bar.setAttribute('x',cx); bar.setAttribute('y',cy+18);
+    bar.setAttribute('width',0); bar.setAttribute('height',12); bar.setAttribute('rx',3);
+    bar.setAttribute('fill','#eda100'); bar.setAttribute('class','mini');
+    bar.setAttribute('data-valor',gr.valor);
+    fila.appendChild(bar); barras.push(bar);
+    // marca de meta
+    var m=document.createElementNS(NS,'line');
+    m.setAttribute('x1',cx+barW*meta/100); m.setAttribute('x2',cx+barW*meta/100);
+    m.setAttribute('y1',cy+15); m.setAttribute('y2',cy+33);
+    m.setAttribute('stroke','#eda100'); m.setAttribute('stroke-width','2'); fila.appendChild(m);
+    // cifra
+    var cf=document.createElementNS(NS,'text');
+    cf.setAttribute('x',cx+barW+6); cf.setAttribute('y',cy+29); cf.setAttribute('font-size','12');
+    cf.setAttribute('fill','#e6edf4'); cf.textContent=''; cf.setAttribute('class','cifra');
+    cf.setAttribute('data-valor',gr.valor);
+    fila.appendChild(cf);
+    fila.addEventListener('mouseover',function(){
+      detalle.textContent=gr.nombre+': '+gr.valor+' % · meta 90 % · '+(gr.valor>=meta?'en meta ✓':'a '+(meta-gr.valor)+' pts de la meta');
+      detalle.setAttribute('fill', gr.valor>=meta ? '#1baf7a' : '#eda100');
+    });
+    fila.addEventListener('mouseout',function(){
+      detalle.textContent='Pasa el cursor sobre una fila para ver su cifra';
+      detalle.setAttribute('fill','#9aa9b9');
+    });
+    g.appendChild(fila);
+  });
+  function animar(){
+    barras.forEach(function(b,i){
+      var v=+b.getAttribute('data-valor');
+      b.setAttribute('width',0); b.setAttribute('fill','#eda100');
+      setTimeout(function(){
+        b.setAttribute('width', barW*v/100);
+        b.setAttribute('fill', v>=meta ? '#1baf7a' : '#eda100');
+      }, reduce?0:150+i*110);
+    });
+    g.querySelectorAll('.cifra').forEach(function(c,i){
+      c.textContent='';
+      setTimeout(function(){ c.textContent=c.getAttribute('data-valor')+' %'; }, reduce?0:150+i*110+500);
+    });
+  }
+  document.getElementById('replay').addEventListener('click',animar);
+  animar();
+})();
+</script>
+</body>
+</html>

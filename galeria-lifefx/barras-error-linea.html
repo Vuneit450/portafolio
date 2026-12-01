@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barras con barras de error + línea de medias — LifeFX</title>
+<style>
+:root{--bg:#f3f6f9;--card:#fff;--fg:#142033;--mut:#586579;--line:#dde3ea;--teal:#0f7f86;--cyan:#14B8D4;--navy:#12355b;--amber:#eda100}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+.wrap{max-width:780px;margin:0 auto;padding:24px 16px 32px}
+h1{font-size:22px;margin:0;color:var(--navy)}p.sub{margin:6px 0 0;color:var(--mut);font-size:14px}
+.chip{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);background:#e7f3f3;border-radius:999px;padding:2px 8px;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:16px;position:relative}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--mut);font-size:12px}
+.bar{transform-box:fill-box;transform-origin:center bottom;animation:crece .7s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes crece{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.bigote{animation:aparece .5s ease .8s both}
+@keyframes aparece{from{opacity:0}to{opacity:1}}
+.trazo{stroke-dasharray:900;stroke-dashoffset:900;animation:dibuja 1.2s ease-out 1s forwards}
+@keyframes dibuja{to{stroke-dashoffset:0}}
+.punto{transform-box:fill-box;transform-origin:center;animation:pop .3s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.grp{transition:opacity .2s}.grp.dim{opacity:.3}
+.legend{display:flex;gap:16px;margin-top:12px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#12355b;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .15s;max-width:260px;z-index:5}
+.tip b{color:#7fe3f0}
+footer{margin-top:14px;font-size:12px;color:var(--mut)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+body.paused *{animation-play-state:paused!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Barras con barras de error + línea de medias</h1>
+  <p class="sub">El valor de cada grupo con su incertidumbre: la barra dice el promedio, los bigotes dicen cuánto varía, la línea une las medias. El grupo con el bigote más largo queda marcado en ámbar.</p>
+  <span class="chip">Datos de ejemplo · LifeFX</span>
+  <div class="card">
+    <svg id="chart" viewBox="0 0 720 400" role="img" aria-label="Barras de media por grupo con bigotes de rango y línea de medias"></svg>
+    <div class="legend">
+      <span><i style="background:#0f7f86"></i>Media del grupo</span>
+      <span><i style="background:#12355b"></i>Bigote (mín – máx)</span>
+      <span><i style="background:#eda100"></i>Línea de medias</span>
+      <span><i style="background:#eda100"></i>Grupo más disperso</span>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <footer>BINATSA · LifeFX — datos de ejemplo genéricos, sin cifras reales.</footer>
+</div>
+<script>
+(function(){
+  var RM=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.addEventListener('visibilitychange',function(){document.body.classList.toggle('paused',document.hidden);});
+  var GRUPOS=[
+    {n:'Grupo A', media:62, min:48, max:74},
+    {n:'Grupo B', media:55, min:30, max:80},
+    {n:'Grupo C', media:71, min:60, max:82},
+    {n:'Grupo D', media:49, min:38, max:61},
+    {n:'Grupo E', media:66, min:52, max:78},
+    {n:'Grupo F', media:58, min:44, max:69}
+  ];
+  var svg=document.getElementById('chart'), NS='http://www.w3.org/2000/svg';
+  var tip=document.getElementById('tip'), card=document.querySelector('.card');
+  var X0=56, X1=684, BASE=330, TOP=30, STEP=(X1-X0)/6, BW=52;
+  var H=BASE-TOP, VMAX=100;
+  function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+  function yV(v){return BASE-(v/VMAX)*H;}
+  [0,25,50,75,100].forEach(function(v){
+    svg.appendChild(el('line',{x1:X0,x2:X1,y1:yV(v),y2:yV(v),stroke:'#eef1f5','stroke-width':1}));
+    var t=el('text',{x:X0-8,y:yV(v)+4,'text-anchor':'end'}); t.textContent=v; svg.appendChild(t);
+  });
+  svg.appendChild(el('line',{x1:X0,x2:X1,y1:BASE,y2:BASE,stroke:'#dde3ea','stroke-width':1}));
+  var maxRango=GRUPOS.reduce(function(a,g){return Math.max(a,g.max-g.min);},0);
+  var gBarras=el('g',{}), gBigotes=el('g',{}), gLinea=el('g',{});
+  var pts=[];
+  GRUPOS.forEach(function(g,i){
+    var cx=X0+i*STEP+STEP/2, disperso=(g.max-g.min)===maxRango;
+    var grp=el('g',{class:'grp'});
+    var r=el('rect',{x:cx-BW/2,y:yV(g.media),width:BW,height:BASE-yV(g.media),rx:4,fill:disperso?'#eda100':'#0f7f86',class:RM?'':'bar'});
+    if(!RM) r.style.animationDelay=(i*0.1)+'s';
+    grp.appendChild(r);
+    // bigotes
+    var w=el('g',{class:'bigote'});
+    w.appendChild(el('line',{x1:cx,x2:cx,y1:yV(g.max),y2:yV(g.min),stroke:'#12355b','stroke-width':2}));
+    w.appendChild(el('line',{x1:cx-12,x2:cx+12,y1:yV(g.max),y2:yV(g.max),stroke:'#12355b','stroke-width':2}));
+    w.appendChild(el('line',{x1:cx-12,x2:cx+12,y1:yV(g.min),y2:yV(g.min),stroke:'#12355b','stroke-width':2}));
+    grp.appendChild(w);
+    var lab=el('text',{x:cx,y:BASE+20,'text-anchor':'middle'}); lab.textContent=g.n; grp.appendChild(lab);
+    var vlab=el('text',{x:cx,y:yV(g.media)-24,'text-anchor':'middle','font-weight':700,fill:'#142033'}); vlab.textContent=g.media; grp.appendChild(vlab);
+    if(disperso){
+      var tag=el('text',{x:cx,y:yV(g.max)-10,'text-anchor':'middle','font-size':11,'font-weight':700,fill:'#b97a00'});
+      tag.textContent='más disperso'; grp.appendChild(tag);
+    }
+    pts.push([cx,yV(g.media)]);
+    grp.addEventListener('mouseenter',function(ev){
+      svg.querySelectorAll('.grp').forEach(function(o){o.classList.toggle('dim',o!==grp);});
+      tip.innerHTML='<b>'+g.n+'</b><br>Media: '+g.media+'<br>Rango: '+g.min+' – '+g.max+' (±'+Math.round((g.max-g.min)/2)+')';
+      tip.style.opacity=1;
+      var rc=card.getBoundingClientRect();
+      tip.style.left=Math.min(ev.clientX-rc.left+12,rc.width-170)+'px';
+      tip.style.top=Math.max(ev.clientY-rc.top-10,8)+'px';
+    });
+    grp.addEventListener('mouseleave',function(){
+      svg.querySelectorAll('.grp').forEach(function(o){o.classList.remove('dim');});
+      tip.style.opacity=0;
+    });
+    gBarras.appendChild(grp);
+  });
+  svg.appendChild(gBarras);
+  var d='M'+pts.map(function(p){return p[0]+' '+p[1];}).join(' L');
+  gLinea.appendChild(el('path',{d:d,fill:'none',stroke:'#eda100','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round',class:RM?'':'trazo'}));
+  pts.forEach(function(p,i){
+    var c=el('circle',{cx:p[0],cy:p[1],r:5,fill:'#fff',stroke:'#eda100','stroke-width':2.5,class:RM?'':'punto'});
+    if(!RM) c.style.animationDelay=(1+i*0.1)+'s';
+    gLinea.appendChild(c);
+  });
+  svg.appendChild(gLinea);
+})();
+</script>
+</body>
+</html>
