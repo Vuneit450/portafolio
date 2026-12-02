@@ -207,6 +207,21 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
 .rt{background:#fff;border:2px solid #f1e4d2;border-radius:12px;padding:6px 8px;margin:6px 0}.rt1{display:flex;justify-content:space-between;gap:6px;align-items:center}.rt p{margin:4px 0;font-size:.86rem}
 .nueva{background:#fff7ec;border:2px dashed #e0a13d;border-radius:12px;padding:6px 8px;margin:6px 0}.nueva summary{font-weight:800;cursor:pointer}
 .ed input,.ed textarea{font:inherit;font-size:.85rem;border:2px solid var(--edge);border-radius:8px;padding:2px 6px}
+.linea{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(var(--barH,46px) + 20px);width:min(760px,calc(100% - 24px));background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:6px 12px 2px;box-shadow:0 4px 0 #d6b386}.linea[hidden]{display:none}
+.lt{position:relative;height:26px;background:linear-gradient(90deg,#f1dcc0,#fde9d4);border-radius:8px}
+.lt #ltPos{position:absolute;top:-3px;bottom:-3px;width:3px;background:#3b2f2a;border-radius:2px}
+.lm{position:absolute;top:1px;transform:translateX(-50%);cursor:pointer;font-size:1rem;line-height:22px;width:24px;text-align:center;border-radius:50%;background:#fff;border:2px solid}
+.lm.mal{border-color:#e5534b}.lm.aux{border-color:#f2b632}.lm.bien{border-color:#3fb56b}
+.lth{display:flex;justify-content:space-between;font-size:.68rem;font-weight:700;opacity:.7}
+.narra{position:fixed;z-index:25;left:50%;transform:translateX(-50%);top:calc(var(--hudB,70px) + 6px);width:min(560px,calc(100% - 24px));background:#fff;border:4px solid #e5534b;border-radius:18px;box-shadow:0 8px 0 rgba(0,0,0,.15);padding:8px 14px;animation:pop2 .35s ease-out}
+.narra[hidden]{display:none}.narra.aux{border-color:#f2b632}.narra.bien{border-color:#3fb56b}
+.narra .nh{font-weight:800;font-size:1.05rem}.narra .nh span{background:#3b2f2a;color:#fff;border-radius:8px;padding:0 6px;margin:0 4px;font-size:.85rem}
+.narra p{margin:4px 0;line-height:1.3}.narra .nq{display:flex;flex-wrap:wrap;gap:4px}.narra .nq button{font:inherit;font-size:.78rem;font-weight:700;border:2px solid var(--edge);border-radius:10px;background:#fff7ec;cursor:pointer}
+.narra .x{position:absolute;right:10px;top:4px;border:0;background:none;font:inherit;font-size:1.2rem;cursor:pointer}
+.guiaon{outline:4px solid #ff8a3d!important;outline-offset:2px;animation:guia 1s ease-in-out infinite;position:relative;z-index:30}
+@keyframes guia{50%{outline-color:#ffd166}}
+.guiatip{position:fixed;z-index:40;background:#3b2f2a;color:#fff;font-weight:700;font-size:.85rem;border-radius:10px;padding:5px 10px;max-width:280px;box-shadow:0 4px 12px rgba(0,0,0,.25);pointer-events:none}
+.pasos{margin:4px 0 0;padding-left:18px;font-size:.82rem}.pasos li{margin:1px 0}
 .legend{position:fixed;left:12px;bottom:12px;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:4px 10px;font-weight:600;font-size:.85rem;box-shadow:0 4px 0 #d6b386}
 .legend span{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px}
 @media (max-width:1899px){.legend{display:none}} /* la leyenda solo cuando cabe junto a la barra centrada */
@@ -248,6 +263,8 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
 <div class="proy" id="proy" hidden></div>
 <div id="burbujas"></div>
 <div class="qrbox" id="qrbox" hidden></div>
+<div class="linea" id="linea" hidden></div>
+<div class="narra" id="narra" hidden></div>
 <div class="logro" id="logro" hidden role="status" aria-live="polite"></div>
 <div class="coach" id="coach" hidden><div class="av">🦉</div><div><b id="coachT">Tip del coach</b><p id="coachTxt"></p></div><button class="x" id="coachX" aria-label="Cerrar tip">✕</button></div>
 <div class="toast" id="toast">Cargando el piso…</div>
@@ -1047,6 +1064,7 @@ function metasDe(o){
 }
 function filaSemana(a){var S=(DATA&&DATA.por_asesor_semana)||[],k=a.login||a.nombre;return S.filter(function(r){return (r.login||r.nombre)===k||(r.logins||[]).indexOf(a.login)>=0})[0]||null}
 function puesto(o,campo,mejor){var pares=agentes.filter(function(q){return q.isla===o.isla&&(q.a.atendidas||0)>=10&&q.a[campo]!=null});if((o.a.atendidas||0)<10||o.a[campo]==null)return '—';pares.sort(function(x,y){return mejor==='alto'?y.a[campo]-x.a[campo]:x.a[campo]-y.a[campo]});return '#'+(pares.indexOf(o)+1)+' de '+pares.length}
+window.__narr=function(){return NARR};
 function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+String(Math.floor(seg%3600/60)).padStart(2,'0')}
 function kv(l,v){return '<div class="row"><span>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+' %'}
@@ -1110,14 +1128,15 @@ var minuto=9*60, vel=1, pausa=false, zoomObj=1;
    ese día, se usa la simulación anterior y se avisa. */
 var ACT={dia:null,por:{},fin:0,ok:false,modo:'vivo'};
 function hoyCDMX(){var d=new Date(Date.now()-6*3600e3);return {iso:d.toISOString().slice(0,10),min:d.getUTCHours()*60+d.getUTCMinutes()+d.getUTCSeconds()/60}}
-function cargarActividad(dia){return fetch('datos/actividad-'+dia+'.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+function cargarActividad(dia){return fetch('datos/actividad-'+dia+'.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){ACT_FRANJAS=j.franjas||[];NARR=null;
   var por={},fin=0;j.registros.forEach(function(x){(por[x[0]]=por[x[0]]||[]).push(x);fin=Math.max(fin,x[1]+x[2])});ACT={dia:dia,por:por,fin:fin,ok:true,modo:ACT.modo};return ACT})}
 function estadoReal(o,seg){
   var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return (x||'').toLowerCase()}),best=null,last=null,first=null;
   L.forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(first===null||r[1]<first)first=r[1];if(r[1]<=seg){if(!last||r[1]>last[1])last=r;if(seg<r[1]+r[2]&&(!best||r[1]>best[1]))best=r}})});
   if(first===null||seg<first)return 'fuera';
   var r=best||last;if(!best&&last&&seg>last[1]+last[2]+20*60)return seg>ACT.fin?last[3]:'fuera'; /* hueco largo: salió del turno */
-  o.real=r;var e=r[3];return e==='llamada'&&r[2]>600?'larga':e;
+  o.real=r;var e=r[3];if(e==='pausa'&&r[2]>90*60)return 'fuera'; /* 'Logout pending' / fin de turno */
+  return e==='llamada'&&r[2]>600?'larga':e;
 }
 function estadoDe(o,t){if(ACT.ok)return estadoReal(o,t*60);var r=rnd(o.seed+Math.floor(t/7)*7919)();return r<.08?'larga':r<.55?'llamada':r<.68?'poscierre':r<.82?'pausa':'libre'}
 function poblarDias(){fetch('datos/indice.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(ix){var s=$('fDia'),h=hoyCDMX().iso;s.innerHTML=ix.actividad.slice().reverse().map(function(d){return '<option value="'+d+'">'+(d===h?'Hoy (en vivo)':fechaCorta(d))+'</option>'}).join('');s.value=ACT.dia||'';s.hidden=false;
@@ -1130,9 +1149,68 @@ function pintarTV(){
   g.font='700 34px "Baloo 2"';g.fillStyle='#9fd8ff';g.fillText('En llamada: '+en,24,110);g.fillStyle='#7bd389';g.fillText('Libres: '+agentes.filter(function(o){return o.estado==='libre'}).length,24,160);
   g.fillStyle='#ffd166';g.fillText('Pausa/baño/comida: '+agentes.filter(function(o){return /pausa|bano|comida/.test(o.estado)}).length,24,210);g.restore();t.needsUpdate=true;
 }
+/* ---------- NARRACIÓN: picos del día marcados en la línea de tiempo ----------
+   Se calcula con la actividad del día (muestras cada 15 min de quién está en
+   llamada, disponible o en auxiliares) y con las llamadas por franja de 30 min
+   del libro (recibidas, atendidas, demoradas > 20 s). En repetición, cuando el
+   reloj llega a un evento aparece la alerta, se enciende la sala y se marca a
+   las personas involucradas. */
+var ACT_FRANJAS=[],NARR=null,narrVisto={};
+function muestra(min){var c={n:0,llamada:0,libre:0,bano:0,comida:0,pausa:0,cap:0,trabajo:0,quien:{bano:[],comida:[],pausa:[]}};
+  AG().forEach(function(o){var e=estadoReal(o,min*60);if(e==='fuera')return;c.n++;var k=e==='larga'?'llamada':e;c[k]=(c[k]||0)+1;if(c.quien[k])c.quien[k].push(o)});return c}
+function hhmmMin(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0')}
+function calcNarrativa(){
+  if(!ACT.ok)return [];var ev=[],M={};
+  for(var m=7*60;m<=23*60;m+=15){var c=muestra(m);if(c.n>=5)M[m]=c}
+  var mins=Object.keys(M).map(Number);if(!mins.length)return [];
+  var aux=function(c){return c.bano+c.comida+c.pausa};
+  /* 1) franjas con llamadas demoradas: explicar con lo que pasaba en el piso */
+  ACT_FRANJAS.forEach(function(f){var m0=f[0]*30,rec=f[1],at=f[2],dem=f[3];if(!at||dem<Math.max(3,at*.1))return;
+    var cs=[m0-15,m0,m0+15].filter(function(x){return M[x]}).map(function(x){return M[x]}),c=cs.sort(function(a,b){return aux(b)-aux(a)})[0];
+    var ns=Math.round(100*(1-dem/at));
+    var causa=c?(aux(c)/c.n>=.2?'A esa hora '+aux(c)+' de '+c.n+' asesores estaban en auxiliares ('+[c.bano?c.bano+' en baño':'',c.comida?c.comida+' comiendo':'',c.pausa?c.pausa+' no disponibles':''].filter(Boolean).join(', ')+') y solo '+c.libre+' disponibles.':c.libre<=2?'Todo el equipo estaba ocupado: solo '+c.libre+' disponible(s) de '+c.n+' conectados.':'Entraron más llamadas de las que el equipo alcanzó a tomar ('+rec+' en 30 min).'):'';
+    ev.push({min:m0+5,tipo:'mal',ic:'⚠️',t:'NS en peligro '+hhmmMin(m0)+'–'+hhmmMin(m0+30),p:dem+' de '+at+' llamadas esperaron más de 20 s (NS de la franja '+ns+' %). '+causa,sala:c&&c.bano>=c.comida?'bano':'comedor',quien:c?c.quien.bano.concat(c.quien.comida,c.quien.pausa).slice(0,8):[]})});
+  /* 2) picos de auxiliares aunque no hubiera demoras */
+  var conLlamadas=function(m){return ACT_FRANJAS.some(function(f){return f[0]===Math.floor(m/30)&&f[1]>0})};
+  var picos=mins.filter(function(m){var c=M[m];return aux(c)/c.n>=.3&&c.n>=8&&conLlamadas(m)}).sort(function(a,b){return aux(M[b])/M[b].n-aux(M[a])/M[a].n}).slice(0,3);
+  picos.forEach(function(m){var c=M[m],pc=Math.round(aux(c)/c.n*100),mayor=c.bano>=c.comida&&c.bano>=c.pausa?['bano',c.bano,'en el baño']:c.comida>=c.pausa?['comedor',c.comida,'comiendo']:['bano',c.pausa,'no disponibles'];
+    ev.push({min:m,tipo:'aux',ic:'🚻',t:pc+' % del equipo en auxiliares a las '+hhmmMin(m),p:mayor[1]+' '+mayor[2]+'. Coincidir tantas pausas deja la cola sin quién conteste: escalónalas.',sala:mayor[0],quien:c.quien.bano.concat(c.quien.comida,c.quien.pausa).slice(0,8)})});
+  /* 3) baños largos (> 20 min seguidos) */
+  AG().forEach(function(o){var a=o.aVivo||o.a;(a.logins||[a.login]).forEach(function(l){(ACT.por[(l||'').toLowerCase()]||[]).forEach(function(r){if(r[3]==='bano'&&r[2]>=20*60)ev.push({min:r[1]/60,tipo:'aux',ic:'⏱️',t:(a.nombre||a.login).split(' ')[0]+' estuvo '+Math.round(r[2]/60)+' min en el baño',p:'De '+hhmm(r[1])+' a '+hhmm(r[1]+r[2])+'. La referencia propuesta es 20 min al día.',sala:'bano',quien:[o]})})})});
+  /* 4) lo bueno: la franja más cargada sin demoras */
+  var top=ACT_FRANJAS.filter(function(f){return f[2]>=10&&f[3]===0}).sort(function(a,b){return b[1]-a[1]})[0];
+  if(top){var cT=M[top[0]*30]||M[top[0]*30+15];ev.push({min:top[0]*30+10,tipo:'bien',ic:'🏆',t:'Hora pico bien atendida '+hhmmMin(top[0]*30),p:top[1]+' llamadas en 30 min y ninguna esperó más de 20 s.'+(cT?' Había '+cT.llamada+' en llamada y '+cT.libre+' disponibles.':''),sala:null,quien:[]})}
+  ev.sort(function(a,b){return a.min-b.min});
+  /* sin saturar: máx. 10 eventos, separados al menos 20 min (los ⚠ tienen prioridad) */
+  var out=[];ev.sort(function(a,b){return (a.tipo==='mal'?0:1)-(b.tipo==='mal'?0:1)}).forEach(function(e){if(out.length<10&&!out.some(function(x){return Math.abs(x.min-e.min)<20}))out.push(e)});
+  return out.sort(function(a,b){return a.min-b.min});
+}
+function pintarLinea(){
+  var bx=$('linea');if(!ACT.ok||ACT.modo!=='repe'){bx.hidden=true;return}
+  if(!NARR){NARR=calcNarrativa();narrVisto={};bx.innerHTML='<div class="lt"><i id="ltPos"></i>'+NARR.map(function(e,i){return '<b class="lm '+e.tipo+'" style="left:'+((e.min-420)/960*100)+'%" data-n="'+i+'" title="'+hhmmMin(e.min)+' · '+e.t+'">'+e.ic+'</b>'}).join('')+'</div><div class="lth"><span>07:00</span><span>'+NARR.length+' momentos clave · toca uno para ir</span><span>23:00</span></div>';
+    Array.prototype.forEach.call(bx.querySelectorAll('.lm'),function(b){b.onclick=function(){var e=NARR[+b.getAttribute('data-n')];minuto=e.min-3;narrVisto={};tick()}})}
+  bx.hidden=false;$('ltPos').style.left=Math.max(0,Math.min(100,(minuto-420)/960*100))+'%';
+  NARR.forEach(function(e,i){if(!narrVisto[i]&&minuto>=e.min&&minuto<e.min+20){narrVisto[i]=1;narrar(e)}else if(minuto<e.min-1)delete narrVisto[i]});
+}
+function narrar(e){
+  if(!$('diag').hidden)return; /* no interrumpir el Centro de mando */
+  $('coach').hidden=true;
+  var c=$('narra');c.className='narra '+e.tipo;c.innerHTML='<div class="nh">'+e.ic+' <span>'+hhmmMin(e.min)+'</span> '+e.t+'</div><p>'+e.p+'</p>'+(e.quien.length?'<div class="nq">'+e.quien.map(function(o){return '<button data-i="'+agentes.indexOf(o)+'">'+(o.a.nombre||o.a.login).split(' ')[0]+'</button>'}).join('')+'</div>':'')+'<button class="x" aria-label="Cerrar">✕</button>';
+  c.hidden=false;c.querySelector('.x').onclick=function(){c.hidden=true};
+  Array.prototype.forEach.call(c.querySelectorAll('[data-i]'),function(b){b.onclick=function(){ficha(+b.getAttribute('data-i'))}});
+  e.quien.forEach(function(o){o.flecha.visible=true;setTimeout(function(){o.flecha.visible=false},9000)});
+  if(e.sala)encenderSala(e.sala);
+  /* la repetición baja a x1 unos segundos para que se alcance a ver */
+  if(vel>1){var v0=vel;vel=1;setTimeout(function(){vel=v0},6000)}
+  clearTimeout(window.__narT);window.__narT=setTimeout(function(){c.hidden=true},12000);
+}
+function encenderSala(sala){var m=SALAS_CLIC.filter(function(x){return x.userData.sala===sala||(sala==='comedor'&&x.userData.sala==='comedor')})[0];if(!m)return;
+  var luz=new THREE.Mesh(new THREE.PlaneGeometry(AW,m.geometry.parameters.depth),new THREE.MeshBasicMaterial({color:0xe5534b,transparent:true,opacity:.35,depthWrite:false}));luz.rotation.x=-Math.PI/2;luz.position.set(m.position.x,.05,m.position.z);mundo.add(luz);
+  var t0=reloj.elapsedTime;ANIM.push(function(t){if(!luz.parent)return;luz.material.opacity=.15+Math.abs(Math.sin((t-t0)*3))*.3;if(t-t0>9){mundo.remove(luz);luz.geometry.dispose()}})}
+
 function tick(){
   agentes.forEach(function(o){var prev=o.estado;o.estado=estadoDe(o,minuto);if(prev&&prev!==o.estado)transicion(o,prev);o.bm.color.set(ESTADOS[o.estado]);o.pantalla.material.color.set(o.estado==='pausa'?0x334455:0x9fd8ff)});
-  $('bVel').hidden=!(ACT.ok&&ACT.modo==='repe');
+  $('bVel').hidden=!(ACT.ok&&ACT.modo==='repe');pintarLinea();
   var h=Math.floor(minuto/60)%24,m=Math.floor(minuto%60);$('kModo').textContent=ACT.ok?(ACT.modo==='vivo'?'🔴 En vivo':'⏪ Repetición '+fechaCorta(ACT.dia)):'Reloj simulado';$('kHora').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');pintarTV();
 }
 
@@ -1294,7 +1372,7 @@ function armarTips(d){
   setTimeout(function(){DATA=d;dolores().slice(0,3).forEach(function(x){TIPS.push(['Alerta: '+x.t,x.p+' Ábrela en 🧭 Centro de mando.'])})},0);
   for(var i=TIPS.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=TIPS[i];TIPS[i]=TIPS[j];TIPS[j]=x}
 }
-function mostrarTip(){if(!TIPS.length||proy.on||enfoque.camp)return;var t=TIPS[tipI%TIPS.length];tipI++;$('coachT').textContent='Tip del coach · '+t[0];$('coachTxt').textContent=t[1];var c=$('coach');c.hidden=true;void c.offsetWidth;c.hidden=false;clearTimeout(window.__tipT);window.__tipT=setTimeout(function(){c.hidden=true},12000);$('toast').style.display='none'}
+function mostrarTip(){if(!TIPS.length||proy.on||enfoque.camp||(ACT.ok&&ACT.modo==='repe'))return;var t=TIPS[tipI%TIPS.length];tipI++;$('coachT').textContent='Tip del coach · '+t[0];$('coachTxt').textContent=t[1];var c=$('coach');c.hidden=true;void c.offsetWidth;c.hidden=false;clearTimeout(window.__tipT);window.__tipT=setTimeout(function(){c.hidden=true},12000);$('toast').style.display='none'}
 window.__tips=function(){return TIPS};
 $('coachX').onclick=function(){$('coach').hidden=true};
 
@@ -1584,6 +1662,39 @@ var PERFIL_KEY='piso.perfil.v1',perfilMem=null;
 function hoyISO(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function perfil(){if(perfilMem)return perfilMem;try{perfilMem=JSON.parse(localStorage.getItem(PERFIL_KEY)||'null')}catch(e){}perfilMem=perfilMem||{xp:0,monedas:0,racha:0,ultimo:null,compras:{},dia:null,nivelVisto:0,reconocidos:{}};return perfilMem}
 function guardarPerfil(){try{localStorage.setItem(PERFIL_KEY,JSON.stringify(perfilMem))}catch(e){}}
+/* Guía: resalta un elemento con un aviso de qué leer o tocar. */
+function guiar(sel,txt,dentro){
+  document.querySelectorAll('.guiaon').forEach(function(x){x.classList.remove('guiaon')});document.querySelectorAll('.guiatip').forEach(function(x){x.remove()});
+  var el=typeof sel==='string'?(dentro||document).querySelector(sel):sel;if(!el)return false;
+  el.classList.add('guiaon');if(el.scrollIntoView)el.scrollIntoView({block:'center',behavior:'smooth'});
+  var tip=document.createElement('div');tip.className='guiatip';tip.textContent='👉 '+txt;document.body.appendChild(tip);
+  function pos(){var r=el.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-290,r.left))+'px';tip.style.top=(r.bottom+8>innerHeight-60?r.top-tip.offsetHeight-8:r.bottom+8)+'px'}
+  setTimeout(pos,350);
+  var fin=function(){el.classList.remove('guiaon');tip.remove();document.removeEventListener('click',fin,true)};
+  setTimeout(function(){document.addEventListener('click',fin,true)},400);setTimeout(fin,15000);return true;
+}
+function irMando(tab,sel,txt){abrirMando(tab);setTimeout(function(){guiar(sel,txt,$('diag'))},120)}
+var GUIA={
+  revisar:{pasos:['Abre la pestaña 🔥 ¿Qué le duele?','Lee la tarjeta: título (qué pasa), texto (por qué) y la línea gris (la evidencia)','Toca 👀 Ver equipo si quieres ver a la gente, y luego ✔ Revisado'],ir:function(){irMando('duele','[data-rev]','Lee la alerta de arriba y toca ✔ Revisado')}},
+  fichaD:{pasos:['En 🆘 Quién necesita apoyo están primero los del grupo D (tarjetas rojas)','Toca Ver ficha','En la ficha, lee la franja roja "A reforzar" y la pestaña 🎯 Metas'],ir:function(){irMando('apoyo','.cardq.alta [data-ficha]','Toca Ver ficha de este asesor (grupo D)')}},
+  reconocer:{pasos:['Abre la ficha de alguien del grupo A (verde)','Lee su pestaña 🏅 Insignias: dile qué hace bien','Toca 👏 Reconocer'],ir:function(){var o=AG().filter(function(x){return grupoDe(x)==='A'})[0]||AG()[0];if(!o)return;ficha(agentes.indexOf(o));setTimeout(function(){guiar('#bReco','Toca 👏 Reconocer para '+(o.a.nombre||'').split(' ')[0])},300)}},
+  enfocar:{pasos:['Arriba a la izquierda, en Campaña, elige una','Mira los cuadrantes A·B·C·D y el número de 🆘','Cambia a otra campaña'],ir:function(){guiar('#fCampana','Elige una campaña aquí')}},
+  proy:{pasos:['Toca 📺 Modo TV abajo','Déjalo correr 1 minuto: la TV muestra a cada asesor'],ir:function(){guiar('#bProy','Toca Modo TV y espera 1 minuto')}},
+  falta:{pasos:['Abre 🎖 Insignias','Toca una insignia para ver quién no la tiene y cuánto le falta'],ir:function(){$('diag').hidden=true;panelMisiones();setTimeout(function(){guiar('#mis [data-abre="sin"]','Toca aquí para ver a quién le falta su primera insignia')},150)}},
+  dupla:{pasos:['Abre 🤝 En quién confiar','Baja a "Duplas sugeridas"','Toca 🤝 Asignar dupla'],ir:function(){irMando('confia','[data-dupla]','Toca Asignar dupla')}},
+  cap:{pasos:['En el reloj elige un día anterior (repetición)','Sube la velocidad a x8','Mira la sala 📚 Capacitación: cuenta cuando llegan asesores'],ir:function(){$('diag').hidden=true;guiar('#fDia','Elige un día anterior para verlo en repetición')}}
+};
+var GUIA_EQ={
+  '⏱':{pasos:['Abre 📉 KPIs en riesgo y lee la tarjeta de Nivel de servicio','En 🔥 ¿Qué le duele? busca la cartera con NS bajo','Toca 👀 Ver equipo y ordena por NS: los del grupo D son tu prioridad'],ir:function(){irMando('kpis','.cardq','Lee aquí el NS actual contra la meta')}},
+  '🟢':{pasos:['En 🔥 ¿Qué le duele? las alertas ⏱ dicen qué cartera está debajo de 95 %','Toca 👀 Ver equipo','Con el botón NS verás a quién llevar a verde'],ir:function(){irMando('duele','[data-ver]','Toca Ver equipo de la cartera debajo de 95 %')}},
+  '📵':{pasos:['Revisa la repetición del día: los ⚠ de la línea de tiempo marcan cuándo se acumuló la cola','Toca la sala 🚻 para ver quién estaba en auxiliares a esa hora'],ir:function(){$('diag').hidden=true;guiar('#fDia','Elige el día y mira los ⚠ de la línea de tiempo')}},
+  '⚡':{pasos:['Agrupa por Espera en el panel de la campaña','Los del grupo D tardan más en tomar la llamada: revisa su ficha'],ir:function(){$('diag').hidden=true;guiar('#fCampana','Elige campaña y luego agrupa por Espera')}},
+  '😊':{pasos:['Agrupa por NPS en el panel de la campaña','Abre la ficha de los del grupo D y registra una 📝 Retro de cierre amable'],ir:function(){$('diag').hidden=true;guiar('#fCampana','Elige campaña y agrupa por NPS')}},
+  '🤝':{pasos:['Abre 🆘 Quién necesita apoyo','Empieza por las tarjetas rojas (2+ alertas)','En su ficha, pestaña 📝 Retro, deja un acuerdo medible'],ir:function(){irMando('apoyo','.cardq.alta [data-ficha]','Empieza por este asesor: toca Ver ficha')}},
+  '⭐':{pasos:['Abre 🎖 Insignias','Toca la insignia con menos personas','A los que están "casi" (barra verde larga) dales una 📝 Retro con la meta exacta'],ir:function(){$('diag').hidden=true;panelMisiones();setTimeout(function(){guiar('#mis [data-abre]:not([data-abre=sin])','Toca una insignia para ver quién está cerca')},150)}},
+  '🎖':{pasos:['Abre 🎖 Insignias y toca "Ver quién falta"','Cada fila dice qué insignia tiene más cerca y cuánto le falta'],ir:function(){$('diag').hidden=true;panelMisiones('sin');setTimeout(function(){guiar('#mis .falta .fr','Esta persona y lo que le falta para su primera insignia')},150)}},
+  '🌈':{pasos:['Abre 🎖 Insignias','Las barras cortas son las insignias que casi nadie tiene: elige una y apoya a los más cercanos'],ir:function(){$('diag').hidden=true;panelMisiones();setTimeout(function(){guiar('#mis [data-abre]:not([data-abre=sin])','Toca la insignia con la barra más corta')},150)}}
+};
 var DIARIAS=[
   {id:'revisar',ic:'🔥',t:'Revisa 2 alertas en "¿Qué le duele?"',meta:2},
   {id:'fichaD',ic:'🆘',t:'Abre la ficha de 2 asesores del grupo D',meta:2},
@@ -1650,7 +1761,7 @@ function abrirMando(tab){
     h+='<div class="cardq ok" style="align-items:center"><div class="ic">🔥</div><div style="flex:1"><b>Racha de '+Pp.racha+' día'+(Pp.racha>1?'s':'')+'</b><div class="ev">Entra cada día para subirla (tienes 1 día de gracia). Bono de entrada: +'+(10+Math.min(20,(Pp.racha-1)*5))+' 🪙</div></div><div style="font-weight:800;font-size:1.2rem">🪙 '+Pp.monedas+'</div></div>';
     h+='<p style="margin:6px 0 4px;opacity:.8">Misiones de hoy: cada una da +40 XP y +15 🪙. Completa las 3 y se abre el 🎁 cofre (+60 XP, +50 🪙). Se renuevan mañana.</p>';
     Dd.misiones.forEach(function(id){var m=DIARIAS.filter(function(x){return x.id===id})[0],pr=Math.min(m.meta,Dd.prog[id]||0),ok=!!Dd.hechas[id];
-      h+='<div class="cardq '+(ok?'ok':'media')+'"><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(ok?'✅ ':'')+m.t+'</b><div class="ev">'+pr+' / '+m.meta+(ok?' · ¡hecho!':'')+'</div><div class="pb"><i style="width:'+Math.round(pr/m.meta*100)+'%;background:'+(ok?'#3fb56b':'#f2b632')+'"></i></div></div></div>'});
+      var G0=GUIA[id];h+='<div class="cardq '+(ok?'ok':'media')+'"><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(ok?'✅ ':'')+m.t+'</b><div class="ev">'+pr+' / '+m.meta+(ok?' · ¡hecho!':'')+'</div><div class="pb"><i style="width:'+Math.round(pr/m.meta*100)+'%;background:'+(ok?'#3fb56b':'#f2b632')+'"></i></div>'+(!ok&&G0?'<ol class="pasos">'+G0.pasos.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol><div class="acc"><button data-guia="'+id+'">👉 Llévame</button></div>':'')+'</div></div>'});
     h+='<div class="cardq '+(Dd.cofre?'ok':'')+'"><div class="ic">'+(Dd.cofre?'🎉':'🎁')+'</div><div><b>Cofre del día</b><div class="ev">'+(Dd.cofre?'Abierto: +60 XP, +50 🪙':'Se abre al completar las 3 misiones de hoy')+'</div></div></div>';
   }
   if(MANDO.tab==='islas'){h+='<p style="margin:0 0 4px;opacity:.8">Cada campaña gana objetos en su isla según su KPI: el 1.º lugar oro, el 2.º plata y el 3.º bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>Sin datos.</p>')}
@@ -1677,7 +1788,7 @@ function abrirMando(tab){
   }
   if(MANDO.tab==='misiones'){
     h+='<p style="margin:0 0 4px;opacity:.8">Misiones del equipo para este mes. Cada una cumplida: +100 XP.</p>';
-    M.forEach(function(m){h+='<div class="cardq '+(m.ok?'ok':'media')+'"><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(m.ok?'✅ ':'')+m.t+'</b><div class="ev">'+m.txt+'</div><div class="pb"><i style="width:'+Math.round(m.pr*100)+'%;background:'+(m.ok?'#3fb56b':'#f2b632')+'"></i></div>'+(m.ir&&!m.ok?'<div class="acc"><button data-ins="1">🎖 Ver quién falta</button></div>':'')+'</div></div>'});
+    M.forEach(function(m,mi){var gq=GUIA_EQ[m.ic];h+='<div class="cardq '+(m.ok?'ok':'media')+'"><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(m.ok?'✅ ':'')+m.t+'</b><div class="ev">'+m.txt+'</div><div class="pb"><i style="width:'+Math.round(m.pr*100)+'%;background:'+(m.ok?'#3fb56b':'#f2b632')+'"></i></div>'+(!m.ok&&gq?'<ol class="pasos">'+gq.pasos.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol><div class="acc"><button data-guiaeq="'+m.ic+'">👉 Llévame</button></div>':'')+'</div></div>'});
   }
   if(MANDO.tab==='kpis'){
     if(K.nota)h+='<p style="margin:0 0 4px;font-weight:700;color:#b7791f">'+K.nota+'</p>';
@@ -1686,6 +1797,8 @@ function abrirMando(tab){
   p.innerHTML=h;p.hidden=false;
   p.querySelector('.x').onclick=function(){p.hidden=true};
   Array.prototype.forEach.call(p.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){abrirMando(b.getAttribute('data-tab'))}});
+  Array.prototype.forEach.call(p.querySelectorAll('[data-guia]'),function(b){b.onclick=function(){GUIA[b.getAttribute('data-guia')].ir()}});
+  Array.prototype.forEach.call(p.querySelectorAll('[data-guiaeq]'),function(b){b.onclick=function(){GUIA_EQ[b.getAttribute('data-guiaeq')].ir()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-compra]'),function(b){b.onclick=function(){var it=TIENDA.filter(function(x){return x.id===b.getAttribute('data-compra')})[0],P=perfil();if(P.monedas<it.precio)return;P.monedas-=it.precio;P.compras[it.id]=1;guardarPerfil();aplicarDecor();premio(20,0,'🛒 Compraste: '+it.nom);agentes.forEach(function(o){if(o.g.visible&&Math.random()<.3){o.salto=reloj.elapsedTime;emote(o,it.ic,2)}});abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-decor]'),function(b){b.onclick=function(){var k=b.getAttribute('data-decor');DECOR[k].visible=!DECOR[k].visible;abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ins]'),function(b){b.onclick=function(){p.hidden=true;panelMisiones('sin')}});
