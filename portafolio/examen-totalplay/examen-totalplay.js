@@ -84,15 +84,39 @@
  *
  * Cada pregunta: {id, clave (= id, para la Portada), tipo, texto,
  *  opciones[4], correcta (índice), explicacion, grafico, fuente, sello,
- *  fresco}. `grafico` es el spec para el intento 2 (la Portada lo
+ *  fresco, pregunta (= texto, alias GMF), peso, vista}. `grafico` es el spec para el intento 2 (la Portada lo
  *  pinta desde el spec, nunca desde una tabla global):
  *  {kind: 'anillo'|'barras', valor?, meta?, etiqueta?,
  *   filas?: [{etiqueta, valor, texto, riesgo?}], titulo, efecto,
  *   soloIntento2}. `tipo` dentro de grafico es alias de `kind`
  *  (compatibilidad con la Portada TikTok); el campo canónico es
- *  `kind`. Efectos LifeFX: 'anillo-progreso' (anillo),
- *  'escalonado' (barras generales), 'resorte' (rankings por asesor),
- *  'meta' (misiones).
+ *  `kind`. Efectos LifeFX (nombres finales; todos existen en el
+ *  catálogo — ver decisión abajo): 'anillo-progreso' (anillo),
+ *  'escalonado' (barras generales, default), 'resorte-barra'
+ *  (rankings por asesor), 'meta-pulso' (misiones),
+ *  'acumulado-periodo' (serie mensual). `vista` es la clave que la
+ *  Portada lee (respaldo: derivarVista(p.clave), mismo mapa aquí y
+ *  allí — patrón GMF B2) y `p.grafico.efecto` manda en
+ *  efectoBarras(vista, efectoSpec).
+ *
+ * DECISIÓN DE NOMBRES (estrés pase 1, hallazgos 1 y 3):
+ *  - resorte → resorte-barra y meta → meta-pulso: renombres a los
+ *    nombres reales del catálogo (efectos/resorte-barra.js,
+ *    efectos/meta-pulso.js, dist/catalogo.md).
+ *  - anillo-progreso y escalonado SE QUEDAN (no hay equivalente real
+ *    en el catálogo: marea-dona/giro-dona no son un barrido con
+ *    conteo, y ningún efecto de barras es una entrada escalonada) y
+ *    se AÑADEN al catálogo siguiendo el precedente GMF A2 — GMF ya
+ *    metió los 3 (anillo-progreso, escalonado, acumulado-periodo) en
+ *    su bundle de 64 efectos y los archivos existen en
+ *    ~/workspace/arreglos-gmf/partes/extension/origen-galeria/.
+ *    La Portada debe incluir esos 3 archivos en su anim.js (parte
+ *    del agente de la Portada; este módulo no carga la galería).
+ *  - serie → acumulado-periodo (el mismo efecto GMF A2, para las
+ *    barras mensuales periodo ↔ acumulado de la pregunta nueva).
+ * Etiquetas del anillo: ETIQUETAS_ANILLO (exportado) es la fuente
+ * única, con la clave `conversion` completa y sin slice (hallazgo 9).
+ * fmtFecha fija America/Mexico_City (hallazgo 10).
  */
 (function (root, factory) {
   var api = factory();
@@ -101,7 +125,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -131,7 +155,7 @@
   var PREGUNTAS_FUERA = [
     { id: "adherencia", motivo: "Sin dato en JSON v1: la adherencia (tiempo conectado dentro del turno ÷ duración del turno, TP_A_Adherencia) necesita la fuente Asesores Total Play por jornada, que el publicador v1 no publica. La sonda de adherencia v1.1 ya funciona (LOD FIXED aceptado por VDS); entra con el publicador v1.1 si publica jornadas." },
     { id: "retraso-entrada", motivo: "Sin dato en JSON v1: el retraso de entrada (primera franja conectada − inicio de turno, TP_A_RetProm) y las entradas tarde necesitan la misma fuente de jornadas que la adherencia. Entra con el publicador v1.1." },
-    { id: "monto-prometido-legacy", motivo: "PROHIBIDO, no solo sin dato: el campo legacy de monto prometido suma el importe de TODOS los pagos por Pago Id sin filtrar por CONFIRMADO (SUM sin filtro de estatus, literal del libro), y la medición del publicador lo encontró inflado ~218× frente al monto recuperado confirmado. El JSON v1 no lo trae por diseño y jamás se pregunta por él; el KPI seguro es el monto recuperado (solo CONFIRMADO)." },
+    { id: "monto-prometido-legacy", motivo: "PROHIBIDO, no solo sin dato: el campo legacy de monto prometido suma el importe de TODOS los pagos por Pago Id sin filtrar por CONFIRMADO (SUM sin filtro de estatus, literal del libro), y la medición del publicador lo encontró inflado ~60× frente al monto recuperado confirmado (mismo periodo histórico: $19,79M sin filtrar vs $331.109,76 CONFIRMADO). El JSON v1 no lo trae por diseño y jamás se pregunta por él; el KPI seguro es el monto recuperado (solo CONFIRMADO)." },
     { id: "nps-tmo-fcr-ns", motivo: "Sin dato: Total Play es cobranza por cuentas y no mide NS, TMO, NPS ni FCR (ni por asesor ni de equipo). No hay anillo NS ni pregunta de calidad hasta que el libro los mida." },
     { id: "cartera-gestionada", motivo: "Sin dato en JSON v1: el % de cartera gestionada necesita cuentas asignadas / cuentas en gestión por asesor, que el resumen v1 no trae (la vista AVANCE DE CARTERA del libro mide cuentas asignadas y estado en campaña, no un % por asesor). Entra con el publicador v2 si publica asignadas." },
     { id: "detalle-por-cuenta", motivo: "Sin dato en JSON v1 (y PROHIBIDO): resultados por cuenta o por llamada, tipificaciones y tiempos necesitan el extracto por cuenta, que trae datos de clientes (PII). El JSON vivo jamás lo lleva. No entra ni en v2 como examen por cuenta; solo agregados." },
@@ -150,12 +174,33 @@
     return (Math.round(n * 10) / 10).toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
   }
   var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  var MESES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  /* fmtFecha SIEMPRE en America/Mexico_City (hallazgo 10): el sello
+     del JSON trae -06:00 y el badge de la Portada muestra su hora
+     literal (01:45); con getHours()/getMinutes() locales, un visor
+     en UTC pintaba 07:45 en el pie del gráfico. Intl con timeZone
+     explícito fija la zona en cualquier visor. El formato no cambia:
+     "2 dic 2026, 01:45". */
+  var FMT_CDMX = null;
+  try {
+    FMT_CDMX = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23" });
+  } catch (e) { FMT_CDMX = null; }
   function fmtFecha(iso) {
     if (!iso) return "sin fecha";
     var d = new Date(iso);
     if (isNaN(d.getTime())) return String(iso);
-    return d.getDate() + " " + MESES[d.getMonth()] + " " + d.getFullYear() + ", " +
-      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    if (FMT_CDMX) {
+      var parts = {};
+      FMT_CDMX.formatToParts(d).forEach(function (p) { parts[p.type] = p.value; });
+      return parseInt(parts.day, 10) + " " + MESES[parseInt(parts.month, 10) - 1] + " " + parts.year + ", " +
+        String(parts.hour).padStart(2, "0") + ":" + String(parts.minute).padStart(2, "0");
+    }
+    /* Respaldo sin Intl (no ocurre en navegadores modernos): UTC-6
+       fijo — America/Mexico_City no tiene horario de verano desde
+       2022 — nunca la hora local del visor. */
+    var c = new Date(d.getTime() - 6 * 3600 * 1000);
+    return c.getUTCDate() + " " + MESES[c.getUTCMonth()] + " " + c.getUTCFullYear() + ", " +
+      String(c.getUTCHours()).padStart(2, "0") + ":" + String(c.getUTCMinutes()).padStart(2, "0");
   }
   function fmtDia(iso) {
     if (!iso) return "sin fecha";
@@ -268,6 +313,50 @@
     }
     return { opciones: ops, correcta: ops.indexOf(String(correcta)) };
   }
+  /* Vista de gráfico por candidata (patrón GMF v1.1.0, B1/B2): TODA
+     candidata trae una, y TODA vista pinta barras o anillo en la
+     Portada — ninguna cae a la tabla global estática. La Portada
+     tiene el mismo mapa como respaldo (derivarVista) y lo verifica
+     su self-test; si se añade una candidata, hay que añadir su
+     vista AQUÍ y ALLÍ.
+     - global: anillos del equipo (TP_C21, conversión)
+     - embudo: barras del embudo cuentas/contacto/promesa/pago
+     - monto-segmento: barras de monto por segmento + total
+     - top-pago / top-contacto: rankings por asesor (resorte-barra)
+     - segmento-contacto: barras de % contacto por segmento
+     - mejor-dia: barras de monto por día (mejores días)
+     - misiones: barras de misión, filas en riesgo (meta-pulso)
+     - serie: barras mensuales de promesas (acumulado-periodo) */
+  var VISTA_POR_CLAVE = {
+    "tp-c21-equipo": "global",
+    "cuentas-equipo": "embudo",
+    "monto-recuperado": "monto-segmento",
+    "asesor-top-monto": "top-pago",
+    "segmento-contacto": "segmento-contacto",
+    "conversion-promesa-pago": "global",
+    "asesor-top-contacto": "top-contacto",
+    "mejor-dia-monto": "mejor-dia",
+    "mision-contacto": "misiones",
+    "mision-pago": "misiones",
+    "asesores-sin-pago": "misiones",
+    "promesas-equipo": "embudo",
+    "serie-promesas-mes": "serie"
+  };
+  /* Etiquetas del anillo (hallazgo 9): el mapa de la Portada no
+     tenía clave `conversion` y caía al fallback
+     (g.titulo || "").toUpperCase().slice(0, 24), que cortaba
+     «CONVERSIÓN PROMESA → PAGO CONFIRMADO» a «…PAG». Este mapa es
+     la fuente única y se exporta: la Portada lo lee
+     (TOTALPLAY_EXAMEN.ETIQUETAS_ANILLO[p.tipo]) o añade la clave
+     `conversion` a su mapa local con este mismo valor. SIN slice:
+     la etiqueta completa, mida lo que mida. */
+  var ETIQUETAS_ANILLO = {
+    totales: "% CONTACTO CON TITULAR",
+    contacto: "% CONTACTO CON TITULAR",
+    recuperacion: "CONVERSIÓN PROMESA → PAGO",
+    conversion: "CONVERSIÓN PROMESA → PAGO CONFIRMADO",
+    misiones: "MISIÓN DE PAGO"
+  };
   /* Construye una pregunta completa desde una candidata (la usa
      ronda —vía tomar— y pool). `clave` es el id: la Portada
      identifica las preguntas por p.clave (reanudar ronda, no repetir). */
@@ -281,13 +370,16 @@
       clave: c.id,
       tipo: c.tipo,
       texto: r.texto,
+      pregunta: r.texto,
       opciones: arm.opciones,
       correcta: arm.correcta,
       explicacion: r.explicacion,
       grafico: r.grafico,
       fuente: r.fuente,
       sello: datos.actualizadoISO || null,
-      fresco: frescura.fresco
+      fresco: frescura.fresco,
+      peso: c.peso,
+      vista: VISTA_POR_CLAVE[c.id] || null
     };
   }
   /* Distractores numéricos: quita duplicados y la correcta, y si faltan
@@ -415,7 +507,7 @@
         distractores: [idAsesor(top[1]), idAsesor(top[2]), idAsesor(top[3])],
         explicacion: "El asesor " + idAsesor(top[0]) + " recuperó " + fmtMXN(top[0].monto_recuperado) + " con " + fmtInt(top[0].cuentas) + " cuentas y " + fmtPct1(top[0].contacto_con_titular) + " de contacto (segmento dominante " + (top[0].segmento_dominante || "sin segmento") + "). Los logins son numéricos y el JSON v1 no trae nombres: la identidad es por Usuario Id.",
         grafico: specBarras("Monto recuperado por asesor (mayores)",
-          top.map(function (x) { return { etiqueta: "Asesor " + idAsesor(x), valor: x.monto_recuperado, texto: fmtMXN(x.monto_recuperado) }; }), "resorte"),
+          top.map(function (x) { return { etiqueta: "Asesor " + idAsesor(x), valor: x.monto_recuperado, texto: fmtMXN(x.monto_recuperado) }; }), "resorte-barra"),
         fuente: "por_asesor[].monto_recuperado, mayor valor (totalplay.json)"
       };
     });
@@ -453,7 +545,7 @@
           [fmtPct1(c32), fmtPct1(t.tpC21), t.medianaContacto != null ? fmtPct1(t.medianaContacto) : null], fmtPct1),
         explicacion: "Conversión = pagos confirmados / promesas = " + fmtInt(t.pagos) + " de " + fmtInt(t.promesas) + " = " + fmtPct1(t.conversion) + ". No es el % de contactados que promete (TP_C32 = " + fmtPct1(c32) + "), ni el TP_C21 del equipo (" + fmtPct1(t.tpC21) + "): cada paso del embudo se mide sobre su propio denominador.",
         grafico: specAnillo("Conversión promesa → pago confirmado", Math.round(t.conversion * 10) / 10, null,
-          "Sin meta de conversión en el libro", "Conversión promesa → pago",
+          "Sin meta de conversión en el libro", "Conversión promesa → pago confirmado",
           [
             { etiqueta: "Pagos confirmados", valor: t.pagos, texto: fmtInt(t.pagos) },
             { etiqueta: "Promesas", valor: t.promesas, texto: fmtInt(t.promesas) },
@@ -474,7 +566,7 @@
         distractores: [idAsesor(top[1]), idAsesor(top[2]), idAsesor(top[3])],
         explicacion: "El asesor " + idAsesor(top[0]) + " tiene " + fmtPct1(top[0].contacto_con_titular) + " de contacto (" + fmtInt(top[0].contacto) + " de " + fmtInt(top[0].cuentas) + " cuentas). Sin la guarda de 100 cuentas ganaría el asesor " + idAsesor(sinGuarda) + " (" + fmtPct1(sinGuarda.contacto_con_titular) + ") con solo " + fmtInt(sinGuarda.cuentas) + " cuentas: muestra chica, no liderazgo.",
         grafico: specBarras("% contacto por asesor (mayores, con ≥100 cuentas)",
-          top.map(function (x) { return { etiqueta: "Asesor " + idAsesor(x), valor: x.contacto_con_titular, texto: fmtPct1(x.contacto_con_titular) }; }), "resorte"),
+          top.map(function (x) { return { etiqueta: "Asesor " + idAsesor(x), valor: x.contacto_con_titular, texto: fmtPct1(x.contacto_con_titular) }; }), "resorte-barra"),
         fuente: "por_asesor[].contacto_con_titular, mayor valor con guarda ≥100 cuentas (totalplay.json)"
       };
     });
@@ -509,7 +601,7 @@
           [
             { etiqueta: "Llegan a la misión", valor: cumplen, texto: String(cumplen) },
             { etiqueta: "No llegan", valor: noLlegan, texto: String(noLlegan), riesgo: true }
-          ], "meta"),
+          ], "meta-pulso"),
         fuente: "por_asesor[].contacto_con_titular ≥" + REGLAS.misionContacto + " % con guarda ≥100 cuentas (totalplay.json)"
       };
     });
@@ -530,7 +622,7 @@
           [
             { etiqueta: "Con al menos 1 pago", valor: conPago, texto: String(conPago) },
             { etiqueta: "Sin pago", valor: sinPagoEleg, texto: String(sinPagoEleg), riesgo: true }
-          ], "meta"),
+          ], "meta-pulso"),
         fuente: "por_asesor[].pagos ≥1 con guarda ≥100 cuentas (totalplay.json)"
       };
     });
@@ -551,7 +643,7 @@
           [
             { etiqueta: "Sin ningún pago", valor: cero, texto: String(cero), riesgo: true },
             { etiqueta: "Con al menos 1 pago", valor: conPago, texto: String(conPago) }
-          ], "meta"),
+          ], "meta-pulso"),
         fuente: "por_asesor[].pagos = 0 (totalplay.json)"
       };
     });
@@ -571,6 +663,49 @@
             { etiqueta: "Con pago confirmado", valor: t.pagos, texto: fmtInt(t.pagos) }
           ], "escalonado"),
         fuente: "kpis.promesas = COUNTD con Negociacion Id (totalplay.json)"
+      };
+    });
+
+    add("serie-promesas-mes", "serie", 35, function () {
+      if (d.length < 4) return null;
+      /* Promesas por mes desde serie_diaria (dato real): se agrupa por
+         YYYY-MM. Julio 2026 trae 2,960, enero 1,139, febrero 639,
+         marzo 481… La suma mensual (6,298) NO es el total de promesas
+         del equipo (5,161): la serie cuenta una promesa cada día que
+         aparece (COUNTD por día), así que una misma promesa suma en
+         varios días — doble conteo, como el solape de segmentos que
+         no suma el total. El gráfico es la serie mensual con el
+         efecto acumulado-periodo (periodo ↔ acumulado, GMF A2). */
+      var porMes = {};
+      d.forEach(function (x) {
+        var m = String(x.fecha || "").slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(m)) return;
+        porMes[m] = porMes[m] || { mes: m, promesas: 0, dias: 0 };
+        porMes[m].promesas += x.promesas || 0;
+        porMes[m].dias++;
+      });
+      var meses = Object.keys(porMes).map(function (k) { return porMes[k]; })
+        .sort(function (x, y) { return (y.promesas - x.promesas) || String(x.mes).localeCompare(String(y.mes)); });
+      if (meses.length < 4) return null;
+      var top = meses.slice(0, 4);
+      function etMes(m) {
+        var n = MESES_LARGO[parseInt(m.slice(5, 7), 10) - 1];
+        return n.charAt(0).toUpperCase() + n.slice(1) + " (" + fmtInt(porMes[m].promesas) + ")";
+      }
+      var cron = meses.slice().sort(function (x, y) { return String(x.mes).localeCompare(String(y.mes)); });
+      var sumaMensual = meses.reduce(function (s, x) { return s + x.promesas; }, 0);
+      var filaJulio = porMes[top[0].mes];
+      return {
+        texto: "Según la serie diaria, ¿en qué mes se registraron más promesas?",
+        correctaTexto: etMes(top[0].mes),
+        distractores: [etMes(top[1].mes), etMes(top[2].mes), etMes(top[3].mes)],
+        explicacion: "En la serie diaria, " + etMes(top[0].mes).split(" (")[0].toLowerCase() + " de 2026 registró " + fmtInt(filaJulio.promesas) + " promesas (" + filaJulio.dias + " días con gestiones), por encima de " + top.slice(1).map(function (x) { return etMes(x.mes); }).join(", ") + ". Ojo: la suma de los " + meses.length + " meses es " + fmtInt(sumaMensual) + ", que NO es el total de promesas del equipo (" + fmtInt(t.promesas) + "): la serie cuenta una promesa cada día que aparece, así que una misma promesa suma en varios días (doble conteo COUNTD por día, como el solape de segmentos).",
+        grafico: specBarras("Promesas por mes (serie diaria)",
+          cron.map(function (x) {
+            var corto = MESES[parseInt(x.mes.slice(5, 7), 10) - 1];
+            return { etiqueta: corto.charAt(0).toUpperCase() + corto.slice(1), valor: x.promesas, texto: fmtInt(x.promesas) };
+          }), "acumulado-periodo"),
+        fuente: "serie_diaria[].promesas agrupadas por mes (totalplay.json)"
       };
     });
 
@@ -716,6 +851,8 @@
     VERSION: VERSION,
     REGLAS: REGLAS,
     PREGUNTAS_FUERA: PREGUNTAS_FUERA,
+    ETIQUETAS_ANILLO: ETIQUETAS_ANILLO,
+    VISTA_POR_CLAVE: VISTA_POR_CLAVE,
     ronda: ronda,
     generarPreguntas: generarPreguntas,
     generarConMeta: generarConMeta,
