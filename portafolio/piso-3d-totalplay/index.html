@@ -11,6 +11,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- LifeFX (hallazgo 2 del estrés ×3, 2026-12-02): la librería real
+         de efectos del catálogo. Vive en la raíz del repo
+         (galeria-lifefx/anim.js) y se carga por ruta relativa, como
+         las demás páginas del portafolio cargan sus recursos
+         compartidos. Sin ella el piso no lleva ningún efecto LifeFX. -->
+    <script src="../../galeria-lifefx/anim.js"></script>
     <style>
       :root{
         --bg:#eef1f3; --panel:#ffffff; --panel-2:#f6f8f9; --ink:#16222b; --ink-2:#43545f;
@@ -153,10 +159,14 @@
 
       /* ---------- ficha del asesor en el panel lateral ---------- */
       .ficha-bar{display:flex;justify-content:flex-end;margin-bottom:6px}
-      .kv{margin:10px 0 0}
-      .kv>div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid var(--line);font-size:.92rem}
-      .kv dt{font-weight:700}
-      .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+      /* .kvf (antes .kv): el desglose de la ficha. Se renombró porque
+         el global «entrada» de LifeFX auto-cuenta todo elemento
+         .kv (su selector es .kpi .v,.scv,.gv .v,.big,.kv) y contar
+         el <dl> entero borraría sus filas dt/dd con textContent. */
+      .kvf{margin:10px 0 0}
+      .kvf>div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+      .kvf dt{font-weight:700}
+      .kvf dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
       .sindato{color:var(--ink-2);font-style:italic}
       .ficha h3{font-size:.95rem;margin:10px 0 4px}
       .tmo-row{margin:4px 0}
@@ -294,6 +304,7 @@
     <nav class="vistanav" aria-label="Vistas del tablero Total Play">
       <span class="brand">Total Play</span>
       <span class="cur" aria-current="page">Piso 3D</span>
+      <a href="../totalplay-portada/" title="Volver a la Portada Total Play">← Portada</a>
       <span class="sp"></span>
       <span class="stamp" id="sello-vivo">Foto fija · 2 ene–29 jul 2026</span>
     </nav>
@@ -667,6 +678,38 @@ function fmtPct1(n){ return String(n).replace('.',','); }
 function sindatoHtml(){ return '<span class="sindato">sin dato</span>'; }
 function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd></div>'; }
 
+/* ---------- LifeFX en el piso (hallazgo 2 del estrés ×3, 2026-12-02) ----------
+   Efecto «contador» del catálogo (galeria-lifefx/anim.js, LifeFX v1.1):
+   LifeFX.contador(el) anima la parte numérica de una cifra conservando
+   su formato («7.912», «16,0 %», «$5.554,49»). La librería se carga en
+   <head> y arranca sola (FX.arrancar en DOMContentLoaded); aquí solo se
+   le dice QUÉ cifras contar, tras cada render que las (re)dibuja: el
+   conteo corre una sola vez por nodo (__cu) y cada render crea nodos
+   nuevos, así que cada ficha, cada apertura de Misiones y cada slide
+   de TV vuelve a contar desde 0. Si anim.js no cargó (sin red), el
+   guard lo salta y la página sigue mostrando las cifras finales: el
+   efecto nunca rompe el dato. Las barras del piso (insignia, TV) se
+   dejan como están: los efectos de barra del catálogo (resorte-barra,
+   meta-pulso, llenado, franjas) actúan sobre marcas SVG y el piso no
+   dibuja sus barras en SVG; re-implementarlas en CSS repetiría el
+   patrón que el estrés critica (nombres del catálogo con código
+   local). */
+var LIFEF_X_EFECTOS=['contador'];
+function animarCifrasLifeFX(root){
+  if(!root || !window.LifeFX || typeof LifeFX.contador!=='function') return;
+  var els=root.querySelectorAll('b.mono, .v.mono, .v .mono, .medallon, .proy-top5-row .p, .proy-hero .v.gold');
+  for(var i=0;i<els.length;i++){ try{ LifeFX.contador(els[i]); }catch(e){} }
+}
+/* Hook de verificación (pruebas): qué efectos reales del catálogo
+   lleva el piso y si la librería está lista para contar. */
+window.__lifeFX={
+  efectos:LIFEF_X_EFECTOS,
+  version:(window.LifeFX&&LifeFX.version)||null,
+  cargada:!!(window.LifeFX&&LifeFX.version),
+  contadorRegistrado:!!(window.LifeFX&&LifeFX.efectos&&LifeFX.efectos['contador']),
+  contadorListo:function(){ return typeof window.LifeFX!=='undefined' && typeof LifeFX.contador==='function'; }
+};
+
 /* Desglose por asesor — ÚNICA fuente de verdad: la vista de ficha
    del panel lateral usa este mismo render.
    Reales (por_asesor del JSON en vivo): atendidas, demoradas, TMO +
@@ -775,7 +818,7 @@ function contenidoFicha(a){
   if(a.sinDatos){
     h+='<span class="estado" style="background:'+a.sem.color+'">● Sin datos del periodo</span>'+
     contenidoMisionesAsesor(a)+
-    '<dl class="kv">'+
+    '<dl class="kvf">'+
     filaKv('ID', '<b class="mono">'+escHtml(a.login)+'</b>')+
     filaKv('Segmento dominante', escHtml(a.segmento))+
     '</dl>'+
@@ -783,7 +826,7 @@ function contenidoFicha(a){
   } else {
     h+='<span class="estado" style="background:'+a.sem.color+'">● '+a.sem.label+' · '+fmtPct1(a.contactoPct.toFixed(1))+' % de contacto'+(a.cuentas<100?' · muestra chica':'')+'</span>'+
     contenidoMisionesAsesor(a)+
-    '<dl class="kv">'+
+    '<dl class="kvf">'+
     filaKv('Cuentas', '<b class="mono">'+fmt(a.cuentas)+'</b>'+(a.cuentas<100?' <span class="sindato">· muestra chica</span>':''))+
     filaKv('Contacto', '<b class="mono">'+fmt(a.contacto)+'</b>')+
     filaKv('% contacto con titular', contactoConCuentas(a))+
@@ -863,6 +906,7 @@ function mostrarFicha(id){
   var body=$('#ficha-body');
   body.innerHTML=contenidoFicha(a);
   cablearFicha(body,a);
+  animarCifrasLifeFX(body); /* LifeFX «contador» en el desglose y las misiones de la ficha */
   /* Los botones salen de la ficha al pie fijo del panel: dentro del
      área desplazable la barra sticky tapaba la última fila
      ("Pendiente"). El pie está fuera del scroll, así que la última
@@ -983,7 +1027,7 @@ function contenidoMisiones(){
   return h;
 }
 function repintarMisiones(){
-  var body=$('#misiones-body'); if(body) body.innerHTML=contenidoMisiones();
+  var body=$('#misiones-body'); if(body){ body.innerHTML=contenidoMisiones(); animarCifrasLifeFX(body); /* LifeFX «contador» en las cifras del panel */ }
   var tot=$('#misiones-total');
   if(tot){
     var elegibles=ASESORES.filter(esElegible);
@@ -1337,6 +1381,7 @@ function mostrarSlideProyeccion(){
     elB.style.width=Math.round(100*(o.idx+1)/(total+1))+'%';
     if(a.desk && window.__enfocarAsesor) window.__enfocarAsesor(a.id);
   }
+  animarCifrasLifeFX(elF); /* LifeFX «contador» en las cifras del slide */
   var ms=(typeof window.__PROY_MS==='number'&&window.__PROY_MS>0)?window.__PROY_MS:10000;
   o.timer=setTimeout(function(){
     if(!proyeccion) return;
@@ -1559,6 +1604,7 @@ function pintarContadores(){
   var r=ASESORES.filter(function(a){return a.estado==='rojo'}).length;
   var sd=ASESORES.filter(function(a){return a.estado==='sindato'}).length;
   $('#now-counts').textContent=ASESORES.length+' asesores · '+v+' verde · '+am+' ámbar · '+r+' rojo'+(sd?' · '+sd+' sin datos':'');
+  animarCifrasLifeFX(document.querySelector('.scene-hint')); /* LifeFX «contador» en «117 asesores…» */
 }
 function seleccionar(id,enfocar,abrir){
   if(id===seleccionado && !abrir){
