@@ -62,7 +62,7 @@ async function golpes(p,res){
     const med=f=>{const t=performance.now();f();const d=performance.now()-t;max=Math.max(max,d);n++};
     for(let i=0;i<40;i++){
       med(()=>{s.value=camps[i%camps.length];s.onchange()});
-      for(const [k,id] of [[3,'bProy'],[4,'bDiag'],[5,'bMis'],[6,'bTop']])if(i%k===0)med(()=>document.getElementById(id).click());
+      for(const [k,id] of [[3,'bProy'],[4,'bDiag'],[5,'bMis'],[6,'bCentrar']])if(i%k===0)med(()=>document.getElementById(id).click());
       if(i%7===0)med(()=>dispatchEvent(new Event('resize')));
       await new Promise(r=>setTimeout(r,60));
     }
@@ -76,7 +76,7 @@ async function golpes(p,res){
 }
 async function largo(p,res){
   // simula uso prolongado: x8 y 90 s reales
-  await p.click('#bVel');await p.click('#bVel');
+  /* la velocidad solo existe en repetición: uso prolongado en vivo */
   const muestras=[];
   for(let i=0;i<6;i++){await p.waitForTimeout(15000);muestras.push(await p.evaluate(()=>Object.assign(window.__piso(),{heap:performance.memory?Math.round(performance.memory.usedJSHeapSize/1e6):null,dom:document.getElementsByTagName('*').length})))}
   res.muestras=muestras;
@@ -88,7 +88,7 @@ async function largo(p,res){
   out.push(await correr('trescientos',S.trescientos,{espera:15000}));
   out.push(await correr('vacio',S.vacio));
   out.push(await correr('nulos',S.nulos,{acciones:async(p,res)=>{await p.click('#bDiag',{timeout:15000});for(const t of ['duele','confia','apoyo','misiones','kpis']){await p.click('#diag [data-tab="'+t+'"]');await p.waitForTimeout(200)}await p.selectOption('#fCampana',{index:1});await p.waitForTimeout(1500);await p.click('#bProy',{timeout:15000});await p.waitForTimeout(1500);}}));
-  out.push(await correr('largos',S.largos,{acciones:async(p)=>{await p.click('#bTop',{timeout:15000});await p.waitForTimeout(800)}}));
+  out.push(await correr('largos',S.largos,{acciones:async(p)=>{await p.click('#bCentrar',{timeout:15000});await p.waitForTimeout(800)}}));
   out.push(await correr('uno',S.uno,{acciones:async(p)=>{await p.selectOption('#fCampana',{index:1});await p.waitForTimeout(1500);await p.click('#bDiag',{timeout:15000});await p.waitForTimeout(500)}}));
   out.push(await correr('falla500',S.real,{falla:true,espera:3000}));
   out.push(await correr('basura',S.real,{basura:true,espera:3000}));
