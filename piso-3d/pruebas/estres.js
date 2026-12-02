@@ -51,22 +51,25 @@ async function correr(nombre,data,opts){
 }
 
 async function golpes(p,res){
-  // cambio brusco entre modos, muchas veces
-  const camps=await p.evaluate(()=>[...document.querySelectorAll('#fCampana option')].map(o=>o.value));
-  for(let i=0;i<25;i++){
-    const c=camps[i%camps.length];
-    await p.selectOption('#fCampana',c);
-    if(i%3===0)await p.click('#bProy',{timeout:3000});
-    if(i%4===0)await p.click('#bDiag',{timeout:3000});
-    if(i%5===0)await p.click('#bMis',{timeout:3000});
-    if(i%6===0)await p.click('#bTop',{timeout:3000});
-    if(i%7===0)await p.setViewportSize({width:600+((i*137)%900),height:500+((i*91)%400)});
-    await p.waitForTimeout(150);
-  }
-  await p.setViewportSize({width:1400,height:850});
-  await p.selectOption('#fCampana','');
+  // Ráfaga de cambios. Se llama a los botones por DOM (sin esperar estabilidad
+  // de cuadros) y se mide cuánto tarda cada acción en el hilo principal:
+  // así se detecta un bloqueo real y no la lentitud del render sin GPU.
+  const r=await p.evaluate(async()=>{
+    const camps=[...document.querySelectorAll('#fCampana option')].map(o=>o.value),s=document.getElementById('fCampana');let max=0,n=0;
+    const med=f=>{const t=performance.now();f();const d=performance.now()-t;max=Math.max(max,d);n++};
+    for(let i=0;i<40;i++){
+      med(()=>{s.value=camps[i%camps.length];s.onchange()});
+      for(const [k,id] of [[3,'bProy'],[4,'bDiag'],[5,'bMis'],[6,'bTop']])if(i%k===0)med(()=>document.getElementById(id).click());
+      if(i%7===0)med(()=>dispatchEvent(new Event('resize')));
+      await new Promise(r=>setTimeout(r,60));
+    }
+    s.value='';s.onchange();return {acciones:n,maxMs:Math.round(max)};
+  });
+  res.golpes=r;if(r.maxMs>500)throw new Error('acción lenta: '+r.maxMs+' ms');
   await p.waitForTimeout(1500);
   res.trasGolpes=await p.evaluate(()=>window.__piso());
+  // y al final un clic real con el mouse, con margen para el render sin GPU
+  await p.click('#bDiag',{timeout:20000});
 }
 async function largo(p,res){
   // simula uso prolongado: x8 y 90 s reales
@@ -94,5 +97,5 @@ async function largo(p,res){
   // falla y luego se recupera con el reintento
   out.push(await correr('recupera',S.real,{fallaPrimera:true,espera:22000}));
   fs.writeFileSync(OUT+'/resultado.json',JSON.stringify(out,null,1));
-  out.forEach(r=>console.log('\n### '+r.nombre+' ('+r.cargaMs+' ms)\n info: '+JSON.stringify(r.info)+'\n toast: '+r.toast+(r.trasGolpes?'\n tras golpes: '+JSON.stringify(r.trasGolpes):'')+(r.muestras?'\n muestras: '+r.muestras.map(m=>'['+m.calls+' calls, '+m.burbujas+' burb, '+m.charlas+' charlas, cam '+m.caminando+', heap '+m.heap+' MB, dom '+m.dom+', tex '+m.texs+']').join(' '):'')+'\n errores: '+(r.errs.length?r.errs.slice(0,6).join(' || '):'ninguno')));
+  out.forEach(r=>console.log('\n### '+r.nombre+' ('+r.cargaMs+' ms)\n info: '+JSON.stringify(r.info)+'\n toast: '+r.toast+(r.golpes?'\n golpes: '+JSON.stringify(r.golpes):'')+(r.trasGolpes?'\n tras golpes: '+JSON.stringify(r.trasGolpes):'')+(r.muestras?'\n muestras: '+r.muestras.map(m=>'['+m.calls+' calls, '+m.burbujas+' burb, '+m.charlas+' charlas, cam '+m.caminando+', heap '+m.heap+' MB, dom '+m.dom+', tex '+m.texs+']').join(' '):'')+'\n errores: '+(r.errs.length?r.errs.slice(0,6).join(' || '):'ninguno')));
 })();
