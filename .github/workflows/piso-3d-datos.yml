@@ -1,0 +1,35 @@
+# Actualiza los datos del Piso 3D (INTER ATC) cada hora desde Tableau Cloud.
+# Secretos requeridos: TABLEAU_SERVER, TABLEAU_SITE, TABLEAU_PAT_NAME, TABLEAU_PAT_SECRET
+name: Piso 3D · datos
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: piso-3d-datos
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Generar actividad (hoy y ayer) e histórico
+        env:
+          TABLEAU_SERVER: ${{ secrets.TABLEAU_SERVER }}
+          TABLEAU_SITE: ${{ secrets.TABLEAU_SITE }}
+          TABLEAU_PAT_NAME: ${{ secrets.TABLEAU_PAT_NAME }}
+          TABLEAU_PAT_SECRET: ${{ secrets.TABLEAU_PAT_SECRET }}
+        working-directory: piso-3d
+        run: |
+          HOY=$(TZ=America/Mexico_City date +%F); AYER=$(TZ=America/Mexico_City date -d yesterday +%F)
+          python3 herramientas/actividad.py "$HOY" "datos/actividad-$HOY.json"
+          python3 herramientas/actividad.py "$AYER" "datos/actividad-$AYER.json"
+          python3 herramientas/historico.py 2026-08-01 "$HOY" datos/historico.json
+          ls datos/actividad-*.json | sed -E 's#.*actividad-(.*)\.json#\1#' | sort | tail -30 | python3 -c "import sys,json;print(json.dumps({'actividad':[l.strip() for l in sys.stdin]}))" > datos/indice.json
+      - name: Publicar
+        run: |
+          git config user.name "piso-3d-bot"; git config user.email "actions@users.noreply.github.com"
+          git add piso-3d/datos
+          git diff --cached --quiet || (git commit -m "Piso 3D: datos $(TZ=America/Mexico_City date '+%F %H:%M')" && git push)
