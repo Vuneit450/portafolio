@@ -1,7 +1,10 @@
 // Banco de estrés del boceto del piso. Uso: node estres.js <ruta-json-real>
 const {chromium}=require('playwright');
 const fs=require('fs');
-const PAGE='file://'+require('path').resolve(__dirname,'../index.html');
+// servidor local: la página lee datos/*.json con fetch (no funciona con file://)
+const http=require('http'),path=require('path');const RAIZ=path.resolve(__dirname,'..');
+const SRV=http.createServer((q,r)=>{const f=path.join(RAIZ,decodeURIComponent(q.url.split('?')[0]));fs.readFile(f,(e,b)=>{if(e){r.statusCode=404;return r.end()}r.setHeader('Content-Type',f.endsWith('.json')?'application/json':f.endsWith('.js')?'text/javascript':'text/html');r.end(b)})}).listen(8799);
+const PAGE='http://localhost:8799/index.html';
 const real=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const OUT=__dirname;
 
@@ -84,18 +87,19 @@ async function largo(p,res){
   out.push(await correr('real',S.real));
   out.push(await correr('trescientos',S.trescientos,{espera:15000}));
   out.push(await correr('vacio',S.vacio));
-  out.push(await correr('nulos',S.nulos,{acciones:async(p,res)=>{await p.click('#bDiag',{timeout:3000});for(const t of ['duele','confia','apoyo','misiones','kpis']){await p.click('#diag [data-tab="'+t+'"]');await p.waitForTimeout(200)}await p.selectOption('#fCampana',{index:1});await p.waitForTimeout(1500);await p.click('#bProy',{timeout:3000});await p.waitForTimeout(1500);}}));
-  out.push(await correr('largos',S.largos,{acciones:async(p)=>{await p.click('#bTop',{timeout:3000});await p.waitForTimeout(800)}}));
-  out.push(await correr('uno',S.uno,{acciones:async(p)=>{await p.selectOption('#fCampana',{index:1});await p.waitForTimeout(1500);await p.click('#bDiag',{timeout:3000});await p.waitForTimeout(500)}}));
+  out.push(await correr('nulos',S.nulos,{acciones:async(p,res)=>{await p.click('#bDiag',{timeout:15000});for(const t of ['duele','confia','apoyo','misiones','kpis']){await p.click('#diag [data-tab="'+t+'"]');await p.waitForTimeout(200)}await p.selectOption('#fCampana',{index:1});await p.waitForTimeout(1500);await p.click('#bProy',{timeout:15000});await p.waitForTimeout(1500);}}));
+  out.push(await correr('largos',S.largos,{acciones:async(p)=>{await p.click('#bTop',{timeout:15000});await p.waitForTimeout(800)}}));
+  out.push(await correr('uno',S.uno,{acciones:async(p)=>{await p.selectOption('#fCampana',{index:1});await p.waitForTimeout(1500);await p.click('#bDiag',{timeout:15000});await p.waitForTimeout(500)}}));
   out.push(await correr('falla500',S.real,{falla:true,espera:3000}));
   out.push(await correr('basura',S.real,{basura:true,espera:3000}));
   out.push(await correr('lento',S.real,{lento:6000,espera:3000}));
-  out.push(await correr('sinStorage',S.real,{sinStorage:true,acciones:async(p)=>{await p.click('#bDiag',{timeout:3000});await p.locator('#diag [data-rev]').first().click();await p.waitForTimeout(300)}}));
-  out.push(await correr('celular',S.real,{vp:{width:390,height:780},acciones:async(p)=>{await p.click('#bDiag',{timeout:3000});await p.waitForTimeout(500)}}));
+  out.push(await correr('sinStorage',S.real,{sinStorage:true,acciones:async(p)=>{await p.click('#bDiag',{timeout:15000});await p.click('#diag [data-tab="duele"]',{timeout:15000});await p.locator('#diag [data-rev]').first().click();await p.waitForTimeout(300)}}));
+  out.push(await correr('celular',S.real,{vp:{width:390,height:780},acciones:async(p)=>{await p.click('#bDiag',{timeout:15000});await p.waitForTimeout(500)}}));
   out.push(await correr('golpes',S.real,{acciones:golpes}));
   out.push(await correr('largo',S.real,{acciones:largo,espera:6000}));
   // falla y luego se recupera con el reintento
   out.push(await correr('recupera',S.real,{fallaPrimera:true,espera:22000}));
+  SRV.close();
   fs.writeFileSync(OUT+'/resultado.json',JSON.stringify(out,null,1));
   out.forEach(r=>console.log('\n### '+r.nombre+' ('+r.cargaMs+' ms)\n info: '+JSON.stringify(r.info)+'\n toast: '+r.toast+(r.golpes?'\n golpes: '+JSON.stringify(r.golpes):'')+(r.trasGolpes?'\n tras golpes: '+JSON.stringify(r.trasGolpes):'')+(r.muestras?'\n muestras: '+r.muestras.map(m=>'['+m.calls+' calls, '+m.burbujas+' burb, '+m.charlas+' charlas, cam '+m.caminando+', heap '+m.heap+' MB, dom '+m.dom+', tex '+m.texs+']').join(' '):'')+'\n errores: '+(r.errs.length?r.errs.slice(0,6).join(' || '):'ninguno')));
 })();
