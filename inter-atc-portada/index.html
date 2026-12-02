@@ -3112,8 +3112,24 @@ function comiteCasa(pjId){
   comiteFiguras().forEach(function(f){ if(f.id === pjId) fig = f.img; });
   if(!fig) return null;
   var r = fig.getBoundingClientRect();
-  if(!r.width) return null;
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
+  if(r.width) return { x: r.left, y: r.top, w: r.width, h: r.height };
+  /* La imagen no cargó (su onerror la oculta con display:none) y su rect
+     es 0: la casa se toma de la figura (.hero-pj), que sigue teniendo
+     tamaño por el nombre y el rol. Sin este respaldo, una imagen fallida
+     dejaba cada ronda en un no-op silencioso (causa raíz 2026-12-01): el
+     temporizador seguía vivo, la ronda se reprogramaba y nunca actuaba
+     nadie, sin ningún error. */
+  var contenedor = fig.closest ? fig.closest(".hero-pj") : null;
+  if(contenedor){
+    var rc = contenedor.getBoundingClientRect();
+    if(rc.width) return { x: rc.left, y: rc.top, w: rc.width, h: Math.max(rc.height, 118) };
+  }
+  var fila = document.querySelector(".hero-pjs");
+  if(fila){
+    var rf = fila.getBoundingClientRect();
+    if(rf.width) return { x: rf.left, y: rf.top, w: 120, h: 118 };
+  }
+  return null;
 }
 function comiteFuera(lado, w, h){
   var vw = window.innerWidth, vh = window.innerHeight;
@@ -3158,7 +3174,7 @@ function comiteActor(pjId, accion){
 }
 function comiteActuar(combo, done){
   var actor = comiteActor(combo.pj, combo.accion);
-  if(!actor){ done(); return; }
+  if(!actor){ done(); return false; }
   var lado = comiteLadoAleatorio();
   var fuera = comiteFuera(lado, actor.casa.w, actor.casa.h);
   var destino = comiteObjetivo(combo.accion) || { x: actor.casa.x, y: actor.casa.y };
@@ -3185,6 +3201,7 @@ function comiteActuar(combo, done){
       }, 2200);
     });
   });
+  return true;
 }
 function comiteRonda(){
   /* Solo frenan REDUCED y la pestaña oculta. El chat o el examen abiertos
@@ -3197,9 +3214,12 @@ function comiteRonda(){
   for(var i = 0; i < n && COMITE.pool.length; i++) combos.push(COMITE.pool.pop());
   if(!combos.length){ programarComite(); return; }
   var pendientes = combos.length;
+  var creados = 0;
   combos.forEach(function(combo){
-    comiteActuar(combo, function(){ if(--pendientes <= 0) programarComite(); });
+    if(comiteActuar(combo, function(){ if(--pendientes <= 0) programarComite(); })) creados++;
   });
+  /* Nunca más en silencio: si la ronda no creó ningún actor, avisar. */
+  if(!creados) console.warn("[comite] ronda sin actores: sin casa para " + combos.length + " combos");
 }
 function programarComite(){
   clearTimeout(COMITE.timer);
@@ -3297,6 +3317,19 @@ function runSelfTest(){
       var antes = document.querySelectorAll(".comite-actor").length;
       if(window.__comite) window.__comite.ronda();
       return document.querySelectorAll(".comite-actor").length > antes;
+    })());
+    /* La ronda no depende de que las imágenes carguen: con las 4 ocultas
+       (como quedan tras un fallo de red, que las deja en display:none) la
+       casa sale de la figura y la ronda actúa igual (causa raíz 2026-12-01). */
+    check("comité animado: actúa aunque fallen las imágenes", (function(){
+      var imgs = Array.prototype.slice.call(document.querySelectorAll(".hero-pj img"));
+      var prev = imgs.map(function(i){ return i.style.display; });
+      imgs.forEach(function(i){ i.style.display = "none"; });
+      var antes = document.querySelectorAll(".comite-actor").length;
+      if(window.__comite) window.__comite.ronda();
+      var ok = document.querySelectorAll(".comite-actor").length > antes;
+      imgs.forEach(function(i, k){ i.style.display = prev[k]; });
+      return ok;
     })());
     /* chat: el examen es formal, el chat no examina (2026-12-01) */
     check("chat: el examen dirige al formal con botón", responder("hazme el examen").indexOf("data-abrir-examen") >= 0);
