@@ -204,6 +204,9 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
 .rk2 .dot{width:10px;height:10px;border-radius:50%;flex:none}.rk2.gA .dot{background:#3fb56b}.rk2.gB .dot{background:#3d8bfd}.rk2.gC .dot{background:#f2b632}.rk2.gD .dot{background:#e5534b}.rk2.gE .dot{background:#a99c90}
 .rk2 .nm{flex:1;min-width:0;font-weight:600;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk2 .nm small{display:block;font-size:.68rem;color:#b5473f;font-weight:600;white-space:normal}.rk2 .vl{font-weight:800;font-size:.86rem}
 .edsec{grid-column:1/-1;font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#b7791f;border-bottom:2px solid #f1e4d2;margin-top:6px}
+.rt{background:#fff;border:2px solid #f1e4d2;border-radius:12px;padding:6px 8px;margin:6px 0}.rt1{display:flex;justify-content:space-between;gap:6px;align-items:center}.rt p{margin:4px 0;font-size:.86rem}
+.nueva{background:#fff7ec;border:2px dashed #e0a13d;border-radius:12px;padding:6px 8px;margin:6px 0}.nueva summary{font-weight:800;cursor:pointer}
+.ed input,.ed textarea{font:inherit;font-size:.85rem;border:2px solid var(--edge);border-radius:8px;padding:2px 6px}
 .legend{position:fixed;left:12px;bottom:12px;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:4px 10px;font-weight:600;font-size:.85rem;box-shadow:0 4px 0 #d6b386}
 .legend span{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px}
 @media (max-width:1899px){.legend{display:none}} /* la leyenda solo cuando cabe junto a la barra centrada */
@@ -248,7 +251,7 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
 <div class="logro" id="logro" hidden role="status" aria-live="polite"></div>
 <div class="coach" id="coach" hidden><div class="av">🦉</div><div><b id="coachT">Tip del coach</b><p id="coachTxt"></p></div><button class="x" id="coachX" aria-label="Cerrar tip">✕</button></div>
 <div class="toast" id="toast">Cargando el piso…</div>
-<div class="legend">Estado:<span style="background:#3fb56b"></span>Disponible<span style="background:#3d8bfd"></span>Llamada<span style="background:#e5534b"></span>Larga<span style="background:#38a3c6"></span>Baño<span style="background:#e36d1f"></span>Comida<span style="background:#7b2cbf"></span>Capacitación<span style="background:#f2b632"></span>Emisión</div>
+<div class="legend">💡 Toca una sala (baño, comedor, capacitación) para ver su información · Estado:<span style="background:#3fb56b"></span>Disponible<span style="background:#3d8bfd"></span>Llamada<span style="background:#e5534b"></span>Larga<span style="background:#38a3c6"></span>Baño<span style="background:#e36d1f"></span>Comida<span style="background:#7b2cbf"></span>Capacitación<span style="background:#f2b632"></span>Emisión</div>
 <nav class="bar">
   <button id="bCentrar" title="Regresa a ver todo el piso">🗺️ Vista general</button>
   <button id="bDiag" title="Alertas, apoyo, misiones del supervisor y tienda">🧭 Mando</button>
@@ -345,6 +348,7 @@ function construirCuarto(){
    Tres cuartos al lado derecho del piso (x > W/2), con muros bajos para
    ver adentro. Cada uno tiene "lugares" (SPOTS) a donde caminan los
    asesores en su pausa; se entra por puertas en el muro divisorio. */
+var SALAS_CLIC=[];
 var AW=17, SPOTS={}, PUERTAS={}, DECOR={}, CENTRO=new THREE.Vector3(), ANIM=[];
 function cajaS(w,h,d,m,x,y,z,g){var b=new THREE.Mesh(bx(w,h,d),m);b.position.set(x,y,z);b.receiveShadow=true;(g||mundo).add(b);return b} /* sin sombra: barato */
 function lugar(sala,x,z,mx,mz,pose,emos){(SPOTS[sala]=SPOTS[sala]||[]).push({sala:sala,pos:new THREE.Vector3(x,0,z),mira:new THREE.Vector3(mx,0,mz),pose:pose||'parado',emos:emos||[],o:null})}
@@ -426,6 +430,8 @@ function construirAnexo(planta){
   cajaS(4.2,.9,1,blanco,X0+3.2,.45,z1-.9);var esp=new THREE.Mesh(new THREE.PlaneGeometry(3.8,1.6),new THREE.MeshBasicMaterial({color:0xcfeffc}));esp.position.set(X0+3.2,2.4,z1-.38);esp.rotation.y=Math.PI;mundo.add(esp);
   lugar('lavabo',X0+2.2,z1-2.2,X0+2.2,z1,'parado',['🧼','💧']);lugar('lavabo',X0+4.2,z1-2.2,X0+4.2,z1,'parado',['🧼','💅']);
   planta(X1-1.2,zCap+.9);
+  /* zonas tocables: cada sala abre su panel de información */
+  [['cap',z0,zCap],['comedor',zCap,zCom],['bano',zCom,z1]].forEach(function(q){var m=new THREE.Mesh(bx(AW,3,q[2]-q[1]),matProxy);m.position.set(XC,1.5,(q[1]+q[2])/2);m.userData.sala=q[0];mundo.add(m);SALAS_CLIC.push(m)});
 
   /* ---- DECORACIÓN COMPRABLE (tienda del supervisor) ---- */
   var gD;
@@ -894,6 +900,81 @@ function mostrarQR(o){
   $('bCopia').onclick=function(){try{navigator.clipboard.writeText(urlAsesor(o));aviso('🔗 Enlace copiado')}catch(e){}};
 }
 var fichaVista={i:-1,tab:'resumen'},VISTA_PREV=null;
+/* ---------- PANEL DE SALA (datos de Agent Activity del día y retro del servidor) ---------- */
+function usoDia(){ /* minutos y veces por estado y asesor, día cargado */
+  var out={};AG().forEach(function(o){var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return (x||'').toLowerCase()}),u={bano:[0,0],comida:[0,0],pausa:[0,0],cap:[0,0],llamada:[0,0],libre:[0,0],trabajo:[0,0],con:0};
+    /* los registros pueden encimarse (Agent Activity duplica READY): se recorta cada uno al final del anterior */
+    var R=[];L.forEach(function(l){R=R.concat(ACT.por[l]||[])});R.sort(function(x,y){return x[1]-y[1]});var fin=-1;
+    R.forEach(function(r){var a0=Math.max(r[1],fin),d=r[1]+r[2]-a0;if(d<=0)return;fin=r[1]+r[2];var k=r[3];if(!u[k])u[k]=[0,0];u[k][0]+=d/60;if(a0===r[1])u[k][1]++;u.con+=d/60});out[agentes.indexOf(o)]=u});return out}
+function topUso(U,campos,n){return Object.keys(U).map(function(i){var u=U[i],m=0,v=0;campos.forEach(function(c){m+=u[c][0];v+=u[c][1]});return {i:+i,min:m,veces:v,u:u}}).filter(function(x){return x.min>0}).sort(function(a,b){return b.min-a.min}).slice(0,n||12)}
+function filasUso(L,ref){if(!L.length)return '<p class="sub">Sin registros de este tipo en el día cargado.</p>';var mx=L[0].min;return L.map(function(x){var o=agentes[x.i];return '<div class="fr" data-i="'+x.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+x.veces+(x.veces===1?' vez':' veces')+'</small></span><span class="gp">'+Math.round(x.min)+' min'+(ref&&x.min>ref?' ⚠':'')+'<i class="cerca" style="width:'+Math.round(x.min/mx*100)+'%;background:'+(ref&&x.min>ref?'#e5534b':'#3d8bfd')+'"></i></span></div>'}).join('')}
+var REF={bano:20,comida:60,pausa:30}; /* minutos al día: referencias propuestas para marcar ⚠ */
+function panelSala(sala){
+  var p=$('mis'),h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button>';
+  var dia=ACT.ok?(ACT.dia===hoyCDMX().iso?'hoy':fechaCorta(ACT.dia)):'(sin actividad cargada)',U=ACT.ok?usoDia():{},amb=enfoque.camp||'todo el piso';
+  if(sala==='bano'){h+='<h3>🚻 Baños y auxiliares</h3><div class="sub">'+amb+' · '+dia+' · ⚠ = arriba de la referencia propuesta</div>';
+    h+='<h4>Uso total de auxiliares (baño + comida + no disponible)</h4>'+filasUso(topUso(U,['bano','comida','pausa'],10),REF.bano+REF.comida+REF.pausa);
+    h+='<h4>🚻 Baño · ref. '+REF.bano+' min</h4>'+filasUso(topUso(U,['bano'],8),REF.bano)+'<h4>⏸ No disponible y otros · ref. '+REF.pausa+' min</h4>'+filasUso(topUso(U,['pausa'],8),REF.pausa)}
+  if(sala==='comedor'){h+='<h3>🍔 Comedor</h3><div class="sub">'+amb+' · '+dia+' · ref. '+REF.comida+' min de comida al día</div>';
+    var C=topUso(U,['comida'],15);h+='<h4>Quién usa más comida</h4>'+filasUso(C,REF.comida);
+    var n=Object.keys(U).filter(function(i){return U[i].comida[1]>0}).length,tot=Object.keys(U).reduce(function(s,i){return s+U[i].comida[0]},0);if(n)h+='<div class="sub">'+n+' asesores comieron · promedio '+Math.round(tot/n)+' min</div>'}
+  if(sala==='cap'){h+='<h3>📚 Capacitación</h3><div class="sub">'+amb+' · productividad = % del tiempo conectado en llamada ('+dia+')</div>';
+    var P=Object.keys(U).map(function(i){var u=U[i],con=u.con||0;return {i:+i,con:con,pr:con>30?u.llamada[0]/con*100:null,cap:u.cap[0]}}).filter(function(x){return x.pr!=null}).sort(function(a,b){return a.pr-b.pr}).slice(0,10);
+    h+='<h4>Productividad más baja hoy</h4>'+(P.length?P.map(function(x){var o=agentes[x.i];return '<div class="fr" data-i="'+x.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+Math.round(x.con)+' min conectado'+(x.cap?' · '+Math.round(x.cap)+' min en capacitación':'')+'</small></span><span class="gp">'+Math.round(x.pr)+' %<i class="cerca" style="width:'+Math.round(x.pr)+'%;background:'+(x.pr<30?'#e5534b':'#f2b632')+'"></i></span></div>'}).join(''):'<p class="sub">Sin datos de conexión.</p>');
+    h+='<h4>Retroalimentaciones por asesor</h4><div id="retroResumen"><p class="sub">Cargando…</p></div>'}
+  p.innerHTML=h;p.hidden=false;$('diag').hidden=true;$('rank').hidden=true;p.querySelector('.x').onclick=function(){p.hidden=true;if(enfoque.camp)panelRanking()};
+  Array.prototype.forEach.call(p.querySelectorAll('.fr[data-i]'),function(r){r.onclick=function(){ficha(+r.getAttribute('data-i'))}});
+  if(sala==='cap')cargarRetro().then(function(L){var c={};L.forEach(function(r){var k=r.login;c[k]=c[k]||{n:0,pend:0};c[k].n++;if(r.estatus==='pendiente'||r.estatus==='aceptado')c[k].pend++});
+    var filas=AG().map(function(o){var a=o.aVivo||o.a,k=(a.login||'').toLowerCase();return {o:o,c:c[k]||{n:0,pend:0}}}).sort(function(x,y){return x.c.n-y.c.n});
+    $('retroResumen').innerHTML=filas.slice(0,15).map(function(x){return '<div class="fr" data-i="'+agentes.indexOf(x.o)+'"><span class="nm">'+(x.o.a.nombre||x.o.a.login)+'<small>'+x.c.pend+' acuerdo(s) abiertos</small></span><span class="gp">'+x.c.n+' retro</span></div>'}).join('')+'<div class="sub">Ordenado de menos a más retroalimentaciones: los primeros son a quienes nadie ha dado seguimiento.</div>';
+    Array.prototype.forEach.call($('retroResumen').querySelectorAll('.fr'),function(r){r.onclick=function(){fichaVista.tab='retro';ficha(+r.getAttribute('data-i'))}})
+  }).catch(function(e){$('retroResumen').innerHTML='<p class="sub">⚠ '+e.message+'</p>'});
+}
+/* ---------- RETROALIMENTACIÓN: servidor del worker biblioteca ---------- */
+var API_PISO='https://biblioteca.jesusjonathan171.workers.dev/api/piso/retro',RETRO=null;
+function llaveSup(pedir){var k='';try{k=localStorage.getItem('piso.llave')||''}catch(e){}if(!k&&pedir){k=prompt('Llave de supervisor (se guarda en este navegador):')||'';try{if(k)localStorage.setItem('piso.llave',k)}catch(e){}}return k}
+function apiPiso(url,op){return fetch(url,op).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(r.status===401){try{localStorage.removeItem('piso.llave')}catch(e){}throw new Error('Llave de supervisor incorrecta o faltante')}if(r.status===404&&j.error==='Ruta no encontrada'||r.status===404&&!j.retro)throw new Error('El servidor de acuerdos aún no está desplegado (rama claude/piso-retro de biblioteca).');if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})})}
+function cargarRetro(forzar){if(RETRO&&!forzar)return Promise.resolve(RETRO);var k=llaveSup(true);if(!k)return Promise.reject(new Error('Sin llave de supervisor'));
+  return apiPiso(API_PISO,{headers:{'x-piso-llave':k}}).then(function(j){RETRO=j.retro||[];return RETRO})}
+var EST_RETRO={pendiente:['⏳ Pendiente de aceptar','#f2b632'],aceptado:['🤝 Aceptado','#3d8bfd'],cumplido:['✅ Cumplido','#3fb56b'],no_cumplido:['❌ No cumplido','#e5534b']};
+function tarjetaRetro(r,sup){var e=EST_RETRO[r.estatus]||[r.estatus,'#999'];
+  return '<div class="rt"><div class="rt1"><b>'+({coaching:'🗣 Coaching',calidad:'🎧 Calidad',reconocimiento:'👏 Reconocimiento',seguimiento:'🔁 Seguimiento'}[r.tipo]||r.tipo)+(r.tema?' · '+r.tema:'')+'</b><span class="tag" style="background:'+e[1]+'">'+e[0]+'</span></div>'+
+    '<div class="ev">'+(r.creado||'').slice(0,16)+(r.supervisor?' · '+r.supervisor:'')+(r.fecha_limite?' · límite '+r.fecha_limite:'')+'</div><p>'+esc(r.nota)+'</p><div class="meta1">🎯 <b>Acuerdo:</b> '+esc(r.acuerdo)+'</div>'+
+    (r.comentario_asesor?'<div class="ev">💬 Asesor: '+esc(r.comentario_asesor)+'</div>':'')+
+    (sup&&(r.estatus==='aceptado'||r.estatus==='pendiente')?'<div class="acc"><button class="mini" data-est="cumplido" data-id="'+r.id+'">✅ Cumplido</button><button class="mini" data-est="no_cumplido" data-id="'+r.id+'">❌ No cumplido</button></div>':'')+
+    (!sup&&r.estatus==='pendiente'?'<div class="avin"><input id="com'+r.id+'" placeholder="Comentario (opcional)"><button class="mini" data-acepta="'+r.id+'">🤝 Acepto el acuerdo</button></div>':'')+'</div>'}
+function esc(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function montarRetroSup(o,cont){
+  var a=o.aVivo||o.a,login=(a.login||'').toLowerCase();
+  cont.innerHTML='<p class="sub">Cargando…</p>';
+  cargarRetro(true).then(function(L){var mios=L.filter(function(r){return r.login===login});
+    var h='<div class="sub">'+mios.length+' retroalimentación(es) · '+mios.filter(function(r){return r.estatus==='pendiente'||r.estatus==='aceptado'}).length+' acuerdo(s) abiertos</div>';
+    var b=banderas(o),me=metasDe(o)[0];
+    h+='<details class="nueva" open><summary>➕ Nueva retroalimentación</summary><div class="ed">'+
+      '<label>Tipo<select id="rTipo"><option value="coaching">🗣 Coaching</option><option value="calidad">🎧 Calidad</option><option value="reconocimiento">👏 Reconocimiento</option><option value="seguimiento">🔁 Seguimiento</option></select></label>'+
+      '<label>Tema<input id="rTema" value="'+esc(b[0]?b[0].split(' ')[0]:'')+'" placeholder="NS, TMO, transferencias…"></label>'+
+      '<label style="grid-column:1/-1">Qué se platicó<textarea id="rNota" rows="3" placeholder="Lo que observaste y lo que se habló">'+esc(b.length?'Alertas: '+b.join(', ')+'. ':'')+'</textarea></label>'+
+      '<label style="grid-column:1/-1">Acuerdo (medible)<textarea id="rAcu" rows="2" placeholder="Ej. bajar transferencias a 30 % en 2 semanas">'+(me?esc(me.accion.replace(/<[^>]+>/g,'')):'')+'</textarea></label>'+
+      '<label>Fecha límite<input type="date" id="rFl" value="'+new Date(Date.now()+14*864e5).toISOString().slice(0,10)+'"></label>'+
+      '<label>Supervisor<input id="rSup" value="'+esc((function(){try{return localStorage.getItem('piso.supnom')||''}catch(e){return ''}})())+'" placeholder="Tu nombre"></label></div>'+
+      '<button class="mini" id="rGuarda">💾 Guardar y enviar al asesor</button></details>';
+    h+=mios.map(function(r){return tarjetaRetro(r,true)}).join('');
+    cont.innerHTML=h;
+    $('rGuarda').onclick=function(){var nota=$('rNota').value.trim(),acu=$('rAcu').value.trim();if(!nota||!acu){aviso('⚠ Escribe qué se platicó y el acuerdo');return}
+      try{localStorage.setItem('piso.supnom',$('rSup').value)}catch(e){}
+      apiPiso(API_PISO,{method:'POST',headers:{'content-type':'application/json','x-piso-llave':llaveSup()},body:JSON.stringify({login:login,campana:o.isla,tipo:$('rTipo').value,tema:$('rTema').value,nota:nota,acuerdo:acu,fecha_limite:$('rFl').value,supervisor:$('rSup').value})})
+        .then(function(){aviso('📝 Retroalimentación guardada; el asesor la verá en su teléfono');registrar('reconocer',login+':retro');montarRetroSup(o,cont)}).catch(function(e){aviso('⚠ '+e.message)})};
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-est]'),function(bt){bt.onclick=function(){apiPiso(API_PISO+'/'+bt.getAttribute('data-id')+'/estatus',{method:'POST',headers:{'content-type':'application/json','x-piso-llave':llaveSup()},body:JSON.stringify({estatus:bt.getAttribute('data-est')})}).then(function(){montarRetroSup(o,cont)}).catch(function(e){aviso('⚠ '+e.message)})}});
+  }).catch(function(e){cont.innerHTML='<p class="alerta">⚠ '+esc(e.message)+'</p>'});
+}
+function montarRetroAsesor(o,cont){
+  var a=o.aVivo||o.a,login=(a.login||'').toLowerCase(),cod=codigoAcceso(a);
+  cont.innerHTML='<p class="sub">Cargando tus acuerdos…</p>';
+  apiPiso(API_PISO+'?login='+encodeURIComponent(login)+'&codigo='+cod).then(function(j){var L=j.retro||[];
+    cont.innerHTML=(L.length?'<div class="sub">Acuerdos con tu supervisor. Acepta los pendientes para comprometerte.</div>'+L.map(function(r){return tarjetaRetro(r,false)}).join(''):'<p class="sub">Aún no tienes retroalimentaciones registradas.</p>');
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-acepta]'),function(bt){bt.onclick=function(){var id=bt.getAttribute('data-acepta');apiPiso(API_PISO+'/'+id+'/aceptar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({codigo:cod,comentario:($('com'+id)||{}).value||''})}).then(function(){aviso('🤝 Acuerdo aceptado');montarRetroAsesor(o,cont)}).catch(function(e){aviso('⚠ '+e.message)})}});
+  }).catch(function(e){cont.innerHTML='<p class="alerta">⚠ '+esc(e.message)+'</p>'});
+}
 function acercarA(o){
   if(!VISTA_PREV)VISTA_PREV={f:foco.clone(),z:zoomObj};
   var v=new THREE.Vector3(0,1.4,0);o.p.localToWorld(v);
@@ -973,7 +1054,7 @@ var FTABS=[['resumen','📋 Resumen'],['numeros','📊 Números'],['metas','🎯
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
-  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['personaje','🎨 Personaje']]:[]);
+  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]);
   var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],ban=banderas(o),mentor=esMentor(o),tc=a.tmo_componentes_seg||{};
   var h='<button class="x" aria-label="Cerrar">✕</button><h3>'+(a.nombre||a.login)+'</h3><div class="sub">'+(a.campana_dominante||o.isla||'')+' · <b>'+PERIODO.etq+'</b></div>'+
     (ACT.ok&&o.real?'<div class="ev">'+NOM_EST[o.estado]+' desde las '+hhmm(o.real[1])+' · '+Math.round(o.real[2]/60)+' min (Agent Activity)</div>':'')+'<div class="tags"><span class="tag" style="background:'+G.col+'">'+(G.letra||G.k)+' · '+G.nom+'</span><span class="tag" style="background:'+ESTADOS[o.estado]+'">'+NOM_EST[o.estado]+'</span>'+(mentor?'<span class="tag" style="background:#7b2cbf">🦸 Mentor</span>':'')+'<span class="tag" style="background:#e0a13d">★ '+logros(a).length+'</span></div>'+
@@ -1005,9 +1086,11 @@ function ficha(i){
   if(T==='insignias'){h+=insigniasHtml(a)+desglose(o)}
   if(T==='objetos'){h+='<div class="sub">Los de escritorio aparecen solos al ganarlos; los accesorios se eligen en el personaje.</div>'+objetosHtml(o)}
   if(T==='personaje'){h+='<div id="edCont"></div>'}
+  if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
   h+='</div><div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>');
   c.innerHTML=h;c.hidden=false;
   if(T==='personaje')montarEditor($('edCont'));
+  if(T==='retro')montarRetroSup(o,$('retroCont'));if(T==='acuerdos')montarRetroAsesor(o,$('retroCont'));
   c.querySelector('.x').onclick=function(){c.hidden=true;fichaVista.i=-1;if(VISTA_PREV){foco.copy(VISTA_PREV.f);zoomObj=VISTA_PREV.z;VISTA_PREV=null}};
   Array.prototype.forEach.call(c.querySelectorAll('[data-ft]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-ft');ficha(i);var tb=$('tabBody');if(tb)c.scrollTop=0}});
   $('bReco').onclick=function(){var k=o.a.login||o.a.nombre,D=diaActual();if((D.vistos.reconocer||{})[k]){aviso('Ya reconociste hoy a '+(o.a.nombre||'').split(' ')[0]);return}registrar('reconocer',k);o.salto=reloj.elapsedTime;emote(o,'🥰',2.2);aviso('👏 Reconociste a '+(o.a.nombre||o.a.login).split(' ')[0])};
@@ -1624,7 +1707,8 @@ addEventListener('pointermove',function(e){if(!arr)return;var dx=e.clientX-arr.x
   var k=(cam.right-cam.left)/innerWidth/zoom;var right=new THREE.Vector3(1,0,-1).normalize(),fwd=new THREE.Vector3(-1,0,-1).normalize();
   foco.copy(arr.f).addScaledVector(right,-dx*k).addScaledVector(fwd,dy*k*1.3)});
 cv.addEventListener('pointermove',function(e){if(arr)return;v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hit=ray.intersectObjects(clicables).some(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});cv.style.cursor=hit?'pointer':'grab'});
-addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];ficha(hs[0].object.userData.i);if(enfoque.camp&&enfoque.sel!==o)resaltar(o);o.salto=reloj.elapsedTime}}arr=null});
+addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hsS=ray.intersectObjects(SALAS_CLIC);var hs0=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(!hs0.length&&hsS[0]&&!MODO_ASESOR){panelSala(hsS[0].object.userData.sala);arr=null;return}
+    var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];ficha(hs[0].object.userData.i);if(enfoque.camp&&enfoque.sel!==o)resaltar(o);o.salto=reloj.elapsedTime}}arr=null});
 cv.addEventListener('wheel',function(e){e.preventDefault();zoomObj=Math.min(3.5,Math.max(.6,zoomObj*(e.deltaY<0?1.12:1/1.12)))},{passive:false});
 $('bPausa').onclick=function(){pausa=!pausa;this.textContent=pausa?'▶ Seguir':'⏸ Pausa';this.classList.toggle('on',pausa)};
 $('bVel').onclick=function(){vel=vel===1?3:vel===3?8:1;this.textContent='⏩ x'+vel;if(ACT.ok){ACT.modo=vel===1&&ACT.dia===hoyCDMX().iso?'vivo':'repe';if(ACT.modo==='repe'&&minuto>hoyCDMX().min-1&&ACT.dia===hoyCDMX().iso)minuto=7*60;pintarModo()}};
@@ -1701,6 +1785,7 @@ resize();loop();
 /* gancho de diagnóstico para pruebas (y para saltar el reloj de la repetición) */
 window.__reloj=function(m){if(ACT.modo==="vivo")return;minuto=m;tick()};
 window.__desbloq=function(re){if(re){var D=DESBLOQUEABLES_CAMPANA;try{var r=D.instanciar(PLAN_ISLAS,ISLAS,{THREE:THREE,mundo:mundo,ANIM:ANIM,catalogo:window.CATALOGO_DESBLOQUEABLES||[]});return {ok:Object.keys(r.porIsla),g:r.grupos.length}}catch(e){return 'ERR '+e.message+' '+e.stack.split('\n')[1]}}return {islas:ISLAS.map(function(i){return i.k+'@'+Math.round(i.cx)}),plan:PLAN_ISLAS?PLAN_ISLAS.map(function(z){return z.clave+':'+z.nivel+':'+(z.objetos||z.ids||[]).length}):null}};
+window.panelSalaTest=function(s){panelSala(s)};
 window.__piso=function(){var ce={};agentes.forEach(function(o){ce[o.estado]=(ce[o.estado]||0)+1});return {estados:ce,donde:agentes.filter(function(o){return o.walk}).map(function(o){return o.walk.sp.sala+':'+o.walk.fase}),calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,agentes:agentes.length,burbujas:burbujasEl.children.length,etiquetas:$('formaEtq').children.length,charlas:charlas.length,grupos:enfoque.lista.map(function(o){return o._g+':'+(o.a.nombre||o.a.login||'').split(' ')[0]}),zoom:+zoomObj.toFixed(2),caminando:agentes.filter(function(o){return o.walk}).length,enfoque:enfoque.camp}};
 /* ---------- CARGA con reintento y actualización automática ----------
    Si falla: reintenta solo (15 s, 30 s, 60 s… máx. 5 min) y ofrece botón.
