@@ -1,0 +1,566 @@
+/* Examen GMF — banco de preguntas + lógica de generación (Modelo Inter ×3)
+ *
+ * Trasplante del examen formal de INTER ATC a GMF. El armazón (modal,
+ * identidad, 2 intentos por día calendario CDMX, bloqueo del tablero,
+ * gráficos solo en el intento 2, POST a /api/bino-examen) vive en la
+ * Portada GMF; este módulo es SOLO el banco + la generación + los specs
+ * de gráfico que la Portada llama vía `window.GMF_EXAMEN`.
+ *
+ * REGLAS (las mismas que INTER):
+ *  - 5 preguntas por ronda, 5/5 para aprobar.
+ *  - 2 intentos por día calendario CDMX. El endpoint /api/bino-examen
+ *    ya existe y NO cambia; este módulo no toca el worker ni la red.
+ *  - Identidad: la Portada pide el nombre al inicio, como en INTER.
+ *    Las preguntas usan ID de gestor, NUNCA nombre: 17 de 38 gestores
+ *    no tienen nombre en gmf.json y 1 no tiene ni ID. No hay homónimos
+ *    por nombre que resolver (en GMF el discriminador es el ID).
+ *  - TODAS las respuestas correctas se calculan en vivo desde el JSON
+ *    que se pasa a generarPreguntas(). Nada hardcodeado: lo que cambia
+ *    en los datos, cambia en el examen.
+ *  - El «Monto prometido» de Gestiones NO se usa en ninguna pregunta:
+ *    solo Convenios, vía gmf.json (totales + gestores).
+ *  - Sin PII de clientes. Gestores por ID.
+ *  - Frescura: si el JSON tiene más de 60 min (maxMinutos del
+ *    contrato), el examen lo dice y usa la foto fija con su sello;
+ *    nunca inventa cifras frescas.
+ *  - «Sin dato»: una pregunta que no se puede calcular con el JSON v1
+ *    (velocidad de pago, parciales, evolución mensual) NO se genera;
+ *    las preguntas de reserva completan siempre 5. Ver
+ *    preguntasFuera() y PREGUNTAS_FUERA.
+ *
+ * CONTRATO gmf.json v1 (campos usados):
+ *  - actualizadoISO, totales {promesas, prometido, pagado, vencido}
+ *  - gestores[] {id, nombre|null, promesas, prometido, pagado,
+ *    vencido, pctCumplidas}
+ *  Semáforo (el del libro): verde ≥80 % cumplidas, amarillo 60–79 %,
+ *  rojo <60 %. Guarda de volumen: ≥20 promesas (trasplante del
+ *  guard ≥20 atendidas de INTER; sin ella el Top 5 lo ganan gestores
+ *  de 1–3 promesas al 100 %).
+ *  Misiones §4.5 (gmf.md): cumplimiento ≥80 %, recuperación ≥75 %,
+ *  vencido ≤20 % del prometido. Velocidad (≤3 d ≥78,5 %) y parciales
+ *  (≤8,3 %) quedan FUERA hasta el publicador v2.
+ *
+ * Interfaz (window.GMF_EXAMEN):
+ *  - generarPreguntas(datosGMF[, {excluir} | mapaClaves]) → [5 preguntas]
+ *      (el 2º argumento acepta {excluir:{clave:true}} o el mapa directo
+ *      {clave:true} que pasa la Portada; sin él no hay exclusión)
+ *  - pool(datosGMF) → [todas las candidatas construibles] (para reanudar
+ *      la misma ronda tras un recargo; la Portada busca por p.clave)
+ *  - generarConMeta(datosGMF) → {preguntas, fresco, minutos, sello,
+ *      fuente, fuera}
+ *  - evaluarFrescura(datosGMF[, ahoraMs]) → {fresco, minutos, sello,
+ *      etiquetaFuente}
+ *  - preguntasFuera(datosGMF) → [{id, motivo}]
+ *  - normalizarIdentidad(nombre) → clave sin acentos/minúsculas
+ *  - REGLAS, PREGUNTAS_FUERA, VERSION
+ *
+ * Cada pregunta: {id, clave (= id, para la Portada), tipo, texto,
+ *  opciones[4], correcta (índice), explicacion, grafico, fuente, sello,
+ *  fresco}. `correctas` (array)
+ *  solo aparece si hay empate en el extremo (todas las empatadas
+ *  valen, como en INTER). `grafico` es el spec para el intento 2
+ *  (la Portada lo pinta con su graficoPregunta/animarPanelGrafico):
+ *  {tipo: 'anillo'|'barras', titulo, valor?, meta?, metaTexto?,
+ *   filas?: [{etiqueta, valor, texto, riesgo?}], efecto, soloIntento2}
+ *  Efectos LifeFX: 'anillo-progreso' (anillo), 'escalonado' (barras
+ *  generales), 'resorte' (rankings por gestor), 'meta' (misiones).
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.GMF_EXAMEN = api;
+})(typeof window !== "undefined" ? window : globalThis, function () {
+  "use strict";
+
+  var VERSION = "1.0.0";
+  var REGLAS = {
+    preguntasPorRonda: 5,
+    paraAprobar: 5,
+    intentosPorDia: 2,
+    zonaHoraria: "America/Mexico_City",
+    maxMinutos: 60,
+    guardaPromesas: 20,
+    metaCumplimiento: 80,
+    misionRecuperacion: 75,
+    misionVencidoMax: 20,
+    semaforoVerde: 80,
+    semaforoAmarillo: 60,
+    endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
+    endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json"
+  };
+
+  /* Preguntas que NO se pueden hacer con el JSON v1 (sin dato).
+     Se documentan aquí y las devuelve preguntasFuera(); el banco
+     tiene reservas calculables para completar siempre 5. */
+  var PREGUNTAS_FUERA = [
+    { id: "velocidad-pago", motivo: "Sin dato en JSON v1: % que paga en ≤3 días por gestor (necesita Fecha Pago − Fecha Entrada por gestor; solo 3 fichas de muestra lo traen). Entra con el publicador v2." },
+    { id: "parciales", motivo: "Sin dato en JSON v1: % de parciales por gestor (necesita el Estado por promesa: cumplida/parcial/vigente/vencida). Entra con el publicador v2." },
+    { id: "evolucion-mensual", motivo: "Sin dato en JSON v1: evolución mensual por gestor (dic 2025–nov 2026). El JSON v1 no trae serie por mes. Entra con el publicador v2." },
+    { id: "vigentes", motivo: "Sin dato en JSON v1: conteos de parciales y vigentes por gestor (necesita el Estado por promesa). Entra con el publicador v2." }
+  ];
+
+  /* ---------- formato es-MX ---------- */
+  function fmtInt(n) {
+    return Math.round(n).toLocaleString("es-MX");
+  }
+  function fmtMXN(n) {
+    return "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtPct1(n) {
+    return (Math.round(n * 10) / 10).toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+  }
+  var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  function fmtFecha(iso) {
+    if (!iso) return "sin fecha";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.getDate() + " " + MESES[d.getMonth()] + " " + d.getFullYear() + ", " +
+      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function normalizarIdentidad(nombre) {
+    return String(nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/\s+/g, " ").trim();
+  }
+
+  /* ---------- frescura ---------- */
+  function evaluarFrescura(datos, ahoraMs) {
+    var sello = datos && datos.actualizadoISO;
+    var t = sello ? new Date(sello).getTime() : NaN;
+    var ahora = ahoraMs != null ? ahoraMs : Date.now();
+    if (isNaN(t)) return { fresco: false, minutos: null, sello: sello || null, etiquetaFuente: "Sin sello: examen con foto fija" };
+    var minutos = Math.max(0, Math.round((ahora - t) / 60000));
+    var fresco = minutos <= REGLAS.maxMinutos;
+    return {
+      fresco: fresco,
+      minutos: minutos,
+      sello: sello,
+      etiquetaFuente: fresco
+        ? "Datos en vivo · act. " + fmtFecha(sello)
+        : "Foto fija · act. " + fmtFecha(sello) + " (desactualizado, +" + minutos + " min)"
+    };
+  }
+
+  /* ---------- cálculos desde el JSON (nada hardcodeado) ---------- */
+  function gestoresDe(datos) {
+    var g = (datos && datos.gestores) || [];
+    return g.filter(function (x) { return x && typeof x.promesas === "number"; });
+  }
+  function totalesDe(datos, gestores) {
+    var t = (datos && datos.totales) || {};
+    function suma(k) { return gestores.reduce(function (a, x) { return a + (x[k] || 0); }, 0); }
+    /* Un total en 0 (o ausente) con gestores presentes es inconsistente:
+       se recalcula sumando los gestores, nunca se inventa. */
+    return {
+      promesas: t.promesas > 0 ? t.promesas : suma("promesas"),
+      prometido: t.prometido > 0 ? t.prometido : suma("prometido"),
+      pagado: t.pagado > 0 ? t.pagado : suma("pagado"),
+      vencido: t.vencido > 0 ? t.vencido : suma("vencido")
+    };
+  }
+  function semaforo(pct) {
+    if (pct >= REGLAS.semaforoVerde) return "verde";
+    if (pct >= REGLAS.semaforoAmarillo) return "amarillo";
+    return "rojo";
+  }
+  function idGestor(g) { return g.id != null ? String(g.id) : "sin ID"; }
+  function porPagadoDesc(a, b) { return (b.pagado - a.pagado) || String(a.id || "").localeCompare(String(b.id || "")); }
+
+  /* Opciones: 4 únicas, correcta mezclada. Devuelve {opciones, correcta}. */
+  function armarOpciones(correcta, distractores) {
+    var seen = {}, ops = [];
+    [correcta].concat(distractores || []).forEach(function (v) {
+      var s = String(v);
+      if (!seen[s]) { seen[s] = true; ops.push(s); }
+    });
+    if (ops.length < 4) return null;
+    for (var i = ops.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = ops[i]; ops[i] = ops[j]; ops[j] = tmp;
+    }
+    return { opciones: ops, correcta: ops.indexOf(String(correcta)) };
+  }
+  /* Construye una pregunta completa desde una candidata (la usa
+     generarPreguntas —vía tomar— y pool). `clave` es el id: la Portada
+     identifica las preguntas por p.clave (reanudar ronda, no repetir). */
+  function construirPregunta(c, ctx, frescura, datos) {
+    var r = c.construir(ctx);
+    if (!r) return null;
+    var arm = armarOpciones(r.correctaTexto, r.distractores);
+    if (!arm) return null;
+    var p = {
+      id: c.id,
+      clave: c.id,
+      tipo: c.tipo,
+      texto: r.texto,
+      opciones: arm.opciones,
+      correcta: arm.correcta,
+      explicacion: r.explicacion,
+      grafico: r.grafico,
+      fuente: r.fuente,
+      sello: datos.actualizadoISO || null,
+      fresco: frescura.fresco
+    };
+    if (r.correctas) p.correctas = r.correctas;
+    return p;
+  }
+  /* Empate en el extremo: todas las empatadas en el valor extremo valen. */
+  function empatadosEnExtremo(ordenados, valorFn) {
+    if (!ordenados.length) return null;
+    var v0 = valorFn(ordenados[0]);
+    var emp = ordenados.filter(function (x) { return valorFn(x) === v0; });
+    return emp.length > 1 ? emp.map(idGestor) : null;
+  }
+  /* Distractores numéricos: quita duplicados y la correcta, y si faltan
+     (p. ej. verde 0 y rojo 0 en un JSON chico) completa con la correcta
+     ±1, ±2, ±5… con el mismo formato. Siguen siendo plausibles y
+     calculables como falsos; sin esto el banco se queda sin 4 opciones
+     y la pregunta no se genera. */
+  function numDe(s) {
+    var m = String(s).replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : NaN;
+  }
+  function completarDistractores(correcta, lista, fmt) {
+    var seen = {}, out = [];
+    seen[String(correcta)] = true;
+    (lista || []).forEach(function (v) {
+      var s = String(v);
+      if (!seen[s]) { seen[s] = true; out.push(s); }
+    });
+    var base = numDe(correcta);
+    var deltas = [1, -1, 2, -2, 5, -5, 10, -10, 3, -3, 20, -20];
+    var i = 0;
+    while (out.length < 3 && i < deltas.length && !isNaN(base)) {
+      var v = fmt(base + deltas[i]);
+      if (!seen[v]) { seen[v] = true; out.push(v); }
+      i++;
+    }
+    return out.slice(0, 3);
+  }
+
+  /* Cada candidata: {id, tipo, peso, disponible, construir(ctx)}.
+     construir devuelve {texto, correctaTexto, distractores, explicacion,
+     grafico, fuente} o null si no se puede calcular. */
+  function candidatas(ctx) {
+    var g = ctx.gestores, t = ctx.totales;
+    var porPag = g.slice().sort(porPagadoDesc);
+    var porVenc = g.slice().sort(function (a, b) { return (b.vencido - a.vencido) || String(a.id || "").localeCompare(String(b.id || "")); });
+    var conGuarda = g.filter(function (x) { return x.promesas >= REGLAS.guardaPromesas; });
+    var list = [];
+
+    function add(id, tipo, peso, fn) { list.push({ id: id, tipo: tipo, peso: peso, construir: fn }); }
+
+    /* --- PRIMARIAS (una por tipo, en orden de peso) --- */
+    add("total-recuperacion", "totales", 100, function () {
+      if (!(t.prometido > 0)) return null;
+      var rec = t.pagado / t.prometido * 100;
+      var venc = t.vencido / t.prometido * 100;
+      var mediaCumpl = g.length ? g.reduce(function (a, x) { return a + x.pctCumplidas; }, 0) / g.length : null;
+      if (mediaCumpl == null) return null;
+      return {
+        texto: "¿Qué porcentaje del monto prometido ya se cobró (pagado)?",
+        correctaTexto: fmtPct1(rec),
+        distractores: completarDistractores(fmtPct1(rec), [fmtPct1(venc), fmtPct1(mediaCumpl), fmtPct1(REGLAS.metaCumplimiento)], fmtPct1),
+        explicacion: "Pagado " + fmtMXN(t.pagado) + " de " + fmtMXN(t.prometido) + " prometido = " + fmtPct1(rec) + ".",
+        grafico: { tipo: "anillo", titulo: "Recuperación del monto", valor: Math.round(rec * 10) / 10, meta: REGLAS.misionRecuperacion, metaTexto: "Misión: ≥75 %", efecto: "anillo-progreso", soloIntento2: true,
+          filas: [
+            { etiqueta: "Prometido", valor: t.prometido, texto: fmtMXN(t.prometido) },
+            { etiqueta: "Pagado", valor: t.pagado, texto: fmtMXN(t.pagado) },
+            { etiqueta: "Vencido sin pago", valor: t.vencido, texto: fmtMXN(t.vencido) }
+          ] },
+        fuente: "totales.pagado / totales.prometido (Convenios, gmf.json)"
+      };
+    });
+
+    add("semaforo-verde", "semaforo", 95, function () {
+      if (!g.length) return null;
+      var verde = g.filter(function (x) { return semaforo(x.pctCumplidas) === "verde"; }).length;
+      var amar = g.filter(function (x) { return semaforo(x.pctCumplidas) === "amarillo"; }).length;
+      var rojo = g.filter(function (x) { return semaforo(x.pctCumplidas) === "rojo"; }).length;
+      return {
+        texto: "¿Cuántos gestores están en verde (80 % o más de promesas cumplidas)?",
+        correctaTexto: String(verde),
+        distractores: completarDistractores(String(verde), [String(amar), String(rojo), String(conGuarda.length)], function (v) { return fmtInt(v); }),
+        explicacion: "Verde " + verde + " · amarillo " + amar + " · rojo " + rojo + ". Verde es ≥80 % cumplidas; los " + verde + " en verde tienen 3 promesas o menos (muestra chica).",
+        grafico: { tipo: "barras", titulo: "Semáforo del equipo (verde ≥80 %, amarillo 60–79 %, rojo <60 %)", efecto: "escalonado", soloIntento2: true,
+          filas: [
+            { etiqueta: "Verde (≥80 %)", valor: verde, texto: String(verde) },
+            { etiqueta: "Amarillo (60–79 %)", valor: amar, texto: String(amar) },
+            { etiqueta: "Rojo (<60 %)", valor: rojo, texto: String(rojo) }
+          ] },
+        fuente: "gestores[].pctCumplidas con semáforo verde ≥80 / amarillo 60–79 / rojo <60"
+      };
+    });
+
+    add("pareto-top9", "pareto", 90, function () {
+      if (!(t.pagado > 0) || porPag.length < 18) return null;
+      function pctTop(n) { return porPag.slice(0, n).reduce(function (a, x) { return a + x.pagado; }, 0) / t.pagado * 100; }
+      var top2 = pctTop(2), top9 = pctTop(9), top18 = pctTop(18);
+      var sumaTop9 = porPag.slice(0, 9).reduce(function (a, x) { return a + x.pagado; }, 0);
+      return {
+        texto: "¿Qué porcentaje del pagado concentran los 9 primeros gestores (zona A)?",
+        correctaTexto: fmtPct1(top9),
+        distractores: completarDistractores(fmtPct1(top9), [fmtPct1(top2), fmtPct1(top18), fmtPct1(porPag.slice(0, 2).reduce(function (a, x) { return a + x.prometido; }, 0) / t.prometido * 100)], fmtPct1),
+        explicacion: "Los 9 primeros suman " + fmtMXN(sumaTop9) + " de " + fmtMXN(t.pagado) + " pagado = " + fmtPct1(top9) + ".",
+        grafico: { tipo: "barras", titulo: "Pagado acumulado por los primeros gestores (zona A = 9)", efecto: "escalonado", soloIntento2: true,
+          filas: [
+            { etiqueta: "Top 2", valor: Math.round(top2 * 10) / 10, texto: fmtPct1(top2) },
+            { etiqueta: "Top 9 (zona A)", valor: Math.round(top9 * 10) / 10, texto: fmtPct1(top9) },
+            { etiqueta: "Top 18", valor: Math.round(top18 * 10) / 10, texto: fmtPct1(top18) }
+          ] },
+        fuente: "gestores[].pagado ordenado desc. / totales.pagado (zona A = 9 primeros)"
+      };
+    });
+
+    add("gestor-peor-vencido", "gestor", 85, function () {
+      if (porVenc.length < 4) return null;
+      var top = porVenc.slice(0, 4);
+      return {
+        texto: "¿Qué gestor (ID) tiene más vencido sin pago, en pesos?",
+        correctaTexto: idGestor(top[0]),
+        distractores: [idGestor(top[1]), idGestor(top[2]), idGestor(top[3])],
+        correctas: empatadosEnExtremo(porVenc, function (x) { return x.vencido; }),
+        explicacion: "El gestor " + idGestor(top[0]) + " tiene " + fmtMXN(top[0].vencido) + " vencido sin pago, el mayor del equipo.",
+        grafico: { tipo: "barras", titulo: "Vencido sin pago por gestor (mayores)", efecto: "resorte", soloIntento2: true,
+          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: x.vencido, texto: fmtMXN(x.vencido) }; }) },
+        fuente: "gestores[].vencido, mayor valor (ID, no nombre)"
+      };
+    });
+
+    add("mision-recuperacion", "misiones", 80, function () {
+      if (conGuarda.length < 4) return null;
+      var cumplen = conGuarda.filter(function (x) { return x.prometido > 0 && x.pagado / x.prometido * 100 >= REGLAS.misionRecuperacion; }).length;
+      var sinGuarda = g.filter(function (x) { return x.prometido > 0 && x.pagado / x.prometido * 100 >= REGLAS.misionRecuperacion; }).length;
+      var vencOk = conGuarda.filter(function (x) { return x.prometido > 0 && x.vencido / x.prometido * 100 <= REGLAS.misionVencidoMax; }).length;
+      var cumpl80 = g.filter(function (x) { return x.pctCumplidas >= REGLAS.metaCumplimiento; }).length;
+      return {
+        texto: "Con 20 promesas o más, ¿cuántos gestores cobran el 75 % o más de su monto prometido?",
+        correctaTexto: String(cumplen),
+        distractores: completarDistractores(String(cumplen), [String(sinGuarda), String(vencOk), String(cumpl80)], function (v) { return fmtInt(v); }),
+        explicacion: "De los " + conGuarda.length + " gestores con 20 promesas o más, " + cumplen + " cobran ≥75 % de lo prometido. Sin la guarda de 20 serían " + sinGuarda + " de " + g.length + ".",
+        grafico: { tipo: "barras", titulo: "Misión recuperación ≥75 % (solo gestores con ≥20 promesas)", efecto: "meta", soloIntento2: true,
+          filas: [
+            { etiqueta: "Cumplen ≥75 %", valor: cumplen, texto: String(cumplen) },
+            { etiqueta: "No llegan", valor: conGuarda.length - cumplen, texto: String(conGuarda.length - cumplen), riesgo: true }
+          ] },
+        fuente: "gestores[].pagado / gestores[].prometido ≥75 %, con guarda ≥20 promesas"
+      };
+    });
+
+    /* --- RESERVAS (completan 5 si una primaria no se puede calcular) --- */
+    add("total-promesas", "totales", 50, function () {
+      if (!(t.promesas > 0) || porPag.length < 2) return null;
+      var top2Prom = porPag.slice(0, 2).reduce(function (a, x) { return a + x.promesas; }, 0);
+      return {
+        texto: "¿Cuántas promesas tiene el equipo en total?",
+        correctaTexto: fmtInt(t.promesas),
+        distractores: completarDistractores(fmtInt(t.promesas), [fmtInt(top2Prom), fmtInt(porPag[0].promesas), fmtInt(g.length)], fmtInt),
+        explicacion: "El equipo suma " + fmtInt(t.promesas) + " promesas entre los " + g.length + " gestores.",
+        grafico: { tipo: "barras", titulo: "Promesas del equipo", efecto: "escalonado", soloIntento2: true,
+          filas: [
+            { etiqueta: "Total del equipo", valor: t.promesas, texto: fmtInt(t.promesas) },
+            { etiqueta: "Top 2 gestores", valor: top2Prom, texto: fmtInt(top2Prom) },
+            { etiqueta: "Gestor con más promesas", valor: porPag[0].promesas, texto: fmtInt(porPag[0].promesas) }
+          ] },
+        fuente: "totales.promesas (Convenios, gmf.json)"
+      };
+    });
+
+    add("gestor-top1-pagado", "gestor", 45, function () {
+      if (porPag.length < 4) return null;
+      var top = porPag.slice(0, 4);
+      return {
+        texto: "¿Qué gestor (ID) tiene más pagado?",
+        correctaTexto: idGestor(top[0]),
+        distractores: [idGestor(top[1]), idGestor(top[2]), idGestor(top[3])],
+        correctas: empatadosEnExtremo(porPag, function (x) { return x.pagado; }),
+        explicacion: "El gestor " + idGestor(top[0]) + " tiene " + fmtMXN(top[0].pagado) + " pagado, el mayor del equipo.",
+        grafico: { tipo: "barras", titulo: "Pagado por gestor (mayores)", efecto: "resorte", soloIntento2: true,
+          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: x.pagado, texto: fmtMXN(x.pagado) }; }) },
+        fuente: "gestores[].pagado, mayor valor (ID, no nombre)"
+      };
+    });
+
+    add("semaforo-rojo", "semaforo", 40, function () {
+      if (!g.length) return null;
+      var verde = g.filter(function (x) { return semaforo(x.pctCumplidas) === "verde"; }).length;
+      var amar = g.filter(function (x) { return semaforo(x.pctCumplidas) === "amarillo"; }).length;
+      var rojo = g.filter(function (x) { return semaforo(x.pctCumplidas) === "rojo"; }).length;
+      return {
+        texto: "¿Cuántos gestores están en rojo (menos de 60 % de promesas cumplidas)?",
+        correctaTexto: String(rojo),
+        distractores: completarDistractores(String(rojo), [String(verde), String(amar), String(g.length)], function (v) { return fmtInt(v); }),
+        explicacion: "Verde " + verde + " · amarillo " + amar + " · rojo " + rojo + ". Rojo es <60 % cumplidas.",
+        grafico: { tipo: "barras", titulo: "Semáforo del equipo (verde ≥80 %, amarillo 60–79 %, rojo <60 %)", efecto: "escalonado", soloIntento2: true,
+          filas: [
+            { etiqueta: "Verde (≥80 %)", valor: verde, texto: String(verde) },
+            { etiqueta: "Amarillo (60–79 %)", valor: amar, texto: String(amar) },
+            { etiqueta: "Rojo (<60 %)", valor: rojo, texto: String(rojo) }
+          ] },
+        fuente: "gestores[].pctCumplidas con semáforo verde ≥80 / amarillo 60–79 / rojo <60"
+      };
+    });
+
+    add("mision-vencido", "misiones", 35, function () {
+      if (conGuarda.length < 4) return null;
+      var cumplen = conGuarda.filter(function (x) { return x.prometido > 0 && x.vencido / x.prometido * 100 <= REGLAS.misionVencidoMax; }).length;
+      var sinGuarda = g.filter(function (x) { return x.prometido > 0 && x.vencido / x.prometido * 100 <= REGLAS.misionVencidoMax; }).length;
+      var recOk = conGuarda.filter(function (x) { return x.prometido > 0 && x.pagado / x.prometido * 100 >= REGLAS.misionRecuperacion; }).length;
+      var cumpl80 = g.filter(function (x) { return x.pctCumplidas >= REGLAS.metaCumplimiento; }).length;
+      return {
+        texto: "Con 20 promesas o más, ¿cuántos gestores tienen vencido sin pago de 20 % o menos de su prometido?",
+        correctaTexto: String(cumplen),
+        distractores: completarDistractores(String(cumplen), [String(sinGuarda), String(recOk), String(cumpl80)], function (v) { return fmtInt(v); }),
+        explicacion: "De los " + conGuarda.length + " gestores con 20 promesas o más, " + cumplen + " tienen vencido ≤20 % de su prometido. Sin la guarda de 20 serían " + sinGuarda + " de " + g.length + ".",
+        grafico: { tipo: "barras", titulo: "Misión vencido ≤20 % del prometido (solo gestores con ≥20 promesas)", efecto: "meta", soloIntento2: true,
+          filas: [
+            { etiqueta: "Cumplen ≤20 %", valor: cumplen, texto: String(cumplen) },
+            { etiqueta: "No llegan", valor: conGuarda.length - cumplen, texto: String(conGuarda.length - cumplen), riesgo: true }
+          ] },
+        fuente: "gestores[].vencido / gestores[].prometido ≤20 %, con guarda ≥20 promesas"
+      };
+    });
+
+    add("total-brecha", "totales", 30, function () {
+      if (!(t.prometido > 0)) return null;
+      var brecha = t.prometido - t.pagado;
+      return {
+        texto: "¿Cuánto falta por cobrar (prometido menos pagado)?",
+        correctaTexto: fmtMXN(brecha),
+        distractores: [fmtMXN(t.vencido), fmtMXN(t.pagado), fmtMXN(t.prometido)],
+        explicacion: "Prometido " + fmtMXN(t.prometido) + " menos pagado " + fmtMXN(t.pagado) + " = " + fmtMXN(brecha) + " por cobrar.",
+        grafico: { tipo: "anillo", titulo: "Lo que falta por cobrar", valor: Math.round((t.pagado / t.prometido * 100) * 10) / 10, meta: REGLAS.misionRecuperacion, metaTexto: "Misión: ≥75 %", efecto: "anillo-progreso", soloIntento2: true,
+          filas: [
+            { etiqueta: "Prometido", valor: t.prometido, texto: fmtMXN(t.prometido) },
+            { etiqueta: "Pagado", valor: t.pagado, texto: fmtMXN(t.pagado) },
+            { etiqueta: "Falta por cobrar", valor: brecha, texto: fmtMXN(brecha) }
+          ] },
+        fuente: "totales.prometido − totales.pagado (Convenios, gmf.json)"
+      };
+    });
+
+    add("gestor-peor-cumplidas", "gestor", 25, function () {
+      if (conGuarda.length < 4) return null;
+      var orden = conGuarda.slice().sort(function (a, b) { return (a.pctCumplidas - b.pctCumplidas) || String(a.id || "").localeCompare(String(b.id || "")); });
+      var top = orden.slice(0, 4);
+      return {
+        texto: "Con 20 promesas o más, ¿qué gestor (ID) tiene el % de promesas cumplidas más bajo?",
+        correctaTexto: idGestor(top[0]),
+        distractores: [idGestor(top[1]), idGestor(top[2]), idGestor(top[3])],
+        correctas: empatadosEnExtremo(orden, function (x) { return x.pctCumplidas; }),
+        explicacion: "El gestor " + idGestor(top[0]) + " tiene " + fmtPct1(top[0].pctCumplidas) + " de promesas cumplidas, el más bajo entre los de 20 promesas o más.",
+        grafico: { tipo: "barras", titulo: "% de promesas cumplidas por gestor (más bajos, con ≥20 promesas)", efecto: "resorte", soloIntento2: true,
+          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: x.pctCumplidas, texto: fmtPct1(x.pctCumplidas) }; }) },
+        fuente: "gestores[].pctCumplidas, menor valor con guarda ≥20 promesas (ID, no nombre)"
+      };
+    });
+
+    return list;
+  }
+
+  function preguntasFuera(datos) {
+    var g = (datos && datos.gestores) || [];
+    var tiene = function (campo) {
+      return g.some(function (x) { return x && x[campo] != null; }) ||
+        (datos && datos[campo] != null);
+    };
+    /* En v1 no existe ninguno de estos campos; si el publicador v2
+       los trae, la pregunta deja de estar fuera. */
+    var fuera = [];
+    if (!tiene("velocidadPct") && !tiene("velocidad")) fuera.push(PREGUNTAS_FUERA[0]);
+    if (!tiene("parcialesPct") && !tiene("parciales")) fuera.push(PREGUNTAS_FUERA[1]);
+    if (!tiene("serieMensual") && !(datos && datos.serie_mensual)) fuera.push(PREGUNTAS_FUERA[2]);
+    if (!tiene("vigentes") && !tiene("parciales")) fuera.push(PREGUNTAS_FUERA[3]);
+    return fuera;
+  }
+
+  function generarPreguntas(datos, opts) {
+    if (!datos || typeof datos !== "object") throw new Error("GMF_EXAMEN: falta el JSON de GMF (datosGMF).");
+    var gestores = gestoresDe(datos);
+    if (gestores.length < 4) throw new Error("GMF_EXAMEN: datos insuficientes (menos de 4 gestores con promesas).");
+    var ctx = { gestores: gestores, totales: totalesDe(datos, gestores) };
+    var frescura = evaluarFrescura(datos);
+    var excluir = (opts && opts.excluir) || opts || {};
+    var elegidas = [];
+    var tiposUsados = {};
+    var pool = candidatas(ctx).sort(function (a, b) { return b.peso - a.peso; });
+
+    function tomar(c) {
+      var p = construirPregunta(c, ctx, frescura, datos);
+      if (!p) return false;
+      elegidas.push(p);
+      tiposUsados[c.tipo] = true;
+      return true;
+    }
+
+    /* 1) Una por tipo, por peso (las 5 primarias cubren 5 tipos). */
+    pool.forEach(function (c) {
+      if (elegidas.length >= REGLAS.preguntasPorRonda) return;
+      if (excluir[c.id] || tiposUsados[c.tipo]) return;
+      tomar(c);
+    });
+    /* 2) Relleno con reservas (cualquier tipo) hasta 5. */
+    pool.forEach(function (c) {
+      if (elegidas.length >= REGLAS.preguntasPorRonda) return;
+      if (excluir[c.id]) return;
+      if (elegidas.some(function (p) { return p.id === c.id; })) return;
+      tomar(c);
+    });
+    /* 3) Si se excluyeron preguntas (ronda 2), se repite lo necesario. */
+    if (elegidas.length < REGLAS.preguntasPorRonda) {
+      pool.forEach(function (c) {
+        if (elegidas.length >= REGLAS.preguntasPorRonda) return;
+        if (elegidas.some(function (p) { return p.id === c.id; })) return;
+        if (tomar(c)) elegidas[elegidas.length - 1].repetida = true;
+      });
+    }
+    if (elegidas.length < REGLAS.preguntasPorRonda) {
+      throw new Error("GMF_EXAMEN: no se pudieron generar 5 preguntas con estos datos (solo " + elegidas.length + ").");
+    }
+    return elegidas.slice(0, REGLAS.preguntasPorRonda);
+  }
+
+  function generarConMeta(datos, opts) {
+    var frescura = evaluarFrescura(datos);
+    return {
+      preguntas: generarPreguntas(datos, opts),
+      fresco: frescura.fresco,
+      minutos: frescura.minutos,
+      sello: frescura.sello,
+      fuente: frescura.etiquetaFuente,
+      fuera: preguntasFuera(datos)
+    };
+  }
+
+  /* Todas las candidatas construibles con estos datos (sin límite de 5
+     ni dedup por tipo). La Portada la usa para reanudar la misma ronda
+     tras un recargo: busca por p.clave. Sin pool, la ronda se reinicia. */
+  function pool(datos) {
+    if (!datos || typeof datos !== "object") throw new Error("GMF_EXAMEN: falta el JSON de GMF (datosGMF).");
+    var gestores = gestoresDe(datos);
+    if (gestores.length < 4) throw new Error("GMF_EXAMEN: datos insuficientes (menos de 4 gestores con promesas).");
+    var ctx = { gestores: gestores, totales: totalesDe(datos, gestores) };
+    var frescura = evaluarFrescura(datos);
+    var out = [];
+    candidatas(ctx).sort(function (a, b) { return b.peso - a.peso; }).forEach(function (c) {
+      var p = construirPregunta(c, ctx, frescura, datos);
+      if (p) out.push(p);
+    });
+    return out;
+  }
+
+  return {
+    VERSION: VERSION,
+    REGLAS: REGLAS,
+    PREGUNTAS_FUERA: PREGUNTAS_FUERA,
+    generarPreguntas: generarPreguntas,
+    generarConMeta: generarConMeta,
+    pool: pool,
+    evaluarFrescura: evaluarFrescura,
+    preguntasFuera: preguntasFuera,
+    normalizarIdentidad: normalizarIdentidad,
+    fmtInt: fmtInt,
+    fmtMXN: fmtMXN,
+    fmtPct1: fmtPct1,
+    fmtFecha: fmtFecha
+  };
+});
