@@ -303,9 +303,13 @@ function hash(str){var h=2166136261>>>0;for(var i=0;i<str.length;i++){h^=str.cha
 function rnd(seed){var s=seed>>>0;return function(){s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
 
 /* ---------- escena ---------- */
-var cv=$('c'), renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+var CEL=/[?&]asesor=/.test(location.search)||/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+/* si algo truena en el celular, que se vea en pantalla en vez de quedarse "cargando" */
+window.addEventListener('error',function(e){try{var t=document.getElementById('toast');if(t&&!(window.__t&&__t.agentes.length)){t.style.display='';t.textContent='⚠ Error al abrir: '+(e.message||'desconocido')+' — mándale captura a tu supervisor.'}}catch(x){}});
+setTimeout(function(){if(window.__t&&__t.agentes.length)return;var t=document.getElementById('toast');if(!t)return;t.style.display='';t.innerHTML='Está tardando… <a href="#" id="tRec" style="color:inherit;font-weight:800">Toca aquí para reintentar</a>';document.getElementById('tRec').onclick=function(ev){ev.preventDefault();location.reload()}},20000);
+var cv=$('c'), renderer=new THREE.WebGLRenderer({canvas:cv,antialias:!CEL,alpha:true,powerPreference:CEL?'low-power':'default'});
+renderer.setPixelRatio(CEL?1:Math.min(devicePixelRatio||1,2));
+renderer.shadowMap.enabled=!CEL; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 var scene=new THREE.Scene();
 var cam=new THREE.OrthographicCamera(-1,1,1,-1,1,400);
 var ISO=new THREE.Vector3(1,0.82,1).normalize();
@@ -2097,7 +2101,7 @@ function aplicarCalidad(n){
   scene.traverse(function(o){if(o.material&&o.material.needsUpdate!==undefined)o.material.needsUpdate=true});
   resize();
 }
-(function(){var m=/[?&]calidad=(alta|media|baja)/.exec(location.search);if(m){CAL.fija=true;setTimeout(function(){aplicarCalidad(CAL.nom.indexOf(m[1]))},0)}})();
+(function(){var m=/[?&]calidad=(alta|media|baja)/.exec(location.search);if(!m&&CEL){CAL.fija=true;setTimeout(function(){aplicarCalidad(1)},0)}if(m){CAL.fija=true;setTimeout(function(){aplicarCalidad(CAL.nom.indexOf(m[1]))},0)}})();
 function medirCalidad(dtReal){
   if(CAL.fija||CAL.niv>=2||!agentes.length||document.hidden)return;
   CAL.espera-=dtReal;if(CAL.espera>0)return; /* deja que termine de construir */
