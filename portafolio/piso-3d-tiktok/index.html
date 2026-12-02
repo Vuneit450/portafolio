@@ -1,0 +1,2660 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Piso 3D TikTok — Cobranza</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+      :root{
+        --bg:#eef1f3; --panel:#ffffff; --panel-2:#f6f8f9; --ink:#16222b; --ink-2:#43545f;
+        --line:#d7dee2; --accent:#0e7c7b; --accent-ink:#ffffff;
+        --ok:#1d9e57; --call:#1d8fd1; --long:#d92d20; --acw:#d97706; --rest:#8a97a0;
+        --chip:#e8edef; --shadow:0 10px 28px rgba(16,34,43,.14);
+        --radius:10px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0c141a; --panel:#142129; --panel-2:#182730; --ink:#e8eff2; --ink-2:#a9bcc5;
+          --line:#26363f; --accent:#2bb3a3; --accent-ink:#06231f;
+          --chip:#1d2f3a; --shadow:0 10px 28px rgba(0,0,0,.45);
+        }
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.45;display:flex;flex-direction:column;min-height:100dvh}
+      button,[role="button"],select,input{font:inherit}
+      button{min-height:36px}
+      .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+      /* ---------- barra de navegación entre vistas ---------- */
+      .vistanav{position:sticky;top:0;z-index:40;display:flex;gap:6px;align-items:center;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+      .vistanav .brand{font-weight:800;letter-spacing:.02em;margin-right:8px;white-space:nowrap}
+      .vistanav a,.vistanav span.cur{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border-radius:999px;text-decoration:none;color:var(--ink);background:var(--chip);font-weight:600;font-size:.9rem}
+      .vistanav span.cur{background:var(--accent);color:var(--accent-ink)}
+      .vistanav .sp{flex:1}
+      .vistanav .stamp{font-size:.8rem;color:var(--ink-2);white-space:nowrap}
+      @media (max-width:640px){ .vistanav .stamp{display:none} .vistanav .brand{display:none} }
+
+      /* El tablero ocupa toda la pantalla: main es flex (100dvh) y el
+         escenario llena el alto restante. Sin tarjetas de KPIs: los
+         indicadores globales viven en Dirección/Operación del libro. */
+      main{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:10px 14px 14px}
+
+      .sub b{color:var(--ink)}
+
+      /* ---------- toolbar ---------- */
+      .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:6px 8px;margin-bottom:10px}
+      .tbtn{border:1px solid var(--line);background:var(--panel-2);color:var(--ink);border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer;font-size:.88rem}
+      .tbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+      .tbtn:hover{border-color:var(--accent)}
+
+      /* ---------- tooltip del asesor (hover + 1er toque) ---------- */
+      .tooltip-asesor{position:absolute;z-index:30;pointer-events:none;background:rgba(10,22,29,.93);color:#e8eff2;border-radius:8px;padding:7px 10px;font-size:.82rem;line-height:1.4;max-width:280px;box-shadow:var(--shadow);display:none}
+      .tooltip-asesor.on{display:block}
+      .tooltip-asesor.anclada{pointer-events:auto;cursor:pointer}
+      .tooltip-asesor .dot{vertical-align:-1px}
+      .tooltip-asesor .tt-x{float:right;margin-left:10px;font-weight:800;color:#9fb2bd;cursor:pointer;padding:0 2px}
+      .tooltip-asesor .tt-x:hover{color:#fff}
+
+      /* ---------- buscador bajo demanda (overlay sobre la escena) ---------- */
+      .buscador{position:absolute;z-index:35;top:10px;left:50%;transform:translateX(-50%);width:min(430px,calc(100% - 20px));background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:10px;display:none}
+      .buscador.on{display:block}
+      .busc-fila{display:flex;gap:8px}
+      .busc-fila input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--panel-2);color:var(--ink)}
+      .busc-lista{max-height:320px;overflow-y:auto;margin-top:8px}
+      .busc-titulo{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);padding:4px 2px}
+      .busc-vacio{font-size:.85rem;color:var(--ink-2);padding:8px 2px}
+      .busc-row{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;cursor:pointer}
+      .busc-row:hover{background:var(--panel-2)}
+      .busc-row.sel{background:var(--chip);outline:1px solid var(--accent)}
+      .busc-nombre{flex:1;min-width:0;font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .busc-meta{font-size:.78rem;color:var(--ink-2);white-space:nowrap}
+
+      /* ---------- línea de motivo de Apoyo en la ficha ---------- */
+      .motivo-apoyo{margin-top:10px;font-size:.85rem;font-weight:700;color:#b3261e;background:rgba(217,45,32,.08);border:1px solid rgba(217,45,32,.3);border-radius:8px;padding:6px 9px}
+      .motivo-apoyo.mejor{color:#7a5b00;background:rgba(255,209,102,.14);border-color:rgba(255,209,102,.6)}
+      .motivo-apoyo.chica{color:#5b6b76;background:rgba(91,107,118,.08);border-color:rgba(91,107,118,.35)}
+
+
+      /* ---------- layout principal: el tablero ocupa toda la pantalla ----------
+         Sin panel lateral que estreche el lienzo: .stage es una sola
+         columna y el escenario llena el alto restante del viewport.
+         La ficha (asesor, área o Misiones) es un overlay absoluto
+         dentro de .scene-wrap (derecha, arriba): el canvas nunca se
+         estrecha al abrirla. La leyenda va en la esquina inferior
+         derecha: arriba a la izquierda tapaba el rótulo
+         «ASISTENCIAS» del canvas 2D (S-11 P4; en viewports ≲1670 px
+         el lienzo se estrecha y el título cae bajo el panel, que es
+         de ancho fijo en px) y la etiqueta de suelo en 3D. Abajo a
+         la derecha no tapa ningún rótulo ni escritorio (la fila
+         inferior son áreas, sin escritorios) y no choca con la
+         ficha (arriba a la derecha) ni con el aviso (abajo a la
+         izquierda: su max-width deja 160 px libres a la derecha,
+         el ancho de la leyenda + márgenes, para que no se toquen
+         en viewports angostos). En móvil sigue la tira inferior
+         completa. */
+      .stage{flex:1;min-height:0;display:flex;flex-direction:column}
+      .scene-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);flex:1;min-height:0;display:flex;flex-direction:column}
+      .scene-wrap{position:relative;flex:1;min-height:420px;background:#101c24}
+      @media (max-width:640px){ .scene-wrap{min-height:340px} }
+      .scene-wrap canvas{display:block}
+      .scene-hint{position:absolute;left:10px;bottom:10px;background:rgba(10,22,29,.82);color:#e8eff2;font-size:.78rem;padding:6px 10px;border-radius:8px;pointer-events:none;max-width:calc(100% - 160px)}
+      .legend{position:absolute;right:10px;bottom:10px;background:rgba(10,22,29,.82);color:#e8eff2;border-radius:8px;padding:8px 10px;font-size:.78rem}
+      .legend div{display:flex;gap:7px;align-items:center;margin:2px 0}
+      .dot{width:10px;height:10px;border-radius:50%;flex:none}
+      @media (max-width:640px){
+        .legend{top:auto;bottom:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:2px 14px}
+        .legend div{margin:0}
+        .scene-hint{display:none}
+      }
+      .fallback2d{position:absolute;inset:0;display:none}
+      .fallback2d canvas{width:100%;height:100%}
+      .sin-datos{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#101c24;z-index:25}
+      .sin-datos.on{display:flex}
+      .sin-datos div{max-width:520px;margin:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;box-shadow:var(--shadow)}
+      .webgl-fail{display:none;background:#7c2d12;color:#fff;padding:8px 12px;font-size:.85rem;border-top:1px solid rgba(255,255,255,.25)}
+      .webgl-fail button{float:right;background:none;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer;font-weight:700;line-height:1.4;margin-left:10px}
+      .webgl-fail button:hover{background:rgba(255,255,255,.15)}
+
+      /* ---------- ficha overlay (asesor, área o Misiones) ----------
+         Overlay absoluto dentro de .scene-wrap (derecha, arriba): el
+         canvas nunca se estrecha al abrir la ficha. Los botones
+         ("Enfocar en el piso" / "Filtrar su cartera") viven en un
+         pie FUERA del área desplazable (.side-footer), no como barra
+         sticky dentro de la ficha: la barra sticky tapaba la última
+         fila ("Pendiente") al abrir. En móvil es una hoja inferior.
+         [hidden] necesita su propia regla: display:flex lo pisa. */
+      .side{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;position:absolute;top:10px;right:10px;width:372px;max-height:calc(100% - 20px);z-index:40;box-shadow:var(--shadow);display:flex;flex-direction:column}
+      .side[hidden]{display:none}
+      @media (max-width:640px){ .side{left:10px;right:10px;width:auto;top:auto;bottom:10px;max-height:62%} }
+      .side .pad{padding:10px 12px;flex:1 1 auto;min-height:0;overflow-y:auto}
+      .side-footer{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:10px 12px 12px}
+      .ficha .who{display:flex;gap:10px;align-items:center}
+      .avatar{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:1rem}
+      .ficha h2{font-size:1.12rem;margin:0;line-height:1.2}
+      .ficha .cart{font-size:.85rem;color:var(--ink-2);font-weight:600}
+      .estado{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.82rem;padding:3px 10px;border-radius:999px;color:#fff;margin-top:8px}
+      .mets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+      .met{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+      .met .l{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+      .met .v{font-size:1.18rem;font-weight:800}
+      .met .v small{font-size:.75rem;color:var(--ink-2);font-weight:600}
+      .occbar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin-top:5px}
+      .occbar i{display:block;height:100%}
+      .ficha .actions{display:flex;gap:8px;flex-wrap:wrap}
+      .empty{color:var(--ink-2);padding:8px 0}
+
+      /* ---------- ficha del asesor en el panel lateral ---------- */
+      .ficha-bar{display:flex;justify-content:flex-end;margin-bottom:6px}
+      .kv{margin:10px 0 0}
+      .kv>div{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+      .kv dt{font-weight:700}
+      .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+      .sindato{color:var(--ink-2);font-style:italic}
+      .ficha h3{font-size:.95rem;margin:10px 0 4px}
+      .tmo-row{margin:4px 0}
+      .tmo-row .tr-lab{display:flex;justify-content:space-between;gap:12px;font-size:.88rem}
+      .tmo-row .tr-lab b{font-variant-numeric:tabular-nums;white-space:nowrap}
+      .tmo-bar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin-top:3px}
+      .tmo-bar i{display:block;height:100%;background:var(--accent)}
+
+      /* ---------- misiones por campaña ---------- */
+      .misiones h2{font-size:1.12rem;margin:0 0 2px;line-height:1.2}
+      .misiones .sub{font-size:.82rem;color:var(--ink-2);margin:0 0 6px}
+      .mision-camp{border-top:1px solid var(--line);padding:10px 0 4px}
+      .mision-camp h3{font-size:.92rem;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+      .mision-camp h3 .n{color:var(--ink-2);font-weight:600;white-space:nowrap}
+      .mision{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:4px 0;font-size:.9rem}
+      .mision .lab{font-weight:600}
+      .mision .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .mision .ok{color:var(--ok);font-weight:800}
+      .mision .no{color:var(--long);font-weight:800}
+
+      /* ---------- misiones semanales en la ficha del asesor ---------- */
+      .misiones-asesor .mision{font-size:.9rem}
+      /* Segmentador de misiones (orden Jonathan 2026-12-01): solo la
+         misión seleccionada se ve; cada segmento lleva su marca de
+         estado (✓/✗/–) y color, así el cumplimiento se ve ahí mismo.
+         Arranca en la primera no cumplida (✕ o sin dato); si las 7
+         están cumplidas, arranca en NS.
+         [hidden] no sirve aquí (display:flex lo pisa): se usa .sel. */
+      .misiones-asesor .mision{display:none}
+      .misiones-asesor .mision.sel{display:flex}
+      .misiones-seg{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 2px}
+      .misiones-seg button{flex:1 1 0;min-width:0;padding:4px 2px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);color:var(--ink-2);font-family:inherit;font-size:.78rem;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .misiones-seg button .mk{display:block;font-size:.95rem;font-weight:800}
+      .misiones-seg button.ok{color:var(--ok);border-color:var(--ok)}
+      .misiones-seg button.no{color:var(--long);border-color:var(--long)}
+      .misiones-seg button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+      .misiones-seg button[aria-pressed="true"].ok{background:var(--ok);border-color:var(--ok);color:#fff}
+      .misiones-seg button[aria-pressed="true"].no{background:var(--long);border-color:var(--long);color:#fff}
+
+      /* ---------- insignias y medallas (gamificación) ----------
+         Fila dentro de "Misiones de la semana": medallón por nivel +
+         barra de progreso al siguiente nivel + medallas por categoría.
+         Sin secciones nuevas: todo vive dentro de la ficha existente. */
+      .insignia-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px;font-size:.92rem;font-weight:700}
+      .insignia-row .medallon{width:26px;height:26px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;border:2px solid}
+      .insignia-row .medallon.bronce{background:#b0793f;border-color:#7a4d22;color:#fff}
+      .insignia-row .medallon.plata{background:#c7ced4;border-color:#8a97a0;color:#16222b}
+      .insignia-row .medallon.oro{background:#ffd166;border-color:#a67c00;color:#3a2c00}
+      .insignia-row .sig{font-weight:600;color:var(--ink-2);font-size:.85rem}
+      .insignia-prog{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin:4px 0 2px}
+      .insignia-prog i{display:block;height:100%;background:var(--accent)}
+      .medallas-row{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;font-size:.9rem;font-weight:700}
+      .medallas-row span{white-space:nowrap}
+      .proy-insignias{font-size:1.2rem;font-weight:800;color:#ffd166;margin-top:4px}
+
+      /* ---------- proyección (TV): ficha en grande, sin panel ----------
+         Overlay fijo sobre toda la pantalla (transparente en el medio
+         para que se vea el piso y la cámara volando; la ficha grande
+         vive abajo y la barra de avance/progreso arriba). Un clic o
+         toque en cualquier punto del overlay detiene la proyección. */
+      body.proyeccion .vistanav,body.proyeccion .toolbar,body.proyeccion .scene-hint,
+      body.proyeccion .legend,body.proyeccion .side,body.proyeccion .tooltip-asesor,
+      body.proyeccion .buscador{display:none !important}
+      #proyeccion{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:transparent}
+      #proyeccion[hidden]{display:none}
+      .proy-top{display:flex;gap:16px;align-items:center;justify-content:space-between;background:rgba(10,22,29,.88);color:#e8eff2;padding:10px 22px;font-size:1.25rem;font-weight:700}
+      .proy-top .proy-avance{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:1.5rem;font-weight:600}
+      .proy-salir{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.4);min-height:44px;font-size:1.05rem;cursor:pointer}
+      .proy-medio{flex:1;min-height:0}
+      .proy-barra{height:8px;background:rgba(10,22,29,.55)}
+      .proy-barra i{display:block;height:100%;background:#ffd166;width:0}
+      /* La ficha de proyección es de altura AUTOMÁTICA: sin max-height
+         ni overflow (el tope de 48vh recortaba la lista de misiones:
+         KAREN se cortaba en FCR, orden Jonathan 2026-12-01). El
+         .proy-medio se encoge y la ficha ocupa lo que pide su contenido. */
+      .proy-pie{flex:none}
+      .proy-ficha{background:rgba(10,22,29,.93);color:#e8eff2;padding:14px 30px 18px}
+      .proy-ficha h2{font-size:2rem;margin:0;line-height:1.1}
+      .proy-ficha .proy-sub{font-size:1.15rem;color:#b9c9d1;font-weight:600;margin-top:4px}
+      .proy-ficha .proy-puntos{font-size:1.25rem;font-weight:800;color:#ffd166;margin-top:6px}
+      /* Hero de la ficha: solo 3 cifras en grande — puntos, NS y
+         TMO. La NS conserva su anotación (n=…) · muestra chica (y
+         «misión con NS del mes» cuando la misión se evaluó con el
+         mes). El resto de métricas va en chico debajo; las
+         misiones son pastillas con solo la etiqueta corta, sin
+         repetir el valor medido (ese valor vive solo en las
+         métricas). Sin max-height ni overflow: altura automática. */
+      .proy-hero{display:flex;flex-wrap:wrap;gap:16px 56px;margin-top:10px}
+      .proy-hero .cel .l{font-size:.95rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9fb2bd}
+      .proy-hero .cel .v{font-size:2.6rem;font-weight:800;line-height:1.1}
+      .proy-hero .cel .v.gold{color:#ffd166}
+      .proy-hero .cel .s{font-size:1.05rem;font-weight:600;color:#b9c9d1;margin-top:2px;min-height:1.2em}
+      .proy-mets{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 20px;margin-top:14px}
+      .proy-met .l{font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9fb2bd}
+      .proy-met .v{font-size:1.3rem;font-weight:800;line-height:1.15}
+      .proy-met .v small{font-size:.95rem;color:#b9c9d1;font-weight:600}
+      .proy-misiones{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;border-top:1px solid rgba(255,255,255,.2);padding-top:12px}
+      .proy-misiones .mision{font-size:1.05rem;font-weight:700;padding:6px 14px;border-radius:999px;border:1px solid;white-space:nowrap}
+      .proy-misiones .mision.ok{color:#4ade80;border-color:rgba(74,222,128,.7);background:rgba(74,222,128,.12)}
+      .proy-misiones .mision.no{color:#f87171;border-color:rgba(248,113,113,.7);background:rgba(248,113,113,.12)}
+      .proy-misiones .mision.sindato{color:#9fb2bd;border-color:rgba(159,178,189,.6);background:rgba(159,178,189,.10)}
+      .proy-top5-row{display:flex;gap:18px;align-items:baseline;font-size:1.5rem;font-weight:700;padding:5px 0}
+      .proy-top5-row .r{color:#ffd166;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:1.5rem}
+      .proy-top5-row .p{margin-left:auto;font-family:"IBM Plex Mono",ui-monospace,monospace}
+      .proy-top5-row .c{color:#b9c9d1;font-size:1.15rem;font-weight:600}
+      @media (max-width:640px){
+        .proy-top{flex-wrap:wrap;padding:6px 12px;font-size:.95rem;gap:10px}
+        .proy-top .proy-avance{font-size:1.05rem}
+        .proy-salir{min-height:34px;font-size:.9rem;padding:4px 10px}
+        .proy-ficha{padding:12px 16px 14px}
+        .proy-ficha h2{font-size:1.5rem}
+        .proy-ficha .proy-sub{font-size:1rem}
+        .proy-ficha .proy-puntos{font-size:1.1rem;margin-top:4px}
+        .proy-hero{gap:10px 20px;margin-top:8px}
+        .proy-hero .cel .l{font-size:.8rem}
+        .proy-hero .cel .v{font-size:1.9rem}
+        .proy-hero .cel .s{font-size:.9rem}
+        .proy-mets{grid-template-columns:repeat(3,1fr);gap:8px 12px;margin-top:10px}
+        .proy-met .l{font-size:.75rem;line-height:1.2}
+        .proy-met .v{font-size:1.15rem}
+        .proy-misiones{gap:6px;margin-top:10px;padding-top:10px}
+        .proy-misiones .mision{font-size:.95rem;padding:5px 10px}
+        .proy-top5-row{font-size:1.15rem;padding:4px 0;gap:10px}
+        .proy-top5-row .r{font-size:1.15rem}
+        .proy-top5-row .c{font-size:.95rem}
+      }
+
+
+
+      a{color:var(--accent)}
+
+    </style>
+  </head>
+  <body>
+    <nav class="vistanav" aria-label="Vistas del tablero TikTok">
+      <span class="brand">TikTok</span>
+      <span class="cur" aria-current="page">Piso 3D</span>
+      <span class="sp"></span>
+      <span class="stamp" id="sello-vivo">Foto fija · 1–19 oct 2026</span>
+    </nav>
+
+    <main>
+      <div class="toolbar" role="toolbar" aria-label="Controles del piso 3D">
+        <button class="tbtn" data-view="cenital" aria-pressed="true">Cenital</button>
+        <button class="tbtn" id="btn-proyeccion" type="button" aria-pressed="false">▶ Proyección</button>
+        <button class="tbtn" id="btn-misiones" type="button" aria-pressed="false">Misiones</button>
+        <button class="tbtn" id="btn-buscar" type="button" aria-label="Buscar asesor">🔍 Buscar</button>
+      </div>
+
+      <div class="stage sin-panel">
+        <section class="scene-card" aria-label="Piso 3D interactivo">
+          <div class="webgl-fail" id="webgl-fail"><button type="button" id="webgl-fail-close" aria-label="Cerrar aviso">✕</button><span>WebGL no respondió en este equipo: se muestra el plano 2D cenital, con la misma información y el mismo clic por asesor.</span></div>
+          <div class="scene-wrap" id="scene-wrap">
+            <div class="fallback2d" id="fallback2d"><canvas id="canvas2d" width="900" height="620"></canvas></div>
+            <div class="sin-datos" id="sin-datos"><div><b>Sin datos</b><br>El piso no se pudo construir ni con el JSON en vivo ni con la foto fija. Revisa la conexión y recarga la página.</div></div>
+            <div class="legend" id="leyenda" aria-label="Leyenda del semáforo">
+              <div><span class="dot" style="background:#16a34a"></span>Verde ≥ 100 %</div>
+              <div><span class="dot" style="background:#ca8a04"></span>Ámbar 70–99 %</div>
+              <div><span class="dot" style="background:#d93025"></span>Rojo &lt; 70 %</div>
+              <div><span class="dot" style="background:#94a3b8"></span>Sin datos del periodo</div>
+            </div>
+            <div class="tooltip-asesor" id="tooltip-asesor"></div>
+            <div class="buscador" id="buscador" role="dialog" aria-label="Buscar asesor">
+              <div class="busc-fila"><input id="busc-input" type="text" placeholder="Buscar asesor por nombre o login…" autocomplete="off" aria-label="Buscar asesor por nombre o login"><button class="tbtn" id="busc-cerrar" type="button" aria-label="Cerrar buscador">✕</button></div>
+              <div class="busc-lista" id="busc-resultados"></div>
+            </div>
+            <div class="scene-hint">Arrastra para girar · clic derecho para desplazar · rueda para zoom · toca un asesor para su ficha. Ahora en el piso: <b class="mono" id="now-counts">—</b></div>
+            <aside class="side" aria-label="Panel lateral" hidden>
+              <div class="pad" id="vista-ficha" hidden>
+                <div class="ficha-bar"><button class="tbtn" id="ficha-close" type="button" aria-label="Cerrar ficha">✕</button></div>
+                <div id="ficha-body"></div>
+              </div>
+              <div class="pad misiones" id="vista-misiones" hidden>
+                <div class="ficha-bar"><button class="tbtn" id="misiones-close" type="button" aria-label="Cerrar misiones">✕</button></div>
+                <h2>Misiones del periodo</h2>
+                <p class="sub">Meta de llamadas ≥ 100 % · Conexión ≥ 4 % · Efectividad ≥ 50 % · Recuperación ≥ 10 % · Pago por hora (top 5) · 1 punto por misión cumplida</p>
+                <p class="sub" id="misiones-total"></p>
+                <div id="misiones-body"></div>
+              </div>
+              <div class="side-footer" id="ficha-footer" hidden></div>
+            </aside>
+          </div>
+        </section>
+
+      </div>
+
+    </main>
+
+    <!-- Proyección (TV): overlay fijo; el medio es transparente para
+         que se vea el piso y la cámara volando al escritorio. -->
+    <div id="proyeccion" hidden>
+      <div class="proy-top"><span id="proy-semana">Periodo · 1–19 oct 2026</span><span class="proy-avance" id="proy-avance">1 / 22</span><button class="tbtn proy-salir" id="proy-salir" type="button">✕ Salir (Esc)</button></div>
+      <div class="proy-medio"></div>
+      <div class="proy-pie"><div class="proy-barra"><i id="proy-barra-i"></i></div><div class="proy-ficha" id="proy-ficha"></div></div>
+    </div>
+
+<script>
+/* ============================================================
+   DATOS — tiktok.json en vivo + foto fija 1–19 oct 2026 (ver el
+   loader al final). Sin tarjetas de KPIs en esta página: los
+   indicadores globales viven en Dirección/Operación del libro de
+   Tableau. Ninguna cifra de la ficha sale de un RNG: los avatares
+   son deterministas por login (avatarDe) y los colores son el
+   semáforo real de cumplimiento de meta. Sin estado de llamada
+   simulado.
+   ============================================================ */
+/* FOTO FIJA 1–19 oct 2026 — respaldo si falla el fetch en vivo.
+   Copia íntegra de tiktok.json (sello 2026-12-02T00:54:18-06:00,
+   publicador-tiktok.py): periodo 1–19 oct 2026, 19 días, 16 con
+   llamadas; 584.415 llamadas; conexión 3,2 %; monto recuperado
+   $4.612.942,86; cumplimiento de meta del equipo 60,6 %.
+   ROSTER_SIN_DATOS: los 3 del roster sin filas en el JSON del
+   periodo (estrada.fatr, lopezrosales.nwld, nangullasmuwal.iyhq):
+   se muestran como «sin datos del periodo», NO se quitan personas.
+   Solo tiktok.json: el extracto llamada_saliente está PROHIBIDO
+   (PII de clientes). */
+var FOTO_FIJA_JSON = {"actualizadoISO":"2026-12-02T00:54:18-06:00","fuente":"TikTok · extracto Tableau (resumen diario)","cadenciaMinutos":60,"maxMinutos":60,"mes":"2026-10","mesEnCurso":false,"periodo":{"inicio":"2026-10-01","fin":"2026-10-19","dias":19,"dias_con_llamadas":16},"kpis":[{"id":"cumplimiento_meta","titulo":"Cumplimiento de meta de llamadas","valor":60.6,"formato":"pct1","meta":70},{"id":"llamadas","titulo":"Llamadas salientes","valor":584415,"formato":"entero"},{"id":"conexion","titulo":"% conexión","valor":3.2,"formato":"pct1"},{"id":"monto_recuperado","titulo":"Monto recuperado","valor":4612942.86,"formato":"mxn0"},{"id":"promesas","titulo":"Promesas (PTP)","valor":2052,"formato":"entero"},{"id":"efectividad_promesas","titulo":"Efectividad de promesas","valor":44.8,"formato":"pct1"}],"por_canal":[{"canal":"BNPL M1","asesores":18,"llamadas":513880,"contestadas":16758,"conexion":3.3,"monto_recuperado":4057139.54,"tasa_recuperacion":8.2,"promesas":1685,"monto_promesas":787310.99,"efectividad_promesas":41.1,"pago_por_llamada":7.9,"pago_por_hora":2856.35,"dias_con_llamadas":16,"cumplimiento_meta":63.8},{"canal":"BNPL M2","asesores":1,"llamadas":309,"contestadas":18,"conexion":5.8,"monto_recuperado":200.0,"tasa_recuperacion":14.2,"promesas":1,"monto_promesas":256.99,"efectividad_promesas":0.0,"pago_por_llamada":0.65,"pago_por_hora":14.06,"dias_con_llamadas":3,"cumplimiento_meta":2.6},{"canal":"PL M1","asesores":2,"llamadas":70226,"contestadas":1894,"conexion":2.7,"monto_recuperado":555603.32,"tasa_recuperacion":19.4,"promesas":366,"monto_promesas":97751.77,"efectividad_promesas":75.5,"pago_por_llamada":7.91,"pago_por_hora":2491.4,"dias_con_llamadas":16,"cumplimiento_meta":63.1}],"por_asesor":[{"login":"byjesusperez.ddwl","nombre":"José Arturo de Jesús Pérez","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":53842,"contestadas":1679,"conexion":3.1,"monto_recuperado":328502.42,"tasa_recuperacion":8.6,"promesas":134,"monto_promesas":66451.4,"efectividad_promesas":35.8,"pago_por_llamada":6.1,"pago_por_hora":2584.51,"dias_con_llamadas":16,"cumplimiento_meta":84.1,"estado_meta":"Cerca o en meta"},{"login":"varasvillagran.rbpr","nombre":"Brenda Itzel Varas Villagran","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Menos de 3 meses","llamadas":50384,"contestadas":1645,"conexion":3.3,"monto_recuperado":302341.75,"tasa_recuperacion":7.7,"promesas":128,"monto_promesas":57331.14,"efectividad_promesas":37.3,"pago_por_llamada":6.0,"pago_por_hora":2396.64,"dias_con_llamadas":16,"cumplimiento_meta":78.7,"estado_meta":"Cerca o en meta"},{"login":"rangelflores.oysh","nombre":"Norma Rangel Flores","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Menos de 3 meses","llamadas":46295,"contestadas":1446,"conexion":3.1,"monto_recuperado":312058.88,"tasa_recuperacion":8.2,"promesas":140,"monto_promesas":67441.8,"efectividad_promesas":34.0,"pago_por_llamada":6.74,"pago_por_hora":2462.31,"dias_con_llamadas":16,"cumplimiento_meta":72.3,"estado_meta":"Cerca o en meta"},{"login":"sanchezmiranda.sfaz","nombre":"Rodrigo Isai Sanchez Miranda","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Menos de 3 meses","llamadas":45584,"contestadas":1399,"conexion":3.1,"monto_recuperado":302421.32,"tasa_recuperacion":7.9,"promesas":111,"monto_promesas":47015.21,"efectividad_promesas":44.4,"pago_por_llamada":6.63,"pago_por_hora":2691.69,"dias_con_llamadas":14,"cumplimiento_meta":81.4,"estado_meta":"Cerca o en meta"},{"login":"ruiz.mwja","nombre":"Montserrat Ruiz Guillen","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":44330,"contestadas":1249,"conexion":2.8,"monto_recuperado":313945.31,"tasa_recuperacion":8.1,"promesas":145,"monto_promesas":69178.5,"efectividad_promesas":43.7,"pago_por_llamada":7.08,"pago_por_hora":2695.44,"dias_con_llamadas":15,"cumplimiento_meta":73.9,"estado_meta":"Cerca o en meta"},{"login":"quiroz.uthk","nombre":"Andrea Quiroz Valenzuela","canales":["BNPL M1","PL M1"],"grupo_dominante":"MX_PL_G_M1","cohorte":"Más de 6 meses","llamadas":42502,"contestadas":916,"conexion":2.2,"monto_recuperado":280636.76,"tasa_recuperacion":16.4,"promesas":154,"monto_promesas":40053.86,"efectividad_promesas":79.0,"pago_por_llamada":6.6,"pago_por_hora":2188.34,"dias_con_llamadas":15,"cumplimiento_meta":70.8,"estado_meta":"Cerca o en meta"},{"login":"avalostorres.uovw","nombre":"Raquel Ávalos Torres","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":42443,"contestadas":1378,"conexion":3.2,"monto_recuperado":323758.68,"tasa_recuperacion":8.7,"promesas":161,"monto_promesas":73253.14,"efectividad_promesas":31.7,"pago_por_llamada":7.63,"pago_por_hora":2551.52,"dias_con_llamadas":16,"cumplimiento_meta":66.3,"estado_meta":"Bajo meta"},{"login":"orchard.cxyn","nombre":"Roberto Huerta Hernández","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":42204,"contestadas":1840,"conexion":4.4,"monto_recuperado":311339.72,"tasa_recuperacion":8.1,"promesas":142,"monto_promesas":62584.43,"efectividad_promesas":41.9,"pago_por_llamada":7.38,"pago_por_hora":2627.84,"dias_con_llamadas":15,"cumplimiento_meta":70.3,"estado_meta":"Cerca o en meta"},{"login":"villafuerte.dqnc","nombre":"Aleksandra Denis Villafuerte Sandoval","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":40633,"contestadas":1478,"conexion":3.6,"monto_recuperado":310319.41,"tasa_recuperacion":8.2,"promesas":165,"monto_promesas":74062.42,"efectividad_promesas":46.5,"pago_por_llamada":7.64,"pago_por_hora":2734.21,"dias_con_llamadas":15,"cumplimiento_meta":67.7,"estado_meta":"Bajo meta"},{"login":"rios.bfzc","nombre":"Alison Denisse Rios Rosas","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":32363,"contestadas":993,"conexion":3.1,"monto_recuperado":308528.33,"tasa_recuperacion":8.0,"promesas":123,"monto_promesas":65073.07,"efectividad_promesas":41.6,"pago_por_llamada":9.53,"pago_por_hora":2795.72,"dias_con_llamadas":14,"cumplimiento_meta":57.8,"estado_meta":"Bajo meta"},{"login":"rosas.ykfy","nombre":"Fátima Berenice Rosas Ordaz","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Más de 6 meses","llamadas":32027,"contestadas":970,"conexion":3.0,"monto_recuperado":315925.81,"tasa_recuperacion":8.5,"promesas":88,"monto_promesas":35641.77,"efectividad_promesas":49.5,"pago_por_llamada":9.86,"pago_por_hora":3156.01,"dias_con_llamadas":13,"cumplimiento_meta":61.6,"estado_meta":"Bajo meta"},{"login":"hernandezmarti.yfwx","nombre":"Nancy Dharani Hernandez Martinez","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Más de 6 meses","llamadas":31862,"contestadas":843,"conexion":2.6,"monto_recuperado":308778.02,"tasa_recuperacion":8.6,"promesas":102,"monto_promesas":45110.46,"efectividad_promesas":45.7,"pago_por_llamada":9.69,"pago_por_hora":3021.41,"dias_con_llamadas":13,"cumplimiento_meta":61.3,"estado_meta":"Bajo meta"},{"login":"aragon.rhrw","nombre":"Laura Andrea Aragón Novelo","canales":["BNPL M1","PL M1"],"grupo_dominante":"MX_PL_G_M1","cohorte":"Más de 6 meses","llamadas":31033,"contestadas":1114,"conexion":3.6,"monto_recuperado":286811.34,"tasa_recuperacion":19.5,"promesas":228,"monto_promesas":59407.8,"efectividad_promesas":71.6,"pago_por_llamada":9.24,"pago_por_hora":2641.7,"dias_con_llamadas":14,"cumplimiento_meta":55.4,"estado_meta":"Bajo meta"},{"login":"huertagarcia.cypn","nombre":"Cecilia Huerta Garcia","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":16300,"contestadas":452,"conexion":2.8,"monto_recuperado":197674.84,"tasa_recuperacion":7.2,"promesas":57,"monto_promesas":27774.67,"efectividad_promesas":45.5,"pago_por_llamada":12.13,"pago_por_hora":5104.58,"dias_con_llamadas":6,"cumplimiento_meta":67.9,"estado_meta":"Bajo meta"},{"login":"bobadilla.tlqf","nombre":"Diego Armando Bobadilla Jaloma","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"De 3 a 6 meses","llamadas":13891,"contestadas":579,"conexion":4.2,"monto_recuperado":183527.61,"tasa_recuperacion":7.0,"promesas":85,"monto_promesas":45278.79,"efectividad_promesas":36.8,"pago_por_llamada":13.21,"pago_por_hora":5506.88,"dias_con_llamadas":5,"cumplimiento_meta":69.5,"estado_meta":"Bajo meta"},{"login":"colinjimenez.egdu","nombre":"Jonathan Armando Colin Jimenez","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Menos de 3 meses","llamadas":13219,"contestadas":482,"conexion":3.6,"monto_recuperado":128486.2,"tasa_recuperacion":9.9,"promesas":59,"monto_promesas":35244.33,"efectividad_promesas":53.5,"pago_por_llamada":9.72,"pago_por_hora":3406.49,"dias_con_llamadas":5,"cumplimiento_meta":66.1,"estado_meta":"Bajo meta"},{"login":"rodriguez.jwav","nombre":"Arturo Rodríguez Yañez","canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Más de 6 meses","llamadas":5194,"contestadas":189,"conexion":3.6,"monto_recuperado":97686.46,"tasa_recuperacion":12.0,"promesas":29,"monto_promesas":14159.97,"efectividad_promesas":43.8,"pago_por_llamada":18.81,"pago_por_hora":5925.68,"dias_con_llamadas":3,"cumplimiento_meta":43.3,"estado_meta":"Bajo meta"},{"login":"garduoflowers.ihbi","nombre":"Ana Isabel Flores Garduño","canales":["BNPL M2"],"grupo_dominante":"MX_BNPL_G_M2_G1","cohorte":"De 3 a 6 meses","llamadas":309,"contestadas":18,"conexion":5.8,"monto_recuperado":200.0,"tasa_recuperacion":14.2,"promesas":1,"monto_promesas":256.99,"efectividad_promesas":0.0,"pago_por_llamada":0.65,"pago_por_hora":14.06,"dias_con_llamadas":3,"cumplimiento_meta":2.6,"estado_meta":"Bajo meta"},{"login":"oscar.hernandezg","nombre":null,"canales":["BNPL M1"],"grupo_dominante":"MX_BNPL_G_M1_G1","cohorte":"Más de 6 meses","llamadas":0,"contestadas":0,"conexion":0.0,"monto_recuperado":0.0,"tasa_recuperacion":0.0,"promesas":0,"monto_promesas":0.0,"efectividad_promesas":0.0,"pago_por_llamada":0.0,"pago_por_hora":0.0,"dias_con_llamadas":0,"cumplimiento_meta":0.0,"estado_meta":"Bajo meta"}],"serie_diaria":[{"fecha":"2026-10-01","llamadas":31397,"contestadas":1251,"conexion":4.0,"monto_recuperado":78168.4,"tasa_recuperacion":3.4,"promesas":92,"monto_promesas":12997.12,"efectividad_promesas":18.8,"pago_por_llamada":2.49,"pago_por_hora":705.22,"dias_con_llamadas":1},{"fecha":"2026-10-02","llamadas":27975,"contestadas":1895,"conexion":6.8,"monto_recuperado":821504.14,"tasa_recuperacion":22.6,"promesas":533,"monto_promesas":261133.25,"efectividad_promesas":48.1,"pago_por_llamada":29.37,"pago_por_hora":6337.86,"dias_con_llamadas":1},{"fecha":"2026-10-03","llamadas":25550,"contestadas":1074,"conexion":4.2,"monto_recuperado":410061.58,"tasa_recuperacion":15.1,"promesas":134,"monto_promesas":54943.95,"efectividad_promesas":73.1,"pago_por_llamada":16.05,"pago_por_hora":5729.83,"dias_con_llamadas":1},{"fecha":"2026-10-04","llamadas":0,"contestadas":0,"conexion":0.0,"monto_recuperado":192869.06,"tasa_recuperacion":8.3,"promesas":0,"monto_promesas":0.0,"efectividad_promesas":0.0,"pago_por_llamada":0.0,"pago_por_hora":0.0,"dias_con_llamadas":0},{"fecha":"2026-10-05","llamadas":44198,"contestadas":1059,"conexion":2.4,"monto_recuperado":188573.2,"tasa_recuperacion":8.8,"promesas":89,"monto_promesas":46035.24,"efectividad_promesas":41.0,"pago_por_llamada":4.27,"pago_por_hora":1784.03,"dias_con_llamadas":1},{"fecha":"2026-10-06","llamadas":56863,"contestadas":1667,"conexion":2.9,"monto_recuperado":263325.78,"tasa_recuperacion":9.0,"promesas":195,"monto_promesas":107184.02,"efectividad_promesas":28.0,"pago_por_llamada":4.63,"pago_por_hora":1883.65,"dias_con_llamadas":1},{"fecha":"2026-10-07","llamadas":54664,"contestadas":1218,"conexion":2.2,"monto_recuperado":201998.95,"tasa_recuperacion":7.5,"promesas":90,"monto_promesas":44187.24,"efectividad_promesas":27.7,"pago_por_llamada":3.7,"pago_por_hora":1641.36,"dias_con_llamadas":1},{"fecha":"2026-10-08","llamadas":45052,"contestadas":869,"conexion":1.9,"monto_recuperado":167620.11,"tasa_recuperacion":6.2,"promesas":43,"monto_promesas":23293.9,"efectividad_promesas":56.9,"pago_por_llamada":3.72,"pago_por_hora":1599.15,"dias_con_llamadas":1},{"fecha":"2026-10-09","llamadas":42065,"contestadas":1021,"conexion":2.4,"monto_recuperado":174217.31,"tasa_recuperacion":5.7,"promesas":98,"monto_promesas":33526.2,"efectividad_promesas":41.5,"pago_por_llamada":4.14,"pago_por_hora":1691.54,"dias_con_llamadas":1},{"fecha":"2026-10-10","llamadas":21774,"contestadas":828,"conexion":3.8,"monto_recuperado":150182.89,"tasa_recuperacion":4.9,"promesas":67,"monto_promesas":16049.77,"efectividad_promesas":49.0,"pago_por_llamada":6.9,"pago_por_hora":2607.62,"dias_con_llamadas":1},{"fecha":"2026-10-11","llamadas":0,"contestadas":0,"conexion":0.0,"monto_recuperado":103433.98,"tasa_recuperacion":3.7,"promesas":0,"monto_promesas":0.0,"efectividad_promesas":0.0,"pago_por_llamada":0.0,"pago_por_hora":0.0,"dias_con_llamadas":0},{"fecha":"2026-10-12","llamadas":38193,"contestadas":1161,"conexion":3.0,"monto_recuperado":80358.16,"tasa_recuperacion":2.9,"promesas":68,"monto_promesas":18164.51,"efectividad_promesas":22.0,"pago_por_llamada":2.1,"pago_por_hora":781.69,"dias_con_llamadas":1},{"fecha":"2026-10-13","llamadas":41849,"contestadas":1267,"conexion":3.0,"monto_recuperado":82359.52,"tasa_recuperacion":3.1,"promesas":61,"monto_promesas":17993.49,"efectividad_promesas":45.5,"pago_por_llamada":1.97,"pago_por_hora":732.01,"dias_con_llamadas":1},{"fecha":"2026-10-14","llamadas":39659,"contestadas":1194,"conexion":3.0,"monto_recuperado":88667.34,"tasa_recuperacion":3.0,"promesas":53,"monto_promesas":15637.93,"efectividad_promesas":22.4,"pago_por_llamada":2.24,"pago_por_hora":849.97,"dias_con_llamadas":1},{"fecha":"2026-10-15","llamadas":36182,"contestadas":1055,"conexion":2.9,"monto_recuperado":115481.7,"tasa_recuperacion":4.6,"promesas":27,"monto_promesas":8477.11,"efectividad_promesas":86.7,"pago_por_llamada":3.19,"pago_por_hora":1141.01,"dias_con_llamadas":1},{"fecha":"2026-10-16","llamadas":38999,"contestadas":1089,"conexion":2.8,"monto_recuperado":93548.86,"tasa_recuperacion":3.6,"promesas":37,"monto_promesas":15532.98,"efectividad_promesas":8.7,"pago_por_llamada":2.4,"pago_por_hora":793.08,"dias_con_llamadas":1},{"fecha":"2026-10-17","llamadas":10692,"contestadas":773,"conexion":7.2,"monto_recuperado":771482.21,"tasa_recuperacion":22.2,"promesas":271,"monto_promesas":125697.2,"efectividad_promesas":49.5,"pago_por_llamada":72.16,"pago_por_hora":12775.53,"dias_con_llamadas":1},{"fecha":"2026-10-18","llamadas":0,"contestadas":0,"conexion":0.0,"monto_recuperado":368875.81,"tasa_recuperacion":13.5,"promesas":0,"monto_promesas":0.0,"efectividad_promesas":0.0,"pago_por_llamada":0.0,"pago_por_hora":0.0,"dias_con_llamadas":0},{"fecha":"2026-10-19","llamadas":29303,"contestadas":1249,"conexion":4.3,"monto_recuperado":260213.86,"tasa_recuperacion":10.9,"promesas":194,"monto_promesas":84465.84,"efectividad_promesas":47.2,"pago_por_llamada":8.88,"pago_por_hora":2314.15,"dias_con_llamadas":1}],"extras":{"agentes":19,"agentes_sin_datos":["estrada.fatr","lopezrosales.nwld","nangullasmuwal.iyhq"],"fuentes":{"resumen_diario":"11/11/2026 06:16:33 PM"},"nota_frescura":"Datos del 2026-10-01 al 2026-10-19; el extracto del libro se actualizó por última vez 11/11/2026 06:16:33 PM"}};
+var ROSTER_SIN_DATOS = [
+  {login:'estrada.fatr', nombre:'Manuel Ricardo Estrada Lopez', canales:['BNPL M2'], grupo_dominante:'MX_BNPL_G_M2_G1004', cohorte:null},
+  {login:'lopezrosales.nwld', nombre:'Jorge Fernando López Rosales', canales:['BNPL M2'], grupo_dominante:'MX_BNPL_G_M2_G1003', cohorte:null},
+  {login:'nangullasmuwal.iyhq', nombre:'Ramsés Manuel Paredes Nangullasmú', canales:['BNPL M2'], grupo_dominante:'MX_BNPL_G_M2_G1005', cohorte:null}
+];
+/* CANALES — las «carteras» de este piso son los 3 canales de la
+   única cartera ByteDance. Se conserva el nombre CARTERAS para no
+   reescribir la escena: cada canal es una «cartera» con su color,
+   su alfombra y su rótulo de suelo. Andrea Quiroz y Laura Aragón
+   trabajan en 2 canales cada una: UN escritorio por persona, en el
+   canal de su grupo dominante (PL M1). n y share se calculan al
+   construir los asesores (construirAsesoresDesdeJSON). */
+var CARTERAS = [
+  {id:'M1', nombre:'BNPL M1', corto:'BNPL M1', color:0x0f766e, css:'#0f766e', n:16, share:0},
+  {id:'M2', nombre:'BNPL M2', corto:'BNPL M2', color:0xb45309, css:'#b45309', n:4, share:0},
+  {id:'PL', nombre:'PL M1', corto:'PL M1', color:0x1d6fb8, css:'#1d6fb8', n:2, share:0}
+];
+/* Rejilla por canal: BNPL M1 4×4 (16), BNPL M2 2×2 (4), PL M1 2×1 (2). */
+var ZONA_REJILLA={M1:{cols:4,rows:4}, M2:{cols:2,rows:2}, PL:{cols:2,rows:1}};
+
+var ASESORES=[];
+var ASESORES=[];
+
+/* ============ ASESORES EN VIVO (tiktok.json) ============
+   El publicador emite "por_asesor": un asesor por fila, con login,
+   nombre (o null), canales, grupo_dominante, cohorte, llamadas,
+   contestadas, conexion, monto_recuperado, tasa_recuperacion,
+   promesas, monto_promesas, efectividad_promesas, pago_por_llamada,
+   pago_por_hora, dias_con_llamadas, cumplimiento_meta y
+   estado_meta. construirAsesoresDesdeJSON() crea los ASESORES
+   desde ahí (o desde la foto fija, mismo formato), ANTES de
+   calcularLayout() y __construirEscena(): los escritorios son los
+   del JSON, ni uno más ni uno menos. Nadie se quita:
+   - los 3 del roster sin filas en el JSON se añaden desde
+     ROSTER_SIN_DATOS como «sin datos del periodo»;
+   - oscar.hernandezg (0 llamadas, sin nombre) se muestra por login.
+   Un asesor nuevo en el extracto (sin nombre en el roster) sale por
+   login + marca «sin nombre». La zona es el canal de su grupo
+   dominante (Andrea Quiroz y Laura Aragón → PL M1, un solo
+   escritorio). El semáforo es el cumplimiento de meta de llamadas
+   (verde ≥100 %, ámbar 70–99 %, rojo <70 %, cortes de Estado_Meta
+   del libro); sin datos → gris. */
+function semaforoTikTok(cumpl){
+  if(cumpl===null||cumpl===undefined) return {key:'sindato', label:'Sin datos', color:'#94a3b8', dark:'#64748b', glyph:'–'};
+  if(cumpl>=100) return {key:'verde', label:'Verde', color:'#16a34a', dark:'#15803d', glyph:'✓'};
+  if(cumpl>=70) return {key:'amarillo', label:'Ámbar', color:'#ca8a04', dark:'#92400e', glyph:'!'};
+  return {key:'rojo', label:'Rojo', color:'#d93025', dark:'#991b1b', glyph:'✕'};
+}
+function displayName(a){
+  if(!a) return 'Sin datos';
+  if(a.nombre) return a.nombre;
+  if(a.login) return a.login;
+  return 'Sin datos';
+}
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtMoney(n){
+  var neg=n<0, abs=Math.abs(n);
+  var entero=Math.floor(abs), dec=Math.round((abs-entero)*100);
+  if(dec===100){ entero+=1; dec=0; }
+  return (neg?'-$':'$')+fmt(entero)+','+(dec<10?'0':'')+dec;
+}
+function fmtPct1(n){ return String(n).replace('.',','); }
+function normalizarAsesorJSON(r){
+  if(!r || typeof r!=='object') return null;
+  function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
+  function entero(x){ var n=num(x); return n===null?null:Math.round(n); }
+  var login=(typeof r.login==='string')?r.login:null;
+  if(!login) return null;
+  var llamadas=entero(r.llamadas), contestadas=entero(r.contestadas),
+      conexion=num(r.conexion), monto=num(r.monto_recuperado),
+      tasa=num(r.tasa_recuperacion), promesas=entero(r.promesas),
+      montoProm=num(r.monto_promesas), efect=num(r.efectividad_promesas),
+      pxL=num(r.pago_por_llamada), pxH=num(r.pago_por_hora),
+      dias=entero(r.dias_con_llamadas), cumpl=num(r.cumplimiento_meta);
+  if([llamadas,contestadas,conexion,monto,tasa,promesas,montoProm,efect,pxL,pxH,dias,cumpl].some(function(x){return x===null;})) return null;
+  if(!(r.nombre===null||typeof r.nombre==='string')) return null;
+  if(!Array.isArray(r.canales)||!r.canales.length) return null;
+  return {login:login, nombre:r.nombre, canales:r.canales.slice(),
+    grupoDominante:(typeof r.grupo_dominante==='string')?r.grupo_dominante:null,
+    cohorte:(typeof r.cohorte==='string')?r.cohorte:null,
+    llamadas:llamadas, contestadas:contestadas, conexion:conexion,
+    monto:monto, tasa:tasa, promesas:promesas, montoPromesas:montoProm,
+    efectividad:efect, pagoLlamada:pxL, pagoHora:pxH, dias:dias,
+    cumplimiento:cumpl, estadoMeta:(typeof r.estado_meta==='string')?r.estado_meta:null,
+    sinDatos:false};
+}
+function normalizarSinDatos(r){
+  if(!r || typeof r.login!=='string') return null;
+  return {login:r.login, nombre:(typeof r.nombre==='string')?r.nombre:null,
+    canales:Array.isArray(r.canales)?r.canales.slice():['BNPL M1'],
+    grupoDominante:(typeof r.grupo_dominante==='string')?r.grupo_dominante:null,
+    cohorte:(typeof r.cohorte==='string')?r.cohorte:null,
+    llamadas:0, contestadas:0, conexion:0, monto:0, tasa:0, promesas:0,
+    montoPromesas:0, efectividad:0, pagoLlamada:0, pagoHora:0, dias:0,
+    cumplimiento:null, estadoMeta:null, sinDatos:true};
+}
+/* Canal del escritorio: el del grupo dominante. Andrea Quiroz y
+   Laura Aragón (MX_PL_G_M1) van a PL M1; el resto, a su único canal. */
+function zonaDeAsesor(a){
+  var g=a.grupoDominante||'';
+  if(g.indexOf('MX_PL_')===0) return 'PL';
+  if(g.indexOf('_M2_')>=0) return 'M2';
+  if(a.canales.indexOf('BNPL M2')>=0) return 'M2';
+  if(a.canales.indexOf('PL M1')>=0) return 'PL';
+  return 'M1';
+}
+/* Construcción ÚNICA de asesores, desde tiktok.json o desde la foto
+   fija. Añade los del roster sin datos, ordena por monto recuperado
+   desc, calcula participación/acumulado del monto, canal por
+   escritorio y código M1-01…PL-02. Devuelve 0 sin asesores válidos. */
+function construirAsesoresDesdeJSON(lista, rosterSinDatos){
+  if(!Array.isArray(lista)) return 0;
+  var filas=[];
+  lista.forEach(function(r){ var n=normalizarAsesorJSON(r); if(n) filas.push(n); });
+  if(!filas.length) return 0;
+  var vistos={};
+  filas.forEach(function(a){ vistos[a.login]=true; });
+  (rosterSinDatos||[]).forEach(function(r){
+    if(!vistos[r.login]){ var s=normalizarSinDatos(r); if(s) filas.push(s); }
+  });
+  filas.sort(function(x,y){ return y.monto-x.monto; });
+  var totMonto=filas.reduce(function(s,a){return s+a.monto;},0);
+  var acc=0, porZona={};
+  ASESORES=filas.map(function(a,i){
+    var zona=zonaDeAsesor(a);
+    porZona[zona]=(porZona[zona]||0)+1;
+    var idxZona=porZona[zona]-1;
+    var part=totMonto>0?100*a.monto/totMonto:0;
+    acc+=part;
+    return {id:i, rank:i+1, login:a.login, nombre:a.nombre,
+      canales:a.canales, grupoDominante:a.grupoDominante, cohorte:a.cohorte,
+      llamadas:a.llamadas, contestadas:a.contestadas, conexion:a.conexion,
+      monto:a.monto, tasa:a.tasa, promesas:a.promesas,
+      montoPromesas:a.montoPromesas, efectividad:a.efectividad,
+      pagoLlamada:a.pagoLlamada, pagoHora:a.pagoHora, dias:a.dias,
+      cumplimiento:a.cumplimiento, estadoMeta:a.estadoMeta,
+      sinDatos:a.sinDatos, cartera:zona, zone:zona,
+      code:zona+'-'+('0'+(idxZona+1)).slice(-2),
+      part:part, acum:acc, sem:semaforoTikTok(a.cumplimiento),
+      estado:semaforoTikTok(a.cumplimiento).key, desk:null};
+  });
+  /* n y share por canal, para el layout y los rótulos de suelo. */
+  CARTERAS.forEach(function(c){
+    var miembros=ASESORES.filter(function(a){ return a.cartera===c.id; });
+    c.n=miembros.length;
+    c.share=totMonto>0?miembros.reduce(function(s,a){return s+a.monto;},0)/totMonto:0;
+  });
+  window.__porAsesorVivo=true;
+  return ASESORES.length;
+}
+/* Cumplimiento con sus días (ficha, proyección): con < 10 días con
+   llamadas es muestra chica — se muestra siempre junto a su n y se
+   marca. Sin datos del periodo no hay cifra. */
+function cumplConDias(a){
+  if(a.sinDatos) return '<span class="sindato">sin datos del periodo</span>';
+  var t='<b class="mono">'+fmtPct1(a.cumplimiento.toFixed(1))+' %</b>';
+  t+=' ('+fmt(a.dias)+' días con llamadas)';
+  if(a.dias<10) t+=' <span class="sindato">· muestra chica</span>';
+  return t;
+}
+
+/* ESTADOS del asesor en el piso: el semáforo de cumplimiento de
+   meta de llamadas (verde ≥100 %, ámbar 70–99 %, rojo <70 %).
+   El anillo del escritorio y la pantalla del monitor llevan este
+   color. Sin datos del periodo → gris. TikTok NO tiene estado de
+   llamada en vivo (no hay «en llamada» ni «descanso»): la
+   simulación horaria de INTER no se traslada — ningún color del
+   piso es un dato inventado. */
+var ESTADOS = {
+  verde:{lab:'Verde ≥ 100 %',   css:'#16a34a', hex:0x16a34a},
+  amarillo:{lab:'Ámbar 70–99 %', css:'#ca8a04', hex:0xca8a04},
+  rojo:{lab:'Rojo < 70 %',  css:'#d93025', hex:0xd93025},
+  sindato:{lab:'Sin datos', css:'#94a3b8', hex:0x94a3b8}
+};
+
+function fmt(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+function iniciales(n){return n.split(' ').map(function(w){return w[0]}).slice(0,2).join('').toUpperCase()}
+function inicialesFicha(a){
+  if(a.nombre) return iniciales(a.nombre);
+  if(a.login) return String(a.login).slice(0,2).toUpperCase();
+  return '–';
+}
+
+/* ============ ÁREAS que componen una campaña ============
+   Lo que compone una campaña, además de los escritorios: las tres
+   que pidió Jonathan (capacitación, calidad, supervisión) + las
+   estándar (coordinación, sala de juntas, descanso). Son cuartos
+   del piso, con su nombre pintado en el suelo y su ficha pequeña
+   (nombre + para qué es). SIN métricas: estas áreas no tienen
+   cifras en el JSON, así que nunca muestran conteos ni porcentajes.
+   muebles: [tipo, dx, dz] relativos al centro del cuarto. */
+var AREAS=[
+  {id:'capacitacion', nombre:'Capacitación', desc:'Formación y práctica de los asesores: nuevos ingresos y actualización de guiones.', w:26, d:16, css:'#5b6b76', muebles:[['mesa',-6,-2],['mesa',6,-2],['silla',-6,2],['silla',6,2],['silla',-6,-5],['silla',6,-5]]},
+  {id:'calidad', nombre:'Calidad', desc:'Revisión de llamadas y retroalimentación para mantener el estándar de atención.', w:20, d:14, css:'#5b6b76', muebles:[['mesa',0,-1],['silla',-3,2],['silla',3,2]]},
+  {id:'supervision', nombre:'Supervisión', desc:'Seguimiento en vivo de los equipos y apoyo a los asesores durante el turno.', w:20, d:14, css:'#5b6b76', muebles:[['mesa',0,-1],['silla',-3,2],['silla',3,2]]},
+  {id:'coordinacion', nombre:'Coordinación', desc:'Organización de turnos, coberturas y comunicación entre campañas.', w:20, d:14, css:'#5b6b76', muebles:[['mesa',0,-1],['silla',-3,2],['silla',3,2]]},
+  {id:'juntas', nombre:'Sala de juntas', desc:'Reuniones de equipo y revisión de resultados.', w:22, d:14, css:'#5b6b76', muebles:[['mesaG',0,0],['silla',-4,3],['silla',4,3],['silla',-4,-3],['silla',4,-3]]},
+  {id:'descanso', nombre:'Descanso', desc:'Pausa y descanso entre turnos.', w:18, d:14, css:'#5b6b76', muebles:[['sofa',-4,2],['sofa',4,2],['mesa',0,-3]]}
+];
+
+/* ============ LAYOUT del piso ============
+   El tamaño de cada zona de campaña es acorde a su número de
+   asesores: área ∝ n. Columnas por raíz cuadrada de n (la rejilla
+   se mantiene casi cuadrada) y profundidad por filas; mínimo 12×12
+   para que la zona de 1 asesor (BIMBO) siga visible y clicable.
+   El espacio que se libera lo ocupan las áreas de campaña (fila
+   inferior, cerca, donde se ven grandes y se pican fácil).
+   Filas: 3 grandes arriba, 5 chicas en medio, 6 áreas abajo.
+   MUNDO se calcula desde el layout (fila más ancha + márgenes;
+   suma de filas + pasillos + márgenes): el tablero crece con
+   lo que hay que dibujar, no al revés. */
+var MUNDO={w:0,d:0};
+var ZONAS=[]; /* {cartera, x,z,w,d, desks:[{x,z,asesor}]} */
+var AREAS_POS=[]; /* {area, x,z,w,d} */
+var PASILLOS_Z=[]; /* z de los pasillos entre filas (plantas y caminantes) */
+/* Layout del piso a partir de los ASESORES en vivo. Se calcula UNA
+   vez, al llegar el JSON válido (antes de __construirEscena): con
+   ASESORES vacío no hay zonas ni escritorios que dibujar. */
+/* ============ LAYOUT del piso ============
+   Filas: BNPL M1 arriba (4×4, 16 asesores), BNPL M2 + PL M1 en medio
+   y las 6 áreas abajo. El tamaño de cada zona es acorde a su rejilla
+   (ZONA_REJILLA, igual que el piso 2D). MUNDO se calcula desde el
+   layout: el tablero crece con lo que hay que dibujar, no al revés. */
+function calcularLayout(){
+  if(ZONAS.length) return; /* ya calculado */
+  var GAP=3, GAP_FILA=4, MARGEN=4;
+  function zonaTam(zid){
+    var rj=ZONA_REJILLA[zid];
+    return {cols:rj.cols, rows:rj.rows, w:Math.max(12,7+(rj.cols-1)*8), d:Math.max(12,6.6+(rj.rows-1)*5+4.6)};
+  }
+  var filas=[
+    ['M1'].map(function(cid){
+      var c=CARTERAS.filter(function(x){return x.id===cid})[0];
+      var t=zonaTam(c.id);
+      return {kind:'zona', ref:c, w:t.w, d:t.d, cols:t.cols, rows:t.rows};
+    }),
+    ['M2','PL'].map(function(cid){
+      var c=CARTERAS.filter(function(x){return x.id===cid})[0];
+      var t=zonaTam(c.id);
+      return {kind:'zona', ref:c, w:t.w, d:t.d, cols:t.cols, rows:t.rows};
+    }),
+    AREAS.map(function(a){ return {kind:'area', ref:a, w:a.w, d:a.d}; })
+  ];
+  var anchoFila=filas.map(function(items){
+    var w=0; items.forEach(function(it){ w+=it.w; }); return w+GAP*(items.length-1);
+  });
+  var profFila=filas.map(function(items){
+    var d=0; items.forEach(function(it){ if(it.d>d) d=it.d; }); return d;
+  });
+  MUNDO.w=Math.max.apply(null,anchoFila)+2*MARGEN;
+  MUNDO.d=profFila.reduce(function(s,d){return s+d;},0)+GAP_FILA*(filas.length-1)+2*MARGEN;
+  var zTop=-MUNDO.d/2+MARGEN;
+  filas.forEach(function(items,fi){
+    var aw=anchoFila[fi], pd=profFila[fi];
+    var x=-aw/2, zc=zTop+pd/2;
+    items.forEach(function(it){
+      var cx=x+it.w/2;
+      if(it.kind==='zona'){
+        var zona={cartera:it.ref, x:cx, z:zc, w:it.w, d:it.d, desks:[]};
+        var gx=it.cols>1?(it.w-7)/(it.cols-1):0;
+        var gz=it.rows>1?(it.d-11.2)/(it.rows-1):0;
+        var miembros=ASESORES.filter(function(a){return a.cartera===it.ref.id});
+        miembros.forEach(function(a,i){
+          var col=i%it.cols, row=Math.floor(i/it.cols);
+          var dx=it.cols===1?cx:zona.x-zona.w/2+3.5+col*gx;
+          var dz=it.rows===1?zc+1.2:zona.z-zona.d/2+6.6+row*gz;
+          zona.desks.push({x:dx,z:dz,asesor:a.id}); a.desk={x:dx,z:dz,zona:ZONAS.length};
+        });
+        ZONAS.push(zona);
+      } else {
+        AREAS_POS.push({area:it.ref, x:cx, z:zc, w:it.w, d:it.d});
+      }
+      x+=it.w+GAP;
+    });
+    if(fi<filas.length-1) PASILLOS_Z.push(zTop+pd+GAP_FILA/2);
+    zTop+=pd+GAP_FILA;
+  });
+}
+
+/* ============ UI: filtro por cartera y ficha del asesor ============ */
+var filtro=null, modo='fantasma', seleccionado=null, areaSeleccionada=null;
+/* B cerrarFicha (2026-12-01): enfoqueFicha marca si el enfoque actual vino
+   del flujo de la ficha (buscador o botón «Enfocar en el piso»). Solo entonces
+   cerrarFicha() restaura la vista general; el zoom/arrastre manual del usuario
+   (rueda/arrastre) la limpia, para no robarle su encuadre. */
+var enfoqueFicha=false;
+var $=function(s){return document.querySelector(s)};
+
+/* modo fijo 'fantasma': ya no hay botones Fantasma/Aislar. La ficha
+   ("Filtrar su cartera") usa este mismo camino vía setFiltro. */
+function setFiltro(id){
+  filtro=id;
+  if(window.__onFiltro) window.__onFiltro();
+  if(id && window.__enfocarZona) window.__enfocarZona(id);
+  if(!id && window.__vistaGeneral) window.__vistaGeneral();
+}
+
+function fmtPct1(n){ return String(n).replace('.',','); }
+function sindatoHtml(){ return '<span class="sindato">sin dato</span>'; }
+function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd></div>'; }
+
+/* Desglose por asesor — ÚNICA fuente de verdad: la vista de ficha
+   del panel lateral usa este mismo render.
+   Reales (por_asesor del JSON en vivo): atendidas, demoradas, TMO +
+   composición, NPS, encuestas NPS, transferidas, FCR y ocupación
+   por asesor, más % espera > 20 s, ASA, espera media y NS (de Call
+   Detail: tiempo de espera de las llamadas contestadas por cada
+   usuario; NS = contestadas ≤20 s / total contestadas). Si el JSON
+   trae esos cuatro campos en null, se muestran como "sin dato".
+   Recibidas, % atendidas y abandonadas NO existen por asesor
+   (la llamada abandonada no tiene login atribuible): por orden de
+   Jonathan (2026-12-01) ya NO se muestran en la ficha. Nunca
+   estimado ni derivado. */
+/* ---------- Misiones del periodo del asesor en su ficha ----------
+   1 punto por misión cumplida. Guarda de volumen: con menos de 10
+   días con llamadas la misión NO se evalúa ni da puntos («muestra
+   chica»); el valor medido sí se muestra, sin ✓/✕. Los 3 sin datos
+   del periodo no se evalúan. Metas fijadas por el comité (el libro
+   solo trae la de llamadas, 4.000/día; conexión 4,0 %, efectividad
+   50 % y tasa 10 % son metas redondas por encima del equipo, que
+   está en 3,2 % / 44,8 % / 8,8 %): si el estándar unificado define
+   umbrales de cobranza saliente, manda el estándar.
+   Máximo computable hoy: 4 puntos por asesor (la misión de llamadas
+   no la cumple nadie: el mejor llega a 84,1 %). */
+var MEDALLA_EMOJI={1:'🥇',2:'🥈',3:'🥉',4:'4º',5:'5º'};
+/* Insignia por puntos: 1 Bronce, 2 Plata, 3 Oro. */
+var NIVELES_INSIGNIA=[{min:1,nivel:'bronce',nombre:'Bronce'},{min:2,nivel:'plata',nombre:'Plata'},{min:3,nivel:'oro',nombre:'Oro'}];
+var GUARDA_DIAS=10; /* días con llamadas: unificado con Portada y Examen; mismo conjunto elegible porque nadie tiene 7-9 días */
+function esElegible(a){ return !!(a && !a.sinDatos && (a.dias||0)>=GUARDA_DIAS); }
+function top5PagoHoraLista(){
+  var elegibles=ASESORES.filter(esElegible);
+  elegibles.sort(function(x,y){ return y.pagoHora-x.pagoHora; });
+  return elegibles.slice(0,5);
+}
+function esTop5PagoHora(a){
+  if(!esElegible(a)) return false;
+  return top5PagoHoraLista().some(function(x){ return x.id===a.id; });
+}
+function misionesAsesor(a){
+  if(!a) return null;
+  if(a.sinDatos) return {sinDatos:true, chica:false, lista:[], evaluables:0, puntos:null};
+  var chica=(a.dias||0)<GUARDA_DIAS;
+  function mk(id,lab,val,ok){ return {id:id,lab:lab,val:val,ok:chica?null:ok}; }
+  var lista=[
+    mk('llamadas','Meta de llamadas ≥ 100 % (4.000/día)', fmtPct1(a.cumplimiento.toFixed(1))+' %', a.cumplimiento>=100),
+    mk('conexion','% conexión ≥ 4,0 %', fmtPct1(a.conexion.toFixed(1))+' %', a.conexion>=4.0),
+    mk('efectividad','Efectividad de promesas ≥ 50 %', fmtPct1(a.efectividad.toFixed(1))+' %', a.efectividad>=50),
+    mk('tasa','Tasa de recuperación ≥ 10 %', fmtPct1(a.tasa.toFixed(1))+' %', a.tasa>=10),
+    mk('pago_hora','Pago por hora: top 5 del equipo', fmtMoney(a.pagoHora)+' /h', esTop5PagoHora(a))
+  ];
+  var evaluables=0, puntos=0;
+  lista.forEach(function(m){ if(m.val!==null){ evaluables++; if(m.ok) puntos++; } });
+  return {sinDatos:false, chica:chica, lista:lista, evaluables:evaluables, puntos:chica?null:puntos};
+}
+function puntosAsesor(a){
+  var ms=misionesAsesor(a); if(!ms) return null;
+  return ms.puntos;
+}
+function contenidoInsignias(a){
+  var ins=insigniaDe(a);
+  if(!ins) return '';
+  var h='';
+  if(ins.nombre){
+    h+='<div class="insignia-row"><span class="medallon '+ins.nivel+'">'+ins.puntos+'</span><span>'+ins.nombre+' · '+ins.puntos+' puntos</span>';
+    h+= ins.siguiente?('<span class="sig">'+ins.falta+(ins.falta===1?' punto':' puntos')+' para '+ins.siguiente.nombre+'</span>'):'<span class="sig">Nivel máximo</span>';
+    h+='</div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
+  } else {
+    h+='<div class="insignia-row"><span class="sig">Sin insignia todavía · '+ins.puntos+' puntos (1 punto para Bronce)</span></div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
+  }
+  var meds=medallasDe(a);
+  if(meds.length){
+    h+='<div class="medallas-row">'+meds.map(function(m){ return '<span>'+MEDALLA_EMOJI[m.rango]+' '+m.etiqueta+'</span>'; }).join('')+'</div>';
+  }
+  return h;
+}
+function contenidoMisionesAsesor(a){
+  var ms=misionesAsesor(a);
+  if(!ms) return '<div class="misiones-asesor"><h3>Misiones del periodo</h3><p class="empty">Sin dato todavía: el piso aún no trae asesores.</p></div>';
+  if(ms.sinDatos) return '<div class="misiones-asesor"><h3>Misiones del periodo · sin datos del periodo</h3><p class="empty">Sin datos del periodo 1–19 oct 2026: las misiones no se evalúan para este asesor.</p></div>';
+  /* La selección arranca en la primera misión no cumplida (✕ o sin
+     dato); si todas las evaluables están cumplidas, arranca en la
+     primera (Meta de llamadas). */
+  var ini=0; ms.lista.some(function(m,i){ if(m.val===null||m.ok===null||!m.ok){ ini=i; return true; } return false; });
+  var corto={llamadas:'Llam.',conexion:'Conex.',efectividad:'Efect.',tasa:'Tasa',pago_hora:'$/h'};
+  var h='<div class="misiones-asesor"><h3>Misiones del periodo'+(ms.chica?' · muestra chica ('+fmt(a.dias)+' días con llamadas)':' · '+ms.puntos+' de '+ms.evaluables+' · '+ms.puntos+(ms.puntos===1?' punto':' puntos'))+'</h3>';
+  h+=contenidoInsignias(a);
+  if(ms.chica){
+    if(a.dias===0&&a.llamadas===0) h+='<p class="empty">Sin llamadas en el periodo: con 0 días con llamadas las misiones no se evalúan ni dan puntos (guarda de volumen).</p>';
+    else h+='<p class="empty">Muestra chica: con menos de 10 días con llamadas las misiones no se evalúan ni dan puntos (guarda de volumen).</p>';
+  }
+  h+='<div class="misiones-seg" role="group" aria-label="Misiones del periodo">';
+  ms.lista.forEach(function(m,i){
+    var est=m.val===null?'sindato':(m.ok===null?'sindato':(m.ok?'ok':'no'));
+    var mk=m.val===null?'–':(m.ok===null?'–':(m.ok?'✓':'✕'));
+    h+='<button type="button" data-mision-seg="'+i+'" class="'+est+'" aria-pressed="'+(i===ini?'true':'false')+'">'+(corto[m.id]||m.id)+'<span class="mk">'+mk+'</span></button>';
+  });
+  h+='</div>';
+  ms.lista.forEach(function(m,i){
+    var valHtml;
+    if(m.val===null){
+      valHtml=sindatoHtml();
+    } else if(m.ok===null){
+      valHtml='<b class="mono">'+m.val+'</b> <span class="sindato">muestra chica</span>';
+    } else {
+      valHtml='<b class="mono">'+m.val+'</b> '+(m.ok?'<span class="ok">✓</span>':'<span class="no">✕</span>');
+    }
+    h+='<div class="mision'+(i===ini?' sel':'')+'" data-mision-det="'+i+'"><span class="lab">'+m.lab+'</span><span class="val">'+valHtml+'</span></div>';
+  });
+  h+='<p class="empty">Periodo 1–19 oct 2026 · 1 punto por misión cumplida.</p></div>';
+  return h;
+}
+function contenidoFicha(a){
+  var c=carteraDe(a.cartera);
+  var h='<div class="ficha"><div class="who"><div class="avatar" style="background:'+c.css+'">'+inicialesFicha(a)+'</div>'+
+    '<div><h2>'+escHtml(displayName(a))+(a.nombre?'':' <span class="sindato">· sin nombre</span>')+'</h2><div class="cart">Lugar '+a.rank+' de '+ASESORES.length+' por monto recuperado · Canal '+c.nombre+' · Código '+a.code+' · Login '+escHtml(a.login)+'</div></div></div>';
+  if(a.sinDatos){
+    h+='<span class="estado" style="background:'+a.sem.color+'">● Sin datos del periodo</span>'+
+    contenidoMisionesAsesor(a)+
+    '<dl class="kv">'+
+    filaKv('Login', '<b class="mono">'+escHtml(a.login)+'</b>')+
+    filaKv('Canales', escHtml(a.canales.join(' · ')))+
+    filaKv('Grupo dominante', a.grupoDominante?('<b class="mono">'+escHtml(a.grupoDominante)+'</b>'):sindatoHtml())+
+    filaKv('Cohorte por antigüedad', a.cohorte?escHtml(a.cohorte):sindatoHtml())+
+    '</dl>'+
+    '<p class="empty">Sin datos del periodo 1–19 oct 2026: este asesor no tiene filas en el resumen diario del libro. Se muestra igual que los demás: nadie se quita del piso.</p>';
+  } else {
+    h+='<span class="estado" style="background:'+a.sem.color+'">● '+a.sem.label+' · '+fmtPct1(a.cumplimiento.toFixed(1))+' % de meta</span>'+
+    contenidoMisionesAsesor(a)+
+    '<dl class="kv">'+
+    filaKv('Llamadas', '<b class="mono">'+fmt(a.llamadas)+'</b>')+
+    filaKv('Contestadas', '<b class="mono">'+fmt(a.contestadas)+'</b>')+
+    filaKv('% conexión', '<b class="mono">'+fmtPct1(a.conexion.toFixed(1))+' %</b>')+
+    filaKv('Cumplimiento de meta', cumplConDias(a))+
+    filaKv('Monto recuperado', '<b class="mono">'+fmtMoney(a.monto)+'</b>')+
+    filaKv('Promesas', '<b class="mono">'+fmt(a.promesas)+'</b> ('+fmtMoney(a.montoPromesas)+' prometido)')+
+    filaKv('Efectividad de promesas', '<b class="mono">'+fmtPct1(a.efectividad.toFixed(1))+' %</b>')+
+    filaKv('Pago por llamada', '<b class="mono">'+fmtMoney(a.pagoLlamada)+'</b>')+
+    filaKv('Pago por hora', '<b class="mono">'+fmtMoney(a.pagoHora)+'</b>')+
+    filaKv('Días con llamadas', '<b class="mono">'+fmt(a.dias)+'</b> de 16 del periodo')+
+    filaKv('Cohorte por antigüedad', a.cohorte?escHtml(a.cohorte):sindatoHtml())+
+    filaKv('Canales', escHtml(a.canales.join(' · ')))+
+    filaKv('Grupo dominante', a.grupoDominante?('<b class="mono">'+escHtml(a.grupoDominante)+'</b>'):sindatoHtml())+
+    '</dl>'+
+    '<p class="empty">Meta: 4.000 llamadas/día por asesor. Cumplimiento = llamadas / (4.000 × días con llamadas), tope 100 %. Estado: '+(a.estadoMeta||'sin dato')+'.</p>';
+  }
+  h+='<div class="actions"><button class="tbtn" data-accion="enfocar">Enfocar en el piso</button><button class="tbtn" data-accion="zona">Filtrar su canal</button></div></div>';
+  return h;
+}
+function cablearFicha(cont,a){
+  var bE=cont.querySelector('[data-accion="enfocar"]');
+  if(bE) bE.onclick=function(){ if(a.desk && window.__enfocarAsesor){ enfoqueFicha=true; window.__enfocarAsesor(a.id); } };
+  var bC=cont.querySelector('[data-accion="zona"]');
+  if(bC) bC.onclick=function(){ setFiltro(a.cartera); };
+  var segs=cont.querySelectorAll('[data-mision-seg]');
+  segs.forEach(function(b){
+    b.onclick=function(){
+      var i=b.getAttribute('data-mision-seg');
+      segs.forEach(function(x){ x.setAttribute('aria-pressed', x===b?'true':'false'); });
+      cont.querySelectorAll('[data-mision-det]').forEach(function(d){
+        if(d.getAttribute('data-mision-det')===i) d.classList.add('sel'); else d.classList.remove('sel');
+      });
+    };
+  });
+}
+/* ---------- Ficha anclada junto al lugar picado ----------
+   El panel (.side) es un overlay absoluto dentro de .scene-wrap: nunca
+   mueve el scroll de la página. Al abrirse se coloca junto al escritorio
+   picado (a la derecha si cabe, si no a la izquierda, si no centrada
+   sobre él), siempre dentro del lienzo. En móvil es hoja inferior
+   (la media query de .side) y no se ancla. Sin WebGL no hay proyección
+   del escritorio: la ficha queda arriba a la derecha, como en INTER. */
+function posicionarFicha(a){
+  var aside=document.querySelector('.side'); if(!aside) return;
+  if(window.innerWidth<=640){ aside.style.left=''; aside.style.top=''; aside.style.right=''; return; }
+  var wrap=document.getElementById('scene-wrap'); if(!wrap) return;
+  var w=wrap.clientWidth, h=wrap.clientHeight;
+  var px=null, py=null;
+  if(a && a.desk && typeof window.__posPantalla==='function'){
+    var p=window.__posPantalla(a.id);
+    if(p){ px=p.x; py=p.y; }
+  }
+  aside.style.left=''; aside.style.top=''; aside.style.right='';
+  var pw=aside.offsetWidth||372, ph=aside.offsetHeight||400;
+  var left, top;
+  if(px!==null){
+    if(px+24+pw<=w-10){ left=px+24; }
+    else if(px-24-pw>=10){ left=px-24-pw; }
+    else { left=Math.max(10,Math.min(px-pw/2,w-pw-10)); }
+    top=Math.max(10,Math.min(py-ph/2,h-ph-10));
+  } else { left=w-pw-10; top=10; }
+  aside.style.left=Math.round(left)+'px'; aside.style.top=Math.round(top)+'px'; aside.style.right='auto';
+}
+window.addEventListener('resize',function(){
+  if(seleccionado!==null && ASESORES[seleccionado]) posicionarFicha(ASESORES[seleccionado]);
+});
+/* ---------- Ficha del asesor: overlay sobre el piso ----------
+   Sin ficha abierta no hay overlay y el piso ocupa toda la
+   pantalla. Al picar un asesor aparece solo su ficha. Cierra con
+   X, Esc, clic en suelo vacío o picando al mismo asesor; picar
+   otro cambia el contenido. Al cerrar también se quita el filtro
+   por cartera (ya no hay chips para quitarlo). */
+function fichaAbierta(){ return seleccionado!==null || areaSeleccionada!==null; }
+function mostrarFicha(id){
+  var a=ASESORES[id]; if(!a) return;
+  areaSeleccionada=null;
+  recientes=recientes.filter(function(x){ return x!==id; });
+  recientes.unshift(id);
+  recientes=recientes.slice(0,5);
+  var body=$('#ficha-body');
+  body.innerHTML=contenidoFicha(a);
+  cablearFicha(body,a);
+  /* Los botones salen de la ficha al pie fijo del panel: dentro del
+     área desplazable la barra sticky tapaba la última fila
+     ("Pendiente"). El pie está fuera del scroll, así que la última
+     fila se ve completa y los botones siguen siempre visibles. */
+  var ft=document.getElementById('ficha-footer');
+  ft.innerHTML='';
+  var acc=body.querySelector('.actions');
+  if(acc) ft.appendChild(acc);
+  ft.hidden=false;
+  var aside=document.querySelector('.side'); if(aside) aside.hidden=false;
+  var stage=document.querySelector('.stage'); if(stage) stage.classList.remove('sin-panel');
+  $('#vista-ficha').hidden=false;
+  $('#vista-misiones').hidden=true;
+  var bm=$('#btn-misiones'); if(bm) bm.setAttribute('aria-pressed','false');
+  /* La ficha es un overlay sobre el lienzo (ya no lo estrecha):
+     el reencuadre es un no-op si el lienzo no cambió de tamaño. */
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
+  posicionarFicha(a);
+}
+/* ---------- Ficha pequeña de un área de campaña ----------
+   Solo nombre + para qué es. SIN cifras: las áreas no tienen
+   métricas en el JSON (no son campañas con asesores). Sin botones
+   de acción: el pie queda vacío y oculto. */
+function contenidoFichaArea(ar){
+  return '<div class="ficha"><div class="who"><div class="avatar" style="background:#3d4f5a">'+iniciales(ar.nombre)+'</div>'+
+    '<div><h2>'+ar.nombre+'</h2><div class="cart">Área del piso</div></div></div>'+
+    '<p style="margin-top:12px">'+ar.desc+'</p>'+
+    '<p class="empty">Esta área no tiene métricas en el tablero: es un espacio de la operación, no una campaña con asesores.</p></div>';
+}
+function mostrarFichaArea(id){
+  var ar=AREAS.filter(function(x){return x.id===id})[0]; if(!ar) return;
+  seleccionado=null; areaSeleccionada=id;
+  var body=$('#ficha-body');
+  body.innerHTML=contenidoFichaArea(ar);
+  var ft=document.getElementById('ficha-footer');
+  if(ft){ ft.innerHTML=''; ft.hidden=true; }
+  var aside=document.querySelector('.side'); if(aside) aside.hidden=false;
+  $('#vista-ficha').hidden=false;
+  $('#vista-misiones').hidden=true;
+  var bm=$('#btn-misiones'); if(bm) bm.setAttribute('aria-pressed','false');
+  if(window.__onSeleccion) window.__onSeleccion();
+}
+function cerrarFicha(){
+  seleccionado=null; areaSeleccionada=null;
+  $('#vista-ficha').hidden=true;
+  $('#vista-misiones').hidden=true;
+  var ft=document.getElementById('ficha-footer');
+  if(ft){ ft.innerHTML=''; ft.hidden=true; }
+  var bm=$('#btn-misiones'); if(bm) bm.setAttribute('aria-pressed','false');
+  var aside=document.querySelector('.side'); if(aside) aside.hidden=true;
+  var stage=document.querySelector('.stage'); if(stage) stage.classList.add('sin-panel');
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
+  /* B cerrarFicha (2026-12-01): el filtro se quita por setFiltro(null) (antes
+     directo), que ya restaura la vista general; y si el enfoque vino del flujo
+     de la ficha, restaurar la vista general. La bandera se consume siempre,
+     para no restaurar en un cierre posterior. */
+  var restaurar=enfoqueFicha; enfoqueFicha=false;
+  if(filtro!==null){ setFiltro(null); }
+  else if(restaurar && window.__vistaGeneral){ window.__vistaGeneral(); }
+  if(window.__onSeleccion) window.__onSeleccion();
+}
+document.getElementById('ficha-close').onclick=function(){ cerrarFicha(); };
+document.addEventListener('keydown',function(ev){
+  if(ev.key==='Escape'){
+    if(proyeccion){ detenerProyeccion(); return; }
+    if(buscadorAbierto()){ cerrarBuscador(); return; }
+    if(misionesAbiertas()) cerrarMisiones();
+    else if(fichaAbierta()) cerrarFicha();
+    return;
+  }
+  if((ev.key==='/'||(ev.key==='k'&&ev.ctrlKey)) && !buscadorAbierto()){
+    var ae=document.activeElement;
+    if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')) return;
+    ev.preventDefault(); abrirBuscador();
+  }
+});
+
+/* ============ MISIONES DEL PERIODO (EQUIPO) ============
+   Las 5 misiones TikTok (§4.3) con su conteo de equipo entre los
+   elegibles (guarda ≥10 días con llamadas, 13 elegibles). Debajo,
+   el Top 5 por puntos y las medallas Top 5 por pago. */
+function etiquetaPeriodo(){
+  var v=window.__tiktokVivo;
+  if(v&&v.estado==='vivo'&&v.actualizadoISO){
+    var m=/T(\d{2}):(\d{2})/.exec(v.actualizadoISO);
+    return 'en vivo · actualizado '+(m?m[1]+':'+m[2]:v.actualizadoISO);
+  }
+  return 'foto fija 1–19 oct 2026';
+}
+function contenidoMisiones(){
+  var elegibles=ASESORES.filter(esElegible);
+  var n=elegibles.length;
+  var top5h=top5PagoHoraLista();
+  var defs=[
+    {id:'llamadas', lab:'Meta de llamadas ≥ 100 % (4.000/día)', base:elegibles, cuenta:function(a){ return a.cumplimiento>=100; }},
+    {id:'conexion', lab:'% conexión ≥ 4,0 %', base:elegibles, cuenta:function(a){ return a.conexion>=4.0; }},
+    {id:'efectividad', lab:'Efectividad de promesas ≥ 50 %', base:elegibles, cuenta:function(a){ return a.efectividad>=50; }},
+    {id:'tasa', lab:'Tasa de recuperación ≥ 10 %', base:elegibles, cuenta:function(a){ return a.tasa>=10; }},
+    {id:'pago_hora', lab:'Pago por hora: top 5 del equipo', base:elegibles, cuenta:function(a){ return top5h.some(function(x){ return x.id===a.id; }); }}
+  ];
+  var h='';
+  defs.forEach(function(d){
+    var ok=0; d.base.forEach(function(a){ if(d.cuenta(a)) ok++; });
+    h+='<div class="mision"><span class="lab">'+d.lab+'</span><span class="val"><b class="mono">'+ok+' de '+d.base.length+'</b></span></div>';
+  });
+  h+='<p class="empty">Guarda de volumen: solo asesores con ≥10 días con llamadas ('+n+' elegibles de '+ASESORES.length+'). 3 sin datos del periodo; 6 con muestra chica (menos de 10 días). La misión de llamadas no la cumple nadie: el mejor llega a 84,1 % de la meta.</p>';
+  var top=top5Puntos();
+  h+='<h3>Top 5 por puntos</h3>';
+  if(top&&top.length){
+    top.forEach(function(x,i){
+      h+='<div class="mision"><span class="lab">'+(i+1)+'. '+escHtml(displayName(x.a))+'</span><span class="val"><b class="mono">'+x.p+(x.p===1?' punto':' puntos')+'</b></span></div>';
+    });
+  } else h+='<p class="empty">Sin puntos todavía.</p>';
+  h+='<h3>Medallas Top 5 por pago</h3>';
+  var med=top5Pago();
+  med.forEach(function(x,i){
+    h+='<div class="mision"><span class="lab">'+MEDALLA_EMOJI[i+1]+' '+(i+1)+'º por pago</span><span class="val">'+escHtml(displayName(x.a))+' · <b class="mono">'+fmtMoney(x.a.monto)+'</b></span></div>';
+  });
+  return h;
+}
+function repintarMisiones(){
+  var body=$('#misiones-body'); if(body) body.innerHTML=contenidoMisiones();
+  var tot=$('#misiones-total');
+  if(tot){
+    var elegibles=ASESORES.filter(esElegible);
+    var ok=0, ev=0;
+    elegibles.forEach(function(a){
+      var ms=misionesAsesor(a);
+      if(!ms) return;
+      ms.lista.forEach(function(m){ if(m.val!==null){ ev++; if(m.ok) ok++; } });
+    });
+    tot.textContent = ev ? ('Periodo · '+etiquetaPeriodo()+' · Total: '+ok+' de '+ev+' misiones evaluables · '+elegibles.length+' asesores elegibles') : ('Periodo · '+etiquetaPeriodo()+' · sin dato todavía');
+  }
+}
+function misionesAbiertas(){ var v=$('#vista-misiones'); return !!v&&!v.hidden; }
+function mostrarMisiones(){
+  repintarMisiones();
+  var ft=document.getElementById('ficha-footer');
+  if(ft){ ft.innerHTML=''; ft.hidden=true; }
+  var aside=document.querySelector('.side'); if(aside){ aside.hidden=false; aside.style.left=''; aside.style.top=''; aside.style.right=''; }
+  var stage=document.querySelector('.stage'); if(stage) stage.classList.remove('sin-panel');
+  $('#vista-ficha').hidden=true;
+  $('#vista-misiones').hidden=false;
+  var b=$('#btn-misiones'); if(b) b.setAttribute('aria-pressed','true');
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
+}
+function cerrarMisiones(){
+  $('#vista-misiones').hidden=true;
+  var aside=document.querySelector('.side'); if(aside) aside.hidden=true;
+  var stage=document.querySelector('.stage'); if(stage) stage.classList.add('sin-panel');
+  var b=$('#btn-misiones'); if(b) b.setAttribute('aria-pressed','false');
+  if(window.__redimensionarPiso) window.__redimensionarPiso();
+}
+document.getElementById('misiones-close').onclick=function(){ cerrarMisiones(); };
+document.getElementById('btn-misiones').onclick=function(){
+  if(misionesAbiertas()) cerrarMisiones(); else mostrarMisiones();
+};
+/* ============ TOP 5 POR PUNTOS ============
+   1 punto por misión cumplida (misionesAsesor). Solo asesores
+   elegibles (≥10 días con llamadas): los 6 de muestra chica y los
+   3 sin datos no entran, aunque su % sea alto con pocos días.
+   Desempate: más monto recuperado. */
+function top5Puntos(){
+  var lista=ASESORES.map(function(a){ return {a:a, p:puntosAsesor(a)}; });
+  lista=lista.filter(function(x){ return x.p!==null; });
+  if(!lista.length) return null;
+  lista.sort(function(x,y){ if(y.p!==x.p) return y.p-x.p; return y.a.monto-x.a.monto; });
+  return lista.slice(0,5);
+}
+
+/* ============ GAMIFICACIÓN: INSIGNIAS POR PUNTOS + MEDALLAS ============
+   Insignia: puntos del periodo (misionesAsesor/puntosAsesor): 1 Bronce,
+   2 Plata, 3 Oro (el máximo computable hoy es 4; nadie llega a 3
+   porque la misión de llamadas da 0 a todos). Sin puntos evaluables
+   (muestra chica o sin datos) no hay insignia.
+   Medallas: Top 5 por monto recuperado del periodo (guarda ≥10 días):
+   1º oro, 2º plata, 3º bronce, 4º y 5º con su lugar. La estrella 3D
+   solo existe para los 3 primeros (COLORES_MEDALLA solo tiene 1–3);
+   el 4º y 5º se muestran en ficha y panel, sin estrella. Todo
+   determinista desde tiktok.json. */
+function insigniaDe(a){
+  var p=puntosAsesor(a); if(p===null) return null;
+  var niv=null, i;
+  for(i=0;i<NIVELES_INSIGNIA.length;i++){ if(p>=NIVELES_INSIGNIA[i].min) niv=NIVELES_INSIGNIA[i]; }
+  var sig=null;
+  if(!niv) sig=NIVELES_INSIGNIA[0];
+  else if(niv!==NIVELES_INSIGNIA[NIVELES_INSIGNIA.length-1]) sig=NIVELES_INSIGNIA[NIVELES_INSIGNIA.indexOf(niv)+1];
+  return {puntos:p, nivel:niv?niv.nivel:null, nombre:niv?niv.nombre:null,
+    siguiente:sig, progreso:sig?(p/sig.min):1, falta:sig?(sig.min-p):0};
+}
+var MEDALLAS=null; /* {fuente:'periodo', porAsesor:{id:[{cat,rango,etiqueta}]}} */
+function top5Pago(){
+  var lista=ASESORES.filter(esElegible);
+  lista.sort(function(x,y){ return y.monto-x.monto; });
+  return lista.slice(0,5).map(function(a){ return {a:a}; });
+}
+function calcularMedallas(){
+  var porAsesor={};
+  top5Pago().forEach(function(x,i){
+    var a=x.a;
+    (porAsesor[a.id]=porAsesor[a.id]||[]).push({cat:'pago', rango:i+1, etiqueta:(i+1)+'º por pago'});
+  });
+  var res={fuente:'periodo', porAsesor:porAsesor};
+  if(ASESORES.length) MEDALLAS=res; /* sin asesores aún: no cachear vacío */
+  return res;
+}
+function medallasDe(a){
+  if(!MEDALLAS) calcularMedallas();
+  return (MEDALLAS&&MEDALLAS.porAsesor[a.id])||[];
+}
+function mejorMedalla(a){
+  /* Solo rango 1–3 lleva estrella 3D (COLORES_MEDALLA no tiene 4–5). */
+  var ms=medallasDe(a).filter(function(m){ return m.rango<=3; });
+  if(!ms.length) return null;
+  var mejor=ms[0]; ms.forEach(function(m){ if(m.rango<mejor.rango) mejor=m; });
+  return mejor;
+}
+/* Lectura para verificación (pruebas): insignias y medallas tal como
+   las calcula la página, por asesor. */
+window.__gamificacion=function(){
+  if(!MEDALLAS) calcularMedallas();
+  return {fuente:MEDALLAS?MEDALLAS.fuente:null, asesores:ASESORES.map(function(a){
+    var ins=insigniaDe(a);
+    return {id:a.id, login:a.login||null, nombre:a.nombre,
+      puntos:ins?ins.puntos:null, nivel:ins?ins.nivel:null,
+      medallas:medallasDe(a)};
+  })};
+};
+
+/* ---------- Medallón y estrella en el piso 3D ----------
+   Texturas canvas 2D compartidas por nivel/rango; cada sprite lleva
+   su propio material (clon) para que el atenuado por asesor (filtro
+   / Apoyo) lo atenúe con el resto. Los sprites flotan SOBRE la cabeza
+   (y≈2.55): nunca tapan pelo, ropa ni diadema. */
+var _texMedallon={}, _texEstrella={};
+var COLORES_INSIGNIA={bronce:{fondo:'#b0793f',borde:'#7a4d22',texto:'#ffffff'},plata:{fondo:'#c7ced4',borde:'#8a97a0',texto:'#16222b'},oro:{fondo:'#ffd166',borde:'#a67c00',texto:'#3a2c00'}};
+var COLORES_MEDALLA={1:{fondo:'#ffd166',borde:'#a67c00'},2:{fondo:'#d7dde2',borde:'#8a97a0'},3:{fondo:'#c98a4b',borde:'#7a4d22'}};
+function texturaMedallon(nivel,puntos){
+  var k=nivel+'-'+puntos;
+  if(_texMedallon[k]) return _texMedallon[k];
+  var c=COLORES_INSIGNIA[nivel];
+  var cv=document.createElement('canvas'); cv.width=128; cv.height=128;
+  var x=cv.getContext('2d');
+  x.beginPath(); x.arc(64,64,58,0,7); x.fillStyle=c.fondo; x.fill();
+  x.lineWidth=8; x.strokeStyle=c.borde; x.stroke();
+  x.fillStyle=c.texto; x.font='800 62px Archivo, sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  x.fillText(String(puntos),64,68);
+  var t=new THREE.CanvasTexture(cv); _texMedallon[k]=t; return t;
+}
+function texturaEstrella(rango){
+  if(_texEstrella[rango]) return _texEstrella[rango];
+  var c=COLORES_MEDALLA[rango];
+  var cv=document.createElement('canvas'); cv.width=128; cv.height=128;
+  var x=cv.getContext('2d');
+  x.beginPath();
+  for(var i=0;i<10;i++){
+    var r=i%2?26:56, ang=-Math.PI/2+i*Math.PI/5;
+    var px=64+r*Math.cos(ang), py=64+r*Math.sin(ang);
+    if(i===0) x.moveTo(px,py); else x.lineTo(px,py);
+  }
+  x.closePath(); x.fillStyle=c.fondo; x.fill();
+  x.lineWidth=6; x.strokeStyle=c.borde; x.stroke();
+  var t=new THREE.CanvasTexture(cv); _texEstrella[rango]=t; return t;
+}
+/* ---------- Plaquita con el primer nombre (2026-11-30, Jonathan) ----------
+   Primer nombre = primera palabra de a.nombre (KAREN de «KAREN FERNANDA
+   CARRIZOSA PALACIOS»). Sin desambiguación: hay varias KAREN y sus placas
+   dicen lo mismo; la ficha y el buscador ya desambiguan. Sin nombre no
+   hay placa. Píldora blanca con texto oscuro en negrita (Archivo,
+   mayúsculas), sprite canvas como el medallón, a la DERECHA del medallón
+   (o de la estrella, si es el icono más a la derecha) a la misma altura
+   (y=2.55); si no hay ni medallón ni estrella, centrada en x=0. El borde
+   derecho nunca pasa de ~3.8 unidades del centro del asesor.
+   (2026-12-01 R2: placa más grande — alto PLACA_ALTO, tope PLACA_TOPE —
+   para que el primer nombre se lea también en las filas traseras.) */
+function primerNombre(a){
+  if(!a) return null;
+  if(a.nombre){ var n=String(a.nombre).trim().split(/\s+/)[0]; return n||null; }
+  if(a.login) return a.login;
+  return 'SIN DATO';
+}
+var PLACA_ALTO=1.3, PLACA_TOPE=5.2; /* R2: alto y tope derecho de la placa (u) */
+var _texPlaca={}, _aspectoPlaca={};
+function texturaPlaca(nombre){
+  if(_texPlaca[nombre]) return _texPlaca[nombre];
+  var cv=document.createElement('canvas'); cv.height=112;
+  var x=cv.getContext('2d');
+  var tam=64;
+  x.font='800 '+tam+'px Archivo, sans-serif';
+  var tw=x.measureText(nombre.toUpperCase()).width;
+  while(tw>340&&tam>36){ tam-=4; x.font='800 '+tam+'px Archivo, sans-serif'; tw=x.measureText(nombre.toUpperCase()).width; }
+  cv.width=Math.ceil(tw)+56; /* padding 28 a cada lado */
+  x=cv.getContext('2d');
+  x.font='800 '+tam+'px Archivo, sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  var r=50;
+  x.beginPath();
+  x.moveTo(r,2); x.arcTo(cv.width-2,2,cv.width-2,110,r); x.arcTo(cv.width-2,110,2,110,r);
+  x.arcTo(2,110,2,2,r); x.arcTo(2,2,cv.width-2,2,r); x.closePath();
+  x.fillStyle='#ffffff'; x.fill();
+  x.lineWidth=3; x.strokeStyle='rgba(0,0,0,.25)'; x.stroke();
+  x.fillStyle='#16222b';
+  x.fillText(nombre.toUpperCase(),cv.width/2,58);
+  var t=new THREE.CanvasTexture(cv); _texPlaca[nombre]=t; _aspectoPlaca[nombre]=cv.width/112; return t;
+}
+function refrescarSpriteInsignia(o,a){
+  var ins=insigniaDe(a);
+  if(ins&&ins.nivel){ o.badge.visible=true; o.badgeMat.map=texturaMedallon(ins.nivel,ins.puntos); o.badgeMat.needsUpdate=true; }
+  else o.badge.visible=false;
+  var mm=mejorMedalla(a);
+  if(mm){ o.star.visible=true; o.starMat.map=texturaEstrella(mm.rango); o.starMat.needsUpdate=true; }
+  else o.star.visible=false;
+  /* Con un solo icono va centrado; con dos, lado a lado. */
+  var n=(o.badge.visible?1:0)+(o.star.visible?1:0);
+  o.badge.position.x=(n===2)?-0.5:0;
+  o.star.position.x=(n===2)?0.5:0;
+  /* Plaquita con el primer nombre, a la derecha del icono más a la
+     derecha (medallón o estrella), a la misma altura; sin iconos,
+     centrada. El medallón y la estrella no se mueven. */
+  var pn=primerNombre(a);
+  if(pn){
+    o.placa.visible=true;
+    o.placaMat.map=texturaPlaca(pn); o.placaMat.needsUpdate=true;
+    var anchoPlaca=PLACA_ALTO*(_aspectoPlaca[pn]||1.5);
+    var ancla=null; /* borde derecho del icono más a la derecha */
+    if(o.badge.visible&&o.star.visible) ancla=0.5+0.4;
+    else if(o.badge.visible) ancla=0.525;
+    else if(o.star.visible) ancla=0.4;
+    if(ancla===null){ o.placa.position.x=0; }
+    else{
+      var wMax=PLACA_TOPE-ancla-0.12; /* hueco 0.12, borde derecho tope PLACA_TOPE */
+      if(anchoPlaca>wMax) anchoPlaca=wMax;
+      o.placa.position.x=ancla+0.12+anchoPlaca/2;
+    }
+    o.placa.scale.set(anchoPlaca,PLACA_ALTO,1);
+  } else o.placa.visible=false;
+  /* Proxy de la insignia: cubre medallón, estrella y plaquita (toda la
+     fila a y=2.55) para que picar el nombre abra la ficha del asesor.
+     Sin nada visible, se oculta. */
+  var izq=null, der=null;
+  if(o.badge.visible){ izq=Math.min(izq===null?99:izq,o.badge.position.x-0.525); der=Math.max(der===null?-99:der,o.badge.position.x+0.525); }
+  if(o.star.visible){ izq=Math.min(izq===null?99:izq,o.star.position.x-0.4); der=Math.max(der===null?-99:der,o.star.position.x+0.4); }
+  if(o.placa.visible){ der=Math.max(der===null?-99:der,o.placa.position.x+o.placa.scale.x/2); if(izq===null) izq=o.placa.position.x-o.placa.scale.x/2; }
+  if(izq===null){ o.placaProxy.visible=false; }
+  else{
+    o.placaProxy.visible=true;
+    o.placaProxy.scale.set(Math.max(0.5,der-izq),PLACA_ALTO,0.6);
+    o.placaProxy.position.x=(izq+der)/2;
+  }
+}
+function crearSpriteInsignia(a){
+  var bm=new THREE.SpriteMaterial({map:texturaMedallon('bronce',3),transparent:true});
+  var badge=new THREE.Sprite(bm); badge.scale.set(1.05,1.05,1); badge.position.set(0,2.55,0.68);
+  var sm=new THREE.SpriteMaterial({map:texturaEstrella(1),transparent:true});
+  var star=new THREE.Sprite(sm); star.scale.set(0.8,0.8,1); star.position.set(0,2.55,0.68);
+  var pm=new THREE.SpriteMaterial({map:texturaPlaca('A'),transparent:true});
+  var placa=new THREE.Sprite(pm); placa.scale.set(1,PLACA_ALTO,1); placa.position.set(0,2.55,0.68);
+  /* Proxy invisible para el raycast de la insignia (medallón, estrella
+     y plaquita): los sprites no están en `clickables` y el proxy del
+     avatar solo llega hasta y=2.4, así que picar el nombre no abría la
+     ficha. Caja invisible que cubre toda la fila a y=2.55; su tamaño se
+     ajusta en refrescarSpriteInsignia, que ya conoce anchos y
+     visibilidades. Se cuelga de gAg (no del grp) para que el filtro de
+     visibilidad del raycast (p.parent.parent) mire el grupo de la zona,
+     igual que el proxy del avatar. */
+  var placaProxy=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({visible:false}));
+  placaProxy.position.set(0,2.55,0.68); placaProxy.userData.asesor=a.id;
+  var grp=new THREE.Group(); grp.add(badge); grp.add(star); grp.add(placa);
+  var o={grp:grp,badge:badge,star:star,placa:placa,placaProxy:placaProxy,badgeMat:bm,starMat:sm,placaMat:pm,mats:[bm,sm,pm]};
+  refrescarSpriteInsignia(o,a);
+  return o;
+}
+function actualizarInsignias3D(){
+  if(typeof AG3==='undefined') return;
+  AG3.forEach(function(o){ if(o.insignia) refrescarSpriteInsignia(o.insignia,o.a); });
+}
+
+/* ============ PROYECCIÓN (TV) ============ */
+/* Botón ▶ Proyección: pantalla completa y loop infinito por TODOS
+   los 22 asesores, en orden de monto recuperado. 10 s por
+   asesor. La cámara vuela al escritorio con el mismo fly-to del
+   buscador (__enfocarAsesor) y la ficha sale EN GRANDE abajo. Tras
+   el último, una diapositiva con el Top 5 por puntos (10 s) y el
+   loop vuelve a empezar. Se detiene con clic, toque o Esc: vuelve
+   al piso normal. Sin panel, sin giro automático. En el plano 2D
+   (sin WebGL) el fly-to es no-op pero la proyección avanza igual. */
+var proyeccion=null; /* {orden:[registros], idx, timer} o null */
+/* Orden del ciclo de proyección: los 22 asesores en orden de
+   monto recuperado (el ranking del piso). Sin extras: todos tienen
+   escritorio. */
+function ordenProyeccion(){
+  var orden=ASESORES.slice();
+  orden.sort(function(x,y){ return y.monto-x.monto; });
+  return orden;
+}
+function metProy(lab, valHtml){
+  return '<div class="proy-met"><div class="l">'+lab+'</div><div class="v">'+valHtml+'</div></div>';
+}
+function contenidoProyeccion(a){
+  var ms=misionesAsesor(a), pts=puntosAsesor(a);
+  var h='<h2>'+escHtml(displayName(a))+(a.nombre?'':' <span class="sindato">· sin nombre</span>')+'</h2><div class="proy-sub">Canal '+carteraDe(a.cartera).nombre+' · Lugar '+a.rank+' de '+ASESORES.length+' por monto recuperado · Código '+a.code+' · Login '+escHtml(a.login)+' · '+etiquetaPeriodo()+'</div>';
+  if(a.sinDatos){
+    h+='<div class="proy-hero">'+
+      '<div class="cel"><div class="l">Puntos</div><div class="v gold">–</div><div class="s">sin datos del periodo</div></div>'+
+      '<div class="cel"><div class="l">Cumplimiento</div><div class="v"><span class="mono">–</span></div><div class="s">sin datos del periodo</div></div>'+
+      '<div class="cel"><div class="l">Monto recuperado</div><div class="v mono">$0</div><div class="s">sin datos del periodo</div></div>'+
+      '</div>';
+    h+='<div class="proy-misiones"><div class="mision sindato">– Sin datos del periodo 1–19 oct 2026: este asesor no tiene filas en el resumen diario del libro.</div></div>';
+    return h;
+  }
+  h+='<div class="proy-hero">'+
+    '<div class="cel"><div class="l">Puntos</div><div class="v gold">'+(pts===null?'–':fmt(pts))+'</div><div class="s">'+(pts===null?'muestra chica ('+fmt(a.dias)+' días)':'de '+ms.evaluables+' misiones evaluables')+'</div></div>'+
+    '<div class="cel"><div class="l">Cumplimiento</div><div class="v"><span class="mono">'+fmtPct1(a.cumplimiento.toFixed(1))+' %</span></div><div class="s">'+(a.dias<10?'muestra chica ('+fmt(a.dias)+' días)':'meta 100 % (4.000/día)')+'</div></div>'+
+    '<div class="cel"><div class="l">Monto recuperado</div><div class="v mono">'+fmtMoney(a.monto)+'</div><div class="s">'+fmtPct1(a.part.toFixed(1))+' % del monto</div></div>'+
+    '</div>';
+  var trofeos=[];
+  var insP=insigniaDe(a);
+  if(insP&&insP.nombre) trofeos.push(({bronce:'🥉',plata:'🥈',oro:'🥇'})[insP.nivel]+' '+insP.nombre);
+  medallasDe(a).forEach(function(m){ trofeos.push(MEDALLA_EMOJI[m.rango]+' '+m.etiqueta); });
+  if(trofeos.length) h+='<div class="proy-insignias">'+trofeos.join(' · ')+'</div>';
+  h+='<div class="proy-mets">'+
+    metProy('Llamadas', '<b class="mono">'+fmt(a.llamadas)+'</b>')+
+    metProy('Contestadas', '<b class="mono">'+fmt(a.contestadas)+'</b>')+
+    metProy('% conexión', '<b class="mono">'+fmtPct1(a.conexion.toFixed(1))+' %</b>')+
+    metProy('Promesas', '<b class="mono">'+fmt(a.promesas)+'</b>')+
+    metProy('Efectividad', '<b class="mono">'+fmtPct1(a.efectividad.toFixed(1))+' %</b>')+
+    metProy('Pago por hora', '<b class="mono">'+fmtMoney(a.pagoHora)+'</b>')+
+    '</div>';
+  if(ms){
+    var CORTO={llamadas:'Meta de llamadas ≥ 100 %',conexion:'% conexión ≥ 4,0 %',efectividad:'Efectividad ≥ 50 %',tasa:'Tasa de recuperación ≥ 10 %',pago_hora:'Pago por hora: top 5'};
+    h+='<div class="proy-misiones">';
+    ms.lista.forEach(function(m){
+      var cls=m.val===null?'sindato':(m.ok===null?'sindato':(m.ok?'ok':'no'));
+      var mk=m.val===null?'–':(m.ok===null?'–':(m.ok?'✓':'✕'));
+      h+='<div class="mision '+cls+'">'+mk+' '+(CORTO[m.id]||m.lab)+'</div>';
+    });
+    h+='</div>';
+  }
+  return h;
+}
+function contenidoProyeccionTop5(){
+  var top=top5Puntos();
+  var h='<h2>Top 5 por puntos</h2><div class="proy-sub">Más puntos · Periodo '+etiquetaPeriodo()+'</div>';
+  if(!top){
+    h+='<div class="proy-puntos">Sin puntos todavía</div>';
+    return h;
+  }
+  h+='<div style="margin-top:16px">';
+  top.forEach(function(x,i){
+    var insT=insigniaDe(x.a);
+    h+='<div class="proy-top5-row"><span class="r">'+(i+1)+'.</span><span>'+escHtml(displayName(x.a))+'</span><span class="c">Canal '+carteraDe(x.a.cartera).nombre+(insT&&insT.nombre?' · 🏅 '+insT.nombre:'')+'</span><span class="p">'+x.p+(x.p===1?' punto':' puntos')+'</span></div>';
+  });
+  h+='</div>';
+  return h;
+}
+function mostrarSlideProyeccion(){
+  var o=proyeccion; if(!o) return;
+  var total=o.orden.length;
+  var esTop5=(o.idx===total); /* idx 0..total-1 asesor, total = Top 5 */
+  var elF=document.getElementById('proy-ficha');
+  var elA=document.getElementById('proy-avance');
+  var elB=document.getElementById('proy-barra-i');
+  var elS=document.getElementById('proy-semana');
+  if(elS) elS.textContent='Periodo · '+etiquetaPeriodo();
+  if(esTop5){
+    elF.innerHTML=contenidoProyeccionTop5();
+    elA.textContent='Top 5 · '+(total+1)+' / '+(total+1);
+    elB.style.width='100%';
+  } else {
+    var a=o.orden[o.idx];
+    elF.innerHTML=contenidoProyeccion(a);
+    elA.textContent=(o.idx+1)+' / '+total;
+    elB.style.width=Math.round(100*(o.idx+1)/(total+1))+'%';
+    if(a.desk && window.__enfocarAsesor) window.__enfocarAsesor(a.id);
+  }
+  var ms=(typeof window.__PROY_MS==='number'&&window.__PROY_MS>0)?window.__PROY_MS:10000;
+  o.timer=setTimeout(function(){
+    if(!proyeccion) return;
+    o.idx=(o.idx+1)%(total+1);
+    mostrarSlideProyeccion();
+  }, ms);
+}
+function iniciarProyeccion(){
+  if(proyeccion) return;
+  var orden=ordenProyeccion();
+  if(!orden.length) return;
+  if(misionesAbiertas()) cerrarMisiones();
+  else if(fichaAbierta()) cerrarFicha();
+  if(buscadorAbierto()) cerrarBuscador();
+  ocultarTooltip(); ocultarEtiqueta();
+  document.body.classList.add('proyeccion');
+  var ov=document.getElementById('proyeccion'); if(ov) ov.hidden=false;
+  var b=document.getElementById('btn-proyeccion'); if(b) b.setAttribute('aria-pressed','true');
+  proyeccion={orden:orden, idx:0, timer:null};
+  var de=document.documentElement;
+  if(de.requestFullscreen){ try{ var p=de.requestFullscreen(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+  mostrarSlideProyeccion();
+}
+function detenerProyeccion(){
+  if(!proyeccion) return;
+  clearTimeout(proyeccion.timer); proyeccion=null;
+  var ov=document.getElementById('proyeccion'); if(ov) ov.hidden=true;
+  document.body.classList.remove('proyeccion');
+  var b=document.getElementById('btn-proyeccion'); if(b) b.setAttribute('aria-pressed','false');
+  if(document.fullscreenElement && document.exitFullscreen){ try{ var p=document.exitFullscreen(); if(p&&p.catch) p.catch(function(){}); }catch(e){} }
+  if(window.__vistaGeneral) window.__vistaGeneral();
+}
+document.getElementById('btn-proyeccion').onclick=function(){ if(proyeccion) detenerProyeccion(); else iniciarProyeccion(); };
+document.getElementById('proy-salir').onclick=function(){ detenerProyeccion(); };
+document.getElementById('proyeccion').addEventListener('click',function(){ detenerProyeccion(); });
+/* Ganchos de verificación (mismo patrón que __tiktokVivo). */
+window.__misionesAsesor=function(id){ return misionesAsesor(ASESORES[id]); };
+window.__puntosAsesor=function(id){ return puntosAsesor(ASESORES[id]); };
+window.__ordenProyeccion=ordenProyeccion;
+window.__proyeccionActiva=function(){ return !!proyeccion; };
+window.__proyeccionIndice=function(){ return proyeccion?proyeccion.idx:-1; };
+window.__proyeccionIrA=function(i){ if(!proyeccion) return; clearTimeout(proyeccion.timer); proyeccion.idx=i; mostrarSlideProyeccion(); };
+window.__top5Puntos=function(){ var t=top5Puntos(); return t?t.map(function(x){ return {id:x.a.id, nombre:x.a.nombre, puntos:x.p}; }):null; };
+
+/* ============ TOOLTIP al hover + etiqueta al 1er toque ============
+   Una sola pastilla flotante: en escritorio sigue al cursor
+   (pointer-events:none, nunca tapa el clic); en táctil se ancla al
+   icono y un 2º toque (en el icono o en la etiqueta) abre la ficha.
+   Contenido: nombre + cartera + atendidas + NS (si lo hay; si no,
+   TMO). La pastilla solo existe mientras se apunta: el piso sigue
+   sin nombres permanentes. */
+var recientes=[], tooltipModo=null, etiquetaId=null, etiquetaKind=null;
+function carteraDe(id){
+  for(var i=0;i<CARTERAS.length;i++) if(CARTERAS[i].id===id) return CARTERAS[i];
+  return CARTERAS[0];
+}
+function tooltipHtml(a){
+  var c=carteraDe(a.cartera);
+  if(a.sinDatos) return '<b>'+escHtml(displayName(a))+'</b><br><span class="dot" style="background:'+c.css+'"></span> '+c.corto+' · sin datos del periodo';
+  var seg=' · '+fmtPct1(a.cumplimiento.toFixed(1))+' % de meta'+((a.dias||0)<10?' · muestra chica':'');
+  return '<b>'+escHtml(displayName(a))+'</b><br><span class="dot" style="background:'+c.css+'"></span> '+c.corto+' · '+fmt(a.llamadas)+' llam.'+seg;
+}
+function posicionarTooltip(div,x,y){
+  var wrap=document.getElementById('scene-wrap');
+  var w=wrap.clientWidth, h=wrap.clientHeight;
+  x=Math.max(4,Math.min(x,w-290)); y=Math.max(4,Math.min(y,h-84));
+  div.style.left=x+'px'; div.style.top=y+'px';
+}
+function mostrarTooltip(a,cx,cy){
+  var div=document.getElementById('tooltip-asesor'); if(!div) return;
+  var wrap=document.getElementById('scene-wrap');
+  var r=wrap.getBoundingClientRect();
+  div.innerHTML=tooltipHtml(a);
+  div.classList.remove('anclada');
+  div.classList.add('on');
+  tooltipModo='hover';
+  posicionarTooltip(div,cx-r.left+14,cy-r.top+16);
+}
+/* Tooltip de un área: nombre + para qué es (sin cifras). */
+function tooltipAreaHtml(ar){
+  return '<b>'+ar.nombre+'</b><br>'+ar.desc;
+}
+function mostrarTooltipArea(ar,cx,cy){
+  var div=document.getElementById('tooltip-asesor'); if(!div) return;
+  var wrap=document.getElementById('scene-wrap');
+  var r=wrap.getBoundingClientRect();
+  div.innerHTML=tooltipAreaHtml(ar);
+  div.classList.remove('anclada');
+  div.classList.add('on');
+  tooltipModo='hover';
+  posicionarTooltip(div,cx-r.left+14,cy-r.top+16);
+}
+function mostrarEtiqueta(a,px,py){
+  var div=document.getElementById('tooltip-asesor'); if(!div) return;
+  div.innerHTML='<span class="tt-x" data-x="1">✕</span>'+tooltipHtml(a);
+  div.classList.add('anclada');
+  div.classList.add('on');
+  tooltipModo='toque'; etiquetaId=a.id; etiquetaKind='asesor';
+  posicionarTooltip(div,px,py-64);
+}
+function mostrarEtiquetaArea(ar,px,py){
+  var div=document.getElementById('tooltip-asesor'); if(!div) return;
+  div.innerHTML='<span class="tt-x" data-x="1">✕</span>'+tooltipAreaHtml(ar);
+  div.classList.add('anclada');
+  div.classList.add('on');
+  tooltipModo='toque'; etiquetaId=ar.id; etiquetaKind='area';
+  posicionarTooltip(div,px,py-64);
+}
+function ocultarTooltip(){
+  if(tooltipModo!=='hover') return;
+  var div=document.getElementById('tooltip-asesor');
+  if(div) div.classList.remove('on');
+  tooltipModo=null;
+}
+function ocultarEtiqueta(){
+  if(tooltipModo!=='toque') return;
+  var div=document.getElementById('tooltip-asesor');
+  if(div) div.classList.remove('on');
+  tooltipModo=null; etiquetaId=null; etiquetaKind=null;
+}
+document.getElementById('tooltip-asesor').addEventListener('click',function(ev){
+  if(tooltipModo!=='toque') return;
+  var t=ev.target;
+  if(t.getAttribute&&t.getAttribute('data-x')){ ocultarEtiqueta(); return; }
+  var id=etiquetaId, kind=etiquetaKind;
+  ocultarEtiqueta();
+  if(kind==='area'){ mostrarFichaArea(id); return; }
+  if(id!==null && id!==seleccionado) seleccionar(id,false);
+});
+
+/* ============ BUSCADOR bajo demanda ============
+   Overlay sobre la escena (dentro de .scene-wrap, no empuja nada):
+   botón 🔍 o `/` / Ctrl+K → escribir → Enter o tocar el resultado
+   → la cámara vuela al escritorio (750 ms) y se abre su ficha.
+   3 pasos, siempre. Con el campo vacío muestra los recientes
+   (últimos 5 asesores abiertos). Búsqueda insensible a acentos,
+   por cualquier palabra del nombre (también por login); homónimos
+   desambiguados con cartera + atendidas. Esc cierra el buscador
+   antes que la ficha o Misiones. */
+var buscSel=-1, buscItems=[];
+function normalizarTexto(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+function buscadorAbierto(){ var b=document.getElementById('buscador'); return !!b&&b.classList.contains('on'); }
+function abrirBuscador(){
+  var b=document.getElementById('buscador'); if(!b) return;
+  b.classList.add('on');
+  var inp=document.getElementById('busc-input');
+  inp.value=''; pintarBuscador(); inp.focus();
+}
+function cerrarBuscador(){
+  var b=document.getElementById('buscador'); if(!b) return;
+  b.classList.remove('on');
+  var inp=document.getElementById('busc-input');
+  if(inp) inp.blur();
+}
+function pintarBuscador(){
+  var inp=document.getElementById('busc-input');
+  var q=normalizarTexto(inp.value||'');
+  var lista=document.getElementById('busc-resultados');
+  var items, titulo;
+  if(!q){
+    items=recientes.map(function(id){ return ASESORES[id]; }).filter(function(a){ return !!a; });
+    titulo='Recientes';
+  } else {
+    var palabras=q.split(/\s+/).filter(function(w){ return !!w; });
+    items=ASESORES.filter(function(a){
+      var h=normalizarTexto(displayName(a)+' '+(a.login||'')+' '+a.code);
+      for(var i=0;i<palabras.length;i++) if(h.indexOf(palabras[i])<0) return false;
+      return true;
+    }).sort(function(x,y){ return (y.monto||0)-(x.monto||0); }).slice(0,8);
+    titulo='Resultados';
+  }
+  buscItems=items;
+  buscSel=items.length?0:-1;
+  var h=items.length?'<div class="busc-titulo">'+titulo+'</div>':'<div class="busc-vacio">'+(q?'Sin resultados':'Escribe un nombre para buscar')+'</div>';
+  h+=items.map(function(a,i){
+    var c=carteraDe(a.cartera);
+    return '<div class="busc-row'+(i===buscSel?' sel':'')+'" data-id="'+a.id+'"><span class="dot" style="background:'+c.css+'"></span><span class="busc-nombre">'+escHtml(displayName(a))+'</span><span class="busc-meta">'+c.corto+' · '+fmtMoney(a.monto)+'</span></div>';
+  }).join('');
+  lista.innerHTML=h;
+  var filas=lista.querySelectorAll('.busc-row');
+  for(var i=0;i<filas.length;i++){
+    filas[i].onclick=function(){ elegirAsesor(+this.getAttribute('data-id')); };
+  }
+}
+function elegirAsesor(id){
+  var a=ASESORES[id]; if(!a) return;
+  cerrarBuscador();
+  if(id===seleccionado){
+    mostrarFicha(id);
+    if(a.desk && window.__enfocarAsesor){ enfoqueFicha=true; window.__enfocarAsesor(id); }
+  } else if(a.desk){
+    seleccionar(id,true);
+  } else {
+    seleccionar(id,false);
+  }
+}
+document.getElementById('busc-input').addEventListener('input',function(){ pintarBuscador(); });
+document.getElementById('busc-input').addEventListener('keydown',function(ev){
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){
+    ev.preventDefault();
+    if(!buscItems.length) return;
+    buscSel=ev.key==='ArrowDown'?Math.min(buscItems.length-1,buscSel+1):Math.max(0,buscSel-1);
+    var filas=document.getElementById('busc-resultados').querySelectorAll('.busc-row');
+    for(var i=0;i<filas.length;i++) filas[i].classList.toggle('sel',i===buscSel);
+  } else if(ev.key==='Enter'){
+    ev.preventDefault();
+    if(buscSel>=0&&buscItems[buscSel]) elegirAsesor(buscItems[buscSel].id);
+  } else if(ev.key==='Escape'){
+    ev.stopPropagation();
+    cerrarBuscador();
+  }
+});
+document.getElementById('busc-cerrar').onclick=function(){ cerrarBuscador(); };
+document.getElementById('btn-buscar').onclick=function(){ abrirBuscador(); };
+
+function pintarContadores(){
+  if(!ASESORES.length){ $('#now-counts').textContent='—'; return; }
+  var v=ASESORES.filter(function(a){return a.estado==='verde'}).length;
+  var am=ASESORES.filter(function(a){return a.estado==='amarillo'}).length;
+  var r=ASESORES.filter(function(a){return a.estado==='rojo'}).length;
+  var sd=ASESORES.filter(function(a){return a.estado==='sindato'}).length;
+  $('#now-counts').textContent=ASESORES.length+' asesores · '+v+' verde · '+am+' ámbar · '+r+' rojo'+(sd?' · '+sd+' sin datos':'');
+}
+function seleccionar(id,enfocar,abrir){
+  if(id===seleccionado && !abrir){
+    cerrarFicha();
+    return;
+  }
+  seleccionado=id; mostrarFicha(id);
+  if(window.__onSeleccion) window.__onSeleccion();
+  if(enfocar && window.__enfocarAsesor){ enfoqueFicha=true; window.__enfocarAsesor(id); }
+}
+pintarContadores();
+</script>
+
+<script>
+/* ============================================================
+   ESCENA 3D — Three.js, geometría procedural low-poly.
+   Si WebGL no responde, cae al plano 2D cenital (misma data).
+   La escena NO se construye al cargar: __construirEscena() la
+   levanta cuando llega el JSON válido (ver el loader de datos en
+   vivo). Sin datos no hay escena: ni piso 3D ni plano 2D.
+   ============================================================ */
+window.__construirEscena=function(){
+  if(window.__escenaConstruida) return; window.__escenaConstruida=true;
+  var wrap=document.getElementById('scene-wrap');
+  var usar3D = typeof THREE!=='undefined' && typeof THREE.OrbitControls==='function';
+  var renderer=null;
+  if(usar3D){
+    try{
+      renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+      if(!renderer.getContext()) usar3D=false;
+    }catch(e){ usar3D=false; }
+  }
+
+  /* ---------------- Respaldo 2D ---------------- */
+  if(!usar3D){
+    document.getElementById('fallback2d').style.display='block';
+    document.getElementById('webgl-fail').style.display='block';
+    document.getElementById('webgl-fail-close').onclick=function(){ document.getElementById('webgl-fail').style.display='none'; };
+    var cv=document.getElementById('canvas2d'), ctx=cv.getContext('2d');
+    function mx(x){ return 10+(x+MUNDO.w/2)/MUNDO.w*880; }
+    function mz(z){ return 10+(z+MUNDO.d/2)/MUNDO.d*600; }
+    function areaEn2D(wx,wz){
+      for(var i=0;i<AREAS_POS.length;i++){
+        var ap=AREAS_POS[i];
+        if(ap._px && wx>=ap._px.x && wx<=ap._px.x+ap._px.w && wz>=ap._px.y && wz<=ap._px.y+ap._px.h) return ap.area;
+      }
+      return null;
+    }
+    function draw2D(){
+      ctx.clearRect(0,0,900,620);
+      var cajas2D=[]; /* verificación: cajas 2D por asesor (placa, medallón, estrella, punto, escritorio) */
+      var zonas2D=[]; /* verificación: rótulos de zona/área en 2D */
+      ctx.fillStyle='#16242d'; ctx.fillRect(0,0,900,620);
+      AREAS_POS.forEach(function(ap){
+        var ax=mx(ap.x-ap.w/2), ay=mz(ap.z-ap.d/2), aw=ap.w/MUNDO.w*880, ah=ap.d/MUNDO.d*600;
+        ap._px={x:ax,y:ay,w:aw,h:ah};
+        ctx.globalAlpha=0.9; ctx.fillStyle='#33454f'; ctx.fillRect(ax,ay,aw,ah);
+        ctx.globalAlpha=1; ctx.strokeStyle='#5b6b76'; ctx.lineWidth=2; ctx.strokeRect(ax,ay,aw,ah);
+        if(areaSeleccionada===ap.area.id){ ctx.strokeStyle='#ffd166'; ctx.lineWidth=3; ctx.strokeRect(ax,ay,aw,ah); }
+        ctx.fillStyle='#fff'; ctx.font='bold 13px Archivo, sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+        ctx.fillText(ap.area.nombre.toUpperCase(), ax+6, ay+14);
+        zonas2D.push({id:ap.area.id, titulo:{x:ax+6, y:ay+5, w:ctx.measureText(ap.area.nombre.toUpperCase()).width, h:9}});
+      });
+      ZONAS.forEach(function(z){
+        var dim = filtro && filtro!==z.cartera.id;
+        var base = z.cartera.css;
+        ctx.globalAlpha = (dim&&modo==='aislar')?0.06:(dim?0.35:1);
+        ctx.fillStyle=base; ctx.globalAlpha*=0.28;
+        ctx.fillRect(mx(z.x-z.w/2),mz(z.z-z.d/2),(z.w)/MUNDO.w*880,(z.d)/MUNDO.d*600);
+        ctx.globalAlpha = (dim&&modo==='aislar')?0.06:(dim?0.35:1);
+        ctx.strokeStyle=base; ctx.lineWidth=2;
+        ctx.strokeRect(mx(z.x-z.w/2),mz(z.z-z.d/2),(z.w)/MUNDO.w*880,(z.d)/MUNDO.d*600);
+        ctx.fillStyle='#fff'; ctx.font='bold 13px Archivo, sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+        ctx.fillText(z.cartera.corto.toUpperCase(), mx(z.x-z.w/2)+6, mz(z.z-z.d/2)+14);
+        zonas2D.push({id:z.cartera.id, titulo:{x:mx(z.x-z.w/2)+6, y:mz(z.z-z.d/2)+5, w:ctx.measureText(z.cartera.corto.toUpperCase()).width, h:9}});
+        ctx.globalAlpha=1;
+        z.desks.forEach(function(d){
+          var a=ASESORES[d.asesor];
+          var esApoyo=false;
+          var dimApoyo=false;
+          ctx.globalAlpha=dimApoyo?0.13:1;
+          ctx.fillStyle='#0d161c'; ctx.fillRect(mx(d.x)-11,mz(d.z)-6,22,12);
+          ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,6,0,7);
+          ctx.fillStyle=ESTADOS[a.estado].css; ctx.fill();
+          /* Insignia (medallón con puntos, arriba a la derecha) +
+             estrella de la mejor medalla (arriba a la izquierda).
+             Ambos subidos 12 px (centro mz-25) para que quepa la
+             plaquita con el primer nombre entre los iconos y el
+             escritorio (2026-12-01). */
+          var ins2D=insigniaDe(a);
+          if(ins2D&&ins2D.nivel){
+            var colIns={bronce:'#b0793f',plata:'#c7ced4',oro:'#ffd166'}[ins2D.nivel];
+            ctx.globalAlpha=dimApoyo?0.13:1;
+            ctx.beginPath(); ctx.arc(mx(d.x)+17,mz(d.z)-25,8,0,7); ctx.fillStyle=colIns; ctx.fill();
+            ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1; ctx.stroke();
+            ctx.fillStyle=(ins2D.nivel==='plata')?'#16222b':'#fff'; ctx.font='800 10px Archivo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.fillText(String(ins2D.puntos),mx(d.x)+17,mz(d.z)-25);
+          }
+          var mm2D=mejorMedalla(a);
+          if(mm2D){
+            ctx.globalAlpha=dimApoyo?0.13:1;
+            ctx.fillStyle={1:'#ffd166',2:'#d7dde2',3:'#c98a4b'}[mm2D.rango];
+            ctx.font='bold 14px Archivo, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.fillText('★',mx(d.x)-14,mz(d.z)-25);
+          }
+          /* Plaquita con el primer nombre (2026-12-01, decisión de
+             Jonathan: «acomoda la placa para que quepan las medallas»).
+             La placa NO va bajo el punto (ahí cae sobre el medallón /
+             estrella de la fila de abajo: filas a 37,8 px) ni a la
+             derecha del medallón (tapa la estrella del vecino:
+             escritorios a 47,3 px). Va en la banda entre los iconos
+             y el escritorio: el medallón y la estrella suben 12 px
+             (centro mz-25) y la placa va centrada en (mx, mz-11,5),
+             alto 10 px, fuente 8 px (baja a 7 y a 6 si el nombre no
+             cabe), ancho tope 46 px. La estrella va 3 px a la derecha
+             (mx-14) para que su tinta no roce el medallón del vecino.
+             Respeta el atenuado de Apoyo como el medallón. */
+          var pn2D=primerNombre(a);
+          if(pn2D){
+            ctx.globalAlpha=dimApoyo?0.13:1;
+            var pcx=mx(d.x), pcy=mz(d.z)-11.5, ph=10, ppad=3;
+            var pfs=8;
+            ctx.font='800 '+pfs+'px Archivo, sans-serif';
+            var ptw=ctx.measureText(pn2D).width, pw=ptw+ppad*2;
+            while(pw>46&&pfs>6){ pfs--; ctx.font='800 '+pfs+'px Archivo, sans-serif'; ptw=ctx.measureText(pn2D).width; pw=ptw+ppad*2; }
+            if(pw>46) pw=46;
+            var px0=pcx-pw/2, py0=pcy-ph/2, pr=5;
+            ctx.beginPath();
+            ctx.moveTo(px0+pr,py0); ctx.arcTo(px0+pw,py0,px0+pw,py0+ph,pr); ctx.arcTo(px0+pw,py0+ph,px0,py0+ph,pr);
+            ctx.arcTo(px0,py0+ph,px0,py0,pr); ctx.arcTo(px0,py0,px0+pw,py0,pr); ctx.closePath();
+            ctx.fillStyle='#ffffff'; ctx.fill();
+            ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=1; ctx.stroke();
+            ctx.fillStyle='#16222b'; ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.fillText(pn2D,pcx,pcy+0.5);
+          }
+          cajas2D.push({id:a.id, nombre:pn2D,
+            desk:{x:mx(d.x)-11,y:mz(d.z)-6,w:22,h:12},
+            punto:{x:mx(d.x)-6,y:mz(d.z)+5,w:12,h:12},
+            medallon:(ins2D&&ins2D.nivel)?{x:mx(d.x)+9,y:mz(d.z)-33,w:16,h:16}:null,
+            estrella:mm2D?{x:mx(d.x)-21,y:mz(d.z)-32,w:14,h:14}:null,
+            placa:pn2D?{x:pcx-pw/2,y:pcy-ph/2,w:pw,h:ph}:null});
+          if(seleccionado===a.id){ ctx.globalAlpha=1; ctx.strokeStyle='#ffd166'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(mx(d.x),mz(d.z)+11,10,0,7); ctx.stroke(); }
+          ctx.globalAlpha=1;
+        });
+      });
+      window.__cajas2D=cajas2D; window.__zonas2D=zonas2D;
+    }
+    var cvPointerType='mouse';
+    cv.addEventListener('pointerdown',function(ev){ cvPointerType=ev.pointerType||'mouse'; });
+    cv.addEventListener('click',function(ev){
+      var r=cv.getBoundingClientRect();
+      var wx=(ev.clientX-r.left)/r.width*900, wz=(ev.clientY-r.top)/r.height*620;
+      var areaHit=areaEn2D(wx,wz);
+      if(areaHit){
+        if(cvPointerType==='touch'){
+          if(etiquetaKind==='area'&&etiquetaId===areaHit.id){ ocultarEtiqueta(); mostrarFichaArea(areaHit.id); }
+          else mostrarEtiquetaArea(areaHit,ev.clientX-r.left,ev.clientY-r.top);
+        } else { ocultarEtiqueta(); mostrarFichaArea(areaHit.id); }
+        return;
+      }
+      var best=null,bd=1e9;
+      ASESORES.forEach(function(a){ if(!a.desk) return; var dx=mx(a.desk.x)-wx, dz=mz(a.desk.z)+11-wz, d=dx*dx+dz*dz; if(d<bd){bd=d;best=a;} });
+      if(best&&bd<900){
+        if(cvPointerType==='touch'){
+          if(etiquetaKind==='asesor'&&etiquetaId===best.id){ ocultarEtiqueta(); if(best.id!==seleccionado) seleccionar(best.id,false); }
+          else mostrarEtiqueta(best,ev.clientX-r.left,ev.clientY-r.top);
+        } else { ocultarEtiqueta(); seleccionar(best.id,false); }
+      }
+      else {
+        ocultarEtiqueta();
+        if(seleccionado!==null){ cerrarFicha(); }
+      }
+    });
+    /* Tooltip al hover en el plano 2D (mismo patrón que en 3D). */
+    cv.addEventListener('mousemove',function(ev){
+      var r=cv.getBoundingClientRect();
+      var wx=(ev.clientX-r.left)/r.width*900, wz=(ev.clientY-r.top)/r.height*620;
+      var areaHover=areaEn2D(wx,wz);
+      if(areaHover){ mostrarTooltipArea(areaHover,ev.clientX,ev.clientY); return; }
+      var best=null,bd=1e9;
+      ASESORES.forEach(function(a){ if(!a.desk) return; var dx=mx(a.desk.x)-wx, dz=mz(a.desk.z)+11-wz, d=dx*dx+dz*dz; if(d<bd){bd=d;best=a;} });
+      if(best&&bd<625) mostrarTooltip(best,ev.clientX,ev.clientY);
+      else ocultarTooltip();
+    });
+    cv.addEventListener('mouseleave',function(){ ocultarTooltip(); });
+    window.__onFiltro=draw2D; window.__onSeleccion=draw2D;
+    window.__onDatosVivo=draw2D; /* repinta el plano 2D con los datos en vivo */
+    window.__enfocarAsesor=function(){ draw2D(); };
+    window.__enfocarZona=function(){ draw2D(); };
+    window.__vistaGeneral=function(){ draw2D(); };
+    document.querySelectorAll('[data-view]').forEach(function(b){ b.onclick=function(){ document.querySelectorAll('[data-view]').forEach(function(x){x.setAttribute('aria-pressed','false')}); b.setAttribute('aria-pressed','true'); }; });
+    draw2D();
+    return;
+  }
+
+  /* ---------------- Escena 3D ---------------- */
+  /* Tope de devicePixelRatio en 1.5 (antes 2): en pantallas retina el
+     canvas se renderizaba a 4x píxeles; a 1.5 son 2.25x, ~44 % menos
+     fragmentos por frame sin pérdida visible en este low-poly. */
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  wrap.insertBefore(renderer.domElement, wrap.firstChild);
+
+  var scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x101c24);
+  scene.fog=new THREE.Fog(0x101c24,170,300);
+  var camera=new THREE.PerspectiveCamera(48,1,0.1,500);
+  camera.position.set(0,96,0.01);
+  /* Ángulo cenital: 45° desde la vertical (45° sobre el horizonte) —
+     vista más empinada que R2 (50°) para que el piso llene la altura
+     del viewport: bandas 7 %/12 % → 1 %/9 % medidas en render a 1920,
+     sin achicar las plaquitas (atrás 18,7 → 19,2 px med). Es también
+     el tope de inclinación del usuario (maxPolarAngle): Cenital queda
+     justo en ese límite. CENTRO_Z desplaza el objetivo 10u hacia el
+     lado cercano para centrar el trapezoide en vertical (ver el
+     comentario del encuadre). Es la BASE: elegirEncuadre() lo sube
+     solo en ventanas cortas donde el contenido se recorta abajo. */
+  var ANGULO_CENITAL=Math.PI/4, CENTRO_Z=10; /* 45° (R2 era 50°) */
+  /* Zoom inicial (2026-12-01, a petición de Jonathan: el piso se veía
+     muy pequeño y las plaquitas no se leían): la vista general arranca
+     a ZOOM_INICIAL × la distancia de encuadre completo, para que
+     escritorios y plaquitas se vean claramente más grandes al cargar.
+     maxDistance sigue siendo 1.15× el encuadre: alejando con la rueda
+     se vuelve a ver el piso entero como antes. */
+  var ZOOM_INICIAL=0.45; /* R2 */
+  var PUNTOS_ENCUADRE=[[-MUNDO.w/2,0,-MUNDO.d/2],[MUNDO.w/2,0,-MUNDO.d/2],[-MUNDO.w/2,0,MUNDO.d/2],[MUNDO.w/2,0,MUNDO.d/2],[-17,8.8,-MUNDO.d/2-0.7],[17,8.8,-MUNDO.d/2-0.7]];
+  var vistaGeneral=true; /* true mientras la cámara está en el encuadre general (sin arrastre/zoom/enfoque) */
+  var controls=new THREE.OrbitControls(camera,renderer.domElement);
+  controls.enableDamping=true; controls.dampingFactor=0.07;
+  controls.maxPolarAngle=ANGULO_CENITAL; controls.minDistance=16; controls.maxDistance=170;
+  controls.target.set(0,0,CENTRO_Z); controls.autoRotate=false;
+  /* Encuadre: cámara inclinada 60° desde la vertical y distancia
+     calculada por proyección real de las esquinas (no por fórmula
+     ortográfica). La vista cenital anterior (cámara recta arriba,
+     (0,d,0.01)) no podía llenar el ancho: con el piso 128x88 en un
+     lienzo de aspecto ~2.3-2.8 el ajuste vertical mandaba y el piso
+     ocupaba solo ~62% del ancho del lienzo (~50% del viewport, con
+     ~290px de banda oscura a cada lado a 1920x999) y el muro de
+     Dirección quedaba cortado 23px arriba. Con la cámara inclinada
+     el borde cercano se agranda por perspectiva y el lejano se
+     achica: el piso se ve como trapezoide y su borde cercano manda
+     en horizontal, así que llena ~96% del ancho. La distancia se
+     busca por bisección proyectando las 4 esquinas de las zonas y
+     la parte superior del muro con una copia de la cámara (sin tocar
+     la cámara real): la menor distancia que deja todo dentro del
+     96% del encuadre. max-width del main sube de 1560 a 1920 para
+     que el lienzo use el viewport ancho. maxDistance se limita a
+     1.15x el encuadre para que el piso nunca se vea chico; minDistance
+     16 deja enfocar un asesor (~19) sin perderse. */
+  var _fitCam=null, _fitV=new THREE.Vector3();
+  function encuadreCabeCZ(d, cz){
+    if(!_fitCam) _fitCam=camera.clone();
+    var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
+    _fitCam.aspect=camera.aspect; _fitCam.fov=camera.fov;
+    _fitCam.near=camera.near; _fitCam.far=camera.far;
+    _fitCam.updateProjectionMatrix();
+    _fitCam.position.set(0,d*c,cz+d*s);
+    _fitCam.lookAt(0,0,cz);
+    _fitCam.updateMatrixWorld(true);
+    for(var i=0;i<PUNTOS_ENCUADRE.length;i++){
+      _fitV.set(PUNTOS_ENCUADRE[i][0],PUNTOS_ENCUADRE[i][1],PUNTOS_ENCUADRE[i][2]).project(_fitCam);
+      if(Math.abs(_fitV.x)>0.96||Math.abs(_fitV.y)>0.96) return false;
+    }
+    return true;
+  }
+  function encuadreCabe(d){ return encuadreCabeCZ(d, CENTRO_Z); }
+  function distanciaEncuadreCZ(cz){
+    var lo=20, hi=200, i;
+    while(!encuadreCabeCZ(hi,cz)&&hi<2000) hi*=1.5;
+    for(i=0;i<20;i++){ var mid=(lo+hi)/2; if(encuadreCabeCZ(mid,cz)) hi=mid; else lo=mid; }
+    return hi;
+  }
+  function distanciaEncuadre(){ return distanciaEncuadreCZ(CENTRO_Z); }
+  /* Contenido (zonas + áreas) proyectado con una cámara candidata:
+     minY/maxY del contenido en NDC. ZONAS y AREAS_POS son globales
+     (vacíos antes del layout: sin contenido no hay recorte). */
+  function contenidoEncuadre(camPos, tgt){
+    if(!_fitCam) _fitCam=camera.clone();
+    _fitCam.aspect=camera.aspect; _fitCam.fov=camera.fov;
+    _fitCam.near=camera.near; _fitCam.far=camera.far;
+    _fitCam.updateProjectionMatrix();
+    _fitCam.position.copy(camPos); _fitCam.lookAt(tgt); _fitCam.updateMatrixWorld(true);
+    var minY=1, maxY=-1, n=0;
+    function punto(x,z){
+      _fitV.set(x,0,z).project(_fitCam);
+      if(_fitV.y<minY) minY=_fitV.y;
+      if(_fitV.y>maxY) maxY=_fitV.y;
+      n++;
+    }
+    ZONAS.forEach(function(z){
+      punto(z.x-z.w/2,z.z-z.d/2); punto(z.x+z.w/2,z.z-z.d/2);
+      punto(z.x-z.w/2,z.z+z.d/2); punto(z.x+z.w/2,z.z+z.d/2);
+    });
+    AREAS_POS.forEach(function(ap){
+      punto(ap.x-ap.w/2,ap.z-ap.d/2); punto(ap.x+ap.w/2,ap.z-ap.d/2);
+      punto(ap.x-ap.w/2,ap.z+ap.d/2); punto(ap.x+ap.w/2,ap.z+ap.d/2);
+    });
+    if(!n) return {minY:0, maxY:0};
+    return {minY:minY, maxY:maxY};
+  }
+  /* Encuadre por viewport (2026-12-01, ventana angosta): la base es
+     CENTRO_Z=10 y ZOOM_INICIAL=0.45, la aprobada en 1920/1366/390.
+     En ventanas cortas el contenido se recorta abajo (a 1465×756 la
+     fila inferior quedaba en minY -1,06): solo entonces se sube el
+     centro Z (el piso sube en el cuadro: entra la fila inferior y
+     se achica la franja vacía de arriba) y, si ni con CZ 16 cabe,
+     se aleja el zoom (0,50/0,55). El zoom nunca se toca para
+     encuadrar si el CZ basta: las plaquitas traseras no se achican.
+     Si nada cabe (ventana extrema), se queda el candidato con menor
+     violación. Se expone en window.__encuadre para verificación. */
+  function elegirEncuadre(){
+    var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
+    function cand(cz, zoom){
+      var d=distanciaEncuadreCZ(cz), dv=d*zoom;
+      var pos=new THREE.Vector3(0,dv*c,cz+dv*s), tgt=new THREE.Vector3(0,0,cz);
+      var m=contenidoEncuadre(pos,tgt);
+      return {cz:cz, zoom:zoom, d:d, dVista:dv, minY:m.minY, maxY:m.maxY};
+    }
+    var base=cand(CENTRO_Z, ZOOM_INICIAL);
+    if(base.minY>=-1) return base;
+    var mejor=null, mejorV=1e9, zooms=[0.45,0.50,0.55], zi, cz;
+    for(zi=0;zi<zooms.length;zi++){
+      for(cz=CENTRO_Z;cz<=16;cz++){
+        var e=cand(cz, zooms[zi]);
+        var viol=Math.max(0,-0.98-e.minY)+Math.max(0,e.maxY-0.96);
+        if(e.minY>=-0.98&&e.maxY<=0.96) return e;
+        if(viol<mejorV){ mejorV=viol; mejor=e; }
+      }
+    }
+    return mejor||base;
+  }
+  function aplicarEncuadre(suave){
+    /* B2-H2 (2026-12-01): __camaraCerca relaja minDistance a 2 (solo
+       depuración) y la vista general nunca lo restauraba: tras usarlo, el
+       zoom-in llegaba más cerca que el mínimo normal (16). */
+    controls.minDistance=16;
+    var e=elegirEncuadre();
+    window.__encuadre={cz:e.cz, zoom:e.zoom, d:+e.d.toFixed(1), dVista:+e.dVista.toFixed(1), minY:+e.minY.toFixed(3), maxY:+e.maxY.toFixed(3)};
+    controls.maxDistance=e.d*1.15;
+    scene.fog.near=e.d*1.5; scene.fog.far=e.d*2.6;
+    var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
+    /* La cámara arranca a zoom×d (más cerca que el encuadre
+       completo); d sigue siendo la distancia de encuadre para
+       maxDistance, niebla y resize. El centro Z y el zoom los elige
+       elegirEncuadre() según el viewport (ver arriba). */
+    var pos=new THREE.Vector3(0,e.dVista*c,e.cz+e.dVista*s), tgt=new THREE.Vector3(0,0,e.cz);
+    vistaGeneral=true;
+    if(suave){ volar(pos,tgt); } else { camera.position.copy(pos); controls.target.copy(tgt); }
+  }
+  window.__redimensionarPiso=function(){ resize(); };
+  window.__modoEscena=function(){ return usar3D?'3d':'2d'; };
+  window.__conteoEscritorios=function(){ return AG3.length; };
+  /* Proyección del escritorio a píxeles del lienzo (verificación y
+     anclaje de la ficha): null si el asesor no tiene escritorio. */
+  window.__posPantalla=function(id){
+    var a=ASESORES[id]; if(!a||!a.desk) return null;
+    var v=new THREE.Vector3(a.desk.x,2.4,a.desk.z); v.project(camera);
+    return {x:Math.round((v.x*0.5+0.5)*wrap.clientWidth), y:Math.round((-v.y*0.5+0.5)*wrap.clientHeight)};
+  };
+
+  scene.add(new THREE.AmbientLight(0xffffff,0.55));
+  var sol=new THREE.DirectionalLight(0xfff2df,0.95);
+  sol.position.set(45,80,25); sol.castShadow=true;
+  sol.shadow.mapSize.set(1024,1024); /* antes 2048: 1/4 de texels del mapa de sombras */
+  sol.shadow.camera.left=-90; sol.shadow.camera.right=90; sol.shadow.camera.top=70; sol.shadow.camera.bottom=-70; sol.shadow.camera.far=260;
+  scene.add(sol);
+  var relleno=new THREE.DirectionalLight(0xbcd7ff,0.3); relleno.position.set(-40,50,-30); scene.add(relleno);
+
+  /* Materiales y geometrías compartidas */
+  var geoDeskTop=new THREE.BoxGeometry(3.4,0.16,1.7), geoDeskLeg=new THREE.BoxGeometry(3.1,0.75,1.3);
+  var geoMon=new THREE.BoxGeometry(1.55,0.95,0.07), geoMonBase=new THREE.BoxGeometry(0.16,0.42,0.16);
+  var geoChairSeat=new THREE.BoxGeometry(0.95,0.12,0.9), geoChairBack=new THREE.BoxGeometry(0.95,1.05,0.12);
+  var geoBody=new THREE.CylinderGeometry(0.30,0.40,0.92,10), geoHead=new THREE.SphereGeometry(0.27,12,10);
+  var geoRing=new THREE.RingGeometry(0.62,0.92,28), geoHalo=new THREE.RingGeometry(1.0,1.22,32);
+  var geoScreen=new THREE.PlaneGeometry(1.42,0.82);
+  var matFloor=new THREE.MeshStandardMaterial({color:0x27363f,roughness:0.95});
+  var matAisle=new THREE.MeshStandardMaterial({color:0x1b2830,roughness:0.95});
+  var matChair=new THREE.MeshStandardMaterial({color:0x39434a,roughness:0.8});
+  var matMonFrame=new THREE.MeshStandardMaterial({color:0x11181d,roughness:0.5,metalness:0.3});
+  var pieles=[0xf2c9a0,0xe0ac82,0xc68863,0x9c6644,0x7a4a2b].map(function(c){return new THREE.MeshStandardMaterial({color:c,roughness:0.7})});
+  var matHalo=new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.95,side:THREE.DoubleSide});
+
+  /* ============ AVATARES HUMANOIDES (2026-11-30) ============
+     Cada asesor tiene aspecto propio y DETERMINISTA: la semilla es un
+     hash FNV-1a de (login || nombre || id) calculado UNA VEZ al
+     construir la figura. El refresco de datos solo actualiza cifras
+     (y el login puede llegar después por el JSON en vivo): el avatar
+     no se reconstruye, así que el aspecto nunca cambia con el dato.
+     El aspecto NO depende del rendimiento: los anillos de Apoyo son
+     el único marcador de rendimiento.
+     La cámara por defecto ve las ESPALDAS (los asesores miran al
+     monitor, -z): el pelo es la variedad que más se lee desde atrás;
+     ojos, sonrisa y diadema viven en el frontal (-z) y se ven al
+     orbitar o al enfocar un asesor (gancho __camaraFrente).
+     La ropa es variada; la pista de cartera por asesor pasa al
+     RESPALDO DE LA SILLA (color de la cartera), porque el cuerpo ya
+     no lleva ese color. La alfombra de la zona sigue marcando la zona.
+     Coste: geometrías FUSIONADAS y cacheadas por estilo (pelo: 5,
+     cara: diadema × gorra, cuello: 2) — por asesor solo 2-3 meshes
+     extra; los materiales sí se clonan por asesor (hairMat, darkMat)
+     porque el atenuado de Apoyo/filtro pone opacity por asesor y con
+     materiales compartidos no se podría atenuar a uno solo. */
+  var PELO_COLORES={negro:0x201a17,'castaño':0x5b3a1e,rubio:0xd9b36a,pelirrojo:0xa34d1f,canoso:0xc9c9c9};
+  var PELO_NOMBRES=Object.keys(PELO_COLORES);
+  var ROPA_COLORES={azul:0x2f6fb2,naranja:0xc2410c,verde:0x15803d,violeta:0x7c3aed,rosa:0xbe185d,celeste:0x0369a1,ambar:0xb45309,turquesa:0x0d9488,lima:0x4d7c0f,vino:0x9d174d,pizarra:0x475569,coral:0xea580c};
+  var ROPA_NOMBRES=Object.keys(ROPA_COLORES);
+  function avatarDe(semillaStr){
+    var h=2166136261>>>0;
+    for(var i=0;i<semillaStr.length;i++){ h^=semillaStr.charCodeAt(i); h=Math.imul(h,16777619)>>>0; }
+    var s=h>>>0;
+    function rnd(){ s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296; }
+    return {semilla:h,
+      pelo:['corto','largo','coleta','calvo','gorra'][Math.floor(rnd()*5)],
+      colorPelo:PELO_NOMBRES[Math.floor(rnd()*PELO_NOMBRES.length)],
+      ropa:ROPA_NOMBRES[Math.floor(rnd()*ROPA_NOMBRES.length)],
+      silueta:['polo','camisa','sudadera'][Math.floor(rnd()*3)],
+      diadema:rnd()<0.45,
+      fase:rnd()*Math.PI*2, velResp:1.1+rnd()*0.5, velCabeza:0.22+rnd()*0.22, ampCabeza:0.12+rnd()*0.16};
+  }
+  /* Fusión de BufferGeometry indexadas (r128): concatena position/
+     normal/uv e índices con desplazamiento. Las piezas se colocan
+     con matrices (traslación/rotación/escala) antes de fusionar. */
+  function _m4(tx,ty,tz,rx,ry,rz,sx,sy,sz){
+    var m=new THREE.Matrix4();
+    m.compose(new THREE.Vector3(tx,ty,tz),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),
+      new THREE.Vector3(sx||1,sy||1,sz||1));
+    return m;
+  }
+  function fusionarGeos(piezas){
+    var pos=[],nor=[],uv=[],idx=[],off=0;
+    piezas.forEach(function(p){
+      var g=p.geo.clone();
+      if(p.mtx) g.applyMatrix4(p.mtx);
+      var pa=g.attributes.position.array, na=g.attributes.normal.array, ua=g.attributes.uv.array;
+      for(var i=0;i<pa.length;i++) pos.push(pa[i]);
+      for(var j=0;j<na.length;j++) nor.push(na[j]);
+      for(var k=0;k<ua.length;k++) uv.push(ua[k]);
+      var ix=g.index.array;
+      for(var q=0;q<ix.length;q++) idx.push(ix[q]+off);
+      off+=pa.length/3;
+    });
+    var out=new THREE.BufferGeometry();
+    out.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    out.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    out.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    out.setIndex(idx);
+    return out;
+  }
+  function _tuboGeo(x1,y1,z1,x2,y2,z2,r){
+    var dx=x2-x1,dy=y2-y1,dz=z2-z1,len=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    var g=new THREE.CylinderGeometry(1,1,1,6);
+    var q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx/len,dy/len,dz/len));
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3((x1+x2)/2,(y1+y2)/2,(z1+z2)/2),q,new THREE.Vector3(r,len,r)));
+    return g;
+  }
+  var _geoEsfera=new THREE.SphereGeometry(1,10,8);
+  /* Coordenadas LOCALES a la cabeza (centro 0,0,0; radio 0.27; la
+     cara mira a -z). El pelo es una cáscara esférica abierta por la
+     cara: phi cubre todo menos la franja frontal (phi=3PI/2 es -z). */
+  var _cachePelo={},_cacheCara={},_cacheCuello={};
+  function peloGeo(estilo){
+    if(_cachePelo[estilo]) return _cachePelo[estilo];
+    var g=null;
+    if(estilo==='corto'){
+      g=new THREE.SphereGeometry(0.285,12,8,3*Math.PI/2+0.35,2*Math.PI-0.7,0,2.05);
+      g.applyMatrix4(_m4(0,0.01,0.01,0,0,0,1,1,1));
+    } else if(estilo==='largo'){
+      g=new THREE.SphereGeometry(0.295,12,8,3*Math.PI/2+0.35,2*Math.PI-0.7,0,2.75);
+      g.applyMatrix4(_m4(0,-0.05,0.02,0,0,0,1,1,1));
+    } else if(estilo==='coleta'){
+      var casco=new THREE.SphereGeometry(0.285,12,8,3*Math.PI/2+0.35,2*Math.PI-0.7,0,2.05);
+      casco.applyMatrix4(_m4(0,0.01,0.01,0,0,0,1,1,1));
+      var cola=new THREE.CylinderGeometry(0.085,0.05,0.5,8);
+      cola.applyMatrix4(_m4(0,-0.30,0.30,0.10,0,0,1,1,1));
+      g=fusionarGeos([{geo:casco},{geo:cola}]);
+    }
+    _cachePelo[estilo]=g; /* 'calvo' y 'gorra' no llevan pelo: null */
+    return g;
+  }
+  function caraGeo(diadema,estilo){
+    var key=(diadema?'D':'')+estilo;
+    if(_cacheCara[key]) return _cacheCara[key];
+    var piezas=[
+      {geo:_geoEsfera,mtx:_m4(-0.095,0.02,-0.245,0,0,0,0.05,0.068,0.026)},
+      {geo:_geoEsfera,mtx:_m4(0.095,0.02,-0.245,0,0,0,0.05,0.068,0.026)},
+      {geo:new THREE.TorusGeometry(0.062,0.013,6,12,Math.PI),mtx:_m4(0,-0.075,-0.25,0,0,Math.PI,1,1,1)}
+    ];
+    if(estilo==='gorra'){
+      piezas.push({geo:new THREE.CylinderGeometry(0.30,0.305,0.09,14),mtx:_m4(0,0.19,0.01,0,0,0,1,1,1)});
+      piezas.push({geo:new THREE.BoxGeometry(0.36,0.03,0.26),mtx:_m4(0,0.155,-0.30,0,0,0,1,1,1)});
+    }
+    if(diadema){
+      piezas.push({geo:new THREE.TorusGeometry(0.285,0.02,6,18,Math.PI),mtx:_m4(0,0,0,0,0,0,1,1,1)});
+      piezas.push({geo:_tuboGeo(0.26,-0.03,-0.06,0.11,-0.14,-0.245,0.016)});
+      piezas.push({geo:_geoEsfera,mtx:_m4(0.11,-0.14,-0.245,0,0,0,0.03,0.03,0.03)});
+    }
+    var g=fusionarGeos(piezas);
+    _cacheCara[key]=g;
+    return g;
+  }
+  /* Cuello en coords locales a su mesh (posición 0,1.50,0.68 en el
+     grupo persona): polo = cuello, camisa = cuello + tapeta. */
+  function cuelloGeo(silueta){
+    if(_cacheCuello[silueta]) return _cacheCuello[silueta];
+    var g=null;
+    if(silueta==='polo'||silueta==='camisa'){
+      var piezas=[{geo:new THREE.TorusGeometry(0.28,0.05,6,14),mtx:_m4(0,0,0,Math.PI/2,0,0,1,1,1)}];
+      if(silueta==='camisa') piezas.push({geo:new THREE.BoxGeometry(0.09,0.34,0.03),mtx:_m4(0,-0.16,-0.315,0,0,0,1,1,1)});
+      g=fusionarGeos(piezas);
+    }
+    _cacheCuello[silueta]=g; /* 'sudadera' lleva capucha, no cuello */
+    return g;
+  }
+  var geoCapucha=new THREE.SphereGeometry(0.23,10,8,0,Math.PI*2,0,1.9);
+  var matCaraOscura=new THREE.MeshStandardMaterial({color:0x1a1210,roughness:0.6});
+  var matsPeloCaminante=PELO_NOMBRES.map(function(k){ return new THREE.MeshStandardMaterial({color:PELO_COLORES[k],roughness:0.85}); });
+
+  /* Suelo y pasillos */
+  var suelo=new THREE.Mesh(new THREE.PlaneGeometry(MUNDO.w+16,MUNDO.d+16),matFloor);
+  suelo.rotation.x=-Math.PI/2; suelo.receiveShadow=true; scene.add(suelo);
+  [[0,0,MUNDO.w,2.2],[0,0,2.2,MUNDO.d]].forEach(function(p){
+    var a=new THREE.Mesh(new THREE.PlaneGeometry(p[2],p[3]),matAisle);
+    a.rotation.x=-Math.PI/2; a.position.set(p[0],0.01,p[1]); a.receiveShadow=true; scene.add(a);
+  });
+  /* Muros bajos perimetrales */
+  var matWall=new THREE.MeshStandardMaterial({color:0x3b4a54,roughness:0.9});
+  [[0,-MUNDO.d/2-1,MUNDO.w+4,0.5,2.2],[0,MUNDO.d/2+1,MUNDO.w+4,0.5,2.2],[-MUNDO.w/2-1,0,0.5,MUNDO.d+4,2.2],[MUNDO.w/2+1,0,0.5,MUNDO.d+4,2.2]].forEach(function(w){
+    var m=new THREE.Mesh(new THREE.BoxGeometry(w[2],w[4],w[3]),matWall);
+    m.position.set(w[0],w[4]/2,w[1]); m.castShadow=true; scene.add(m);
+  });
+  /* Plantas decorativas en los pasillos entre filas */
+  var matPot=new THREE.MeshStandardMaterial({color:0x5b4632,roughness:0.9});
+  var matLeaf=new THREE.MeshStandardMaterial({color:0x2e7d46,roughness:0.8});
+  (function(){
+    var px=[-MUNDO.w/2+8,-MUNDO.w/4,MUNDO.w/4,MUNDO.w/2-8];
+    var pp=[];
+    PASILLOS_Z.forEach(function(pz){ px.forEach(function(x){ pp.push([x,pz]); }); });
+    return pp;
+  })().forEach(function(p){
+    var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.4,0.8,8),matPot); pot.position.set(p[0],0.4,p[1]); scene.add(pot);
+    var leaf=new THREE.Mesh(new THREE.SphereGeometry(0.85,8,7),matLeaf); leaf.position.set(p[0],1.35,p[1]); leaf.castShadow=true; scene.add(leaf);
+  });
+
+  function textoZona(c){
+    var cv2=document.createElement('canvas'); cv2.width=512; cv2.height=104; var g=cv2.getContext('2d');
+    g.fillStyle=c.css; g.fillRect(0,0,512,104);
+    g.fillStyle='#ffffff'; g.font='800 '+(c.corto.length>10?32:46)+'px Archivo, sans-serif'; g.textAlign='center';
+    g.fillText(c.corto.toUpperCase(),256,50);
+    g.font='600 30px Archivo, sans-serif'; g.fillText(c.n+' asesores · '+fmtPct1((100*(c.share||0)).toFixed(1))+' % del monto',256,90);
+    var t=new THREE.CanvasTexture(cv2); t.anisotropy=4; return t;
+  }
+  /* Etiqueta de suelo de un área: solo el nombre, fondo neutro. */
+  function textoArea(ar){
+    var cv2=document.createElement('canvas'); cv2.width=512; cv2.height=88; var g=cv2.getContext('2d');
+    g.fillStyle='#33454f'; g.fillRect(0,0,512,88);
+    g.fillStyle='#ffffff'; g.font='800 '+(ar.nombre.length>10?34:44)+'px Archivo, sans-serif'; g.textAlign='center';
+    g.fillText(ar.nombre.toUpperCase(),256,58);
+    var t=new THREE.CanvasTexture(cv2); t.anisotropy=4; return t;
+  }
+
+  var AG3=[], zoneGroups={}, clickables=[];
+  var zoneLabelMeshes={}; /* etiqueta de suelo por operación, para repintar su NS en vivo */
+  ZONAS.forEach(function(z){
+    var grp=new THREE.Group(); scene.add(grp); zoneGroups[z.cartera.id]=grp;
+    var carpetMat=new THREE.MeshStandardMaterial({color:z.cartera.color,roughness:0.92,transparent:true});
+    carpetMat.userData.baseColor=new THREE.Color(z.cartera.color);
+    z.carpetMat=carpetMat;
+    var carpet=new THREE.Mesh(new THREE.PlaneGeometry(z.w,z.d),carpetMat);
+    carpet.rotation.x=-Math.PI/2; carpet.position.set(z.x,0.02,z.z); carpet.receiveShadow=true; grp.add(carpet);
+    var label=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(11,z.w-1),2.25),new THREE.MeshBasicMaterial({map:textoZona(z.cartera),transparent:true}));
+    label.rotation.x=-Math.PI/2; label.position.set(z.x,0.05,z.z+z.d/2-1.7); grp.add(label);
+    zoneLabelMeshes[z.cartera.id]=label;
+
+    z.desks.forEach(function(d){
+      var a=ASESORES[d.asesor];
+      var gAg=new THREE.Group(); gAg.position.set(d.x,0,d.z); grp.add(gAg);
+      /* Materiales POR ASESOR (clones): el atenuado de Apoyo es por
+         asesor, no por zona — con materiales compartidos por zona no
+         se podría atenuar a uno sin atenuar a toda su cartera. Los
+         clones no añaden llamadas de dibujo (mismo programa). */
+      var esp=avatarDe(a.login||a.nombre||String(a.id));
+      var dMat=new THREE.MeshStandardMaterial({color:0xd8dde0,roughness:0.6,transparent:true});
+      var lMat=new THREE.MeshStandardMaterial({color:0x8d979e,roughness:0.7,transparent:true});
+      var sMat=new THREE.MeshStandardMaterial({color:ROPA_COLORES[esp.ropa],roughness:0.75,transparent:true});
+      var cMat=new THREE.MeshStandardMaterial({color:z.cartera.color,roughness:0.8,transparent:true});
+      var hairMat=new THREE.MeshStandardMaterial({color:PELO_COLORES[esp.colorPelo],roughness:0.85,transparent:true});
+      var darkMat=new THREE.MeshStandardMaterial({color:0x1a1210,roughness:0.6,transparent:true});
+      var top=new THREE.Mesh(geoDeskTop,dMat); top.position.y=0.82; top.castShadow=true; gAg.add(top);
+      var leg=new THREE.Mesh(geoDeskLeg,lMat); leg.position.y=0.4; gAg.add(leg);
+      var mon=new THREE.Mesh(geoMon,matMonFrame); mon.position.set(0,1.55,-0.45); gAg.add(mon); /* sin sombra: el monitor es pequeño y su sombra no se lee */
+      var mbase=new THREE.Mesh(geoMonBase,matMonFrame); mbase.position.set(0,1.05,-0.45); gAg.add(mbase);
+      var screenMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true});
+      var screen=new THREE.Mesh(geoScreen,screenMat); screen.position.set(0,1.55,-0.405); gAg.add(screen);
+      var seat=new THREE.Mesh(geoChairSeat,cMat); seat.position.set(0,0.48,0.72); gAg.add(seat); /* sin sombra: la silla queda bajo el escritorio y su sombra no se lee */
+      var back=new THREE.Mesh(geoChairBack,cMat); back.position.set(0,0.95,1.14); gAg.add(back);
+      /* Persona (grupo propio: el balanceo de reposo no mueve
+         escritorio, silla ni anillo). La silla lleva el color de la
+         cartera: es la pista de cartera por asesor, porque el cuerpo
+         ahora viste su propia ropa. */
+      var persona=new THREE.Group(); gAg.add(persona);
+      var body=new THREE.Mesh(geoBody,sMat); body.position.set(0,1.02,0.68); body.castShadow=true; persona.add(body);
+      var pielMat=pieles[a.id%pieles.length].clone(); pielMat.transparent=true;
+      var headGrp=new THREE.Group(); headGrp.position.set(0,1.78,0.68); persona.add(headGrp);
+      var head=new THREE.Mesh(geoHead,pielMat); head.castShadow=true; headGrp.add(head);
+      var pg=peloGeo(esp.pelo);
+      if(pg) headGrp.add(new THREE.Mesh(pg,hairMat));
+      var cg=caraGeo(esp.diadema,esp.pelo);
+      if(cg) headGrp.add(new THREE.Mesh(cg,darkMat));
+      if(esp.silueta==='sudadera'){
+        var hood=new THREE.Mesh(geoCapucha,sMat); hood.position.set(0,1.44,0.88); hood.scale.set(1,0.8,1); persona.add(hood);
+      } else {
+        var ng=cuelloGeo(esp.silueta);
+        if(ng){ var collar=new THREE.Mesh(ng,darkMat); collar.position.set(0,1.50,0.68); persona.add(collar); }
+      }
+      /* Anillo de estado */
+      var ringMat=new THREE.MeshBasicMaterial({color:ESTADOS[a.estado].hex,transparent:true,opacity:0.9,side:THREE.DoubleSide});
+      var ring=new THREE.Mesh(geoRing,ringMat); ring.rotation.x=-Math.PI/2; ring.position.set(0,0.04,0.68); gAg.add(ring);
+      /* Insignia (medallón con puntos) + estrella de la mejor medalla:
+         sprites flotando sobre la cabeza, sin tapar el avatar. */
+      var sprIns=crearSpriteInsignia(a); gAg.add(sprIns.grp);
+      gAg.add(sprIns.placaProxy); clickables.push(sprIns.placaProxy); /* picar la plaquita abre la ficha */
+      /* Proxy invisible para el raycast. material.visible=false lo saca
+         de la lista de render (sin draw call) pero el raycast lo sigue
+         encontrando: en three r128 el raycast solo mira layers, no la
+         visibilidad del material (verificado en el fuente de r128). */
+      var proxy=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,2.4,8),new THREE.MeshBasicMaterial({visible:false}));
+      proxy.position.set(0,1.2,0.45); proxy.userData.asesor=a.id; gAg.add(proxy); clickables.push(proxy);
+      AG3.push({a:a,grp:gAg,ring:ring,ringMat:ringMat,screenMat:screenMat,proxy:proxy,zona:z.cartera.id,persona:persona,headGrp:headGrp,body:body,fase:esp.fase,velResp:esp.velResp,velCabeza:esp.velCabeza,ampCabeza:esp.ampCabeza,insignia:sprIns,mats:[dMat,lMat,sMat,cMat,screenMat,pielMat,ringMat,hairMat,darkMat].concat(sprIns.mats),aspecto:{id:a.id,semilla:esp.semilla,pelo:esp.pelo,colorPelo:esp.colorPelo,ropa:esp.ropa,silueta:esp.silueta,diadema:esp.diadema,piel:a.id%pieles.length}});
+    });
+  });
+  /* Áreas de campaña (fila inferior): cuarto neutro con su nombre
+     pintado en el suelo, muebles simples y proxy invisible para el
+     clic. Sin métricas: la ficha del área no muestra cifras. */
+  var geoMesa=new THREE.BoxGeometry(5.5,0.7,2.0), geoMesaG=new THREE.BoxGeometry(7.5,0.7,2.6);
+  var geoSilla=new THREE.BoxGeometry(0.95,0.5,0.9), geoSofa=new THREE.BoxGeometry(3.4,0.9,1.5);
+  var geoProxyArea=new THREE.BoxGeometry(1,1,1);
+  var matArea=new THREE.MeshStandardMaterial({color:0x4a5d68,roughness:0.95});
+  var matMesa=new THREE.MeshStandardMaterial({color:0x6b4f2a,roughness:0.8});
+  var matSofa=new THREE.MeshStandardMaterial({color:0x4a6b7a,roughness:0.85});
+  var matProxyInv=new THREE.MeshBasicMaterial({visible:false});
+  AREAS_POS.forEach(function(ap){
+    var grp=new THREE.Group(); scene.add(grp);
+    var carpet=new THREE.Mesh(new THREE.PlaneGeometry(ap.w,ap.d),matArea);
+    carpet.rotation.x=-Math.PI/2; carpet.position.set(ap.x,0.02,ap.z); carpet.receiveShadow=true; grp.add(carpet);
+    var labW=Math.min(13,ap.w-2);
+    var labelA=new THREE.Mesh(new THREE.PlaneGeometry(labW,1.8),new THREE.MeshBasicMaterial({map:textoArea(ap.area),transparent:true}));
+    labelA.rotation.x=-Math.PI/2; labelA.position.set(ap.x,0.05,ap.z-ap.d/2+1.5); grp.add(labelA);
+    ap.area.muebles.forEach(function(mb){
+      var geo=mb[0]==='mesa'?geoMesa:(mb[0]==='mesaG'?geoMesaG:(mb[0]==='sofa'?geoSofa:geoSilla));
+      var mat=mb[0]==='sofa'?matSofa:(mb[0]==='silla'?matChair:matMesa);
+      var fy=mb[0]==='sofa'?0.45:(mb[0]==='silla'?0.25:0.35);
+      var f=new THREE.Mesh(geo,mat); f.position.set(ap.x+mb[1],fy,ap.z+mb[2]); grp.add(f);
+    });
+    var proxyA=new THREE.Mesh(geoProxyArea,matProxyInv);
+    proxyA.scale.set(ap.w,2.4,ap.d); proxyA.position.set(ap.x,1.2,ap.z); proxyA.userData.area=ap.area.id; grp.add(proxyA); clickables.push(proxyA);
+  });
+  /* Halo de selección */
+  var halo=new THREE.Mesh(geoHalo,matHalo); halo.rotation.x=-Math.PI/2; halo.position.y=0.06; halo.visible=false; scene.add(halo);
+
+  /* Personas caminando por el pasillo central (ambiente) */
+  var walkers=[];
+  (function(){
+    var cols=[0x64748b,0x475569,0x7c6a4f,0x546e7a,0x6d4c41,0x455a64];
+    var hw=MUNDO.w/2-5, hd=MUNDO.d/2-5;
+    for(var i=0;i<6;i++){
+      var g=new THREE.Group();
+      var bm=new THREE.MeshStandardMaterial({color:cols[i],roughness:0.8});
+      var b=new THREE.Mesh(geoBody,bm); b.position.y=0.55; b.castShadow=true; g.add(b);
+      var espW=avatarDe('caminante-'+i);
+      var hg=new THREE.Group(); hg.position.y=1.3; hg.rotation.y=Math.PI; g.add(hg);
+      var h=new THREE.Mesh(geoHead,pieles[i%pieles.length]); hg.add(h);
+      var pgW=peloGeo(espW.pelo);
+      if(pgW) hg.add(new THREE.Mesh(pgW,matsPeloCaminante[PELO_NOMBRES.indexOf(espW.colorPelo)]));
+      var cgW=caraGeo(espW.diadema,espW.pelo);
+      if(cgW) hg.add(new THREE.Mesh(cgW,matCaraOscura));
+      scene.add(g);
+      if(i<4){
+        var pz=PASILLOS_Z[i%2]||0;
+        walkers.push({g:g,t:(i%4)/4,dir:i%2?1:-1,speed:0.014+(i%3)*0.003,axis:'x',lane:pz+(i<2?-1.3:1.3),lim:hw});
+      } else {
+        walkers.push({g:g,t:(i-4)/2,dir:i%2?1:-1,speed:0.014+(i%3)*0.003,axis:'z',lane:(i===4?-(MUNDO.w/2-2.5):(MUNDO.w/2-2.5)),lim:hd});
+      }
+    }
+  })();
+
+  /* ---------- Interacción ---------- */
+  function refrescarEstados(){
+    AG3.forEach(function(o){
+      o.ringMat.color.setHex(ESTADOS[o.a.estado].hex);
+      o.screenMat.color.setHex(ESTADOS[o.a.estado].hex);
+    });
+  }
+  /* Atenuado por asesor: el filtro por cartera y el modo Apoyo se
+     componen — un asesor se atenúa a 0,13 si su zona no es la
+     filtrada O si Apoyo está encendido y no está entre los 10
+     resaltados. La alfombra solo la toca el filtro por cartera. */
+  function aplicarFiltro(){
+    ZONAS.forEach(function(z){
+      var esF=filtro===z.cartera.id, hay=!!filtro;
+      zoneGroups[z.cartera.id].visible = !(hay&&!esF&&modo==='aislar');
+      z.carpetMat.opacity=(!hay||esF)?0.92:0.25;
+    });
+    AG3.forEach(function(o){
+      var op=1;
+      if(filtro && o.a.cartera!==filtro) op=0.13;
+      o.mats.forEach(function(m){ m.opacity=op; });
+    });
+  }
+  window.__onFiltro=aplicarFiltro;
+  window.__onSeleccion=function(){
+    if(seleccionado===null){ halo.visible=false; return; }
+    var a=ASESORES[seleccionado]; halo.visible=true;
+    halo.position.x=a.desk.x; halo.position.z=a.desk.z+0.68;
+  };
+  /* Repintado en vivo: textos de zona con el NS en vivo. Si Apoyo
+     está encendido, el top 5 se recalcula con el JSON que acaba de
+     llegar. (El muro de Dirección se quitó 2026-11-30.) */
+  window.__onDatosVivo=function(){
+    ZONAS.forEach(function(z){
+      var m=zoneLabelMeshes[z.cartera.id]; if(!m) return;
+      var old=m.material.map; m.material.map=textoZona(z.cartera); m.material.needsUpdate=true; if(old) old.dispose();
+    });
+    /* Insignias/medallas: si el JSON refrescó, los sprites 3D se
+       actualizan con los nuevos puntos y medallas. */
+    if(typeof actualizarInsignias3D==='function') actualizarInsignias3D();
+  };
+
+  /* Cámara: tween por TIEMPO (750 ms), no por fotogramas. Antes el
+     avance era k += 0.022 por fotograma: a 60 fps eran 0,76 s, pero
+     a ~15 fps (escena pesada en el navegador real) eran ~3 s, y
+     Cenital se sentía lento. Ahora dura 0,75 s a cualquier fps. */
+  var tween=null;
+  function ahora(){ return (typeof performance!=='undefined'&&performance.now)?performance.now():Date.now(); }
+  function volar(pos,tgt){
+    tween={p0:camera.position.clone(),p1:pos,t0:controls.target.clone(),t1:tgt,tIni:ahora()};
+  }
+  window.__enfocarAsesor=function(id){
+    var a=ASESORES[id]; if(!a.desk) return;
+    vistaGeneral=false;
+    volar(new THREE.Vector3(a.desk.x+8.5,14,a.desk.z+11),new THREE.Vector3(a.desk.x,0.8,a.desk.z));
+  };
+  /* Cámara frontal de un asesor (verificación de avatares): vuela al
+     lado del monitor (-z) a la altura de la cara, para ver ojos,
+     sonrisa y diadema. Solo depuración/verificación. */
+  window.__camaraFrente=function(id){
+    var a=ASESORES[id]; if(!a.desk) return;
+    vistaGeneral=false;
+    volar(new THREE.Vector3(a.desk.x,5.5,a.desk.z-8.5),new THREE.Vector3(a.desk.x,1.5,a.desk.z+0.3));
+  };
+  /* Primer plano de la cara (verificación de avatares): acerca la
+     cámara a ~4 unidades de la cara. Relaja minDistance solo para
+     este encuadre (el control normal no baja de 16). Solo
+     depuración/verificación. */
+  window.__camaraCerca=function(id){
+    var a=ASESORES[id]; if(!a.desk) return;
+    vistaGeneral=false;
+    controls.minDistance=2;
+    volar(new THREE.Vector3(a.desk.x+1.2,2.8,a.desk.z-3.0),new THREE.Vector3(a.desk.x,1.65,a.desk.z+0.5));
+  };
+  window.__enfocarZona=function(id){
+    var z=ZONAS.filter(function(x){return x.cartera.id===id})[0]; if(!z) return;
+    vistaGeneral=false;
+    volar(new THREE.Vector3(z.x+4,40,z.z+27),new THREE.Vector3(z.x,0,z.z));
+  };
+  window.__vistaGeneral=function(){ aplicarEncuadre(true); };
+  renderer.domElement.addEventListener('pointerdown',function(){ tween=null; });
+
+  document.querySelectorAll('[data-view]').forEach(function(b){
+    b.onclick=function(){
+      document.querySelectorAll('[data-view]').forEach(function(x){x.setAttribute('aria-pressed','false')});
+      b.setAttribute('aria-pressed','true');
+      if(b.dataset.view==='cenital'){
+        aplicarEncuadre(true);
+      }
+    };
+  });
+  /* Raycast: clic sin arrastre. En táctil, el 1er toque muestra la
+     etiqueta del asesor y el 2º abre su ficha; en escritorio el clic
+     abre la ficha directo. Picar suelo vacío apaga Apoyo y cierra. */
+  var ray=new THREE.Raycaster(), mouse=new THREE.Vector2(), downPos=null;
+  var mouseClient={x:0,y:0}, arrastrando=false;
+  renderer.domElement.addEventListener('pointerdown',function(e){ downPos=[e.clientX,e.clientY]; arrastrando=true; ocultarTooltip(); });
+  renderer.domElement.addEventListener('pointerup',function(e){
+    if(!downPos) return;
+    var dx=e.clientX-downPos[0], dy=e.clientY-downPos[1]; downPos=null;
+    arrastrando=false;
+    if(dx*dx+dy*dy>36){ vistaGeneral=false; enfoqueFicha=false; return; }
+    var r=renderer.domElement.getBoundingClientRect();
+    mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+    ray.setFromCamera(mouse,camera);
+    var hits=ray.intersectObjects(clickables.filter(function(p){ return p.parent.parent.visible; }));
+    if(hits.length){
+      var ud=hits[0].object.userData;
+      if(ud.area){
+        var ar=AREAS.filter(function(x){return x.id===ud.area})[0];
+        var ap=AREAS_POS.filter(function(x){return x.area.id===ud.area})[0];
+        if(e.pointerType==='touch'){
+          if(etiquetaKind==='area'&&etiquetaId===ud.area){
+            ocultarEtiqueta();
+            mostrarFichaArea(ud.area);
+          } else {
+            var av2=new THREE.Vector3(ap.x,2.4,ap.z);
+            av2.project(camera);
+            mostrarEtiquetaArea(ar,(av2.x*0.5+0.5)*wrap.clientWidth,(-av2.y*0.5+0.5)*wrap.clientHeight);
+          }
+        } else {
+          ocultarEtiqueta();
+          mostrarFichaArea(ud.area);
+        }
+      } else {
+        var hid=ud.asesor;
+        if(e.pointerType==='touch'){
+          if(etiquetaKind==='asesor'&&etiquetaId===hid){
+            ocultarEtiqueta();
+            if(hid!==seleccionado) seleccionar(hid,false);
+          } else {
+            var av=new THREE.Vector3(ASESORES[hid].desk.x,2.4,ASESORES[hid].desk.z);
+            av.project(camera);
+            mostrarEtiqueta(ASESORES[hid],(av.x*0.5+0.5)*wrap.clientWidth,(-av.y*0.5+0.5)*wrap.clientHeight);
+          }
+        } else {
+          ocultarEtiqueta();
+          seleccionar(hid,false);
+        }
+      }
+    } else {
+      ocultarEtiqueta();
+      if(seleccionado!==null){ cerrarFicha(); }
+    }
+  });
+  /* El raycast del hover se hace 1 vez por frame (en animate), no en
+     cada evento pointermove: mover el mouse no debe costar un raycast
+     sobre 77 proxies por evento en el hilo principal. */
+  var pointerDirty=false;
+  renderer.domElement.addEventListener('pointermove',function(e){
+    var r=renderer.domElement.getBoundingClientRect();
+    mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+    mouseClient={x:e.clientX,y:e.clientY};
+    pointerDirty=true;
+    if(e.buttons) ocultarTooltip();
+  });
+  renderer.domElement.addEventListener('pointerleave',function(){ ocultarTooltip(); });
+
+  /* Rueda = zoom manual: deja de ser vista general (resize ya no
+     reencuadra solo, para no quitarle su zoom al abrir/cerrar la ficha). */
+  renderer.domElement.addEventListener('wheel',function(){ vistaGeneral=false; enfoqueFicha=false; },{passive:true});
+  function resize(){
+    var w=wrap.clientWidth,h=wrap.clientHeight;
+    if(!w||!h) return;
+    renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+    controls.maxDistance=elegirEncuadre().d*1.15;
+    /* Si se está en la vista general, el cambio de ancho (abrir/cerrar
+       la ficha o la ventana) reencuadra solo: con la cámara inclinada
+       el lienzo estrecho exige más distancia y sin esto el piso se
+       cortaba a los lados al abrir la ficha. Con zoom/arrastre manual
+       no se toca la cámara. */
+    if(vistaGeneral) aplicarEncuadre(false);
+  }
+  window.addEventListener('resize',resize); resize(); aplicarEncuadre(false); /* encuadre inicial para el viewport actual */
+
+  var clock=new THREE.Clock();
+  var RM3D=(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function animate(){
+    requestAnimationFrame(animate);
+    var t=clock.getElapsedTime();
+    if(RM3D) t=0; /* movimiento reducido: avatares y caminantes quietos */
+    if(tween){
+      var k=Math.min(1,(ahora()-tween.tIni)/750);
+      var e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      camera.position.lerpVectors(tween.p0,tween.p1,e);
+      controls.target.lerpVectors(tween.t0,tween.t1,e);
+      if(k>=1) tween=null;
+    }
+    AG3.forEach(function(o){
+      if(o.a.estado==='larga'){ var s=1+Math.sin(t*4.5)*0.16; o.ring.scale.set(s,s,1); }
+      else o.ring.scale.set(1,1,1);
+      /* Reposo del avatar: respiración (torso), giro leve de cabeza
+         con fase propia y balanceo suave del cuerpo. Solo rotación y
+         escala por cuadro; la cámara no se mueve sola. */
+      var resp=Math.sin(t*o.velResp+o.fase);
+      o.body.scale.set(1-resp*0.008,1+resp*0.02,1-resp*0.008);
+      o.headGrp.rotation.y=Math.sin(t*o.velCabeza+o.fase*1.7)*o.ampCabeza;
+      o.persona.rotation.y=Math.sin(t*0.45+o.fase)*0.035;
+    });
+    if(halo.visible){ var hs=1+Math.sin(t*3)*0.07; halo.scale.set(hs,hs,1); }
+    if(!RM3D) walkers.forEach(function(w){
+      w.t+=w.speed*w.dir*0.016*10;
+      if(w.t>1){w.t=1;w.dir=-1} if(w.t<0){w.t=0;w.dir=1}
+      if(w.axis==='x'){ w.g.position.set(-w.lim+w.t*2*w.lim,Math.abs(Math.sin(t*7+w.t*40))*0.07,w.lane); w.g.rotation.y=w.dir>0?Math.PI/2:-Math.PI/2; }
+      else{ w.g.position.set(w.lane,Math.abs(Math.sin(t*7+w.t*40))*0.07,-w.lim+w.t*2*w.lim); w.g.rotation.y=w.dir>0?0:Math.PI; }
+    });
+    controls.update();
+    if(pointerDirty){
+      pointerDirty=false;
+      ray.setFromCamera(mouse,camera);
+      var hoverHits=ray.intersectObjects(clickables);
+      renderer.domElement.style.cursor=hoverHits.length?'pointer':'grab';
+      /* Tooltip al hover: nombre + cartera + atendidas + NS del
+         asesor bajo el cursor. No se muestra mientras se arrastra. */
+      if(!arrastrando){
+        if(hoverHits.length){
+          var hu=hoverHits[0].object.userData;
+          if(hu.area){
+            var ar2=AREAS.filter(function(x){return x.id===hu.area})[0];
+            mostrarTooltipArea(ar2,mouseClient.x,mouseClient.y);
+          } else mostrarTooltip(ASESORES[hu.asesor],mouseClient.x,mouseClient.y);
+        }
+        else ocultarTooltip();
+      }
+    }
+    renderer.render(scene,camera);
+  }
+  aplicarFiltro(); refrescarEstados();
+  if(window.__onSeleccion) window.__onSeleccion();
+  /* Telemetría de render (verificación): draw calls y triángulos del
+     último cuadro renderizado. */
+  window.__infoRender=function(){ return {calls:renderer.info.render.calls, triangles:renderer.info.render.triangles}; };
+  /* Aspecto de cada avatar (verificación de determinismo y variedad):
+     solo datos de aspecto derivados de la semilla, nunca cifras. */
+  window.__avatarAspecto=function(){ return AG3.map(function(o){ return o.aspecto; }); };
+  /* Sprites de insignia/medalla visibles (verificación): cuántos
+     medallones y estrellas pinta el piso, por asesor. */
+  window.__spritesInsignia=function(){ return AG3.map(function(o){ return {id:o.a.id, badge:o.insignia?o.insignia.badge.visible:false, star:o.insignia?o.insignia.star.visible:false, placa:o.insignia?o.insignia.placa.visible:false, placaTexto:o.insignia?primerNombre(o.a):null, placaX:o.insignia?o.insignia.placa.position.x:null, placaAncho:o.insignia?o.insignia.placa.scale.x:null}; }); };
+  animate();
+};</script>
+
+<script>
+/* ============================================================
+   DATOS EN VIVO — Piso 3D TikTok.
+   GET https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json
+   (sin caché, límite 10 s), validación del contrato (kpis +
+   por_canal + por_asesor + sumas contra kpis) y repintado. Si el
+   JSON valida pero está viejo (>60 min, su propio maxMinutos), se
+   aplica igual y el sello marca DESACTUALIZADO. Si el fetch falla
+   o el JSON no valida, queda la FOTO FIJA del 1–19 oct 2026
+   (584.415 llamadas, $4.612.942,86 recuperado) con su sello, sin
+   tocar nada más: el piso siempre pinta 22 asesores. Solo
+   tiktok.json: el extracto llamada_saliente está PROHIBIDO (PII).
+   ============================================================ */
+(function () {
+  'use strict';
+  var URL = 'https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json';
+  if (window.__TIKTOK_VIVO_URL) URL = window.__TIKTOK_VIVO_URL; /* solo pruebas locales */
+
+  window.__tiktokVivo = { estado: 'pendiente', actualizadoISO: null };
+  var resolverListo = null;
+  window.__tiktokVivoListo = new Promise(function (res) { resolverListo = res; });
+  function terminar(estado, iso) {
+    window.__tiktokVivo.estado = estado;
+    window.__tiktokVivo.actualizadoISO = iso || null;
+    if (resolverListo) resolverListo(window.__tiktokVivo);
+  }
+
+  function esNum(x) { return typeof x === 'number' && isFinite(x); }
+  function el(id) { return document.getElementById(id); }
+  function hhmm(iso) { var m = /T(\d{2}):(\d{2})/.exec(iso || ''); return m ? m[1] + ':' + m[2] : iso; }
+
+  /* Validación del contrato tiktok.json. No exige orden en
+     por_asesor (el constructor ordena por monto); sí exige que las
+     sumas de llamadas y monto coincidan con los kpis del JSON. */
+  function validar(d) {
+    if (!d || typeof d !== 'object') return 'raiz';
+    if (typeof d.actualizadoISO !== 'string' || isNaN(Date.parse(d.actualizadoISO))) return 'actualizadoISO';
+    if (d.cadenciaMinutos !== 60 || d.maxMinutos !== 60) return 'cadencia';
+    if (!Array.isArray(d.kpis) || !d.kpis.length) return 'kpis';
+    var kpis = {};
+    d.kpis.forEach(function (k) { if (k && typeof k.id === 'string') kpis[k.id] = k.valor; });
+    if (!esNum(kpis.llamadas) || !esNum(kpis.monto_recuperado)) return 'kpis-valores';
+    if (!Array.isArray(d.por_canal) || d.por_canal.length !== 3) return 'por_canal';
+    if (!Array.isArray(d.por_asesor) || !d.por_asesor.length) return 'por_asesor';
+    var sLlam = 0, sMonto = 0;
+    var nums = ['llamadas', 'contestadas', 'conexion', 'monto_recuperado', 'tasa_recuperacion', 'promesas', 'monto_promesas', 'efectividad_promesas', 'pago_por_llamada', 'pago_por_hora', 'dias_con_llamadas', 'cumplimiento_meta'];
+    for (var i = 0; i < d.por_asesor.length; i++) {
+      var a = d.por_asesor[i];
+      if (!a || typeof a !== 'object') return 'fila';
+      if (typeof a.login !== 'string') return 'fila-login';
+      if (!(a.nombre === null || typeof a.nombre === 'string')) return 'fila-nombre';
+      if (!Array.isArray(a.canales) || !a.canales.length) return 'fila-canales';
+      for (var j = 0; j < nums.length; j++) {
+        var v = a[nums[j]];
+        if (!esNum(v) || v < 0) return 'fila-' + nums[j];
+      }
+      if (a.conexion > 100 || a.tasa_recuperacion > 100 || a.efectividad_promesas > 100 || a.cumplimiento_meta > 100) return 'fila-pct';
+      if (!Number.isInteger(a.llamadas) || !Number.isInteger(a.contestadas) || !Number.isInteger(a.promesas) || !Number.isInteger(a.dias_con_llamadas)) return 'fila-enteros';
+      sLlam += a.llamadas; sMonto += a.monto_recuperado;
+    }
+    if (Math.abs(sLlam - kpis.llamadas) > 0.01 || Math.abs(sMonto - kpis.monto_recuperado) > 0.01) return 'sumas';
+    return null;
+  }
+
+  /* Sello en vivo / DESACTUALIZADO (> maxMinutos, 60). */
+  function mostrarSello(iso, maxMin) {
+    var sello = el('sello-vivo');
+    if (!sello) return;
+    var desactualizado = (Date.now() - Date.parse(iso)) > (maxMin || 60) * 60000;
+    sello.textContent = desactualizado ? 'DESACTUALIZADO · actualizado ' + hhmm(iso) : 'en vivo · actualizado ' + hhmm(iso);
+  }
+  function mostrarSelloFotoFija() {
+    var sello = el('sello-vivo');
+    if (sello) sello.textContent = 'Foto fija · 1–19 oct 2026';
+  }
+
+  /* Aplicar asesores (en vivo o foto fija): construir, medallas,
+     layout, escena y repintados que necesitan la escena. Devuelve
+     false si no hay asesores que construir. */
+  function aplicarAsesores(lista, roster) {
+    var n = 0;
+    try { n = construirAsesoresDesdeJSON(lista, roster); } catch (e) { n = 0; }
+    if (!n) return false;
+    if (typeof calcularMedallas === 'function') calcularMedallas();
+    if (typeof calcularLayout === 'function') calcularLayout();
+    if (typeof window.__construirEscena === 'function') window.__construirEscena();
+    if (typeof pintarContadores === 'function') pintarContadores();
+    if (typeof misionesAbiertas === 'function' && typeof repintarMisiones === 'function' && misionesAbiertas()) repintarMisiones();
+    if (typeof window.__onDatosVivo === 'function') window.__onDatosVivo();
+    return true;
+  }
+  function aplicarFotoFija() {
+    if (!aplicarAsesores(FOTO_FIJA_JSON.por_asesor, ROSTER_SIN_DATOS)) return false;
+    mostrarSelloFotoFija();
+    return true;
+  }
+
+  /* Estado «sin datos»: ni vivo ni foto fija (no debería ocurrir:
+     la foto fija está embebida). */
+  function mostrarSinDatos() {
+    var sello = el('sello-vivo');
+    if (sello) sello.textContent = 'Sin datos';
+    var sd = el('sin-datos');
+    if (sd) sd.classList.add('on');
+  }
+
+  /* Hooks de verificación (pruebas). */
+  window.__tiktok3d = {
+    asesores: function(){ return ASESORES.map(function(a){ return {id:a.id, login:a.login, nombre:a.nombre, llamadas:a.llamadas, monto:a.monto, cumplimiento:a.cumplimiento, canal:a.cartera, code:a.code, puntos:puntosAsesor(a), dias:a.dias, sinDatos:a.sinDatos}; }); },
+    zonas: function(){ return CARTERAS.map(function(c){ return {id:c.id, n:c.n, share:c.share}; }); },
+    estado: function(){ return window.__tiktokVivo; },
+    top5: function(){ var t=top5Puntos(); return t?t.map(function(x){ return {login:x.a.login, nombre:x.a.nombre, puntos:x.p}; }):null; },
+    top5Pago: function(){ return top5Pago().map(function(x){ return {login:x.a.login, nombre:x.a.nombre, monto:x.a.monto}; }); },
+    abrirFichaPorLogin: function(login){
+      for(var i=0;i<ASESORES.length;i++){ if(ASESORES[i].login===login){ seleccionar(ASESORES[i].id,false); return ASESORES[i].id; } }
+      return -1;
+    },
+    fichaTexto: function(){ var b=document.getElementById('ficha-body'); return b?b.textContent:''; },
+    fichaAbierta: function(){ return seleccionado!==null; }
+  };
+
+  /* Fetch (sin caché, límite 10 s). Sin fetch o con cualquier fallo,
+     foto fija: el piso pinta igual, con su sello. */
+  if (typeof fetch !== 'function') { if(!aplicarFotoFija()) mostrarSinDatos(); terminar('foto-fija', null); return; }
+  var ctrl = ('AbortController' in window) ? new AbortController() : null;
+  var temporizador = setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
+  fetch(URL, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }).then(function (resp) {
+    clearTimeout(temporizador);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  }).then(function (datos) {
+    var error = validar(datos);
+    if (error) { if(!aplicarFotoFija()) mostrarSinDatos(); terminar('foto-fija', null); return; }
+    try {
+      window.__tiktokVivo.estado = 'vivo';
+      window.__tiktokVivo.actualizadoISO = datos.actualizadoISO;
+      if (!aplicarAsesores(datos.por_asesor, ROSTER_SIN_DATOS)) { if(!aplicarFotoFija()) mostrarSinDatos(); terminar('foto-fija', null); return; }
+    } catch (e) { if(!aplicarFotoFija()) mostrarSinDatos(); terminar('foto-fija', null); return; }
+    mostrarSello(datos.actualizadoISO, datos.maxMinutos);
+    terminar('vivo', datos.actualizadoISO);
+  }).catch(function () {
+    clearTimeout(temporizador);
+    if(!aplicarFotoFija()) mostrarSinDatos();
+    terminar('foto-fija', null);
+  });
+})();
+</script>
+</body>
+</body>
+</html>
