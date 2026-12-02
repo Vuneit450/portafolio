@@ -3083,7 +3083,7 @@ window.__binoV2 = {
    la ronda y el comité no actuaba nunca en una sesión real: el chat se abre
    para conversar y el examen se abre solo por invitación — verificado en
    vivo 2026-12-01.) */
-var COMITE = { timer: null, pool: [], intervalo: 90000, rapido: false };
+var COMITE = { timer: null, pool: [], intervalo: 90000, rapido: false, ultimaRonda: null };
 (function(){
   var p = new URLSearchParams(location.search);
   if(p.get("comite") === "rapido") COMITE.rapido = true;
@@ -3218,8 +3218,17 @@ function comiteRonda(){
   combos.forEach(function(combo){
     if(comiteActuar(combo, function(){ if(--pendientes <= 0) programarComite(); })) creados++;
   });
-  /* Nunca más en silencio: si la ronda no creó ningún actor, avisar. */
-  if(!creados) console.warn("[comite] ronda sin actores: sin casa para " + combos.length + " combos");
+  /* Registro observable de cada ronda (ronda 3, 2026-12-01): un acto dura
+     ~3,5 s y un observador que muestrea cada 10 s no lo ve nunca — en la
+     sonda de 200 s con chat abierto las 2 rondas actuaron (4 y 4 actores)
+     y el muestreo a 10 s vio 0 de 21 muestras con actor. Con este registro
+     cualquier verificación confirma las rondas sin tener que cazarlas en
+     pleno acto. Nunca más en silencio: si la ronda no creó ningún actor,
+     avisar. */
+  if(creados){
+    COMITE.ultimaRonda = { t: Date.now(), actores: creados, combos: combos.length };
+    console.info("[comite] ronda: " + creados + " actores");
+  } else console.warn("[comite] ronda sin actores: sin casa para " + combos.length + " combos");
 }
 function programarComite(){
   clearTimeout(COMITE.timer);
@@ -3232,6 +3241,7 @@ window.__comite = {
   programar: programarComite, ronda: comiteRonda,
   poolTamano: function(){ return comitePoolNuevo().length; },
   programado: function(){ return !!COMITE.timer; },
+  ultimaRonda: function(){ return COMITE.ultimaRonda; },
   rapido: function(){ return COMITE.rapido; }
 };
 
@@ -3330,6 +3340,14 @@ function runSelfTest(){
       var ok = document.querySelectorAll(".comite-actor").length > antes;
       imgs.forEach(function(i, k){ i.style.display = prev[k]; });
       return ok;
+    })());
+    /* La ronda queda registrada: un observador que muestrea cada 10 s no
+       ve un acto de ~3,5 s, pero sí puede leer la última ronda registrada
+       (ronda 3, 2026-12-01). */
+    check("comité animado: la ronda queda registrada (última ronda)", (function(){
+      if(window.__comite) window.__comite.ronda();
+      var u = window.__comite && window.__comite.ultimaRonda();
+      return !!u && u.actores > 0 && typeof u.t === "number";
     })());
     /* chat: el examen es formal, el chat no examina (2026-12-01) */
     check("chat: el examen dirige al formal con botón", responder("hazme el examen").indexOf("data-abrir-examen") >= 0);
