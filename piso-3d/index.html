@@ -239,6 +239,7 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
   .diag{padding:10px 12px}
   .tabs{flex-wrap:nowrap;overflow-x:auto}.tabs button{flex:none}
 }
+#mis .fr small{white-space:normal}.semaf{margin:6px 0 10px}.semt{font-weight:800;font-size:.85rem;margin-bottom:4px}.semt small{font-weight:400;color:#8a7a6a}.semi{display:flex;width:100%;text-align:left;justify-content:space-between;gap:6px;border:0;border-radius:10px;padding:6px 10px;margin:3px 0;font:inherit;font-size:.8rem;cursor:pointer;background:#eefaf1}.semi.reg{background:#fff6e5}.semi.mal{background:#fdecec;font-weight:700}.semi span{opacity:.5}
 .tdias{width:100%;border-collapse:collapse;font-size:.8rem;margin:8px 0}.tdias th{font-size:.7rem;text-align:center;color:#7a6a5c;border-bottom:2px solid var(--edge)}.tdias td{text-align:center;padding:3px 2px;border-bottom:1px dashed #e8d6bd}.tdias td.tl{text-align:left;max-width:180px}.tdias td.mal{color:#e5484d;font-weight:800}.plan{background:#fff6e5;border:2px solid #f2c46d;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:.82rem}.plan.ok{background:#eaf8ee;border-color:#8fd3a5}.plan ol{margin:4px 0 0 18px;padding:0}.kv2{margin:6px 0}.dxTmo{font-size:.8rem;background:#fff6e5;border-radius:8px;padding:4px 8px;margin:4px 0}
 .medallas{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0}.medal{text-align:center;background:#fffaf2;border:2px solid #ead7bb;border-radius:14px;padding:8px 4px}.medal b{display:block;font-size:.78rem}.medal small{display:block;font-size:.66rem;color:#8a7a6a;min-height:2em}
 .medal .disco{position:relative;width:58px;height:58px;margin:0 auto 4px;border-radius:50%;background:#ddd5cb;display:flex;align-items:center;justify-content:center;font-size:30px;filter:grayscale(1);opacity:.55;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12)}
@@ -1028,10 +1029,21 @@ function planAux(L,k){var m=META_AUX[k][0],nom=META_AUX[k][1],ex=L.filter(functi
   else if(k==='bano'){h+='<li>Salidas cortas: máximo <b>'+m+' min</b> al día en total.</li><li>Si hay una causa de salud, documentarla con el supervisor para no penalizar.</li><li>No dejar el estado en Baño al regresar: cambiar a Disponible enseguida.</li>'}
   else{h+='<li>Revisar qué auxiliar pesa más (comida, baño o no disponible) y empezar por ese.</li><li>Reducir <b>'+Math.round(sob)+' min/día</b> en los días que se pasa'+(porDia[peor]>1?', sobre todo los <b>'+peor+'</b>':'')+'.</li><li>No usar "No disponible" sin motivo; pedir permiso al supervisor.</li>'}
   return h+'</ol></div>'}
+/* 🚦 lo importante de un vistazo: cada renglón lleva a la pestaña con el detalle */
+function semaforoHtml(o){var it=[],L=AUX?diasAux(o):[],x=AUX?auxDe(o):null;
+  [['comida','Comida'],['bano','Baño'],['aux','Auxiliares']].forEach(function(k){if(!L.length)return;var m=META_AUX[k[0]][0],n=L.filter(function(d){return d[k[0]]>m}).length;var pr=L.reduce(function(t,d){return t+d[k[0]]},0)/L.length;
+    it.push([n===0?'ok':n/L.length>=.5&&pr>m?'mal':'reg',k[1]+': '+Math.round(pr)+' min/día'+(n?' · se pasó '+n+' de '+L.length+' días':' · en meta'),'aux'])});
+  if(x&&x.prod!=null)it.push([x.prod>=55?'ok':x.prod>=40?'reg':'mal','Productividad: '+Math.round(x.prod)+' % del tiempo conectado en llamada','aux']);
+  var a=o.a,pares=AG().filter(function(p){return p.isla===o.isla&&p.a.tmo_seg}).map(function(p){return p.a.tmo_seg}).sort(function(p,q){return p-q}),med=pares.length?pares[Math.floor(pares.length/2)]:null;
+  if(a.tmo_seg&&med)it.push([a.tmo_seg<=med*1.1?'ok':a.tmo_seg<=med*1.3?'reg':'mal','TMO '+mmss(a.tmo_seg)+' vs '+mmss(med)+' de su campaña'+(a.tmo_seg>med*1.1?' · ver dónde se eleva':''),'tmo']);
+  if(!it.length)return '';var C={ok:'🟢',reg:'🟡',mal:'🔴'};
+  it.sort(function(p,q){return 'mal reg ok'.indexOf(p[0])-'mal reg ok'.indexOf(q[0])});
+  return '<div class="semaf"><div class="semt">🚦 Lo importante · '+PERIODO.etq+' <small>(toca para ver el detalle)</small></div>'+it.map(function(i){return '<button class="semi '+i[0]+'" data-irtab="'+i[2]+'">'+C[i[0]]+' '+i[1]+' <span>›</span></button>'}).join('')+'</div>'}
 function auxTabHtml(o){if(!AUX)return '<div class="sub">Cargando auxiliares…</div>';var L=diasAux(o);
   if(!L.length)return '<div class="sub">Sin registros de auxiliares en '+etqRango()+'.</div>';
   var c=function(v,m){return '<td class="'+(v>m?'mal':'')+'">'+Math.round(v)+'</td>'};
   var h='<div class="sub">'+etqRango()+' · minutos por día (en rojo: arriba de la meta). Cambia con el selector de Periodo.</div>';
+  var x=auxDe(o);if(x.prod!=null)h+='<div class="plan '+(x.prod>=55?'ok':'')+'"><b>📞 Productividad</b>: '+Math.round(x.prod)+' % del tiempo conectado en llamada ('+Math.round(x.con)+' min conectado/día, '+Math.round(x.llamada[0])+' en llamada). '+(x.prod<40?'<b>Baja</b>: mucho tiempo Disponible sin llamadas o en auxiliares; revisar si se queda en No disponible entre llamadas.':x.prod<55?'Regular: vigilar tiempos muertos.':'Bien.')+'</div>';
   ['comida','bano','aux'].forEach(function(k){h+=planAux(L,k)});
   h+='<table class="tdias"><tr><th>Día</th><th>Comida<br><small>≤45</small></th><th>Veces</th><th>Baño<br><small>≤10</small></th><th>Aux total<br><small>≤80</small></th></tr>'+L.map(function(x){return '<tr><td>'+fechaDia(x.d)+'</td>'+c(x.comida,45)+'<td>'+x.cN+'</td>'+c(x.bano,10)+c(x.aux,80)+'</tr>'}).join('')+'</table>';
   return h}
@@ -1079,8 +1091,8 @@ function horaUsual(){USUAL.__ok=1;return fetch('datos/indice.json',{cache:'no-st
   AG().forEach(function(o){var v=[];loginsDe(o).forEach(function(l){v=v.concat(por[(l||'').toLowerCase()]||[])});if(!v.length)return;v.sort(function(a,b){return a-b});var m=Math.round(v[Math.floor(v.length/2)]/60);USUAL[o.a.login]=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')})}).catch(function(){})}
 function etqRango(){var r=rangoPeriodo();return PERIODO.etq+' ('+fechaCorta(r[0])+' – '+fechaCorta(r[1])+')'}
 function topAux(campo,n){return AG().map(function(o){var x=auxDe(o),m=campo==='aux'?x.aux:x[campo][0];return {i:agentes.indexOf(o),min:m,veces:campo==='aux'?x.bano[1]+x.comida[1]+x.pausa[1]:x[campo][1],dias:x.dias}}).filter(function(x){return x.min>0}).sort(function(a,b){return b.min-a.min}).slice(0,n||12)}
-function filasAux(L,met){if(!L.length)return '<p class="sub">Sin registros de este tipo en el periodo.</p>';var mx=L[0].min,C={A:'#3fb56b',B:'#3d8bfd',C:'#f2b632',D:'#e5534b'};
-  return L.map(function(x){var o=agentes[x.i],g=met?CORTES[met].g(o):'';return '<div class="fr" data-i="'+x.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+x.dias+' día(s) · '+x.veces+(x.veces===1?' vez':' veces')+'</small></span><span class="gp">'+(g&&g!=='E'?'<b class="qq" style="background:'+C[g]+'">'+g+'</b> ':'')+Math.round(x.min)+' min/día<i class="cerca" style="width:'+Math.round(x.min/mx*100)+'%;background:'+(C[g]||'#3d8bfd')+'"></i></span></div>'}).join('')}
+function filasAux(L,met){if(!L.length)return '<p class="sub">Sin registros de este tipo en el periodo.</p>';var abu=L.filter(function(x){var k=met==='com'?'comida':met==='ban'?'bano':'aux',D=diasAux(agentes[x.i]);return D.length>=3&&D.filter(function(d){return d[k]>META_AUX[k][0]}).length/D.length>=.5&&D.reduce(function(t,d){return t+d[k]},0)/D.length>META_AUX[k][0]});var mx=L[0].min,C={A:'#3fb56b',B:'#3d8bfd',C:'#f2b632',D:'#e5534b'};
+  return (abu.length?'<div class="plan">🚨 <b>Abuso frecuente</b> (arriba de la meta la mitad de los días o más): '+abu.map(function(x){var o=agentes[x.i];return '<b>'+(o.a.nombre||o.a.login).split(' ').slice(0,2).join(' ')+'</b>'}).join(', ')+'</div>':'')+'<p class="sub">👆 Toca un asesor para ver sus días y su plan para entrar en meta.</p>'+L.map(function(x){var o=agentes[x.i],g=met?CORTES[met].g(o):'';return '<div class="fr" data-i="'+x.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+x.dias+' día(s) · '+x.veces+(x.veces===1?' vez':' veces')+(function(){var k=met==='com'?'comida':met==='ban'?'bano':'aux',L2=diasAux(o),n=L2.filter(function(d){return d[k]>META_AUX[k][0]}).length;return n?' · <b style="color:#e5484d">⚠ '+n+' de '+L2.length+' días arriba</b>':''})()+' · ver días ›</small></span><span class="gp">'+(g&&g!=='E'?'<b class="qq" style="background:'+C[g]+'">'+g+'</b> ':'')+Math.round(x.min)+' min/día<i class="cerca" style="width:'+Math.round(x.min/mx*100)+'%;background:'+(C[g]||'#3d8bfd')+'"></i></span></div>'}).join('')}
 function repartoQ(met){var c={A:0,B:0,C:0,D:0};AG().forEach(function(o){var g=CORTES[met].g(o);if(c[g]!=null)c[g]++});
   return '<div class="qmini">'+['A','B','C','D'].map(function(k,i){return '<span class="g'+k+'"><b>'+k+'</b> '+c[k]+'<small>'+CORTES[met].c[i]+'</small></span>'}).join('')+'</div>'}
 var REF={bano:20,comida:60,pausa:30}; /* minutos al día: referencias propuestas */
@@ -1115,7 +1127,7 @@ function panelSala(sala){
     h+='<h4>Productividad más baja del periodo</h4>'+(P.length?P.map(function(z){var o=agentes[z.i],x=z.x;return '<div class="fr" data-i="'+z.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+x.dias+' día(s) · '+Math.round(x.con)+' min conectado/día'+(x.cap[0]?' · '+Math.round(x.cap[0])+' min capacitación/día':'')+'</small></span><span class="gp">'+Math.round(x.prod)+' %<i class="cerca" style="width:'+Math.round(x.prod)+'%;background:'+(x.prod<30?'#e5534b':'#f2b632')+'"></i></span></div>'}).join(''):'<p class="sub">Sin datos de conexión en el periodo.</p>');
     h+='<h4>Retroalimentaciones por asesor</h4><div id="retroResumen"><p class="sub">Cargando…</p></div>'}
   p.innerHTML=h;p.hidden=false;$('diag').hidden=true;$('rank').hidden=true;p.querySelector('.x').onclick=function(){p.hidden=true;SALA_ABIERTA='';if(enfoque.camp)panelRanking()};
-  Array.prototype.forEach.call(p.querySelectorAll('.fr[data-i],.plan[data-i]'),function(r){r.onclick=function(){ficha(+r.getAttribute('data-i'))}});
+  Array.prototype.forEach.call(p.querySelectorAll('.fr[data-i],.plan[data-i]'),function(r){r.onclick=function(){if(SALA_ABIERTA==='bano'||SALA_ABIERTA==='comedor'||SALA_ABIERTA==='cap')fichaVista.tab='aux';ficha(+r.getAttribute('data-i'))}});
   if(sala==='cap')cargarRetro().then(function(L){if(!$('retroResumen'))return;var r=rangoPeriodo(),c={};L.forEach(function(x){var k=x.login;c[k]=c[k]||{n:0,pend:0};var d=(x.creado||'').slice(0,10);if(d>=r[0]&&d<=r[1])c[k].n++;if(x.estatus==='pendiente'||x.estatus==='aceptado')c[k].pend++});
     var filas=AG().map(function(o){var a=o.aVivo||o.a,k=(a.login||'').toLowerCase();return {o:o,c:c[k]||{n:0,pend:0}}}).sort(function(x,y){return x.c.n-y.c.n});
     $('retroResumen').innerHTML=filas.slice(0,15).map(function(x){return '<div class="fr" data-i="'+agentes.indexOf(x.o)+'"><span class="nm">'+(x.o.a.nombre||x.o.a.login)+'<small>'+x.c.pend+' acuerdo(s) abiertos</small></span><span class="gp">'+x.c.n+' retro</span></div>'}).join('')+'<div class="sub">Retros dadas en el periodo, de menos a más: los primeros son a quienes nadie ha dado seguimiento.</div>';
@@ -1245,7 +1257,7 @@ window.__narr=function(){return NARR};
 function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+String(Math.floor(seg%3600/60)).padStart(2,'0')}
 function kv(l,v){return '<div class="row"><span>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+' %'}
-var FTABS=[['resumen','📋 Resumen'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['aux','⏱ Auxiliares'],['tmo','🔎 TMO'],['objetos','🎁 Objetos']];
+var FTABS=[['resumen','📋 Resumen'],['aux','⏱ Auxiliares'],['tmo','🔎 TMO'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos']];
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
@@ -1256,6 +1268,7 @@ function ficha(i){
     '<div class="ftabs">'+tabs.map(function(t){return '<button data-ft="'+t[0]+'" class="'+(fichaVista.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div><div id="tabBody">';
   var T=fichaVista.tab;
   if(T==='resumen'){
+    h+=semaforoHtml(o);
     if(ban.length)h+='<div class="alerta">🆘 A reforzar: '+ban.join(' · ')+'</div>';
     h+='<div class="mini4">'+[['Atendidas',fmt(a.atendidas)],['NS',pct(a.ns)],['TMO',mmss(a.tmo_seg)],['Espera',a.asa_seg!=null?a.asa_seg+' s':'s/d']].map(function(x){return '<div><small>'+x[0]+'</small><b>'+x[1]+'</b></div>'}).join('')+'</div>';
     var me=metasDe(o)[0];if(me)h+='<div class="meta1">🎯 <b>Tu siguiente meta:</b> '+me.accion+'</div>';
@@ -1288,6 +1301,7 @@ function ficha(i){
   h+='</div><div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>');
   c.innerHTML=h;c.hidden=false;
   if(T==='personaje')montarEditor($('edCont'));
+  Array.prototype.forEach.call(c.querySelectorAll('[data-irtab]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-irtab');ficha(i)}});
   if(T==='retro')montarRetroSup(o,$('retroCont'));if(T==='acuerdos')montarRetroAsesor(o,$('retroCont'));
   c.querySelector('.x').onclick=function(){c.hidden=true;fichaVista.i=-1;if(VISTA_PREV){foco.copy(VISTA_PREV.f);zoomObj=VISTA_PREV.z;VISTA_PREV=null}};
   Array.prototype.forEach.call(c.querySelectorAll('[data-ft]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-ft');ficha(i);var tb=$('tabBody');if(tb)c.scrollTop=0}});
