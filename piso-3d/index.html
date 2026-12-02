@@ -667,6 +667,11 @@ function calcularLayout(){
 
 /* ============ UI: filtro por cartera y ficha del asesor ============ */
 var filtro=null, modo='fantasma', seleccionado=null, areaSeleccionada=null, horaActual=11;
+/* B cerrarFicha (2026-12-01): enfoqueFicha marca si el enfoque actual vino
+   del flujo de la ficha (buscador o botón «Enfocar en el piso»). Solo entonces
+   cerrarFicha() restaura la vista general; el zoom/arrastre manual del usuario
+   (rueda/arrastre) la limpia, para no robarle su encuadre. */
+var enfoqueFicha=false;
 var $=function(s){return document.querySelector(s)};
 
 /* modo fijo 'fantasma': ya no hay botones Fantasma/Aislar. La ficha
@@ -896,7 +901,7 @@ function contenidoFicha(a){
 }
 function cablearFicha(cont,a){
   var bE=cont.querySelector('[data-accion="enfocar"]');
-  if(bE) bE.onclick=function(){ if(window.__enfocarAsesor) window.__enfocarAsesor(a.id); };
+  if(bE) bE.onclick=function(){ if(a.desk && window.__enfocarAsesor){ enfoqueFicha=true; window.__enfocarAsesor(a.id); } };
   var bC=cont.querySelector('[data-accion="cartera"]');
   if(bC) bC.onclick=function(){ setFiltro(a.cartera); };
   var segs=cont.querySelectorAll('[data-mision-seg]');
@@ -977,7 +982,13 @@ function cerrarFicha(){
   var aside=document.querySelector('.side'); if(aside) aside.hidden=true;
   var stage=document.querySelector('.stage'); if(stage) stage.classList.add('sin-panel');
   if(window.__redimensionarPiso) window.__redimensionarPiso();
-  if(filtro!==null){ filtro=null; if(window.__onFiltro) window.__onFiltro(); }
+  /* B cerrarFicha (2026-12-01): el filtro se quita por setFiltro(null) (antes
+     directo), que ya restaura la vista general; y si el enfoque vino del flujo
+     de la ficha, restaurar la vista general. La bandera se consume siempre,
+     para no restaurar en un cierre posterior. */
+  var restaurar=enfoqueFicha; enfoqueFicha=false;
+  if(filtro!==null){ setFiltro(null); }
+  else if(restaurar && window.__vistaGeneral){ window.__vistaGeneral(); }
   if(window.__onSeleccion) window.__onSeleccion();
 }
 document.getElementById('ficha-close').onclick=function(){ cerrarFicha(); };
@@ -1786,7 +1797,7 @@ function elegirAsesor(id){
   cerrarBuscador();
   if(id===seleccionado){
     mostrarFicha(id);
-    if(a.desk && window.__enfocarAsesor) window.__enfocarAsesor(id);
+    if(a.desk && window.__enfocarAsesor){ enfoqueFicha=true; window.__enfocarAsesor(id); }
   } else if(a.desk){
     seleccionar(id,true);
   } else {
@@ -1826,7 +1837,7 @@ function seleccionar(id,enfocar,abrir){
   }
   seleccionado=id; mostrarFicha(id);
   if(window.__onSeleccion) window.__onSeleccion();
-  if(enfocar && window.__enfocarAsesor) window.__enfocarAsesor(id);
+  if(enfocar && window.__enfocarAsesor){ enfoqueFicha=true; window.__enfocarAsesor(id); }
 }
 aplicarHora(horaActual);
 pintarContadores();
@@ -2645,7 +2656,7 @@ window.__construirEscena=function(){
     if(!downPos) return;
     var dx=e.clientX-downPos[0], dy=e.clientY-downPos[1]; downPos=null;
     arrastrando=false;
-    if(dx*dx+dy*dy>36){ vistaGeneral=false; return; }
+    if(dx*dx+dy*dy>36){ vistaGeneral=false; enfoqueFicha=false; return; }
     var r=renderer.domElement.getBoundingClientRect();
     mouse.x=((e.clientX-r.left)/r.width)*2-1; mouse.y=-((e.clientY-r.top)/r.height)*2+1;
     ray.setFromCamera(mouse,camera);
@@ -2705,7 +2716,7 @@ window.__construirEscena=function(){
 
   /* Rueda = zoom manual: deja de ser vista general (resize ya no
      reencuadra solo, para no quitarle su zoom al abrir/cerrar la ficha). */
-  renderer.domElement.addEventListener('wheel',function(){ vistaGeneral=false; },{passive:true});
+  renderer.domElement.addEventListener('wheel',function(){ vistaGeneral=false; enfoqueFicha=false; },{passive:true});
   function resize(){
     var w=wrap.clientWidth,h=wrap.clientHeight;
     if(!w||!h) return;
