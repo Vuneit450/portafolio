@@ -54,8 +54,23 @@ def main(dia, salida):
         seg = int(t.total_seconds())
         if 0 <= seg < 86400: out.append([r['login_id'].lower(), seg, int(float(r['duration'] or 0)), e])
     out.sort(key=lambda x: (x[0], x[1]))
+    # Llamadas por franja de 30 min (hora CDMX) con las fórmulas de TABLERO INTER:
+    # recibidas = atendidas + abandonadas; demoradas = atendidas con espera > 20 s.
+    A = '[Scenario Name]<>"default bridge scenario"'; K = '[Call Id] + "|" + [Start Time]'
+    qf = {'datasource': {'datasourceLuid': '5ef1d827-c23c-4b03-94c1-8c6b259625e8'}, 'query': {'fields': [
+          {'fieldCaption': 'franja', 'calculation': "DATEPART('hour',[Hora CST (ATC)])*2 + IF DATEPART('minute',[Hora CST (ATC)])>=30 THEN 1 ELSE 0 END"},
+          {'fieldCaption': 'rec', 'calculation': f'COUNTD(IF [Estatus]<>"0" AND {A} THEN {K} END)'},
+          {'fieldCaption': 'at', 'calculation': f'COUNTD(IF [Estatus]="Atendida" AND {A} THEN {K} END)'},
+          {'fieldCaption': 'dem', 'calculation': f'COUNTD(IF [Estatus]="Atendida" AND [espera]>20 AND {A} THEN {K} END)'}],
+          'filters': [{'field': {'fieldCaption': 'Fecha CST (ATC)'}, 'filterType': 'QUANTITATIVE_DATE', 'quantitativeFilterType': 'RANGE', 'minDate': dia, 'maxDate': dia}]}}
+    try:
+        fr = post(srv + '/api/v1/vizql-data-service/query-datasource', qf, tok).get('data', [])
+        franjas = sorted([[int(x['franja']), x['rec'], x['at'], x['dem']] for x in fr if x.get('franja') is not None])
+    except Exception as e:
+        print('franjas: sin datos', e); franjas = []
     json.dump({'fuente': 'Agent Activity (inter_agent_activity)', 'dia': dia, 'zona': 'America/Mexico_City (UTC-6)',
-               'campos': ['login', 'inicio_seg', 'duracion_seg', 'estado'], 'registros': out}, open(salida, 'w'), separators=(',', ':'))
+               'campos': ['login', 'inicio_seg', 'duracion_seg', 'estado'], 'registros': out,
+               'franjas_campos': ['franja_30min', 'recibidas', 'atendidas', 'demoradas'], 'franjas': franjas}, open(salida, 'w'), separators=(',', ':'))
     print(f'{len(out)} registros · {len({x[0] for x in out})} logins · {dia}')
 
 if __name__ == '__main__':
