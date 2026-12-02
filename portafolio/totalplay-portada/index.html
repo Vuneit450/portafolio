@@ -87,6 +87,14 @@
   .comite-actor.celebrar img{animation:comite-celebra 2.2s ease-in-out}
   .comite-actor.senalar img{animation:comite-senala 2.4s ease-in-out}
   .comite-actor.sorpresa img,.comite-actor.jugar img{animation:comite-sorpresa 2.2s ease-in-out}
+  /* Los 3 personajes nuevos son SVG inline (no hay webp de ellos): el
+     gesto va también sobre el svg clonado, espejando el img de Don
+     Billetón (estrés pase 1, hallazgo 6). El svg es caja CSS como el img,
+     así que los mismos keyframes (rotate/translate/scale) aplican. */
+  .comite-actor.saludar svg{animation:comite-saluda 2.2s ease-in-out}
+  .comite-actor.celebrar svg{animation:comite-celebra 2.2s ease-in-out}
+  .comite-actor.senalar svg{animation:comite-senala 2.4s ease-in-out}
+  .comite-actor.sorpresa svg,.comite-actor.jugar svg{animation:comite-sorpresa 2.2s ease-in-out}
   @keyframes comite-saluda{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
   @keyframes comite-celebra{0%,100%{transform:translateY(0)}30%{transform:translateY(-16px)}55%{transform:translateY(0)}75%{transform:translateY(-10px)}}
   @keyframes comite-senala{0%,100%{transform:translateX(0) rotate(0)}50%{transform:translateX(6px) rotate(2deg)}}
@@ -99,7 +107,7 @@
   .nav-band{background:#fff;padding:18px 28px 4px}
   .nav-in{max-width:1560px;margin:0 auto}
   .nav-title{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--muted)}
-  .nav-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:12px}
+  .nav-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:12px}
   .nav-card{display:flex;flex-direction:column;gap:7px;text-decoration:none;text-align:left;
     background:#fff;border:1px solid var(--line);border-top:4px solid var(--cyan);
     border-radius:14px;padding:14px 16px 13px;box-shadow:0 2px 10px rgba(13,35,64,.06);
@@ -361,22 +369,30 @@
   #bino-examen .ex-gfila b{flex:0 0 auto;color:#0D2340;font-size:12.5px}
   #bino-examen .ex-gfuente{margin-top:8px;font-size:11.5px;font-weight:600;color:#667085}
   #bino-examen .ex-consulto{color:#0E7490;font-weight:700;white-space:nowrap}
-  /* Ver gráfico del tablero (Fase 1, 2026-12-01; animaciones LifeFX, 2026-12-01):
-     el gráfico que se consulta es el componente del tablero clonado dentro
-     del modal (el modal cubre el tablero, así que no se puede apuntar al de
-     detrás). Las barras usan efectos del catálogo LifeFX (galería, 669):
-     base `escalonado` (cascada scaleX, bézier con sobreimpulso) para todas;
-     `resorte-barra` (resorte, sobreimpulso ∝ peso) en rankings por asesor;
-     `acumulado-periodo` (cascada cronológica, easeOutCubic) en la serie por
-     mes; `meta-pulso` (late rojo en riesgo) en misiones por semana. El anillo
-     usa `anillo-progreso` (barrido easeOutCubic + pulso al llegar). El ancho
-     final de cada barra queda fijo en data-w y solo se anima la escala: el
-     dato, el orden y los valores no cambian. Tarjetas: entrada escalonada. */
+  /* Ver gráfico del tablero (Fase 1, 2026-12-01; cableado LifeFX real,
+     2026-12-02, estrés pase 1 hallazgos 1 y 3): el gráfico que se consulta
+     es el componente del tablero clonado dentro del modal (el modal cubre
+     el tablero, así que no se puede apuntar al de detrás). La página carga
+     el bundle LifeFX (galeria-lifefx/anim.js, 669 efectos) y los gráficos
+     del examen usan sus efectos con los nombres finales del spec
+     (p.grafico.efecto): `escalonado` (cascada scaleX) como default,
+     `resorte-barra` (resorte, sobreimpulso ∝ peso) en rankings por asesor,
+     `acumulado-periodo` (cascada cronológica) en la serie por mes,
+     `meta-pulso` (late rojo en riesgo) en misiones, y `anillo-progreso`
+     (barrido + pulso al llegar) en el anillo — este último se invoca
+     directo (LifeFX.efectos['anillo-progreso'].aplicar). Las barras usan
+     los keyframes que el bundle inyecta (fxEscX de escalonado, lifeBajo
+     de meta-pulso) con el modelo de stagger del catálogo. UNA excepción
+     honesta: el catálogo solo trae la variante VERTICAL de resorte-barra
+     (lifeResorte, scaleY, para barras-v); las barras del examen son
+     horizontales, así que fxResorteX es la adaptación horizontal con la
+     matemática exacta del catálogo (--fxo = 0,12 + share·1,4; paradas
+     0/16/32/48/64–100) — cuando el catálogo tenga la variante horizontal,
+     este keyframe se borra y se usa el efecto directo. El ancho final de
+     cada barra queda fijo en data-w y solo se anima la escala: el dato,
+     el orden y los valores no cambian. Tarjetas: entrada escalonada. */
   #bino-examen .ex-gbar i{transform-origin:left center}
-  @keyframes exEscX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-  @keyframes exResorteX{0%{transform:scaleX(0)}16%{transform:scaleX(calc(1 + var(--fxo,.25)))}32%{transform:scaleX(calc(1 - var(--fxo,.25)*.45))}48%{transform:scaleX(calc(1 + var(--fxo,.25)*.18))}64%,100%{transform:scaleX(1)}}
-  @keyframes exMetaBajo{0%,100%{filter:none}50%{filter:drop-shadow(0 0 6px rgba(217,45,32,.95)) saturate(1.3)}}
-  @keyframes exAnilloPulso{0%,100%{opacity:1}50%{opacity:.55}}
+  @keyframes fxResorteX{0%{transform:scaleX(0)}16%{transform:scaleX(calc(1 + var(--fxo,.25)))}32%{transform:scaleX(calc(1 - var(--fxo,.25)*.45))}48%{transform:scaleX(calc(1 + var(--fxo,.25)*.18))}64%,100%{transform:scaleX(1)}}
   #bino-examen .ring{width:140px;height:140px}
   #bino-examen .ring svg{width:140px;height:140px}
   #bino-examen .ring .track{stroke:#EAECF0}
@@ -497,7 +513,7 @@
           <svg width="172" height="172" viewBox="0 0 196 196">
             <circle class="track" cx="98" cy="98" r="80"></circle>
             <circle class="prog" id="ring-prog" cx="98" cy="98" r="80"
-              stroke-dasharray="502.65" stroke-dashoffset="353.4"></circle>
+              stroke-dasharray="502.65" stroke-dashoffset="353.4" data-anillo="valor" data-circ="502.65" data-frac="0.297"></circle>
           </svg>
           <div class="center">
             <span class="v" id="contacto-valor">29,7&nbsp;%</span>
@@ -535,7 +551,7 @@
 <!-- Navegación -->
 <nav class="nav-band" aria-label="Navegación del libro">
   <div class="nav-in">
-    <div class="nav-title">IR A · LAS 5 VISTAS DEL LIBRO</div>
+    <div class="nav-title">IR A · LAS 5 VISTAS DEL LIBRO Y EL PISO 3D</div>
     <div class="nav-grid">
       <a class="nav-card" target="_top" rel="noopener"
          href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/Direccin">
@@ -561,6 +577,11 @@
          href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/OPERATIVOADHERENCIA">
         <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" stroke="#14466B" stroke-width="2" stroke-linejoin="round"/><path d="M12 3v9m0 0l8-4.5M12 12L4 7.5" stroke="#14B8D4" stroke-width="2" stroke-linejoin="round"/></svg></span>
         <h3>OPERATIVO · ADHERENCIA</h3><p>El operativo y la adherencia a la jornada (dato en v1.1).</p><span class="go">Abrir →</span>
+      </a>
+      <a class="nav-card" target="_top" rel="noopener"
+         href="https://vuneit450.github.io/portafolio/portafolio/piso-3d-totalplay/">
+        <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 2.5l8 4.5-8 4.5-8-4.5 8-4.5z" stroke="#14466B" stroke-width="2" stroke-linejoin="round"/><path d="M4 12.5l8 4.5 8-4.5" stroke="#14B8D4" stroke-width="2" stroke-linejoin="round"/><path d="M4 17l8 4.5L20 17" stroke="#14466B" stroke-width="2" stroke-linejoin="round"/></svg></span>
+        <h3>Piso 3D</h3><p>El piso: los 117 asesores en su lugar.</p><span class="go">Abrir →</span>
       </a>
     </div>
   </div>
@@ -637,6 +658,18 @@
 <!-- Capa del comité animado (cada 90 s): los actores son clones de .hero-pj -->
 <div id="comite-capa" aria-hidden="true"></div>
 
+<!-- LifeFX (galería, 669 efectos): anim.js del repo (galeria-lifefx/, build
+     2026-12-01 19:51) — ya trae los 5 efectos que usan los gráficos del
+     examen: resorte-barra, meta-pulso, anillo-progreso, escalonado y
+     acumulado-periodo (los 3 últimos son los archivos GMF A2 de
+     arreglos-gmf/partes/extension/origen-galeria/, ya incorporados al
+     bundle; el catálogo local lifefx-fx/fx/ es un subconjunto de 61 y no
+     los trae — no es la fuente del bundle en vivo). Se carga síncrono
+     antes del script principal porque el anillo héroe se pinta en la
+     primera pasada (render(SNAP) corre durante el parseo). Si el bundle
+     no carga, la página sigue: los gráficos fijan su estado final sin
+     animar (ver animarPanelGrafico y animarAnilloHeroe). -->
+<script src="../../galeria-lifefx/anim.js"></script>
 <script>
 (function(){
   "use strict";
@@ -778,6 +811,50 @@
   function setTxt(id, txt){ var n = el(id); if(n) n.textContent = txt; }
   function setHtml(id, html){ var n = el(id); if(n) n.innerHTML = html; }
 
+  /* Anillo héroe con el efecto `anillo-progreso` del catálogo LifeFX
+     (galeria-lifefx/anim.js): el efecto barre el anillo con su propio
+     tick (easeOutCubic, 1,25 s − 0,45·frac, pulso al llegar) y el
+     contador usa la misma duración y el mismo easing para ir en sync.
+     La primera pasada (foto) barre desde 0; el repintado en vivo vuelve
+     a barrer. Sin LifeFX o con reduced-motion, el valor final se fija
+     directo (el dato nunca queda mal, solo sin animación). */
+  function animarAnilloHeroe(tp){
+    var prog = el("ring-prog"), valor = el("contacto-valor");
+    var frac = Math.max(0, Math.min(1, tp / 100));
+    var off = (CIRC * (1 - frac)).toFixed(1);
+    if(valor) valor.textContent = fmtPct1(tp);
+    if(!prog) return;
+    prog.setAttribute("data-frac", frac.toFixed(3));
+    prog.setAttribute("data-circ", CIRC.toFixed(2));
+    var fx = window.LifeFX;
+    /* REDUCED es var del mismo IIFE y en la primera pasada (foto, durante
+       el parseo) aún no se asignó: se usa también fx.reducido, que el
+       bundle calcula al cargar. */
+    var reducido = (fx && fx.reducido) || (typeof REDUCED !== "undefined" && REDUCED);
+    if(reducido || !fx || !fx.efectos || !fx.efectos["anillo-progreso"]){
+      prog.setAttribute("stroke-dashoffset", off);
+      return;
+    }
+    var svg = prog.closest ? prog.closest("svg") : null;
+    if(!svg){ prog.setAttribute("stroke-dashoffset", off); return; }
+    /* El anillo es el mismo svg en cada render: se quita la marca de
+       una pasada anterior para que el efecto vuelva a barrer. */
+    try{ delete svg.__fxAnillo; }catch(e){}
+    fx.efectos["anillo-progreso"].aplicar({ svg: svg, u: fx.u, FX: fx });
+    if(!valor) return;
+    var dur = (1.25 - 0.45 * frac) * 1000, t0 = null;
+    valor.textContent = fmtPct1(0);
+    var paso = function(ts){
+      if(t0 == null) t0 = ts;
+      var k = Math.min(1, (ts - t0) / dur);
+      var e = 1 - Math.pow(1 - k, 3);
+      valor.textContent = fmtPct1(tp * e);
+      if(k < 1) requestAnimationFrame(paso);
+      else valor.textContent = fmtPct1(tp);
+    };
+    requestAnimationFrame(paso);
+  }
+
   function render(d, vivo){
     var dv = derivados(d);
     /* Anillo héroe: TP_C21 (29,7 %) del KPI, contacto con titular POR
@@ -785,8 +862,10 @@
        Segunda cifra grande: monto recuperado (solo CONFIRMADO). */
     var tp = dv.kpi.contacto_con_titular;
     if(tp != null){
-      setTxt("contacto-valor", fmtPct1(tp));
-      el("ring-prog").setAttribute("stroke-dashoffset", (CIRC * (1 - tp / 100)).toFixed(1));
+      /* Anillo héroe con anillo-progreso del catálogo (estrés pase 1,
+         hallazgo 7): barrido + contador al cargar, como el anillo del
+         modal de examen. */
+      animarAnilloHeroe(tp);
       var ringEl = el("ring-hero");
       if(ringEl) ringEl.setAttribute("aria-label", "% contacto con titular " +
         Number(tp).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}) +
@@ -1017,7 +1096,23 @@ function nombreCorto(a){
 function primerNombre(nombre){ var p = String(nombre||"").trim().split(/\s+/); return p.length ? p[0] : nombre; }
 function promesaPct(a){ return (a.contacto || 0) > 0 ? (a.promesas || 0) / a.contacto * 100 : 0; }
 var MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-function fmtFecha(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES[d.getMonth()]+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }catch(e){ return String(iso); } }
+/* fmtFecha SIEMPRE en America/Mexico_City (estrés pase 1, hallazgo 10;
+   mismo arreglo que el módulo del examen v1.1.0): el sello trae -06:00 y
+   con getHours() locales un visor en UTC pintaba 07:45 en el pie del
+   gráfico mientras el badge dice 01:45. El formato no cambia:
+   "2 dic 01:45". */
+var FMT_CDMX = null;
+try {
+  FMT_CDMX = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23" });
+} catch (e) { FMT_CDMX = null; }
+function fmtFecha(iso){ try{ if(!iso) return String(iso); var d=new Date(iso); if(isNaN(d.getTime())) return String(iso);
+  if(FMT_CDMX){ var parts={}; FMT_CDMX.formatToParts(d).forEach(function(p){ parts[p.type]=p.value; });
+    return parseInt(parts.day,10)+" "+MESES[parseInt(parts.month,10)-1]+" "+String(parts.hour).padStart(2,"0")+":"+String(parts.minute).padStart(2,"0"); }
+  /* Respaldo sin Intl: UTC-6 fijo (America/Mexico_City no tiene horario
+     de verano desde 2022), nunca la hora local del visor. */
+  var c=new Date(d.getTime()-6*3600*1000);
+  return c.getUTCDate()+" "+MESES[c.getUTCMonth()]+" "+String(c.getUTCHours()).padStart(2,"0")+":"+String(c.getUTCMinutes()).padStart(2,"0");
+}catch(e){ return String(iso); } }
 function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
 function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function D(){ return state.data; }
@@ -1269,7 +1364,7 @@ function responder(pregunta){
   if(q.indexOf("mision") >= 0 || q.indexOf("misiones") >= 0 || q.indexOf("puntos") >= 0 || q.indexOf("juego") >= 0)
     return "<b>4 misiones por asesor</b> (1 punto cada una): contacto ≥ 20 %, promesa ≥ 40 % de los contactados, pago ≥ 1 pago confirmado y adherencia (sin dato en v1).\n" + cumplimientoMisiones();
   if(q.indexOf("piso") >= 0 || q.indexOf("3d") >= 0 || q.indexOf("como uso") >= 0 || q.indexOf("donde esta") >= 0)
-    return "El <b>piso Total Play</b> (3D, con los 117 asesores por ID) se está construyendo: la Portada es la primera pieza. Cuando esté, toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien por su ID y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % contacto más bajo).";
+    return "El <b>piso Total Play</b> (3D, con los 117 asesores por ID) ya está en vivo: ábrelo desde la tarjeta <b>Piso 3D</b> y toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien por su ID y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % contacto más bajo).";
   if(q.indexOf("adherencia") >= 0)
     return "La <b>adherencia</b> es <b>sin dato</b> en el JSON v1: el publicador aún no la trae (llega en v1.1; la sonda ya funciona en vivo). Por eso la misión de adherencia no puntúa hoy y el máximo es <b>3 de 4 puntos</b>.\n" + stamp();
   if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("seguimiento") >= 0 || q.indexOf("avance") >= 0 || q.indexOf("cartera") >= 0 || q.indexOf("operativo") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0)
@@ -1288,7 +1383,7 @@ function responder(pregunta){
   if(q.indexOf("cuentas") >= 0 || q.indexOf("cuenta") >= 0)
     return "<b>Cuentas: " + fmtInt(dv.kpi.cuentas) + "</b> en el periodo (2 ene–29 jul 2026), " + fmtInt(dv.kpi.contacto) + " con contacto (" + fmtPct1(dv.kpi.contacto_con_titular) + "). El asesor con más cuentas es <b>" + esc(dv.porMonto.slice().sort(function(a,b){ return b.cuentas - a.cuentas; })[0].login) + "</b> (" + fmtInt(dv.porMonto.slice().sort(function(a,b){ return b.cuentas - a.cuentas; })[0].cuentas) + ").\n" + stamp();
   if(q.indexOf("recuper") >= 0 || q.indexOf("pagado") >= 0 || q.indexOf("monto") >= 0 || q.indexOf("dinero") >= 0 || q.indexOf("cobro") >= 0 || q.indexOf("pago") >= 0)
-    return "<b>Monto recuperado: " + fmtDinero(dv.monto) + "</b> en el periodo, solo pagos <b>CONFIRMADO</b> (" + fmtInt(dv.pagos) + " pagos). El top por pago es <b>" + esc(dv.porMonto[0].login) + "</b> (" + fmtDinero(dv.porMonto[0].monto_recuperado) + "). El monto prometido legacy ($19,79M) NO se usa: está ~218× inflado porque suma sin filtro CONFIRMADO.\n" + stamp();
+    return "<b>Monto recuperado: " + fmtDinero(dv.monto) + "</b> en el periodo, solo pagos <b>CONFIRMADO</b> (" + fmtInt(dv.pagos) + " pagos). El top por pago es <b>" + esc(dv.porMonto[0].login) + "</b> (" + fmtDinero(dv.porMonto[0].monto_recuperado) + "). El monto prometido legacy ($19,79M sin filtrar) NO se usa: está ~60× inflado frente a los $331.109,76 CONFIRMADO del mismo periodo histórico, porque suma sin filtro CONFIRMADO.\n" + stamp();
   if(q.indexOf("promesa") >= 0)
     return "Una <b>promesa</b> es una cuenta con compromiso de pago registrado ([Negociacion Id]). Hay <b>" + fmtInt(dv.kpi.promesas) + " promesas</b> (" + fmtPct1(dv.kpi.contacto ? dv.kpi.promesas / dv.kpi.contacto * 100 : 0) + " de los contactados). La <b>conversión promesa → pago</b> es solo <b>" + fmtPct1(dv.kpi.conversion_promesa_pago) + "</b> (" + fmtInt(dv.pagos) + " pagos CONFIRMADO). La mejor promesa con muestra es <b>" + esc(dv.porPromesaPct[0].login) + "</b> (" + fmtPct1(promesaPct(dv.porPromesaPct[0])) + " de sus contactados).\n" + stamp();
   if(q.indexOf("conversion") >= 0)
@@ -1558,10 +1653,13 @@ function anilloTotalPlayHtml(media, vsTxt, detalleTxt, etiquetaCentro, metaCentr
   var et = etiquetaCentro || "% CONTACTO CON TITULAR (TP_C21)";
   var mt = metaCentro || "META 90&nbsp;% · PROVISIONAL";
   var off = (EX_CIRC * (1 - media / 100)).toFixed(1);
+  var frac = Math.max(0, Math.min(1, (media || 0) / 100)).toFixed(3);
   var h = "<div class='ex-ring'><div class='ring' role='img' aria-label='" + esc(et) + " " + esc(fmtPct1(media)) + ", " + esc(mt.replace(/&nbsp;/g, " ")) + "'>" +
     "<svg width='140' height='140' viewBox='0 0 196 196'>" +
     "<circle class='track' cx='98' cy='98' r='80'></circle>" +
-    "<circle class='prog' cx='98' cy='98' r='80' stroke-dasharray='502.65' stroke-dashoffset='502.65' data-off='" + off + "'></circle></svg>" +
+    /* data-anillo/data-circ/data-frac: el efecto `anillo-progreso` del
+       catálogo los lee para barrer el anillo (ver animarPanelGrafico). */
+    "<circle class='prog' cx='98' cy='98' r='80' stroke-dasharray='502.65' stroke-dashoffset='502.65' data-off='" + off + "' data-anillo='valor' data-circ='502.65' data-frac='" + frac + "'></circle></svg>" +
     "<div class='center'><span class='v ex-ring-valor' data-contar='" + media + "' data-formato='pct1'>" + esc(fmtPct1(media)) + "</span>" +
     "<span class='l'>" + esc(et) + "</span><span class='m'>" + mt + "</span></div></div>";
   h += "<div class='ex-ring-note'>";
@@ -1577,32 +1675,57 @@ function tarjetaHtml(k, v, s, delay){
   return "<div class='metric ex-metric'" + d + "><div class='k'>" + esc(k) + "</div>" +
     "<div class='v'>" + esc(v) + "</div><div class='s'>" + esc(s) + "</div></div>";
 }
-/* Efecto LifeFX por tipo de gráfico. La entrada es el efecto del spec del
-   módulo real (p.grafico.efecto: 'anillo-progreso' | 'escalonado' |
-   'resorte' | 'meta'); las vistas del contrato viejo (stub) se conservan
-   como legado para no romper animarPanelGrafico si llega una vista vieja.
-   Base `escalonado` para todas las barras; `resorte` en rankings por
-   asesor; `meta` en misiones (solo las filas en riesgo, data-riesgo="1").
-   El anillo usa `anillo-progreso`. El ancho final queda fijo en data-w y
-   solo se anima la escala: el dato, el orden y los valores no cambian. */
-function efectoBarras(vista){
-  if(vista === "resorte") return "resorte";
-  if(vista === "meta") return "meta";
-  if(vista === "serie" || vista === "serie-diaria") return "serie";
-  if(vista === "pago-asesor" || vista === "top-pago" || vista === "top-contacto" ||
+/* Efecto LifeFX por tipo de gráfico (patrón GMF B2, estrés pase 1
+   hallazgos 1 y 3). El efecto del spec manda
+   (p.grafico.efecto: 'anillo-progreso' | 'escalonado' | 'resorte-barra' |
+   'meta-pulso' | 'acumulado-periodo' — nombres finales, todos en el
+   catálogo: resorte-barra y meta-pulso en lifefx-fx/fx/efectos/;
+   anillo-progreso, escalonado y acumulado-periodo en el bundle
+   galeria-lifefx/anim.js, que ya los trae). Si el spec no trae efecto
+   (stub viejo), se deriva de la vista; si la vista tampoco se conoce,
+   default `escalonado` (decisión GMF B2: escalonado se queda como
+   default con vistas con barras). Los nombres cortos viejos ('resorte',
+   'meta', 'serie') solo se aceptan como alias de compatibilidad con
+   módulos viejos, nunca como nombres de spec. El anillo usa
+   `anillo-progreso`. El ancho final queda fijo en data-w y solo se anima
+   la escala: el dato, el orden y los valores no cambian. */
+var EFECTOS_CATALOGO = ["anillo-progreso", "escalonado", "resorte-barra", "meta-pulso", "acumulado-periodo"];
+var EFECTOS_ALIAS = { "resorte": "resorte-barra", "meta": "meta-pulso", "serie": "acumulado-periodo" };
+function efectoBarras(vista, efectoSpec){
+  var e = efectoSpec && EFECTOS_ALIAS[efectoSpec] ? EFECTOS_ALIAS[efectoSpec] : efectoSpec;
+  if(e && EFECTOS_CATALOGO.indexOf(e) >= 0) return e;
+  if(vista === "resorte" || vista === "pago-asesor" || vista === "top-pago" || vista === "top-contacto" ||
      vista === "contacto-asesor" || vista === "promesas-asesor" ||
-     vista === "segmento") return "resorte";
-  if(vista === "misiones") return "meta";
+     vista === "segmento") return "resorte-barra";
+  if(vista === "meta" || vista === "misiones") return "meta-pulso";
+  if(vista === "serie" || vista === "serie-diaria") return "acumulado-periodo";
   return "escalonado";
 }
-function animarPanelGrafico(panel, vista){
+/* Vista de la pregunta (patrón GMF B2): el módulo v1.1.0 trae p.vista;
+   si falta, se deriva de p.clave con el mismo mapa que el módulo
+   (VISTA_POR_CLAVE). Mantener en sync con el módulo: si se añade una
+   candidata, hay que añadir su vista AQUÍ y ALLÍ. */
+var VISTA_POR_CLAVE_PORTADA = {
+  "tp-c21-equipo": "global", "cuentas-equipo": "embudo",
+  "monto-recuperado": "monto-segmento", "asesor-top-monto": "top-pago",
+  "segmento-contacto": "segmento-contacto",
+  "conversion-promesa-pago": "global", "asesor-top-contacto": "top-contacto",
+  "mejor-dia-monto": "mejor-dia", "mision-contacto": "misiones",
+  "mision-pago": "misiones", "asesores-sin-pago": "misiones",
+  "promesas-equipo": "embudo", "serie-promesas-mes": "serie"
+};
+function derivarVista(clave){
+  var mapa = (window.TOTALPLAY_EXAMEN && TOTALPLAY_EXAMEN.VISTA_POR_CLAVE) || VISTA_POR_CLAVE_PORTADA;
+  return (clave && mapa[clave]) || null;
+}
+function animarPanelGrafico(panel, vista, efectoSpec){
   if(!panel) return;
   var barrasEl = panel.querySelectorAll(".ex-gbar i");
   var progEl = panel.querySelector(".ring .prog");
   var valorEl = panel.querySelector(".ring [data-contar]");
   var contadores = panel.querySelectorAll("[data-contar]");
-  var efecto = efectoBarras(vista);
-  var durEfecto = efecto === "resorte" ? 1200 : efecto === "serie" ? 900 : 1000;
+  var efecto = efectoBarras(vista, efectoSpec);
+  var durEfecto = efecto === "resorte-barra" ? 1200 : efecto === "acumulado-periodo" ? 900 : 1000;
   function formatear(v, fmt){
     if(fmt === "pct1") return fmtPct1(v);
     if(fmt === "int") return fmtInt(v);
@@ -1613,7 +1736,7 @@ function animarPanelGrafico(panel, vista){
     return String(v);
   }
   function demoraFila(i){
-    if(efecto === "serie") return i * 80;
+    if(efecto === "acumulado-periodo") return i * 80;
     return Math.min(i * 60, 500);
   }
   function indiceFila(el){
@@ -1629,33 +1752,45 @@ function animarPanelGrafico(panel, vista){
       el.style.width = w + "%";
       if(REDUCED) return;
       /* La escala anima; el ancho ya es el final. */
-      if(efecto === "resorte"){
+      /* Las barras usan los keyframes del catálogo (el bundle los inyecta
+         al cargar): fxEscX es el keyframe de `escalonado`; lifeBajo el de
+         `meta-pulso`; fxResorteX es la adaptación horizontal de
+         lifeResorte de `resorte-barra` (ver el comentario del CSS). Si el
+         bundle no cargó, el keyframe no existe y la animación se ignora:
+         la barra queda en su ancho final, sin animar. */
+      if(efecto === "resorte-barra"){
         var share = Math.max(0, Math.min(1, parseFloat(w) / 100 || 0));
         el.style.setProperty("--fxo", (0.12 + share * 1.4).toFixed(3));
-        el.style.animation = "exResorteX 1.2s ease-in-out " + (i * 60) + "ms both";
-      } else if(efecto === "serie"){
-        el.style.animation = "exEscX .9s cubic-bezier(.215,.61,.355,1) " + (i * 80) + "ms both";
+        el.style.animation = "fxResorteX 1.2s ease-in-out " + (i * 60) + "ms both";
+      } else if(efecto === "acumulado-periodo"){
+        el.style.animation = "fxEscX .9s cubic-bezier(.215,.61,.355,1) " + (i * 80) + "ms both";
       } else {
         /* Crecimiento más notorio (2026-12-01, Jonathan): 1 s y sobreimpulso
            ~13 % (antes 0,55 s y ~4 %: a simple vista casi instantáneo).
            Mismo stagger 60 ms/fila con tope 0,5 s y misma familia de easing. */
-        el.style.animation = "exEscX 1s cubic-bezier(.2,.9,.25,1.38) " + Math.min(i * 60, 500) + "ms both";
+        el.style.animation = "fxEscX 1s cubic-bezier(.2,.9,.25,1.38) " + Math.min(i * 60, 500) + "ms both";
       }
       /* meta-pulso: la fila en riesgo late en rojo (el gesto es el juicio).
          El pulso va en la FILA, no en la barra: el drop-shadow sobre la
          barra queda recortado por .ex-gbar{overflow:hidden} (la barra llena
          el track de 8 px) y no se ve; en la fila el resplandor rodea toda
          la fila y sí se ve. */
-      if(efecto === "meta"){
+      if(efecto === "meta-pulso"){
         var fila = el.closest ? el.closest(".ex-gfila") : null;
         if(fila && fila.getAttribute("data-riesgo") === "1")
-          fila.style.animation = "exMetaBajo 1.8s ease-in-out 1s infinite";
+          fila.style.animation = "lifeBajo 1.8s ease-in-out 1s infinite";
       }
     });
     /* Sin conteo no hay tick: el anillo va al final con su transición. */
     if(progEl && !valorEl) progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
   };
-  if(REDUCED){ fijar(); return; }
+  /* Sin animación (reduced-motion): todo en su estado final, incluido el
+     anillo aunque tenga contador (antes quedaba vacío). */
+  if(REDUCED){
+    fijar();
+    if(progEl) progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
+    return;
+  }
   /* Reapertura: quitar la animación y volver a 0, para que vuelva a crecer. */
   barrasEl.forEach(function(el){ el.style.animation = "none"; el.style.width = "0%"; });
   if(progEl){ progEl.style.transition = "none"; progEl.style.strokeDashoffset = "502.65"; }
@@ -1673,12 +1808,31 @@ function animarPanelGrafico(panel, vista){
         var fin = parseFloat(valorEl.getAttribute("data-contar"));
         var fmt = valorEl.getAttribute("data-formato") || "pct1";
         if(!isNaN(fin)){
-          /* anillo-progreso: barrido y conteo con easeOutCubic, duración
-             según el valor (1,25 s − 0,45·frac), y pulso al llegar. */
+          /* anillo-progreso del catálogo: el efecto barre el anillo con
+             su propio tick (easeOutCubic, 1,25 s − 0,45·frac, pulso al
+             llegar); el contador usa la misma duración y el mismo easing
+             para ir en sync. Sin el bundle, el contador barre el anillo
+             (respaldo local, misma fórmula). */
           var frac = Math.max(0, Math.min(1, fin / 100));
           var dur = (1.25 - 0.45 * frac) * 1000;
           var easeOutCubic = function(p){ return 1 - Math.pow(1 - p, 3); };
-          if(progEl) progEl.style.transition = "none";
+          var fx = window.LifeFX;
+          var aplicado = false;
+          if(progEl && fx && fx.efectos && fx.efectos["anillo-progreso"]){
+            var svg = progEl.closest ? progEl.closest("svg") : null;
+            if(svg){
+              /* El panel se repinta en cada apertura: el svg es nuevo,
+                 pero por si se reutiliza, se quita la marca anterior. */
+              try{ delete svg.__fxAnillo; }catch(e){}
+              progEl.setAttribute("data-anillo", "valor");
+              progEl.setAttribute("data-circ", EX_CIRC.toFixed(2));
+              progEl.setAttribute("data-frac", frac.toFixed(3));
+              progEl.style.transition = "none";
+              fx.efectos["anillo-progreso"].aplicar({ svg: svg, u: fx.u, FX: fx });
+              aplicado = true;
+            }
+          }
+          if(progEl && !aplicado) progEl.style.transition = "none";
           var t0 = null;
           valorEl.textContent = formatear(0, fmt);
           var paso = function(ts){
@@ -1686,15 +1840,13 @@ function animarPanelGrafico(panel, vista){
             var k = Math.min(1, (ts - t0) / dur);
             var e = easeOutCubic(k);
             valorEl.textContent = formatear(fin * e, fmt);
-            if(progEl) progEl.style.strokeDashoffset = (502.65 * (1 - e * frac)).toFixed(1);
+            if(progEl && !aplicado) progEl.style.strokeDashoffset = (502.65 * (1 - e * frac)).toFixed(1);
             if(k < 1) requestAnimationFrame(paso);
             else {
               valorEl.textContent = formatear(fin, fmt);
               if(progEl){
-                progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
+                if(!aplicado) progEl.style.strokeDashoffset = progEl.getAttribute("data-off");
                 progEl.style.transition = "";
-                progEl.style.animation = "exAnilloPulso .6s ease";
-                setTimeout(function(){ progEl.style.animation = ""; }, 650);
               }
             }
           };
@@ -1781,7 +1933,16 @@ function graficoPregunta(p){
   var g = p && p.grafico;
   if(!g) return tablaGlobal() + pie();
   if(g.tipo === "anillo"){
-    var etAnillo = {totales: "% CONTACTO CON TITULAR", contacto: "% CONTACTO CON TITULAR", recuperacion: "CONVERSIÓN PROMESA → PAGO", misiones: "MISIÓN DE PAGO"}[p.tipo] ||
+    /* Etiqueta del anillo (estrés pase 1, hallazgo 9): el mapa exportado
+       por el módulo (TOTALPLAY_EXAMEN.ETIQUETAS_ANILLO) es la fuente
+       única, con la clave `conversion` completa y SIN slice; el mapa
+       local es el respaldo si el módulo no cargó. */
+    var ET_ANILLO = (window.TOTALPLAY_EXAMEN && TOTALPLAY_EXAMEN.ETIQUETAS_ANILLO) || {
+      totales: "% CONTACTO CON TITULAR", contacto: "% CONTACTO CON TITULAR",
+      recuperacion: "CONVERSIÓN PROMESA → PAGO",
+      conversion: "CONVERSIÓN PROMESA → PAGO CONFIRMADO", misiones: "MISIÓN DE PAGO"
+    };
+    var etAnillo = ET_ANILLO[p.tipo] ||
       (g.titulo || "").toUpperCase().slice(0, 24);
     var metaCorta = (g.meta != null) ? ("META " + Math.round(g.meta) + "&nbsp;%") : "SIN META";
     var det = (g.filas || []).map(function(f){ return f.etiqueta + ": " + f.texto; }).join(" · ");
@@ -2126,7 +2287,10 @@ function lanzarExamen(forzado){
         if(panel.hidden){
           if(!panel.innerHTML) panel.innerHTML = graficoPregunta(p);
           panel.hidden = false;
-          animarPanelGrafico(panel, (p.grafico && p.grafico.efecto) || p.tipo);
+          /* Patrón GMF B2: la vista (p.vista, respaldo derivarVista) y el
+             efecto del spec (p.grafico.efecto) van por separado; el efecto
+             del spec manda en efectoBarras(vista, efectoSpec). */
+          animarPanelGrafico(panel, p.vista || derivarVista(p.clave), p.grafico && p.grafico.efecto);
           consulto[idx] = true;
           btnGraf.textContent = "Ocultar gráfico";
         } else {
@@ -3016,7 +3180,7 @@ function runSelfTest(){
     check("catálogo 300 acciones", (window.BINO_ACCIONES || []).length === 300);
     check("ancla #bino con personaje", !!document.querySelector("#bino .pj"));
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
-    /* bienvenida: anillo de % contacto, 5 tarjetas, Lo primero, misiones */
+    /* bienvenida: anillo de % contacto, 6 tarjetas, Lo primero, misiones */
     check("bienvenida: anillo % contacto presente", !!document.querySelector(".ring") && !!$("contacto-valor"));
     check("bienvenida: anillo pinta el KPI TP_C21", (function(){
       var v = ($("contacto-valor") || {}).textContent || "";
@@ -3035,7 +3199,7 @@ function runSelfTest(){
     })());
     check("bienvenida: comité de 4 personajes (1 webp + 3 SVG)", document.querySelectorAll(".hero-pj").length === 4 &&
       document.querySelectorAll(".hero-pj img").length === 1 && document.querySelectorAll(".hero-pj svg").length === 3);
-    check("bienvenida: 5 tarjetas de vista", document.querySelectorAll(".nav-grid .nav-card").length === 5);
+    check("bienvenida: 6 tarjetas (5 vistas + piso 3D)", document.querySelectorAll(".nav-grid .nav-card").length === 6);
     check("bienvenida: Lo primero con 4 tarjetas", document.querySelectorAll(".primero-grid .primero-card").length === 4);
     check("bienvenida: 4 misiones (adherencia sin dato)", document.querySelectorAll(".misiones-grid .mision").length === 4 &&
       !!document.querySelector("#m-adherencia.sindato"));
@@ -3117,6 +3281,13 @@ function runSelfTest(){
       return typeof h === "string" && h.length > 40 && h.indexOf("ex-gtit") >= 0 &&
         h.indexOf(p.grafico.titulo) >= 0 && h.indexOf("Datos globales") < 0;
     }));
+    check("LifeFX: anim.js cargado con los 5 efectos del examen", !!(window.LifeFX && LifeFX.efectos &&
+      ["anillo-progreso", "escalonado", "resorte-barra", "meta-pulso", "acumulado-periodo"].every(function(n){ return !!LifeFX.efectos[n]; })));
+    check("efectoBarras: el efecto del spec manda (5 nombres finales) + derivarVista", efectoBarras("embudo", "resorte-barra") === "resorte-barra" &&
+      efectoBarras("misiones", "meta-pulso") === "meta-pulso" && efectoBarras("serie", "acumulado-periodo") === "acumulado-periodo" &&
+      efectoBarras("global", "anillo-progreso") === "anillo-progreso" && efectoBarras("embudo") === "escalonado" &&
+      efectoBarras("top-pago") === "resorte-barra" && efectoBarras("misiones") === "meta-pulso" &&
+      derivarVista("serie-promesas-mes") === "serie" && derivarVista("tp-c21-equipo") === "global");
     check("examen: cola local disponible", typeof colaExamenes === "function");
     var clavesR1 = {};
     preg.forEach(function(p){ clavesR1[p.clave] = true; });
@@ -3145,11 +3316,11 @@ window.__binoMisionesAsesor = misionesAsesor;
 window.__binoDerivados = function(){ return derivadosTotalPlay(D()); };
 
 /* ---------- Puerta del tablero ----------
-   Sin 5/5 el tablero queda bloqueado: picar una de las 5 vistas abre el
-   examen en vez de navegar a Tableau. Al aprobar, los enlaces funcionan
+   Sin 5/5 el tablero queda bloqueado: picar una de las tarjetas abre el
+   examen en vez de navegar. Al aprobar, los enlaces funcionan
    normal durante el día (el 5/5 persiste entre pestañas con la fecha CDMX
-   del día; al cambiar el día expira solo). Solo cubre las 5 tarjetas de
-   navegación; los enlaces «Ver en el tablero» dentro del gráfico del
+   del día; al cambiar el día expira solo). Solo cubre las 6 tarjetas de
+   navegación (las 5 vistas + el Piso 3D); los enlaces «Ver en el tablero» dentro del gráfico del
    intento 2 no se tocan. */
 document.querySelectorAll(".nav-card").forEach(function(a){
   if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero");
@@ -3163,7 +3334,10 @@ document.querySelectorAll(".nav-card").forEach(function(a){
 /* ---------- inicio ---------- */
 cargarVivo();
 if(params.get("selftest") === "1"){
-  window.addEventListener("load", function(){ setTimeout(runSelfTest, 400); });
+  /* 1600 ms (antes 400): el anillo héroe barre + cuenta al cargar
+     (~1,2 s, hallazgo 7), así que el self-test lee el KPI ya asentado
+     («29,7») y no a mitad del conteo. */
+  window.addEventListener("load", function(){ setTimeout(runSelfTest, 1600); });
 } else {
   if(params.get("abierto") === "1"){
     window.addEventListener("load", function(){ setTimeout(abrir, 300); });
