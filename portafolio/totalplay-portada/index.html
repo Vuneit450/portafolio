@@ -1026,9 +1026,11 @@
 </div>
 
 <pre id="selftest" hidden></pre>
-<!-- Bino con los 4 personajes: catálogo, relleno y runtime (biblioteca). Con defer
-     cargan tras el parseo, en orden; el init corre en el load (ver iniciarBinoPersonajes). -->
-<script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-acciones.js"></script>
+<!-- Bino con los 4 personajes: relleno y runtime (biblioteca). Con defer cargan
+     tras el parseo, en orden. El catálogo de acciones ya NO es el script
+     estático bino-acciones.js (300 acciones de INTER): llega por fetch a
+     /api/bino-acciones?contexto=totalplay (ver cargarAcciones); el init corre
+     en el load, tras el catálogo (ver iniciarBinoPersonajes). -->
 <script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-relleno.js"></script>
 <script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino.js"></script>
 <!-- Examen Total Play: banco de preguntas (módulo aparte, agente de examen).
@@ -1042,6 +1044,51 @@ var API_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/totalplay.jso
 if (window.__TOTALPLAY_VIVO_URL) API_URL = window.__TOTALPLAY_VIVO_URL; /* solo pruebas locales */
 var EXAMEN_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen";
 var CHAT_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-chat";
+var ACCIONES_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-acciones?contexto=totalplay";
+var ACCIONES_ESTATICO_URL = "https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-acciones.js";
+/* Fuente del catálogo (observable; el self-test la delata por el conteo):
+   "api" | "estatico" (fallback) | "ninguno" | "pendiente". */
+window.__binoAccionesFuente = "pendiente";
+/* ---------- catálogo de Bino por cliente (pieza 02b) ----------
+   Antes: el script estático bino-acciones.js con las 300 acciones de INTER.
+   Ahora: fetch a /api/bino-acciones?contexto=totalplay (30 acciones Total Play),
+   mismo patrón que cargarVivo() (AbortController 7 s, r.ok, JSON). La respuesta
+   aceptada es el arreglo directo o {acciones:[...]} con la misma forma de
+   cada acción que el estático (n, movimiento, ...).
+   Si el fetch falla: se cae al script estático (foto de respaldo, igual que
+   el JSON en vivo cae a SNAPSHOT): la Portada sigue con el ciclo, con las
+   acciones de INTER, y el self-test lo delata por el conteo (300 ≠ 30).
+   Si hasta el estático falla: BINO_ACCIONES queda [] y el init no corre;
+   la Portada sigue con chat + examen. La promesa nunca rechaza: el init y
+   el self-test siempre corren. Se dispara al parseo, para que el catálogo
+   esté (casi siempre) antes del load. */
+function cargarAcciones(){
+  function estatico(){
+    return new Promise(function(res){
+      var s = document.createElement("script");
+      s.src = ACCIONES_ESTATICO_URL;
+      s.onload = function(){ window.__binoAccionesFuente = "estatico"; res(); };
+      s.onerror = function(){ window.__binoAccionesFuente = "ninguno"; window.BINO_ACCIONES = []; res(); };
+      document.head.appendChild(s);
+    });
+  }
+  var ctl = null, t = null;
+  try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
+  return fetch(ACCIONES_URL, ctl ? { signal: ctl.signal } : {})
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+    .then(function(j){
+      if(t) clearTimeout(t);
+      var lista = Array.isArray(j) ? j : (j && Array.isArray(j.acciones) ? j.acciones : null);
+      if(!lista || !lista.length) throw new Error("sin acciones");
+      window.BINO_ACCIONES = lista;
+      window.__binoAccionesFuente = "api";
+    })
+    .catch(function(){
+      if(t) clearTimeout(t);
+      return estatico();
+    });
+}
+var accionesPromise = cargarAcciones();
 
 /* Foto de respaldo (totalplay.json 2 dic 01:45, periodo 2 ene–29 jul 2026).
    Si hay conexión, Bino usa los datos en vivo de la API y esta foto solo
@@ -2412,7 +2459,7 @@ function lanzarExamen(forzado){
    El módulo REEMPLAZA el motor del ciclo inline (catálogo de 100 acciones, elección
    de aparición, bocadillo con gestos, alertas con flecha, vista automática, jugar con
    los números y planificador): un solo ciclo, el del módulo (30 s sin uso / 90 s en
-   uso, sin repetir en el día, 300 acciones con los 4 personajes y datos en vivo).
+   uso, sin repetir en el día, 30 acciones Total Play con los 4 personajes y datos en vivo).
    Se conserva intacto: el chat (responder, abrir/cerrar, chips) y el examen
    (generarPreguntas → TOTALPLAY_EXAMEN, refrescarDatosExamen, lanzarExamen). La vista mes/semana
    del chip #vista-chip se quitó con la bienvenida (2026-12-01).
@@ -2476,7 +2523,9 @@ function iniciarBinoPersonajes(){
        (sin mezcla alerta/vista/jugar y sin pausa con chat/examen abiertos). */
   }catch(e){ window.__binoErrs.push("bino-modulo: " + (e && e.message)); }
 }
-window.addEventListener("load", iniciarBinoPersonajes);
+/* El init espera al catálogo: si el fetch aún no resolvió en el load, el
+   ciclo arrancaría sin acciones y ya no se reintentaría (binoCtl null). */
+window.addEventListener("load", function(){ accionesPromise.then(iniciarBinoPersonajes); });
 
 /* ================= PUENTE v2 — comportamientos de Bino recuperados =================
    Origen: portafolio 9cfcba36 (motor inline v2, base 3d39526b). Cada pieza se copió
@@ -2493,7 +2542,7 @@ window.addEventListener("load", iniciarBinoPersonajes);
    programarCiclo() se REDEFINE aquí (sombrea a la base, que llamaba
    binoCtl.reanudar()): el cierre del examen la llama y reanuda el puente.
    Adaptaciones inevitables (el módulo no trae estos datos; ver reporte):
-     - El catálogo del módulo (300 acciones) no trae `gesto` v2: se mapea su
+     - El catálogo por cliente (30 acciones Total Play) no trae `gesto` v2: se mapea su
        `movimiento` a la clase g-* (V2_GESTO); confeti solo en #25 y #27, las
        mismas acciones v2 que lo tenían.
      - El módulo elige la acción de catálogo; el puente no puede forzarla. La
@@ -3177,7 +3226,7 @@ function runSelfTest(){
        biblioteca el ciclo de catálogo no corre y el puente cae a
        alerta/jugar con datos Total Play — la Portada sigue con chat + examen). */
     check("módulo BinoPersonajes cargado", !!window.BinoPersonajes);
-    check("catálogo 300 acciones", (window.BINO_ACCIONES || []).length === 300);
+    check("catálogo 30 acciones Total Play", (window.BINO_ACCIONES || []).length === 30);
     check("ancla #bino con personaje", !!document.querySelector("#bino .pj"));
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* bienvenida: anillo de % contacto, 6 tarjetas, Lo primero, misiones */
@@ -3337,7 +3386,7 @@ if(params.get("selftest") === "1"){
   /* 1600 ms (antes 400): el anillo héroe barre + cuenta al cargar
      (~1,2 s, hallazgo 7), así que el self-test lee el KPI ya asentado
      («29,7») y no a mitad del conteo. */
-  window.addEventListener("load", function(){ setTimeout(runSelfTest, 1600); });
+  window.addEventListener("load", function(){ accionesPromise.then(function(){ setTimeout(runSelfTest, 1600); }); });
 } else {
   if(params.get("abierto") === "1"){
     window.addEventListener("load", function(){ setTimeout(abrir, 300); });
