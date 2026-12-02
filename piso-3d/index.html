@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 /* BOCETO (2026-12-02): piso de INTER ATC como simulador de gestión
    isométrico. Diseño original del género "management sim" acogedor:
@@ -138,6 +139,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .logro.entra{animation:logroIn .4s cubic-bezier(.2,1.6,.5,1)}.logro.sale{opacity:0;transition:opacity .4s}
 @keyframes logroIn{from{transform:translate(-50%,-30px) scale(.6);opacity:0}to{transform:translate(-50%,0) scale(1);opacity:1}}
 .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:#e5534b;color:#fff;font-size:.72rem;margin-left:4px;padding:0 4px}
+.desg{background:#fff;border-radius:10px;padding:4px 6px;margin:4px 0}.dr{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:2px 6px;padding:3px 0;border-bottom:1px solid #f1e4d2}.dr .gl{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:800;font-size:.8rem;grid-row:span 2}.dr small{grid-column:2/4;font-size:.72rem;opacity:.7}
+.avin{display:flex;gap:4px;margin-top:6px}.avin input{flex:1;min-width:0;font:inherit;font-size:.8rem;border:2px solid var(--edge);border-radius:10px;padding:2px 6px}
+.qrbox{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100% - 24px));background:var(--paper);border:3px solid var(--edge);border-radius:18px;box-shadow:0 8px 0 #d6b386;padding:12px 14px;text-align:center}.qrbox[hidden]{display:none}.qrbox .x{position:absolute;right:10px;top:6px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer}
+#qrimg{display:flex;justify-content:center;margin:8px 0}.cod{font-size:1.6rem;font-weight:800;letter-spacing:.12em;background:#fff;border:3px dashed #e0a13d;border-radius:12px;margin:6px 0;padding:2px}
+.ed{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ed label{display:flex;flex-direction:column;font-size:.75rem;font-weight:700}.ed select{font:inherit;font-size:.85rem;border:2px solid var(--edge);border-radius:8px}
+body.asesor .bar,body.asesor .legend,body.asesor #chipSup,body.asesor #chipMon,body.asesor .chip select,body.asesor #coach{display:none!important}
+body.asesor .card{left:auto;right:12px;width:min(380px,calc(100% - 24px))}
+@media (max-width:700px){body.asesor .card{top:auto;bottom:8px;right:8px;left:8px;width:auto;max-height:62%}}
 .legend{position:fixed;left:12px;bottom:12px;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:4px 10px;font-weight:600;font-size:.85rem;box-shadow:0 4px 0 #d6b386}
 .legend span{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px}
 @media (max-width:1599px){.legend{display:none}} /* la leyenda solo cuando cabe junto a la barra centrada */
@@ -176,6 +185,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 <div id="formaEtq"></div>
 <div class="proy" id="proy" hidden></div>
 <div id="burbujas"></div>
+<div class="qrbox" id="qrbox" hidden></div>
 <div class="logro" id="logro" hidden role="status" aria-live="polite"></div>
 <div class="coach" id="coach" hidden><div class="av">🦉</div><div><b id="coachT">Tip del coach</b><p id="coachTxt"></p></div><button class="x" id="coachX" aria-label="Cerrar tip">✕</button></div>
 <div class="toast" id="toast">Cargando el piso…</div>
@@ -191,6 +201,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 </nav>
 <script>
 (function(){
+var MODO_ASESOR=/[?&]asesor=/.test(location.search),YO=-1;
 var URL='https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json';
 var COLORES=['#ff9f5a','#5bb8ff','#7bd389','#c58bff','#ff7aa8','#ffd166','#4fd1c5','#f6a06b','#9ab3ff','#b5e48c','#ffb4a2'];
 var ESTADOS={libre:'#3fb56b',llamada:'#3d8bfd',larga:'#e5534b',poscierre:'#f2b632',pausa:'#a99c90'};
@@ -448,28 +459,44 @@ var _pelo={};function geoPelo(color,largo,cola,dia){var k=[color,largo,cola,dia]
   if(dia)pz.push({geo:new THREE.TorusGeometry(.66,.05,6,16,Math.PI),c:0x333333});
   return _pelo[k]=fusionColor(pz)}
 
+/* ---------- PERSONAJE PERSONALIZADO ----------
+   El asesor elige ropa, piel, pelo, peinado y accesorio en su vista (QR).
+   Se codifica en un "código de personaje" corto (AV-…) que el supervisor
+   aplica en la ficha; se guarda en ESTE navegador (sin servidor). */
+var AVKEY='piso.avatares.v1';function avatares(){try{return JSON.parse(localStorage.getItem(AVKEY)||'{}')}catch(e){return {}}}
+function guardarAvatar(login,av){var m=avatares();m[login]=av;try{localStorage.setItem(AVKEY,JSON.stringify(m))}catch(e){}}
+var ACCS=['ninguno','audif','gorra','lentes','capa','corona'];
+function avatarBase(a){var r=rnd(hash(a.login||a.nombre||''));var ropa=Math.floor(r()*ROPA.length),piel=Math.floor(r()*PIEL.length),pelo=Math.floor(r()*PELO.length),largo=r()<.5,cola=r()<.4;r();var dia=r()<.5;return {ropa:ropa,piel:piel,pelo:pelo,estilo:(largo?1:0)+(cola?2:0),dia:dia,acc:'auto'}}
+function avatarDe2(o){var a=o.a,b=avatarBase(a),c=avatares()[a.login||a.nombre];if(c)for(var k in c)b[k]=c[k];
+  if(b.acc==='auto'){var mejor=['corona','capa','lentes','gorra','audif'].filter(function(id){var x=OBJETOS.filter(function(q){return q.id===id})[0];return x&&o.a&&x.ok(o)})[0];b.acc=mejor||'ninguno'}
+  else if(b.acc!=='ninguno'){var x=OBJETOS.filter(function(q){return q.id===b.acc})[0];if(x&&!x.ok(o))b.acc='ninguno'} /* solo lo ganado */
+  return b}
+function codigoAvatar(av){return 'AV-'+[av.ropa,av.piel,av.pelo,av.estilo,ACCS.indexOf(av.acc)].map(function(n){return Math.max(0,n).toString(36)}).join('')}
+function leerCodigoAvatar(c){var m=/^AV-([0-9a-z])([0-9a-z])([0-9a-z])([0-9a-z])([0-9a-z])$/i.exec((c||'').trim());if(!m)return null;var v=m.slice(1).map(function(x){return parseInt(x,36)});if(v[0]>=ROPA.length||v[1]>=PIEL.length||v[2]>=PELO.length||v[3]>3||v[4]>=ACCS.length)return null;return {ropa:v[0],piel:v[1],pelo:v[2],estilo:v[3],acc:ACCS[v[4]]}}
+function codigoAcceso(a){var h=hash('inter-atc|'+(a.login||a.nombre));return (h>>>0).toString(36).toUpperCase().padStart(6,'0').slice(-6)}
+
 function crearAgente(a,x,z,colorZona){
-  var r=rnd(hash(a.login||a.nombre||''));
+  var r=rnd(hash(a.login||a.nombre||''));var AV=avatarDe2({a:a,isla:null});
   var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.PI;mundo.add(g); /* de frente a la cámara */
   /* escritorio + silla + monitor */
   var mueble=new THREE.Mesh(geoEscritorio(colorZona),MAT_VC);mueble.castShadow=mueble.receiveShadow=true;g.add(mueble);
   var pantalla=new THREE.Mesh(geoPant,new THREE.MeshBasicMaterial({color:0x9fd8ff}));pantalla.position.set(0,1.75,-.98);g.add(pantalla);
   /* persona */
   var p=new THREE.Group();p.position.set(0,.8,.45);g.add(p);
-  var ropaC=ROPA[Math.floor(r()*ROPA.length)];var cuerpo=new THREE.Mesh(geoCuerpo,matC(ropaC));cuerpo.position.y=.6;cuerpo.castShadow=true;p.add(cuerpo);
+  r();var ropaC=ROPA[AV.ropa];var cuerpo=new THREE.Mesh(geoCuerpo,matC(ropaC));cuerpo.position.y=.6;cuerpo.castShadow=true;p.add(cuerpo);
   var cab=new THREE.Group();cab.position.y=1.65;p.add(cab);
-  var pielC=PIEL[Math.floor(r()*PIEL.length)],piel=matC(pielC);var c=new THREE.Mesh(geoCab,piel);c.castShadow=true;cab.add(c);
+  r();var pielC=PIEL[AV.piel],piel=matC(pielC);var c=new THREE.Mesh(geoCab,piel);c.castShadow=true;cab.add(c);
   /* pelo: casco abierto por la cara (la cara mira a -z local) + fleco, coleta y diadema en UNA malla */
-  var peloC=PELO[Math.floor(r()*PELO.length)],largo=r()<.5,conCola=r()<.4;
+  r();r();r();var peloC=PELO[AV.pelo],largo=!!(AV.estilo&1),conCola=!!(AV.estilo&2);
   var caraM=new THREE.MeshBasicMaterial({map:texCara('feliz'),transparent:true,depthWrite:false});
   var cara=new THREE.Mesh(geoCara,caraM);cara.position.set(0,-.06,-.64);cara.rotation.y=Math.PI;cab.add(cara);
   /* brazos con hombro como pivote */
   var gb=geoBrazoC(ropaC,pielC),brazos=[-1,1].map(function(sx){var b=new THREE.Group();b.position.set(.5*sx,1.02,0);b.add(new THREE.Mesh(gb,MAT_VC));p.add(b);return b});
-  cab.add(new THREE.Mesh(geoPelo(peloC,largo,conCola,r()<.5),MAT_VC));
+  r();cab.add(new THREE.Mesh(geoPelo(peloC,largo,conCola,AV.dia&&AV.acc!=='audif'&&AV.acc!=='corona'),MAT_VC));
   /* globo de estado */
   var bm=new THREE.MeshBasicMaterial({color:0x3fb56b});var burb=new THREE.Mesh(geoBurb,bm);burb.position.set(0,3.35,.45);g.add(burb);
   var nom=etiqueta((a.nombre||a.login||'').split(' ')[0].toUpperCase(),'rgba(59,47,42,.85)',2.6);nom.position.set(0,4.1,.45);g.add(nom);
-  var proxy=new THREE.Mesh(geoProxy,matProxy);proxy.position.y=2;proxy.userData.i=agentes.length;g.add(proxy);clicables.push(proxy);
+  var proxy=new THREE.Mesh(geoProxy,matProxy);proxy.position.set(0,1.2,-.4);proxy.userData.i=agentes.length;p.add(proxy);clicables.push(proxy); /* va con la persona: se puede tocar en su escritorio, caminando o formada */
   var med=new THREE.Sprite(new THREE.SpriteMaterial({map:texMedalla(0),depthTest:false}));med.scale.set(1,1,1);med.position.set(.95,3.35,.45);med.renderOrder=11;g.add(med);
   var flecha=new THREE.Mesh(geoFlecha,new THREE.MeshBasicMaterial({color:0xff8a3d}));flecha.rotation.x=Math.PI;flecha.position.set(0,5.3,.45);flecha.visible=false;g.add(flecha);
   var emo=new THREE.Sprite(new THREE.SpriteMaterial({map:texEmote('💬'),depthTest:false}));emo.scale.set(1.3,1.3,1);emo.position.set(-.9,3.1,0);emo.renderOrder=12;emo.visible=false;p.add(emo);
@@ -506,6 +533,7 @@ function construir(data){
   /* vecinos: misma isla y a menos de 4,5 u (para las bromas) */
   agentes.forEach(function(o,i){o.isla=islaDe[i];o.vecinos=agentes.filter(function(q,j){return j!==i&&islaDe[j]===o.isla&&q.g.position.distanceTo(o.g.position)<4.5})});
   CAFE.set(-ROOM.w/2+7,0,ROOM.d/2-4);
+  setTimeout(function(){agentes.forEach(ponerObjetos)},0);
   claves.forEach(function(k){var op=document.createElement('option');op.value=k;op.textContent=k+' ('+grupos[k].length+')';$('fCampana').appendChild(op)});
   var span=Math.max(ROOM.w+AW,ROOM.d); ESC=span*0.6; sc.left=sc.bottom=-span;sc.right=sc.top=span;sol.shadow.camera.updateProjectionMatrix();sol.position.set(CENTRO.x-30,50,20);sol.target.position.copy(CENTRO);scene.add(sol.target);foco.copy(CENTRO);
   resize();
@@ -552,6 +580,48 @@ function texMedalla(n){
   var t=lienzo(128,128,function(g){g.fillStyle=col;g.beginPath();for(var i=0;i<10;i++){var r=i%2?30:58,a=-Math.PI/2+i*Math.PI/5;g.lineTo(64+r*Math.cos(a),64+r*Math.sin(a))}g.closePath();g.fill();g.strokeStyle='#3b2f2a';g.lineWidth=6;g.stroke();g.fillStyle='#3b2f2a';g.font='800 44px "Baloo 2"';g.textAlign='center';g.textBaseline='middle';g.fillText(n,64,70)});
   _medCache[n]=t;return t;
 }
+/* ---------- OBJETOS DESBLOQUEABLES ----------
+   Cosas reales de la operación que el asesor gana con sus cifras: los de
+   escritorio aparecen solos al ganarlos; el accesorio de personaje lo elige él. */
+var OBJETOS=[
+  {id:'taza',ic:'☕',nom:'Taza personalizada',tipo:'esc',req:'1 insignia',ok:function(o){return logros(o.a).length>=1}},
+  {id:'post',ic:'🗒️',nom:'Post-its de colores',tipo:'esc',req:'50+ atendidas',ok:function(o){return (o.a.atendidas||0)>=50}},
+  {id:'planta',ic:'🌵',nom:'Cactus de escritorio',tipo:'esc',req:'grupo A o B',ok:function(o){var g=grupoDe(o);return g==='A'||g==='B'}},
+  {id:'reloj',ic:'⏰',nom:'Reloj de arena',tipo:'esc',req:'insignia Rayo',ok:function(o){return MISIONES[1].ok(o.a)}},
+  {id:'monitor2',ic:'🖥️',nom:'Segundo monitor',tipo:'esc',req:'insignia Lo resuelvo yo',ok:function(o){return MISIONES[3].ok(o.a)}},
+  {id:'lampara',ic:'💡',nom:'Lámpara de escritorio',tipo:'esc',req:'insignia A la primera',ok:function(o){return MISIONES[5].ok(o.a)}},
+  {id:'peluche',ic:'🧸',nom:'Peluche',tipo:'esc',req:'insignia Cliente feliz',ok:function(o){return MISIONES[4].ok(o.a)}},
+  {id:'trofeo',ic:'🏆',nom:'Mini trofeo',tipo:'esc',req:'#1 de su campaña en insignias',ok:function(o){var l=agentes.filter(function(q){return q.isla===o.isla}).sort(function(x,y){return logros(y.a).length-logros(x.a).length||(y.a.atendidas||0)-(x.a.atendidas||0)});return l[0]===o&&logros(o.a).length>=2}},
+  {id:'audif',ic:'🎧',nom:'Diadema pro (color)',tipo:'acc',req:'insignia Siempre a tiempo',ok:function(o){return MISIONES[0].ok(o.a)}},
+  {id:'gorra',ic:'🧢',nom:'Gorra del equipo',tipo:'acc',req:'insignia Maratonista',ok:function(o){return MISIONES[2].ok(o.a)}},
+  {id:'lentes',ic:'🕶️',nom:'Lentes de sol',tipo:'acc',req:'3 insignias',ok:function(o){return logros(o.a).length>=3}},
+  {id:'capa',ic:'🦸',nom:'Capa de mentor',tipo:'acc',req:'ser mentor',ok:function(o){return esMentor(o)}},
+  {id:'corona',ic:'👑',nom:'Corona',tipo:'acc',req:'5+ insignias',ok:function(o){return logros(o.a).length>=5}}
+];
+function objetosHtml(o){return '<div class="ins">'+OBJETOS.map(function(x){var ok=x.ok(o);return '<span class="'+(ok?'':'no')+'" title="'+(ok?'Desbloqueado':'Se gana con: '+x.req)+'">'+x.ic+' '+x.nom+(ok?'':' · 🔒 '+x.req)+'</span>'}).join('')+'</div>'}
+var mOro=null;function oro(){return mOro||(mOro=new THREE.MeshStandardMaterial({color:0xffc83d,roughness:.25,metalness:.7}))}
+function ponerObjetos(o){
+  if(o.extras)o.extras.forEach(function(m){m.parent&&m.parent.remove(m)});o.extras=[];
+  var g=o.g,cab=o.cab,P=o.p,av=avatarDe2(o);
+  function add(par,m,x,y,z){m.position.set(x,y,z);par.add(m);o.extras.push(m);return m}
+  OBJETOS.forEach(function(x){if(x.tipo!=='esc'||!x.ok(o))return;
+    if(x.id==='taza')add(g,new THREE.Mesh(new THREE.CylinderGeometry(.13,.11,.25,10),matC(0xffffff)),.85,1.32,-.35);
+    if(x.id==='post'){[0xffd166,0xff70a6,0x8ecae6].forEach(function(c,i){add(g,new THREE.Mesh(bx(.18,.18,.02),new THREE.MeshBasicMaterial({color:c})),-.5+i*.2,2.05,-.98)})}
+    if(x.id==='planta'){add(g,new THREE.Mesh(new THREE.CylinderGeometry(.13,.1,.18,8),matC(0xd9825b)),-.95,1.3,-.95);add(g,new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,.35,8),matC(0x3c9a4c)),-.95,1.55,-.95)}
+    if(x.id==='reloj')add(g,new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.3,6),matC(0xe0a96d)),.55,1.35,-.9);
+    if(x.id==='monitor2'){var m2=add(g,new THREE.Mesh(bx(1,.65,.06),matC(0x2a2a33)),1.05,1.7,-.95);m2.rotation.y=-.4}
+    if(x.id==='lampara'){add(g,new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.6,6),matC(0x333333)),-.9,1.5,-.6);add(g,new THREE.Mesh(new THREE.ConeGeometry(.18,.22,10,1,true),matC(0xffd166)),-.9,1.82,-.6)}
+    if(x.id==='peluche'){add(g,new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),matC(0xc58b5a)),.95,1.35,-.65);add(g,new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),matC(0xc58b5a)),.95,1.58,-.65)}
+    if(x.id==='trofeo')add(g,new THREE.Mesh(new THREE.CylinderGeometry(.15,.07,.3,10),oro()),-.6,1.35,-.4);
+  });
+  var acc=av.acc;
+  if(acc==='audif'){var t=add(cab,new THREE.Mesh(new THREE.TorusGeometry(.7,.07,6,18,Math.PI),matC([0xff006e,0x3a86ff,0x06d6a0,0xffbe0b][av.ropa%4])),0,.05,0);[-1,1].forEach(function(sx){add(cab,new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.12,12),matC(0x222222)),.68*sx,-.05,0).rotation.z=Math.PI/2})}
+  if(acc==='gorra'){add(cab,new THREE.Mesh(new THREE.SphereGeometry(.68,14,8,0,Math.PI*2,0,Math.PI/2.2),matC(0xe36d1f)),0,.06,0);add(cab,new THREE.Mesh(bx(.8,.06,.5),matC(0xe36d1f)),0,.16,-.72)}
+  if(acc==='lentes'){[-1,1].forEach(function(sx){add(cab,new THREE.Mesh(bx(.32,.2,.04),matC(0x111111)),.2*sx,.03,-.67)});add(cab,new THREE.Mesh(bx(.12,.04,.04),matC(0x111111)),0,.05,-.67)}
+  if(acc==='capa'){var cp=add(P,new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.3),new THREE.MeshStandardMaterial({color:0xc1121f,side:THREE.DoubleSide})),0,.75,.5);cp.rotation.x=.15}
+  if(acc==='corona'){add(cab,new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,10,1,true),oro()),0,.62,0);for(var k=0;k<5;k++){var a=k/5*Math.PI*2;add(cab,new THREE.Mesh(new THREE.ConeGeometry(.08,.2,5),oro()),Math.cos(a)*.36,.82,Math.sin(a)*.36)}}
+}
+
 function insigniasHtml(a){return '<div class="ins">'+MISIONES.map(function(m){return '<span class="'+(m.ok(a)?'':'no')+'" title="'+m.nom+': '+m.desc+'">'+m.ic+' '+m.nom+'</span>'}).join('')+'</div>'}
 function aplicarMedallas(){calcUmbrales();agentes.forEach(function(o){o.logros=logros(o.a).length;o.med.material.map=texMedalla(o.logros);o.med.material.needsUpdate=true})}
 function panelMisiones(abierta){
@@ -612,13 +682,49 @@ function setProy(on){
    Mes o semana (por_asesor_semana del JSON), todas las cifras, su lugar en
    su campaña, composición del TMO, reparto por servicio, grupo, alertas,
    insignias y lo que le falta. Siempre se redibuja con el asesor tocado. */
+/* desglose: cada indicador con su calificación A–D, de lo más fuerte a lo más débil */
+function desglose(o){
+  var ks=['ns','asa','tmo','at','trf','nps','fcr','ins'],ord={A:0,B:1,C:2,D:3,E:4},col={A:'#3fb56b',B:'#3d8bfd',C:'#f2b632',D:'#e5534b',E:'#a99c90'};
+  var it=ks.map(function(k){var g=grupoKPI(o,k),v=METRICAS[k].v(o.a);return {k:k,g:g,v:v}}).sort(function(x,y){return ord[x.g]-ord[y.g]});
+  return '<div class="desg">'+it.map(function(x){var G=GRUPOS.filter(function(q){return q.k===x.g})[0];return '<div class="dr"><span class="gl" style="background:'+col[x.g]+'">'+(x.g==='E'?'—':x.g)+'</span><b>'+METRICAS[x.k].nom+'</b><span>'+(x.v==null?'s/d':METRICAS[x.k].f(x.v))+'</span><small>'+(x.g==='E'?'sin muestra':NOM_KPI[x.g]+' · '+CORTES[x.k].c['ABCD'.indexOf(x.g)])+'</small></div>'}).join('')+
+    '<div class="sub">Fuerte arriba, lo que más le duele abajo. Su peor indicador: <b>'+METRICAS[(it.filter(function(x){return x.g!=='E'}).pop()||it[0]).k].nom+'</b>.</div></div>';
+}
+/* ---------- VISTA DEL ASESOR (?asesor=CÓDIGO) ----------
+   Solo su información: su ficha, sus insignias de fuerte a débil, sus objetos
+   y el editor de su personaje. El código lo da el supervisor (QR). Nota: es
+   una vista de conveniencia, no un control de acceso: los datos del JSON son
+   los mismos que ya consume el tablero. */
+function iniciarAsesor(){
+  document.body.classList.add('asesor');
+  var cod=(/[?&]asesor=([A-Z0-9]+)/i.exec(location.search)||[])[1]||'';
+  YO=agentes.findIndex(function(o){return codigoAcceso(o.a)===cod.toUpperCase()});
+  if(YO<0){$('toast').style.display='';$('toast').textContent='Código "'+cod+'" no encontrado este mes. Pídele a tu supervisor un código nuevo.';return}
+  var o=agentes[YO];ficha(YO);o.flecha.visible=true;foco.set(o.g.position.x,0,o.g.position.z);zoomObj=2.2;window.__esAsesor=1; /* sin formación: no se ven cifras de compañeros */
+  var c=$('card'),av=avatarDe2(o),h='<h4>🎨 Mi personaje</h4><div class="ed">';
+  function sel(id,lab,ops,v){return '<label>'+lab+'<select id="'+id+'">'+ops.map(function(x,i){return '<option value="'+i+'"'+(i===v?' selected':'')+'>'+x+'</option>'}).join('')+'</select></label>'}
+  h+=sel('eRopa','Ropa',['Naranja','Azul','Verde','Morado','Rosa','Amarillo','Turquesa','Lavanda'],av.ropa)+sel('ePiel','Piel',['Muy clara','Clara','Media','Morena','Oscura'],av.piel)+sel('ePelo','Pelo',['Negro','Castaño','Rubio','Pelirrojo','Azul noche'],av.pelo)+sel('eEst','Peinado',['Corto','Largo','Corto + coleta','Largo + coleta'],av.estilo);
+  var accs=ACCS.filter(function(k){if(k==='ninguno')return true;var x=OBJETOS.filter(function(q){return q.id===k})[0];return x&&x.ok(o)});
+  h+='<label>Accesorio<select id="eAcc">'+accs.map(function(k){var x=OBJETOS.filter(function(q){return q.id===k})[0];return '<option value="'+k+'"'+(k===av.acc?' selected':'')+'>'+(x?x.ic+' '+x.nom:'Ninguno')+'</option>'}).join('')+'</select></label></div>';
+  h+='<div class="sub">Los accesorios bloqueados se ganan con tus insignias (ver 🎁 Objetos).</div><button class="mini" id="eGuarda">💾 Guardar personaje</button><div id="eCod"></div>';
+  c.insertAdjacentHTML('beforeend',h);
+  $('eGuarda').onclick=function(){var nv={ropa:+$('eRopa').value,piel:+$('ePiel').value,pelo:+$('ePelo').value,estilo:+$('eEst').value,acc:$('eAcc').value};guardarAvatar(o.a.login||o.a.nombre,nv);
+    $('eCod').innerHTML='<div class="cod">'+codigoAvatar(nv)+'</div><div class="sub">¡Guardado! Dale este código a tu supervisor para que tu personaje aparezca así en el tablero del piso.</div>';setTimeout(function(){sessionStorage.setItem('piso.cod',codigoAvatar(nv));location.reload()},2500)};
+  try{var pc=sessionStorage.getItem('piso.cod');if(pc){sessionStorage.removeItem('piso.cod');$('eCod').innerHTML='<div class="cod">'+pc+'</div><div class="sub">Dale este código a tu supervisor.</div>'}}catch(e){}
+}
+function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
+function mostrarQR(o){
+  var b=$('qrbox');b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3><div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlAsesor(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button>';
+  b.hidden=false;b.querySelector('.x').onclick=function(){b.hidden=true};
+  try{new QRCode($('qrimg'),{text:urlAsesor(o),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrimg').textContent='(No se pudo dibujar el QR; usa el código)'}
+  $('bCopia').onclick=function(){try{navigator.clipboard.writeText(urlAsesor(o));aviso('🔗 Enlace copiado')}catch(e){}};
+}
 var fichaVista={i:-1,per:'mes'};
 function filaSemana(a){var S=(DATA&&DATA.por_asesor_semana)||[],k=a.login||a.nombre;return S.filter(function(r){return (r.login||r.nombre)===k||(r.logins||[]).indexOf(a.login)>=0})[0]||null}
 function puesto(o,campo,mejor){var pares=agentes.filter(function(q){return q.isla===o.isla&&(q.a.atendidas||0)>=10&&q.a[campo]!=null});if((o.a.atendidas||0)<10||o.a[campo]==null)return '—';pares.sort(function(x,y){return mejor==='alto'?y.a[campo]-x.a[campo]:x.a[campo]-y.a[campo]});return '#'+(pares.indexOf(o)+1)+' de '+pares.length}
 function kv(l,v){return '<div class="row"><span>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+' %'}
 function ficha(i){
-  var o=agentes[i];if(!o)return;var c=$('card');
+  var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i;fichaVista.per='mes'}
   var sem=filaSemana(o.a),a=fichaVista.per==='semana'&&sem?sem:o.a;
   var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],ban=banderas(o),mentor=esMentor(o),tc=a.tmo_componentes_seg||{};
@@ -634,14 +740,18 @@ function ficha(i){
   var comp=[['Conversación',tc.conversacion],['Espera en llamada',tc.espera],['Poscierre',tc.poscierre],['Pendiente',tc.pendiente]].filter(function(x){return x[1]!=null}),tot=comp.reduce(function(s,x){return s+x[1]},0);
   if(tot>0){h+='<h4>Composición del TMO</h4>'+comp.map(function(x){var pc=x[1]/tot*100;return '<div class="tmo-row"><div class="tr-lab"><span>'+x[0]+'</span><b>'+mmss(x[1])+' ('+n1(pc)+' %)</b></div><div class="tmo-bar"><i style="width:'+pc+'%"></i></div></div>'}).join('')}
   var rep=a.reparto_por_servicio||{},rk=Object.keys(rep);if(rk.length)h+='<h4>Reparto por servicio</h4><div class="ev">'+rk.map(function(k){return k+' <b>'+fmt(rep[k])+'</b>'}).join(' · ')+'</div>';
-  h+='<h4>Insignias del mes · '+logros(o.a).length+' / '+MISIONES.length+'</h4>'+insigniasHtml(o.a);
+  h+='<h4>Insignias del mes · '+logros(o.a).length+' / '+MISIONES.length+'</h4>'+insigniasHtml(o.a)+'<button class="mini" id="bDesg">🏅 Insignias: de lo más fuerte a lo que más duele</button><div id="desg"></div>';
+  h+='<h4>🎁 Objetos · '+OBJETOS.filter(function(x){return x.ok(o)}).length+' / '+OBJETOS.length+'</h4>'+objetosHtml(o);
   var mc=masCercana(o.a);if(mc)h+=kv('Más cerca de',mc.m.ic+' '+mc.m.nom+' · '+mc.f[0]);
-  h+='<div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button></div>'+
+  h+='<div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>')+
      '<div class="sub" style="margin-top:6px">Estado simulado; cifras, grupo e insignias vienen de INTER ATC.</div>';
   c.innerHTML=h;c.hidden=false;c.scrollTop=0;
   c.querySelector('.x').onclick=function(){c.hidden=true;fichaVista.i=-1};
   Array.prototype.forEach.call(c.querySelectorAll('[data-per]'),function(b){b.onclick=function(){if(b.disabled)return;fichaVista.per=b.getAttribute('data-per');ficha(i)}});
   $('bReco').onclick=function(){var k=o.a.login||o.a.nombre,D=diaActual();if((D.vistos.reconocer||{})[k]){aviso('Ya reconociste hoy a '+(o.a.nombre||'').split(' ')[0]);return}registrar('reconocer',k);o.salto=reloj.elapsedTime;emote(o,'🥰',2.2);aviso('👏 Reconociste a '+(o.a.nombre||o.a.login).split(' ')[0])};
+  $('bDesg').onclick=function(){$('desg').innerHTML=desglose(o);this.remove()};
+  if($('bQR'))$('bQR').onclick=function(){mostrarQR(o)};
+  if($('bAv'))$('bAv').onclick=function(){var av=leerCodigoAvatar($('inAv').value);if(!av){aviso('⚠ Código de personaje no válido');return}guardarAvatar(o.a.login||o.a.nombre,av);aviso('🎨 Personaje de '+(o.a.nombre||'').split(' ')[0]+' actualizado');setTimeout(function(){location.reload()},900)};
   $('bUbica').onclick=function(){if(enfoque.camp!==o.isla)enfocarCampana(o.isla);ficha(i);if(enfoque.sel!==o)resaltar(o)};
   if(grupoDe(o)==='D')registrar('fichaD',o.a.login||o.a.nombre);
   if(!enfoque.camp){foco.set(o.g.position.x,0,o.g.position.z);zoomObj=1.9}
@@ -846,7 +956,27 @@ function grupoDe(o){
   if(ns!=null&&ns>=95&&logros(a).length>=3)return 'A';
   return 'B';
 }
+/* Calificación A–D por INDICADOR (además del grupo general). Umbrales:
+   NS: meta 90 / verde 95 del GLOSARIO. Espera: verde ≤ 20 s del GLOSARIO.
+   TMO y atendidas: contra la propia campaña (mediana / percentiles).
+   NPS, FCR, transferencias e insignias: referencias propuestas. */
+function pctlCamp(o,campo){var v=agentes.filter(function(q){return q.isla===o.isla&&(q.a.atendidas||0)>=10&&q.a[campo]!=null}).map(function(q){return q.a[campo]}).sort(function(x,y){return x-y});return function(f){return v.length?v[Math.min(v.length-1,Math.floor(v.length*f))]:null}}
+var CORTES={
+  ns:{c:['≥ 95 %','90–95 %','85–90 %','< 85 %'],g:function(o){var v=o.a.ns;return v==null?'E':v>=95?'A':v>=90?'B':v>=85?'C':'D'}},
+  at:{c:['25 % más alto de su campaña','arriba de la mediana','arriba del 25 % más bajo','25 % más bajo'],g:function(o){var P=pctlCamp(o,'atendidas'),v=o.a.atendidas||0;return v>=P(.75)?'A':v>=P(.5)?'B':v>=P(.25)?'C':'D'}},
+  tmo:{c:['≤ 85 % de la mediana de su campaña','≤ mediana','≤ 115 % de la mediana','> 115 % de la mediana'],g:function(o){var m=pctlCamp(o,'tmo_seg')(.5),v=o.a.tmo_seg;if(!v||!m)return 'E';var r=v/m;return r<=.85?'A':r<=1?'B':r<=1.15?'C':'D'}},
+  asa:{c:['≤ 10 s','≤ 20 s (verde)','≤ 30 s','> 30 s'],g:function(o){var v=o.a.asa_seg;return v==null?'E':v<=10?'A':v<=20?'B':v<=30?'C':'D'}},
+  nps:{c:['≥ 50','30 a 50','0 a 30','negativo'],g:function(o){var a=o.a;if((a.encuestas||0)<5||a.nps==null)return 'E';return a.nps>=50?'A':a.nps>=30?'B':a.nps>=0?'C':'D'}},
+  fcr:{c:['≥ 70 %','50–70 %','30–50 %','< 30 %'],g:function(o){var a=o.a;if((a.fcrN||0)<5||a.fcr==null)return 'E';return a.fcr>=70?'A':a.fcr>=50?'B':a.fcr>=30?'C':'D'}},
+  trf:{c:['≤ 5 %','5–15 %','15–30 %','> 30 %'],g:function(o){var v=o.a.pct_transferencias;return v==null?'E':v<=5?'A':v<=15?'B':v<=30?'C':'D'}},
+  ins:{c:['4 o más','3','1–2','ninguna'],g:function(o){var n=logros(o.a).length;return n>=4?'A':n===3?'B':n>=1?'C':'D'}}
+};
+var NOM_KPI={A:'Fuerte',B:'Bien',C:'Mejorable',D:'Débil'};
+function grupoKPI(o,met){if(met==='gen')return grupoDe(o);if((o.a.atendidas||0)<10&&met!=='ins')return 'E';return CORTES[met].g(o)}
+function critDe(G,met){if(met==='gen'||G.k==='E')return G.k==='E'&&met!=='gen'?'menos de 10 atendidas o sin muestra suficiente':G.crit;return CORTES[met].c['ABCD'.indexOf(G.k)]}
+function nomDe(G,met){return met==='gen'||G.k==='E'?G.nom:NOM_KPI[G.k]}
 var METRICAS={
+  gen:{nom:'General',mejor:'alto',v:function(a){return a.ns},f:function(v){return n1(v)+' %'}},
   ns:{nom:'NS',mejor:'alto',v:function(a){return a.ns},f:function(v){return n1(v)+' %'}},
   at:{nom:'Atendidas',mejor:'alto',v:function(a){return a.atendidas},f:function(v){return fmt(v)}},
   tmo:{nom:'TMO',mejor:'bajo',v:function(a){return a.tmo_seg||null},f:mmss},
@@ -856,12 +986,12 @@ var METRICAS={
   trf:{nom:'Transfer.',mejor:'bajo',v:function(a){return a.pct_transferencias},f:function(v){return n1(v)+' %'}},
   ins:{nom:'Insignias',mejor:'alto',v:function(a){return logros(a).length},f:function(v){return '★ '+v}}
 };
-var enfoque={camp:'',met:'ns',lista:[],sel:null};
+var enfoque={camp:'',met:'gen',lista:[],sel:null};
 var zonasForma=new THREE.Group();zonasForma.rotation.y=Math.PI/4;scene.add(zonasForma); /* x local = horizontal en pantalla; −z local = hacia atrás */
 function ordenar(camp,met){
   var M=METRICAS[met],orden={A:0,B:1,C:2,D:3,E:4};
   var l=agentes.filter(function(o){return o.isla===camp});
-  l.forEach(function(o){o._v=M.v(o.a);o._g=grupoDe(o);o._apoyo=o._g==='D';o._top=o._g==='A';o._chica=o._g==='E'});
+  l.forEach(function(o){o._v=M.v(o.a);o._g=grupoKPI(o,met);o._apoyo=o._g==='D';o._top=o._g==='A';o._chica=o._g==='E'});
   l.sort(function(a,b){
     if(a._g!==b._g)return orden[a._g]-orden[b._g];
     var va=a._v,vb=b._v;if(va==null&&vb==null)return (b.a.atendidas||0)-(a.a.atendidas||0);if(va==null)return 1;if(vb==null)return -1;
@@ -884,7 +1014,7 @@ function enfocarCampana(camp){
   agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=!camp||o.isla===camp;o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=!camp}); /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
   letreros.forEach(function(l){l.visible=!camp});spot.visible=false;
   $('formaEtq').innerHTML='';limpiarZonas();
-  if(!camp){$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;return}
+  if(!camp){enfoque.lista=[];$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;return}
   registrar('enfocar',camp);
   ordenarYFormar();
 }
@@ -902,7 +1032,7 @@ function ordenarYFormar(){
     var cx=x+Z.w/2,zf=maxD/2; /* borde frontal alineado */
     var rug=new THREE.Mesh(new THREE.PlaneGeometry(Z.w,Z.d),new THREE.MeshStandardMaterial({color:Z.G.piso,roughness:1}));rug.rotation.x=-Math.PI/2;rug.position.set(cx,.03,zf-Z.d/2);rug.receiveShadow=true;zonasForma.add(rug);
     var borde=new THREE.Mesh(new THREE.PlaneGeometry(Z.w+.35,Z.d+.35),new THREE.MeshBasicMaterial({color:Z.G.col}));borde.rotation.x=-Math.PI/2;borde.position.set(cx,.025,zf-Z.d/2);zonasForma.add(borde);
-    var zh=document.createElement('div');zh.className='zh g'+Z.G.k;zh._p=zonasForma.localToWorld(new THREE.Vector3(cx,0,zf-FR/2));zh.innerHTML='<span class="gl">'+(Z.G.letra||Z.G.k)+'</span><span><b>'+Z.G.ic+' '+Z.G.nom+' · '+Z.m.length+'</b><small>'+Z.G.crit+'</small></span>';cont.appendChild(zh);
+    var zh=document.createElement('div');zh.className='zh g'+Z.G.k;zh._p=zonasForma.localToWorld(new THREE.Vector3(cx,0,zf-FR/2));zh.innerHTML='<span class="gl">'+(Z.G.letra||Z.G.k)+'</span><span><b>'+Z.G.ic+' '+nomDe(Z.G,enfoque.met)+' · '+Z.m.length+'</b><small>'+(enfoque.met==='gen'?'':METRICAS[enfoque.met].nom+': ')+critDe(Z.G,enfoque.met)+'</small></span>';cont.appendChild(zh);
     Z.m.forEach(function(o,i){
       var c=i%Z.cols,r=Math.floor(i/Z.cols);
       var x0=cx-(Z.cols-1)*SX/2;w.set(x0+c*SX,0,zf-FR-1.2-r*SZ);var wp=zonasForma.localToWorld(w.clone());
@@ -939,8 +1069,8 @@ function panelRanking(){
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><h3>'+enfoque.camp+'</h3><div class="sub" style="opacity:.75;font-size:.9rem">'+l.length+' asesores por grupo · dentro de cada grupo, por '+M.nom+' ('+(M.mejor==='alto'?'mayor':'menor')+' es mejor)</div><div class="met">'+
     Object.keys(METRICAS).map(function(k){return '<button data-m="'+k+'" class="'+(k===enfoque.met?'on':'')+'">'+METRICAS[k].nom+'</button>'}).join('')+'</div>';
   GRUPOS.forEach(function(G){var m=l.filter(function(o){return o._g===G.k});if(!m.length)return;
-    h+='<div class="gh" style="border-color:'+G.col+'"><span class="gl" style="background:'+G.col+'">'+(G.letra||G.k)+'</span><b>'+G.ic+' '+G.nom+' · '+m.length+'</b><small>'+G.crit+'</small></div>';
-    m.forEach(function(o,i){var b=o._g==='C'||o._g==='D'?banderas(o):[];h+='<div class="rk g'+G.k+(enfoque.sel===o?' sel':'')+'" data-i="'+agentes.indexOf(o)+'" title="'+(b.length?b.join(' · '):'')+'"><span class="pos">'+(i+1)+'</span><span class="nm">'+(o.a.nombre||o.a.login)+(b.length?'<small>'+b.join(' · ')+'</small>':'')+'</span><span class="vl">'+(o._v==null?'—':M.f(o._v))+'</span></div>'})});
+    h+='<div class="gh" style="border-color:'+G.col+'"><span class="gl" style="background:'+G.col+'">'+(G.letra||G.k)+'</span><b>'+G.ic+' '+nomDe(G,enfoque.met)+' · '+m.length+'</b><small>'+(enfoque.met==='gen'?'':M.nom+': ')+critDe(G,enfoque.met)+'</small></div>';
+    m.forEach(function(o,i){var b=enfoque.met==='gen'&&(o._g==='C'||o._g==='D')?banderas(o):[];h+='<div class="rk g'+G.k+(enfoque.sel===o?' sel':'')+'" data-i="'+agentes.indexOf(o)+'" title="'+(b.length?b.join(' · '):'')+'"><span class="pos">'+(i+1)+'</span><span class="nm">'+(o.a.nombre||o.a.login)+(b.length?'<small>'+b.join(' · ')+'</small>':'')+'</span><span class="vl">'+(o._v==null?'—':M.f(o._v))+'</span></div>'})});
   h+='<div class="sub" style="opacity:.7;font-size:.8rem;margin-top:6px">Toca un nombre para ubicarlo en el piso. Alertas: TMO alto en su campaña, transferencias > 30 %, NPS negativo (5+ enc.) o FCR < 30 % (5+ resp.).</div>';
   p.innerHTML=h;p.hidden=false;
   p.querySelector('.x').onclick=function(){enfocarCampana('')};
@@ -1190,7 +1320,8 @@ cv.addEventListener('pointerdown',function(e){arr={x:e.clientX,y:e.clientY,f:foc
 addEventListener('pointermove',function(e){if(!arr)return;var dx=e.clientX-arr.x,dy=e.clientY-arr.y;arr.mov=Math.abs(dx)+Math.abs(dy);
   var k=(cam.right-cam.left)/innerWidth/zoom;var right=new THREE.Vector3(1,0,-1).normalize(),fwd=new THREE.Vector3(-1,0,-1).normalize();
   foco.copy(arr.f).addScaledVector(right,-dx*k).addScaledVector(fwd,dy*k*1.3)});
-addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var h=ray.intersectObjects(clicables)[0];if(h)ficha(h.object.userData.i)}arr=null});
+cv.addEventListener('pointermove',function(e){if(arr)return;v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hit=ray.intersectObjects(clicables).some(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});cv.style.cursor=hit?'pointer':'grab'});
+addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];ficha(hs[0].object.userData.i);if(enfoque.camp&&enfoque.sel!==o)resaltar(o);o.salto=reloj.elapsedTime}}arr=null});
 cv.addEventListener('wheel',function(e){e.preventDefault();zoomObj=Math.min(3.5,Math.max(.6,zoomObj*(e.deltaY<0?1.12:1/1.12)))},{passive:false});
 $('bPausa').onclick=function(){pausa=!pausa;this.textContent=pausa?'▶ Seguir':'⏸ Pausa';this.classList.toggle('on',pausa)};
 $('bVel').onclick=function(){vel=vel===1?3:vel===3?8:1;this.textContent='⏩ x'+vel};
@@ -1294,7 +1425,7 @@ function cargar(){
     reintento=15;var primera=!DATA;
     if(!primera){if(firmar(d)!==firmar(DATA)){location.reload();return}actualizarEnSitio(d)}
     else{
-      DATA=d;var hay=construir(d)!==false;hud(d);aplicarMedallas();armarTips(d);tick();aplicarDecor();diaActual();pintarNivel();setTimeout(ingresoDelDia,2500);
+      DATA=d;var hay=construir(d)!==false;hud(d);aplicarMedallas();armarTips(d);tick();aplicarDecor();diaActual();pintarNivel();if(MODO_ASESOR){iniciarAsesor();}else setTimeout(ingresoDelDia,2500);
       var t=$('toast');t.style.display='';
       if(!hay)t.textContent='Aún no hay asesores con datos en '+(d.mes||'este mes')+'. El piso se llenará cuando el extracto traiga llamadas.';
       else{t.textContent=(d.mes||'')+' · '+d.por_asesor.length+' asesores · datos de INTER ATC · estados animados (simulados)';setTimeout(function(){t.style.display='none'},6000)}
