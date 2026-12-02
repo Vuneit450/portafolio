@@ -595,7 +595,17 @@ var _pelo={};function geoPelo(color,largo,cola,dia){var k=[color,largo,cola,dia]
    Se codifica en un "código de personaje" corto (AV-…) que el supervisor
    aplica en la ficha; se guarda en ESTE navegador (sin servidor). */
 var AVKEY='piso.avatares.v1';function avatares(){try{return JSON.parse(localStorage.getItem(AVKEY)||'{}')}catch(e){return {}}}
-function guardarAvatar(login,av){var m=avatares();m[login]=av;try{localStorage.setItem(AVKEY,JSON.stringify(m))}catch(e){}}
+function guardarAvatar(login,av,cb){var m=avatares();m[login]=av;try{localStorage.setItem(AVKEY,JSON.stringify(m))}catch(e){}
+  /* un solo personaje para todos: también se guarda en el servidor */
+  if(!/@/.test(login||'')){cb&&cb(false);return}
+  try{fetch(API_AV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:login,codigo:codigoAcceso({login:login}),avatar:av})}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}}
+var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';
+/* al abrir: el servidor manda. Si trae cambios y el piso ya se armó, se recarga una sola vez. */
+var AV_NUBE=(function(){try{return fetch(API_AV,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(!j||!j.avatares)return;var loc=avatares(),nv={},k;for(k in loc)if(!/@/.test(k))nv[k]=loc[k];for(k in j.avatares){var v=j.avatares[k];delete v.t;nv[k]=v}
+  if(JSON.stringify(nv)!==JSON.stringify(loc)){try{localStorage.setItem(AVKEY,JSON.stringify(nv))}catch(e){return}
+    if(window.__t&&__t.agentes.length&&!sessionStorage.getItem('piso.avrec')){sessionStorage.setItem('piso.avrec','1');location.reload()}}
+  else try{sessionStorage.removeItem('piso.avrec')}catch(e){}}).catch(function(){})}catch(e){}})();
 var ACCS=['ninguno','audif','gorra','lentes','capa','corona'];
 function avatarBase(a){var r=rnd(hash(a.login||a.nombre||''));var ropa=Math.floor(r()*ROPA.length),piel=Math.floor(r()*PIEL.length),pelo=Math.floor(r()*PELO.length),largo=r()<.5,cola=r()<.4;r();var dia=r()<.5;return {ropa:ropa,piel:piel,pelo:pelo,estilo:(largo?1:0)+(cola?2:0),dia:dia,acc:'auto'}}
 var AV_PREVIA={};
@@ -979,8 +989,9 @@ function montarEditor(c){
   swatches('eRopa',ROPA);swatches('eRopa2',ROPA);swatches('ePiel',PIEL);swatches('ePelo',PELO);
   Array.prototype.forEach.call(c.querySelectorAll('[data-buy]'),function(b){b.onclick=function(){VEST.compras.push(b.getAttribute('data-buy'));previa();var o2=agentes[YO];guardarAvatar(o2.a.login||o2.a.nombre,leerEditor());if(b.getAttribute('data-buy').indexOf('c:')===0)montarDesbloqueables();montarEditor(c);$('eCod').innerHTML='<div class="sub">🛍️ ¡Comprado! Toca 💾 Guardar y dale tu código al supervisor.</div>'}});
   var bA=document.createElement('button');bA.className='mini';bA.textContent='🎲 Aleatorio';bA.onclick=function(){['eRopa','eRopa2','ePiel','ePelo','eEst'].forEach(function(id){var s=$(id);s.value=Math.floor(Math.random()*s.options.length)});SLOTS.forEach(function(sl){var s=$('s_'+sl.k);if(s&&Math.random()<.5)s.value=s.options[Math.floor(Math.random()*s.options.length)].value});previa();var o2=agentes[YO];AV_PREVIA[o2.a.login||o2.a.nombre]=leerEditor();montarEditor(c)};$('eGuarda').parentNode.insertBefore(bA,$('eGuarda'));
-  $('eGuarda').onclick=function(){var nv=leerEditor();guardarAvatar(o.a.login||o.a.nombre,nv);
-    var cd=codigoAvatar(nv);$('eCod').innerHTML='<div class="cod" style="word-break:break-all">'+cd+'</div><div class="sub">¡Guardado en este teléfono! Mándale este código a tu supervisor para que tu personaje aparezca así en el piso.</div><div class="acc"><button class="mini" id="eCopia">📋 Copiar código</button><a class="mini" style="text-decoration:none;display:inline-block" target="_blank" href="https://wa.me/?text='+encodeURIComponent('Mi personaje del piso: '+cd)+'">💬 Enviar por WhatsApp</a></div>';$('eCopia').onclick=function(){try{navigator.clipboard.writeText(cd).then(function(){$('eCopia').textContent='✅ Copiado'})}catch(e){}};try{sessionStorage.setItem('piso.cod',codigoAvatar(nv))}catch(e){}};
+  $('eGuarda').onclick=function(){var nv=leerEditor();$('eCod').innerHTML='<div class="sub">Guardando…</div>';guardarAvatar(o.a.login||o.a.nombre,nv,function(ok){
+    var cd=codigoAvatar(nv);$('eCod').innerHTML=ok?'<div class="sub" style="font-size:15px;color:#1f9d55;font-weight:800">✅ ¡Listo! Tu personaje ya aparece así en el piso de todos.</div>'
+      :'<div class="cod" style="word-break:break-all">'+cd+'</div><div class="sub">⚠ No hubo conexión. Se guardó en este teléfono; vuelve a tocar Guardar en un momento o manda este código a tu supervisor.</div><div class="acc"><button class="mini" id="eCopia">📋 Copiar código</button><a class="mini" style="text-decoration:none;display:inline-block" target="_blank" href="https://wa.me/?text='+encodeURIComponent('Mi personaje del piso: '+cd)+'">💬 Enviar por WhatsApp</a></div>';if(!$('eCopia'))return;$('eCopia').onclick=function(){try{navigator.clipboard.writeText(cd).then(function(){$('eCopia').textContent='✅ Copiado'})}catch(e){}};})};
   try{var pc=sessionStorage.getItem('piso.cod');if(pc){sessionStorage.removeItem('piso.cod');$('eCod').innerHTML='<div class="cod">'+pc+'</div><div class="sub">Dale este código a tu supervisor.</div>'}}catch(e){}
 }
 function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
@@ -2146,7 +2157,7 @@ setInterval(ajustaCoach,700);
 function ajustaLeyenda(){var L=document.querySelector('.legend'),B=document.querySelector('.bar');if(!L||!B)return;L.style.visibility='';var l=L.getBoundingClientRect(),b=B.getBoundingClientRect();var choca=function(r){return r.width&&l.left<r.right&&l.right>r.left&&l.top<r.bottom&&l.bottom>r.top};if(l.width&&(choca(b)||['rank','mis','diag','linea','card','coach'].some(function(id){var e=$(id);return e&&!e.hidden&&choca(e.getBoundingClientRect())})))L.style.visibility='hidden'}
 addEventListener('resize',ajustaLeyenda);setInterval(ajustaLeyenda,1500);
 window.panelSalaTest=function(s){panelSala(s)};
-window.__t={leer:function(c){return leerCodigoAvatar(c)},get agentes(){return agentes},ficha:function(i,t){fichaVista.tab=t;ficha(i)},mando:function(t){abrirMando(t)}};
+window.__t={leer:function(c){return leerCodigoAvatar(c)},av:function(o){return avatarDe2(o,true)},get agentes(){return agentes},ficha:function(i,t){fichaVista.tab=t;ficha(i)},mando:function(t){abrirMando(t)}};
 window.__piso=function(){var ce={};agentes.forEach(function(o){ce[o.estado]=(ce[o.estado]||0)+1});return {estados:ce,donde:agentes.filter(function(o){return o.walk}).map(function(o){return o.walk.sp.sala+':'+o.walk.fase}),calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,agentes:agentes.length,burbujas:burbujasEl.children.length,etiquetas:$('formaEtq').children.length,charlas:charlas.length,grupos:enfoque.lista.map(function(o){return o._g+':'+(o.a.nombre||o.a.login||'').split(' ')[0]}),zoom:+zoomObj.toFixed(2),caminando:agentes.filter(function(o){return o.walk}).length,enfoque:enfoque.camp}};
 /* ---------- CARGA con reintento y actualización automática ----------
    Si falla: reintenta solo (15 s, 30 s, 60 s… máx. 5 min) y ofrece botón.
