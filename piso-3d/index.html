@@ -65,7 +65,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .bar button.on{background:#ffe3c9;border-color:var(--accent)}
 .card{position:fixed;right:12px;top:70px;width:min(440px,calc(100% - 24px));background:var(--paper);border:3px solid var(--edge);border-radius:18px;box-shadow:0 6px 0 #d6b386;padding:12px 14px}
 .card[hidden]{display:none}
-.mis,.card{top:var(--hudB,70px)!important;max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 22px)!important}body.asesor .card{top:auto!important}
+.mis,.card{top:var(--hudB,70px)!important;max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 22px)!important}body.asesor .card{top:auto!important;max-height:64vh!important}body.asesor.vest .card{max-height:54vh!important}body.asesor.vest #c{height:46vh!important}
 .card{z-index:12}#rank{z-index:12}#formaEtq,#burbujas{position:relative;z-index:1}
 .card{max-height:calc(100% - 70px - var(--barH,46px) - 24px);overflow:auto}
 .card .tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.card h4{margin:10px 0 2px;font-size:.95rem}
@@ -654,7 +654,8 @@ function codCompras(c){c=c||[];var m=0;OBJETOS.forEach(function(x,i){if(c.indexO
   return (m||ci.length)?'-'+m.toString(36)+(ci.length?'.'+ci.map(function(i){return i.toString(36)}).join('.'):''):''}
 function leerCompras(sfx){if(!sfx)return [];var p=sfx.split('.'),m=parseInt(p[0],36)||0,out=[],cat=window.CATALOGO_DESBLOQUEABLES||[];OBJETOS.forEach(function(x,i){if(m&(1<<i))out.push(x.id)});p.slice(1).forEach(function(t){var q=cat[parseInt(t,36)];if(q)out.push('c:'+q.id)});return out}
 function codigoAvatar(av){return codigoAvatarBase(av)+codCompras(av.compras)}
-function codigoAvatarBase(av){
+function codigoAvatarBase(av){var L=codigoAvatarLargo(av);return L.slice(0,10)+L.slice(10).replace(/(00)+$/,'')} /* AV3- + 6 base; solo recorta los pares 00 finales de las piezas */
+function codigoAvatarLargo(av){
   var b=[av.ropa,av.ropa2||0,av.piel,av.pelo,av.estilo,Math.max(0,ACCS.indexOf(av.acc))].map(function(n){return Math.max(0,n).toString(36)}).join('');
   return 'AV3-'+b+SLOTS.map(function(sl){var i=av[sl.k]?CAT[sl.k].findIndex(function(x){return x.id===av[sl.k]}):-1;return ('0'+(i+1).toString(36)).slice(-2)}).join('');
 }
@@ -662,8 +663,8 @@ function codigoAvatarV2(av){
   var base=[av.ropa,av.ropa2||0,av.piel,av.pelo,av.estilo,ACCS.indexOf(av.acc)];
   CAMPOS.forEach(function(f){var i=CAT[f[0]].findIndex(function(x){return x.id===av[f[0]]});base.push(i+1)});
   return 'AV2-'+base.map(function(n){return Math.max(0,n).toString(36)}).join('')}
-function leerCodigoAvatar(c){c=(c||'').trim();var sx=/^(AV3-[0-9a-z]+)-([0-9a-z.]+)$/i.exec(c);if(sx){var av0=leerCodigoAvatar(sx[1]);if(av0)av0.compras=leerCompras(sx[2]);return av0}
-  var m3=/^AV3-([0-9a-z]{6})([0-9a-z]+)$/i.exec(c);
+function leerCodigoAvatar(c){c=(c||'').trim();var sx=/^(AV3-[0-9a-z]{6,})-([0-9a-z.]+)$/i.exec(c);if(sx){var av0=leerCodigoAvatar(sx[1]);if(av0)av0.compras=leerCompras(sx[2]);return av0}
+  var m3=/^AV3-([0-9a-z]{6})([0-9a-z]*)$/i.exec(c);if(m3&&m3[2].length%2===0&&m3[2].length<SLOTS.length*2){m3[2]=m3[2]+new Array(SLOTS.length*2-m3[2].length+1).join('0')}
   if(m3&&m3[2].length===SLOTS.length*2){var v=m3[1].split('').map(function(x){return parseInt(x,36)});if(v[0]>=ROPA.length||v[1]>=ROPA.length||v[2]>=PIEL.length||v[3]>=PELO.length||v[4]>3||v[5]>=ACCS.length)return null;
     var av={ropa:v[0],ropa2:v[1],piel:v[2],pelo:v[3],estilo:v[4],acc:ACCS[v[5]]},ok=true;SLOTS.forEach(function(sl,i){var n=parseInt(m3[2].substr(i*2,2),36);if(n>CAT[sl.k].length)ok=false;av[sl.k]=n?CAT[sl.k][n-1].id:''});return ok?av:null}var m2=/^AV2-([0-9a-z]{13})$/i.exec(c);
   if(m2){var v=m2[1].split('').map(function(x){return parseInt(x,36)});if(v[0]>=ROPA.length||v[1]>=ROPA.length||v[2]>=PIEL.length||v[3]>=PELO.length||v[4]>3||v[5]>=ACCS.length)return null;
@@ -951,18 +952,18 @@ function iniciarAsesor(){
   if(YO<0){var c=$('card');c.innerHTML='<h3>🔒 Código no encontrado</h3><p>El código <b>'+esc(cod||'(vacío)')+'</b> no corresponde a ningún asesor activo este mes.</p><p class="sub">Revisa que esté bien escrito o pídele a tu supervisor que te vuelva a mostrar tu QR (botón 📱 Código / QR en tu ficha).</p>';c.hidden=false;$('c').style.visibility='hidden';return}
   var o=agentes[YO];fichaVista.tab='metas';ficha(YO);o.flecha.visible=true;window.__esAsesor=1;
   /* encuadre: su personaje en la franja de arriba (el lienzo ocupa 36 % de la altura) */
-  foco.set(o.g.position.x,1.6,o.g.position.z);zoomObj=5.5;resize();
+  var wp0=new THREE.Vector3();o.p.getWorldPosition(wp0);foco.set(wp0.x,1.6,wp0.z);zoomObj=5.5;resize();
 }
 function leerEditor(){var nv={compras:(VEST.compras||[]).slice(),ropa:+$('eRopa').value,ropa2:+$('eRopa2').value,piel:+$('ePiel').value,pelo:+$('ePelo').value,estilo:+$('eEst').value,acc:$('eAcc').value};SLOTS.forEach(function(sl){var e=$('s_'+sl.k);nv[sl.k]=e?e.value:''});return nv}
-var VEST={compras:[]};
+var VEST={compras:[]},ZOOM_VEST=12;
 function vestTienda(o){var c=VEST.compras,lib=monedasDe(o)-gastadoDe(c),z=(PLAN_ISLAS||[]).filter(function(q){return q.clave===o.isla})[0];
   var h='<div class="edsec">🛍️ Tienda · <span class="mon">🪙 '+lib+'</span></div><div class="sub">Gana el requisito y luego cómpralo. Lo que no compras no aparece en el piso.</div><div class="tienda2">';
   h+=OBJETOS.map(function(x){var ok=x.ok(o),b=c.indexOf(x.id)>=0,pu=ok&&!b&&lib>=x.precio;return '<div class="obj '+(b?'tuyo':ok?'':'no')+'"><div class="oi">'+x.ic+'</div><b>'+x.nom+'</b><small>'+(x.tipo==='acc'?'Accesorio':'Escritorio')+'</small>'+(b?'<small>✓ Tuyo'+(x.tipo==='acc'?' · elígelo abajo':'')+'</small>':ok?'<button class="mini" data-buy="'+x.id+'"'+(pu?'':' disabled')+'>🪙 '+x.precio+'</button>':'<small>🔒 '+x.req+'</small>')+'</div>'}).join('');
   if(z&&z.disponibles&&z.disponibles.length)h+='</div><div class="edsec">🏝️ Para tu campaña ('+esc(z.nombre)+' · nivel '+z.nivelNom+')</div><div class="sub">Tu campaña los desbloqueó; aparecen en la isla cuando alguien del equipo los compra.</div><div class="tienda2">'+z.disponibles.map(function(q){var id='c:'+q.id,b=c.indexOf(id)>=0,yaEq=z.objetos.some(function(w){return w.id===q.id}),pu=!b&&!yaEq&&lib>=PRECIO_CAMP;return '<div class="obj '+(b||yaEq?'tuyo':'')+'"><div class="oi">🎁</div><b>'+esc(q.nom)+'</b><small>'+esc(q.motivo||'')+'</small>'+(b?'<small>✓ Lo compraste</small>':yaEq?'<small>✓ Ya lo compró tu equipo</small>':'<button class="mini" data-buy="'+id+'"'+(pu?'':' disabled')+'>🪙 '+PRECIO_CAMP+'</button>')+'</div>'}).join('');
   return h+'</div>'}
-function swatches(id,cols){var s=$(id);if(!s)return;var w=document.createElement('div');w.className='sw';cols.forEach(function(c,i){var b=document.createElement('button');b.type='button';b.style.background='#'+('00000'+c.toString(16)).slice(-6);if(+s.value===i)b.className='on';b.onclick=function(){s.value=i;s.dispatchEvent(new Event('change'));Array.prototype.forEach.call(w.children,function(x){x.className=''});b.className='on'};w.appendChild(b)});s.parentNode.appendChild(w);s.style.display='none'}
+function swatches(id,cols){var s=$(id);if(!s)return;var w=document.createElement('div');w.className='sw';cols.forEach(function(c,i){var b=document.createElement('button');b.type='button';b.style.background='#'+('00000'+c.toString(16)).slice(-6);if(+s.value===i)b.className='on';b.onclick=function(){s.value=i;s.dispatchEvent(new Event('change'));Array.prototype.forEach.call(w.children,function(x){x.className=''});b.className='on'};w.appendChild(b)});s.parentNode.appendChild(w);s.parentNode.style.gridColumn='1/-1';s.style.display='none'}
 function montarEditor(c){
-  var o=agentes[YO],av=avatarDe2(o),h=(VEST.compras=(avatarDe2(o,true).compras||[]).slice(),vestTienda(o))+'<div class="edsec">🎨 Vestidor</div><div class="ed">';
+  var o=agentes[YO],av=avatarDe2(o),h=(VEST.compras=(avatarDe2(o,true).compras||[]).slice(),'')+'<div class="edsec">🎨 Vestidor <small style="font-weight:400">· mírate arriba mientras eliges</small></div><div class="ed">';
   function sel(id,lab,ops,v){return '<label>'+lab+'<select id="'+id+'">'+ops.map(function(x,i){return '<option value="'+i+'"'+(i===v?' selected':'')+'>'+x+'</option>'}).join('')+'</select></label>'}
   h+=sel('eRopa','Ropa',['Naranja','Azul','Verde','Morado','Rosa','Amarillo','Turquesa','Lavanda'],av.ropa)+sel('ePiel','Piel',['Muy clara','Clara','Media','Morena','Oscura'],av.piel)+sel('ePelo','Pelo',['Negro','Castaño','Rubio','Pelirrojo','Azul noche'],av.pelo)+sel('eEst','Peinado',['Corto','Largo','Corto + coleta','Largo + coleta'],av.estilo);
   h+=sel('eRopa2','Color 2',['Naranja','Azul','Verde','Morado','Rosa','Amarillo','Turquesa','Lavanda'],av.ropa2||0);
@@ -970,7 +971,7 @@ function montarEditor(c){
   var secA='';SLOTS.forEach(function(sl){if(sl.sec!==secA){secA=sl.sec;h+='<div class="edsec">'+sl.sec+'</div>'}h+=selCat('s_'+sl.k,sl.nom+' ('+CAT[sl.k].length+')',sl.k,sl.k==='cuerpo'?'Estándar':sl.k==='prenda'?'Básica':sl.k==='peinado'?'El de arriba':sl.k==='escritorio'||sl.k==='silla'?'El del piso':'Ninguno')});
   var accs=ACCS.filter(function(k){if(k==='ninguno')return true;var x=OBJETOS.filter(function(q){return q.id===k})[0];return x&&x.ok(o)&&VEST.compras.indexOf(k)>=0});
   h+='<label>Accesorio<select id="eAcc">'+accs.map(function(k){var x=OBJETOS.filter(function(q){return q.id===k})[0];return '<option value="'+k+'"'+(k===av.acc?' selected':'')+'>'+(x?x.ic+' '+x.nom:'Ninguno')+'</option>'}).join('')+'</select></label></div>';
-  h+='<div class="sub">Solo puedes ponerte los accesorios que ya compraste en la Tienda.</div><button class="mini" id="eGuarda">💾 Guardar personaje</button><div id="eCod"></div>';
+  h+='<div class="sub">Solo puedes ponerte los accesorios que ya compraste en la Tienda.</div><button class="mini" id="eGuarda">💾 Guardar personaje</button><div id="eCod"></div>'+vestTienda(o);
   c.innerHTML=h;
   function previa(){var o2=agentes[YO],m=avatares(),k=o2.a.login||o2.a.nombre,prev=m[k];var nv=leerEditor();
     AV_PREVIA[k]=nv;ponerObjetos(o2);o2.salto=reloj.elapsedTime}
@@ -979,7 +980,7 @@ function montarEditor(c){
   Array.prototype.forEach.call(c.querySelectorAll('[data-buy]'),function(b){b.onclick=function(){VEST.compras.push(b.getAttribute('data-buy'));previa();var o2=agentes[YO];guardarAvatar(o2.a.login||o2.a.nombre,leerEditor());if(b.getAttribute('data-buy').indexOf('c:')===0)montarDesbloqueables();montarEditor(c);$('eCod').innerHTML='<div class="sub">🛍️ ¡Comprado! Toca 💾 Guardar y dale tu código al supervisor.</div>'}});
   var bA=document.createElement('button');bA.className='mini';bA.textContent='🎲 Aleatorio';bA.onclick=function(){['eRopa','eRopa2','ePiel','ePelo','eEst'].forEach(function(id){var s=$(id);s.value=Math.floor(Math.random()*s.options.length)});SLOTS.forEach(function(sl){var s=$('s_'+sl.k);if(s&&Math.random()<.5)s.value=s.options[Math.floor(Math.random()*s.options.length)].value});previa();var o2=agentes[YO];AV_PREVIA[o2.a.login||o2.a.nombre]=leerEditor();montarEditor(c)};$('eGuarda').parentNode.insertBefore(bA,$('eGuarda'));
   $('eGuarda').onclick=function(){var nv=leerEditor();guardarAvatar(o.a.login||o.a.nombre,nv);
-    $('eCod').innerHTML='<div class="cod">'+codigoAvatar(nv)+'</div><div class="sub">¡Guardado en este teléfono! Dale este código a tu supervisor para que tu personaje aparezca así en el tablero del piso.</div>';try{sessionStorage.setItem('piso.cod',codigoAvatar(nv))}catch(e){}};
+    var cd=codigoAvatar(nv);$('eCod').innerHTML='<div class="cod" style="word-break:break-all">'+cd+'</div><div class="sub">¡Guardado en este teléfono! Mándale este código a tu supervisor para que tu personaje aparezca así en el piso.</div><div class="acc"><button class="mini" id="eCopia">📋 Copiar código</button><a class="mini" style="text-decoration:none;display:inline-block" target="_blank" href="https://wa.me/?text='+encodeURIComponent('Mi personaje del piso: '+cd)+'">💬 Enviar por WhatsApp</a></div>';$('eCopia').onclick=function(){try{navigator.clipboard.writeText(cd).then(function(){$('eCopia').textContent='✅ Copiado'})}catch(e){}};try{sessionStorage.setItem('piso.cod',codigoAvatar(nv))}catch(e){}};
   try{var pc=sessionStorage.getItem('piso.cod');if(pc){sessionStorage.removeItem('piso.cod');$('eCod').innerHTML='<div class="cod">'+pc+'</div><div class="sub">Dale este código a tu supervisor.</div>'}}catch(e){}
 }
 function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
@@ -1301,6 +1302,7 @@ function ficha(i){
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
   h+='</div><div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>');
   c.innerHTML=h;c.hidden=false;
+  if(MODO_ASESOR){var vs=T==='personaje';if(document.body.classList.contains('vest')!==vs){document.body.classList.toggle('vest',vs);setTimeout(function(){resize();var o3=agentes[YO];if(o3){var wp=new THREE.Vector3();o3.p.getWorldPosition(wp);foco.set(wp.x,1.6,wp.z);zoomObj=vs?ZOOM_VEST:5.5}},50)}}
   if(T==='personaje')montarEditor($('edCont'));
   Array.prototype.forEach.call(c.querySelectorAll('[data-irtab]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-irtab');ficha(i)}});
   if(T==='retro')montarRetroSup(o,$('retroCont'));if(T==='acuerdos')montarRetroAsesor(o,$('retroCont'));
@@ -1410,7 +1412,7 @@ function encenderSala(sala){var m=SALAS_CLIC.filter(function(x){return x.userDat
   var t0=reloj.elapsedTime;ANIM.push(function(t){if(!luz.parent)return;luz.material.opacity=.15+Math.abs(Math.sin((t-t0)*3))*.3;if(t-t0>9){mundo.remove(luz);luz.geometry.dispose()}})}
 
 function tick(){
-  agentes.forEach(function(o){var prev=o.estado;o.estado=estadoDe(o,minuto);if(prev!==o.estado)transicion(o,prev);else if(!o.forma&&!o.walk&&o.g.visible){if(o.estado==='ausente')aSalaAusentes(o,true);else if(o.estado==='fuera'&&o.p.visible)o.p.visible=false}o.bm.color.set(ESTADOS[o.estado]);o.pantalla.material.color.set(o.estado==='pausa'?0x334455:0x9fd8ff)});
+  agentes.forEach(function(o){var prev=o.estado;o.estado=estadoDe(o,minuto);if(prev!==o.estado)transicion(o,prev);else if(!o.forma&&!o.walk&&o.g.visible&&!(MODO_ASESOR&&o===agentes[YO])){if(o.estado==='ausente')aSalaAusentes(o,true);else if(o.estado==='fuera'&&o.p.visible)o.p.visible=false}o.bm.color.set(ESTADOS[o.estado]);o.pantalla.material.color.set(o.estado==='pausa'?0x334455:0x9fd8ff)});
   $('bVel').hidden=!(ACT.ok&&ACT.modo==='repe');pintarLinea();
   var h=Math.floor(minuto/60)%24,m=Math.floor(minuto%60);$('kModo').textContent=ACT.ok?(ACT.modo==='vivo'?'🔴 En vivo':'⏪ Repetición '+fechaCorta(ACT.dia)):'Reloj simulado';$('kHora').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');pintarTV();
 }
@@ -1477,6 +1479,7 @@ function andar(o,dt,t){
 function registrarSim(){} /* gancho para estadísticas del día (se redefine en la capa de juego) */
 function transicion(o,prev){
   if(o.forma||!o.g.visible)return;
+  if(MODO_ASESOR&&o===agentes[YO]){liberar(o);o.p.visible=true;return} /* en su celular, su personaje se queda en su lugar para verse */
   var t=reloj.elapsedTime;
   if((prev==='llamada'||prev==='larga')&&o.estado!=='llamada'&&o.estado!=='larga'){
     o.salto=t; if(prev==='larga'&&Math.random()<.5)emote(o,'😮‍💨',2); else if(Math.random()<.18)emote(o,['✅','🎉','💪','⭐'][Math.floor(Math.random()*4)],1.8);
@@ -2143,7 +2146,7 @@ setInterval(ajustaCoach,700);
 function ajustaLeyenda(){var L=document.querySelector('.legend'),B=document.querySelector('.bar');if(!L||!B)return;L.style.visibility='';var l=L.getBoundingClientRect(),b=B.getBoundingClientRect();var choca=function(r){return r.width&&l.left<r.right&&l.right>r.left&&l.top<r.bottom&&l.bottom>r.top};if(l.width&&(choca(b)||['rank','mis','diag','linea','card','coach'].some(function(id){var e=$(id);return e&&!e.hidden&&choca(e.getBoundingClientRect())})))L.style.visibility='hidden'}
 addEventListener('resize',ajustaLeyenda);setInterval(ajustaLeyenda,1500);
 window.panelSalaTest=function(s){panelSala(s)};
-window.__t={get agentes(){return agentes},ficha:function(i,t){fichaVista.tab=t;ficha(i)},mando:function(t){abrirMando(t)}};
+window.__t={leer:function(c){return leerCodigoAvatar(c)},get agentes(){return agentes},ficha:function(i,t){fichaVista.tab=t;ficha(i)},mando:function(t){abrirMando(t)}};
 window.__piso=function(){var ce={};agentes.forEach(function(o){ce[o.estado]=(ce[o.estado]||0)+1});return {estados:ce,donde:agentes.filter(function(o){return o.walk}).map(function(o){return o.walk.sp.sala+':'+o.walk.fase}),calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geos:renderer.info.memory.geometries,texs:renderer.info.memory.textures,agentes:agentes.length,burbujas:burbujasEl.children.length,etiquetas:$('formaEtq').children.length,charlas:charlas.length,grupos:enfoque.lista.map(function(o){return o._g+':'+(o.a.nombre||o.a.login||'').split(' ')[0]}),zoom:+zoomObj.toFixed(2),caminando:agentes.filter(function(o){return o.walk}).length,enfoque:enfoque.camp}};
 /* ---------- CARGA con reintento y actualización automática ----------
    Si falla: reintenta solo (15 s, 30 s, 60 s… máx. 5 min) y ofrece botón.
