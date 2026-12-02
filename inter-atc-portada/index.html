@@ -1198,6 +1198,16 @@ function preguntarIA(texto, historial, listo){
     else terminar(null);
   }).catch(function(){ terminar(null); });
 }
+/* El chat dirige al examen formal también con botón clicable, no solo en
+   texto: la IA (Workers AI) devuelve texto plano y las ramas locales que
+   mencionan el examen no lo traían, así que en dos conversaciones en vivo
+   (apoyo, entrar al tablero) no apareció ningún botón. Se añade al final
+   de cualquier respuesta que mencione el examen y aún no lo traiga. */
+function conBotonExamen(html){
+  if(!html || html.indexOf("data-abrir-examen") >= 0) return html;
+  if(/examen/i.test(html)) return html + "<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
+  return html;
+}
 function preguntar(texto){
   if(!texto || !texto.trim()) return;
   addMsg(esc(texto), "yo");
@@ -1211,10 +1221,10 @@ function preguntar(texto){
   preguntarIA(texto, hist, function(html){
     if(t.parentNode) t.parentNode.removeChild(t);
     if(html){
-      addMsg(html, "bino");
+      addMsg(conBotonExamen(html), "bino");
       chatGuardar("bino", html);
     } else {
-      var local = responder(texto);
+      var local = conBotonExamen(responder(texto));
       addMsg(local, "bino");
       chatGuardar("bino", local);
     }
@@ -1281,8 +1291,25 @@ var METRICAS = [
 ];
 function valorMetrica(id){ var el = $(id); return el ? el.textContent.trim() : null; }
 var params = new URLSearchParams(location.search);
+/* Fecha CDMX del día (AAAA-MM-DD): el 5/5 persiste entre pestañas solo
+   durante el día calendario CDMX, como la ventana de 2 intentos. */
+function fechaCDMX(){
+  try{
+    return new Intl.DateTimeFormat("en-CA", {timeZone:"America/Mexico_City", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+  }catch(e){
+    return new Date(Date.now() - 6 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+}
 function examenHechoSesion(){
-  try{ return sessionStorage.getItem("bino-examen-hecho") === "1"; }catch(e){ return false; }
+  /* El 5/5 persiste entre pestañas durante el día (localStorage con la
+     fecha CDMX del día); al cambiar el día expira solo, como los 2
+     intentos. La llave vieja de sessionStorage se sigue honrando en la
+     sesión en curso. Sin consulta al servidor: la página no conoce la
+     identidad sin preguntar. */
+  try{
+    if(localStorage.getItem("bino-examen-hecho") === fechaCDMX()) return true;
+    return sessionStorage.getItem("bino-examen-hecho") === "1";
+  }catch(e){ return false; }
 }
 
 
@@ -2418,10 +2445,12 @@ function lanzarExamen(forzado){
     /* La ronda terminó (aprobada o no): ya no está en curso. La ronda y las
        usadas quedan guardadas para la siguiente (no se reinician cada día). */
     guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: false});
-    /* Solo al aprobar se marca la sesión. H1: las pantallas de resultado y
+    /* Solo al aprobar se marca el 5/5 del día: localStorage con la fecha
+       CDMX (persiste entre pestañas; expira al cambiar el día) más la
+       sessionStorage de la sesión. H1: las pantallas de resultado y
        bloqueo SÍ tienen salida (botón de cierre y Esc, ver teclaExamen);
        durante las preguntas y la identificación no hay salida. */
-    if(aprobado){ try{ sessionStorage.setItem("bino-examen-hecho", "1"); }catch(e){} }
+    if(aprobado){ try{ sessionStorage.setItem("bino-examen-hecho", "1"); localStorage.setItem("bino-examen-hecho", fechaCDMX()); }catch(e){} }
     enviarExamen(payload).then(function(ok){
       var el = $("ex-envio"); if(!el) return;
       if(ok){ el.textContent = "Resultado enviado."; }
@@ -3039,8 +3068,14 @@ window.__binoV2 = {
    .hero-pj) sale de un lado aleatorio de la Portada, hace una acción del
    catálogo de Bino y vuelve a su lugar. El pool es de 20 combinaciones
    (personaje × acción) sin repetición hasta agotar, como el ciclo de Bino.
-   Respeta reduced-motion (la capa no existe en CSS) y no actúa con el chat
-   abierto, el examen abierto ni la pestaña oculta. */
+   Respeta reduced-motion (la capa no existe en CSS) y la pestaña oculta;
+   actúa también con el chat o el examen abiertos: los actores son clones
+   sin eventos en una capa fija por debajo del chat (9999) y del examen
+   (10000), así que no tapan ni interceptan nada; con el examen abierto
+   actúan detrás de su fondo. (Antes, el chat o el examen abiertos frenaban
+   la ronda y el comité no actuaba nunca en una sesión real: el chat se abre
+   para conversar y el examen se abre solo por invitación — verificado en
+   vivo 2026-12-01.) */
 var COMITE = { timer: null, pool: [], intervalo: 90000, rapido: false };
 (function(){
   var p = new URLSearchParams(location.search);
@@ -3145,7 +3180,10 @@ function comiteActuar(combo, done){
   });
 }
 function comiteRonda(){
-  if(REDUCED || document.hidden || state.abierto || examenAbierto){ programarComite(); return; }
+  /* Solo frenan REDUCED y la pestaña oculta. El chat o el examen abiertos
+     NO frenan al comité (ver el comentario del bloque): con el freno viejo
+     la ronda no actuaba nunca en una sesión real. */
+  if(REDUCED || document.hidden){ programarComite(); return; }
   if(!COMITE.pool.length) COMITE.pool = comitePoolNuevo();
   var n = 1 + Math.floor(Math.random() * 4);
   var combos = [];
@@ -3246,8 +3284,32 @@ function runSelfTest(){
     check("comité animado: capa presente", !!$("comite-capa"));
     check("comité animado: pool de 20 combinaciones", window.__comite && window.__comite.poolTamano() === 20);
     check("comité animado: programado cada 90 s", window.__comite && window.__comite.programado());
+    /* El comité actúa también con el chat abierto: el self-test abre el
+       chat al inicio, así que esta ronda corre con state.abierto en true. */
+    check("comité animado: actúa con el chat abierto", (function(){
+      var antes = document.querySelectorAll(".comite-actor").length;
+      if(window.__comite) window.__comite.ronda();
+      return document.querySelectorAll(".comite-actor").length > antes;
+    })());
     /* chat: el examen es formal, el chat no examina (2026-12-01) */
     check("chat: el examen dirige al formal con botón", responder("hazme el examen").indexOf("data-abrir-examen") >= 0);
+    check("chat: el botón aparece en cualquier respuesta que dirija al examen", conBotonExamen("Para entrar al tablero necesitas sacar 5/5 en el examen formal.").indexOf("data-abrir-examen") >= 0);
+    check("chat: el botón no se duplica", (conBotonExamen(responder("hazme el examen")).match(/data-abrir-examen/g) || []).length === 1);
+    check("chat: sin mención al examen no hay botón", conBotonExamen("El NS va en 98,7 %.").indexOf("data-abrir-examen") < 0);
+    /* 5/5 entre pestañas (2026-12-01): localStorage con la fecha CDMX del día */
+    check("5/5: fechaCDMX es AAAA-MM-DD", /^\d{4}-\d{2}-\d{2}$/.test(fechaCDMX()));
+    (function(){
+      var clave = "bino-examen-hecho", previoLS = null, previoSS = null;
+      try{ previoLS = localStorage.getItem(clave); }catch(e){}
+      try{ previoSS = sessionStorage.getItem(clave); }catch(e){}
+      try{ sessionStorage.removeItem(clave); }catch(e){}
+      try{ localStorage.setItem(clave, fechaCDMX()); }catch(e){}
+      check("5/5: con la fecha de hoy en localStorage la puerta se abre", examenHechoSesion());
+      try{ localStorage.setItem(clave, "2000-01-01"); }catch(e){}
+      check("5/5: con una fecha vieja la puerta se cierra (expira al cambiar el día)", !examenHechoSesion());
+      try{ if(previoLS == null) localStorage.removeItem(clave); else localStorage.setItem(clave, previoLS); }catch(e){}
+      try{ if(previoSS == null) sessionStorage.removeItem(clave); else sessionStorage.setItem(clave, previoSS); }catch(e){}
+    })();
     /* examen */
     var preg = generarPreguntas();
     check("examen: 5 preguntas", preg.length === 5);
@@ -3286,9 +3348,11 @@ window.__binoEstadoExamen = estadoExamen;
 
 /* ---------- Puerta del tablero (F3, 2026-12-01) ----------
    Sin 5/5 el tablero queda bloqueado: picar una de las 5 vistas abre el
-   examen en vez de navegar a Tableau. Al aprobar (sesión), los enlaces
-   funcionan normal. Solo cubre las 5 tarjetas de navegación; los enlaces
-   «Ver en el tablero» dentro del gráfico del intento 2 no se tocan. */
+   examen en vez de navegar a Tableau. Al aprobar, los enlaces funcionan
+   normal durante el día (el 5/5 persiste entre pestañas con la fecha CDMX
+   del día; al cambiar el día expira solo). Solo cubre las 5 tarjetas de
+   navegación; los enlaces «Ver en el tablero» dentro del gráfico del
+   intento 2 no se tocan. */
 document.querySelectorAll(".nav-card").forEach(function(a){
   if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero");
   a.addEventListener("click", function(ev){
