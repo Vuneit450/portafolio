@@ -47,7 +47,13 @@
  *    cumplimiento_meta, estado_meta}
  *  - serie_diaria[] {fecha, llamadas} (para días con/sin llamadas)
  *  Semáforo del libro (Estado_Meta): cumplimiento ≥70 % «Cerca o en
- *  meta», si no «Bajo meta (menos de 70 %)». Meta diaria: 4.000
+ *  meta», si no «Bajo meta (menos de 70 %)». DECISIÓN DE JONATHAN
+ *  2026-12-02: la misión «Meta de llamadas» del examen queda al 20 %
+ *  (antes ≥70 % en Portada, ≥100 % en Piso). El examen NO usa
+ *  estado_meta del JSON para la misión (sigue al 70 % hasta que el
+ *  publicador cambie): calcula «en meta» como cumplimiento_meta ≥
+ *  REGLAS.metaCerca (20 %) con la misma guarda ≥10 días (ver
+ *  mision-cerca-meta). Meta diaria: 4.000
  *  llamadas por asesor (M_MetaDay / K_MLl_v). Guarda de volumen:
  *  días_con_llamadas ≥10 (ver REGLAS.guardaDias y el comentario
  *  abajo; trasplante del guard ≥20 atendidas de INTER / ≥20 promesas
@@ -67,7 +73,10 @@
  *  - preguntasFuera(datosTikTok) → [{id, motivo}]
  *  - normalizarIdentidad(nombre) → clave sin acentos/minúsculas
  *  - resolverIdentidad(nombre[, canal], datosTikTok) → {clave, nombre,
- *      canal, ambigua, opciones} (discriminador = canal)
+ *      canal, ambigua, opciones} (discriminador = canal; resuelve por
+ *      login exacto o por tokens del nombre —"Andrea Quiroz" basta—;
+ *      si los tokens casan con 2 personas, ambigua entre personas con
+ *      encontrada:false y `personas` para el selector)
  *  - homonimos(datosTikTok) → [{nombre, canales[]}]
  *  - REGLAS, PREGUNTAS_FUERA, VERSION
  *
@@ -78,9 +87,42 @@
  *  el intento 2 (la Portada lo pinta con su graficoPregunta/
  *  animarPanelGrafico): {tipo: 'anillo'|'barras', titulo, valor?, meta?,
  *  metaTexto?, filas?: [{etiqueta, valor, texto, riesgo?}], efecto,
- *  soloIntento2}. Efectos LifeFX: 'anillo-progreso' (anillo),
- *  'escalonado' (barras generales), 'resorte' (rankings por asesor),
- *  'meta' (misiones).
+ *  soloIntento2}. Efectos LifeFX (nombres del catálogo de la galería, ver B3):
+ *  'anillo-progreso' (anillo), 'escalonado' (barras generales),
+ *  'resorte-barra' (rankings por asesor), 'meta-pulso' (misiones),
+ *  'acumulado-periodo' (serie diaria). La Portada debe mapear estos
+ *  nombres en efectoBarras(); los alias viejos 'resorte'/'meta'/'serie'
+ *  ya NO se emiten desde este módulo.
+ *
+ * SELECCIÓN (reparo B4, v1.1.1): la ronda 1 son las 5 primarias en orden
+ *  (una por tipo, por peso). La ronda 2 excluye la ronda 1 y toma una por
+ *  tipo por peso: hay 6 tipos en reserva para 5 huecos, así que un tipo
+ *  siempre queda fuera. Para que la pregunta de serie y los 5 efectos
+ *  puedan salir en el intento 2 (donde la Portada muestra «Ver gráfico»):
+ *   - serie-diaria-top, peso 36: gana el hueco `periodo` a
+ *     dias-con-llamadas (35) todos los días. El hueco `periodo` solo
+ *     admite una pregunta por ronda, así que dias-con-llamadas ya no
+ *     sale; su respuesta (16 de 19 días con llamadas) vive en la
+ *     explicación de serie-diaria-top, no se pierde el dato.
+ *   - asesor-top-efectividad, peso 46: gana el hueco `asesor` en la
+ *     ronda 2 todos los días (por encima de efectividad-promesas 45,
+ *     muy por debajo de asesor-top-llamadas 90, así que la ronda 1 no
+ *     cambia). Es la que lleva resorte-barra al intento 2.
+ *   - Rotación del portador `escalonado` por paridad del día del sello
+ *     (día de actualizadoISO, sin zona horaria): día par, bnpl-m2
+ *     (40→25) queda fuera y efectividad-promesas representa el
+ *     escalonado; día impar, efectividad-promesas (45→25) queda fuera
+ *     y bnpl-m2 lo representa. Ninguna de las dos muere: cada una sale
+ *     ~la mitad de los días. La rotación es determinista dado el JSON
+ *     (mismo sello → misma ronda 2); sin sello no se rota.
+ *  Ronda 2 resultante, todos los días: porcentaje-conexion
+ *  (anillo-progreso), meta-diaria (meta-pulso), asesor-top-efectividad
+ *  (resorte-barra), serie-diaria-top (acumulado-periodo) + una
+ *  escalonado (efectividad-promesas en día par, bnpl-m2 en día impar).
+ *  Los 5 efectos con «Ver gráfico» en el intento 2, todos los días.
+ *  La ronda 1 es en frío por diseño (sin gráficos): resorte-barra ya
+ *  estaba en la ronda 1 (asesor-top-llamadas) pero sin «Ver gráfico»;
+ *  ahora también sale en el intento 2, que sí lo trae.
  */
 (function (root, factory) {
   var api = factory();
@@ -89,7 +131,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.1";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -107,12 +149,20 @@
        alto ($5.925,68). Con la guarda, el top de conexión es Roberto
        Huerta (4,4 %) y el top de pago por hora es Fátima Rosas
        ($3.156,01). La guarda NO cambia el conteo de «Cerca o en meta»
-       (los 7 están entre los 13 con guarda); sí cambia el de «Bajo
-       meta» (6 con guarda, 12 sin ella). Mismo criterio que las
+       al 20 % (los 13 con guarda están ≥20 %; el mínimo es 55,4 %);
+       al 70 % de estado_meta los 7 sí estaban entre los 13 con guarda.
+       «Bajo meta» al 20 %: 0 con guarda, 2 sin ella (Ana Isabel 2,6 %
+       y oscar 0,0 %). Mismo criterio que las
        misiones del piso TikTok. */
     guardaDias: 10,
     metaDiaria: 4000,
-    metaCerca: 70,
+    /* UMBRAL DE MISIÓN «Cerca o en meta» — DECISIÓN DE JONATHAN 2026-12-02:
+       20 % (antes 70 % en Portada, 100 % en Piso). Se aplica a la pregunta
+       mision-cerca-meta y a la meta del anillo de cumplimiento-equipo, que
+       se calculan desde cumplimiento_meta, NO desde estado_meta del JSON
+       (el publicador sigue clasificando estado_meta al 70 %). Con el JSON
+       vivo 2026-12-02T00:54:18-06:00 da 13/13 con la guarda ≥10 días. */
+    metaCerca: 20,
     semaforoCerca: 2000,
     endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json"
@@ -129,15 +179,40 @@
     { id: "tasa-recuperacion-equipo", motivo: "Sin dato en JSON v1: la tasa de recuperación del equipo (pago / monto en cobranza) necesita monto_cobranza, que el resumen v1 no trae. Los canales sí traen su tasa (BNPL M1 8,2 %, BNPL M2 14,2 %, PL M1 19,4 %), pero sin monto_cobranza del equipo no se puede ponderar el total. Entra con el publicador v2." }
   ];
 
-  /* ---------- formato es-MX ---------- */
+  /* ---------- formato es-MX (manual, sin Intl) ----------
+     NO usar toLocaleString("es-MX"): en Node sin ICU completa cae al
+     formato US (513,880 / 60.6 % / $4,612,942.86) y en el navegador el
+     resultado depende del runtime. Estas funciones dan siempre es-MX:
+     miles con punto, decimales con coma, $ delante como la Portada
+     ($4.612.942,86) y % con espacio (60,6 %). Ver m1. */
+  function agruparMiles(enteroStr) {
+    var s = String(enteroStr), out = "";
+    while (s.length > 3) { out = "." + s.slice(-3) + out; s = s.slice(0, -3); }
+    return s + out;
+  }
   function fmtInt(n) {
-    return Math.round(n).toLocaleString("es-MX");
+    var v = Math.round(Number(n) || 0);
+    var neg = v < 0 ? "-" : "";
+    return neg + agruparMiles(String(Math.abs(v)));
   }
   function fmtMXN(n) {
-    return "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var v = Number(n) || 0;
+    var neg = v < 0 ? "-" : "";
+    var abs = Math.abs(v);
+    var ent = Math.floor(abs);
+    var dec = Math.round((abs - ent) * 100);
+    if (dec === 100) { ent += 1; dec = 0; }
+    return neg + "$" + agruparMiles(String(ent)) + "," + (dec < 10 ? "0" : "") + dec;
   }
   function fmtPct1(n) {
-    return (Math.round(n * 10) / 10).toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+    var v = Number(n) || 0;
+    var neg = v < 0 ? "-" : "";
+    var abs = Math.abs(v);
+    var r = Math.round(abs * 10) / 10;
+    var ent = Math.floor(r);
+    var dec = Math.round((r - ent) * 10);
+    if (dec === 10) { ent += 1; dec = 0; }
+    return neg + agruparMiles(String(ent)) + "," + dec + " %";
   }
   var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   function fmtFecha(iso) {
@@ -146,6 +221,14 @@
     if (isNaN(d.getTime())) return String(iso);
     return d.getDate() + " " + MESES[d.getMonth()] + " " + d.getFullYear() + ", " +
       String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  /* Día corto es-MX para la serie diaria: "6 oct 2026". Día y mes sin
+     ceros a la izquierda, como los escribe la Portada. */
+  function fmtDia(iso) {
+    if (!iso) return "sin fecha";
+    var d = new Date(iso + "T12:00:00");
+    if (isNaN(d.getTime())) return String(iso);
+    return d.getDate() + " " + MESES[d.getMonth()] + " " + d.getFullYear();
   }
   function normalizarIdentidad(nombre) {
     return String(nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -235,23 +318,60 @@
       .filter(function (x) { return x.nombre && (x.canales || []).length > 1; })
       .map(function (x) { return { nombre: x.nombre, login: x.login, canales: x.canales.slice() }; });
   }
-  /* Identidad por nombre + canal. Sin canal y con 2 canales, la
-     identidad queda ambigua y la Portada debe mostrar el selector de
-     canal; con canal, la clave es única. El discriminador es el canal,
-     no la cartera (TikTok tiene una sola cartera, ByteDance). */
+  /* Identidad por nombre + canal. Espejo del resolver de la Portada
+     (verificado en vivo): login exacto primero; si no, coincidencia por
+     TOKENS del nombre — todos los tokens escritos deben ser tokens del
+     nombre del asesor (sin acentos, minúsculas). Así "Andrea Quiroz",
+     "José Arturo" o "Laura Aragón" resuelven sin escribir el nombre
+     completo. Un solo token que sea compartido ("Andrea", "Arturo")
+     casa con 2 personas: eso es ambigüedad entre PERSONAS, no entre
+     canales, y se devuelve ambigua con encontrada:false y las personas
+     en `personas` para que la Portada muestre su selector (el de canal
+     solo aplica cuando la persona es única y tiene 2 canales).
+     Con nombre completo + canal INVÁLIDO: canalValido:false y la clave
+     NO incluye el canal inválido (antes lo incluía). */
+  function tokensDe(s) {
+    return normalizarIdentidad(s).split(" ").filter(function (t) { return t; });
+  }
   function resolverIdentidad(nombre, canal, datos) {
     if (typeof canal === "object" && canal !== null && datos === undefined) { datos = canal; canal = null; }
     var norm = normalizarIdentidad(nombre);
-    var lista = (datos ? asesoresDe(datos) : []).filter(function (x) {
-      return normalizarIdentidad(x.nombre || "") === norm || normalizarIdentidad(x.login || "") === norm;
-    });
+    var toks = tokensDe(nombre);
+    var lista = [];
+    if (datos && toks.length) {
+      var todos = asesoresDe(datos);
+      var porLogin = todos.filter(function (x) { return normalizarIdentidad(x.login || "") === norm; });
+      if (porLogin.length) {
+        lista = porLogin;
+      } else {
+        lista = todos.filter(function (x) {
+          var tn = tokensDe(x.nombre || "");
+          return tn.length && toks.every(function (t) { return tn.indexOf(t) !== -1; });
+        });
+      }
+    }
     if (!lista.length) return { clave: norm, nombre: nombre || "", canal: canal || null, ambigua: false, opciones: [], encontrada: false };
+    if (lista.length > 1) {
+      return {
+        clave: norm,
+        nombre: nombre || "",
+        canal: null,
+        ambigua: true,
+        opciones: lista.reduce(function (acc, p) {
+          return acc.concat((p.canales || []).map(function (c) { return { nombre: p.nombre || p.login, canal: c, login: p.login }; }));
+        }, []),
+        personas: lista.map(function (p) { return { nombre: p.nombre || p.login, login: p.login, canales: (p.canales || []).slice() }; }),
+        encontrada: false,
+        multiPersona: true
+      };
+    }
     var persona = lista[0];
     var canales = (persona.canales || []).slice();
     if (canal) {
       var ok = canales.indexOf(canal) !== -1;
       return {
-        clave: norm + "|" + normalizarIdentidad(canal),
+        /* Canal inválido: la clave NO lo incluye (antes sí). */
+        clave: ok ? norm + "|" + normalizarIdentidad(canal) : norm,
         nombre: persona.nombre || persona.login,
         canal: ok ? canal : null,
         ambigua: false,
@@ -329,8 +449,13 @@
      completa con la correcta ±1, ±2, ±5… con el mismo formato. Siguen
      siendo plausibles y calculables como falsos; sin esto el banco se
      queda sin 4 opciones y la pregunta no se genera. */
+  /* Parsea un número ya formateado en es-MX (miles con punto, decimales
+     con coma, $ delante, % detrás). El parseo viejo quitaba comas y leía
+     el punto como decimal: "513.880" daba 513,88. Solo lo usa
+     completarDistractores para la base ±deltas. */
   function numDe(s) {
-    var m = String(s).replace(/,/g, "").replace(/^\$/, "").match(/-?\d+(\.\d+)?/);
+    var t = String(s).replace(/[$\s%]/g, "").replace(/\./g, "").replace(",", ".");
+    var m = t.match(/-?\d+(\.\d+)?/);
     return m ? parseFloat(m[0]) : NaN;
   }
   function completarDistractores(correcta, lista, fmt) {
@@ -376,7 +501,7 @@
         distractores: completarDistractores(fmtPct1(t.cumplimientoEquipo),
           [sinGuarda != null ? fmtPct1(sinGuarda) : null, fmtPct1(t.efectividad != null ? t.efectividad : 0), fmtPct1(REGLAS.metaCerca)], fmtPct1),
         explicacion: "Media por asesor: " + fmtPct1(t.cumplimientoEquipo) + " (los " + a.length + " asesores de por_asesor, incluido uno sin llamadas). La meta es " + REGLAS.metaCerca + " % para estar «Cerca o en meta»; hoy hay " + cerca + " asesores en ese estado.",
-        grafico: { tipo: "anillo", titulo: "Cumplimiento de meta de llamadas del equipo", valor: Math.round(t.cumplimientoEquipo * 10) / 10, meta: REGLAS.metaCerca, metaTexto: "Meta: ≥70 % «Cerca o en meta»", efecto: "anillo-progreso", soloIntento2: true,
+        grafico: { tipo: "anillo", titulo: "Cumplimiento de meta de llamadas del equipo", valor: Math.round(t.cumplimientoEquipo * 10) / 10, meta: REGLAS.metaCerca, metaTexto: "Meta: ≥" + REGLAS.metaCerca + " % «Cerca o en meta»", efecto: "anillo-progreso", soloIntento2: true,
           filas: [
             { etiqueta: "Cumplimiento del equipo", valor: Math.round(t.cumplimientoEquipo * 10) / 10, texto: fmtPct1(t.cumplimientoEquipo) },
             { etiqueta: "Meta «Cerca o en meta»", valor: REGLAS.metaCerca, texto: fmtPct1(REGLAS.metaCerca) },
@@ -411,7 +536,7 @@
         distractores: [nombreAsesor(top[1]), nombreAsesor(top[2]), nombreAsesor(top[3])],
         correctas: empatadosEnExtremo(porLlam, function (x) { return x.llamadas; }, nombreAsesor),
         explicacion: nombreAsesor(top[0]) + " hizo " + fmtInt(top[0].llamadas) + " llamadas en " + top[0].dias_con_llamadas + " días con llamadas, la mayor cifra entre los " + g.length + " asesores con 10 días o más.",
-        grafico: { tipo: "barras", titulo: "Llamadas salientes por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte", soloIntento2: true,
+        grafico: { tipo: "barras", titulo: "Llamadas salientes por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte-barra", soloIntento2: true,
           filas: top.map(function (x) { return { etiqueta: nombreAsesor(x), valor: x.llamadas, texto: fmtInt(x.llamadas) }; }) },
         fuente: "por_asesor[].llamadas, mayor valor con guarda ≥10 días con llamadas (tiktok.json)"
       };
@@ -435,20 +560,26 @@
 
     add("mision-cerca-meta", "misiones", 80, function () {
       if (g.length < 4) return null;
-      var cumplen = g.filter(function (x) { return x.estado_meta === "Cerca o en meta"; }).length;
+      /* Umbral 20 % (REGLAS.metaCerca, decisión Jonathan 2026-12-02):
+         se calcula desde cumplimiento_meta, NO desde estado_meta del
+         JSON (el publicador sigue clasificando al 70 %: 7 «Cerca o en
+         meta»; al 20 % son 13/13 con la guarda). Con el JSON vivo
+         2026-12-02T00:54:18-06:00: cumplen 13, bajo 0 con guarda, 2
+         sin guarda (Ana Isabel 2,6 % y oscar 0,0 %). */
+      var cumplen = g.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length;
       var bajoGuarda = g.length - cumplen;
-      var bajoSinGuarda = a.filter(function (x) { return x.estado_meta !== "Cerca o en meta"; }).length;
+      var bajoSinGuarda = a.filter(function (x) { return (x.cumplimiento_meta || 0) < REGLAS.metaCerca; }).length;
       return {
-        texto: "Con 10 días o más con llamadas, ¿cuántos asesores están «Cerca o en meta» (70 % o más de cumplimiento)?",
+        texto: "Con 10 días o más con llamadas, ¿cuántos asesores están «Cerca o en meta» (" + REGLAS.metaCerca + " % o más de cumplimiento)?",
         correctaTexto: String(cumplen),
         distractores: completarDistractores(String(cumplen), [String(bajoSinGuarda), String(bajoGuarda), String(a.length)], function (v) { return fmtInt(v); }),
-        explicacion: "De los " + g.length + " asesores con 10 días o más con llamadas, " + cumplen + " están «Cerca o en meta» y " + bajoGuarda + " «Bajo meta». Sin la guarda de 10 días, los «Bajo meta» serían " + bajoSinGuarda + " de " + a.length + ".",
-        grafico: { tipo: "barras", titulo: "Misión «Cerca o en meta» ≥70 % (solo asesores con ≥10 días con llamadas)", efecto: "meta", soloIntento2: true,
+        explicacion: "De los " + g.length + " asesores con 10 días o más con llamadas, " + cumplen + " están «Cerca o en meta» (≥" + REGLAS.metaCerca + " % de cumplimiento) y " + bajoGuarda + " «Bajo meta». Sin la guarda de 10 días, los «Bajo meta» serían " + bajoSinGuarda + " de " + a.length + ".",
+        grafico: { tipo: "barras", titulo: "Misión «Cerca o en meta» ≥" + REGLAS.metaCerca + " % (solo asesores con ≥10 días con llamadas)", efecto: "meta-pulso", soloIntento2: true,
           filas: [
             { etiqueta: "Cerca o en meta", valor: cumplen, texto: String(cumplen) },
             { etiqueta: "Bajo meta", valor: bajoGuarda, texto: String(bajoGuarda), riesgo: true }
           ] },
-        fuente: "por_asesor[].estado_meta con guarda ≥10 días con llamadas (tiktok.json)"
+        fuente: "por_asesor[].cumplimiento_meta ≥" + REGLAS.metaCerca + " % con guarda ≥10 días con llamadas (tiktok.json; estado_meta del JSON sigue al 70 %)"
       };
     });
 
@@ -504,6 +635,11 @@
       };
     });
 
+    /* REPARO B4 (v1.1.1): esta pregunta ya no sale en la ronda 2 — el
+       hueco `periodo` lo gana serie-diaria-top (36 > 35) todos los días.
+       Sigue en el pool (12→13) y saldría si la serie no se pudiera
+       calcular (serie_diaria ausente o <4 días). Su respuesta (16 de 19
+       días con llamadas) vive en la explicación de serie-diaria-top. */
     add("dias-con-llamadas", "periodo", 35, function () {
       var per = ctx.datos.periodo || {};
       if (!(per.dias > 0) || !(per.dias_con_llamadas > 0)) return null;
@@ -522,6 +658,36 @@
       };
     });
 
+    /* B4 — PREGUNTA DE SERIE (nueva): antes ninguna pregunta del pool era
+       de serie y el efecto 'acumulado-periodo' nunca se disparaba (era
+       una vista del contrato viejo). La serie_diaria del JSON trae 19
+       días (16 con llamadas); la pregunta pide el día con más llamadas
+       y su gráfico es la serie completa por día con efecto
+       'acumulado-periodo'. El gráfico es tipo 'barras' para que la
+       Portada lo pinte (graficoPregunta solo conoce anillo/barras); el
+       tipo de pregunta es 'periodo' (dedup y nota de Operación).
+       REPARO B4 (v1.1.1): peso 36, por encima de dias-con-llamadas (35):
+       la serie gana el hueco `periodo` en la ronda 2 todos los días;
+       con 15 perdía siempre y nunca salía en el examen real. */
+    add("serie-diaria-top", "periodo", 36, function () {
+      var serie = (ctx.datos.serie_diaria || []).filter(function (x) { return x && typeof x.llamadas === "number" && x.fecha; });
+      if (serie.length < 4) return null;
+      var orden = serie.slice().sort(function (x, y) { return (y.llamadas - x.llamadas) || String(x.fecha).localeCompare(String(y.fecha)); });
+      var top = orden[0];
+      var conLlamadas = serie.filter(function (x) { return x.llamadas > 0; }).length;
+      var total = serie.reduce(function (s, x) { return s + x.llamadas; }, 0);
+      return {
+        texto: "¿Qué día del periodo tuvo más llamadas salientes?",
+        correctaTexto: fmtDia(top.fecha),
+        distractores: orden.slice(1, 4).map(function (x) { return fmtDia(x.fecha); }),
+        correctas: empatadosEnExtremo(orden, function (x) { return x.llamadas; }, function (x) { return fmtDia(x.fecha); }),
+        explicacion: "El " + fmtDia(top.fecha) + " hubo " + fmtInt(top.llamadas) + " llamadas salientes, el día más alto del periodo (" + conLlamadas + " de " + serie.length + " días con llamadas; el total de la serie es " + fmtInt(total) + ", igual que el KPI de llamadas).",
+        grafico: { tipo: "barras", titulo: "Llamadas salientes por día (1–19 oct 2026)", efecto: "acumulado-periodo", soloIntento2: true,
+          filas: serie.map(function (x) { return { etiqueta: fmtDia(x.fecha).replace(/ \d{4}$/, ""), valor: x.llamadas, texto: fmtInt(x.llamadas) }; }) },
+        fuente: "serie_diaria[].llamadas, día con más llamadas (tiktok.json)"
+      };
+    });
+
     add("meta-diaria", "glosario", 30, function () {
       /* Única pregunta que NO se calcula del JSON: es la meta del libro
          (K_MLl_v / M_MetaDay). Su fuente lo dice; si el libro cambia la
@@ -531,7 +697,7 @@
         correctaTexto: fmtInt(REGLAS.metaDiaria),
         distractores: [fmtInt(REGLAS.semaforoCerca), fmtInt(400), fmtInt(40000)],
         explicacion: "La meta es " + fmtInt(REGLAS.metaDiaria) + " llamadas al día por asesor. Con " + fmtInt(REGLAS.semaforoCerca) + " o más el semáforo marca «Cerca», y por debajo «Bajo». El cumplimiento del equipo se calcula con MIN(1, llamadas / (4.000 × días con llamadas)).",
-        grafico: { tipo: "barras", titulo: "Meta diaria por asesor (semáforo de llamadas)", efecto: "meta", soloIntento2: true,
+        grafico: { tipo: "barras", titulo: "Meta diaria por asesor (semáforo de llamadas)", efecto: "meta-pulso", soloIntento2: true,
           filas: [
             { etiqueta: "Cumple (≥4.000/día)", valor: REGLAS.metaDiaria, texto: fmtInt(REGLAS.metaDiaria) },
             { etiqueta: "Cerca (≥2.000/día)", valor: REGLAS.semaforoCerca, texto: fmtInt(REGLAS.semaforoCerca) },
@@ -541,7 +707,13 @@
       };
     });
 
-    add("asesor-top-efectividad", "asesor", 25, function () {
+    /* REPARO B4 (v1.1.1): peso 46 — gana el hueco `asesor` en la ronda 2
+       todos los días (por encima de efectividad-promesas 45) y lleva
+       resorte-barra al intento 2 con «Ver gráfico». Con 25 perdía el
+       hueco contra meta-diaria (30) y resorte-barra solo salía en la
+       ronda 1, en frío. Muy por debajo de asesor-top-llamadas (90):
+       la ronda 1 no cambia. */
+    add("asesor-top-efectividad", "asesor", 46, function () {
       if (g.length < 4) return null;
       var orden = g.slice().sort(function (x, y) { return (y.efectividad_promesas - x.efectividad_promesas) || porLlamadasDesc(x, y); });
       var top = orden.slice(0, 4);
@@ -551,7 +723,7 @@
         distractores: [nombreAsesor(top[1]), nombreAsesor(top[2]), nombreAsesor(top[3])],
         correctas: empatadosEnExtremo(orden, function (x) { return x.efectividad_promesas; }, nombreAsesor),
         explicacion: nombreAsesor(top[0]) + " tiene " + fmtPct1(top[0].efectividad_promesas) + " de efectividad (monto KP / monto PTP), la más alta entre los " + g.length + " asesores con 10 días o más. Trabaja en " + (top[0].canales || []).join(" y ") + (top[0].canales && top[0].canales.length > 1 ? " (homónima: su identidad se resuelve por nombre + canal)." : "."),
-        grafico: { tipo: "barras", titulo: "Efectividad de promesas por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte", soloIntento2: true,
+        grafico: { tipo: "barras", titulo: "Efectividad de promesas por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte-barra", soloIntento2: true,
           filas: top.map(function (x) { return { etiqueta: nombreAsesor(x), valor: x.efectividad_promesas, texto: fmtPct1(x.efectividad_promesas) }; }) },
         fuente: "por_asesor[].efectividad_promesas, mayor valor con guarda ≥10 días con llamadas (tiktok.json)"
       };
@@ -568,7 +740,7 @@
         distractores: [nombreAsesor(top[1]), nombreAsesor(top[2]), nombreAsesor(top[3])],
         correctas: empatadosEnExtremo(orden, function (x) { return x.conexion; }, nombreAsesor),
         explicacion: nombreAsesor(top[0]) + " tiene " + fmtPct1(top[0].conexion) + " de conexión, la más alta entre los " + g.length + " asesores con 10 días o más. Sin la guarda ganaría " + nombreAsesor(sinGuardaTop) + " (" + fmtPct1(sinGuardaTop.conexion) + ") con solo " + sinGuardaTop.dias_con_llamadas + " días con llamadas.",
-        grafico: { tipo: "barras", titulo: "% conexión por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte", soloIntento2: true,
+        grafico: { tipo: "barras", titulo: "% conexión por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte-barra", soloIntento2: true,
           filas: top.map(function (x) { return { etiqueta: nombreAsesor(x), valor: x.conexion, texto: fmtPct1(x.conexion) }; }) },
         fuente: "por_asesor[].conexion, mayor valor con guarda ≥10 días con llamadas (tiktok.json)"
       };
@@ -594,6 +766,38 @@
     return fuera;
   }
 
+  /* ---------- selección: pesos + rotación del portador escalonado ----------
+     REPARO B4 (v1.1.1). La ronda 2 tiene 5 huecos y 6 tipos en reserva;
+     el tipo con menor peso efectivo queda fuera. Con los pesos fijos
+     (contacto 50, asesor 46, promesas 45, canal 40, periodo-serie 36,
+     glosario 30) el 6º sería siempre el canal o promesas y una de las
+     dos preguntas moriría. La rotación alterna cuál queda fuera por la
+     paridad del día del sello (día de actualizadoISO, leído del texto
+     ISO para no depender de la zona horaria del runtime): día par se
+     baja bnpl-m2 (40→25) y día impar efectividad-promesas (45→25).
+     El peso bajado (25) sigue por encima de asesor-top-conexion (20)
+     y por debajo de meta-diaria (30), así que el hueco `glosario`
+     (meta-pulso) no se mueve. Sin sello válido no se rota (orden
+     natural: día par). Determinista dado el JSON. */
+  function diaDelSello(datos) {
+    var s = datos && datos.actualizadoISO;
+    if (typeof s !== "string") return null;
+    var m = s.match(/^\d{4}-\d{2}-(\d{2})/);
+    if (!m) return null;
+    var d = parseInt(m[1], 10);
+    return isNaN(d) ? null : d;
+  }
+  function pesoEfectivo(c, datos) {
+    var dia = diaDelSello(datos);
+    if (dia == null) return c.peso;
+    if (dia % 2 === 0 && c.id === "bnpl-m2-casi-muerto") return 25;
+    if (dia % 2 === 1 && c.id === "efectividad-promesas") return 25;
+    return c.peso;
+  }
+  function porPesoEfectivo(datos) {
+    return function (x, y) { return pesoEfectivo(y, datos) - pesoEfectivo(x, datos); };
+  }
+
   function generarPreguntas(datos, opts) {
     if (!datos || typeof datos !== "object") throw new Error("TIKTOK_EXAMEN: falta el JSON de TikTok (datosTikTok).");
     var asesores = asesoresDe(datos);
@@ -604,7 +808,7 @@
     var excluir = (opts && opts.excluir) || opts || {};
     var elegidas = [];
     var tiposUsados = {};
-    var pool = candidatas(ctx).sort(function (x, y) { return y.peso - x.peso; });
+    var pool = candidatas(ctx).sort(porPesoEfectivo(datos));
 
     function tomar(c) {
       var p = construirPregunta(c, ctx, frescura, datos);
@@ -664,7 +868,7 @@
     var ctx = { datos: datos, asesores: asesores, canales: canales, totales: totalesDe(datos, asesores, canales) };
     var frescura = evaluarFrescura(datos);
     var out = [];
-    candidatas(ctx).sort(function (x, y) { return y.peso - x.peso; }).forEach(function (c) {
+    candidatas(ctx).sort(porPesoEfectivo(datos)).forEach(function (c) {
       var p = construirPregunta(c, ctx, frescura, datos);
       if (p) out.push(p);
     });
@@ -686,6 +890,7 @@
     fmtInt: fmtInt,
     fmtMXN: fmtMXN,
     fmtPct1: fmtPct1,
-    fmtFecha: fmtFecha
+    fmtFecha: fmtFecha,
+    fmtDia: fmtDia
   };
 });
