@@ -286,11 +286,19 @@
 
 
 
-      /* ---------- detalle GMF en la ficha (tabla Dinero / Evolución) ---------- */
-      .tabla-detalle{width:100%;border-collapse:collapse;font-size:.88rem;margin:6px 0}
-      .tabla-detalle th,.tabla-detalle td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-      .tabla-detalle th{color:var(--ink-2);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.03em}
+      /* ---------- detalle GMF en la ficha (tabla Dinero / Evolución) ----------
+         m2 (2026-12-02): la tabla mensual medía 417 px en una ficha de
+         346 px (1440) y 314 px (390) y la columna «Pagado» quedaba
+         cortada. Padding y fuente más compactos + mes abreviado
+         («ene 26») + Pagado sin decimales en la tabla mensual: las 5
+         columnas caben sin scroll horizontal en ambos viewports. */
+      .tabla-detalle{width:100%;border-collapse:collapse;font-size:.82rem;margin:6px 0}
+      .tabla-detalle th,.tabla-detalle td{text-align:left;padding:4px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+      .tabla-detalle th{color:var(--ink-2);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.03em}
       .tabla-detalle td.num,.tabla-detalle th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .tabla-mensual{font-size:.8rem}
+      .tabla-mensual th,.tabla-mensual td{padding:3px 4px}
+      .tabla-mensual th{font-size:.7rem}
       .barra{height:6px;background:var(--chip);border-radius:999px;overflow:hidden;margin-top:4px}
       .barra i{display:block;height:100%;background:var(--accent)}
 
@@ -302,6 +310,7 @@
     <nav class="vistanav" aria-label="Vistas del tablero GMF">
       <span class="brand">GMF</span>
       <span class="cur" aria-current="page">Piso 3D</span>
+      <a href="https://vuneit450.github.io/portafolio/portafolio/gmf-portada/" title="Volver a la Portada GMF">← Portada</a>
       <span class="sp"></span>
       <span class="stamp" id="sello-vivo">Foto fija · 25 nov 2026</span>
     </nav>
@@ -564,13 +573,31 @@ function normalizarGestorJSON(r){
   if(!r || typeof r!=='object') return null;
   function num(x){ return (typeof x==='number'&&isFinite(x))?x:null; }
   function entero(x){ var n=num(x); return n===null?null:Math.round(n); }
+  /* Campos v2 (publicador v2, 2026-12-02): velocidad por banda,
+     parciales, vigentes, ticket y evolución mensual. Antes se
+     descartaban aquí y el Piso solo conocía 7 campos (A1). La foto
+     fija (filas array) no los trae: quedan en null y los lectores
+     usan la muestra del 25 nov como respaldo. */
+  function velObj(v){
+    if(!v||typeof v!=='object') return null;
+    var p=entero(v.pago03), q=entero(v.pago47), s=entero(v.pago815), t=entero(v.pago16p);
+    if(p===null||q===null||s===null||t===null) return null;
+    return {pago03:p, pago47:q, pago815:s, pago16p:t};
+  }
   var promesas=entero(r.promesas), prometido=num(r.prometido), pagado=num(r.pagado),
       vencido=num(r.vencido), pct=num(r.pctCumplidas);
   if(promesas===null||prometido===null||pagado===null||vencido===null||pct===null) return null;
   if(!(r.id===null||typeof r.id==='string')) return null;
   if(!(r.nombre===null||typeof r.nombre==='string')) return null;
   return {gestorId:r.id, nombre:r.nombre, promesas:promesas, prometido:prometido,
-    pagado:pagado, vencido:vencido, pct:pct};
+    pagado:pagado, vencido:vencido, pct:pct,
+    cumplidas:entero(r.cumplidas), velocidad:velObj(r.velocidad),
+    pctCumplidas03:num(r.pctCumplidas03),
+    parciales:entero(r.parciales), pctParciales:num(r.pctParciales),
+    vigentes:entero(r.vigentes), pctVigentes:num(r.pctVigentes),
+    incumplidas:entero(r.incumplidas), pagos:entero(r.pagos),
+    ticketPromedio:num(r.ticketPromedio),
+    evolucionMensual:Array.isArray(r.evolucionMensual)?r.evolucionMensual:null};
 }
 /* Construcción ÚNICA de gestores, desde gmf.json o desde la foto fija.
    Ordena por pagado desc (el JSON ya viene así; se reordena por
@@ -583,6 +610,9 @@ function construirGestoresDesdeJSON(lista, totales){
   if(!filas.length) return 0;
   filas.sort(function(x,y){ return y.pagado-x.pagado; });
   var totPagado=(totales&&typeof totales.pagado==='number')?totales.pagado:filas.reduce(function(s,g){return s+g.pagado;},0);
+  /* Totales v2 (para el % equipo mensual de la ficha): el JSON vivo
+     trae evolucionMensual global; la foto fija no. */
+  window.__totalesV2=totales||null;
   var acc=0;
   ASESORES=filas.map(function(g,i){
     var zona=i<9?'A':(i<18?'B':'C');
@@ -594,6 +624,12 @@ function construirGestoresDesdeJSON(lista, totales){
       vencido:g.vencido, pct:g.pct, cartera:zona, zone:zona,
       code:zona+'-'+('0'+(idxZona+1)).slice(-2),
       part:part, acum:acc, sem:semaforoGMF(g.pct), estado:semaforoGMF(g.pct).key,
+      cumplidas:g.cumplidas, velocidad:g.velocidad,
+      pctCumplidas03:g.pctCumplidas03,
+      parciales:g.parciales, pctParciales:g.pctParciales,
+      vigentes:g.vigentes, pctVigentes:g.pctVigentes,
+      incumplidas:g.incumplidas, pagos:g.pagos,
+      ticketPromedio:g.ticketPromedio, evolucionMensual:g.evolucionMensual,
       desk:null};
   });
   /* n y share por zona, para el layout y los rótulos de suelo. */
@@ -767,20 +803,42 @@ function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd><
    1 punto por misión cumplida. Guarda de volumen: con menos de 20
    promesas la misión NO se evalúa ni da puntos («muestra chica»);
    el valor medido sí se muestra, sin ✓/✕. Velocidad y parciales
-   solo tienen dato en 3 gestores (FICHAS_MUESTRA, 25 nov): en los
-   demás 35 esas 2 misiones son «sin dato» con su motivo, nunca un
-   número inventado. Máximo computable hoy: 3 puntos por gestor
-   (5 en los 3 con ficha completa). */
+   salen del JSON v2 en vivo para los 38 gestores (A1, 2026-12-02):
+   velocidad = pago03/cumplidas (misma definición que la muestra:
+   «% de las cumplidas paga en ≤3 días») y parciales = pctParciales.
+   Sin v2 (foto fija) se usa la muestra del 25 nov como respaldo.
+   Máximo computable: 5 puntos por gestor. */
 var MEDALLA_EMOJI={1:'🥇',2:'🥈',3:'🥉'};
-/* Insignia por puntos (máximo computable 3): 1 Bronce, 2 Plata, 3 Oro. */
+/* Insignia por puntos (máximo computable 5): 1 Bronce, 2 Plata, 3 Oro. */
 var NIVELES_INSIGNIA=[{min:1,nivel:'bronce',nombre:'Bronce'},{min:2,nivel:'plata',nombre:'Plata'},{min:3,nivel:'oro',nombre:'Oro'}];
+/* Lectores v2 con respaldo a la muestra: null solo si no hay dato
+   en ningún lado (nunca un número inventado). */
+function velocidadPctDe(a){
+  if(a.velocidad&&typeof a.cumplidas==='number'&&a.cumplidas>0) return 100*a.velocidad.pago03/a.cumplidas;
+  var f=(a.gestorId&&FICHAS_MUESTRA[a.gestorId])?FICHAS_MUESTRA[a.gestorId]:null;
+  return f?f.velocidad:null;
+}
+function parcialesPctDe(a){
+  if(typeof a.pctParciales==='number') return a.pctParciales;
+  var f=(a.gestorId&&FICHAS_MUESTRA[a.gestorId])?FICHAS_MUESTRA[a.gestorId]:null;
+  return f?f.parcialesPct:null;
+}
+function tieneV2(a){
+  return !!(a.velocidad||typeof a.pctParciales==='number'||Array.isArray(a.evolucionMensual));
+}
+/* Velocidad sin valor: con v2 y 0 cumplidas no es «sin dato» (el dato
+   existe: no hay ninguna cumplida que medir) sino «sin cumplidas». */
+function velNuloHtml(a){
+  if(tieneV2(a)&&typeof a.cumplidas==='number'&&a.cumplidas===0) return '<span class="sindato">sin cumplidas</span>';
+  return sindatoHtml();
+}
 function misionesGestor(a){
   if(!a) return null;
   var chica=(a.promesas||0)<20;
   var rec=(a.prometido>0)?100*a.pagado/a.prometido:null;
   var ven=(a.prometido>0)?100*a.vencido/a.prometido:null;
   var f=(a.gestorId&&FICHAS_MUESTRA[a.gestorId])?FICHAS_MUESTRA[a.gestorId]:null;
-  var vel=f?f.velocidad:null, par=f?f.parcialesPct:null;
+  var vel=velocidadPctDe(a), par=parcialesPctDe(a);
   function mk(id,lab,val,ok){ return {id:id,lab:lab,val:val,ok:chica?null:ok}; }
   var lista=[
     mk('cumplimiento','Cumplimiento de promesas ≥ 80 %', fmtPct1(a.pct.toFixed(1))+' %', a.pct>=80),
@@ -791,7 +849,7 @@ function misionesGestor(a){
   ];
   var evaluables=0, puntos=0;
   lista.forEach(function(m){ if(m.val!==null){ evaluables++; if(m.ok) puntos++; } });
-  return {chica:chica, lista:lista, evaluables:evaluables, puntos:chica?null:puntos, tieneMuestra:!!f};
+  return {chica:chica, lista:lista, evaluables:evaluables, puntos:chica?null:puntos, tieneMuestra:!!f, tieneV2:tieneV2(a)};
 }
 function puntosGestor(a){
   var ms=misionesGestor(a); if(!ms) return null;
@@ -806,7 +864,7 @@ function contenidoInsignias(a){
     h+= ins.siguiente?('<span class="sig">'+ins.falta+(ins.falta===1?' punto':' puntos')+' para '+ins.siguiente.nombre+'</span>'):'<span class="sig">Nivel máximo</span>';
     h+='</div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
   } else {
-    h+='<div class="insignia-row"><span class="sig">Sin insignia todavía · '+ins.puntos+' de 3 puntos para Bronce</span></div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
+    h+='<div class="insignia-row"><span class="sig">Sin insignia todavía · '+ins.puntos+' de 5 puntos para Bronce</span></div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
   }
   var meds=medallasDe(a);
   if(meds.length){
@@ -835,7 +893,8 @@ function contenidoMisionesGestor(a){
   ms.lista.forEach(function(m,i){
     var valHtml;
     if(m.val===null){
-      valHtml=sindatoHtml()+(m.id==='velocidad'||m.id==='parciales'?' <span class="sindato">(solo 3 gestores con dato)</span>':'');
+      valHtml=(m.id==='velocidad')?velNuloHtml(a):sindatoHtml();
+      if(!ms.tieneV2&&(m.id==='velocidad'||m.id==='parciales')) valHtml+=' <span class="sindato">(solo 3 gestores con dato)</span>';
     } else if(m.ok===null){
       valHtml='<b class="mono">'+m.val+'</b> <span class="sindato">muestra chica</span>';
     } else {
@@ -843,17 +902,104 @@ function contenidoMisionesGestor(a){
     }
     h+='<div class="mision'+(i===ini?' sel':'')+'" data-mision-det="'+i+'"><span class="lab">'+m.lab+'</span><span class="val">'+valHtml+'</span></div>';
   });
-  h+='<p class="empty">Periodo del JSON en vivo · 1 punto por misión cumplida.'+(ms.tieneMuestra?' Velocidad y parciales: muestra del 25 nov.':' Velocidad y parciales sin dato para este gestor.')+'</p></div>';
+  h+='<p class="empty">Periodo del JSON en vivo · 1 punto por misión cumplida.'+(ms.tieneV2?' Velocidad y parciales: datos en vivo del JSON v2.':(ms.tieneMuestra?' Velocidad y parciales: muestra del 25 nov.':' Velocidad y parciales sin dato para este gestor.'))+'</p></div>';
   return h;
 }
 /* ---------- Detalle — pestaña Gestores (mismo contenido que el piso 2D) ----------
-   Solo completo en las 3 fichas de muestra (FICHAS_MUESTRA, 25 nov);
-   los otros 35 gestores llevan «sin dato» en esos campos. */
+   A1 (2026-12-02): con JSON v2 el detalle es EN VIVO para los 38
+   gestores — velocidad por banda, parciales, vigentes, ticket,
+   recuperación y evolución mensual salen de los campos v2, no de la
+   muestra. La muestra del 25 nov solo queda como respaldo (foto
+   fija sin v2) y como contexto extra (percentiles, fortalezas, plan)
+   en los 3 gestores que la tienen. El dinero por segmento NO existe
+   en v2 (solo conteos por banda), así que «Dónde está su dinero» es
+   ahora «Dónde están sus promesas» (conteos + %); nunca se inventa
+   un monto por segmento. */
+var MESES_CORTO=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function mesCorto(mes){
+  if(!mes) return 'sin fecha';
+  var p=String(mes).split('-');
+  if(p.length!==2) return escHtml(mes);
+  var i=parseInt(p[1],10)-1;
+  return (MESES_CORTO[i]||p[1])+' '+p[0].slice(2);
+}
+function fmtMoney0(n){ return fmtMoney(n).replace(/,00$/,''); }
+function pctEquipoMensual(mes){
+  var t=window.__totalesV2;
+  if(!t||!Array.isArray(t.evolucionMensual)) return null;
+  for(var i=0;i<t.evolucionMensual.length;i++){
+    var p=t.evolucionMensual[i];
+    if(p.mes===mes&&p.promesas>0) return 100*p.cumplidas/p.promesas;
+  }
+  return null;
+}
 function contenidoDetalleGestores(a){
   var f=(a.gestorId&&FICHAS_MUESTRA[a.gestorId])?FICHAS_MUESTRA[a.gestorId]:null;
   var enVivo=window.__gmfVivo&&window.__gmfVivo.estado==='vivo';
   var h='';
-  if(f){
+  if(tieneV2(a)){
+    var velPct=velocidadPctDe(a);
+    var parPct=parcialesPctDe(a);
+    var vel=a.velocidad;
+    h+='<h3>Detalle — pestaña Gestores (en vivo)</h3>';
+    h+='<dl class="kv">'+
+      filaKv('Cumplidas', (typeof a.cumplidas==='number'?'<b class="mono">'+fmt(a.cumplidas)+'</b> ('+fmtPct1(a.pct.toFixed(1))+' % de '+fmt(a.promesas)+' promesas)':sindatoHtml()))+
+      filaKv('Velocidad de pago', velPct===null?velNuloHtml(a):fmtPct1(velPct.toFixed(1))+' % de las cumplidas paga en ≤3 días ('+fmt(vel.pago03)+' de '+fmt(a.cumplidas)+')')+
+      filaKv('Pagó 0-3 / 4-7 / 8-15 / 16+ días', vel?'<b class="mono">'+fmt(vel.pago03)+' / '+fmt(vel.pago47)+' / '+fmt(vel.pago815)+' / '+fmt(vel.pago16p)+'</b>':sindatoHtml())+
+      filaKv('% de parciales', parPct===null?sindatoHtml():fmtPct1(parPct.toFixed(1))+' % ('+fmt(a.parciales)+'/'+fmt(a.promesas)+')')+
+      filaKv('Ticket promedio', typeof a.ticketPromedio==='number'?fmtMoney(a.ticketPromedio):'sin pagos')+
+      filaKv('Recuperación del monto', fmtPct1((100*a.pagado/a.prometido).toFixed(1))+' %')+
+      filaKv('Parciales', typeof a.parciales==='number'?fmt(a.parciales):sindatoHtml())+
+      filaKv('Vigentes', typeof a.vigentes==='number'?fmt(a.vigentes):sindatoHtml())+
+      filaKv('Vencidas sin pago', typeof a.incumplidas==='number'?fmt(a.incumplidas):sindatoHtml())+
+      '</dl>';
+    if(f){
+      /* Contexto extra de la muestra (percentiles, fortalezas, plan):
+         cifras de contexto del 25 nov, no datos vivos. */
+      h+='<h3>Contexto — muestra 25 nov</h3>';
+      h+='<dl class="kv">'+
+        filaKv('% cumplidas vs mediana', escHtml((f.diffMediana<0?'▼':'▲')+fmtPct1(Math.abs(f.diffMediana).toFixed(1))+' pts vs mediana del equipo (70,0%)')+' · percentil '+f.percentil)+
+        filaKv('Fortalezas', escHtml(f.fortalezas.join('; ')))+
+        filaKv('Áreas de mejora', escHtml(f.mejoras.join('; ')))+
+        '</dl>';
+      h+='<h3>Plan de acción (muestra 25 nov)</h3><p class="gmf-plan" style="background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:10px 12px;font-size:.92rem;line-height:1.5;margin:0">'+escHtml(f.plan)+'</p>';
+    }
+    h+='<h3>Dónde están sus promesas</h3>';
+    if(vel){
+      var segs=[
+        ['Pagó 0-3 días', vel.pago03],
+        ['Pagó 4-7 días', vel.pago47],
+        ['Pagó 8-15 días', vel.pago815],
+        ['Pagó 16+ días', vel.pago16p],
+        ['Parcial', a.parciales],
+        ['Vigente', a.vigentes],
+        ['Vencida sin pago', a.incumplidas]
+      ];
+      h+='<table class="tabla-detalle"><thead><tr><th>Segmento</th><th class="num">Promesas</th><th class="num">%</th></tr></thead><tbody>';
+      segs.forEach(function(s){
+        var pc=a.promesas>0?100*s[1]/a.promesas:0;
+        h+='<tr><td>'+escHtml(s[0])+'<div class="barra"><i style="width:'+pc.toFixed(1)+'%"></i></div></td><td class="num">'+fmt(s[1])+'</td><td class="num">'+fmtPct1(pc.toFixed(1))+' %</td></tr>';
+      });
+      h+='</tbody></table>';
+    } else {
+      h+='<p class="empty">Sin desglose por banda para este gestor.</p>';
+    }
+    if(Array.isArray(a.evolucionMensual)&&a.evolucionMensual.length){
+      h+='<h3>Evolución mensual</h3>';
+      h+='<table class="tabla-detalle tabla-mensual"><thead><tr><th>Mes</th><th class="num">Prom.</th><th class="num">% cump.</th><th class="num">% equipo</th><th class="num">Pagado</th></tr></thead><tbody>';
+      var sumaMensual=0;
+      a.evolucionMensual.forEach(function(m){
+        sumaMensual+=m.promesas;
+        var pcM=m.promesas>0?100*m.cumplidas/m.promesas:null;
+        var pcE=pctEquipoMensual(m.mes);
+        h+='<tr><td>'+escHtml(mesCorto(m.mes))+'</td><td class="num">'+fmt(m.promesas)+'</td><td class="num">'+(pcM===null?'—':fmtPct1(pcM.toFixed(1))+' %')+'</td><td class="num">'+(pcE===null?'—':fmtPct1(pcE.toFixed(1))+' %')+'</td><td class="num">'+fmtMoney0(m.pagado)+'</td></tr>';
+      });
+      h+='</tbody></table>';
+      if(sumaMensual!==a.promesas) h+='<p class="empty">Suma mensual '+fmt(sumaMensual)+'; total histórico '+fmt(a.promesas)+': '+fmt(a.promesas-sumaMensual)+' promesas de meses no mostrados.</p>';
+    } else {
+      h+='<h3>Evolución mensual</h3><p class="empty">Sin serie mensual para este gestor.</p>';
+    }
+  } else if(f){
     var diff=(f.diffMediana<0?'▼':'▲')+fmtPct1(Math.abs(f.diffMediana).toFixed(1))+' pts vs mediana del equipo (70,0%)';
     h+='<h3>Detalle — pestaña Gestores (muestra 25 nov)</h3>';
     if(enVivo) h+='<p class="empty">Las cifras de arriba son en vivo; el detalle de abajo es la muestra capturada el 25 nov 2026 y puede no coincidir con el dato actual.</p>';
@@ -899,6 +1045,27 @@ function contenidoDetalleGestores(a){
   }
   return h;
 }
+/* Filas v2 en la parte principal de la ficha (A1): velocidad,
+   parciales y ticket del JSON vivo; sin v2, la muestra o «sin dato». */
+function fichaVelHtml(a){
+  var v=velocidadPctDe(a);
+  if(v===null) return velNuloHtml(a);
+  if(a.velocidad&&typeof a.cumplidas==='number') return '<b class="mono">'+fmtPct1(v.toFixed(1))+' %</b> de las cumplidas ('+fmt(a.velocidad.pago03)+' de '+fmt(a.cumplidas)+')';
+  return '<b class="mono">'+fmtPct1(v.toFixed(1))+' %</b> de las cumplidas (muestra 25 nov)';
+}
+function fichaParHtml(a){
+  var p=parcialesPctDe(a);
+  if(p===null) return sindatoHtml();
+  if(typeof a.parciales==='number') return '<b class="mono">'+fmtPct1(p.toFixed(1))+' %</b> ('+fmt(a.parciales)+' de '+fmt(a.promesas)+')';
+  return '<b class="mono">'+fmtPct1(p.toFixed(1))+' %</b> (muestra 25 nov)';
+}
+function fichaTicketHtml(a){
+  if(typeof a.ticketPromedio==='number') return '<b class="mono">'+fmtMoney(a.ticketPromedio)+'</b>';
+  if(tieneV2(a)) return 'sin pagos';
+  var f=(a.gestorId&&FICHAS_MUESTRA[a.gestorId])?FICHAS_MUESTRA[a.gestorId]:null;
+  if(f) return escHtml(f.ticket)+' (muestra 25 nov)';
+  return sindatoHtml();
+}
 function contenidoFicha(a){
   var c=carteraDe(a.cartera);
   var nEscritorio=a.desk?(ZONAS[a.desk.zona].desks.findIndex(function(d){return d.asesor===a.id})+1):'—';
@@ -915,6 +1082,9 @@ function contenidoFicha(a){
     filaKv('Participación del cobro', '<b class="mono">'+fmtPct1(a.part.toFixed(1))+' %</b>')+
     filaKv('Acumulado del cobro', '<b class="mono">'+fmtPct1(a.acum.toFixed(1))+' %</b>')+
     filaKv('Recuperación del monto', '<b class="mono">'+fmtPct1((100*a.pagado/a.prometido).toFixed(1))+' %</b>')+
+    filaKv('Velocidad ≤3 días', fichaVelHtml(a))+
+    filaKv('Parciales', fichaParHtml(a))+
+    filaKv('Ticket promedio', fichaTicketHtml(a))+
     '</dl>'+
     '<p class="empty">Meta de cumplimiento: 80 %. Cumplida = pagó ≥ 90 % de lo prometido; parcial = pagó &lt; 90 %.</p>'+
     contenidoDetalleGestores(a)+
@@ -1064,8 +1234,9 @@ document.addEventListener('keydown',function(ev){
 /* ============ MISIONES DEL PERIODO (EQUIPO) ============
    Las 5 misiones GMF (§4.5) con su conteo de equipo entre los
    elegibles (guarda ≥20 promesas, 26 elegibles). Velocidad y
-   parciales solo tienen dato en 3 gestores: su conteo es «de 3 con
-   dato». Debajo, el Top 5 por puntos y las medallas por zona Pareto. */
+   parciales se evalúan sobre los 26 elegibles con el JSON v2 (A1,
+   2026-12-02); sin v2 (foto fija) vuelven a la muestra de 3.
+   Debajo, el Top 5 por puntos y las medallas por zona Pareto. */
 function etiquetaPeriodo(){
   var v=window.__gmfVivo;
   if(v&&v.estado==='vivo'&&v.actualizadoISO){
@@ -1077,20 +1248,20 @@ function etiquetaPeriodo(){
 function contenidoMisiones(){
   var elegibles=ASESORES.filter(function(a){ return (a.promesas||0)>=20; });
   var n=elegibles.length;
-  var conDato=ASESORES.filter(function(a){ return !!(a.gestorId&&FICHAS_MUESTRA[a.gestorId]); });
+  var hayV2=ASESORES.some(function(a){ return tieneV2(a); });
   var defs=[
     {id:'cumplimiento', lab:'Cumplimiento de promesas ≥ 80 %', base:elegibles, cuenta:function(a){ return a.pct>=80; }},
     {id:'recuperacion', lab:'Recuperación del monto ≥ 75 %', base:elegibles, cuenta:function(a){ return a.prometido>0 && 100*a.pagado/a.prometido>=75; }},
-    {id:'velocidad', lab:'Velocidad de pago ≥ 78,5 % (≤3 días)', base:conDato, cuenta:function(a){ var f=FICHAS_MUESTRA[a.gestorId]; return f&&f.velocidad>=78.5; }},
-    {id:'parciales', lab:'Parciales ≤ 8,3 %', base:conDato, cuenta:function(a){ var f=FICHAS_MUESTRA[a.gestorId]; return f&&f.parcialesPct<=8.3; }},
+    {id:'velocidad', lab:'Velocidad de pago ≥ 78,5 % (≤3 días)', base:elegibles, cuenta:function(a){ var v=velocidadPctDe(a); return v!==null&&v>=78.5; }},
+    {id:'parciales', lab:'Parciales ≤ 8,3 %', base:elegibles, cuenta:function(a){ var p=parcialesPctDe(a); return p!==null&&p<=8.3; }},
     {id:'vencido', lab:'Vencido sin pago ≤ 20 % del prometido', base:elegibles, cuenta:function(a){ return a.prometido>0 && 100*a.vencido/a.prometido<=20; }}
   ];
   var h='';
   defs.forEach(function(d){
     var ok=0; d.base.forEach(function(a){ if(d.cuenta(a)) ok++; });
-    h+='<div class="mision"><span class="lab">'+d.lab+'</span><span class="val"><b class="mono">'+ok+' de '+d.base.length+'</b>'+(d.base===conDato?' <span class="sindato">con dato</span>':'')+'</span></div>';
+    h+='<div class="mision"><span class="lab">'+d.lab+'</span><span class="val"><b class="mono">'+ok+' de '+d.base.length+'</b></span></div>';
   });
-  h+='<p class="empty">Guarda de volumen: solo gestores con ≥20 promesas ('+n+' elegibles de '+ASESORES.length+'). Velocidad y parciales solo tienen dato en 3 gestores (muestra 25 nov); los demás, «sin dato».</p>';
+  h+='<p class="empty">Guarda de volumen: solo gestores con ≥20 promesas ('+n+' elegibles de '+ASESORES.length+'). '+(hayV2?'Velocidad y parciales: datos en vivo del JSON v2.':'Velocidad y parciales: muestra del 25 nov (solo 3 gestores con dato).')+'</p>';
   var top=top5Puntos();
   h+='<h3>Top 5 por puntos</h3>';
   if(top&&top.length){
@@ -1159,8 +1330,8 @@ function top5Puntos(){
 
 /* ============ GAMIFICACIÓN: INSIGNIAS POR PUNTOS + MEDALLAS ============
    Insignia: puntos del periodo (misionesGestor/puntosGestor): 1 Bronce,
-   2 Plata, 3 Oro (el máximo computable hoy es 3; los 3 gestores con
-   ficha completa también llegan a 3 con sus 5 misiones). Sin puntos
+   2 Plata, 3 Oro (el máximo computable es 5, una por misión, desde
+   que velocidad y parciales salen del JSON v2). Sin puntos
    evaluables (muestra chica) no hay insignia.
    Medallas: top 3 por puntos DENTRO de cada zona Pareto (guarda ≥20):
    1º oro, 2º plata, 3º bronce. Todo determinista desde gmf.json. */
@@ -2702,7 +2873,7 @@ window.__construirEscena=function(){
 
   /* Hooks de verificación (pruebas). */
   window.__gmf3d = {
-    gestores: function(){ return ASESORES.map(function(a){ return {id:a.id, gestorId:a.gestorId, nombre:a.nombre, promesas:a.promesas, pagado:a.pagado, pct:a.pct, zona:a.cartera, code:a.code, puntos:puntosGestor(a)}; }); },
+    gestores: function(){ return ASESORES.map(function(a){ return {id:a.id, gestorId:a.gestorId, nombre:a.nombre, promesas:a.promesas, pagado:a.pagado, pct:a.pct, zona:a.cartera, code:a.code, puntos:puntosGestor(a), cumplidas:a.cumplidas, velocidad:a.velocidad, pctParciales:a.pctParciales, parciales:a.parciales, vigentes:a.vigentes, incumplidas:a.incumplidas, ticketPromedio:a.ticketPromedio, evolucionMensual:a.evolucionMensual}; }); },
     zonas: function(){ return CARTERAS.map(function(c){ return {id:c.id, n:c.n, share:c.share}; }); },
     estado: function(){ return window.__gmfVivo; },
     top5: function(){ var t=top5Puntos(); return t?t.map(function(x){ return {gestorId:x.a.gestorId, nombre:x.a.nombre, puntos:x.p}; }):null; },

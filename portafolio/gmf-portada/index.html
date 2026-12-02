@@ -53,7 +53,7 @@
     color:#fff;font-size:14px;font-weight:600;padding:8px 15px;border-radius:999px;white-space:nowrap}
   .ring-row{display:flex;align-items:center;gap:26px;margin-top:20px;flex-wrap:wrap}
   .ring{position:relative;width:172px;height:172px;flex:none}
-  .ring svg{display:block;transform:rotate(-90deg)}
+  .ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
   .ring .track{fill:none;stroke:rgba(255,255,255,.22);stroke-width:15}
   .ring .prog{fill:none;stroke:var(--cyan);stroke-width:15;stroke-linecap:round}
   .ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
@@ -110,6 +110,15 @@
   .nav-card p{margin:0;font-size:13px;line-height:1.45;color:var(--muted)}
   .nav-card .go{margin-top:auto;font-size:13px;font-weight:800;color:var(--cyan-d)}
   .nav-card:hover .go{color:var(--dark)}
+  /* M4: entrada escalonada de las tarjetas (antes solo :hover). `backwards`
+     para que al terminar no pise el hover (translateY(-3px)). */
+  @keyframes navCardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .nav-card{animation:navCardIn .45s ease backwards}
+  .nav-grid .nav-card:nth-child(1){animation-delay:0ms}
+  .nav-grid .nav-card:nth-child(2){animation-delay:70ms}
+  .nav-grid .nav-card:nth-child(3){animation-delay:140ms}
+  .nav-grid .nav-card:nth-child(4){animation-delay:210ms}
+  .nav-grid .nav-card:nth-child(5){animation-delay:280ms}
 
   /* Las tarjetas .metric las sigue usando el examen (tarjetaHtml); el grid
      «El mes en números» se quitó en la bienvenida (2026-12-01). */
@@ -311,7 +320,13 @@
   #bino-examen.on{display:flex}
   #bino-examen .ex-card{background:#fff;border-radius:18px;max-width:560px;width:100%;
     max-height:calc(100vh - 32px);overflow-y:auto;padding:26px 26px 22px;color:#101828;
-    box-shadow:0 24px 60px rgba(0,0,0,.4)}
+    box-shadow:0 24px 60px rgba(0,0,0,.4);position:relative}
+  /* Cierre del modal en el paso de identidad (o1): × arriba a la derecha.
+     Salir NO consume intento (el estado se consulta después de la
+     identidad) y el tablero sigue bloqueado hasta aprobar 5/5. */
+  #bino-examen .ex-cerrar-x{position:absolute;top:10px;right:12px;border:0;background:transparent;
+    font-size:22px;line-height:1;color:#667085;cursor:pointer;padding:6px 8px;border-radius:8px}
+  #bino-examen .ex-cerrar-x:hover{background:#F2F4F7;color:#0D2340}
   #bino-examen h2{margin:0 0 6px;font-size:22px;color:#0D2340}
   #bino-examen .ex-sub{margin:0 0 18px;font-size:14px;line-height:1.5;color:#475467}
   #bino-examen label{display:block;font-size:13px;font-weight:700;color:#14466B;margin-bottom:6px}
@@ -402,7 +417,7 @@
   }
   @media (prefers-reduced-motion: reduce){
     #bino-bubble,#bino-bubble.llamar,.metric.bino-alerta,.ring.bino-alerta,
-    .metric.bino-juega .v,.ring.bino-juega .v,.hero-pj img,#bino-flecha.on,#bino-bocadillo .zzz,.confeti-pieza,.msg.escribiendo i{animation:none !important}
+    .metric.bino-juega .v,.ring.bino-juega .v,.hero-pj img,#bino-flecha.on,#bino-bocadillo .zzz,.confeti-pieza,.msg.escribiendo i,.nav-card{animation:none !important}
     #comite-capa{display:none}
     #bino-wrap{transition:none}
     .metric.bino-alerta{box-shadow:0 0 0 3px #D92D20}
@@ -583,7 +598,7 @@
 <section class="misiones-band" aria-label="Misiones del equipo">
   <div class="misiones-in">
     <div class="misiones-title">MISIONES · % DE GESTORES QUE LAS PASAN (CON 20+ PROMESAS)</div>
-    <p class="misiones-sub">Guarda de volumen: solo cuentan los 26 gestores con 20 o más promesas. Velocidad y parciales solo existen para 3 gestores (fichas de muestra del 25 nov); los otros 35 van «sin dato».</p>
+    <p class="misiones-sub">Guarda de volumen: solo cuentan los 26 gestores con 20 o más promesas. Velocidad y parciales se leen del JSON v2 por gestor (38 con dato).</p>
     <div class="misiones-grid">
       <div class="mision mal" id="m-cumplimiento">
         <div class="mk">Cumplimiento ≥ 80 %</div>
@@ -597,13 +612,13 @@
       </div>
       <div class="mision sindato" id="m-velocidad">
         <div class="mk">Velocidad ≤ 3 días ≥ 78,5 %</div>
-        <div class="mv">1 <small>/ 3</small></div>
-        <div class="ms"><b>Irving 100 %</b> pasa · 35 gestores sin dato</div>
+        <div class="mv">—</div>
+        <div class="ms">sin dato en la foto del 30 nov (el JSON v1 no trae velocidad ni parciales)</div>
       </div>
       <div class="mision sindato" id="m-parciales">
         <div class="mk">Parciales ≤ 8,3 %</div>
-        <div class="mv">1 <small>/ 3</small></div>
-        <div class="ms"><b>Irving 0 %</b> pasa · 35 gestores sin dato</div>
+        <div class="mv">—</div>
+        <div class="ms">sin dato en la foto del 30 nov (el JSON v1 no trae velocidad ni parciales)</div>
       </div>
       <div class="mision" id="m-vencido">
         <div class="mk">Vencido ≤ 20 %</div>
@@ -635,21 +650,32 @@
   var CIRC = 502.65; // 2*pi*80
   var META = 80; // meta de promesas cumplidas (%)
   var GUARDA = 20; // guarda de volumen: mínimo de promesas para rankings y misiones
+  var anilloToken = 0; // un repintado nuevo cancela la animación del anterior
   /* Foto fija del 30 nov 22:28 (sello de gmf.json 2026-11-30T22:28:03) — se
      repinta sola si llega el vivo. Los gestores vienen de base/gmf.json
      (inyectados por el build); nunca se inventa un nombre: null = sin nombre. */
   var SNAP = { actualizadoISO: "2026-11-30T22:28:03-06:00", cadenciaMinutos: 60, maxMinutos: 60,
     totales: {promesas: 5563, prometido: 112318651.31, pagado: 86719141, vencido: 22137872.27},
     gestores: [{"id":"43460","nombre":"MARTHA YOLANDA GARCIA BELTRAN","promesas":992,"prometido":15903115.69,"pagado":11915505.65,"vencido":2722434.08,"pctCumplidas":68.5},{"id":"53251","nombre":"RICARDO ALEJANDRO GUERRERO GUERRERO","promesas":663,"prometido":15584109.9,"pagado":11096273.62,"vencido":3598760.81,"pctCumplidas":66.1},{"id":"49402","nombre":null,"promesas":402,"prometido":8610013.68,"pagado":8692350.91,"vencido":1498340.43,"pctCumplidas":72.4},{"id":"56900","nombre":"GONZALO ADRIAN MARTINEZ ARRAMBIDE","promesas":422,"prometido":9109931.85,"pagado":7316385.73,"vencido":1172444,"pctCumplidas":76.8},{"id":"50461","nombre":"ROSA MARIA CONTRERAS GARIBAY","promesas":429,"prometido":9047702.64,"pagado":7120267.85,"vencido":1766631.83,"pctCumplidas":72},{"id":"56429","nombre":"CRISTINA ARIDAI ESPINOSA RINCON","promesas":465,"prometido":9709479.51,"pagado":7072001.45,"vencido":2073829.99,"pctCumplidas":67.1},{"id":"54724","nombre":"JATZIRY MARISOL MARTINEZ ESQUIVEL","promesas":317,"prometido":7882605.59,"pagado":6245339.37,"vencido":1460134.85,"pctCumplidas":72.6},{"id":"56401","nombre":null,"promesas":266,"prometido":7538237.63,"pagado":5649253.06,"vencido":1611035.32,"pctCumplidas":75.2},{"id":"56337","nombre":"MYRNA LAURA VAZQUEZ GARCIA","promesas":282,"prometido":5240311.2,"pagado":4021696.33,"vencido":1113643.57,"pctCumplidas":72.7},{"id":"55916","nombre":"DIEGO ALAN HERNANDEZ CASTRUITA","promesas":179,"prometido":3092883.3,"pagado":2325839.28,"vencido":656295,"pctCumplidas":68.7},{"id":"39516","nombre":"AURORA MARTINEZ QUIROZ","promesas":167,"prometido":2898933.77,"pagado":2183273.24,"vencido":562623.15,"pctCumplidas":66.5},{"id":"58338","nombre":"MARIA JOSE VILLARREAL CEPEDA","promesas":90,"prometido":2749569.95,"pagado":2142265.99,"vencido":590731.43,"pctCumplidas":77.8},{"id":"58294","nombre":"ALAN EDUARDO ALONSO VAZQUEZ","promesas":99,"prometido":2226450.7,"pagado":1563957.7,"vencido":608483,"pctCumplidas":71.7},{"id":"52369","nombre":null,"promesas":86,"prometido":1873586.09,"pagado":1415257.94,"vencido":382000.06,"pctCumplidas":66.3},{"id":"55413","nombre":null,"promesas":84,"prometido":1659297.1,"pagado":1186694.95,"vencido":174636.4,"pctCumplidas":71.4},{"id":"55510","nombre":null,"promesas":78,"prometido":1316722,"pagado":981915.1,"vencido":287614,"pctCumplidas":70.5},{"id":"39616","nombre":"MARIELLA MERCEDES ZAMBRANO DE MATOS","promesas":93,"prometido":1186103.42,"pagado":835015.47,"vencido":290262.21,"pctCumplidas":64.5},{"id":"56887","nombre":"VICTOR ERNESTO MARQUEZ PUGA","promesas":69,"prometido":1097760,"pagado":774081.88,"vencido":308988,"pctCumplidas":69.6},{"id":"54307","nombre":null,"promesas":54,"prometido":831272.49,"pagado":691223.49,"vencido":66187,"pctCumplidas":70.4},{"id":"50511","nombre":"ILIANA LIZETH BUENDIA TORRES","promesas":76,"prometido":1103472.54,"pagado":611876.94,"vencido":292862.89,"pctCumplidas":56.6},{"id":"56475","nombre":"JUAN ABRAHAM MORENO BALDERAS","promesas":30,"prometido":732667.3,"pagado":545111.3,"vencido":166814,"pctCumplidas":60},{"id":"58403","nombre":"GRECIA ATENEA ALFARO GONZALEZ","promesas":33,"prometido":383007,"pagado":468229.71,"vencido":136908,"pctCumplidas":60.6},{"id":"56208","nombre":"ISAAC BASURTO ZAPUCHE","promesas":47,"prometido":591048.42,"pagado":415950.96,"vencido":111732.26,"pctCumplidas":70.2},{"id":"55336","nombre":null,"promesas":14,"prometido":385238,"pagado":365911.94,"vencido":7069,"pctCumplidas":78.6},{"id":"58476","nombre":"ANTONIO ROSAS ENRIQUEZ","promesas":22,"prometido":332914.5,"pagado":254638,"vencido":87143,"pctCumplidas":63.6},{"id":"58928","nombre":"IRVING CARLOS GAONA SALINAS","promesas":34,"prometido":329617,"pagado":186814,"vencido":139912,"pctCumplidas":50},{"id":"56984","nombre":null,"promesas":20,"prometido":239771.14,"pagado":183514.69,"vencido":54648.53,"pctCumplidas":70},{"id":"55522","nombre":null,"promesas":13,"prometido":187216,"pagado":103605.47,"vencido":74394,"pctCumplidas":61.5},{"id":"55189","nombre":null,"promesas":2,"prometido":82069,"pagado":82071,"vencido":0,"pctCumplidas":100},{"id":"52952","nombre":null,"promesas":6,"prometido":86684.35,"pagado":72754.89,"vencido":13929.46,"pctCumplidas":66.7},{"id":"57957","nombre":null,"promesas":9,"prometido":75456,"pagado":54749,"vencido":20707,"pctCumplidas":77.8},{"id":"56919","nombre":null,"promesas":8,"prometido":106793,"pagado":53291.61,"vencido":53823,"pctCumplidas":50},{"id":"54280","nombre":null,"promesas":3,"prometido":28112.55,"pagado":28359.48,"vencido":0,"pctCumplidas":100},{"id":"37336","nombre":null,"promesas":4,"prometido":36308,"pagado":24963,"vencido":11365,"pctCumplidas":75},{"id":null,"nombre":null,"promesas":1,"prometido":17501,"pagado":17500,"vencido":0,"pctCumplidas":100},{"id":"59142","nombre":"CLAUDIA CECILIA VAZQUEZ GONZALEZ","promesas":2,"prometido":22933,"pagado":12700,"vencido":10233,"pctCumplidas":50},{"id":"53975","nombre":null,"promesas":1,"prometido":8500,"pagado":8500,"vencido":0,"pctCumplidas":100},{"id":"58402","nombre":"PALOMA GUADALUPE MARTINEZ PEREZ","promesas":1,"prometido":11256,"pagado":0,"vencido":11256,"pctCumplidas":0}] };
-  /* Fichas de muestra (pestaña Gestores, captura 25 nov 2026 15:29–15:31 CST):
-     los únicos 3 gestores con velocidad de pago y % de parciales. Los otros
-     35 van «sin dato» hasta que el publicador v2 los cubra. */
-  var FICHAS_MUESTRA = {
-    "43460": {velocidad: 67.8, parciales: 13.1, recuperacion: 75.4},
-    "53251": {velocidad: 71.7, parciales: 9.5, recuperacion: 72.3},
-    "58928": {velocidad: 100.0, parciales: 0.0, recuperacion: 50.1}
-  };
+  /* Umbrales de las misiones de velocidad y parciales (medianas del equipo,
+     documentadas en el informe de construcción). */
   var VEL_MEDIANA = 78.5, PARC_MEDIANA = 8.3;
+  /* Velocidad y parciales del JSON v2 (A1): velocidad = % de las cumplidas
+     que paga en ≤ 3 días (pago03 / cumplidas, NO pago03 / promesas);
+     parciales = % de parciales sobre promesas (pctParciales). Null = el
+     JSON no trae el campo (foto v1 del 30 nov): nunca se inventa un número.
+     Las fichas de muestra del 25 nov se QUITARON (m1): el v2 trae el dato
+     para los 38 gestores y las fichas mezclaban cifras viejas con vivas. */
+  function velocidadGestor(g){
+    if(!g || !g.velocidad || typeof g.velocidad.pago03 !== "number" || !g.cumplidas) return null;
+    return g.velocidad.pago03 / g.cumplidas * 100;
+  }
+  function parcialesGestor(g){
+    if(!g) return null;
+    if(typeof g.pctParciales === "number") return g.pctParciales;
+    if(typeof g.parciales === "number" && g.promesas) return g.parciales / g.promesas * 100;
+    return null;
+  }
 
   function fmtInt(n){ if(n == null || isNaN(n)) return "sin dato"; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function fmtDinero(n){ if(n == null || isNaN(n)) return "sin dato"; var v = Number(n);
@@ -691,29 +717,29 @@
     var porPagado = gs.slice().sort(function(a,b){ return b.pagado - a.pagado; });
     var top2 = porPagado.slice(0, 2);
     var top2Share = (t.pagado && top2.length === 2) ? (top2[0].pagado + top2[1].pagado) / t.pagado * 100 : null;
+    var top9 = porPagado.slice(0, 9);
+    var top9Share = (t.pagado && top9.length === 9) ? top9.reduce(function(a,g){ return a + g.pagado; }, 0) / t.pagado * 100 : null;
     var peorVencido = gs.slice().sort(function(a,b){ return b.vencido - a.vencido; })[0] || null;
     var sinNombre = gs.filter(function(g){ return !g.nombre; });
     var sinId = gs.filter(function(g){ return g.id == null; });
     function pasan(fn, lista){ return (lista || elegibles).filter(fn).length; }
+    /* Velocidad y parciales se calculan del JSON v2 por gestor (A1): solo
+       cuentan los elegibles CON dato; sinDato = elegibles sin el campo
+       (con el JSON v1 de la foto fija, 26 de 26). */
+    var conVel = elegibles.filter(function(g){ return velocidadGestor(g) != null; });
+    var conPar = elegibles.filter(function(g){ return parcialesGestor(g) != null; });
     var mis = {
       cumplimiento: {pasan: pasan(function(g){ return g.pctCumplidas >= 80; }), total: elegibles.length, umbral: "≥ 80 %"},
       recuperacion: {pasan: pasan(function(g){ return g.prometido > 0 && g.pagado / g.prometido >= 0.75; }), total: elegibles.length, umbral: "≥ 75 %"},
-      velocidad: {pasan: 0, total: 0, sinDato: gs.length - 3, umbral: "≥ 78,5 % en ≤ 3 días"},
-      parciales: {pasan: 0, total: 0, sinDato: gs.length - 3, umbral: "≤ 8,3 %"},
+      velocidad: {pasan: conVel.filter(function(g){ return velocidadGestor(g) >= VEL_MEDIANA; }).length, total: conVel.length, sinDato: elegibles.length - conVel.length, umbral: "≥ 78,5 % en ≤ 3 días"},
+      parciales: {pasan: conPar.filter(function(g){ return parcialesGestor(g) <= PARC_MEDIANA; }).length, total: conPar.length, sinDato: elegibles.length - conPar.length, umbral: "≤ 8,3 %"},
       vencido: {pasan: pasan(function(g){ return g.prometido > 0 && g.vencido / g.prometido <= 0.20; }), total: elegibles.length, umbral: "≤ 20 %"}
     };
-    Object.keys(FICHAS_MUESTRA).forEach(function(id){
-      var f = FICHAS_MUESTRA[id];
-      mis.velocidad.total++;
-      if(f.velocidad >= VEL_MEDIANA) mis.velocidad.pasan++;
-      mis.parciales.total++;
-      if(f.parciales <= PARC_MEDIANA) mis.parciales.pasan++;
-    });
     return {media: media, mediana: mediana, recuperacion: recuperacion, vencidoPct: vencidoPct,
       elegibles: elegibles, chicos: chicos, sem: sem, rojo: rojo,
       rojoElegibles: rojo.filter(function(g){ return g.promesas >= GUARDA; }),
       rojoChicos: rojo.filter(function(g){ return g.promesas < GUARDA; }),
-      top2: top2, top2Share: top2Share, peorVencido: peorVencido,
+      top2: top2, top2Share: top2Share, top9Share: top9Share, peorVencido: peorVencido,
       sinNombre: sinNombre, sinId: sinId, misiones: mis, porPagado: porPagado};
   }
 
@@ -754,10 +780,40 @@
   function render(d, vivo){
     var dv = derivados(d), t = d.totales || {};
     /* Anillo héroe: media simple de % cumplidas del equipo vs meta 80 %.
-       No es NS (GMF no mide NS). La mediana va en la nota del anillo. */
+       No es NS (GMF no mide NS). La mediana va en la nota del anillo.
+       M4: anima con `anillo-progreso` (barrido easeOutCubic + conteo +
+       pulso al llegar), mismo mecanismo que animarPanelGrafico en el
+       gráfico del examen; sin movimiento con prefers-reduced-motion. */
     if(dv.media != null){
-      setTxt("cumplidas-valor", fmtPct1(dv.media));
-      el("ring-prog").setAttribute("stroke-dashoffset", (CIRC * (1 - dv.media / 100)).toFixed(1));
+      var ringProg = el("ring-prog");
+      var frac = Math.max(0, Math.min(1, dv.media / 100));
+      var offFinal = (CIRC * (1 - frac)).toFixed(1);
+      var reducido = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var miToken = ++anilloToken;
+      if(reducido || !ringProg){
+        setTxt("cumplidas-valor", fmtPct1(dv.media));
+        if(ringProg) ringProg.setAttribute("stroke-dashoffset", offFinal);
+      } else {
+        var dur = (1.25 - 0.45 * frac) * 1000;
+        var easeOutCubic = function(p){ return 1 - Math.pow(1 - p, 3); };
+        var t0 = null;
+        var paso = function(ts){
+          if(miToken !== anilloToken) return; /* un repintado nuevo manda */
+          if(t0 == null) t0 = ts;
+          var k = Math.min(1, (ts - t0) / dur);
+          var e = easeOutCubic(k);
+          setTxt("cumplidas-valor", fmtPct1(dv.media * e));
+          ringProg.setAttribute("stroke-dashoffset", (CIRC * (1 - e * frac)).toFixed(1));
+          if(k < 1) requestAnimationFrame(paso);
+          else {
+            setTxt("cumplidas-valor", fmtPct1(dv.media));
+            ringProg.setAttribute("stroke-dashoffset", offFinal);
+            ringProg.style.animation = "exAnilloPulso .6s ease";
+            setTimeout(function(){ ringProg.style.animation = ""; }, 650);
+          }
+        };
+        requestAnimationFrame(paso);
+      }
       var ringEl = el("ring-hero");
       if(ringEl) ringEl.setAttribute("aria-label", "Promesas cumplidas " +
         Number(dv.media).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}) +
@@ -820,21 +876,26 @@
       setHtml("lp-top2", "<h3>Top 2 concentra el pagado</h3><p><b>" + nombreCorto(dv.top2[0]) + " " + dv.top2[0].id +
         "</b> (" + fmtDinero(dv.top2[0].pagado) + ") y <b>" + nombreCorto(dv.top2[1]) + " " + dv.top2[1].id +
         "</b> (" + fmtDinero(dv.top2[1].pagado) + ") suman el <b>" + fmtPct1(dv.top2Share) + "</b> de lo pagado.</p>" +
-        "<span class='tag'>TOP 9: 79,7 % DEL PAGADO</span>");
+        "<span class='tag'>TOP 9: " + fmtPct1(dv.top9Share) + " DEL PAGADO</span>");
     }
     setHtml("lp-sinnombre", "<h3>Gestores sin nombre</h3><p><b>" + dv.sinNombre.length + " de " +
       (d.gestores||[]).length + "</b> solo tienen ID de empleado. Se muestran por ID; nunca se inventa un nombre.</p>" +
       "<span class='tag'>" + (dv.sinId.length ? "1 SIN ID NI NOMBRE (1 PROMESA)" : "TODOS TIENEN ID") + "</span>");
 
-    /* Misiones */
+    /* Misiones (M3): la fila en riesgo es la que tiene 0 gestores que la
+       pasan (clase `mal`, valor en rojo). Con los datos v2 ninguna misión
+       está en 0 (cumplimiento 1/26), así que hoy ninguna late: la regla SE
+       QUEDA tal cual y dispara sola si una misión vuelve a 0. En el gráfico
+       del examen la misma regla marca data-riesgo="1" y late meta-pulso. */
     var m = dv.misiones;
     function misionHtml(id, pasan, total, extra){
       var n = el(id); if(!n) return;
       var v = n.querySelector(".mv"), s = n.querySelector(".ms");
-      if(v) v.innerHTML = fmtInt(pasan) + " <small>/ " + fmtInt(total) + "</small>";
+      if(v) v.innerHTML = total > 0 ? fmtInt(pasan) + " <small>/ " + fmtInt(total) + "</small>" : "—";
       if(s) s.innerHTML = extra;
       n.classList.toggle("mal", total > 0 && pasan === 0);
       n.classList.toggle("ok", total > 0 && pasan === total);
+      n.classList.toggle("sindato", total === 0);
     }
     misionHtml("m-cumplimiento", m.cumplimiento.pasan, m.cumplimiento.total,
       "<b>" + fmtPct1(m.cumplimiento.total ? m.cumplimiento.pasan / m.cumplimiento.total * 100 : 0) +
@@ -842,22 +903,38 @@
     misionHtml("m-recuperacion", m.recuperacion.pasan, m.recuperacion.total,
       "<b>" + fmtPct1(m.recuperacion.total ? m.recuperacion.pasan / m.recuperacion.total * 100 : 0) +
       "</b> pasan · equipo " + fmtPct1(dv.recuperacion) + " del prometido");
-    var velNombres = Object.keys(FICHAS_MUESTRA).filter(function(id){ return FICHAS_MUESTRA[id].velocidad >= VEL_MEDIANA; })
-      .map(function(id){ var g = (d.gestores||[]).filter(function(x){ return String(x.id) === id; })[0]; return g ? nombreCorto(g) : id; });
+    /* M2/A1: velocidad y parciales ya no se leen de las fichas de muestra
+       (quitadas, m1) sino del JSON v2 por gestor. El subtexto ya no pasa un
+       objeto a fmtPct1c (eso pintaba «sin dato %»): es el % de gestores que
+       pasan, como en las otras tres misiones. Con la foto v1 (sin el campo)
+       el total es 0 y se dice sin dato. */
     misionHtml("m-velocidad", m.velocidad.pasan, m.velocidad.total,
-      "<b>" + (velNombres[0] || "nadie") + " " + (m.velocidad.pasan ? fmtPct1c(FICHAS_MUESTRA[Object.keys(FICHAS_MUESTRA).filter(function(id){ return FICHAS_MUESTRA[id].velocidad >= VEL_MEDIANA; })[0]]) + " %" : "") +
-      "</b> pasa · " + m.velocidad.sinDato + " gestores sin dato");
-    var parNombres = Object.keys(FICHAS_MUESTRA).filter(function(id){ return FICHAS_MUESTRA[id].parciales <= PARC_MEDIANA; })
-      .map(function(id){ var g = (d.gestores||[]).filter(function(x){ return String(x.id) === id; })[0]; return g ? nombreCorto(g) : id; });
+      m.velocidad.total === 0 ? "sin dato en la foto del 30 nov (el JSON v1 no trae velocidad ni parciales)" :
+      "<b>" + fmtPct1(m.velocidad.total ? m.velocidad.pasan / m.velocidad.total * 100 : 0) +
+      "</b> pasan · " + (m.velocidad.sinDato ? m.velocidad.sinDato + " gestores sin dato" : "dato para los 38 gestores"));
     misionHtml("m-parciales", m.parciales.pasan, m.parciales.total,
-      "<b>" + (parNombres[0] || "nadie") + " " + (m.parciales.pasan ? fmtPct1c(FICHAS_MUESTRA[Object.keys(FICHAS_MUESTRA).filter(function(id){ return FICHAS_MUESTRA[id].parciales <= PARC_MEDIANA; })[0]]) + " %" : "") +
-      "</b> pasa · " + m.parciales.sinDato + " gestores sin dato");
+      m.parciales.total === 0 ? "sin dato en la foto del 30 nov (el JSON v1 no trae velocidad ni parciales)" :
+      "<b>" + fmtPct1(m.parciales.total ? m.parciales.pasan / m.parciales.total * 100 : 0) +
+      "</b> pasan · " + (m.parciales.sinDato ? m.parciales.sinDato + " gestores sin dato" : "dato para los 38 gestores"));
     misionHtml("m-vencido", m.vencido.pasan, m.vencido.total,
       "<b>" + fmtPct1(m.vencido.total ? m.vencido.pasan / m.vencido.total * 100 : 0) +
       "</b> pasan · equipo " + fmtPct1(dv.vencidoPct) + " del prometido");
 
     window.__gmfPortada = {datos: d, vivo: vivo, stale: stale, derivados: dv};
   }
+
+  /* Gancho de verificación (M4): deja el anillo en su valor final y cancela
+     la animación en curso. Lo usa el self-test, que lee el valor pintado
+     (a mitad del conteo el texto es transitorio). */
+  window.__gmfAnilloTerminar = function(){
+    anilloToken++;
+    var dv = window.__gmfPortada && window.__gmfPortada.derivados;
+    if(dv && dv.media != null){
+      setTxt("cumplidas-valor", fmtPct1(dv.media));
+      var rp = el("ring-prog");
+      if(rp) rp.setAttribute("stroke-dashoffset", (CIRC * (1 - Math.max(0, Math.min(1, dv.media / 100)))).toFixed(1));
+    }
+  };
 
   /* Foto fija primero; el vivo la repinta si llega y valida. */
   window.__gmfVivo = { estado: "pendiente", actualizadoISO: null };
@@ -952,24 +1029,40 @@ var SNAPSHOT = {
   totales: {promesas: 5563, prometido: 112318651.31, pagado: 86719141, vencido: 22137872.27},
   gestores: [{"id":"43460","nombre":"MARTHA YOLANDA GARCIA BELTRAN","promesas":992,"prometido":15903115.69,"pagado":11915505.65,"vencido":2722434.08,"pctCumplidas":68.5},{"id":"53251","nombre":"RICARDO ALEJANDRO GUERRERO GUERRERO","promesas":663,"prometido":15584109.9,"pagado":11096273.62,"vencido":3598760.81,"pctCumplidas":66.1},{"id":"49402","nombre":null,"promesas":402,"prometido":8610013.68,"pagado":8692350.91,"vencido":1498340.43,"pctCumplidas":72.4},{"id":"56900","nombre":"GONZALO ADRIAN MARTINEZ ARRAMBIDE","promesas":422,"prometido":9109931.85,"pagado":7316385.73,"vencido":1172444,"pctCumplidas":76.8},{"id":"50461","nombre":"ROSA MARIA CONTRERAS GARIBAY","promesas":429,"prometido":9047702.64,"pagado":7120267.85,"vencido":1766631.83,"pctCumplidas":72},{"id":"56429","nombre":"CRISTINA ARIDAI ESPINOSA RINCON","promesas":465,"prometido":9709479.51,"pagado":7072001.45,"vencido":2073829.99,"pctCumplidas":67.1},{"id":"54724","nombre":"JATZIRY MARISOL MARTINEZ ESQUIVEL","promesas":317,"prometido":7882605.59,"pagado":6245339.37,"vencido":1460134.85,"pctCumplidas":72.6},{"id":"56401","nombre":null,"promesas":266,"prometido":7538237.63,"pagado":5649253.06,"vencido":1611035.32,"pctCumplidas":75.2},{"id":"56337","nombre":"MYRNA LAURA VAZQUEZ GARCIA","promesas":282,"prometido":5240311.2,"pagado":4021696.33,"vencido":1113643.57,"pctCumplidas":72.7},{"id":"55916","nombre":"DIEGO ALAN HERNANDEZ CASTRUITA","promesas":179,"prometido":3092883.3,"pagado":2325839.28,"vencido":656295,"pctCumplidas":68.7},{"id":"39516","nombre":"AURORA MARTINEZ QUIROZ","promesas":167,"prometido":2898933.77,"pagado":2183273.24,"vencido":562623.15,"pctCumplidas":66.5},{"id":"58338","nombre":"MARIA JOSE VILLARREAL CEPEDA","promesas":90,"prometido":2749569.95,"pagado":2142265.99,"vencido":590731.43,"pctCumplidas":77.8},{"id":"58294","nombre":"ALAN EDUARDO ALONSO VAZQUEZ","promesas":99,"prometido":2226450.7,"pagado":1563957.7,"vencido":608483,"pctCumplidas":71.7},{"id":"52369","nombre":null,"promesas":86,"prometido":1873586.09,"pagado":1415257.94,"vencido":382000.06,"pctCumplidas":66.3},{"id":"55413","nombre":null,"promesas":84,"prometido":1659297.1,"pagado":1186694.95,"vencido":174636.4,"pctCumplidas":71.4},{"id":"55510","nombre":null,"promesas":78,"prometido":1316722,"pagado":981915.1,"vencido":287614,"pctCumplidas":70.5},{"id":"39616","nombre":"MARIELLA MERCEDES ZAMBRANO DE MATOS","promesas":93,"prometido":1186103.42,"pagado":835015.47,"vencido":290262.21,"pctCumplidas":64.5},{"id":"56887","nombre":"VICTOR ERNESTO MARQUEZ PUGA","promesas":69,"prometido":1097760,"pagado":774081.88,"vencido":308988,"pctCumplidas":69.6},{"id":"54307","nombre":null,"promesas":54,"prometido":831272.49,"pagado":691223.49,"vencido":66187,"pctCumplidas":70.4},{"id":"50511","nombre":"ILIANA LIZETH BUENDIA TORRES","promesas":76,"prometido":1103472.54,"pagado":611876.94,"vencido":292862.89,"pctCumplidas":56.6},{"id":"56475","nombre":"JUAN ABRAHAM MORENO BALDERAS","promesas":30,"prometido":732667.3,"pagado":545111.3,"vencido":166814,"pctCumplidas":60},{"id":"58403","nombre":"GRECIA ATENEA ALFARO GONZALEZ","promesas":33,"prometido":383007,"pagado":468229.71,"vencido":136908,"pctCumplidas":60.6},{"id":"56208","nombre":"ISAAC BASURTO ZAPUCHE","promesas":47,"prometido":591048.42,"pagado":415950.96,"vencido":111732.26,"pctCumplidas":70.2},{"id":"55336","nombre":null,"promesas":14,"prometido":385238,"pagado":365911.94,"vencido":7069,"pctCumplidas":78.6},{"id":"58476","nombre":"ANTONIO ROSAS ENRIQUEZ","promesas":22,"prometido":332914.5,"pagado":254638,"vencido":87143,"pctCumplidas":63.6},{"id":"58928","nombre":"IRVING CARLOS GAONA SALINAS","promesas":34,"prometido":329617,"pagado":186814,"vencido":139912,"pctCumplidas":50},{"id":"56984","nombre":null,"promesas":20,"prometido":239771.14,"pagado":183514.69,"vencido":54648.53,"pctCumplidas":70},{"id":"55522","nombre":null,"promesas":13,"prometido":187216,"pagado":103605.47,"vencido":74394,"pctCumplidas":61.5},{"id":"55189","nombre":null,"promesas":2,"prometido":82069,"pagado":82071,"vencido":0,"pctCumplidas":100},{"id":"52952","nombre":null,"promesas":6,"prometido":86684.35,"pagado":72754.89,"vencido":13929.46,"pctCumplidas":66.7},{"id":"57957","nombre":null,"promesas":9,"prometido":75456,"pagado":54749,"vencido":20707,"pctCumplidas":77.8},{"id":"56919","nombre":null,"promesas":8,"prometido":106793,"pagado":53291.61,"vencido":53823,"pctCumplidas":50},{"id":"54280","nombre":null,"promesas":3,"prometido":28112.55,"pagado":28359.48,"vencido":0,"pctCumplidas":100},{"id":"37336","nombre":null,"promesas":4,"prometido":36308,"pagado":24963,"vencido":11365,"pctCumplidas":75},{"id":null,"nombre":null,"promesas":1,"prometido":17501,"pagado":17500,"vencido":0,"pctCumplidas":100},{"id":"59142","nombre":"CLAUDIA CECILIA VAZQUEZ GONZALEZ","promesas":2,"prometido":22933,"pagado":12700,"vencido":10233,"pctCumplidas":50},{"id":"53975","nombre":null,"promesas":1,"prometido":8500,"pagado":8500,"vencido":0,"pctCumplidas":100},{"id":"58402","nombre":"PALOMA GUADALUPE MARTINEZ PEREZ","promesas":1,"prometido":11256,"pagado":0,"vencido":11256,"pctCumplidas":0}]
 };
-/* Fichas de muestra: pestaña Gestores, captura 25 nov 2026, 15:29–15:31 CST.
-   Los únicos 3 gestores con velocidad de pago, % de parciales, ticket,
-   recuperación, vigentes y rotas. Los otros 35 llevan «sin dato» en esos
-   campos hasta que el publicador v2 los cubra (ver gmf.md §4.3). */
-var FICHAS_MUESTRA = {
-"43460": {velocidad: 67.8, velPercentil: 16, velMediana: 78.5,
-  parcialesPct: 13.1, parcialesN: 128, parcialesMediana: 8.3, parcialesPercentil: 20,
-  recuperacion: 75.4, recMediana: 74.9, recPercentil: 55,
-  ticket: "$16 K", ticketMediana: "$17 K", vigentes: 0, rotas: 175},
-"53251": {velocidad: 71.7, velPercentil: 27, velMediana: 78.5,
-  parcialesPct: 9.5, parcialesN: 61, parcialesMediana: 8.3, parcialesPercentil: 45,
-  recuperacion: 72.3, recMediana: 74.9, recPercentil: 30,
-  ticket: "$23 K", ticketMediana: "$17 K", vigentes: 5, rotas: 150},
-"58928": {velocidad: 100.0, velPercentil: 98, velMediana: 78.5,
-  parcialesPct: 0.0, parcialesN: 0, parcialesMediana: 8.3, parcialesPercentil: 96,
-  recuperacion: 50.1, recMediana: 74.9, recPercentil: 5,
-  ticket: "$10 K", ticketMediana: "$17 K", vigentes: 2, rotas: 14}
-};
+/* Velocidad y parciales del JSON v2 (A1): mismas definiciones que en la
+   foto (ver arriba): velocidad = pago03 / cumplidas, parciales =
+   pctParciales. Null = el JSON no trae el campo (foto v1 del 30 nov).
+   Las fichas de muestra del 25 nov se QUITARON (m1): el v2 trae el dato
+   para los 38 gestores y las fichas mezclaban cifras viejas con vivas. */
+function velocidadGestor(g){
+  if(!g || !g.velocidad || typeof g.velocidad.pago03 !== "number" || !g.cumplidas) return null;
+  return g.velocidad.pago03 / g.cumplidas * 100;
+}
+function parcialesGestor(g){
+  if(!g) return null;
+  if(typeof g.pctParciales === "number") return g.pctParciales;
+  if(typeof g.parciales === "number" && g.promesas) return g.parciales / g.promesas * 100;
+  return null;
+}
+/* Mapa de fichas por gestor con los campos v2 (contrato datosParaExamen):
+   el módulo de examen no lo lee hoy, pero el contrato lo incluye; así
+   nunca lleva valores de la muestra del 25 nov. */
+function fichasV2(d){
+  var mapa = {};
+  ((d && d.gestores) || []).forEach(function(g){
+    if(g == null || g.id == null) return;
+    mapa[String(g.id)] = {
+      velocidad: velocidadGestor(g),
+      parcialesPct: parcialesGestor(g),
+      parcialesN: (typeof g.parciales === "number" ? g.parciales : null),
+      recuperacion: (g.prometido ? g.pagado / g.prometido * 100 : null),
+      ticket: (g.ticketPromedio == null ? null : fmtDinero(g.ticketPromedio)),
+      vigentes: (typeof g.vigentes === "number" ? g.vigentes : null),
+      incumplidas: (typeof g.incumplidas === "number" ? g.incumplidas : null)
+    };
+  });
+  return mapa;
+}
 var META_CUMPLIDAS = 80, GUARDA_PROMESAS = 20;
 var MISIONES_DEF = [
   {id: "cumplimiento", n: "Cumplimiento ≥ 80 %", umbral: "cumplidas ≥ 80 %"},
@@ -1021,34 +1114,32 @@ function derivadosGMF(d){
   var porPagado = gs.slice().sort(function(a,b){ return b.pagado - a.pagado; });
   var top2 = porPagado.slice(0, 2);
   var top2Share = (t.pagado && top2.length === 2) ? (top2[0].pagado + top2[1].pagado) / t.pagado * 100 : null;
+  var top9 = porPagado.slice(0, 9);
+  var top9Share = (t.pagado && top9.length === 9) ? top9.reduce(function(a,g){ return a + g.pagado; }, 0) / t.pagado * 100 : null;
   var peorVencido = gs.slice().sort(function(a,b){ return b.vencido - a.vencido; })[0] || null;
   var sinNombre = gs.filter(function(g){ return !g.nombre; });
   function pasan(fn, lista){ return (lista || elegibles).filter(fn).length; }
+  /* Velocidad y parciales se calculan del JSON v2 por gestor (A1): solo
+     cuentan los elegibles CON dato; sinDato = elegibles sin el campo
+     (con el JSON v1 de la foto fija, 26 de 26). */
+  var conVel = elegibles.filter(function(g){ return velocidadGestor(g) != null; });
+  var conPar = elegibles.filter(function(g){ return parcialesGestor(g) != null; });
   var mis = {
     cumplimiento: {pasan: pasan(function(g){ return g.pctCumplidas >= 80; }), total: elegibles.length},
     recuperacion: {pasan: pasan(function(g){ return g.prometido > 0 && g.pagado / g.prometido >= 0.75; }), total: elegibles.length},
-    velocidad: {pasan: 0, total: 0, sinDato: gs.length - 3},
-    parciales: {pasan: 0, total: 0, sinDato: gs.length - 3},
+    velocidad: {pasan: conVel.filter(function(g){ return velocidadGestor(g) >= 78.5; }).length, total: conVel.length, sinDato: elegibles.length - conVel.length},
+    parciales: {pasan: conPar.filter(function(g){ return parcialesGestor(g) <= 8.3; }).length, total: conPar.length, sinDato: elegibles.length - conPar.length},
     vencido: {pasan: pasan(function(g){ return g.prometido > 0 && g.vencido / g.prometido <= 0.20; }), total: elegibles.length}
   };
-  Object.keys(FICHAS_MUESTRA).forEach(function(id){
-    var f = FICHAS_MUESTRA[id];
-    mis.velocidad.total++;
-    if(f.velocidad >= 78.5) mis.velocidad.pasan++;
-    mis.parciales.total++;
-    if(f.parcialesPct <= 8.3) mis.parciales.pasan++;
-  });
   return {media: media, mediana: mediana, recuperacion: recuperacion, vencidoPct: vencidoPct,
     elegibles: elegibles, rojo: rojo,
     rojoElegibles: rojo.filter(function(g){ return g.promesas >= GUARDA_PROMESAS; }),
     rojoChicos: rojo.filter(function(g){ return g.promesas < GUARDA_PROMESAS; }),
-    top2: top2, top2Share: top2Share, peorVencido: peorVencido,
+    top2: top2, top2Share: top2Share, top9Share: top9Share, peorVencido: peorVencido,
     sinNombre: sinNombre, misiones: mis, porPagado: porPagado};
 }
 /* Semáforo de cumplidas: verde ≥80 %, amarillo 60–79 %, rojo <60 %. */
 function semaforo(g){ return g.pctCumplidas >= 80 ? "verde" : g.pctCumplidas >= 60 ? "amarillo" : "rojo"; }
-/* Ficha de muestra de un gestor (o null): solo 43460, 53251 y 58928. */
-function fichaMuestra(g){ return (g && g.id != null && FICHAS_MUESTRA[String(g.id)]) || null; }
 
 /* ---------- datos en vivo ---------- */
 function adaptar(j){
@@ -1062,11 +1153,12 @@ function adaptar(j){
   };
 }
 /* Datos que recibe el módulo de examen (window.GMF_EXAMEN): el JSON tal cual,
-   más las fichas de muestra y el sello. Contrato en INFORME.md §5. */
+   más las fichas por gestor (campos v2, ver fichasV2) y el sello. Contrato
+   en INFORME.md §5. */
 function datosParaExamen(){
   var d = D();
   return {actualizadoISO: d.actualizadoISO, totales: d.totales, gestores: d.gestores,
-    fichasMuestra: FICHAS_MUESTRA, vivo: state.live};
+    fichasMuestra: fichasV2(d), vivo: state.live};
 }
 function cargarVivo(){
   var fuente = document.getElementById("bino-fuente");
@@ -1090,20 +1182,20 @@ function cargarVivo(){
 /* ---------- misiones ----------
    Guarda de muestra (igual que INTER): la misión de cumplimiento exige
    20+ promesas; con menos muestra el % es ruido y no da el punto.
-   Velocidad y parciales solo existen en las 3 fichas de muestra: para los
-   otros 35 gestores la misión es «sin dato» con su motivo, nunca un número
-   inventado. */
+   Velocidad y parciales se leen del JSON v2 por gestor (A1): si el JSON
+   no trae el campo (foto v1), la misión es «sin dato» con su motivo,
+   nunca un número inventado. */
 function misionesGestor(g){
-  var f = fichaMuestra(g);
+  var vel = velocidadGestor(g), par = parcialesGestor(g);
   var m = [
     {id: "cumplimiento", n: "Cumplimiento ≥ 80 %", ok: g.pctCumplidas != null && g.pctCumplidas >= 80 && (g.promesas || 0) >= GUARDA_PROMESAS,
       v: g.pctCumplidas == null ? "sin dato" : ((g.promesas || 0) < GUARDA_PROMESAS ? "muestra chica" : fmtPct1(g.pctCumplidas))},
     {id: "recuperacion", n: "Recuperación ≥ 75 %", ok: g.prometido > 0 && g.pagado / g.prometido >= 0.75,
       v: g.prometido > 0 ? fmtPct1(g.pagado / g.prometido * 100) : "sin dato"},
-    {id: "velocidad", n: "Velocidad ≤ 3 días ≥ 78,5 %", ok: f ? f.velocidad >= 78.5 : null,
-      v: f ? fmtPct1(f.velocidad) + " paga en ≤ 3 días" : "sin dato (solo 3 fichas de muestra)"},
-    {id: "parciales", n: "Parciales ≤ 8,3 %", ok: f ? f.parcialesPct <= 8.3 : null,
-      v: f ? fmtPct1(f.parcialesPct) + " (" + fmtInt(f.parcialesN) + " parciales)" : "sin dato (solo 3 fichas de muestra)"},
+    {id: "velocidad", n: "Velocidad ≤ 3 días ≥ 78,5 %", ok: vel == null ? null : vel >= 78.5,
+      v: vel == null ? "sin dato (el JSON no trae velocidad)" : fmtPct1(vel) + " paga en ≤ 3 días"},
+    {id: "parciales", n: "Parciales ≤ 8,3 %", ok: par == null ? null : par <= 8.3,
+      v: par == null ? "sin dato (el JSON no trae parciales)" : fmtPct1(par) + " (" + fmtInt(g.parciales) + " parciales)"},
     {id: "vencido", n: "Vencido ≤ 20 %", ok: g.prometido > 0 && g.vencido / g.prometido <= 0.20,
       v: g.prometido > 0 ? fmtPct1(g.vencido / g.prometido * 100) + " vencido" : "sin dato"}
   ];
@@ -1143,7 +1235,7 @@ function topGestores(n){
 /* ---------- respuestas ---------- */
 function fichaGestor(g){
   var m = misionesGestor(g);
-  var f = fichaMuestra(g);
+  var vel = velocidadGestor(g), par = parcialesGestor(g);
   var l = [];
   l.push("<b>" + esc(nombreGestor(g)) + "</b>" + (g.id != null ? " · ID " + esc(String(g.id)) : " · sin ID"));
   l.push("Promesas: <b>" + fmtInt(g.promesas) + "</b> · Cumplidas: <b>" + fmtPct1(g.pctCumplidas) + "</b> (" + semaforo(g) + ")" +
@@ -1151,14 +1243,10 @@ function fichaGestor(g){
   l.push("Prometido: " + fmtDinero(g.prometido) + " · Pagado: <b>" + fmtDinero(g.pagado) + "</b> · Vencido: " + fmtDinero(g.vencido));
   l.push("Recuperación: " + fmtPct1(g.prometido ? g.pagado / g.prometido * 100 : null) +
     " · Vencido: " + fmtPct1(g.prometido ? g.vencido / g.prometido * 100 : null) + " del prometido");
-  if(f){
-    l.push("Velocidad: " + fmtPct1(f.velocidad) + " paga en ≤ 3 días (mediana " + fmtPct1(f.velMediana) + ") · Parciales: " +
-      fmtPct1(f.parcialesPct) + " (" + fmtInt(f.parcialesN) + ", mediana " + fmtPct1(f.parcialesMediana) + ")");
-    l.push("Ticket: " + f.ticket + " (mediana " + f.ticketMediana + ") · Vigentes: " + fmtInt(f.vigentes) + " · Rotas: " + fmtInt(f.rotas));
-    l.push("Ficha de muestra del 25 nov 2026.");
-  } else {
-    l.push("Velocidad y parciales: sin dato (solo 3 fichas de muestra: Martha, Ricardo e Irving).");
-  }
+  l.push("Velocidad: " + (vel == null ? "sin dato" : fmtPct1(vel) + " paga en ≤ 3 días") + " · Parciales: " +
+    (par == null ? "sin dato" : fmtPct1(par) + " (" + fmtInt(g.parciales) + ")"));
+  l.push("Ticket: " + (g.ticketPromedio == null ? "sin pagos" : fmtDinero(g.ticketPromedio)) +
+    " · Vigentes: " + fmtInt(g.vigentes) + " · Incumplidas: " + fmtInt(g.incumplidas));
   l.push("Misiones: <b>" + m.hechas + " de " + m.conDato + "</b> calculables (" + m.hechas + " puntos).");
   l.push(stamp());
   return l.join("\n");
@@ -1216,8 +1304,8 @@ function cumplimientoMisiones(){
   var l = ["Cumplimiento de misiones (gestores con 20+ promesas):"];
   l.push(linea("Cumplimiento ≥ 80 %", m.cumplimiento, "mediana del equipo " + fmtPct1(dv.mediana)));
   l.push(linea("Recuperación ≥ 75 %", m.recuperacion, "equipo " + fmtPct1(dv.recuperacion)));
-  l.push(linea("Velocidad ≤ 3 días ≥ 78,5 %", m.velocidad, m.velocidad.sinDato + " gestores sin dato (solo 3 fichas de muestra)"));
-  l.push(linea("Parciales ≤ 8,3 %", m.parciales, m.parciales.sinDato + " gestores sin dato (solo 3 fichas de muestra)"));
+  l.push(linea("Velocidad ≤ 3 días ≥ 78,5 %", m.velocidad, m.velocidad.sinDato ? m.velocidad.sinDato + " gestores sin dato" : null));
+  l.push(linea("Parciales ≤ 8,3 %", m.parciales, m.parciales.sinDato ? m.parciales.sinDato + " gestores sin dato" : null));
   l.push(linea("Vencido ≤ 20 %", m.vencido, "equipo " + fmtPct1(dv.vencidoPct)));
   l.push("1 punto por misión cumplida, 5 máximo por gestor. Se ven en la ficha de cada gestor y en el Piso GMF.");
   l.push(stamp());
@@ -1282,7 +1370,15 @@ function responder(pregunta){
   if(q.indexOf("semaforo") >= 0){
     var sem = {verde: 0, amarillo: 0, rojo: 0};
     (d.gestores || []).forEach(function(g){ sem[semaforo(g)]++; });
-    return "Semáforo de cumplidas (meta 80 %): <b>" + sem.verde + " en verde</b> (≥ 80 %), <b>" + sem.amarillo + " en amarillo</b> (60–79 %) y <b>" + sem.rojo + " en rojo</b> (&lt; 60 %). Con la guarda de 20+ promesas: 0 en verde, 24 en amarillo y 2 en rojo. Los 4 en verde tienen 3 promesas o menos: es muestra chica.\n" + stamp();
+    var semG = {verde: 0, amarillo: 0, rojo: 0};
+    (dv.elegibles || []).forEach(function(g){ semG[semaforo(g)]++; });
+    /* n1: la lista de verdes se calcula del JSON vivo. Ya no es verdad que
+       «los 5 en verde tienen 3 promesas o menos»: 56208 (Isaac) tiene 47
+       promesas y 80,9 %, y es el único verde con muestra (20+). */
+    var verdes = (d.gestores || []).filter(function(g){ return semaforo(g) === "verde"; })
+      .sort(function(a, b){ return (b.promesas || 0) - (a.promesas || 0); })
+      .map(function(g){ return esc(nombreCorto(g)) + " " + (g.id != null ? g.id : "") + " (" + fmtPct1(g.pctCumplidas) + ", " + fmtInt(g.promesas) + " promesas)"; }).join(", ");
+    return "Semáforo de cumplidas (meta 80 %): <b>" + sem.verde + " en verde</b> (≥ 80 %), <b>" + sem.amarillo + " en amarillo</b> (60–79 %) y <b>" + sem.rojo + " en rojo</b> (&lt; 60 %). Con la guarda de 20+ promesas: " + semG.verde + " en verde, " + semG.amarillo + " en amarillo y " + semG.rojo + " en rojo. En verde: " + verdes + ".\n" + stamp();
   }
   if(q.indexOf("pagado") >= 0 || q.indexOf("recuper") >= 0 || q.indexOf("prometido") >= 0 || q.indexOf("monto") >= 0 || q.indexOf("dinero") >= 0 || q.indexOf("cobro") >= 0)
     return "<b>Pagado: " + fmtDinero(t.pagado) + "</b> de <b>" + fmtDinero(t.prometido) + "</b> prometido (" + fmtPct1(dv.recuperacion) + " de recuperación). " +
@@ -1290,16 +1386,44 @@ function responder(pregunta){
   if(q.indexOf("vencido") >= 0 || q.indexOf("vencida") >= 0)
     return "<b>Vencido sin pago: " + fmtDinero(t.vencido) + "</b> (" + fmtPct1(dv.vencidoPct) + " de lo prometido). El peor es <b>" +
       esc(nombreCorto(dv.peorVencido)) + " " + (dv.peorVencido.id != null ? dv.peorVencido.id : "") + "</b>: " + fmtDinero(dv.peorVencido.vencido) + ".\n" + stamp();
-  if(q.indexOf("velocidad") >= 0 || q.indexOf("rapido") >= 0 || q.indexOf("3 dias") >= 0 || q.indexOf("tres dias") >= 0)
-    return "Velocidad de pago (% de las cumplidas que paga en ≤ 3 días, mediana del equipo 78,5 %): solo la tienen <b>3 gestores</b> (fichas de muestra del 25 nov): <b>Martha 67,8 %</b> (percentil 16), <b>Ricardo 71,7 %</b> (percentil 27) e <b>Irving 100 %</b> (percentil 98). Los otros 35 gestores van «sin dato» hasta que el publicador v2 lo cubra.\n" + stamp();
-  if(q.indexOf("parcial") >= 0)
-    return "% de parciales (mediana del equipo 8,3 %): solo lo tienen <b>3 gestores</b> (fichas de muestra del 25 nov): <b>Martha 13,1 %</b> (128 parciales), <b>Ricardo 9,5 %</b> (61) e <b>Irving 0 %</b> (0). Los otros 35 gestores van «sin dato» hasta que el publicador v2 lo cubra.\n" + stamp();
+  if(q.indexOf("velocidad") >= 0 || q.indexOf("rapido") >= 0 || q.indexOf("3 dias") >= 0 || q.indexOf("tres dias") >= 0){
+    var mv = dv.misiones.velocidad;
+    var conVel = (dv.elegibles || []).map(function(g){ return {g: g, v: velocidadGestor(g)}; }).filter(function(x){ return x.v != null; })
+      .sort(function(a, b){ return b.v - a.v; });
+    var txtVel = "Velocidad de pago (% de las cumplidas que paga en ≤ 3 días): <b>" + mv.pasan + " de " + mv.total + "</b> gestores con muestra pasan la misión (≥ 78,5 %)" +
+      (mv.sinDato ? " · " + mv.sinDato + " gestores sin dato" : "") + ".";
+    if(conVel.length){
+      var rap = conVel[0], len = conVel[conVel.length - 1];
+      txtVel += " El más rápido es <b>" + esc(nombreCorto(rap.g)) + " " + fmtPct1(rap.v) + "</b> y el más lento con muestra, <b>" + esc(nombreCorto(len.g)) + " " + fmtPct1(len.v) + "</b>.";
+    }
+    return txtVel + "\n" + stamp();
+  }
+  if(q.indexOf("parcial") >= 0){
+    var mp = dv.misiones.parciales;
+    var conPar = (dv.elegibles || []).map(function(g){ return {g: g, v: parcialesGestor(g)}; }).filter(function(x){ return x.v != null; })
+      .sort(function(a, b){ return a.v - b.v; });
+    var txtPar = "% de parciales sobre promesas: <b>" + mp.pasan + " de " + mp.total + "</b> gestores con muestra pasan la misión (≤ 8,3 %)" +
+      (mp.sinDato ? " · " + mp.sinDato + " gestores sin dato" : "") + ".";
+    if(conPar.length){
+      var men = conPar[0], may = conPar[conPar.length - 1];
+      txtPar += " El menor es <b>" + esc(nombreCorto(men.g)) + " " + fmtPct1(men.v) + "</b> (" + fmtInt(men.g.parciales) + " parciales) y el mayor, <b>" + esc(nombreCorto(may.g)) + " " + fmtPct1(may.v) + "</b> (" + fmtInt(may.g.parciales) + ").";
+    }
+    return txtPar + "\n" + stamp();
+  }
   if(q.indexOf("sin nombre") >= 0 || q.indexOf("anonimo") >= 0 || q.indexOf("no tiene nombre") >= 0){
     var ids = dv.sinNombre.slice(0, 8).map(function(g){ return g.id != null ? g.id : "sin ID"; });
     return "<b>" + dv.sinNombre.length + " de " + (d.gestores||[]).length + " gestores no tienen nombre</b> en el catálogo: solo su ID de empleado. Se muestran por ID; nunca se inventa un nombre. Ej.: " + ids.join(", ") + ".\n" + stamp();
   }
-  if(q.indexOf("pareto") >= 0 || q.indexOf("concentra") >= 0)
-    return "Pareto del pagado: el <b>top 2 concentra el " + fmtPct1(dv.top2Share) + "</b> y el top 9 el 79,7 % (zona A). Martha (992 promesas, 17,8 %) y Ricardo (663, 11,9 %) suman el 29,8 % de las promesas.\n" + stamp();
+  if(q.indexOf("pareto") >= 0 || q.indexOf("concentra") >= 0){
+    /* M1: el top 9 también se calcula en vivo (antes fijo 79,7 %). */
+    var txtPareto = "Pareto del pagado: el <b>top 2 concentra el " + fmtPct1(dv.top2Share) + "</b> y el top 9 el " + fmtPct1(dv.top9Share) + " (zona A).";
+    if(dv.top2.length === 2 && t.promesas){
+      var p2 = dv.top2[0].promesas + dv.top2[1].promesas;
+      txtPareto += " " + esc(nombreCorto(dv.top2[0])) + " (" + fmtInt(dv.top2[0].promesas) + " promesas, " + fmtPct1(dv.top2[0].promesas / t.promesas * 100) + ") y " +
+        esc(nombreCorto(dv.top2[1])) + " (" + fmtInt(dv.top2[1].promesas) + " promesas, " + fmtPct1(dv.top2[1].promesas / t.promesas * 100) + ") suman el " + fmtPct1(p2 / t.promesas * 100) + " de las promesas.";
+    }
+    return txtPareto + "\n" + stamp();
+  }
   if(q.indexOf("muestra chica") >= 0 || q.indexOf("guarda") >= 0 || q.indexOf("volumen") >= 0)
     return "La <b>guarda de volumen es 20 promesas</b>: solo los 26 gestores con 20 o más entran en rankings y misiones. Los otros 12 llevan la etiqueta «muestra chica». Sin la guarda, el Top 5 lo ganarían gestores de 1–3 promesas al 100 %.\n" + stamp();
   if(q.indexOf("promesa") >= 0)
@@ -1491,13 +1615,21 @@ function examenHechoSesion(){
 var examenAbierto = false;
 /* Preguntas del examen: las GENERA el módulo aparte examen-gmf.js
    (window.GMF_EXAMEN, lo construye el agente de examen): esta página NO
-   escribe el banco. Contrato (ver INFORME.md §5):
+   escribe el banco. Contrato (ver INFORME.md §5, módulo v1.1.0):
      window.GMF_EXAMEN.generarPreguntas(datosGMF, excluir) → 5 preguntas
-       {clave, vista, pregunta, opciones[4], correcta, correctas?, peso},
+       {clave, texto, pregunta (= texto, alias), opciones[4],
+        correcta (ÍNDICE en opciones, número 0–3), correctas?,
+        peso, vista, grafico: {tipo, titulo, filas?, efecto}},
        ordenadas por peso desc, sin repetir las claves de `excluir`; si el
        pool se agota, repite las de mayor peso con repetida: true.
      window.GMF_EXAMEN.pool(datosGMF) → todas las candidatas (para
        reanudar una ronda tras un recargo; opcional).
+   La comparación correcta es elegida === p.opciones[p.correcta]
+   (cadena contra cadena): comparar la cadena con el índice NUNCA
+   es igual y el examen salía 0/5 (B1). La vista se lee de p.vista
+   con respaldo en derivarVista(p.clave); el efecto, de
+   p.grafico.efecto (B2). Los números del módulo ya vienen en
+   es-MX con coma («77,5 %», «5.582»), como el resto de la página.
    datosGMF = {actualizadoISO, totales, gestores, fichasMuestra, vivo}.
    Las preguntas usan ID de gestor, no nombre (17 sin nombre lo impiden). */
 function generarPreguntas(excluir){
@@ -1539,14 +1671,16 @@ function dondeHtml(texto, vistaKey){
 /* Clon del anillo de % cumplidas del hero: mismo SVG, mismo CSS .ring/.prog.
    Se pinta vacío (dashoffset = EX_CIRC) y animarPanelGrafico lo barre al valor
    con transition + conteo del número. Sin ids: el hero ya usa ring-prog/cumplidas-valor. */
-function anilloGMFHtml(media, vsTxt, detalleTxt){
+function anilloGMFHtml(media, vsTxt, detalleTxt, etiqueta, metaTxt){
   var off = (EX_CIRC * (1 - media / 100)).toFixed(1);
-  var h = "<div class='ex-ring'><div class='ring' role='img' aria-label='Promesas cumplidas " + esc(fmtPct1(media)) + ", meta 80 por ciento'>" +
+  var et = etiqueta || "PROMESAS CUMPLIDAS";
+  var mt = metaTxt || "META 80\u00a0%";
+  var h = "<div class='ex-ring'><div class='ring' role='img' aria-label='" + esc(et) + " " + esc(fmtPct1(media)) + ", " + esc(mt.toLowerCase()) + "'>" +
     "<svg width='140' height='140' viewBox='0 0 196 196'>" +
     "<circle class='track' cx='98' cy='98' r='80'></circle>" +
     "<circle class='prog' cx='98' cy='98' r='80' stroke-dasharray='502.65' stroke-dashoffset='502.65' data-off='" + off + "'></circle></svg>" +
     "<div class='center'><span class='v ex-ring-valor' data-contar='" + media + "' data-formato='pct1'>" + esc(fmtPct1(media)) + "</span>" +
-    "<span class='l'>PROMESAS CUMPLIDAS</span><span class='m'>META 80&nbsp;%</span></div></div>";
+    "<span class='l'>" + esc(et) + "</span><span class='m'>" + esc(mt) + "</span></div></div>";
   h += "<div class='ex-ring-note'>";
   if(vsTxt) h += "<div class='t'>" + esc(vsTxt) + "</div>";
   if(detalleTxt) h += "<div class='d'>" + esc(detalleTxt) + "</div>";
@@ -1563,20 +1697,27 @@ function tarjetaHtml(k, v, s, delay){
    para todas las barras; `resorte-barra` en rankings por gestor;
    `meta-pulso` en misiones (solo las filas en riesgo, data-riesgo="1").
    El anillo usa `anillo-progreso`. El ancho final queda fijo en data-w y
-   solo se anima la escala: el dato, el orden y los valores no cambian. */
-function efectoBarras(vista){
+   solo se anima la escala: el dato, el orden y los valores no cambian.
+   B2: `escalonado` SÍ tiene vistas con barras (semaforo, pareto y
+   total-promesas, que pintan barras con su efecto) — se mantiene como
+   default. El efecto del spec del módulo (p.grafico.efecto) manda
+   cuando viene: animarPanelGrafico lo recibe como 3er argumento. */
+function efectoBarras(vista, efectoSpec){
+  if(efectoSpec === "resorte" || efectoSpec === "meta" || efectoSpec === "escalonado" ||
+     efectoSpec === "serie" || efectoSpec === "anillo-progreso") return efectoSpec;
   if(vista === "pagado-gestor" || vista === "top-pagado" || vista === "vencido-gestor" ||
      vista === "cumplidas-gestor" || vista === "cumplidas-mejor" || vista === "recuperacion-gestor") return "resorte";
   if(vista === "misiones") return "meta";
+  if(vista === "serie") return "serie";
   return "escalonado";
 }
-function animarPanelGrafico(panel, vista){
+function animarPanelGrafico(panel, vista, efectoSpec){
   if(!panel) return;
   var barrasEl = panel.querySelectorAll(".ex-gbar i");
   var progEl = panel.querySelector(".ring .prog");
   var valorEl = panel.querySelector(".ring [data-contar]");
   var contadores = panel.querySelectorAll("[data-contar]");
-  var efecto = efectoBarras(vista);
+  var efecto = efectoBarras(vista, efectoSpec);
   var durEfecto = efecto === "resorte" ? 1200 : efecto === "serie" ? 900 : 1000;
   function formatear(v, fmt){
     if(fmt === "pct1") return fmtPct1(v);
@@ -1701,6 +1842,23 @@ function animarPanelGrafico(panel, vista){
     });
   });
 }
+/* Vista por clave de pregunta (respaldo de p.vista, B2): el mismo mapa
+   vive en el módulo (VISTA_POR_CLAVE); si se añade una candidata hay
+   que añadir su vista en AMBOS. */
+var VISTA_POR_CLAVE = {
+  "total-recuperacion": "global",
+  "semaforo-verde": "semaforo",
+  "pareto-top9": "pareto",
+  "gestor-peor-vencido": "vencido-gestor",
+  "mision-recuperacion": "misiones",
+  "total-promesas": "total-promesas",
+  "gestor-top1-pagado": "top-pagado",
+  "semaforo-rojo": "semaforo",
+  "mision-vencido": "misiones",
+  "total-brecha": "global",
+  "gestor-peor-cumplidas": "cumplidas-gestor"
+};
+function derivarVista(clave){ return VISTA_POR_CLAVE[clave] || null; }
 /* Gráfico de una pregunta del examen (desde el intento 2): el mismo JSON vivo
    del examen, en barras/tabla HTML simple, sin librerías. Las filas van
    ordenadas por la métrica de la pregunta, así la respuesta se lee del gráfico.
@@ -1709,6 +1867,10 @@ function graficoPregunta(p){
   var d = D();
   var dv = derivadosGMF(d);
   var gs = d.gestores || [];
+  /* B2: la vista se lee de p.vista y, si una pregunta vieja no la trae,
+     se deriva de p.clave. Sin vista no hay barras ni anillo: por eso
+     el intento 2 caía siempre a la tabla global estática. */
+  var vista = p.vista || derivarVista(p.clave);
   function barras(titulo, filas, minV, maxV, formato){
     var h = "<div class='ex-gtit'>" + esc(titulo) + "</div>";
     filas.forEach(function(f){
@@ -1734,9 +1896,52 @@ function graficoPregunta(p){
     return h;
   }
   function pie(){ return "<div class='ex-gfuente'>" + esc(stamp()) + "</div>"; }
+  /* Barras desde el spec del módulo (p.grafico.filas): el gráfico de
+     cada pregunta se pinta con sus propias filas, no con la tabla
+     global. Devuelve null si la pregunta no trae filas. */
+  function barrasSpec(formato){
+    var f = (p.grafico && p.grafico.filas) || [];
+    if(!f.length) return null;
+    var max = Math.max.apply(null, f.map(function(x){ return x.valor; }));
+    return barras((p.grafico && p.grafico.titulo) || "Datos · GMF",
+      f.map(function(x){ return {et: x.etiqueta, v: x.valor, txt: x.texto, riesgo: x.riesgo ? 1 : 0}; }),
+      0, max, formato) + dondeHtml("Este desglose vive en el tablero; aquí se anima con los mismos datos.", "gestores") + pie();
+  }
   function etGestor(g){ return g.nombre ? nombreCorto(g) + " " + (g.id != null ? g.id : "") : "Gestor " + (g.id != null ? g.id : "sin ID"); }
   var eleg = dv.elegibles;
-  switch(p.vista){
+  switch(vista){
+    case "semaforo": {
+      /* B2: el semáforo tiene vista con barras (efecto escalonado) y se
+         pinta desde el spec del módulo; antes caía al default. */
+      var hSem = barrasSpec("int");
+      if(hSem) return hSem;
+      var vSem = gs.filter(function(g){ return g.pctCumplidas >= 80; }).length;
+      var aSem = gs.filter(function(g){ return g.pctCumplidas >= 60 && g.pctCumplidas < 80; }).length;
+      var rSem = gs.filter(function(g){ return g.pctCumplidas < 60; }).length;
+      return barras("Semáforo del equipo (verde ≥80 %, amarillo 60–79 %, rojo <60 %)",
+        [{et: "Verde (≥80 %)", v: vSem, txt: String(vSem)},
+         {et: "Amarillo (60–79 %)", v: aSem, txt: String(aSem)},
+         {et: "Rojo (<60 %)", v: rSem, txt: String(rSem)}],
+        0, Math.max(vSem, aSem, rSem, 1), "int") +
+        dondeHtml("El semáforo se ve por gestor en <b>Gestores</b> del tablero; aquí se anima con los mismos datos.", "gestores") + pie();
+    }
+    case "pareto": {
+      var hPar = barrasSpec("pct1");
+      if(hPar) return hPar;
+      return tablaGlobal() + pie();
+    }
+    case "total-promesas": {
+      var hTot = barrasSpec("int");
+      if(hTot) return hTot;
+      return tablaGlobal() + pie();
+    }
+    case "serie": {
+      /* Serie mensual (n3: el v2 trae evolucionMensual): barras
+         cronológicas desde el spec; sin filas, tabla global. */
+      var hSer = barrasSpec("int");
+      if(hSer) return hSer;
+      return tablaGlobal() + pie();
+    }
     case "cumplidas-gestor":
     case "cumplidas-mejor": {
       var porC = eleg.filter(function(g){ return g.pctCumplidas != null; }).sort(function(a,b){ return a.pctCumplidas - b.pctCumplidas; });
@@ -1777,8 +1982,8 @@ function graficoPregunta(p){
       var filasM = [
         {et: "Cumplimiento ≥ 80 %", v: m.cumplimiento.total ? m.cumplimiento.pasan / m.cumplimiento.total * 100 : 0, txt: m.cumplimiento.pasan + "/" + m.cumplimiento.total, riesgo: m.cumplimiento.pasan === 0 ? 1 : 0},
         {et: "Recuperación ≥ 75 %", v: m.recuperacion.total ? m.recuperacion.pasan / m.recuperacion.total * 100 : 0, txt: m.recuperacion.pasan + "/" + m.recuperacion.total, riesgo: 0},
-        {et: "Velocidad ≥ 78,5 %", v: m.velocidad.total ? m.velocidad.pasan / m.velocidad.total * 100 : 0, txt: m.velocidad.pasan + "/" + m.velocidad.total + " (35 sin dato)", riesgo: 0},
-        {et: "Parciales ≤ 8,3 %", v: m.parciales.total ? m.parciales.pasan / m.parciales.total * 100 : 0, txt: m.parciales.pasan + "/" + m.parciales.total + " (35 sin dato)", riesgo: 0},
+        {et: "Velocidad ≥ 78,5 %", v: m.velocidad.total ? m.velocidad.pasan / m.velocidad.total * 100 : 0, txt: m.velocidad.pasan + "/" + m.velocidad.total, riesgo: 0},
+        {et: "Parciales ≤ 8,3 %", v: m.parciales.total ? m.parciales.pasan / m.parciales.total * 100 : 0, txt: m.parciales.pasan + "/" + m.parciales.total, riesgo: 0},
         {et: "Vencido ≤ 20 %", v: m.vencido.total ? m.vencido.pasan / m.vencido.total * 100 : 0, txt: m.vencido.pasan + "/" + m.vencido.total, riesgo: 0}
       ];
       return barras("Misiones: % de gestores que las pasan (con 20+ promesas)", filasM, 0, 100, "pct1") +
@@ -1793,6 +1998,15 @@ function graficoPregunta(p){
       return h + dondeHtml("Se muestran por ID; nunca se inventa un nombre.", "gestores") + pie();
     }
     case "global": {
+      if(p.clave === "total-recuperacion" || p.clave === "total-brecha"){
+        /* B2: la recuperación tiene anillo propio (efecto anillo-progreso),
+           no tabla global: la respuesta se lee del barrido y el conteo. */
+        var vsR = "Meta 75 % · misión de recuperación";
+        var detR = fmtDinero(d.totales.pagado) + " pagados de " + fmtDinero(d.totales.prometido) + " prometidos · faltan " + fmtDinero(d.totales.prometido - d.totales.pagado);
+        return "<div class='ex-gtit'>Recuperación del monto · GMF</div>" +
+          anilloGMFHtml(dv.recuperacion, vsR, detR, "RECUPERACIÓN", "META 75\u00a0%") +
+          dondeHtml("Este es el anillo de recuperación: pagado entre prometido.", "direccion") + pie();
+      }
       if(p.clave === "cumplidas-global" || p.clave === "media-global"){
         var vsG = "Mediana " + fmtPct1(dv.mediana) + " · meta 80 %";
         var detG = fmtInt(d.totales.promesas) + " promesas · " + fmtDinero(d.totales.pagado) + " pagados de " + fmtDinero(d.totales.prometido) + " prometidos";
@@ -1818,6 +2032,11 @@ function graficoPregunta(p){
       return tablaGlobal() + pie();
     }
     default:
+      /* Último recurso: si la pregunta trae filas en su spec, se pintan
+         como barras (con su efecto); solo sin filas se cae a la tabla. */
+      var filasDef = (p.grafico && p.grafico.filas) || [];
+      var hDef = filasDef.length ? barrasSpec(filasDef.some(function(x){ return /%/.test(x.texto || ""); }) ? "pct1" : "int") : null;
+      if(hDef) return hDef;
       return tablaGlobal() + pie();
   }
 }
@@ -1951,19 +2170,28 @@ function lanzarExamen(forzado){
   var ronda = 1, usadas = {}, consulto = {};
   function marcarUsadas(lista){ lista.forEach(function(p){ usadas[p.clave] = true; }); }
   overlay.classList.add("on");
+  /* o1: durante la identidad el modal SÍ se puede cerrar (×, Esc o
+     clic fuera): aún no se consultó el estado ni se consumió intento,
+     y el tablero sigue bloqueado. En preguntas ya no hay salida. */
+  var faseIdentidad = true;
+  function clicFueraExamen(ev){ if(faseIdentidad && ev.target === overlay) cerrarExamen(); }
+  overlay.addEventListener("click", clicFueraExamen);
   function cerrarExamen(){
     overlay.classList.remove("on");
     examenAbierto = false;
     examenFetchPromise = null;
+    overlay.removeEventListener("click", clicFueraExamen);
     document.removeEventListener("keydown", teclaExamen);
     programarCiclo();
   }
-  /* Esc cierra solo cuando la pantalla actual tiene botón de cierre
-     (resultado o bloqueo); durante las preguntas y la identificación no hay
-     salida: el examen debe contestarse o llegar a un resultado. Tab queda
-     atrapado dentro de #ex-card. */
+  /* Esc cierra cuando la pantalla actual tiene botón de cierre
+     (resultado o bloqueo) o durante la identidad (o1: ×/Esc/clic-fuera
+     en pasoNombre/confirmar/selector/sin-coincidencia, sin consumir
+     intento); durante las preguntas no hay salida: el examen debe
+     contestarse o llegar a un resultado. Tab queda atrapado dentro
+     de #ex-card. */
   function examenPuedeCerrar(){
-    return !!($("ex-cerrar") || $("ex-mas-tarde") || $("ex-cerrar-bloqueado"));
+    return faseIdentidad || !!($("ex-cerrar") || $("ex-mas-tarde") || $("ex-cerrar-bloqueado"));
   }
   function teclaExamen(ev){
     if(!overlay.classList.contains("on")) return;
@@ -1977,6 +2205,15 @@ function lanzarExamen(forzado){
     else if(!ev.shiftKey && i === f.length - 1){ ev.preventDefault(); f[0].focus(); }
   }
   document.addEventListener("keydown", teclaExamen);
+  /* o1: × de cierre en los pasos de identidad (pasoNombre, confirmar,
+     selector, sin-coincidencia). Se cablea tras cada innerHTML. */
+  function botonCerrarX(){
+    return "<button class='ex-cerrar-x' type='button' id='ex-cerrar-x' aria-label='Cerrar examen'>×</button>";
+  }
+  function cablearCerrarX(){
+    var x = $("ex-cerrar-x");
+    if(x) x.addEventListener("click", function(){ cerrarExamen(); });
+  }
   function pasoSinModulo(){
     card.innerHTML =
       "<h2>El examen aún no está listo</h2>" +
@@ -1987,14 +2224,17 @@ function lanzarExamen(forzado){
   }
   function pasoNombre(){
     card.innerHTML =
+      botonCerrarX() +
       "<h2>Examen con Bino</h2>" +
       "<p class='ex-sub'>5 preguntas sobre el tablero y sus datos. Es individual y toma 2 minutos. " +
       "Hay que sacar 5/5. Tienes 2 intentos por día: el primero es en frío, el segundo ya te deja ver el gráfico. " +
-      "Primero dime tu nombre completo o tu ID de gestor: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo.</p>" +
+      "Primero dime tu nombre completo o tu ID de gestor: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo. " +
+      "Puedes salir con la ×, con Esc o picando fuera del cuadro: el tablero seguirá bloqueado hasta que apruebes 5/5.</p>" +
       "<label for='ex-nombre'>Tu nombre completo o tu ID</label>" +
       "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Martha Yolanda Garcia Beltran o 43460' autocomplete='off'>" +
       "<div class='ex-err' id='ex-err'>Escribe tu nombre o tu ID para empezar.</div>" +
       "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>";
+    cablearCerrarX();
     var input = $("ex-nombre");
     input.focus();
     var empezar = function(){
@@ -2020,10 +2260,12 @@ function lanzarExamen(forzado){
   function pasoConfirmar(g){
     var quien = g.nombre ? esc(g.nombre) : ("Gestor " + esc(g.id != null ? String(g.id) : "sin ID"));
     card.innerHTML =
+      botonCerrarX() +
       "<h2>¿Eres " + quien + "?</h2>" +
       "<p class='ex-sub'>Te encontré en el tablero" + (g.id != null ? " con el ID " + esc(String(g.id)) : "") + ". Confirma que eres tú para empezar con tus intentos.</p>" +
       "<button class='ex-btn' type='button' id='ex-si-soy'>Sí, soy yo</button>" +
       "<button class='ex-btn sec' type='button' id='ex-no-soy'>No soy yo</button>";
+    cablearCerrarX();
     var si = $("ex-si-soy");
     if(si) si.focus();
     $("ex-si-soy").addEventListener("click", function(){ arrancarConIdentidad(identidadDeGestor(g)); });
@@ -2031,13 +2273,14 @@ function lanzarExamen(forzado){
   }
   /* Varios gestores con ese nombre: el usuario elige cuál es, por nombre + ID. */
   function pasoSelector(matches){
-    var html = "<h2>¿Cuál eres tú?</h2>" +
+    var html = botonCerrarX() + "<h2>¿Cuál eres tú?</h2>" +
       "<p class='ex-sub'>Hay varias personas con ese nombre. Toca la que eres tú:</p>";
     matches.forEach(function(g, i){
       html += "<button class='ex-op' type='button' data-i='" + i + "'><b>" + esc(nombreGestor(g)) + "</b> · ID " + esc(g.id != null ? String(g.id) : "sin ID") + "</button>";
     });
     html += "<button class='ex-btn sec' type='button' id='ex-ninguno'>No soy ninguno: usar mi nombre</button>";
     card.innerHTML = html;
+    cablearCerrarX();
     var primeraHom = card.querySelector(".ex-op");
     if(primeraHom) primeraHom.focus();
     card.querySelectorAll(".ex-op").forEach(function(b){
@@ -2051,11 +2294,13 @@ function lanzarExamen(forzado){
      GMF no tiene carteras: no se pide nada más. */
   function pasoSinCoincidencia(){
     card.innerHTML =
+      botonCerrarX() +
       "<h2>Examen con Bino</h2>" +
       "<p class='ex-sub'>No te encontré en el tablero con ese nombre o ID. Se usará tu nombre tal como lo escribiste:</p>" +
       "<p class='ex-preg'>" + esc(nombre) + "</p>" +
       "<button class='ex-btn' type='button' id='ex-empezar-2'>Empezar el examen</button>" +
       "<button class='ex-btn sec' type='button' id='ex-volver-nombre'>Cambiar el nombre</button>";
+    cablearCerrarX();
     $("ex-empezar-2").addEventListener("click", function(){
       arrancarConIdentidad(identidadDeNombre(nombre));
     });
@@ -2066,6 +2311,7 @@ function lanzarExamen(forzado){
      ronda en curso si un recargo la interrumpió. */
   function arrancarConIdentidad(id){
     identidad = id;
+    faseIdentidad = false;
     nombre = id.nombre || nombre;
     identidadClave = claveDeIdentidad(id);
     card.innerHTML =
@@ -2133,7 +2379,7 @@ function lanzarExamen(forzado){
     var p = preguntas[idx];
     var html = "<div class='ex-prog'>PREGUNTA " + (idx + 1) + " DE " + preguntas.length + " · RONDA " + ronda + " · INTENTO " + intento + " DE 2</div>" +
       "<div class='ex-fuente" + (examenFuente && examenFuente.foto ? " foto" : "") + "'>" + esc(examenFuente ? examenFuente.fuente : stamp()) + "</div>" +
-      "<p class='ex-preg'>" + esc(p.pregunta) + "</p>";
+      "<p class='ex-preg'>" + esc(p.texto || p.pregunta) + "</p>";
     if(intento === 2){
       html += "<button class='ex-graf-btn' type='button' id='ex-ver-grafico'>Ver gráfico</button>" +
         "<div class='ex-graf' id='ex-grafico' hidden></div>";
@@ -2152,7 +2398,7 @@ function lanzarExamen(forzado){
         if(panel.hidden){
           if(!panel.innerHTML) panel.innerHTML = graficoPregunta(p);
           panel.hidden = false;
-          animarPanelGrafico(panel, p.vista);
+          animarPanelGrafico(panel, p.vista || derivarVista(p.clave), p.grafico && p.grafico.efecto);
           consulto[idx] = true;
           btnGraf.textContent = "Ocultar gráfico";
         } else {
@@ -2165,9 +2411,12 @@ function lanzarExamen(forzado){
     botones.forEach(function(b){
       b.addEventListener("click", function(){
         var elegida = p.opciones[Number(b.getAttribute("data-i"))];
-        var ok = p.correctas ? p.correctas.indexOf(elegida) >= 0 : elegida === p.correcta;
-        respuestas.push({pregunta:p.pregunta, opcion:elegida, correcta:ok,
-          correctaTexto:(p.correctas && p.correctas.length > 1) ? p.correctas.join(" o ") : p.correcta, clave:p.clave, consultoGrafico: !!consulto[idx]});
+        /* B1: p.correcta es el ÍNDICE; la correcta en texto es
+           p.opciones[p.correcta]. Comparar cadena con índice daba 0/5. */
+        var correctaTexto = p.opciones[p.correcta];
+        var ok = p.correctas ? p.correctas.indexOf(elegida) >= 0 : elegida === correctaTexto;
+        respuestas.push({pregunta:(p.texto || p.pregunta), opcion:elegida, correcta:ok,
+          correctaTexto:(p.correctas && p.correctas.length > 1) ? p.correctas.join(" o ") : correctaTexto, clave:p.clave, consultoGrafico: !!consulto[idx]});
         guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: true,
           claves: preguntas.map(function(p){ return p.clave; }), respuestas: respuestas});
         botones.forEach(function(x){ x.disabled = true; });
@@ -2175,7 +2424,7 @@ function lanzarExamen(forzado){
         if(!ok){
           botones.forEach(function(x){
             var opx = p.opciones[Number(x.getAttribute("data-i"))];
-            if(p.correctas ? p.correctas.indexOf(opx) >= 0 : opx === p.correcta) x.classList.add("ok");
+            if(p.correctas ? p.correctas.indexOf(opx) >= 0 : opx === correctaTexto) x.classList.add("ok");
           });
         }
         setTimeout(function(){
@@ -2992,7 +3241,7 @@ function runSelfTest(){
       ["qué misiones hay", "5 misiones"],
       ["qué hay que mejorar", "Ricardo"],
       ["cómo uso el piso", "Piso GMF"],
-      ["vencido", "22.137.872"],
+      ["vencido", function(){ return fmtDinero(D().totales.vencido); }],
       ["hazme el examen", "5 tarjetas"],
       ["qué pasa", "No tengo ese dato"],
       ["asdfghjkl", "No tengo ese dato"]
@@ -3019,9 +3268,15 @@ function runSelfTest(){
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* bienvenida: anillo de % cumplidas, 5 tarjetas, Lo primero, misiones */
     check("bienvenida: anillo % cumplidas presente", !!document.querySelector(".ring") && !!$("cumplidas-valor"));
+    /* M4: el conteo es transitorio; el self-test deja el anillo en su valor
+       final y lo compara con la media que pintó el propio anillo (la del
+       primer script), no con la del chat, para no depender de qué fetch
+       resolvió antes. */
+    if(window.__gmfAnilloTerminar) window.__gmfAnilloTerminar();
     check("bienvenida: anillo pinta la media del equipo", (function(){
       var v = ($("cumplidas-valor") || {}).textContent || "";
-      return v.indexOf(fmtPct1c(derivadosGMF(D()).media)) >= 0;
+      var med = (window.__gmfPortada && window.__gmfPortada.derivados) ? window.__gmfPortada.derivados.media : derivadosGMF(D()).media;
+      return v.indexOf(fmtPct1c(med)) >= 0;
     })());
     check("bienvenida: subtítulo con gestores y promesas del dato", (function(){
       var t = ($("hero-sub") || {}).textContent || "";
@@ -3094,14 +3349,33 @@ function runSelfTest(){
     var preg = generarPreguntas();
     check("examen: 5 preguntas", preg.length === 5);
     check("examen: 4 opciones distintas por pregunta", preg.length === 5 && preg.every(function(p){
-      return p.opciones.length === 4 && new Set(p.opciones).size === 4 && p.opciones.indexOf(p.correcta) >= 0;
+      return p.opciones.length === 4 && new Set(p.opciones).size === 4 &&
+        typeof p.correcta === "number" && p.correcta >= 0 && p.correcta < 4 && p.opciones[p.correcta] != null;
     }));
+    check("examen: pregunta es alias de texto (B1)", preg.length === 5 && preg.every(function(p){ return p.pregunta === p.texto; }));
     check("examen: preguntas ordenadas por importancia (peso desc)", preg.length === 5 && preg.every(function(p,i){ return i === 0 || preg[i-1].peso >= p.peso; }));
     check("examen: cada pregunta trae clave y vista de gráfico", preg.length === 5 && preg.every(function(p){ return p.clave && p.vista; }));
     check("examen: el gráfico de una pregunta pinta", preg.length === 5 && (function(){
       var h = graficoPregunta(preg[0]);
       return typeof h === "string" && h.length > 40 && (h.indexOf("ex-gtit") >= 0 || h.indexOf("ex-ring") >= 0);
     })());
+    check("examen: las 5 pintan barras o anillo, no tabla global (B2)", preg.length === 5 && preg.every(function(p){
+      var h = graficoPregunta(p);
+      return h.indexOf("ex-gbar") >= 0 || h.indexOf("ex-ring") >= 0;
+    }));
+    check("examen: el pool 11/11 pinta barras o anillo (B2)", (function(){
+      var pool = poolExamen() || [];
+      return pool.length >= 5 && pool.every(function(p){
+        var h = graficoPregunta(p);
+        return h.indexOf("ex-gbar") >= 0 || h.indexOf("ex-ring") >= 0;
+      });
+    })());
+    check("examen: el efecto del spec se lee y escalonado tiene barras (B2)", preg.length === 5 && preg.every(function(p){
+      var ef = efectoBarras(p.vista, p.grafico && p.grafico.efecto);
+      if(["resorte", "meta", "escalonado", "anillo-progreso", "serie"].indexOf(ef) < 0) return false;
+      if(ef === "escalonado") return graficoPregunta(p).indexOf("ex-gbar") >= 0;
+      return true;
+    }));
     check("examen: cola local disponible", typeof colaExamenes === "function");
     var clavesR1 = {};
     preg.forEach(function(p){ clavesR1[p.clave] = true; });
@@ -3120,6 +3394,8 @@ function runSelfTest(){
 window.__binoGenerarPreguntas = generarPreguntas;
 window.__binoGraficoPregunta = graficoPregunta;
 window.__binoAnimarGrafico = animarPanelGrafico;
+window.__binoEfectoBarras = efectoBarras;
+window.__binoDerivarVista = derivarVista;
 window.__binoPoolExamen = poolExamen;
 window.__binoRefrescarExamen = refrescarDatosExamen;
 window.__binoSetDatos = function(j){ var d = adaptar(j); if(!d) return false; state.data = d; state.live = true; return true; };

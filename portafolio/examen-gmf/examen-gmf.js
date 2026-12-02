@@ -28,10 +28,12 @@
  *    las preguntas de reserva completan siempre 5. Ver
  *    preguntasFuera() y PREGUNTAS_FUERA.
  *
- * CONTRATO gmf.json v1 (campos usados):
+ * CONTRATO gmf.json v1/v2 (campos usados):
  *  - actualizadoISO, totales {promesas, prometido, pagado, vencido}
  *  - gestores[] {id, nombre|null, promesas, prometido, pagado,
  *    vencido, pctCumplidas}
+ *  - v2 además: velocidad {pago03…}, parciales, vigentes,
+ *    ticketPromedio y evolucionMensual[] por gestor (ver n3).
  *  Semáforo (el del libro): verde ≥80 % cumplidas, amarillo 60–79 %,
  *  rojo <60 %. Guarda de volumen: ≥20 promesas (trasplante del
  *  guard ≥20 atendidas de INTER; sin ella el Top 5 lo ganan gestores
@@ -55,15 +57,32 @@
  *  - REGLAS, PREGUNTAS_FUERA, VERSION
  *
  * Cada pregunta: {id, clave (= id, para la Portada), tipo, texto,
- *  opciones[4], correcta (índice), explicacion, grafico, fuente, sello,
- *  fresco}. `correctas` (array)
- *  solo aparece si hay empate en el extremo (todas las empatadas
- *  valen, como en INTER). `grafico` es el spec para el intento 2
+ *  pregunta (= texto, alias que lee la Portada), opciones[4],
+ *  correcta (ÍNDICE en opciones, número 0–3 — la Portada compara
+ *  con p.opciones[p.correcta], nunca con la cadena), explicacion,
+ *  grafico, fuente, sello, fresco, peso, vista}. `correctas` (array
+ *  de textos) solo aparece si hay empate en el extremo (todas las
+ *  empatadas valen, como en INTER). `peso` ordena las 5 primarias
+ *  (100→80) y las reservas (50→25). `vista` es la clave que la
+ *  Portada pasa a graficoPregunta()/animarPanelGrafico() — TODA
+ *  candidata trae una, y TODA vista pinta barras o anillo (ver
+ *  VISTA_POR_CLAVE; la Portada además deriva la vista de p.clave
+ *  como respaldo). `grafico` es el spec para el intento 2
  *  (la Portada lo pinta con su graficoPregunta/animarPanelGrafico):
  *  {tipo: 'anillo'|'barras', titulo, valor?, meta?, metaTexto?,
  *   filas?: [{etiqueta, valor, texto, riesgo?}], efecto, soloIntento2}
- *  Efectos LifeFX: 'anillo-progreso' (anillo), 'escalonado' (barras
- *  generales), 'resorte' (rankings por gestor), 'meta' (misiones).
+ *  Efectos LifeFX (nombres cortos internos de la Portada):
+ *  'anillo-progreso' (anillo), 'escalonado' (barras generales:
+ *  semáforo, pareto y totales — SÍ tiene vistas con barras),
+ *  'resorte' (rankings por gestor), 'meta' (misiones).
+ *  La Portada lee p.grafico.efecto y lo aplica; sin spec, deriva
+ *  el efecto de p.vista.
+ *
+ * FORMATO (l2): los números salen en es-MX con coma decimal y punto
+ *  de miles («77,5 %», «5.582», «$25.375.118,73»), igual que el resto
+ *  de la Portada. NO se usa toLocaleString("es-MX"): en Node y en
+ *  Chromium es-MX da formato US («77.5 %», «5,582»). El formato es
+ *  manual (fmtInt/fmtMXN/fmtPct1) y determinista en ambos motores.
  */
 (function (root, factory) {
   var api = factory();
@@ -72,7 +91,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -95,19 +114,34 @@
   var PREGUNTAS_FUERA = [
     { id: "velocidad-pago", motivo: "Sin dato en JSON v1: % que paga en ≤3 días por gestor (necesita Fecha Pago − Fecha Entrada por gestor; solo 3 fichas de muestra lo traen). Entra con el publicador v2." },
     { id: "parciales", motivo: "Sin dato en JSON v1: % de parciales por gestor (necesita el Estado por promesa: cumplida/parcial/vigente/vencida). Entra con el publicador v2." },
-    { id: "evolucion-mensual", motivo: "Sin dato en JSON v1: evolución mensual por gestor (dic 2025–nov 2026). El JSON v1 no trae serie por mes. Entra con el publicador v2." },
+    { id: "evolucion-mensual", motivo: "Sin dato: evolución mensual por gestor. El JSON v2 la trae como evolucionMensual[] por gestor (y en totales); si falta, la pregunta queda fuera." },
     { id: "vigentes", motivo: "Sin dato en JSON v1: conteos de parciales y vigentes por gestor (necesita el Estado por promesa). Entra con el publicador v2." }
   ];
 
-  /* ---------- formato es-MX ---------- */
+  /* ---------- formato es-MX (coma decimal, punto de miles) ----------
+     Manual, como la Portada (fmtInt/fmtDinero/fmtPct1): toLocaleString
+     ("es-MX") da formato US en Node y Chromium («77.5 %», «5,582»). */
+  function miles(n) {
+    /* Trunca, no redondea: los decimales los maneja fmtMXN aparte.
+       (Con Math.round, 25.375.118,73 salía 25.375.119.) */
+    var s = String(Math.floor(Math.abs(n)));
+    return s.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
   function fmtInt(n) {
-    return Math.round(n).toLocaleString("es-MX");
+    if (n == null || isNaN(n)) return "sin dato";
+    return (n < 0 ? "-" : "") + miles(Math.round(n));
   }
   function fmtMXN(n) {
-    return "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (n == null || isNaN(n)) return "sin dato";
+    var v = Number(n);
+    var ent = miles(v);
+    var dec = Math.round((Math.abs(v) - Math.floor(Math.abs(v))) * 100);
+    if (dec === 100) { ent = miles(Math.floor(Math.abs(v)) + 1); dec = 0; }
+    return (v < 0 ? "-$" : "$") + ent + "," + (dec < 10 ? "0" : "") + dec;
   }
   function fmtPct1(n) {
-    return (Math.round(n * 10) / 10).toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+    if (n == null || isNaN(n)) return "sin dato";
+    return Number(n).toFixed(1).replace(".", ",") + " %";
   }
   var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   function fmtFecha(iso) {
@@ -179,6 +213,30 @@
     }
     return { opciones: ops, correcta: ops.indexOf(String(correcta)) };
   }
+  /* Vista de gráfico por candidata (B1/B2): TODA candidata trae una,
+     y TODA vista pinta barras o anillo en la Portada — ninguna cae a
+     la tabla global estática. La Portada tiene el mismo mapa como
+     respaldo (derivarVista) y lo verifica su self-test; si se añade
+     una candidata, hay que añadir su vista AQUÍ y ALLÍ.
+     - global: anillo de recuperación (total-recuperacion, total-brecha)
+     - semaforo: barras verde/amarillo/rojo (efecto escalonado)
+     - pareto: barras top 2 / top 9 / top 18 (efecto escalonado)
+     - total-promesas: barras total / top 2 / mayor gestor (escalonado)
+     - vencido-gestor, top-pagado, cumplidas-gestor: rankings (resorte)
+     - misiones: barras de las 5 misiones (meta) */
+  var VISTA_POR_CLAVE = {
+    "total-recuperacion": "global",
+    "semaforo-verde": "semaforo",
+    "pareto-top9": "pareto",
+    "gestor-peor-vencido": "vencido-gestor",
+    "mision-recuperacion": "misiones",
+    "total-promesas": "total-promesas",
+    "gestor-top1-pagado": "top-pagado",
+    "semaforo-rojo": "semaforo",
+    "mision-vencido": "misiones",
+    "total-brecha": "global",
+    "gestor-peor-cumplidas": "cumplidas-gestor"
+  };
   /* Construye una pregunta completa desde una candidata (la usa
      generarPreguntas —vía tomar— y pool). `clave` es el id: la Portada
      identifica las preguntas por p.clave (reanudar ronda, no repetir). */
@@ -192,13 +250,16 @@
       clave: c.id,
       tipo: c.tipo,
       texto: r.texto,
+      pregunta: r.texto,
       opciones: arm.opciones,
       correcta: arm.correcta,
       explicacion: r.explicacion,
       grafico: r.grafico,
       fuente: r.fuente,
       sello: datos.actualizadoISO || null,
-      fresco: frescura.fresco
+      fresco: frescura.fresco,
+      peso: c.peso,
+      vista: VISTA_POR_CLAVE[c.id] || null
     };
     if (r.correctas) p.correctas = r.correctas;
     return p;
@@ -215,9 +276,14 @@
      ±1, ±2, ±5… con el mismo formato. Siguen siendo plausibles y
      calculables como falsos; sin esto el banco se queda sin 4 opciones
      y la pregunta no se genera. */
+  /* Inversa del formato es-MX de arriba: «5.582» → 5582,
+     «77,5 %» → 77.5, «$25.375.118,73» → 25375118.73. */
   function numDe(s) {
-    var m = String(s).replace(/,/g, "").match(/-?\d+(\.\d+)?/);
-    return m ? parseFloat(m[0]) : NaN;
+    var t = String(s).replace(/[^0-9,.\-]/g, "");
+    if (!t || t === "-") return NaN;
+    if (t.indexOf(",") >= 0) t = t.replace(/\./g, "").replace(",", ".");
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    return parseFloat(t);
   }
   function completarDistractores(correcta, lista, fmt) {
     var seen = {}, out = [];
@@ -280,7 +346,7 @@
         texto: "¿Cuántos gestores están en verde (80 % o más de promesas cumplidas)?",
         correctaTexto: String(verde),
         distractores: completarDistractores(String(verde), [String(amar), String(rojo), String(conGuarda.length)], function (v) { return fmtInt(v); }),
-        explicacion: "Verde " + verde + " · amarillo " + amar + " · rojo " + rojo + ". Verde es ≥80 % cumplidas; los " + verde + " en verde tienen 3 promesas o menos (muestra chica).",
+        explicacion: "Verde " + verde + " · amarillo " + amar + " · rojo " + rojo + ". Verde es ≥80 % de promesas cumplidas.",
         grafico: { tipo: "barras", titulo: "Semáforo del equipo (verde ≥80 %, amarillo 60–79 %, rojo <60 %)", efecto: "escalonado", soloIntento2: true,
           filas: [
             { etiqueta: "Verde (≥80 %)", valor: verde, texto: String(verde) },
@@ -468,7 +534,10 @@
     var fuera = [];
     if (!tiene("velocidadPct") && !tiene("velocidad")) fuera.push(PREGUNTAS_FUERA[0]);
     if (!tiene("parcialesPct") && !tiene("parciales")) fuera.push(PREGUNTAS_FUERA[1]);
-    if (!tiene("serieMensual") && !(datos && datos.serie_mensual)) fuera.push(PREGUNTAS_FUERA[2]);
+    /* n3: el v2 trae la serie mensual como `evolucionMensual` por
+       gestor (no `serieMensual`/`serie_mensual`); se revisa ese
+       nombre primero. Con v2, evolucion-mensual ya NO está fuera. */
+    if (!tiene("evolucionMensual") && !tiene("serieMensual") && !(datos && datos.serie_mensual)) fuera.push(PREGUNTAS_FUERA[2]);
     if (!tiene("vigentes") && !tiene("parciales")) fuera.push(PREGUNTAS_FUERA[3]);
     return fuera;
   }
