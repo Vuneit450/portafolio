@@ -628,7 +628,28 @@ function crearAgente(a,x,z,colorZona){
 /* ---------- layout: islas por cartera ---------- */
 var islaDe={},ISLAS=[],PLAN_ISLAS=null,DESB=null;
 function verDesbloq(){if(DESB)DESB.grupos.forEach(function(g){g.visible=!(enfoque.camp&&enfoque.formar)})}
-function montarDesbloqueables(){try{if(!window.DESBLOQUEABLES_CAMPANA||!DATA)return;var D=DESBLOQUEABLES_CAMPANA;PLAN_ISLAS=D.planIslas(D.adaptadorInter(DATA));DESB=D.instanciar(PLAN_ISLAS,ISLAS,{THREE:THREE,mundo:mundo,ANIM:ANIM,catalogo:window.CATALOGO_DESBLOQUEABLES||[]})}catch(e){console.warn('desbloqueables',e)}}
+/* Objetos por isla + confeti cuando una isla SUBE de nivel respecto al último
+   corte visto en este navegador (al recargar o al actualizarse los datos). */
+var NIV_KEY='piso.islas.niveles';
+function montarDesbloqueables(){try{if(!window.DESBLOQUEABLES_CAMPANA||!DATA)return;var D=DESBLOQUEABLES_CAMPANA;
+  if(DESB)DESB.grupos.forEach(function(g){g.parent&&g.parent.remove(g)});
+  PLAN_ISLAS=D.planIslas(D.adaptadorInter(DATA));DESB=D.instanciar(PLAN_ISLAS,ISLAS,{THREE:THREE,mundo:mundo,ANIM:ANIM,catalogo:window.CATALOGO_DESBLOQUEABLES||[]});verDesbloq();
+  var prev=null;try{prev=JSON.parse(localStorage.getItem(NIV_KEY)||'null')}catch(e){}
+  var ahora={};PLAN_ISLAS.forEach(function(z){ahora[z.clave]=z.nivel});
+  try{localStorage.setItem(NIV_KEY,JSON.stringify(ahora))}catch(e){}
+  if(prev)PLAN_ISLAS.forEach(function(z){if(prev[z.clave]!=null&&z.nivel>prev[z.clave])setTimeout(function(){festejarIsla(z)},1200)});
+}catch(e){console.warn('desbloqueables',e)}}
+function festejarIsla(z){
+  var isla=ISLAS.filter(function(s){return s.k===z.clave})[0];if(!isla||!window.DESBLOQUEABLES_CAMPANA)return;
+  var c=DESBLOQUEABLES_CAMPANA.lanzarConfeti(isla,{THREE:THREE,mundo:mundo,ANIM:ANIM,catalogo:window.CATALOGO_DESBLOQUEABLES||[]});
+  if(c){c.scale.setScalar(2.5);setTimeout(function(){c.parent&&c.parent.remove(c)},9000)} /* el confeti dura ~9 s */
+  /* la cámara visita la isla mientras cae el confeti y luego regresa */
+  if(!enfoque.camp&&$('card').hidden&&!proy.on){var f0=foco.clone(),z0=zoomObj;foco.set(isla.cx,0,isla.cz);zoomObj=Math.max(zoomObj,2.4);setTimeout(function(){if($('card').hidden&&!enfoque.camp){foco.copy(f0);zoomObj=z0}},6000)}
+  var nom=(DESBLOQUEABLES_CAMPANA.NIVELES&&DESBLOQUEABLES_CAMPANA.NIVELES[z.nivel]&&(DESBLOQUEABLES_CAMPANA.NIVELES[z.nivel].nom||DESBLOQUEABLES_CAMPANA.NIVELES[z.nivel].nombre))||('nivel '+z.nivel);
+  aviso('🎉 ¡'+z.clave+' subió a '+nom+'!');
+  agentes.forEach(function(o){if(o.isla===z.clave&&o.g.visible&&!o.walk){o.salto=reloj.elapsedTime;emote(o,'🎉',2.2)}});
+}
+window.__festejar=function(k){var z=(PLAN_ISLAS||[]).filter(function(x){return x.clave===k})[0];if(z)festejarIsla(z)}; /* para probar */
 function construir(data){
   var lista=(data.por_asesor||[]).slice();
   var grupos={};lista.forEach(function(a){var k=a.campana_dominante||'OTRA';(grupos[k]=grupos[k]||[]).push(a)});
@@ -1699,7 +1720,7 @@ function errorCarga(e){
 function actualizarEnSitio(d){
   var porLogin={};(d.por_asesor||[]).forEach(function(a){porLogin[a.login||a.nombre]=a});
   agentes.forEach(function(o){var b=o.aVivo||o.a,n=porLogin[b.login||b.nombre];if(n){o.aVivo=n;if(PERIODO.k==='mes')o.a=n}});
-  DATA=d;if(PERIODO.k==='mes')hud(d);aplicarMedallas();TIPS.length=0;armarTips(d);pintarNivel();
+  DATA=d;if(PERIODO.k==='mes')hud(d);aplicarMedallas();montarDesbloqueables();TIPS.length=0;armarTips(d);pintarNivel();
   if(!$('diag').hidden)abrirMando();if(enfoque.camp)ordenarYFormar();if(!$('mis').hidden)panelMisiones();
 }
 function cargar(){
