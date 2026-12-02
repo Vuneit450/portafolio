@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Genera datos/actividad-AAAA-MM-DD.json: la línea de tiempo REAL de cada asesor en
+un día (hora de Ciudad de México), desde Agent Activity (inter_agent_activity).
+
+Cada registro: [login, inicio_seg_del_dia, duracion_seg, estado]
+  estado: llamada | libre | bano | comida | cap | trabajo | pausa
+  (SUPERVISION se omite: es del supervisor, no del asesor)
+
+Uso: TABLEAU_* en el entorno →  python3 actividad.py 2026-12-01 datos/actividad-2026-12-01.json
+"""
+import json, os, sys, urllib.request, datetime as dt
+
+DS = '0fdea3b6-16ed-42df-8888-38e5d9213db5'   # Agent Activity (embebida en el libro INTER ATC de Pruebas)
+OFFSET = -6                                    # start_time viene en UTC; CDMX = UTC-6
+MOTIVO = {'Bano': 'bano', 'Comida': 'comida', 'Capacitacion': 'cap', 'Coaching supervisor': 'cap', 'Coaching calidad': 'cap',
+          'Clima y Cultura': 'cap', 'Emision': 'trabajo', 'WhatsApp - Correo': 'trabajo', 'Llamada de Seguimiento': 'trabajo'}
+
+def post(url, body, token=None):
+    h = {'Content-Type': 'application/json', 'Accept': 'application/json'}
+    if token: h['X-Tableau-Auth'] = token
+    with urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), h, method='POST'), timeout=300) as r:
+        return json.load(r)
+
+def estado(act, det):
+    if act in ('INBOUND_CALL', 'OUTBOUND_CALL'): return 'llamada'
+    if act == 'READY': return 'libre'
+    if act == 'NOT_READY': return MOTIVO.get(det, 'pausa')
+    return None
+
+def main(dia, salida):
+    srv = os.environ['TABLEAU_SERVER'].rstrip('/');  srv = srv if srv.startswith('http') else 'https://' + srv
+    tok = post(srv + '/api/3.21/auth/signin', {'credentials': {'personalAccessTokenName': os.environ['TABLEAU_PAT_NAME'],
+          'personalAccessTokenSecret': os.environ['TABLEAU_PAT_SECRET'], 'site': {'contentUrl': os.environ['TABLEAU_SITE']}}})['credentials']['token']
+    d0 = dt.datetime.fromisoformat(dia) - dt.timedelta(hours=OFFSET)          # 00:00 local en UTC
+    dias_utc = sorted({(d0 + dt.timedelta(hours=h)).strftime('%Y-%m-%d') for h in (0, 23)})
+    filas = []
+    for du in dias_utc:
+        q = {'datasource': {'datasourceLuid': DS}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
+            {'fieldCaption': 'login_id'}, {'fieldCaption': 'start_time'},
+            {'fieldCaption': 'duration'}, {'fieldCaption': 'activity'}, {'fieldCaption': 'detail'},
+            {'fieldCaption': 'id', 'function': 'MIN'}],
+            'filters': [{'field': {'fieldCaption': 'start_time'}, 'filterType': 'MATCH', 'startsWith': du},
+                        {'field': {'fieldCaption': 'activity'}, 'filterType': 'SET', 'values': ['SUPERVISION'], 'exclude': True}]}}
+        filas += post(srv + '/api/v1/vizql-data-service/query-datasource', q, tok).get('data', [])
+    # solo los asesores del piso (los del JSON en vivo de INTER ATC)
+    viva = json.load(urllib.request.urlopen(urllib.request.Request('https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json', headers={'User-Agent': 'Mozilla/5.0 (piso-3d)'}), timeout=60))
+    piso = {l.lower() for a in viva.get('por_asesor', []) + viva.get('por_asesor_semana', []) for l in (a.get('logins') or [a.get('login')]) if l}
+    out = []
+    for r in filas:
+        if (r.get('login_id') or '').lower() not in piso: continue
+        e = estado(r['activity'], r.get('detail') or '')
+        if not e or not r.get('login_id'): continue
+        t = dt.datetime.fromisoformat(r['start_time']) - d0
+        seg = int(t.total_seconds())
+        if 0 <= seg < 86400: out.append([r['login_id'].lower(), seg, int(float(r['duration'] or 0)), e])
+    out.sort(key=lambda x: (x[0], x[1]))
+    json.dump({'fuente': 'Agent Activity (inter_agent_activity)', 'dia': dia, 'zona': 'America/Mexico_City (UTC-6)',
+               'campos': ['login', 'inicio_seg', 'duracion_seg', 'estado'], 'registros': out}, open(salida, 'w'), separators=(',', ':'))
+    print(f'{len(out)} registros · {len({x[0] for x in out})} logins · {dia}')
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2])
