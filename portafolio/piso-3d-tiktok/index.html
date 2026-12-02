@@ -40,7 +40,8 @@
       .vistanav span.cur{background:var(--accent);color:var(--accent-ink)}
       .vistanav .sp{flex:1}
       .vistanav .stamp{font-size:.8rem;color:var(--ink-2);white-space:nowrap}
-      @media (max-width:640px){ .vistanav .stamp{display:none} .vistanav .brand{display:none} }
+      .vistanav .stamp-movil{display:none}
+      @media (max-width:640px){ .vistanav{flex-wrap:wrap} .vistanav .stamp{display:none} .vistanav .brand{display:none} .vistanav .stamp-movil{display:inline-flex;font-size:.75rem;color:var(--ink-2);white-space:nowrap} .vistanav .stamp-movil.stale{color:#d93025;font-weight:800} }
 
       /* El tablero ocupa toda la pantalla: main es flex (100dvh) y el
          escenario llena el alto restante. Sin tarjetas de KPIs: los
@@ -177,6 +178,25 @@
       .mision .ok{color:var(--ok);font-weight:800}
       .mision .no{color:var(--long);font-weight:800}
 
+      /* ---------- LifeFX en el piso (M3, 2026-12-02) ----------
+         Efectos REALES del catálogo de la galería LifeFX (verificados
+         en vivo, 663 registros): escalonado, resorte-barra y
+         anillo-progreso. NO se usan los alias «resorte»/«meta» (no
+         existen en el catálogo). --fxw = ancho final de la barra;
+         --fxo = sobreimpulso del resorte; --fxc/--fxoff = barrido del
+         anillo (circunferencia r=16 → 100,5). Las barras animan solas
+         al insertarse el HTML; los conteos los dispara
+         animarPanelGrafico(). */
+      @keyframes lifefx-escalonado{from{width:0}to{width:var(--fxw,100%)}}
+      @keyframes lifefx-resorte-barra{0%{width:0}60%{width:calc(var(--fxw,100%)*var(--fxo,1.35))}100%{width:var(--fxw,100%)}}
+      @keyframes lifefx-anillo-progreso{from{stroke-dashoffset:var(--fxc,100.5)}to{stroke-dashoffset:var(--fxoff,100.5)}}
+      .mision-bar{height:6px;background:var(--chip);border-radius:3px;overflow:hidden;margin:2px 0 6px}
+      .mision-bar i{display:block;height:100%;background:var(--accent);width:var(--fxw,100%);animation:lifefx-escalonado .7s cubic-bezier(.2,.7,.3,1) both}
+      .misiones-anillo{display:flex;align-items:center;gap:10px;margin:10px 0 2px}
+      .misiones-anillo-txt{font-size:.9rem}
+      .fx-anillo-progreso .fondo{fill:none;stroke:var(--chip);stroke-width:5}
+      .fx-anillo-progreso .prog{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-dasharray:100.5;stroke-dashoffset:var(--fxoff,100.5);animation:lifefx-anillo-progreso 1s cubic-bezier(.2,.7,.3,1) both}
+
       /* ---------- misiones semanales en la ficha del asesor ---------- */
       .misiones-asesor .mision{font-size:.9rem}
       /* Segmentador de misiones (orden Jonathan 2026-12-01): solo la
@@ -207,7 +227,7 @@
       .insignia-row .medallon.oro{background:#ffd166;border-color:#a67c00;color:#3a2c00}
       .insignia-row .sig{font-weight:600;color:var(--ink-2);font-size:.85rem}
       .insignia-prog{height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin:4px 0 2px}
-      .insignia-prog i{display:block;height:100%;background:var(--accent)}
+      .insignia-prog i{display:block;height:100%;background:var(--accent);animation:lifefx-resorte-barra .9s cubic-bezier(.2,.7,.3,1) both}
       .medallas-row{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;font-size:.9rem;font-weight:700}
       .medallas-row span{white-space:nowrap}
       .proy-insignias{font-size:1.2rem;font-weight:800;color:#ffd166;margin-top:4px}
@@ -293,9 +313,10 @@
   <body>
     <nav class="vistanav" aria-label="Vistas del tablero TikTok">
       <span class="brand">TikTok</span>
+      <a href="https://vuneit450.github.io/portafolio/portafolio/tiktok-portada/?tab=portada">← Portada</a>
       <span class="cur" aria-current="page">Piso 3D</span>
       <span class="sp"></span>
-      <span class="stamp" id="sello-vivo">Foto fija · 1–19 oct 2026</span>
+      <span class="stamp" id="sello-vivo">Foto fija · 1–19 oct 2026</span><span class="stamp stamp-movil" id="sello-movil">Foto fija</span>
     </nav>
 
     <main>
@@ -332,7 +353,7 @@
               <div class="pad misiones" id="vista-misiones" hidden>
                 <div class="ficha-bar"><button class="tbtn" id="misiones-close" type="button" aria-label="Cerrar misiones">✕</button></div>
                 <h2>Misiones del periodo</h2>
-                <p class="sub">Meta de llamadas ≥ 100 % · Conexión ≥ 4 % · Efectividad ≥ 50 % · Recuperación ≥ 10 % · Pago por hora (top 5) · 1 punto por misión cumplida</p>
+                <p class="sub">Meta de llamadas ≥ 20 % · Conexión ≥ 4 % · Efectividad ≥ 50 % · Recuperación ≥ 10 % · Pago por hora (top 5) · 1 punto por misión cumplida</p>
                 <p class="sub" id="misiones-total"></p>
                 <div id="misiones-body"></div>
               </div>
@@ -695,9 +716,11 @@ function filaKv(lab,valHtml){ return '<div><dt>'+lab+'</dt><dd>'+valHtml+'</dd><
    solo trae la de llamadas, 4.000/día; conexión 4,0 %, efectividad
    50 % y tasa 10 % son metas redondas por encima del equipo, que
    está en 3,2 % / 44,8 % / 8,8 %): si el estándar unificado define
-   umbrales de cobranza saliente, manda el estándar.
-   Máximo computable hoy: 4 puntos por asesor (la misión de llamadas
-   no la cumple nadie: el mejor llega a 84,1 %). */
+   umbrales de cobranza saliente, manda el estándar. La misión de
+   llamadas se cumple a ≥20 % de la meta (800/día; decisión de
+   Jonathan 2026-12-02, antes ≥100 %).
+   Máximo computable hoy: 5 puntos por asesor; Asesor 16 y Asesor 18 llegan
+   a 3 (Oro) con el JSON vivo. */
 var MEDALLA_EMOJI={1:'🥇',2:'🥈',3:'🥉',4:'4º',5:'5º'};
 /* Insignia por puntos: 1 Bronce, 2 Plata, 3 Oro. */
 var NIVELES_INSIGNIA=[{min:1,nivel:'bronce',nombre:'Bronce'},{min:2,nivel:'plata',nombre:'Plata'},{min:3,nivel:'oro',nombre:'Oro'}];
@@ -718,7 +741,7 @@ function misionesAsesor(a){
   var chica=(a.dias||0)<GUARDA_DIAS;
   function mk(id,lab,val,ok){ return {id:id,lab:lab,val:val,ok:chica?null:ok}; }
   var lista=[
-    mk('llamadas','Meta de llamadas ≥ 100 % (4.000/día)', fmtPct1(a.cumplimiento.toFixed(1))+' %', a.cumplimiento>=100),
+    mk('llamadas','Meta de llamadas ≥ 20 % (800/día)', fmtPct1(a.cumplimiento.toFixed(1))+' %', a.cumplimiento>=20),
     mk('conexion','% conexión ≥ 4,0 %', fmtPct1(a.conexion.toFixed(1))+' %', a.conexion>=4.0),
     mk('efectividad','Efectividad de promesas ≥ 50 %', fmtPct1(a.efectividad.toFixed(1))+' %', a.efectividad>=50),
     mk('tasa','Tasa de recuperación ≥ 10 %', fmtPct1(a.tasa.toFixed(1))+' %', a.tasa>=10),
@@ -732,16 +755,57 @@ function puntosAsesor(a){
   var ms=misionesAsesor(a); if(!ms) return null;
   return ms.puntos;
 }
+/* ---------- LifeFX en el piso (M3, 2026-12-02) ----------
+   Efectos REALES del catálogo de la galería LifeFX (verificados en
+   vivo, 663 registros): escalonado, resorte-barra y anillo-progreso.
+   NO se usan los alias «resorte»/«meta» (no existen en el catálogo).
+   - escalonado: barras del panel de Misiones, por turnos (CSS, con
+     animation-delay por fila; --fxw = ancho final).
+   - resorte-barra: barra de progreso de insignia en la ficha (CSS,
+     sobreimpulso --fxo 1,35; --fxw = ancho final).
+   - anillo-progreso: barrido del anillo de total de misiones (CSS) +
+     conteo 0 → valor final de los números (JS, contarLifeFX).
+   Las barras animan solas al insertarse el HTML (CSS); esta función
+   dispara el conteo de los números con data-contar y re-dispara las
+   barras si el panel se repinta con la animación ya consumida. */
+var LIFEF_X_EFECTOS=['escalonado','resorte-barra','anillo-progreso'];
+function contarLifeFX(el, final, suf, dur){
+  if(!el) return;
+  var t0=null, D=dur||900;
+  function paso(ts){
+    if(t0===null) t0=ts;
+    var k=Math.min(1,(ts-t0)/D), e=1-Math.pow(1-k,3);
+    el.textContent=Math.round(final*e)+suf;
+    if(k<1) requestAnimationFrame(paso);
+  }
+  el.textContent='0'+suf;
+  requestAnimationFrame(paso);
+}
+function animarPanelGrafico(root){
+  if(!root) return;
+  root.querySelectorAll('[data-contar]').forEach(function(el){
+    var fin=parseInt(el.getAttribute('data-contar'),10);
+    if(isNaN(fin)) return;
+    contarLifeFX(el, fin, el.getAttribute('data-contar-suf')||'', 900);
+  });
+  root.querySelectorAll('.mision-bar i, .insignia-prog i').forEach(function(bar){
+    bar.style.animation='none';
+    void bar.offsetWidth;
+    bar.style.animation='';
+  });
+}
+window.animarPanelGrafico=animarPanelGrafico;
+window.__lifeFX={efectos:LIFEF_X_EFECTOS, animar:animarPanelGrafico};
 function contenidoInsignias(a){
   var ins=insigniaDe(a);
   if(!ins) return '';
   var h='';
   if(ins.nombre){
-    h+='<div class="insignia-row"><span class="medallon '+ins.nivel+'">'+ins.puntos+'</span><span>'+ins.nombre+' · '+ins.puntos+' puntos</span>';
+    h+='<div class="insignia-row"><span class="medallon '+ins.nivel+'" data-contar="'+ins.puntos+'" data-contar-suf="">'+ins.puntos+'</span><span>'+ins.nombre+' · '+ins.puntos+(ins.puntos===1?' punto':' puntos')+'</span>';
     h+= ins.siguiente?('<span class="sig">'+ins.falta+(ins.falta===1?' punto':' puntos')+' para '+ins.siguiente.nombre+'</span>'):'<span class="sig">Nivel máximo</span>';
-    h+='</div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
+    h+='</div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%;--fxw:'+Math.round(ins.progreso*100)+'%"></i></div>';
   } else {
-    h+='<div class="insignia-row"><span class="sig">Sin insignia todavía · '+ins.puntos+' puntos (1 punto para Bronce)</span></div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
+    h+='<div class="insignia-row"><span class="sig">Sin insignia todavía · <b class="mono" data-contar="'+ins.puntos+'" data-contar-suf="">'+ins.puntos+'</b> puntos (1 punto para Bronce)</span></div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%;--fxw:'+Math.round(ins.progreso*100)+'%"></i></div>';
   }
   var meds=medallasDe(a);
   if(meds.length){
@@ -885,6 +949,7 @@ function mostrarFicha(id){
   var body=$('#ficha-body');
   body.innerHTML=contenidoFicha(a);
   cablearFicha(body,a);
+  animarPanelGrafico(body); /* LifeFX (M3): barra de insignia + conteo de puntos */
   /* Los botones salen de la ficha al pie fijo del panel: dentro del
      área desplazable la barra sticky tapaba la última fila
      ("Pendiente"). El pie está fuera del scroll, así que la última
@@ -979,25 +1044,43 @@ function contenidoMisiones(){
   var n=elegibles.length;
   var top5h=top5PagoHoraLista();
   var defs=[
-    {id:'llamadas', lab:'Meta de llamadas ≥ 100 % (4.000/día)', base:elegibles, cuenta:function(a){ return a.cumplimiento>=100; }},
+    {id:'llamadas', lab:'Meta de llamadas ≥ 20 % (800/día)', base:elegibles, cuenta:function(a){ return a.cumplimiento>=20; }},
     {id:'conexion', lab:'% conexión ≥ 4,0 %', base:elegibles, cuenta:function(a){ return a.conexion>=4.0; }},
     {id:'efectividad', lab:'Efectividad de promesas ≥ 50 %', base:elegibles, cuenta:function(a){ return a.efectividad>=50; }},
     {id:'tasa', lab:'Tasa de recuperación ≥ 10 %', base:elegibles, cuenta:function(a){ return a.tasa>=10; }},
     {id:'pago_hora', lab:'Pago por hora: top 5 del equipo', base:elegibles, cuenta:function(a){ return top5h.some(function(x){ return x.id===a.id; }); }}
   ];
   var h='';
-  defs.forEach(function(d){
+  var okLlamadas=0, minLlamadas=null;
+  elegibles.forEach(function(a){ if(minLlamadas===null||a.cumplimiento<minLlamadas) minLlamadas=a.cumplimiento; });
+  defs.forEach(function(d,di){
     var ok=0; d.base.forEach(function(a){ if(d.cuenta(a)) ok++; });
-    h+='<div class="mision"><span class="lab">'+d.lab+'</span><span class="val"><b class="mono">'+ok+' de '+d.base.length+'</b></span></div>';
+    if(d.id==='llamadas') okLlamadas=ok;
+    h+='<div class="mision"><span class="lab">'+d.lab+'</span><span class="val"><b class="mono" data-contar="'+ok+'" data-contar-suf=" de '+d.base.length+'">'+ok+' de '+d.base.length+'</b></span></div>';
+    h+='<div class="mision-bar"><i style="--fxw:'+(d.base.length?Math.round(100*ok/d.base.length):0)+'%;animation-delay:'+(di*90)+'ms"></i></div>';
   });
-  h+='<p class="empty">Guarda de volumen: solo asesores con ≥10 días con llamadas ('+n+' elegibles de '+ASESORES.length+'). 3 sin datos del periodo; 6 con muestra chica (menos de 10 días). La misión de llamadas no la cumple nadie: el mejor llega a 84,1 % de la meta.</p>';
+  h+='<p class="empty">Guarda de volumen: solo asesores con ≥10 días con llamadas ('+n+' elegibles de '+ASESORES.length+'). 3 sin datos del periodo; 6 con muestra chica (menos de 10 días). La misión de llamadas (umbral ≥20 %, decisión Jonathan 2026-12-02) la cumplen los '+okLlamadas+' elegibles'+(minLlamadas===null?'':'; el menor llega a '+fmtPct1(minLlamadas.toFixed(1))+' % de la meta')+'.</p>';
   var top=top5Puntos();
   h+='<h3>Top 5 por puntos</h3>';
   if(top&&top.length){
     top.forEach(function(x,i){
-      h+='<div class="mision"><span class="lab">'+(i+1)+'. '+escHtml(displayName(x.a))+'</span><span class="val"><b class="mono">'+x.p+(x.p===1?' punto':' puntos')+'</b></span></div>';
+      h+='<div class="mision"><span class="lab">'+(i+1)+'. '+escHtml(displayName(x.a))+'</span><span class="val"><b class="mono" data-contar="'+x.p+'" data-contar-suf="'+(x.p===1?' punto':' puntos')+'">'+x.p+(x.p===1?' punto':' puntos')+'</b></span></div>';
+      h+='<div class="mision-bar"><i style="--fxw:'+Math.round(100*x.p/5)+'%;animation-delay:'+((5+i)*90)+'ms"></i></div>';
     });
   } else h+='<p class="empty">Sin puntos todavía.</p>';
+  /* Anillo de total (LifeFX anillo-progreso, M3): barrido del anillo +
+     conteo 0 → valor final del total de misiones cumplidas. */
+  var okTot=0, evTot=0;
+  elegibles.forEach(function(a){
+    var ms=misionesAsesor(a);
+    if(!ms) return;
+    ms.lista.forEach(function(m){ if(m.val!==null){ evTot++; if(m.ok) okTot++; } });
+  });
+  if(evTot){
+    var pctTot=Math.round(100*okTot/evTot);
+    var offTot=+(100.5*(1-okTot/evTot)).toFixed(1);
+    h+='<div class="misiones-anillo"><svg class="fx-anillo-progreso" viewBox="0 0 40 40" width="44" height="44" role="img" aria-label="'+okTot+' de '+evTot+' misiones cumplidas"><circle cx="20" cy="20" r="16" class="fondo"/><circle cx="20" cy="20" r="16" class="prog" transform="rotate(-90 20 20)" style="--fxc:100.5;--fxoff:'+offTot+'"/></svg><div class="misiones-anillo-txt"><b class="mono" data-contar="'+okTot+'" data-contar-suf=" de '+evTot+'">'+okTot+' de '+evTot+'</b> misiones cumplidas · '+pctTot+' % del total</div></div>';
+  }
   h+='<h3>Medallas Top 5 por pago</h3>';
   var med=top5Pago();
   med.forEach(function(x,i){
@@ -1022,6 +1105,7 @@ function repintarMisiones(){
 function misionesAbiertas(){ var v=$('#vista-misiones'); return !!v&&!v.hidden; }
 function mostrarMisiones(){
   repintarMisiones();
+  animarPanelGrafico(document.getElementById('misiones-body')); /* LifeFX (M3): barras + conteos + anillo de total */
   var ft=document.getElementById('ficha-footer');
   if(ft){ ft.innerHTML=''; ft.hidden=true; }
   var aside=document.querySelector('.side'); if(aside){ aside.hidden=false; aside.style.left=''; aside.style.top=''; aside.style.right=''; }
@@ -1057,8 +1141,8 @@ function top5Puntos(){
 
 /* ============ GAMIFICACIÓN: INSIGNIAS POR PUNTOS + MEDALLAS ============
    Insignia: puntos del periodo (misionesAsesor/puntosAsesor): 1 Bronce,
-   2 Plata, 3 Oro (el máximo computable hoy es 4; nadie llega a 3
-   porque la misión de llamadas da 0 a todos). Sin puntos evaluables
+   2 Plata, 3 Oro (el máximo computable hoy es 5; Asesor 16 y Asesor 18
+   llegan a 3, Oro, con el umbral de llamadas ≥20 %). Sin puntos evaluables
    (muestra chica o sin datos) no hay insignia.
    Medallas: Top 5 por monto recuperado del periodo (guarda ≥10 días):
    1º oro, 2º plata, 3º bronce, 4º y 5º con su lugar. La estrella 3D
@@ -1312,7 +1396,7 @@ function contenidoProyeccion(a){
     metProy('Pago por hora', '<b class="mono">'+fmtMoney(a.pagoHora)+'</b>')+
     '</div>';
   if(ms){
-    var CORTO={llamadas:'Meta de llamadas ≥ 100 %',conexion:'% conexión ≥ 4,0 %',efectividad:'Efectividad ≥ 50 %',tasa:'Tasa de recuperación ≥ 10 %',pago_hora:'Pago por hora: top 5'};
+    var CORTO={llamadas:'Meta de llamadas ≥ 20 %',conexion:'% conexión ≥ 4,0 %',efectividad:'Efectividad ≥ 50 %',tasa:'Tasa de recuperación ≥ 10 %',pago_hora:'Pago por hora: top 5'};
     h+='<div class="proy-misiones">';
     ms.lista.forEach(function(m){
       var cls=m.val===null?'sindato':(m.ok===null?'sindato':(m.ok?'ok':'no'));
@@ -1802,9 +1886,15 @@ window.__construirEscena=function(){
      muy pequeño y las plaquitas no se leían): la vista general arranca
      a ZOOM_INICIAL × la distancia de encuadre completo, para que
      escritorios y plaquitas se vean claramente más grandes al cargar.
-     maxDistance sigue siendo 1.15× el encuadre: alejando con la rueda
-     se vuelve a ver el piso entero como antes. */
+     ZOOM_INICIAL es el PISO del zoom: en paisaje elegirEncuadre() lo
+     sube lo justo para que los 6 rótulos de área entren en el cuadro
+     (reparo o1 2026-12-02: antes pedía los cuartos enteros y eso
+     exigía zoom 0,95; el criterio nuevo es el rótulo, 0,82 a 1440);
+     en retrato se usa ZOOM_RETRATO. maxDistance sigue siendo 1.15×
+     el encuadre: alejando con la rueda se vuelve a ver el piso entero
+     como antes. */
   var ZOOM_INICIAL=0.45; /* R2 */
+  var ZOOM_RETRATO=0.30; /* retrato (móvil): acerca para llenar la altura, o1 */
   var PUNTOS_ENCUADRE=[[-MUNDO.w/2,0,-MUNDO.d/2],[MUNDO.w/2,0,-MUNDO.d/2],[-MUNDO.w/2,0,MUNDO.d/2],[MUNDO.w/2,0,MUNDO.d/2],[-17,8.8,-MUNDO.d/2-0.7],[17,8.8,-MUNDO.d/2-0.7]];
   var vistaGeneral=true; /* true mientras la cámara está en el encuadre general (sin arrastre/zoom/enfoque) */
   var controls=new THREE.OrbitControls(camera,renderer.domElement);
@@ -1855,57 +1945,122 @@ window.__construirEscena=function(){
   function distanciaEncuadre(){ return distanciaEncuadreCZ(CENTRO_Z); }
   /* Contenido (zonas + áreas) proyectado con una cámara candidata:
      minY/maxY del contenido en NDC. ZONAS y AREAS_POS son globales
-     (vacíos antes del layout: sin contenido no hay recorte). */
+     (vacíos antes del layout: sin contenido no hay recorte).
+     Además de los cuartos (min/max) devuelve los RÓTULOS de las áreas
+     (minP/maxP: la placa de suelo con el nombre, labW=min(13,w-2) × 1,8
+     en (ap.x, ap.z-ap.d/2+1,5), misma geometría que la escena) y las
+     esquinas de las ZONAS solas (minZ/maxZ): el criterio de encuadre
+     (2026-12-02, reparo o1) exige los rótulos y las zonas dentro del
+     cuadro, no los cuartos de las áreas — sus esquinas exteriores
+     quedan fuera a cualquier zoom legible (ver elegirEncuadre). */
   function contenidoEncuadre(camPos, tgt){
     if(!_fitCam) _fitCam=camera.clone();
     _fitCam.aspect=camera.aspect; _fitCam.fov=camera.fov;
     _fitCam.near=camera.near; _fitCam.far=camera.far;
     _fitCam.updateProjectionMatrix();
     _fitCam.position.copy(camPos); _fitCam.lookAt(tgt); _fitCam.updateMatrixWorld(true);
-    var minY=1, maxY=-1, n=0;
+    var minY=1, maxY=-1, minX=1, maxX=-1, n=0;
+    var minPY=1, maxPY=-1, minPX=1, maxPX=-1;
+    var minZX=1, maxZX=-1;
     function punto(x,z){
       _fitV.set(x,0,z).project(_fitCam);
       if(_fitV.y<minY) minY=_fitV.y;
       if(_fitV.y>maxY) maxY=_fitV.y;
+      if(_fitV.x<minX) minX=_fitV.x;
+      if(_fitV.x>maxX) maxX=_fitV.x;
       n++;
+    }
+    function puntoP(x,z){
+      _fitV.set(x,0,z).project(_fitCam);
+      if(_fitV.y<minPY) minPY=_fitV.y;
+      if(_fitV.y>maxPY) maxPY=_fitV.y;
+      if(_fitV.x<minPX) minPX=_fitV.x;
+      if(_fitV.x>maxPX) maxPX=_fitV.x;
+    }
+    function puntoZ(x,z){
+      _fitV.set(x,0,z).project(_fitCam);
+      if(_fitV.x<minZX) minZX=_fitV.x;
+      if(_fitV.x>maxZX) maxZX=_fitV.x;
     }
     ZONAS.forEach(function(z){
       punto(z.x-z.w/2,z.z-z.d/2); punto(z.x+z.w/2,z.z-z.d/2);
       punto(z.x-z.w/2,z.z+z.d/2); punto(z.x+z.w/2,z.z+z.d/2);
+      puntoZ(z.x-z.w/2,z.z-z.d/2); puntoZ(z.x+z.w/2,z.z-z.d/2);
+      puntoZ(z.x-z.w/2,z.z+z.d/2); puntoZ(z.x+z.w/2,z.z+z.d/2);
     });
     AREAS_POS.forEach(function(ap){
       punto(ap.x-ap.w/2,ap.z-ap.d/2); punto(ap.x+ap.w/2,ap.z-ap.d/2);
       punto(ap.x-ap.w/2,ap.z+ap.d/2); punto(ap.x+ap.w/2,ap.z+ap.d/2);
+      var labW=Math.min(13,ap.w-2), lz=ap.z-ap.d/2+1.5;
+      puntoP(ap.x-labW/2,lz-0.9); puntoP(ap.x+labW/2,lz-0.9);
+      puntoP(ap.x-labW/2,lz+0.9); puntoP(ap.x+labW/2,lz+0.9);
     });
-    if(!n) return {minY:0, maxY:0};
-    return {minY:minY, maxY:maxY};
+    if(!n) return {minY:0, maxY:0, minX:0, maxX:0, minPY:0, maxPY:0, minPX:0, maxPX:0, minZX:0, maxZX:0};
+    return {minY:minY, maxY:maxY, minX:minX, maxX:maxX, minPY:minPY, maxPY:maxPY, minPX:minPX, maxPX:maxPX, minZX:minZX, maxZX:maxZX};
   }
-  /* Encuadre por viewport (2026-12-01, ventana angosta): la base es
-     CENTRO_Z=10 y ZOOM_INICIAL=0.45, la aprobada en 1920/1366/390.
-     En ventanas cortas el contenido se recorta abajo (a 1465×756 la
-     fila inferior quedaba en minY -1,06): solo entonces se sube el
-     centro Z (el piso sube en el cuadro: entra la fila inferior y
-     se achica la franja vacía de arriba) y, si ni con CZ 16 cabe,
-     se aleja el zoom (0,50/0,55). El zoom nunca se toca para
-     encuadrar si el CZ basta: las plaquitas traseras no se achican.
-     Si nada cabe (ventana extrema), se queda el candidato con menor
-     violación. Se expone en window.__encuadre para verificación. */
+  /* Encuadre por viewport (2026-12-02, o1; REPARO 2026-12-02): la vista
+     general muestra los 6 RÓTULOS de área completos en paisaje, con el
+     piso lo más grande posible. El o1 original pedía los CUARTOS
+     enteros (zonas + áreas) en el cuadro: a 1440 eso exige zoom 0,95
+     y deja el piso en 206×157 px con plaquitas de ~10 px (verificador
+     ~8 px), ilegibles. Medido en la página (sonda 2026-12-02): a zoom
+     0,45 los rótulos abarcan ±1,76…1,90 NDC (el cuadro es ±1,0) — la
+     fila inferior mide 141 u de ancho contra ~26 u de escritorios, así
+     que NINGÚN paneo, FOV ni tilt la mete entera sin achicar el piso
+     ~2×: el paneo solo traslada la ventana, el FOV estrecho (20–35°)
+     a igualdad de criterio apenas gana ~5–8 % de plaquita y el tilt
+     casi no mueve el ajuste horizontal. Por eso el criterio es el
+     RÓTULO (la placa con el nombre, lo que se cortaba: «SALA…» fuera
+     de cuadro), no el cuarto: el menor zoom ≥0,45 que mete los 6
+     rótulos + las zonas en el cuadro es 0,82 a 1440 (rótulos
+     ±0,90…0,97 NDC; piso 239×176 px; plaquita ~11,7 px centro). Los
+     cuartos extremos (Capacitación/Descanso) quedan con su borde
+     exterior fuera del cuadro — el suelo continúa más allá del marco,
+     como en el baseline 0,45 — y solo se corta suelo vacío/margen y
+     algún mueble lateral; los nombres se ven enteros. En vertical se
+     sigue exigiendo el contenido (cuartos) dentro del cuadro, así que
+     en ventanas cortas el zoom sube como antes. En retrato (móvil) NO
+     se encuadra el ancho: el piso es ancho y el lienzo alto, y
+     encuadrarlo lo dejaría en una franja (o1 móvil); se acerca a
+     ZOOM_RETRATO (0,30) para que el contenido llene ~la mitad de la
+     altura y las plaquitas se lean. Si nada cabe (ventana extrema),
+     se queda el candidato con menor violación. Se expone en
+     window.__encuadre para verificación. */
   function elegirEncuadre(){
     var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
+    var dPorCz={};
+    function dist(cz){ if(dPorCz[cz]===undefined) dPorCz[cz]=distanciaEncuadreCZ(cz); return dPorCz[cz]; }
     function cand(cz, zoom){
-      var d=distanciaEncuadreCZ(cz), dv=d*zoom;
+      var d=dist(cz), dv=d*zoom;
       var pos=new THREE.Vector3(0,dv*c,cz+dv*s), tgt=new THREE.Vector3(0,0,cz);
       var m=contenidoEncuadre(pos,tgt);
-      return {cz:cz, zoom:zoom, d:d, dVista:dv, minY:m.minY, maxY:m.maxY};
+      return {cz:cz, zoom:zoom, d:d, dVista:dv, minY:m.minY, maxY:m.maxY, minX:m.minX, maxX:m.maxX, minPY:m.minPY, maxPY:m.maxPY, minPX:m.minPX, maxPX:m.maxPX, minZX:m.minZX, maxZX:m.maxZX};
+    }
+    /* Cabe: los 6 rótulos de área y las zonas entran en el cuadro, y el
+       contenido (cuartos) entra en vertical. Los cuartos de las áreas
+       NO se exigen en horizontal: sus esquinas exteriores quedan fuera
+       a cualquier zoom legible (reparo o1, ver arriba). */
+    function cabe(e){ return e.minPY>=-0.98&&e.maxPY<=0.96&&e.minPX>=-0.98&&e.maxPX<=0.98&&e.minZX>=-0.98&&e.maxZX<=0.98&&e.minY>=-0.98&&e.maxY<=0.96; }
+    /* Retrato (móvil, aspecto < 1): se prueban zooms de cerca a lejos
+       y se queda el primero que llena ~la mitad de la altura y cabe
+       en vertical; si ninguno llena, se vuelve al zoom inicial. */
+    var aspecto=wrap.clientWidth/Math.max(1,wrap.clientHeight);
+    if(aspecto<1){
+      var zr=[ZOOM_RETRATO,0.35,0.40,0.45], zi2;
+      for(zi2=0;zi2<zr.length;zi2++){
+        var e2=cand(CENTRO_Z, zr[zi2]);
+        if(e2.minY>=-0.98&&e2.maxY<=0.96&&(e2.maxY-e2.minY)>=0.95) return e2;
+      }
+      return cand(CENTRO_Z, ZOOM_INICIAL);
     }
     var base=cand(CENTRO_Z, ZOOM_INICIAL);
-    if(base.minY>=-1) return base;
-    var mejor=null, mejorV=1e9, zooms=[0.45,0.50,0.55], zi, cz;
+    if(cabe(base)) return base;
+    var mejor=null, mejorV=1e9, zooms=[0.45,0.50,0.55,0.60,0.65,0.70,0.75,0.78,0.80,0.82,0.85,0.88,0.90,0.92,0.95,1.0], zi, cz;
     for(zi=0;zi<zooms.length;zi++){
       for(cz=CENTRO_Z;cz<=16;cz++){
         var e=cand(cz, zooms[zi]);
-        var viol=Math.max(0,-0.98-e.minY)+Math.max(0,e.maxY-0.96);
-        if(e.minY>=-0.98&&e.maxY<=0.96) return e;
+        var viol=Math.max(0,-0.98-e.minPY)+Math.max(0,e.maxPY-0.96)+Math.max(0,-0.98-e.minPX)+Math.max(0,e.maxPX-0.98)+Math.max(0,-0.98-e.minZX)+Math.max(0,e.maxZX-0.98)+Math.max(0,-0.98-e.minY)+Math.max(0,e.maxY-0.96);
+        if(cabe(e)) return e;
         if(viol<mejorV){ mejorV=viol; mejor=e; }
       }
     }
@@ -1917,7 +2072,7 @@ window.__construirEscena=function(){
        zoom-in llegaba más cerca que el mínimo normal (16). */
     controls.minDistance=16;
     var e=elegirEncuadre();
-    window.__encuadre={cz:e.cz, zoom:e.zoom, d:+e.d.toFixed(1), dVista:+e.dVista.toFixed(1), minY:+e.minY.toFixed(3), maxY:+e.maxY.toFixed(3)};
+    window.__encuadre={cz:e.cz, zoom:e.zoom, d:+e.d.toFixed(1), dVista:+e.dVista.toFixed(1), minY:+e.minY.toFixed(3), maxY:+e.maxY.toFixed(3), minX:+e.minX.toFixed(3), maxX:+e.maxX.toFixed(3), minPX:+e.minPX.toFixed(3), maxPX:+e.maxPX.toFixed(3), minPY:+e.minPY.toFixed(3), maxPY:+e.maxPY.toFixed(3), minZX:+e.minZX.toFixed(3), maxZX:+e.maxZX.toFixed(3)};
     controls.maxDistance=e.d*1.15;
     scene.fog.near=e.d*1.5; scene.fog.far=e.d*2.6;
     var s=Math.sin(ANGULO_CENITAL), c=Math.cos(ANGULO_CENITAL);
@@ -2577,10 +2732,21 @@ window.__construirEscena=function(){
     if (!sello) return;
     var desactualizado = (Date.now() - Date.parse(iso)) > (maxMin || 60) * 60000;
     sello.textContent = desactualizado ? 'DESACTUALIZADO · actualizado ' + hhmm(iso) : 'en vivo · actualizado ' + hhmm(iso);
+    ponerSelloMovil(desactualizado ? 'DESACTUALIZADO · ' + hhmm(iso) : 'En vivo · ' + hhmm(iso), desactualizado);
+  }
+  /* Sello compacto en móvil (o2, 2026-12-02): a ≤640 px el sello de
+     escritorio se oculta, pero el móvil muestra fecha/hora corta +
+     DESACTUALIZADO si aplica, en rojo como el badge de la Portada. */
+  function ponerSelloMovil(texto, stale){
+    var m = el('sello-movil');
+    if(!m) return;
+    m.textContent = texto;
+    if(stale) m.classList.add('stale'); else m.classList.remove('stale');
   }
   function mostrarSelloFotoFija() {
     var sello = el('sello-vivo');
     if (sello) sello.textContent = 'Foto fija · 1–19 oct 2026';
+    ponerSelloMovil('Foto fija', false);
   }
 
   /* Aplicar asesores (en vivo o foto fija): construir, medallas,
@@ -2609,6 +2775,7 @@ window.__construirEscena=function(){
   function mostrarSinDatos() {
     var sello = el('sello-vivo');
     if (sello) sello.textContent = 'Sin datos';
+    ponerSelloMovil('Sin datos', false);
     var sd = el('sin-datos');
     if (sd) sd.classList.add('on');
   }
