@@ -283,6 +283,84 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
       .medallas-row{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;font-size:.9rem;font-weight:700}
       .medallas-row span{white-space:nowrap}
       body.proyeccion .buscador{display:none !important}
+/* ---------- MASCOTAS: pestaña 🐾 Mascota de la ficha ---------- */
+.mascota-tab p{margin:6px 0}
+.mascota-tab h4{margin:10px 0 4px}
+.mascota-tab input{max-width:150px}
+.mascota-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}
+.mascota-item{border:1px solid #d8cdb8;border-radius:8px;padding:6px 8px;font-size:.85rem;background:#fffdf6}
+.mascota-item.tiene{border-color:#3fb56b;background:#eefaf1}
+.mascota-item.vacaciones{border-color:#f2b632;background:#fff8e1}
+.mascota-item.falta{opacity:.75}
+.mascota-item button{margin-top:4px;cursor:pointer}
+/* ============================================================================
+   TEMA NAVIDAD para el Piso 3D — hoja de estilo del módulo (v1.0.0)
+   Se carga junto a tema-navidad.js, después del CSS del piso. Solo
+   presentación: la paleta navideña reescribe variables del piso, nunca
+   cifras ni colores con significado (los semáforos de estado de la leyenda
+   y los medidores con color por valor NO se tocan: esos van con estilo
+   en línea y quedan intactos).
+   ========================================================================== */
+
+/* ---------- paleta navideña (solo cuando el tema está activo) ---------- */
+html.tema-navidad {
+  --accent: #1d7a3d;   /* verde pino: acento de botones y título */
+  --edge: #b98a2e;     /* dorado: bordes de paneles y botones */
+  --paper: #fffaf0;    /* blanco cálido de los paneles */
+}
+html.tema-navidad body {
+  background: linear-gradient(#cdeccd, #eaf7ea); /* cielo pálido de pino */
+}
+html.tema-navidad .chip.title {
+  border-color: #c1121f;           /* el título se viste de rojo */
+  box-shadow: 0 4px 0 #8f0d18;
+}
+
+/* ---------- botón del tema (vive en nav.bar, hereda el estilo del piso) ---------- */
+#bTema.on {
+  border-color: #c1121f;
+  box-shadow: 0 4px 0 #8f0d18;
+  background: #fff3e0;
+}
+#temaTag { margin-left: 2px; }
+
+/* ---------- nieve (canvas fijo sobre la escena 3D, bajo los paneles) ---------- */
+#nieve {
+  position: fixed;
+  inset: 0;
+  z-index: 2;                 /* sobre #c (0) y #formaEtq (1), bajo .linea (4) y .mis (5) */
+  pointer-events: none;      /* NUNCA roba clics: la ficha y el piso siguen clicables */
+}
+
+/* ---------- guirnalda superior (cable + focos que parpadean con CSS) ---------- */
+#guirnalda {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 10px;
+  z-index: 21;                /* sobre el HUD, bajo el buscador (30) */
+  pointer-events: none;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: flex-start;
+}
+#guirnalda::before {          /* el cable */
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 1px;
+  height: 2px;
+  background: #1d5c38;
+}
+#guirnalda i {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  margin-top: 3px;
+  animation: navidad-luz 1.1s ease-in-out infinite;
+}
+#guirnalda i:nth-child(odd) { margin-top: 6px; }  /* caída escalonada */
+@keyframes navidad-luz {
+  0%, 100% { opacity: .35; transform: scale(.8); }
+  50%      { opacity: 1;   transform: scale(1.2); }
+}
 </style>
 </head>
 <body>
@@ -622,7 +700,7 @@ function construirAnexo(planta){
 var PIEL=[0xf6d2b0,0xe8b58f,0xc98d64,0xa36a45,0x7b4b2e], PELO=[0x2b1d16,0x5a3a20,0xc99a4f,0x9c3f1c,0x1d1d2b], ROPA=[0xff8a3d,0x4aa3ff,0x7bd389,0xc58bff,0xff6f91,0xffc145,0x38c6b5,0x8c9eff];
 var geoCab=new THREE.SphereGeometry(.62,14,10), geoCuerpo=new THREE.CylinderGeometry(.42,.55,1,12), geoOjo=new THREE.SphereGeometry(.07,8,6);
 var geoBurb=new THREE.SphereGeometry(.34,14,10);
-var agentes=[], clicables=[];
+var agentes=[], clicables=[], clicMascotas=[];
 /* ---------- EXPRESIONES (2026-12-02) ----------
    La cara es un plano con textura de canvas al frente de la cabeza; se
    cambia de textura según lo que hace el asesor (feliz, hablando,
@@ -1025,6 +1103,8 @@ function ponerObjetos(o){
   if(acc==='lentes'){[-1,1].forEach(function(sx){add(cab,new THREE.Mesh(bx(.32,.2,.04),matC(0x111111)),.2*sx,.03,-.67)});add(cab,new THREE.Mesh(bx(.12,.04,.04),matC(0x111111)),0,.05,-.67)}
   if(acc==='capa'){var cp=add(P,new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.3),new THREE.MeshStandardMaterial({color:0xc1121f,side:THREE.DoubleSide})),0,.75,.5);cp.rotation.x=.15}
   if(acc==='corona'){add(cab,new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,10,1,true),oro()),0,.62,0);for(var k=0;k<5;k++){var a=k/5*Math.PI*2;add(cab,new THREE.Mesh(new THREE.ConeGeometry(.08,.2,5),oro()),Math.cos(a)*.36,.82,Math.sin(a)*.36)}}
+  /* MASCOTAS: la activa del asesor en (-0.85, SUP, +0.55); sin compra no hay mascota (ver bloques/mascotas.js) */
+  if(window.MASCOTAS)instanciarMascota(o,SUP);
 }
 
 function insigniasHtml(a){return '<div class="ins">'+MISIONES.map(function(m){return '<span class="'+(m.ok(a)?'':'no')+'" title="'+m.nom+': '+m.desc+'">'+m.ic+' '+m.nom+'</span>'}).join('')+'</div>'}
@@ -1323,7 +1403,7 @@ window.__narr=function(){return NARR};
 function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+String(Math.floor(seg%3600/60)).padStart(2,'0')}
 function kv(l,v){return '<div class="row"><span>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+' %'}
-var FTABS=[['resumen','📋 Resumen'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos']];
+var FTABS=[['resumen','📋 Resumen'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos'],['mascota','🐾 Mascota']];
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
@@ -1374,6 +1454,7 @@ function ficha(i){
     if(meds.length)h+='<div class="medallas-row">'+meds.map(function(m){return '<span>'+MEDALLA_EMOJI[m.rango]+' '+m.etiqueta+'</span>'}).join('')+'</div>';
   }
   if(T==='objetos'){h+='<div class="sub">Los de escritorio aparecen solos al ganarlos; los accesorios se eligen en el personaje.</div><h4>🎁 Objetos · '+OBJETOS.filter(function(x){return x.ok(o)}).length+' / '+OBJETOS.length+'</h4>'+objetosHtml(o)}
+  if(T==='mascota'){if(window.MASCOTAS){h+=window.MASCOTAS.fichaHtml(o,ctxMascotas(o))}else{h+='<p class="sub">Mascotas no disponibles en este navegador.</p>'}}
   if(T==='personaje'){h+='<div id="edCont"></div>'}
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
   h+='</div><div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>')+
@@ -1381,6 +1462,7 @@ function ficha(i){
   c.innerHTML=h;c.hidden=false;
   if(T==='personaje')montarEditor($('edCont'));
   if(T==='retro')montarRetroSup(o,$('retroCont'));if(T==='acuerdos')montarRetroAsesor(o,$('retroCont'));
+  if(T==='mascota'&&window.MASCOTAS){var _mc=ctxMascotas(o);_mc.onCambio=function(){sincronizarClicMascota(o);ficha(i)};window.MASCOTAS.conectarFicha(c,o,_mc)}
   c.querySelector('.x').onclick=function(){c.hidden=true;fichaVista.i=-1;if(VISTA_PREV){foco.copy(VISTA_PREV.f);zoomObj=VISTA_PREV.z;VISTA_PREV=null}};
   Array.prototype.forEach.call(c.querySelectorAll('[data-ft]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-ft');ficha(i);var tb=$('tabBody');if(tb)c.scrollTop=0}});
   $('bReco').onclick=function(){var k=o.a.login||o.a.nombre,D=diaActual();if((D.vistos.reconocer||{})[k]){aviso('Ya reconociste hoy a '+(o.a.nombre||'').split(' ')[0]);return}registrar('reconocer',k);if(!window.__sinWebGL){o.salto=reloj.elapsedTime;emote(o,'🥰',2.2)}aviso('👏 Reconociste a '+(o.a.nombre||o.a.login).split(' ')[0])};
@@ -2095,7 +2177,8 @@ addEventListener('pointermove',function(e){if(!arr)return;var dx=e.clientX-arr.x
   foco.copy(arr.f).addScaledVector(right,-dx*k).addScaledVector(fwd,dy*k*1.3)});
 cv.addEventListener('pointermove',function(e){if(arr)return;v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hit=ray.intersectObjects(clicables).some(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});cv.style.cursor=hit?'pointer':'grab'});
 addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hsS=ray.intersectObjects(SALAS_CLIC);var hs0=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(!hs0.length&&hsS[0]&&!MODO_ASESOR){panelSala(hsS[0].object.userData.sala);arr=null;return}
-    var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];ficha(hs[0].object.userData.i);if(enfoque.camp&&enfoque.sel!==o)resaltar(o);o.salto=reloj.elapsedTime}}arr=null});
+    var hsM=ray.intersectObjects(clicMascotas).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hsM[0]){var oM=agentes[hsM[0].object.userData.i];fichaVista.tab='mascota';ficha(hsM[0].object.userData.i);trucoMascota(oM);if(enfoque.camp&&enfoque.sel!==oM)resaltar(oM);oM.salto=reloj.elapsedTime;arr=null;return}
+    var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];if(hs[0].object.userData.mascota){fichaVista.tab='mascota';ficha(hs[0].object.userData.i);trucoMascota(o)}else ficha(hs[0].object.userData.i);if(enfoque.camp&&enfoque.sel!==o)resaltar(o);o.salto=reloj.elapsedTime}}arr=null});
 cv.addEventListener('wheel',function(e){e.preventDefault();zoomObj=Math.min(3.5,Math.max(.6,zoomObj*(e.deltaY<0?1.12:1/1.12)))},{passive:false});
 $('bPausa').onclick=function(){pausa=!pausa;this.textContent=pausa?'▶ Seguir':'⏸ Pausa';this.classList.toggle('on',pausa)};
 $('bVel').onclick=function(){vel=vel===1?3:vel===3?8:1;this.textContent='⏩ x'+vel;if(ACT.ok){ACT.modo=vel===1&&ACT.dia===hoyCDMX().iso?'vivo':'repe';if(ACT.modo==='repe'&&minuto>hoyCDMX().min-1&&ACT.dia===hoyCDMX().iso)minuto=7*60;pintarModo()}};
@@ -2350,6 +2433,89 @@ function draw2D(){
 }
 if(window.__sinWebGL)_2dInit();
 
+/* ---------- MASCOTAS (v2.1+mascotas-navidad) ----------
+   Puente entre el piso TikTok y window.MASCOTAS (mascotas-sistema.js
+   v1.0.0, incrustado por build.py junto a los 4 lotes). Solo
+   presentación + juego: no toca cifras, misiones, guardas, semáforo,
+   desbloqueables, foto fija ni datos. Sin sonido.
+   - ctxMascotas(o): el ctx que pide el sistema, con los ayudantes
+     REALES del piso (puntosAsesor, esMentor, esElegible, avatarDe2
+     para la capa). Sin login no hay wallet ni mascota (lo decide el
+     sistema). La embajadora queda APAGADA (EMBAJADORA_ACTIVA:false).
+   - instanciarMascota(o,SUP): enganche al final de ponerObjetos(o),
+     tras calcular SUP. Guarda SUP en o._supMascota para que la ficha
+     pueda re-instanciar con la altura real del escritorio.
+   - sincronizarClicMascota(o): las mallas de la mascota activa van a
+     `clicables` (cursor) y a `clicMascotas` (raycast con prioridad, ver
+     abajo). Se reconstruyen desde cero con las mascotas actuales de
+     TODOS los asesores: al cambiar de mascota no quedan fantasmas
+     clicables de la anterior fuera de escena.
+   - POR QUÉ clicMascotas aparte: el proxy invisible de clic de la
+     persona es una caja de 2,4×4×2,4 u que cubre TODO el escritorio,
+     incluido el rincón de la mascota. Con un solo raycast contra
+     `clicables`, el proxy (más cercano a la cámara) siempre gana y la
+     mascota sería intocable. El handler de pointerup prueba primero
+     `clicMascotas` (solo mallas de mascota) y solo si no hay hit sigue
+     con el camino normal (ver build.py, 'mascotas-clic').
+   - trucoMascota(o): celebración (brinco + giro, 2 s) al picar la
+     mascota en 3D; la abre la ficha en la pestaña 🐾 Mascota el
+     handler de pointerup (ver build.py, 'mascotas-clic').
+   - acreditarMascotas(): 100 Patitas por ★ por periodo (DATA.mes),
+     una vez por periodo sin duplicar; la llama carga.js al cargar
+     (vivo y foto fija) y al actualizar en sitio. */
+function ctxMascotas(o){
+  return {THREE:THREE,ANIM:ANIM,SUP:(o&&o._supMascota)||1.2,tablero:'tiktok',agentes:agentes,
+    puntos:function(a){return puntosAsesor(a)},
+    esMentor:function(oo){return esMentor(oo)},
+    esElegible:function(a){return esElegible(a)},
+    tieneCapa:function(oo){try{var av=avatarDe2(oo);return !!(av&&av.acc==='capa')}catch(e){return false}}};
+}
+function sincronizarClicMascota(o){
+  if(typeof clicables==='undefined')return;
+  var k;
+  for(k=clicables.length-1;k>=0;k--){if(clicables[k]&&clicables[k].userData&&clicables[k].userData.mascota)clicables.splice(k,1)}
+  if(typeof clicMascotas!=='undefined')clicMascotas.length=0;
+  agentes.forEach(function(q){
+    if(q&&q.mascota&&q.mascota.grupo){var idx=agentes.indexOf(q);try{q.mascota.grupo.traverse(function(x){if(x.isMesh){x.userData.i=idx;x.userData.mascota=true;clicables.push(x);if(typeof clicMascotas!=='undefined')clicMascotas.push(x)}})}catch(e){}}
+  });
+}
+function instanciarMascota(o,SUP){
+  if(!window.MASCOTAS||!o||!o.g)return null;
+  o._supMascota=SUP;
+  var m=null;
+  try{m=window.MASCOTAS.instanciar(o,ctxMascotas(o))}catch(e){return null}
+  sincronizarClicMascota(o);
+  return m;
+}
+function trucoMascota(o){
+  if(!window.MASCOTAS||!o||!o.mascota)return;
+  try{window.MASCOTAS.celebrar(o,ctxMascotas(o))}catch(e){}
+}
+/* Depuración (como window.__piso / window.__festejar del piso): estado
+   del registro de clics de mascotas, para el harness de verificación. */
+window.__mascotasDebug=function(){
+  var ms=[];
+  agentes.forEach(function(q){if(q&&q.mascota&&q.mascota.grupo)ms.push({login:q.a.login,slot:q.mascota.slot,hijos:q.mascota.grupo.children.length})});
+  return {clicMascotas:(typeof clicMascotas!=='undefined'?clicMascotas.length:-1),clicables:clicables.length,mascotas:ms};
+};
+/* Raycast real (misma cámara y mismo array que el handler de
+   pointerup): para el harness — si esto pega y el clic no, el problema
+   está en las coordenadas del evento, no en el raycast. */
+window.__mascotasRaycast=function(nx,ny){
+  try{
+    var rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),cam);
+    return rc.intersectObjects(clicMascotas).map(function(h){return {d:+h.distance.toFixed(2),i:h.object.userData.i,m:!!h.object.userData.mascota}});
+  }catch(e){return 'ERR '+e.message}
+};
+function acreditarMascotas(){
+  if(!window.MASCOTAS||!DATA||!DATA.mes||!agentes||!agentes.length)return;
+  var periodo=DATA.mes;
+  agentes.forEach(function(o){
+    var login=o.a&&o.a.login;if(!login)return;
+    try{window.MASCOTAS.acreditar(login,puntosAsesor(o.a),periodo,o,ctxMascotas(o))}catch(e){}
+  });
+}
+
 /* ---------- CARGA con reintento y actualización automática ----------
    Si falla: reintenta solo (15 s, 30 s, 60 s… máx. 5 min) y ofrece botón.
    Si carga: se vuelve a pedir cada cadenciaMinutos del JSON (60 por
@@ -2365,6 +2531,7 @@ function errorCarga(e){
     /* Sin conexión: se pinta la foto fija y se sigue reintentando en vivo por detrás. */
     var d=JSON.parse(JSON.stringify(FOTO_FIJA_JSON));d.por_asesor=normalizarTikTok(d);d.fuente='foto';
     DATA=d;var hay=window.__sinWebGL?construir2D(d)!==false:construir(d)!==false;montarDesbloqueables();hud(d);aplicarMedallas();armarTips(d);if(!window.__sinWebGL)tick();if(!window.__sinWebGL)aplicarDecor();diaActual();pintarNivel();
+    acreditarMascotas();
     cargarAux().catch(function(){}); /* auxiliares (v2.1): inicializa AUX también en foto fija, para que las salas no muestren el «Cargando…» */
     var t=$('toast');t.style.display='';t.textContent=(d.mes||'')+' · '+d.por_asesor.length+' asesores · foto fija 1–19 oct 2026 (sin conexión) · estados animados (simulados)';
     window.__tiktokVivo={estado:'foto',actualizadoISO:d.actualizadoISO};if(window.__resolverTiktokVivo)window.__resolverTiktokVivo(window.__tiktokVivo);
@@ -2378,7 +2545,7 @@ function actualizarEnSitio(d){
   var lista=normalizarTikTok(d);
   var porLogin={};lista.forEach(function(a){porLogin[a.login||a.nombre]=a});
   agentes.forEach(function(o){var n=porLogin[o.a.login||o.a.nombre];if(n)o.a=n});
-  DATA=d;DATA.por_asesor=lista;montarDesbloqueables();hud(d);aplicarMedallas();TIPS.length=0;armarTips(d);pintarNivel();
+  DATA=d;DATA.por_asesor=lista;montarDesbloqueables();hud(d);aplicarMedallas();TIPS.length=0;armarTips(d);pintarNivel();acreditarMascotas();
   if(!$('diag').hidden)abrirMando();if(enfoque.camp&&!window.__sinWebGL)ordenarYFormar();if(enfoque.camp&&window.__sinWebGL){enfoque.lista=ordenar(enfoque.camp,enfoque.met);panelRanking();draw2D()}if(!$('mis').hidden)(SALA_ABIERTA?panelSala(SALA_ABIERTA):panelMisiones());
 }
 function cargar(){
@@ -2388,7 +2555,7 @@ function cargar(){
     reintento=15;var primera=!DATA;
     if(!primera){if(firmar(d)!==firmar(DATA)){location.reload();return}actualizarEnSitio(d)}
     else{
-      DATA=d;var hay=window.__sinWebGL?construir2D(d)!==false:construir(d)!==false;montarDesbloqueables();hud(d);aplicarMedallas();armarTips(d);if(!window.__sinWebGL)tick();if(!window.__sinWebGL)aplicarDecor();diaActual();pintarNivel();if(MODO_ASESOR){iniciarAsesor()}else setTimeout(ingresoDelDia,2500);
+      DATA=d;var hay=window.__sinWebGL?construir2D(d)!==false:construir(d)!==false;montarDesbloqueables();hud(d);aplicarMedallas();armarTips(d);if(!window.__sinWebGL)tick();if(!window.__sinWebGL)aplicarDecor();diaActual();pintarNivel();acreditarMascotas();if(MODO_ASESOR){iniciarAsesor()}else setTimeout(ingresoDelDia,2500);
       /* auxiliares del periodo (v2.1): el stub resuelve vacío de inmediato;
          si el canal enfocado agrupa por un aux, se reordena al resolver. */
       cargarAux().then(function(){if(enfoque.camp&&METRICAS[enfoque.met].aux)ordenarYFormar()}).catch(function(){});
@@ -2400,7 +2567,2214 @@ function cargar(){
     clearTimeout(timerCarga);timerCarga=setTimeout(cargar,Math.max(5,+d.cadenciaMinutos||60)*60000);
   }).catch(errorCarga);
 }
+window.__pisoAPI={THREE:THREE,scene:scene,mundo:mundo,agentes:agentes,ANIM:ANIM,ROOM:ROOM,AW:AW,ISLAS:ISLAS,ponerObjetos:ponerObjetos,avatarDe2:avatarDe2,matC:matC,etiqueta:etiqueta};
 cargar();
+})();
+</script>
+<script>
+/* TEMA NAVIDAD por defecto: el visitante nuevo arranca en Navidad;
+   si ya hay llave guardada se respeta; el interruptor permite
+   volver a General y eso persiste. Va ANTES del bloque del tema. */
+try{if(!localStorage.getItem('piso.tema.v1'))localStorage.setItem('piso.tema.v1','navidad')}catch(e){}
+</script>
+<script>
+/* MASCOTAS/NAVIDAD — lote 1/4 perros-gatos (10182 B, sha1 075fca3d) — incrustado por build.py; fuente en staging, no editar aquí */
+/* MASCOTAS — PERROS Y GATOS (lote 1 de 4 del proyecto de mascotas del Piso 3D).
+   12 mascotas procedurales Three.js, geometría 100% original (sin assets copiados).
+   Cada entrada: {id, nom, slot, tam, build(), animar(t, g)}.
+   - slot: 'esc' (escritorio), 'hombro', 'suelo' o 'aire'. Origen del grupo en y=0
+     (superficie donde se apoya: escritorio o suelo). El animal mira hacia -z,
+     igual que el frente de las personas del catálogo.
+   - tam: altura total aproximada en unidades del piso (la geometría se construye
+     a esa escala; el piso puede usar tam para escalar/posicionar).
+   - build(): devuelve un THREE.Group con las partes animables en g.userData
+     (cola, cabeza, cuerpo, orejas, ojos, baseCuerpo).
+   - animar(t, g): comportamiento idle — meneo de cola, giro de cabeza,
+     respiración, parpadeo, meneo de orejas. t en segundos.
+   Sin precios (los define el agente de economía). Sin datos ni misiones.
+*/
+(function(){
+var T=THREE;
+function M(c,o){var m=new T.MeshStandardMaterial({color:c,roughness:.85});if(o)for(var k in o)m[k]=o[k];return m;}
+function G(){return new T.Group();}
+function mesh(g,geo,c,x,y,z,rx,ry,rz){var m=new T.Mesh(geo,c.isMaterial?c:M(c));m.position.set(x||0,y||0,z||0);m.rotation.set(rx||0,ry||0,rz||0);g.add(m);return m;}
+function box(g,w,h,d,c,x,y,z,rx,ry,rz){return mesh(g,new T.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz);}
+function cyl(g,rt,rb,h,s,c,x,y,z,rx,ry,rz){return mesh(g,new T.CylinderGeometry(rt,rb,h,s),c,x,y,z,rx,ry,rz);}
+function sph(g,r,c,x,y,z,ws,hs){return mesh(g,new T.SphereGeometry(r,ws||10,hs||8),c,x,y,z);}
+function cone(g,r,h,s,c,x,y,z,rx,ry,rz){return mesh(g,new T.ConeGeometry(r,h,s||8),c,x,y,z,rx,ry,rz);}
+function tor(g,r,t,c,x,y,z,rx,ry,rz,arc){return mesh(g,new T.TorusGeometry(r,t,6,14,arc==null?Math.PI*2:arc),c,x,y,z,rx,ry,rz);}
+var NEGRO=0x1a1a1a, BLANCO=0xf5f5f0, ROSA=0xe8a0a0;
+
+/* ---------- animación idle compartida ---------- */
+function animarMascota(t,g,v){
+  var u=g.userData; if(!u) return;
+  v=v||{};
+  var wag=v.meneo||6, amp=v.amp==null?0.45:v.amp;
+  if(u.cola) u.cola.rotation.y=Math.sin(t*wag)*amp;
+  if(u.cabeza) u.cabeza.rotation.y=Math.sin(t*0.55+(v.fase||0))*0.28;
+  if(u.cuerpo&&u.baseCuerpo){var b=u.baseCuerpo;u.cuerpo.scale.set(b.x,b.y*(1+0.03*Math.sin(t*2)),b.z);}
+  if(u.ojos){var bl=(Math.sin(t*0.8)>0.985)?0.15:1;u.ojos.forEach(function(o){o.scale.y=bl;});}
+  if(u.orejas){u.orejas.forEach(function(e,i){e.rotation.x=0.08*Math.sin(t*3.1+i*2.1);});}
+}
+
+/* ---------- constructor genérico de perro (cuadrúpedo de pie) ---------- */
+/* P: r (radio cuerpo), legH (alto patas), largo (factor largo cuerpo),
+   cuerpo, panza, cabeza, hocico, oreja ('punta'|'caida'|'grande'),
+   orejaCol, cola ('recta'|'rizo'), colaCol, mascara, silla, manchas [[x,z]...],
+   hr (radio cabeza), ojoCol */
+function perro(g,P){
+  var u=g.userData;
+  var r=P.r, legH=P.legH, L=r*2.2*(P.largo||1);
+  var cy=legH+r*0.92; /* centro del cuerpo */
+  var cuerpo=sph(g,r,P.cuerpo,0,cy,0);
+  cuerpo.scale.set(1,0.92,L/(2*r)); u.cuerpo=cuerpo;
+  u.baseCuerpo={x:1,y:0.92,z:L/(2*r)};
+  sph(g,r*0.92,P.panza||P.cuerpo,0,cy-r*0.25,0).scale.set(0.85,0.7,L/(2*r)*0.9);
+  var px=r*0.55, pz=L*0.32;
+  [[-px,-pz],[px,-pz],[-px,pz],[px,pz]].forEach(function(p){
+    cyl(g,r*0.22,r*0.26,legH,8,P.patas||P.cuerpo,p[0],legH/2,p[1]);
+    sph(g,r*0.24,P.patas||P.cuerpo,p[0],r*0.24,p[1]);
+  });
+  var cabeza=G(); cabeza.position.set(0,cy+r*0.55,-L/2-r*0.25); g.add(cabeza); u.cabeza=cabeza;
+  var hr=P.hr||r*0.62;
+  sph(cabeza,hr,P.cabeza||P.cuerpo,0,0,0);
+  if(P.mascara){var mk=sph(cabeza,hr*0.72,P.mascara,0,-hr*0.08,-hr*0.4);mk.scale.set(1,0.85,0.55);}
+  box(cabeza,hr*0.9,hr*0.55,hr*0.9,P.hocico||P.cabeza||P.cuerpo,0,-hr*0.15,-hr*0.85);
+  sph(cabeza,hr*0.22,NEGRO,0,-hr*0.05,-hr*1.28);
+  var ojos=[];
+  [-1,1].forEach(function(s){
+    ojos.push(sph(cabeza,hr*0.13,P.ojoCol||NEGRO,s*hr*0.42,hr*0.25,-hr*0.78));
+  });
+  u.ojos=ojos;
+  var orejas=[];
+  if(P.oreja==='punta'){
+    [-1,1].forEach(function(s){
+      orejas.push(cone(cabeza,hr*0.32,hr*0.95,4,P.orejaCol||P.cuerpo,s*hr*0.55,hr*0.85,0,0,0,-s*0.25));
+    });
+  }else if(P.oreja==='grande'){
+    [-1,1].forEach(function(s){
+      orejas.push(cone(cabeza,hr*0.4,hr*1.5,4,P.orejaCol||P.cuerpo,s*hr*0.6,hr*1.0,0,0,0,-s*0.3));
+    });
+  }else{ /* caída */
+    [-1,1].forEach(function(s){
+      var e=sph(cabeza,hr*0.3,P.orejaCol||P.cuerpo,s*hr*0.75,hr*0.1,0);
+      e.scale.set(0.45,1.15,0.8); orejas.push(e);
+    });
+  }
+  u.orejas=orejas;
+  var cola=G(); cola.position.set(0,cy+r*0.55,L/2); g.add(cola); u.cola=cola;
+  if(P.cola==='rizo'){
+    tor(cola,r*0.28,r*0.09,P.colaCol||P.cuerpo,0,r*0.35,0.05,0,0,0,Math.PI*1.5);
+  }else{
+    cyl(cola,r*0.09,r*0.06,r*0.9,6,P.colaCol||P.cuerpo,0,r*0.35,0.1,0.5,0,0);
+  }
+  if(P.silla){var s2=sph(g,r*0.95,P.silla,0,cy+r*0.3,0.05);s2.scale.set(0.95,0.55,L/(2*r)*0.8);}
+  if(P.manchas){P.manchas.forEach(function(m){
+    var s=sph(g,r*0.22,NEGRO,m[0],cy+r*0.82,m[1]); s.scale.set(1,0.35,1);
+  });}
+  return g;
+}
+
+/* ---------- constructor genérico de gato (sentado) ---------- */
+/* P: rb (radio cuerpo), cuerpo, cabeza, pecho, patas, orejaCol, ojoCol,
+   colaCol, caraOscura, rayas (color), esponjado, orejaGrande, arrugas */
+function gato(g,P){
+  var u=g.userData;
+  var rb=P.rb;
+  var cuerpo=sph(g,rb,P.cuerpo,0,rb*1.25,0);
+  cuerpo.scale.set(0.95,1.25,0.9); u.cuerpo=cuerpo;
+  u.baseCuerpo={x:0.95,y:1.25,z:0.9};
+  sph(g,rb*0.7,P.pecho||P.cuerpo,0,rb*1.15,-rb*0.55);
+  [-1,1].forEach(function(s){
+    cyl(g,rb*0.16,rb*0.18,rb*0.9,6,P.patas||P.cuerpo,s*rb*0.35,rb*0.45,-rb*0.55);
+    sph(g,rb*0.17,P.patas||P.cuerpo,s*rb*0.35,0.03,-rb*0.62);
+  });
+  var cabeza=G(); cabeza.position.set(0,rb*2.8,0); g.add(cabeza); u.cabeza=cabeza;
+  var hr=rb*0.62;
+  sph(cabeza,hr,P.cabeza||P.cuerpo,0,0,0);
+  if(P.esponjado){
+    [-1,1].forEach(function(s){
+      sph(cabeza,hr*0.5,P.cuerpo,s*hr*0.6,-hr*0.15,-hr*0.1);
+    });
+    sph(g,rb*0.55,P.cuerpo,0,rb*1.15,-rb*0.5);
+  }
+  var orejas=[];
+  var er=P.orejaGrande?hr*0.5:hr*0.34, eh=P.orejaGrande?hr*1.2:hr*0.8;
+  [-1,1].forEach(function(s){
+    orejas.push(cone(cabeza,er,eh,4,P.orejaCol||P.cabeza||P.cuerpo,s*hr*0.55,hr*0.75,0,0,0,-s*0.2));
+    cone(cabeza,er*0.5,eh*0.55,4,ROSA,s*hr*0.55,hr*0.7,-hr*0.05,0,0,-s*0.2);
+  });
+  u.orejas=orejas;
+  var ojos=[];
+  [-1,1].forEach(function(s){
+    ojos.push(sph(cabeza,hr*0.14,P.ojoCol||0x2a9d3a,s*hr*0.38,hr*0.12,-hr*0.82));
+    sph(cabeza,hr*0.05,NEGRO,s*hr*0.38,hr*0.12,-hr*0.93);
+  });
+  u.ojos=ojos;
+  cone(cabeza,hr*0.12,hr*0.15,4,0xd96a7a,0,-hr*0.12,-hr*0.9,-Math.PI/2+0.3,0,0);
+  [-1,1].forEach(function(s){
+    for(var i=0;i<3;i++){
+      cyl(cabeza,0.006,0.006,hr*0.9,4,0xdddddd,s*hr*0.5,-hr*0.1+i*hr*0.12,-hr*0.85,0,0,s*(Math.PI/2-0.15));
+    }
+  });
+  if(P.caraOscura){var m2=sph(cabeza,hr*0.75,P.caraOscura,0,-hr*0.1,-hr*0.35);m2.scale.set(1,0.85,0.6);}
+  if(P.arrugas){
+    [rb*2.0,rb*2.2].forEach(function(y){
+      tor(g,rb*0.58,0.008,0xd89a7a,0,y,0,Math.PI/2,0,0);
+    });
+  }
+  var cola=G(); cola.position.set(0,rb*0.25,0); g.add(cola); u.cola=cola;
+  tor(cola,rb*0.85,P.esponjado?rb*0.2:rb*0.14,P.colaCol||P.cuerpo,0,0,0,Math.PI/2,0,0,Math.PI*1.3);
+  if(P.rayas){
+    for(var k=0;k<5;k++){
+      box(g,rb*1.5,rb*0.12,rb*0.06,P.rayas,0,rb*(1.0+k*0.3),rb*0.35);
+      box(cabeza,hr*0.3,hr*0.1,hr*0.06,P.rayas,0,hr*0.75,-hr*0.2);
+    }
+    cyl(cola,rb*0.1,rb*0.1,rb*0.5,6,P.rayas,rb*0.8,rb*0.3,0,0,0,Math.PI/2);
+  }
+  return g;
+}
+
+var L=[];
+function R(id,nom,slot,tam,fn,vel){
+  L.push({id:id,nom:nom,slot:slot,tam:tam,
+    build:function(){var g=G();fn(g);return g;},
+    animar:function(t,g){animarMascota(t,g,vel||{});}});
+}
+
+/* ---------- PERROS (7) ---------- */
+R('mascota-labrador','Perro labrador','suelo',0.55,function(g){
+  perro(g,{r:0.14,legH:0.18,cuerpo:0xd9a441,panza:0xe8c878,oreja:'caida',orejaCol:0xc08a30,cola:'recta',hr:0.095});
+},{meneo:5,amp:0.5});
+R('mascota-chihuahua','Perro chihuahua','esc',0.20,function(g){
+  perro(g,{r:0.055,legH:0.07,cuerpo:0xc98a4b,panza:0xe0b184,oreja:'grande',cola:'rizo',hr:0.045});
+},{meneo:9,amp:0.6});
+R('mascota-pug','Perro pug','suelo',0.35,function(g){
+  perro(g,{r:0.11,legH:0.09,cuerpo:0xd8b58a,mascara:0x2a2a2a,oreja:'caida',orejaCol:0x2a2a2a,cola:'rizo',hr:0.085});
+},{meneo:7,amp:0.4});
+R('mascota-pastor-aleman','Perro pastor alemán','suelo',0.62,function(g){
+  perro(g,{r:0.15,legH:0.20,cuerpo:0xb98a4e,silla:0x2a2a2a,hocico:0x2a2a2a,oreja:'punta',cola:'recta',hr:0.10});
+},{meneo:4,amp:0.35});
+R('mascota-husky','Perro husky','suelo',0.58,function(g){
+  perro(g,{r:0.145,legH:0.19,cuerpo:0x8a8f96,panza:0xf0f0f0,cabeza:0xf0f0f0,oreja:'punta',cola:'rizo',hr:0.095,ojoCol:0x3a7bd5});
+},{meneo:6,amp:0.5});
+R('mascota-dalmata','Perro dálmata','suelo',0.55,function(g){
+  perro(g,{r:0.14,legH:0.18,cuerpo:BLANCO,oreja:'caida',orejaCol:NEGRO,cola:'recta',colaCol:NEGRO,hr:0.095,
+    manchas:[[0.05,-0.10],[-0.06,0.05],[0.02,0.15],[-0.03,-0.18],[0.08,0.02],[-0.08,-0.05],[0.0,0.22],[0.06,-0.20]]});
+},{meneo:6,amp:0.5});
+R('mascota-salchicha','Perro salchicha','suelo',0.30,function(g){
+  perro(g,{r:0.085,legH:0.06,largo:1.6,cuerpo:0x8a5a2e,oreja:'caida',orejaCol:0x6a421e,cola:'recta',hr:0.06});
+},{meneo:8,amp:0.55});
+
+/* ---------- GATOS (5, sentados) ---------- */
+R('mascota-gato-siames','Gato siamés','esc',0.26,function(g){
+  gato(g,{rb:0.075,cuerpo:0xf5e9d0,cabeza:0xf5e9d0,caraOscura:0x4a3226,orejaCol:0x4a3226,patas:0x4a3226,colaCol:0x4a3226,ojoCol:0x3a7bd5});
+},{meneo:3,amp:0.3});
+R('mascota-gato-persa','Gato persa','esc',0.30,function(g){
+  gato(g,{rb:0.085,cuerpo:0xe8e8e8,cabeza:0xe8e8e8,esponjado:true,ojoCol:0xd98a2a});
+},{meneo:2,amp:0.25});
+R('mascota-gato-naranja','Gato naranja atigrado','esc',0.26,function(g){
+  gato(g,{rb:0.075,cuerpo:0xe8963c,rayas:0xb96a1e,ojoCol:0x2a9d3a});
+},{meneo:4,amp:0.35});
+R('mascota-gato-negro','Gato negro','esc',0.26,function(g){
+  gato(g,{rb:0.075,cuerpo:NEGRO,cabeza:NEGRO,ojoCol:0x7dd83a});
+},{meneo:4,amp:0.35});
+R('mascota-gato-esfinge','Gato esfinge','esc',0.25,function(g){
+  gato(g,{rb:0.07,cuerpo:0xe8b89a,cabeza:0xe8b89a,orejaGrande:true,arrugas:true,ojoCol:0x3a7bd5});
+},{meneo:3,amp:0.3});
+
+window.CATALOGO_MASCOTAS_PERROS_GATOS=L;
+window.MASCOTAS_PERROS_GATOS=L;
+})();
+</script>
+<script>
+/* MASCOTAS/NAVIDAD — lote 2/4 aves (12840 B, sha1 aab5ec36) — incrustado por build.py; fuente en staging, no editar aquí */
+/* MASCOTAS · AVES — Piso 3D simulador (procedural, original)
+   12 aves · registro window.CATALOGO_AVES
+   Patrón: mismo que catalogo-ampliado (camisas.js): IIFE, THREE global,
+   helpers M/mesh, flatShading, low-poly. Toda la geometría es procedural
+   y original — nada copiado. Sin precios (los define el agente de economía).
+   slot: 'esc' (escritorio) | 'hombro' (posada) | 'suelo' | 'aire' (vuela)
+   tam: escala recomendada al instanciar (el build devuelve tamaño unidad).
+   animar(g,t): comportamiento idle (aleteo, giro de cabeza, revoloteo, canto).
+   El ave mira hacia +z; y=0 es el apoyo (patas / perchero).
+*/
+(function(){
+var T=THREE;
+function M(col,o){var m=new T.MeshStandardMaterial({color:col,roughness:.8,flatShading:true});if(o)for(var k in o)m[k]=o[k];return m;}
+function mesh(g,m,x,y,z){var o=new T.Mesh(g,m);o.position.set(x||0,y||0,z||0);return o;}
+function G(){return new T.Group();}
+function elip(mat,rx,ry,rz,x,y,z){var m=mesh(new T.SphereGeometry(1,10,8),mat,x,y,z);m.scale.set(rx,ry,rz);return m;}
+/* pico: cono con la punta hacia +z; gancho=true añade uña curvada hacia abajo */
+function pico(g,mat,x,y,z,len,r,gancho){
+  var b=mesh(new T.ConeGeometry(r,len,8),mat,x,y,z);b.rotation.x=Math.PI/2;g.add(b);
+  if(gancho){var h=mesh(new T.ConeGeometry(r*.55,r*1.6,8),M(0x2a2a2a),x,y-r*.4,z+len/2);h.rotation.x=Math.PI;g.add(h);}
+  return b;}
+function pata(g,mat,x){var p=mesh(new T.CylinderGeometry(.014,.014,.09,6),mat,x,.045,0);g.add(p);
+  g.add(mesh(new T.BoxGeometry(.06,.015,.08),mat,x,.008,.02));return p;}
+/* ala: pivote en el hombro; la malla se extiende hacia fuera para aletear */
+function ala(g,mat,s,y,len,ancho,transp){
+  var piv=G();piv.position.set(s*.14,y,0);g.add(piv);
+  var mm=transp?M(0xdfefff,{transparent:true,opacity:.45}):mat;
+  var w=mesh(new T.SphereGeometry(1,8,6),mm,s*len/2,-.02,0);w.scale.set(len/2,.05,ancho||.14);piv.add(w);return piv;}
+function cola(g,mat,len,w){
+  var piv=G();piv.position.set(0,.2,-.16);g.add(piv);
+  var t=mesh(new T.BoxGeometry(w||.1,.02,len),mat,0,0,-len/2);piv.add(t);return piv;}
+function ojos(cab,r,z0){z0=z0==null?.085:z0;var out=[];
+  [-1,1].forEach(function(s){
+    var e=mesh(new T.SphereGeometry(r,8,6),M(0xffffff),s*.055,.02,z0);cab.add(e);
+    var q=mesh(new T.SphereGeometry(r*.5,6,5),M(0x111111),s*.055,.02,z0+r*.85);cab.add(q);
+    out.push(e,q);});
+  return out;}
+/* cuerpo base de ave posada: patas, cuerpo, pecho, cabeza (grupo), pico, alas, cola */
+function pajaro(o){
+  var g=G(),u=g.userData;
+  if(o.patas!==false){pata(g,M(o.pata||0xd88f3a),-.05);pata(g,M(o.pata||0xd88f3a),.05);}
+  var mb=o.brillo?M(o.cuerpo,{roughness:.35,metalness:.25}):M(o.cuerpo);
+  g.add(elip(mb,.16,.2,.15,0,.26,0));
+  if(o.pecho)g.add(elip(M(o.pecho),.12,.15,.1,0,.25,.06));
+  var cab=G();cab.position.set(0,.46,0);g.add(cab);u.cabeza=cab;
+  cab.add(elip(M(o.cabeza||o.cuerpo),.11,.11,.105,0,0,0));
+  u.ojos=ojos(cab,o.ojoR||.028,o.ojoZ);
+  u.pico=pico(cab,M(o.pico),0,-.01,.085+(o.picoLen||.09)/2,o.picoLen||.09,o.picoR||.03,o.picoGancho);
+  u.alaI=ala(g,M(o.ala||o.cuerpo),-1,.3,o.alaLen||.3,o.alaAncho,o.alaTransp);
+  u.alaD=ala(g,M(o.ala||o.cuerpo),1,.3,o.alaLen||.3,o.alaAncho,o.alaTransp);
+  u.cola=cola(g,M(o.cola||o.cuerpo),o.colaLen||.22,o.colaAncho);
+  return g;}
+/* helpers de animación */
+function aleteo(u,t,vel,amp){var f=.12+amp*Math.sin(t*vel);u.alaI.rotation.z=-f;u.alaD.rotation.z=f;}
+function giroCabeza(u,t,vel,amp){u.cabeza.rotation.y=Math.sin(t*vel)*amp;}
+function meneoCola(u,t,vel,amp){u.cola.rotation.y=Math.sin(t*vel)*amp;}
+function canto(u,t,vel){u.pico.rotation.x=Math.PI/2+Math.max(0,Math.sin(t*vel))*.3;}
+
+var L=[];
+function R(id,nom,slot,tam,colores,fn,an){L.push({id:id,nom:nom,cat:'mascota',slot:slot,tam:tam,colores:colores,build:function(c){return fn(c);},animar:an});}
+
+/* 1 — LORO (hombro, verde, frente roja, pico curvo) */
+R('mascota-loro','Loro','hombro',0.8,[0x2fae4a,0x1e7d33,0xe8442e,0xffa726],function(){
+  var g=pajaro({cuerpo:0x2fae4a,pecho:0x7ed957,ala:0x1e7d33,cola:0x2f7fb8,pico:0xffa726,picoLen:.1,picoR:.032,picoGancho:true,colaLen:.26});
+  g.userData.cabeza.add(elip(M(0xe8442e),.06,.04,.03,0,.07,.08));
+  return g;},
+function(g,t){var u=g.userData;giroCabeza(u,t,.7,.6);aleteo(u,t,1.2,.22);canto(u,t,3);meneoCola(u,t,.9,.15);});
+
+/* 2 — GUACAMAYA (hombro, roja/azul, cara blanca, cola larga bicolor) */
+R('mascota-guacamaya','Guacamaya','hombro',1.0,[0xd7263d,0x1e56c8,0xffd23c,0xf5f0e6],function(){
+  var g=pajaro({cuerpo:0xd7263d,pecho:0xe8442e,ala:0x1e56c8,cola:0xd7263d,pico:0xf5f0e6,picoLen:.11,picoR:.035,picoGancho:true,colaLen:.34,alaLen:.34});
+  var u=g.userData;
+  [-1,1].forEach(function(s){u.cabeza.add(elip(M(0xf5f0e6),.045,.05,.02,s*.06,.01,.08));});
+  u.cola.add(mesh(new T.BoxGeometry(.1,.02,.1),M(0x1e56c8),0,0,-.36));
+  [-1,1].forEach(function(s){var a=mesh(new T.SphereGeometry(1,8,6),M(0xffd23c),s*.16,.28,0);a.scale.set(.1,.03,.12);g.add(a);});
+  return g;},
+function(g,t){var u=g.userData;aleteo(u,t,1,.35);meneoCola(u,t,.8,.2);giroCabeza(u,t,.5,.4);u.cabeza.rotation.x=Math.sin(t*.9)*.08;});
+
+/* 3 — PERIQUITO (escritorio, verde/azul, rayas en la coronilla, saltarín) */
+R('mascota-periquito','Periquito','esc',0.55,[0x7ed957,0x4fc3f7,0xffd23c,0x222222],function(){
+  var g=pajaro({cuerpo:0x7ed957,pecho:0x4fc3f7,ala:0x5bbf3f,cola:0x4fc3f7,pico:0xffd23c,picoLen:.06,picoR:.022,colaLen:.2,alaLen:.24});
+  var u=g.userData;
+  [-.03,0,.03].forEach(function(x){var r=mesh(new T.BoxGeometry(.012,.006,.07),M(0x222222),x,.1,-.01);r.rotation.x=-.3;u.cabeza.add(r);});
+  return g;},
+function(g,t){var u=g.userData;g.position.y=Math.abs(Math.sin(t*6))*.04;giroCabeza(u,t,2.3,.8);meneoCola(u,t,2,.2);aleteo(u,t,3,.12);});
+
+/* 4 — BÚHO (escritorio, ojos enormes, penachos, parpadea) */
+R('mascota-buho','Búho','esc',0.7,[0x8a5a33,0xe8dcc0,0x5a3a22,0xffa726],function(){
+  var g=pajaro({cuerpo:0x8a5a33,pecho:0xe8dcc0,ala:0x5a3a22,cola:0x8a5a33,pico:0xffa726,picoLen:.05,picoR:.02,alaLen:.26,colaLen:.12,ojoR:.05});
+  var u=g.userData;
+  [-1,1].forEach(function(s){var c=mesh(new T.ConeGeometry(.03,.09,6),M(0x5a3a22),s*.07,.12,0);c.rotation.z=-s*.3;u.cabeza.add(c);});
+  return g;},
+function(g,t){var u=g.userData;u.cabeza.rotation.y=Math.sin(t*.5)*.9;
+  var parp=Math.sin(t*1.1)>.97?.12:1;u.ojos.forEach(function(e){e.scale.y=parp;});
+  aleteo(u,t,.8,.08);});
+
+/* 5 — TUCÁN (hombro, pico enorme naranja con punta negra y banda azul) */
+R('mascota-tucan','Tucán','hombro',0.9,[0x1a1a1a,0xffffff,0xff7b00,0x2f7fb8],function(){
+  var g=pajaro({cuerpo:0x1a1a1a,pecho:0xffffff,ala:0x1a1a1a,cola:0x1a1a1a,pico:0xff7b00,picoLen:.3,picoR:.05,alaLen:.3,colaLen:.24});
+  var u=g.userData;
+  var pt=mesh(new T.ConeGeometry(.02,.08,8),M(0x111111),0,-.01,.36);pt.rotation.x=Math.PI/2;u.cabeza.add(pt);
+  var bd=mesh(new T.CylinderGeometry(.055,.055,.025,10),M(0x2f7fb8),0,-.01,.12);bd.rotation.x=Math.PI/2;u.cabeza.add(bd);
+  [-1,1].forEach(function(s){u.cabeza.add(mesh(new T.TorusGeometry(.045,.012,6,12),M(0x2f7fb8),s*.055,.02,.085));});
+  return g;},
+function(g,t){var u=g.userData;giroCabeza(u,t,.8,.5);u.pico.rotation.x=Math.PI/2+Math.sin(t*1.5)*.12;meneoCola(u,t,1.4,.25);});
+
+/* 6 — PINGÜINO (suelo, panza blanca, aletas, camina bamboleándose) */
+R('mascota-pinguino','Pingüino','suelo',0.9,[0x1a1a1a,0xffffff,0xff8c1a],function(){
+  var g=G(),u=g.userData;
+  g.add(elip(M(0x1a1a1a),.17,.27,.15,0,.3,0));
+  g.add(elip(M(0xffffff),.13,.2,.1,0,.28,.07));
+  var cab=G();cab.position.set(0,.58,0);g.add(cab);u.cabeza=cab;
+  cab.add(elip(M(0x1a1a1a),.11,.11,.105,0,0,0));
+  [-1,1].forEach(function(s){cab.add(elip(M(0xffffff),.035,.045,.02,s*.05,.03,.085));});
+  u.ojos=ojos(cab,.02,.1);
+  u.pico=pico(cab,M(0xff8c1a),0,-.02,.12,.07,.025);
+  u.alaI=ala(g,M(0x1a1a1a),-1,.38,.22,.1);
+  u.alaD=ala(g,M(0x1a1a1a),1,.38,.22,.1);
+  [-1,1].forEach(function(s){g.add(mesh(new T.BoxGeometry(.07,.015,.1),M(0xff8c1a),s*.06,.008,.03));});
+  return g;},
+function(g,t){var u=g.userData;g.rotation.z=Math.sin(t*2)*.07;g.position.x=Math.sin(t*2)*.02;
+  var f=.25+.15*Math.sin(t*2);u.alaI.rotation.z=-f;u.alaD.rotation.z=f;giroCabeza(u,t,.9,.4);});
+
+/* 7 — PAVO REAL (suelo, cuello largo, abanico de 7 plumas con ocelos) */
+R('mascota-pavo-real','Pavo real','suelo',1.1,[0x1e56c8,0x2fae4a,0xffd23c,0x7b2cbf],function(){
+  var g=G(),u=g.userData;
+  g.add(elip(M(0x1e56c8),.16,.18,.15,0,.26,0));
+  var cuello=mesh(new T.CylinderGeometry(.04,.05,.24,8),M(0x2fae4a),0,.44,.02);cuello.rotation.x=.15;g.add(cuello);
+  var cab=G();cab.position.set(0,.58,.05);g.add(cab);u.cabeza=cab;
+  cab.add(elip(M(0x1e56c8),.08,.08,.075,0,0,0));
+  u.ojos=ojos(cab,.02);
+  u.pico=pico(cab,M(0x333333),0,-.01,.09,.06,.02);
+  for(var i=-1;i<=1;i++){var v=mesh(new T.CylinderGeometry(.006,.006,.09,5),M(0x1e56c8),i*.03,.1,0);v.rotation.z=-i*.25;cab.add(v);
+    cab.add(mesh(new T.SphereGeometry(.014,6,5),M(0x2fae4a),i*.055,.15,0));}
+  u.alaI=ala(g,M(0x1e56c8),-1,.28,.26,.12);
+  u.alaD=ala(g,M(0x1e56c8),1,.28,.26,.12);
+  var ab=G();ab.position.set(0,.3,-.2);g.add(ab);u.abanico=ab;u.plumas=[];
+  for(var j=0;j<7;j++){var pl=G();pl.rotation.z=(j-3)*.28;ab.add(pl);
+    var f=mesh(new T.SphereGeometry(1,8,6),M(0x2fae4a),0,.3,0);f.scale.set(.035,.3,.012);pl.add(f);
+    pl.add(mesh(new T.SphereGeometry(.045,8,6),M(0xffd23c),0,.55,.015));
+    pl.add(mesh(new T.SphereGeometry(.028,8,6),M(0x1e56c8),0,.55,.05));
+    u.plumas.push(pl);}
+  pata(g,M(0x8a6d43),-.05);pata(g,M(0x8a6d43),.05);
+  return g;},
+function(g,t){var u=g.userData;u.plumas.forEach(function(p,i){p.rotation.z=(i-3)*.28+Math.sin(t*2+i)*.03;});
+  var s=1+.02*Math.sin(t*1.2);u.abanico.scale.set(s,s,1);
+  u.cabeza.rotation.y=Math.sin(t*.8)*.5;u.cabeza.rotation.x=Math.sin(t*1.1)*.08;});
+
+/* 8 — ÁGUILA (aire, cabeza blanca, alas anchas, planea) */
+R('mascota-aguila','Águila','aire',1.2,[0x6b4a2a,0xffffff,0xffd23c,0x3a2a1a],function(){
+  var g=pajaro({cuerpo:0x6b4a2a,pecho:0x8a6d43,cabeza:0xffffff,ala:0x3a2a1a,cola:0x3a2a1a,pico:0xffd23c,picoLen:.09,picoR:.03,picoGancho:true,alaLen:.55,alaAncho:.3,colaLen:.3});
+  [-1,1].forEach(function(s){var gr=mesh(new T.ConeGeometry(.02,.06,6),M(0xffd23c),s*.05,.02,.06);gr.rotation.x=Math.PI;g.add(gr);});
+  return g;},
+function(g,t){var u=g.userData;g.position.y=Math.sin(t*1.1)*.06;g.rotation.z=Math.sin(t*.7)*.06;
+  var f=.1+.12*Math.sin(t*1.2);u.alaI.rotation.z=-f;u.alaD.rotation.z=f;giroCabeza(u,t,.6,.3);});
+
+/* 9 — COLIBRÍ (aire, diminuto, alas translúcidas rapidísimas, revolotea) */
+R('mascota-colibri','Colibrí','aire',0.35,[0x1fae5f,0xd7263d,0x111111,0x9be8c0],function(){
+  var g=pajaro({cuerpo:0x1fae5f,pecho:0x9be8c0,ala:0x1fae5f,cola:0x1a7a45,pico:0x111111,picoLen:.16,picoR:.012,alaLen:.22,alaAncho:.1,alaTransp:true,colaLen:.16});
+  g.userData.cabeza.add(elip(M(0xd7263d),.05,.04,.02,0,-.05,.09));
+  return g;},
+function(g,t){var u=g.userData;g.position.y=Math.sin(t*6)*.03;g.position.x=Math.sin(t*1.3)*.05;
+  var f=.2+.8*Math.abs(Math.sin(t*40));u.alaI.rotation.z=-f;u.alaD.rotation.z=f;});
+
+/* 10 — CANARIO (escritorio, amarillo, cantarín, salta) */
+R('mascota-canario','Canario','esc',0.5,[0xffd23c,0xf5b81a,0xff8c1a,0x111111],function(){
+  return pajaro({cuerpo:0xffd23c,pecho:0xffe97a,ala:0xf5b81a,cola:0xf5b81a,pico:0xff8c1a,picoLen:.06,picoR:.022,alaLen:.24,colaLen:.18});},
+function(g,t){var u=g.userData;g.position.y=Math.abs(Math.sin(t*5))*.05;
+  u.cabeza.rotation.z=Math.sin(t*1.8)*.15;giroCabeza(u,t,1.5,.5);canto(u,t,4);meneoCola(u,t,2,.2);});
+
+/* 11 — CACATÚA (hombro, blanca, cresta amarilla que se levanta) */
+R('mascota-cacatua','Cacatúa','hombro',0.85,[0xf5f5f0,0xffd23c,0x888888,0x111111],function(){
+  var g=pajaro({cuerpo:0xf5f5f0,pecho:0xffffff,ala:0xe8e8e0,cola:0xf5f5f0,pico:0x888888,picoLen:.09,picoR:.03,picoGancho:true,alaLen:.3,colaLen:.24});
+  var u=g.userData;
+  var cr=G();cr.position.set(0,.09,-.01);u.cabeza.add(cr);u.cresta=cr;
+  for(var i=-2;i<=2;i++){var f=mesh(new T.BoxGeometry(.025,.13,.012),M(0xffd23c),i*.03,.05,0);f.rotation.z=-i*.22;cr.add(f);}
+  return g;},
+function(g,t){var u=g.userData;u.cresta.rotation.x=-.2-Math.max(0,Math.sin(t*.6))*.5;
+  u.cabeza.rotation.z=Math.sin(t*1.1)*.12;giroCabeza(u,t,.7,.4);aleteo(u,t,1,.15);});
+
+/* 12 — CUERVO (hombro, negro brillante, pico fuerte, giros bruscos de cabeza) */
+R('mascota-cuervo','Cuervo','hombro',0.9,[0x14141f,0x1f1f2e,0x0a0a0a,0x2a2a3a],function(){
+  var g=pajaro({cuerpo:0x14141f,pecho:0x1f1f2e,ala:0x0a0a0a,cola:0x0a0a0a,pico:0x0a0a0a,picoLen:.11,picoR:.032,alaLen:.32,colaLen:.28,brillo:true});
+  [-1,1].forEach(function(s){var b=mesh(new T.SphereGeometry(1,8,6),M(0x2a2a3a,{roughness:.35,metalness:.25}),s*.15,.32,0);b.scale.set(.05,.1,.12);g.add(b);});
+  return g;},
+function(g,t){var u=g.userData;u.cabeza.rotation.y=Math.sin(t*2.2)*.8;
+  g.position.y=Math.max(0,Math.sin(t*3))*.02;meneoCola(u,t,1.6,.3);aleteo(u,t,1.5,.1);});
+
+window.CATALOGO_AVES=L;
+})();
+</script>
+<script>
+/* MASCOTAS/NAVIDAD — lote 3/4 reptiles-exoticos (20478 B, sha1 fddea8d5) — incrustado por build.py; fuente en staging, no editar aquí */
+// REPTILES Y EXÓTICOS — mascotas 3D procedurales para el Piso 3D (simulador)
+// Lote exótico del proyecto de mascotas (pedido Jonathan 2026-12-02: «más exótico más caro el animal»)
+// 12 mascotas · geometría 100% procedural y original (nada copiado de juegos ni de assets)
+// Patrón del catálogo ampliado: IIFE, THREE global, helpers M/mesh/S, registro R, window.CATALOGO_*
+// Cada mascota: {id:'mascota-<especie>', nom, cat:'mascota', slot, tam,
+//   build() -> THREE.Group, animar(g,t) comportamiento idle}
+// Convenciones: frente del animal = +Z · y=0 es la superficie (escritorio o suelo)
+// slot: 'esc' (escritorio) | 'hombro' | 'suelo' | 'aire' · tam = largo aprox. en unidades del piso
+// SIN precios (los define el agente de ideas/economía). SIN tocar datos, misiones ni el piso.
+(function(){
+'use strict';
+var T=THREE;
+function M(col,o){var m=new T.MeshStandardMaterial({color:col,roughness:.85,flatShading:true});if(o)for(var k in o)m[k]=o[k];return m;}
+function mesh(g,m,x,y,z){var o=new T.Mesh(g,m);o.position.set(x||0,y||0,z||0);return o;}
+function G(){return new T.Group();}
+// esfera (sx,sy,sz opcionales)
+function S(r,mat,x,y,z,sx,sy,sz){var o=mesh(new T.SphereGeometry(r,10,8),mat,x,y,z);if(sx||sy||sz)o.scale.set(sx||1,sy||1,sz||1);return o;}
+function CY(rt,rb,h,mat,x,y,z,seg){return mesh(new T.CylinderGeometry(rt,rb,h,seg||10),mat,x,y,z);}
+function CN(r,h,mat,x,y,z,seg){return mesh(new T.ConeGeometry(r,h,seg||8),mat,x,y,z);}
+function BX(w,h,d,mat,x,y,z){return mesh(new T.BoxGeometry(w,h,d),mat,x,y,z);}
+function TO(r,tb,mat,x,y,z,arc){return mesh(new T.TorusGeometry(r,tb,6,14,arc==null?Math.PI*2:arc),mat,x,y,z);}
+// ojos frontales (animal mira a +Z): devuelve {i,d,pi,pd} para parpadear
+function ojos(g,x,y,z,r,sep,matB,matP){
+  var a=S(r,matB,x-sep/2,y,z), b=S(r,matB,x+sep/2,y,z);
+  var c=S(r*.55,matP,x-sep/2,y,z+r*.7), d=S(r*.55,matP,x+sep/2,y,z+r*.7);
+  g.add(a);g.add(b);g.add(c);g.add(d);return {i:a,d:b,pi:c,pd:d};
+}
+// parpadeo: escala vertical de ojos+pupilas a casi 0 durante un instante de cada periodo
+function parpadea(oj,t,per,off){var ph=((t+(off||0))%per)/per;var s=ph<.07 ? .12 : 1;oj.i.scale.y=s;oj.d.scale.y=s;oj.pi.scale.y=s;oj.pd.scale.y=s;}
+// lengua bífida: caja fina que se extiende en un parpadeo cada `per` segundos
+function lengua(g,x,y,z,len,mat){
+  var m=mat||M(0xc22e2e);var l=BX(.006,.003,len,m,x,y,z+len/2);l.scale.z=.02;g.add(l);return l;
+}
+function lenguaFlick(l,t,per,off){var ph=((t+(off||0))%per);var f=ph<.3 ? Math.sin(ph/.3*Math.PI) : 0;l.scale.z=.02+.98*f;}
+// pata simple: cilindro + pie aplanado
+function pata(g,mat,x,z,h,r,inc){
+  var l=CY(r,r*1.15,h,mat,x,h/2,z);l.rotation.z=inc||0;g.add(l);
+  var f=S(r*1.7,mat,x+(inc?Math.sin(inc)*h*.45:0),.012,z);f.scale.y=.45;g.add(f);return l;
+}
+// cola segmentada que nace en (x,y,z) y crece hacia -Z, con subida opcional
+function cola(g,mat,x,y,z,n,r0,r1,sube){
+  var gr=G();gr.position.set(x,y,z);var zz=0,yy=0;
+  for(var i=0;i<n;i++){var r=r0+(r1-r0)*i/(n-1);var s=S(r,mat,0,yy,zz);s.scale.z=1.5;gr.add(s);zz-=r*1.5;yy+=(sube||0)*r;}
+  g.add(gr);return gr;
+}
+// cresta dorsal: conos en fila de z0 a z1, base a la altura y
+function cresta(g,mat,z0,z1,y,n,h0,h1){
+  for(var i=0;i<n;i++){var z=z0+(z1-z0)*i/(n-1);var h=h0+(h1-h0)*i/(n-1);
+    var c=CN(.011,h,mat,0,y+h/2,z);c.rotation.x=-.3;g.add(c);}
+}
+var L=[];
+function R(id,nom,slot,tam,fn,an){L.push({id:id,nom:nom,cat:'mascota',slot:slot,tam:tam,build:function(){var g=G();fn(g);return g;},animar:an||function(){}});}
+
+// 1. IGUANA — LA QUE PIDIÓ JONATHAN. Verde, cresta dorsal, papada naranja, lengua bífida.
+R('mascota-iguana','Iguana verde','esc',0.34,function(g){
+  var verde=M(0x4a9e2e), verdeO=M(0x3a7d24), claro=M(0x9ccb6a), naranja=M(0xe07830);
+  g.add(S(.09,verde,0,.10,0,1.7,.72,.85));
+  g.add(S(.085,claro,0,.075,0,1.55,.55,.75));
+  // bandas oscuras en el lomo
+  [-0.06,0,0.06].forEach(function(z){g.add(BX(.16,.03,.015,verdeO,0,.155,z));});
+  var co=cola(g,verde,0,.09,-.13,6,.045,.012,.25);
+  cresta(g,verdeO,.13,-.12,.15,8,.05,.03);
+  // cabeza (subgrupo para el cabeceo)
+  var cab=G();cab.position.set(0,.125,.15);g.add(cab);
+  cab.add(S(.055,verde,0,0,0,1.05,.85,1.15));
+  cab.add(BX(.06,.035,.05,verde,0,-.012,.055));
+  var oj=ojos(cab,0,.015,.04,.017,.062,M(0xf5f5e8),M(0x1a1a1a));
+  // papada naranja bajo la barbilla
+  var pap=CN(.028,.06,naranja,0,-.055,.03);pap.rotation.x=2.6;cab.add(pap);
+  // patas con dedos
+  [[.07,.06],[-.07,.06],[.07,-.06],[-.07,-.06]].forEach(function(p){
+    pata(g,verde,p[0],p[1],.06,.016,p[0]>0 ? .3 : -.3);
+    [-1,0,1].forEach(function(d){g.add(S(.008,verdeO,p[0]+d*.012,.012,p[1]+(p[1]>0 ? .02 : -.02)));});
+  });
+  g.userData.p={cab:cab,oj:oj,co:co,len:lengua(cab,0,-.02,.08,.05)};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.cab.rotation.x=Math.sin(t*.7)*.12;
+  p.cab.rotation.y=Math.sin(t*.23)*.25;
+  parpadea(p.oj,t,4.5,1);
+  lenguaFlick(p.len,t,4,2);
+  p.co.rotation.y=Math.sin(t*.5)*.18;
+});
+
+// 2. CAMALEÓN — cambia de color, ojos torreta independientes, cola en espiral.
+R('mascota-camaleon','Camaleón','esc',0.30,function(g){
+  var mat=M(0x58b368); // se recolorea en animar (cambio de color)
+  g.add(S(.085,mat,0,.115,0,.55,1,1.5));
+  g.add(S(.07,M(0xd8e8b0),0,.09,0,.45,.85,1.3));
+  // casco (cresta en forma de casco sobre la cabeza)
+  var casco=CN(.05,.09,mat,0,.20,-.02);casco.rotation.x=-.5;casco.scale.z=.5;g.add(casco);
+  cresta(g,mat,.10,-.10,.17,6,.035,.02);
+  var cab=G();cab.position.set(0,.16,.10);g.add(cab);
+  cab.add(S(.05,mat,0,0,0,1,.9,1.1));
+  // ojos torreta: conos laterales + esferas en las puntas
+  var torI=CN(.022,.045,mat,-.055,.01,0);torI.rotation.z=1.1;cab.add(torI);
+  var torD=CN(.022,.045,mat,.055,.01,0);torD.rotation.z=-1.1;cab.add(torD);
+  var oI=S(.02,M(0xf5f5e8),-.078,.02,0);cab.add(oI);
+  var oD=S(.02,M(0xf5f5e8),.078,.02,0);cab.add(oD);
+  var pI=S(.008,M(0x111111),-.092,.02,0);cab.add(pI);
+  var pD=S(.008,M(0x111111),.092,.02,0);cab.add(pD);
+  // cola en espiral (plano vertical YZ)
+  var co=G();co.position.set(0,.10,-.12);g.add(co);
+  for(var i=0;i<7;i++){var a=i*.55;var rr=.05-i*.005;
+    co.add(S(.028-i*.003,mat,0,Math.sin(a)*rr-i*.003,-Math.cos(a)*rr-i*.004));}
+  // patas delgadas con dedos fusionados (2 por pie)
+  [[.045,.05],[-.045,.05],[.045,-.05],[-.045,-.05]].forEach(function(p){
+    var l=CY(.009,.011,.06,mat,p[0],.03,p[1]);l.rotation.z=p[0]>0 ? .35 : -.35;g.add(l);
+    [-1,1].forEach(function(d){g.add(S(.009,mat,p[0]+d*.011,.008,p[1]+(p[1]>0 ? .014 : -.014)));});
+  });
+  g.userData.p={mat:mat,cab:cab,co:co,pI:pI,pD:pD};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  // cambio de color: verde -> turquesa -> lima, ciclo lento
+  p.mat.color.setHSL(.29+.12*Math.sin(t*.12),.55,.45);
+  p.cab.rotation.y=Math.sin(t*.3)*.3;
+  p.co.rotation.x=Math.sin(t*.5)*.12;
+  p.pI.position.y=.02+Math.sin(t*.9)*.008;
+  p.pD.position.y=.02+Math.sin(t*.7+2)*.008;
+});
+
+// 3. SERPIENTE — enroscada en espiral, cabeza erguida, lengua bífida.
+R('mascota-serpiente','Serpiente enroscada','esc',0.30,function(g){
+  var verde=M(0x3f8f3a), amar=M(0xd8c23a), oscuro=M(0x245e22);
+  // espiral: 3 anillos apilados de radio decreciente
+  [[.11,.035,.035],[.085,.03,.095],[.06,.025,.15]].forEach(function(a){
+    var t=TO(a[0],a[1],verde,0,a[2],0);t.rotation.x=Math.PI/2;g.add(t);});
+  // bandas oscuras en el anillo mayor (arcos)
+  [0,2.1,4.2].forEach(function(a){var b=TO(.11,.037,oscuro,0,.035,0,.9);b.rotation.x=Math.PI/2;b.rotation.z=a;g.add(b);});
+  // cuello erguido + cabeza
+  var cuello=CY(.028,.035,.12,verde,0,.2,.06);cuello.rotation.x=-.35;g.add(cuello);
+  var cab=G();cab.position.set(0,.27,.10);g.add(cab);
+  cab.add(S(.045,verde,0,0,0,1.15,.8,1.3));
+  cab.add(S(.02,amar,0,-.012,.05));
+  var oj=ojos(cab,0,.015,.04,.013,.05,M(0xf5f5e8),M(0x111111));
+  var len=lengua(cab,0,-.015,.05,.045);
+  g.userData.p={cab:cab,oj:oj,len:len};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.cab.rotation.y=Math.sin(t*.45)*.5;
+  p.cab.rotation.x=Math.sin(t*.9)*.08;
+  parpadea(p.oj,t,5,0);
+  lenguaFlick(p.len,t,3.5,1);
+});
+
+// 4. TORTUGA — suelo, caparazón con placas, cabeza que se asoma y se esconde.
+R('mascota-tortuga','Tortuga de tierra','suelo',0.40,function(g){
+  var cap=M(0x6b7a3a), capO=M(0x4d5c28), piel=M(0x8a9a5a);
+  // caparazón: semiesfera aplanada
+  var sh=mesh(new T.SphereGeometry(.16,14,8,0,Math.PI*2,0,Math.PI/2),cap,0,.02,0);
+  sh.scale.set(1.15,.8,1.35);g.add(sh);
+  // borde del caparazón
+  var borde=TO(.17,.02,capO,0,.03,0);borde.rotation.x=Math.PI/2;borde.scale.set(1.15,1.35,1);g.add(borde);
+  // placas (escudos) hexagonales sobre el caparazón
+  [[0,.15,0],[.07,.15,.06],[-.07,.15,.06],[.06,.145,-.07],[-.06,.145,-.07]].forEach(function(p){
+    g.add(CY(.045,.05,.012,capO,p[0],p[1],p[2],6));});
+  // cabeza + cuello (el cuello se estira en animar)
+  var cuello=CY(.03,.035,.1,piel,0,.08,.19);cuello.rotation.x=.9;g.add(cuello);
+  var cab=G();cab.position.set(0,.10,.26);g.add(cab);
+  cab.add(S(.05,piel,0,0,0,1,.85,1.1));
+  var oj=ojos(cab,0,.015,.035,.012,.055,M(0xf5f5e8),M(0x1a1a1a));
+  // patas rechonchas
+  var patas=[];
+  [[.09,.09],[-.09,.09],[.09,-.09],[-.09,-.09]].forEach(function(p){
+    patas.push(pata(g,piel,p[0],p[1],.07,.028,p[0]>0 ? .15 : -.15));});
+  // colita
+  var rabo=CN(.015,.05,piel,0,.05,-.22);rabo.rotation.x=-2.2;g.add(rabo);
+  g.userData.p={cab:cab,oj:oj,patas:patas};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.cab.position.z=.26+Math.max(0,Math.sin(t*.3))*.02; // se asoma despacio
+  p.cab.rotation.y=Math.sin(t*.2)*.3;
+  parpadea(p.oj,t,6,0);
+  p.patas.forEach(function(l,i){l.rotation.x=Math.sin(t*.6+i*1.57)*.06;});
+});
+
+// 5. DRAGÓN DE KOMODO — suelo, grande, el más imponente del lote.
+R('mascota-dragon-komodo','Dragón de Komodo','suelo',0.95,function(g){
+  var piel=M(0x6b6257), oscuro=M(0x4a443c), panza=M(0x8a7f6a);
+  var cuerpo=CY(.11,.13,.5,piel,0,.16,0);cuerpo.rotation.x=Math.PI/2;g.add(cuerpo);
+  g.add(S(.13,piel,0,.16,.22,1,.9,1));
+  g.add(S(.11,panza,0,.10,0,1,.7,1.6));
+  var co=cola(g,piel,0,.15,-.28,7,.085,.015,.05);
+  // cabeza grande con hocico
+  var cab=G();cab.position.set(0,.20,.32);g.add(cab);
+  cab.add(S(.09,piel,0,0,0,1.2,.8,1.3));
+  cab.add(BX(.10,.05,.12,piel,0,-.02,.09));
+  var oj=ojos(cab,0,.03,.085,.016,.075,M(0xd8c23a),M(0x111111));
+  var len=lengua(cab,0,-.03,.15,.09);
+  // cresta dorsal de escamas
+  cresta(g,oscuro,.22,-.25,.24,7,.04,.025);
+  // manchas oscuras en el lomo
+  [[.05,.26,.1],[-.06,.25,-.05],[.04,.26,-.15],[-.05,.27,.18]].forEach(function(p){
+    g.add(S(.02,oscuro,p[0],p[1],p[2]));});
+  // patas robustas con garras
+  [[.12,.15],[-.12,.15],[.12,-.15],[-.12,-.15]].forEach(function(p){
+    pata(g,piel,p[0],p[1],.12,.035,p[0]>0 ? .25 : -.25);
+    [-1,0,1].forEach(function(d){
+      var u=CN(.008,.025,oscuro,p[0]+d*.014,.012,p[1]+(p[1]>0 ? .045 : -.045));u.rotation.x=p[1]>0 ? 1.2 : -1.2;g.add(u);});
+  });
+  g.userData.p={cab:cab,oj:oj,len:len,co:co};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.co.rotation.y=Math.sin(t*.35)*.22; // barrido lento de cola
+  p.cab.rotation.y=Math.sin(t*.18)*.35;
+  p.cab.rotation.x=Math.sin(t*.5)*.05;
+  parpadea(p.oj,t,5,2);
+  lenguaFlick(p.len,t,5,1);
+});
+
+// 6. GECKO — ojos enormes con pupila vertical, patas con ventosas, cola enroscada.
+R('mascota-gecko','Gecko','esc',0.22,function(g){
+  var piel=M(0xa8d08d,{roughness:.45}), oscuro=M(0x6a8f57);
+  g.add(S(.055,piel,0,.07,0,1.5,.6,1.1));
+  // cabeza ancha y plana
+  var cab=G();cab.position.set(0,.08,.09);g.add(cab);
+  cab.add(S(.05,piel,0,0,0,1.3,.6,1));
+  // ojos ENORMES con pupila vertical (rendija)
+  var oI=S(.028,M(0xf5f5e8),-.035,.015,.03);cab.add(oI);
+  var oD=S(.028,M(0xf5f5e8),.035,.015,.03);cab.add(oD);
+  var pI=BX(.004,.03,.004,M(0x111111),-.035,.015,.055);cab.add(pI);
+  var pD=BX(.004,.03,.004,M(0x111111),.035,.015,.055);cab.add(pD);
+  // ventosas: 3 almohadillas por pie
+  [[.05,.05],[-.05,.05],[.05,-.05],[-.05,-.05]].forEach(function(p){
+    var l=CY(.008,.01,.05,piel,p[0],.025,p[1]);l.rotation.z=p[0]>0 ? .4 : -.4;g.add(l);
+    [-1,0,1].forEach(function(d){var u=S(.009,piel,p[0]+d*.012,.008,p[1]+(p[1]>0 ? .015 : -.015));u.scale.y=.5;g.add(u);});
+  });
+  // cola larga que se enrosca hacia arriba
+  var co=cola(g,piel,0,.06,-.08,6,.02,.006,.6);
+  // motitas oscuras en el lomo
+  [[.02,.10,.03],[-.03,.10,-.02],[0,.105,.06]].forEach(function(p){g.add(S(.008,oscuro,p[0],p[1],p[2]));});
+  g.userData.p={cab:cab,co:co,oj:{i:oI,d:oD,pi:pI,pd:pD}};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.cab.rotation.z=Math.sin(t*.6)*.15; // ladea la cabeza
+  parpadea(p.oj,t,3.5,.5);
+  p.co.rotation.y=Math.sin(t*.8)*.3;
+});
+
+// 7. AXOLOTE — rosa, branquias externas plumosas que se agitan, sonrisa.
+R('mascota-axolote','Axolote','esc',0.26,function(g){
+  var rosa=M(0xf7a8b8,{roughness:.5}), rosaO=M(0xe86a8a);
+  g.add(S(.07,rosa,0,.08,0,1,.8,2.1));
+  // cabeza ancha y plana al frente
+  var cab=G();cab.position.set(0,.085,.12);g.add(cab);
+  cab.add(S(.065,rosa,0,0,0,1.3,.7,1));
+  var oj=ojos(cab,0,.02,.045,.011,.07,M(0x1a1a1a),M(0x000000));
+  // sonrisa: arco oscuro
+  var son=TO(.028,.004,M(0x5a2a33),0,-.02,.06,Math.PI);son.rotation.z=Math.PI;cab.add(son);
+  // branquias externas: 3 ramas por lado, cada una con plumitas
+  var br=[];
+  [-1,1].forEach(function(s){
+    for(var i=0;i<3;i++){
+      var gr=G();gr.position.set(s*.075,.10,.10-i*.035);g.add(gr);
+      var tallo=CY(.006,.008,.05,rosaO,s*.02,.02,0);tallo.rotation.z=s*.9;gr.add(tallo);
+      for(var j=0;j<4;j++){gr.add(S(.008,rosaO,s*(.03+j*.008),.02+j*.012,0));}
+      br.push(gr);
+    }
+  });
+  // aleta caudal aplanada vertical
+  var aleta=S(.05,rosa,0,.07,-.15);aleta.scale.set(.25,1,1.6);g.add(aleta);
+  // patitas
+  [[.05,.06],[-.05,.06],[.05,-.06],[-.05,-.06]].forEach(function(p){pata(g,rosa,p[0],p[1],.035,.01,0);});
+  g.userData.p={br:br,oj:oj,cab:cab};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.br.forEach(function(b,i){b.rotation.x=Math.sin(t*3+i*1.1)*.25;}); // branquias se agitan
+  p.cab.rotation.z=Math.sin(t*.8)*.06;
+  parpadea(p.oj,t,6,0);
+});
+
+// 8. RANA — ojos saltones, garganta que pulsa al croar, manchas.
+R('mascota-rana','Rana verde','esc',0.20,function(g){
+  var verde=M(0x58a832), oscuro=M(0x2f6b1e), claro=M(0xcfe8a8);
+  g.add(S(.075,verde,0,.075,0,1.1,.72,1));
+  g.add(S(.06,claro,0,.05,.02,1,.6,.9));
+  // ojos saltones arriba
+  var oI=S(.032,verde,-.04,.135,.02);g.add(oI);
+  var oD=S(.032,verde,.04,.135,.02);g.add(oD);
+  var pI=S(.016,M(0x111111),-.04,.135,.048);g.add(pI);
+  var pD=S(.016,M(0x111111),.04,.135,.048);g.add(pD);
+  // boca ancha
+  var boca=TO(.045,.006,M(0x2a2a2a),0,.06,.062,Math.PI);boca.rotation.z=Math.PI;g.add(boca);
+  // garganta (pulsa al croar)
+  var gar=S(.035,claro,0,.035,.06,1,.8,.6);g.add(gar);
+  // patas traseras plegadas + delanteras
+  [-1,1].forEach(function(s){
+    var muslo=CY(.02,.025,.09,verde,s*.075,.05,-.02);muslo.rotation.z=s*1.1;g.add(muslo);
+    var pie=S(.025,verde,s*.10,.012,.03);pie.scale.set(1,.4,1.6);g.add(pie);
+    var br=CY(.012,.014,.05,verde,s*.055,.04,.05);br.rotation.x=.5;g.add(br);
+  });
+  // manchas oscuras
+  [[.03,.13,.02],[-.025,.125,-.03],[0,.135,-.05]].forEach(function(p){g.add(S(.01,oscuro,p[0],p[1],p[2]));});
+  g.userData.p={gar:gar,oj:{i:oI,d:oD,pi:pI,pd:pD}};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  var pul=1+Math.max(0,Math.sin(t*1.4))*.25;p.gar.scale.set(pul,.8*pul,.6*pul); // croar
+  parpadea(p.oj,t,4,0);
+});
+
+// 9. SAPO — rechoncho, verrugas, glándulas parótidas, ojos dorados.
+R('mascota-sapo','Sapo','esc',0.22,function(g){
+  var piel=M(0x7a7a3f), oscuro=M(0x55552a), claro=M(0xb8b878);
+  g.add(S(.085,piel,0,.08,0,1.15,.78,1.05));
+  // verrugas en el lomo
+  [[.04,.14,.03],[-.03,.145,0],[.06,.13,-.04],[-.06,.135,-.02],[0,.15,-.06],[.02,.14,.06],[-.05,.14,.05],[.07,.12,0]]
+    .forEach(function(p){g.add(S(.009,oscuro,p[0],p[1],p[2]));});
+  // glándulas parótidas detrás de los ojos
+  [-1,1].forEach(function(s){g.add(S(.02,piel,s*.055,.125,-.01,1.4,.6,1));});
+  // ojos dorados
+  var oI=S(.026,M(0xd8a83a),-.038,.135,.01);g.add(oI);
+  var oD=S(.026,M(0xd8a83a),.038,.135,.01);g.add(oD);
+  var pI=S(.011,M(0x111111),-.038,.135,.032);g.add(pI);
+  var pD=S(.011,M(0x111111),.038,.135,.032);g.add(pD);
+  // boca recta
+  g.add(BX(.07,.005,.005,M(0x2a2a2a),0,.055,.07));
+  var gar=S(.03,claro,0,.04,.055,1,.8,.6);g.add(gar);
+  // patas cortas y rechonchas
+  [[.07,.04],[-.07,.04],[.07,-.05],[-.07,-.05]].forEach(function(p){pata(g,piel,p[0],p[1],.045,.02,0);});
+  g.userData.p={gar:gar,oj:{i:oI,d:oD,pi:pI,pd:pD}};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  var pul=1+Math.max(0,Math.sin(t*.9))*.2;p.gar.scale.set(pul,.8*pul,.6*pul); // croar lento
+  parpadea(p.oj,t,5,1);
+});
+
+// 10. LAGARTO — ágil, raya clara en el lomo, hace flexiones (push-ups).
+R('mascota-lagarto','Lagarto','esc',0.30,function(g){
+  var piel=M(0xa08050), oscuro=M(0x6b5433), claro=M(0xd8c090);
+  var cuerpo=CY(.045,.055,.18,piel,0,.07,0);cuerpo.rotation.x=Math.PI/2;g.add(cuerpo);
+  var cab=G();cab.position.set(0,.075,.11);g.add(cab);
+  cab.add(S(.04,piel,0,0,0,1,.75,1.2));
+  var oj=ojos(cab,0,.015,.03,.011,.045,M(0xf5f5e8),M(0x111111));
+  // raya clara en el lomo
+  g.add(BX(.012,.008,.2,claro,0,.115,-.02));
+  // manchas laterales
+  [[.05,.09,.05],[-.05,.09,-.03],[.045,.085,-.07]].forEach(function(p){g.add(S(.009,oscuro,p[0],p[1],p[2]));});
+  var co=cola(g,piel,0,.06,-.1,7,.03,.006,.15);
+  [[.06,.05],[-.06,.05],[.06,-.05],[-.06,-.05]].forEach(function(p){
+    pata(g,piel,p[0],p[1],.05,.012,p[0]>0 ? .35 : -.35);});
+  g.userData.p={cab:cab,oj:oj,co:co,cuerpo:cuerpo};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.cuerpo.position.y=.07+Math.max(0,Math.sin(t*1.1))*.012; // flexiones
+  p.cab.rotation.y=Math.sin(t*.5)*.4; // giro rápido de cabeza
+  parpadea(p.oj,t,4,0);
+  p.co.rotation.y=Math.sin(t*.9)*.25;
+});
+
+// 11. COCODRILO BEBÉ — suelo, hocico largo, mandíbula que bosteza, escudos dorsales.
+R('mascota-cocodrilo-bebe','Cocodrilo bebé','suelo',0.55,function(g){
+  var piel=M(0x5a6e35), oscuro=M(0x3d4d24), panza=M(0x9aa87a);
+  var cuerpo=CY(.075,.09,.28,piel,0,.08,0);cuerpo.rotation.x=Math.PI/2;g.add(cuerpo);
+  g.add(S(.07,panza,0,.045,0,1,.6,1.7));
+  // hocico largo y plano
+  g.add(BX(.11,.035,.2,piel,0,.085,.22));
+  // mandíbula inferior (se abre en animar)
+  var man=G();man.position.set(0,.065,.22);g.add(man);
+  man.add(BX(.09,.02,.18,piel,0,-.008,.05));
+  // ojos sobre bultos + pupilas
+  var oI=S(.018,M(0xd8c23a),-.035,.125,.16);g.add(oI);
+  var oD=S(.018,M(0xd8c23a),.035,.125,.16);g.add(oD);
+  var pI=S(.008,M(0x111111),-.035,.125,.175);g.add(pI);
+  var pD=S(.008,M(0x111111),.035,.125,.175);g.add(pD);
+  // fosas nasales en la punta del hocico
+  g.add(S(.006,oscuro,-.02,.105,.315));g.add(S(.006,oscuro,.02,.105,.315));
+  // escudos dorsales: 2 filas de conos
+  [-1,1].forEach(function(s){for(var i=0;i<4;i++){g.add(CN(.014,.03,oscuro,s*.035,.155,-.08+i*.07));}});
+  // cola larga y aplanada
+  var co=cola(g,piel,0,.06,-.16,7,.06,.012,0);
+  co.children.forEach(function(s){s.scale.y=.6;});
+  // patas cortas
+  [[.08,.1],[-.08,.1],[.08,-.1],[-.08,-.1]].forEach(function(p){pata(g,piel,p[0],p[1],.05,.02,0);});
+  g.userData.p={man:man,co:co,oj:{i:oI,d:oD,pi:pI,pd:pD}};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  var ph=(t%6);p.man.rotation.x=ph<.5 ? Math.sin(ph/.5*Math.PI)*.25 : 0; // bostezo cada 6 s
+  p.co.rotation.y=Math.sin(t*.4)*.15;
+  parpadea(p.oj,t,5,0);
+});
+
+// 12. SALAMANDRA — negra con manchas amarillas, piel lisa, ondulación al reptar.
+R('mascota-salamandra','Salamandra','esc',0.24,function(g){
+  var piel=M(0x1a1a1a,{roughness:.35}), amar=M(0xffc21a);
+  var cuerpo=CY(.032,.038,.15,piel,0,.05,0);cuerpo.rotation.x=Math.PI/2;g.add(cuerpo);
+  var cab=G();cab.position.set(0,.055,.09);g.add(cab);
+  cab.add(S(.032,piel,0,0,0,1,.7,1.1));
+  var oj=ojos(cab,0,.012,.025,.009,.038,M(0x111111),M(0x000000));
+  // manchas amarillas
+  [[.02,.08,.05],[-.02,.08,0],[.025,.075,-.05],[-.02,.08,-.08],[0,.085,.08]].forEach(function(p){
+    g.add(S(.009,amar,p[0],p[1],p[2]));});
+  var co=cola(g,piel,0,.045,-.08,6,.025,.006,.3);
+  [[.045,.04],[-.045,.04],[.045,-.04],[-.045,-.04]].forEach(function(p){pata(g,piel,p[0],p[1],.03,.008,0);});
+  g.userData.p={cab:cab,oj:oj,co:co,cuerpo:cuerpo};
+},function(g,t){
+  var p=g.userData.p;if(!p)return;
+  p.co.rotation.y=Math.sin(t*1.2)*.35; // ondulación al reptar
+  p.cab.rotation.y=Math.sin(t*.4)*.3;
+  parpadea(p.oj,t,5,0);
+});
+
+window.CATALOGO_MASCOTAS_REPTILES=L;
+})();
+</script>
+<script>
+/* MASCOTAS/NAVIDAD — lote 4/4 acuaticos-pequenos (15168 B, sha1 92add3d7) — incrustado por build.py; fuente en staging, no editar aquí */
+/* MASCOTAS 3D PROCEDURALES — LOTE ACUÁTICOS Y PEQUEÑOS (2026-12-02).
+   12 mascotas para el Piso 3D simulador. Geometría 100% procedural y
+   original (Three.js, sin assets copiados). Patrón del catálogo ampliado:
+   cada entrada {id, nom, cat:'mascota', slot, tam, build(), animar(g,t)}.
+   slot: 'esc' (escritorio) | 'hombro' | 'suelo' | 'aire'.
+   build() devuelve un THREE.Group; las partes móviles quedan en
+   g.userData para que animar(g,t) las mueva (t = segundos, idle loop).
+   SIN precios (los define el agente de economía). */
+(function(){
+var T=THREE;
+function M(col,o){var m=new T.MeshStandardMaterial({color:col,roughness:.85,flatShading:true});if(o)for(var k in o)m[k]=o[k];return m;}
+function mesh(g,m,x,y,z){var o=new T.Mesh(g,m);o.position.set(x||0,y||0,z||0);return o;}
+function G(){return new T.Group();}
+function add(g,o){g.add(o);return o;}
+function ojo(g,x,y,z,r){return add(g,mesh(new T.SphereGeometry(r||.02,6,4),M(0x141414),x,y,z));}
+
+/* Pecera de cristal con agua, grava y planta. radio/alto en unidades piso. */
+function pecera(g,radio,alto){
+  var vid=M(0xcfe8f5,{transparent:true,opacity:.22,roughness:.1});
+  var vaso=mesh(new T.CylinderGeometry(radio,radio*.82,alto,18,1,true),vid,0,alto/2,0);
+  vaso.material.side=T.DoubleSide; g.add(vaso);
+  g.add(mesh(new T.CylinderGeometry(radio*.82,radio*.82,.025,18),M(0x8a7a5a),0,.012,0));
+  var agua=mesh(new T.CylinderGeometry(radio*.94,radio*.8,alto*.76,18),M(0x3a9bd6,{transparent:true,opacity:.5,roughness:.15}),0,alto*.44,0);
+  g.add(agua);
+  for(var i=0;i<8;i++){var a=i/8*Math.PI*2;
+    g.add(mesh(new T.SphereGeometry(.028,6,4),M(i%2?0xd8cfc0:0x9aa5a0),Math.cos(a)*radio*.55,.035,Math.sin(a)*radio*.55));}
+  for(var j=0;j<3;j++){var hj=mesh(new T.ConeGeometry(.03,.16,5),M(0x2a8a3a),-.12+j*.1,.1,-.08);
+    hj.rotation.z=(j-1)*.35;g.add(hj);}
+  return {vaso:vaso,agua:agua};
+}
+/* Pez genérico mirando a +x; userData.cola para el aleteo. */
+function pez(cuerpo,aleta,esc){
+  var f=G();
+  var c=mesh(new T.SphereGeometry(.09,10,8),M(cuerpo),0,0,0);c.scale.set(1.5,.8,.7);f.add(c);
+  var cola=mesh(new T.ConeGeometry(.075,.13,4),M(aleta),-.17,0,0);
+  cola.rotation.z=Math.PI/2;cola.scale.set(1,1,.22);f.add(cola);
+  var dorsal=mesh(new T.ConeGeometry(.05,.08,4),M(aleta),-.01,.085,0);f.add(dorsal);
+  ojo(f,.07,.02,.05);ojo(f,.07,.02,-.05);
+  f.userData.cola=cola;
+  f.scale.setScalar(esc||1);
+  return f;
+}
+/* Nada en círculo: el grupo nadador gira y el pez mira tangente. */
+function nadar(g,t,vel,baseY){
+  var n=g.userData.nadador;if(!n)return;
+  n.rotation.y=t*vel;
+  var p=n.userData.pez;if(!p)return;
+  p.position.y=baseY+Math.sin(t*2.1)*.015;
+  p.userData.cola.rotation.y=Math.sin(t*9)*.45;
+}
+
+var L=[];
+function R(id,nom,slot,tam,fn,anim){L.push({id:id,nom:nom,cat:'mascota',slot:slot,tam:tam,
+  build:function(){var g=G();fn(g);return g;},animar:anim||function(){}});}
+
+/* 1 — PEZ DORADO EN PECERA (el que pidió Jonathan) */
+R('mascota-pez-dorado','Pez dorado','esc',.45,function(g){
+  pecera(g,.24,.34);
+  var n=G();g.add(n);g.userData.nadador=n;
+  var p=pez(0xff8c1a,0xffb347,.75);
+  p.position.set(.1,.17,0);p.rotation.y=-Math.PI/2;
+  n.add(p);n.userData.pez=p;
+},function(g,t){nadar(g,t,.55,.17);});
+
+/* 2 — PEZ BETTA (pecera pequeña, aletas largas) */
+R('mascota-pez-betta','Pez betta','esc',.35,function(g){
+  pecera(g,.17,.26);
+  var n=G();g.add(n);g.userData.nadador=n;
+  var p=pez(0xc1121f,0x7b2cbf,.62);
+  // velo: aleta caudal larga y ondeante
+  var velo=mesh(new T.ConeGeometry(.06,.16,4),M(0x7b2cbf,{transparent:true,opacity:.85}),-.15,0,0);
+  velo.rotation.z=Math.PI/2;velo.scale.set(1,1,.18);p.add(velo);p.userData.velo=velo;
+  p.position.set(.06,.12,0);p.rotation.y=-Math.PI/2;
+  n.add(p);n.userData.pez=p;
+},function(g,t){nadar(g,t,.35,.12);
+  var p=g.userData.nadador&&g.userData.nadador.userData.pez;
+  if(p&&p.userData.velo)p.userData.velo.rotation.y=Math.sin(t*3.2)*.3;});
+
+/* 3 — PEZ PAYASO (pecera con anémona) */
+R('mascota-pez-payaso','Pez payaso','esc',.4,function(g){
+  pecera(g,.22,.3);
+  // anémona: 7 tentáculos verdes con punta morada
+  for(var i=0;i<7;i++){var a=i/7*Math.PI*2;
+    var tn=mesh(new T.ConeGeometry(.022,.11,5),M(0x3fae5a),.1+Math.cos(a)*.05,.07,.06+Math.sin(a)*.05);
+    tn.rotation.z=Math.cos(a)*.35;tn.rotation.x=-Math.sin(a)*.35;g.add(tn);
+    g.add(mesh(new T.SphereGeometry(.014,6,4),M(0xb388ff),.1+Math.cos(a)*.075,.125,.06+Math.sin(a)*.075));}
+  var n=G();g.add(n);g.userData.nadador=n;
+  var p=pez(0xff7b00,0xff7b00,.68);
+  // 2 franjas blancas alrededor del cuerpo
+  [0.03,-0.05].forEach(function(x){var fr=mesh(new T.TorusGeometry(.068,.011,6,14),M(0xffffff),x,0,0);
+    fr.rotation.y=Math.PI/2;fr.scale.set(1,1.15,.9);p.add(fr);});
+  p.position.set(.08,.15,0);p.rotation.y=-Math.PI/2;
+  n.add(p);n.userData.pez=p;
+},function(g,t){nadar(g,t,.45,.15);});
+
+/* 4 — PULPO (tentáculos que se mueven) */
+R('mascota-pulpo','Pulpo','esc',.5,function(g){
+  var tent=[];
+  for(var i=0;i<8;i++){var a=i/8*Math.PI*2;
+    var tg=G();tg.position.set(Math.cos(a)*.09,.13,Math.sin(a)*.09);tg.rotation.y=-a;
+    var seg=mesh(new T.ConeGeometry(.035,.22,6),M(0x9b5de5),.03,-.09,0);
+    seg.rotation.z=-.5;tg.add(seg);
+    var tip=mesh(new T.ConeGeometry(.02,.09,6),M(0x7b2cbf),.09,-.17,0);
+    tip.rotation.z=-.9;tg.add(tip);
+    g.add(tg);tent.push(tg);}
+  var cabeza=mesh(new T.SphereGeometry(.14,10,8),M(0x9b5de5),0,.24,0);
+  cabeza.scale.set(1,.9,1);g.add(cabeza);
+  ojo(g,.07,.28,.1,.022);ojo(g,.07,.28,-.1,.022);
+  g.userData.tentaculos=tent;
+},function(g,t){var tn=g.userData.tentaculos;if(!tn)return;
+  for(var i=0;i<tn.length;i++)tn[i].rotation.x=Math.sin(t*2+i*.7)*.22;});
+
+/* 5 — HÁMSTER (en su ruedita) */
+R('mascota-hamster','Hámster','esc',.45,function(g){
+  // soporte de la rueda
+  g.add(mesh(new T.BoxGeometry(.03,.16,.03),M(0x8a6d43),0,.08,-.17));
+  g.add(mesh(new T.BoxGeometry(.03,.16,.03),M(0x8a6d43),0,.08,.17));
+  g.add(mesh(new T.BoxGeometry(.05,.02,.4),M(0x8a6d43),0,.01,0));
+  var rueda=G();rueda.position.set(0,.17,0);g.add(rueda);
+  rueda.add(mesh(new T.TorusGeometry(.15,.012,6,20),M(0xd4af37),0,0,0));
+  for(var i=0;i<3;i++){var sp=mesh(new T.BoxGeometry(.3,.012,.012),M(0xd4af37),0,0,0);
+    sp.rotation.z=i*Math.PI/3;rueda.add(sp);}
+  var h=G();h.position.set(0,.09,0);g.add(h);
+  var cuerpo=mesh(new T.SphereGeometry(.09,10,8),M(0xe8a85c),0,0,0);
+  cuerpo.scale.set(1.2,.9,1);h.add(cuerpo);
+  h.add(mesh(new T.SphereGeometry(.06,8,6),M(0xf5c98a),.09,.03,0));
+  h.add(mesh(new T.SphereGeometry(.02,6,4),M(0x8a5a3a),-.06,.05,.06));
+  h.add(mesh(new T.SphereGeometry(.02,6,4),M(0x8a5a3a),-.06,.05,-.06));
+  ojo(h,.13,.04,.04,.014);ojo(h,.13,.04,-.04,.014);
+  g.userData.rueda=rueda;g.userData.hamster=h;
+},function(g,t){var r=g.userData.rueda,h=g.userData.hamster;if(!r||!h)return;
+  r.rotation.z=t*2.5;
+  h.position.y=.09+Math.abs(Math.sin(t*5))*.012;
+  h.rotation.z=Math.sin(t*5)*.05;});
+
+/* 6 — ERIZO (púas) */
+R('mascota-erizo','Erizo','esc',.35,function(g){
+  var cuerpo=mesh(new T.SphereGeometry(.13,10,8),M(0x6b4a2f),0,.11,0);
+  cuerpo.scale.set(1.25,.8,1);g.add(cuerpo);
+  var hocico=mesh(new T.ConeGeometry(.05,.1,6),M(0xd8b98a),.15,.1,0);
+  hocico.rotation.z=-Math.PI/2;g.add(hocico);
+  g.add(mesh(new T.SphereGeometry(.018,6,4),M(0x141414),.2,.1,0));
+  ojo(g,.12,.14,.06,.016);ojo(g,.12,.14,-.06,.016);
+  // púas: 3 anillos sobre el lomo, orientación radial determinista
+  var puas=[];
+  [{y:.19,n:10,r:.15,tilt:.9},{y:.22,n:8,r:.11,tilt:.55},{y:.24,n:5,r:.06,tilt:.25}].forEach(function(an){
+    for(var i=0;i<an.n;i++){var a=i/an.n*Math.PI*2;
+      var sg=G();sg.position.set(Math.cos(a)*an.r,an.y,Math.sin(a)*an.r);sg.rotation.y=-a;
+      var pua=mesh(new T.ConeGeometry(.018,.09,5),M(0x2b2b2b),0,.045,0);
+      pua.rotation.z=-an.tilt;sg.add(pua);g.add(sg);puas.push(pua);}});
+  g.userData.puas=puas;
+},function(g,t){var ps=g.userData.puas;if(!ps)return;
+  for(var i=0;i<ps.length;i++)ps[i].scale.y=1+Math.sin(t*3+i*.9)*.12;});
+
+/* 7 — HURÓN (suelo, cuerpo que se desliza) */
+R('mascota-huron','Hurón','suelo',.55,function(g){
+  var seg=[];
+  [[-.12,.09],[0,.1],[.12,.09]].forEach(function(s,i){
+    var m=mesh(new T.SphereGeometry(s[1],10,8),M(0xc9a06a),s[0],.12,0);
+    m.scale.set(1.2,.85,.9);g.add(m);seg.push(m);});
+  var cabeza=mesh(new T.SphereGeometry(.075,8,6),M(0xe8cfa8),.22,.15,0);g.add(cabeza);
+  var hoc=mesh(new T.ConeGeometry(.04,.09,6),M(0xe8cfa8),.29,.13,0);hoc.rotation.z=-Math.PI/2;g.add(hoc);
+  g.add(mesh(new T.SphereGeometry(.015,6,4),M(0x141414),.33,.13,0));
+  [-1,1].forEach(function(s){var e=mesh(new T.ConeGeometry(.03,.05,5),M(0x8a5a3a),.2,.21,s*.05);g.add(e);});
+  ojo(g,.25,.17,.045,.014);ojo(g,.25,.17,-.045,.014);
+  var cola=G();cola.position.set(-.2,.12,0);g.add(cola);
+  var c1=mesh(new T.CylinderGeometry(.03,.035,.16,6),M(0x8a5a3a),-.07,.02,0);
+  c1.rotation.z=Math.PI/2-.3;cola.add(c1);
+  var c2=mesh(new T.CylinderGeometry(.02,.03,.12,6),M(0x6b4a2f),-.16,.07,0);
+  c2.rotation.z=Math.PI/2-.9;cola.add(c2);
+  for(var p=0;p<4;p++)g.add(mesh(new T.CylinderGeometry(.025,.025,.07,6),M(0x8a5a3a),-.08+(p%2)*.18,.035,(p<2?-.06:.06)));
+  g.userData.segmentos=seg;g.userData.cola=cola;
+},function(g,t){var s=g.userData.segmentos;if(!s)return;
+  for(var i=0;i<s.length;i++)s[i].position.y=.12+Math.sin(t*4-i*.9)*.015;
+  if(g.userData.cola)g.userData.cola.rotation.y=Math.sin(t*2)*.3;});
+
+/* 8 — CAPIBARA (suelo, el más grande del lote) */
+R('mascota-capibara','Capibara','suelo',.85,function(g){
+  var cuerpo=mesh(new T.SphereGeometry(.2,12,8),M(0x8a6d43),0,.22,0);
+  cuerpo.scale.set(1.5,.85,.9);g.add(cuerpo);
+  g.add(mesh(new T.BoxGeometry(.3,.26,.26),M(0x9c7d4f),.3,.3,0));
+  g.add(mesh(new T.BoxGeometry(.12,.14,.2),M(0x8a6d43),.46,.24,0));
+  g.add(mesh(new T.SphereGeometry(.03,6,4),M(0x3a2a1a),.52,.28,0));
+  [-1,1].forEach(function(s){g.add(mesh(new T.SphereGeometry(.045,6,4),M(0x8a6d43),.28,.46,s*.09));});
+  ojo(g,.4,.36,.1,.02);ojo(g,.4,.36,-.1,.02);
+  var patas=[];
+  [[-.2,-.1],[.2,-.1],[-.2,.1],[.2,.1]].forEach(function(p){
+    var pata=mesh(new T.CylinderGeometry(.05,.05,.15,6),M(0x6b4a2f),p[0],.075,p[1]);
+    g.add(pata);patas.push(pata);});
+  g.userData.cuerpo=cuerpo;g.userData.patas=patas;
+},function(g,t){var c=g.userData.cuerpo;if(!c)return;
+  c.scale.y=.85+Math.sin(t*1.3)*.015;});
+
+/* 9 — ZORRO (suelo, cola tupida) */
+R('mascota-zorro','Zorro','suelo',.65,function(g){
+  var cuerpo=mesh(new T.SphereGeometry(.13,10,8),M(0xe07b39),0,.15,0);
+  cuerpo.scale.set(1.5,.85,.9);g.add(cuerpo);
+  var cabeza=G();cabeza.position.set(.2,.24,0);g.add(cabeza);
+  cabeza.add(mesh(new T.SphereGeometry(.09,8,6),M(0xe07b39),0,0,0));
+  var hoc=mesh(new T.ConeGeometry(.045,.12,6),M(0xe07b39),.11,-.02,0);hoc.rotation.z=-Math.PI/2;cabeza.add(hoc);
+  cabeza.add(mesh(new T.SphereGeometry(.018,6,4),M(0x141414),.17,-.02,0));
+  [-1,1].forEach(function(s){var e=mesh(new T.ConeGeometry(.035,.09,4),M(0xe07b39),-.02,.1,s*.05);cabeza.add(e);});
+  ojo(cabeza,.05,.03,.06,.015);ojo(cabeza,.05,.03,-.06,.015);
+  var cola=G();cola.position.set(-.2,.15,0);g.add(cola);
+  var t1=mesh(new T.ConeGeometry(.085,.26,8),M(0xe07b39),-.1,.06,0);
+  t1.rotation.z=Math.PI/2+.5;cola.add(t1);
+  var t2=mesh(new T.ConeGeometry(.06,.1,8),M(0xffffff),-.24,.14,0);
+  t2.rotation.z=Math.PI/2+.5;cola.add(t2);
+  for(var p=0;p<4;p++)g.add(mesh(new T.CylinderGeometry(.025,.025,.09,6),M(0x3a2a1a),-.1+(p%2)*.2,.045,(p<2?-.06:.06)));
+  g.userData.cabeza=cabeza;g.userData.cola=cola;
+},function(g,t){var c=g.userData.cola,h=g.userData.cabeza;if(!c||!h)return;
+  c.rotation.y=Math.sin(t*2)*.35;
+  h.rotation.y=Math.sin(t*.8)*.3;});
+
+/* 10 — MONO (hombro, cola enroscada) */
+R('mascota-mono','Mono','hombro',.4,function(g){
+  var cuerpo=mesh(new T.SphereGeometry(.1,10,8),M(0x7a5230),0,.16,0);
+  cuerpo.scale.set(1,.9,1);g.add(cuerpo);
+  var cabeza=G();cabeza.position.set(0,.3,0);g.add(cabeza);
+  cabeza.add(mesh(new T.SphereGeometry(.085,10,8),M(0x7a5230),0,0,0));
+  var cara=mesh(new T.SphereGeometry(.06,8,6),M(0xe8c39a),0,-.01,.055);
+  cara.scale.set(1,.8,.5);cabeza.add(cara);
+  [-1,1].forEach(function(s){cabeza.add(mesh(new T.SphereGeometry(.03,6,4),M(0x7a5230),s*.085,.01,0));});
+  ojo(cabeza,.03,.02,.1,.013);ojo(cabeza,-.03,.02,.1,.013);
+  var cola=mesh(new T.TorusGeometry(.12,.02,6,12,4.2),M(0x7a5230),-.1,.2,0);
+  cola.rotation.y=Math.PI/2;g.add(cola);
+  var brazos=[];
+  [-1,1].forEach(function(s){var b=mesh(new T.CylinderGeometry(.022,.022,.2,6),M(0x7a5230),s*.11,.12,0);
+    b.rotation.z=s*.25;g.add(b);brazos.push(b);});
+  g.userData.cabeza=cabeza;g.userData.cola=cola;g.userData.brazos=brazos;
+},function(g,t){var c=g.userData.cabeza,co=g.userData.cola,b=g.userData.brazos;
+  if(!c||!co||!b)return;
+  co.rotation.z=Math.sin(t*1.5)*.15;
+  c.rotation.y=Math.sin(t*.6)*.5;
+  b[0].rotation.x=Math.sin(t*2)*.2;b[1].rotation.x=-Math.sin(t*2)*.2;});
+
+/* 11 — PEREZOSO (hombro, colgando, muy lento) */
+R('mascota-perezoso','Perezoso','hombro',.4,function(g){
+  var cuerpo=mesh(new T.SphereGeometry(.11,10,8),M(0x9a8a76),0,.18,0);
+  cuerpo.scale.set(1,1.1,.9);g.add(cuerpo);
+  var cabeza=G();cabeza.position.set(0,.33,0);g.add(cabeza);
+  cabeza.add(mesh(new T.SphereGeometry(.08,10,8),M(0x9a8a76),0,0,0));
+  [-1,1].forEach(function(s){var parche=mesh(new T.SphereGeometry(.028,6,4),M(0x3a3230),s*.035,.01,.06);
+    parche.scale.set(1,1.2,.4);cabeza.add(parche);});
+  ojo(cabeza,.035,.01,.075,.011);ojo(cabeza,-.035,.01,.075,.011);
+  cabeza.add(mesh(new T.SphereGeometry(.015,6,4),M(0x3a3230),0,-.03,.07));
+  var brazos=[];
+  [-1,1].forEach(function(s){var br=G();br.position.set(s*.11,.24,0);g.add(br);
+    br.add(mesh(new T.CylinderGeometry(.025,.02,.22,6),M(0x8a7a66),0,-.11,0));
+    for(var k=0;k<3;k++){var garra=mesh(new T.ConeGeometry(.008,.04,4),M(0xd8cfc0),(k-1)*.018,-.23,0);
+      garra.rotation.x=Math.PI;br.add(garra);}
+    brazos.push(br);});
+  g.userData.cabeza=cabeza;g.userData.brazos=brazos;
+},function(g,t){var b=g.userData.brazos;if(!b)return;
+  g.rotation.z=Math.sin(t*.5)*.06;
+  b[0].rotation.x=-.2+Math.sin(t*.45)*.18;});
+
+/* 12 — ARDILLA (escritorio, con bellota) */
+R('mascota-ardilla','Ardilla','esc',.45,function(g){
+  var cuerpo=mesh(new T.SphereGeometry(.1,10,8),M(0xc96a2e),0,.13,0);
+  cuerpo.scale.set(1,1.05,.95);g.add(cuerpo);
+  var cola=mesh(new T.SphereGeometry(.09,8,6),M(0xa8542a),-.13,.26,0);
+  cola.scale.set(.55,1.3,.28);cola.rotation.z=.5;g.add(cola);
+  var cabeza=G();cabeza.position.set(.09,.26,0);g.add(cabeza);
+  cabeza.add(mesh(new T.SphereGeometry(.075,8,6),M(0xc96a2e),0,0,0));
+  [-1,1].forEach(function(s){var e=mesh(new T.ConeGeometry(.03,.07,4),M(0xc96a2e),-.01,.08,s*.045);cabeza.add(e);});
+  var hoc=mesh(new T.ConeGeometry(.03,.06,5),M(0xe8a85c),.07,-.01,0);hoc.rotation.z=-Math.PI/2;cabeza.add(hoc);
+  ojo(cabeza,.04,.02,.05,.014);ojo(cabeza,.04,.02,-.05,.014);
+  // bellota entre las patas
+  g.add(mesh(new T.SphereGeometry(.03,6,4),M(0x8a5a3a),.13,.06,0));
+  g.add(mesh(new T.ConeGeometry(.032,.03,6),M(0x6b4a2f),.13,.09,0));
+  g.userData.cabeza=cabeza;g.userData.cola=cola;
+},function(g,t){var c=g.userData.cabeza,co=g.userData.cola;if(!c||!co)return;
+  co.rotation.x=Math.sin(t*3)*.18;
+  c.rotation.x=.1+Math.sin(t*7)*.06;});
+
+window.MASCOTAS_ACUATICOS_PEQUENOS=L;
+})();
+</script>
+<script>
+/* MASCOTAS/NAVIDAD — mascotas-sistema.js v1.0.0 (36020 B, sha1 26d891b3) — incrustado por build.py; fuente en staging, no editar aquí */
+/* MASCOTAS — SISTEMA para el Piso 3D simulador (v1.0.0).
+   Carga los 4 lotes de modelos (48 mascotas), los unifica con el roster
+   de 54 de MASCOTAS.md (las 6 sin modelo quedan como entradas con
+   tieneModelo:false), y expone: catálogo, guardas por tablero, economía
+   Patitas, compra/desbloqueo por asesor, colocación vía ponerObjetos
+   (rincón libre del escritorio) y persistencia namespaced.
+   Contrato: INTEGRACION.md (ideas/) · Roster y economía: MASCOTAS.md.
+   NO toca datos, misiones, KPIs ni el codec AV2-. Sin sonido, sin dinero
+   real, sin intercambio entre asesores. Solo presentación + juego.
+   Carga: los 4 lotes por <script> antes que este archivo (Inter: ruta
+   relativa; ×3: build.py los incrusta). El sistema lee los globales
+   CATALOGO_MASCOTAS_PERROS_GATOS, CATALOGO_AVES,
+   CATALOGO_MASCOTAS_REPTILES y MASCOTAS_ACUATICOS_PEQUENOS en el primer
+   uso, así que el orden de carga no importa. */
+(function () {
+'use strict';
+var VERSION = '1.0.0';
+
+/* ================= 0. Constantes configurables =================
+   Decisiones abiertas de Jonathan (MASCOTAS.md §4.1 y §5): se usan los
+   valores documentados como default. Si Jonathan cambia el 100, se toca
+   UNA constante y toda la economía se recalibra. */
+var CFG = {
+  PATITAS_POR_ESTRELLA: 100,  // 100 Patitas por ★ por periodo (pendiente de confirmar por Jonathan)
+  BONO_NUMERO1: 100,          // +100 si es #1 de su isla/canal
+  BONO_MENTOR: 50,            // +50 si es mentor
+  BONO_CINCO_ESTRELLAS: 100,  // +100 extra con 5★ (todas las misiones)
+  MAX_PATITAS_PERIODO: 750,   // tope por periodo (500 de ★ + 250 de bonos)
+  EMBAJADORA_ACTIVA: false,   // mascota embajadora komodo dorado (MASCOTAS.md §5: propuesta, pendiente de Jonathan)
+  EMBAJADORA_ID: 'mascota-dragon-komodo', // base: el komodo del lote 3 (id del modelo)
+  EMBAJADORA_ESCALA: 1.25
+};
+
+/* ================= 1. Utilidades ================= */
+function tiene(obj, k) { return obj != null && typeof obj[k] !== 'undefined' && obj[k] !== null; }
+function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : null; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+/* Shim de animar — firma canónica animar(g, t).
+   Discrepancia real entre lotes (verificada en _verify/verificar-lotes.cjs):
+   perros-gatos declara animar(t, g) y los otros 3 lotes animar(g, t).
+   La llamada cruda con (g,t) en perros-gatos NO mueve nada (early-return
+   porque g numérico no tiene userData); con el shim las 48 mueven algo.
+   Detección por el NOMBRE de los parámetros (los 4 lotes declaran
+   `function(t,g)` o `function(g,t)`); si la firma es desconocida se
+   asume (g,t), que es la canónica del contrato. */
+function firmaAnimar(fn) {
+  if (typeof fn !== 'function') return 'ausente';
+  var m = /^function\s*\(\s*([A-Za-z_$][\w$]*)\s*,\s*([A-Za-z_$][\w$]*)/.exec(String(fn));
+  if (!m) return fn.length >= 2 ? 'desconocida' : 'sin-args';
+  return m[1] + ',' + m[2];
+}
+function normalizarAnimar(fn) {
+  if (firmaAnimar(fn) === 't,g') return function (g, t) { return fn(t, g); };
+  return fn;
+}
+
+/* ================= 2. Carga y normalización de lotes ================= */
+var LOTES = [
+  { lote: 'perros-gatos', global: 'CATALOGO_MASCOTAS_PERROS_GATOS', cara: '-z', tamEsEscala: false },
+  { lote: 'aves', global: 'CATALOGO_AVES', cara: '+z', tamEsEscala: true }, // tam = escala (build en tamaño unidad)
+  { lote: 'reptiles-exoticos', global: 'CATALOGO_MASCOTAS_REPTILES', cara: '+z', tamEsEscala: false },
+  { lote: 'acuaticos-pequenos', global: 'MASCOTAS_ACUATICOS_PEQUENOS', cara: 'mixta', tamEsEscala: false }
+];
+var _cacheLotes = null;
+function cargarLotes() {
+  if (_cacheLotes) return _cacheLotes;
+  var out = { entradas: [], porLote: {}, faltantes: [] };
+  LOTES.forEach(function (L) {
+    var lista = (typeof window !== 'undefined') ? window[L.global] : null;
+    if (!Array.isArray(lista)) { out.faltantes.push(L.lote + ' (sin ' + L.global + ')'); out.porLote[L.lote] = 0; return; }
+    out.porLote[L.lote] = lista.length;
+    lista.forEach(function (e) {
+      if (!e || typeof e.id !== 'string') return;
+      out.entradas.push({
+        id: e.id, nom: e.nom, slot: e.slot, tam: e.tam,
+        build: e.build, animar: normalizarAnimar(e.animar),
+        firmaOriginal: firmaAnimar(e.animar),
+        cara: L.cara, giroY: (L.cara === '+z') ? Math.PI : 0, // +z mira al revés: girar PI
+        tamEsEscala: L.tamEsEscala, lote: L.lote, tieneModelo: true
+      });
+    });
+  });
+  _cacheLotes = out;
+  return out;
+}
+
+/* ================= 3. Roster 54 (MASCOTAS.md §3) =================
+   Formato: [id, tier, precio, estrellas, [campoKPI, min] | null,
+   especial | null, nombrePorDefecto | null]
+   - tier/precio/requisito: la tabla de MASCOTAS.md es la fuente de verdad.
+   - slot/tam: los pone EL MODELO (el lote manda; la tabla del doc se
+     actualiza desde el modelo, no al revés — ideas/INFORME.md §3).
+   - especial: 'top1' (#1 en puntos de su isla), 'top1Monto' (#1 de su
+     canal en monto), 'top5Monto' (monto top 5), 'mentor' (ser mentor).
+   - Las 6 del lote 5 no tienen modelo: quedan con tieneModelo:false. */
+var ROSTER = [
+  /* --- Lote 1: perros y gatos (12) --- */
+  ['mascota-labrador', 'raro', 380, 2, ['llamadas', 10000], null, null],
+  ['mascota-chihuahua', 'comun', 130, 1, null, null, null],
+  ['mascota-pug', 'comun', 140, 1, null, null, null],
+  ['mascota-pastor-aleman', 'raro', 380, 2, ['efectividad', 50], null, null],
+  ['mascota-husky', 'raro', 400, 2, ['conexion', 4], null, null],
+  ['mascota-dalmata', 'raro', 400, 2, ['llamadas', 20000], null, null],
+  ['mascota-salchicha', 'comun', 140, 1, null, null, null],
+  ['mascota-gato-siames', 'comun', 120, 1, null, null, null],
+  ['mascota-gato-persa', 'comun', 120, 1, null, null, null],
+  ['mascota-gato-naranja', 'comun', 110, 1, null, null, null],
+  ['mascota-gato-negro', 'comun', 110, 1, null, null, null],
+  ['mascota-gato-esfinge', 'raro', 380, 2, ['tasa', 10], null, null],
+  /* --- Lote 2: aves (12) --- */
+  ['mascota-loro', 'raro', 350, 2, ['conexion', 4], null, 'Perico'],
+  ['mascota-guacamaya', 'exotico', 800, 3, ['conexion', 5], null, null],
+  ['mascota-periquito', 'comun', 70, 1, null, null, null],
+  ['mascota-buho', 'raro', 320, 2, ['efectividad', 50], null, 'Sabio'],
+  ['mascota-tucan', 'exotico', 700, 3, ['tasa', 12], null, null],
+  ['mascota-pinguino', 'exotico', 700, 3, ['llamadas', 15000], null, null],
+  ['mascota-pavo-real', 'exotico', 850, 3, null, 'top1Monto', null],
+  ['mascota-aguila', 'legendario', 1200, 5, null, 'top1', null],
+  ['mascota-colibri', 'raro', 200, 2, ['efectividad', 60], null, null],
+  ['mascota-canario', 'comun', 70, 1, null, null, null],
+  ['mascota-cacatua', 'raro', 300, 2, ['conexion', 4.5], null, null],
+  ['mascota-cuervo', 'raro', 300, 2, ['llamadas', 30000], null, null],
+  /* --- Lote 3: reptiles y exóticos (12) ---
+     OJO: el modelo registra 'mascota-dragon-komodo'; MASCOTAS.md §3.3
+     lo llama 'mascota-komodo'. El modelo manda: el sistema usa el id
+     del modelo y el doc del roster necesita esa corrección de 1 línea. */
+  ['mascota-iguana', 'exotico', 750, 3, ['efectividad', 55], null, 'Godzilla'],
+  ['mascota-camaleon', 'exotico', 800, 3, ['conexion', 5], null, null],
+  ['mascota-serpiente', 'raro', 280, 2, ['tasa', 10], null, null],
+  ['mascota-tortuga', 'comun', 90, 1, null, null, null],
+  ['mascota-dragon-komodo', 'exotico', 900, 3, ['llamadas', 40000], null, null],
+  ['mascota-gecko', 'comun', 90, 1, null, null, null],
+  ['mascota-axolote', 'raro', 220, 2, ['conexion', 4], null, null],
+  ['mascota-rana', 'comun', 80, 1, null, null, null],
+  ['mascota-sapo', 'comun', 90, 1, null, null, null],
+  ['mascota-lagarto', 'raro', 250, 2, ['efectividad', 50], null, null],
+  ['mascota-cocodrilo-bebe', 'exotico', 900, 3, null, 'top5Monto', null],
+  ['mascota-salamandra', 'raro', 250, 2, ['tasa', 10], null, null],
+  /* --- Lote 4: acuáticos y pequeños (12) --- */
+  ['mascota-pez-dorado', 'comun', 50, 1, null, null, 'Burbujas'],
+  ['mascota-pez-betta', 'comun', 60, 1, null, null, 'Fuego'],
+  ['mascota-pez-payaso', 'exotico', 500, 3, ['conexion', 5], null, null],
+  ['mascota-pulpo', 'exotico', 550, 3, ['efectividad', 60], null, null],
+  ['mascota-hamster', 'comun', 80, 1, null, null, 'Cachetes'],
+  ['mascota-erizo', 'raro', 220, 2, ['conexion', 4], null, null],
+  ['mascota-huron', 'raro', 280, 2, ['llamadas', 10000], null, null],
+  ['mascota-capibara', 'exotico', 650, 3, ['llamadas', 25000], null, 'Zen'],
+  ['mascota-zorro', 'exotico', 650, 3, ['tasa', 12], null, null],
+  ['mascota-mono', 'exotico', 600, 3, ['efectividad', 55], null, null],
+  ['mascota-perezoso', 'exotico', 550, 3, ['llamadas', 5000], null, 'Lento'],
+  ['mascota-ardilla', 'raro', 240, 2, ['conexion', 4], null, null],
+  /* --- Lote 5: añadidos sin modelo (6) — solo roster, sin build --- */
+  ['mascota-conejo', 'comun', 100, 1, null, null, null],
+  ['mascota-pato', 'comun', 100, 1, null, null, null],
+  ['mascota-mapache', 'raro', 350, 2, ['efectividad', 50], null, 'Bandido'],
+  ['mascota-koala', 'raro', 350, 2, ['conexion', 4.5], null, 'Siesta'],
+  ['mascota-dragon-bebe', 'legendario', 1800, 5, null, 'mentor', 'Chispas'],
+  ['mascota-fenix', 'legendario', 2000, 5, null, 'top1', 'Ceniza']
+];
+/* slot/tam del doc SOLO para las 6 sin modelo (las 48 toman slot/tam del lote). */
+var SIN_MODELO = {
+  'mascota-conejo': { slot: 'esc', tam: 0.30 },
+  'mascota-pato': { slot: 'esc', tam: 0.30 },
+  'mascota-mapache': { slot: 'suelo', tam: 0.45 },
+  'mascota-koala': { slot: 'hombro', tam: 0.40 },
+  'mascota-dragon-bebe': { slot: 'aire', tam: 0.80 },
+  'mascota-fenix': { slot: 'aire', tam: 0.90 }
+};
+var TIER_ORDEN = { comun: 1, raro: 2, exotico: 3, legendario: 4 };
+var TIER_COLOR = { comun: '#7a8a7a', raro: '#3a86ff', exotico: '#7b2cbf', legendario: '#d4a017' };
+var TIER_NOM = { comun: 'Común', raro: 'Raro', exotico: 'Exótico', legendario: 'Legendario' };
+var KPI_ETIQUETA = { llamadas: 'llamadas', conexion: 'conexión', efectividad: 'efectividad', tasa: 'tasa', monto: 'monto', cumplimiento: 'cumplimiento' };
+
+var _cacheCatalogo = null;
+function construirCatalogo() {
+  if (_cacheCatalogo) return _cacheCatalogo;
+  var lotes = cargarLotes();
+  var porModelo = {};
+  lotes.entradas.forEach(function (e) { porModelo[e.id] = e; });
+  var lista = ROSTER.map(function (r) {
+    var m = porModelo[r[0]];
+    var ent = {
+      id: r[0], tier: r[1], precio: r[2],
+      req: { estrellas: r[3], kpi: r[4] ? { campo: r[4][0], min: r[4][1] } : null, esp: r[5] },
+      nombreDefecto: r[6] || null,
+      tieneModelo: !!m
+    };
+    if (m) {
+      ent.nom = m.nom; ent.slot = m.slot; ent.tam = m.tam;
+      ent.build = m.build; ent.animar = m.animar; ent.firmaOriginal = m.firmaOriginal;
+      ent.cara = m.cara; ent.giroY = m.giroY; ent.tamEsEscala = m.tamEsEscala; ent.lote = m.lote;
+    } else {
+      var sm = SIN_MODELO[r[0]] || { slot: 'esc', tam: 0.30 };
+      ent.nom = r[0].replace('mascota-', '').replace(/-/g, ' ');
+      ent.nom = ent.nom.charAt(0).toUpperCase() + ent.nom.slice(1);
+      ent.slot = sm.slot; ent.tam = sm.tam;
+      ent.build = null; ent.animar = null; ent.cara = '-z'; ent.giroY = 0; ent.tamEsEscala = false; ent.lote = 'lote-5-propuesto';
+    }
+    ent.reqTxt = textoRequisito(ent);
+    ent.nombre = ent.nombreDefecto || ent.nom;
+    return ent;
+  });
+  _cacheCatalogo = { lista: lista, porId: {}, lotes: lotes };
+  lista.forEach(function (e) { _cacheCatalogo.porId[e.id] = e; });
+  return _cacheCatalogo;
+}
+function textoRequisito(ent) {
+  var t = ent.req.estrellas + '★';
+  if (ent.req.kpi) {
+    var et = KPI_ETIQUETA[ent.req.kpi.campo] || ent.req.kpi.campo;
+    t += ' + ' + et + ' ≥ ' + ent.req.kpi.min + (ent.req.kpi.campo === 'llamadas' ? '' : ' %');
+    if (ent.req.kpi.campo === 'llamadas') t += ' llamadas';
+  }
+  if (ent.req.esp === 'top1') t += ' + #1 en puntos de su isla';
+  if (ent.req.esp === 'top1Monto') t += ' + #1 de su canal en monto';
+  if (ent.req.esp === 'top5Monto') t += ' + monto top 5';
+  if (ent.req.esp === 'mentor') t += ' + ser mentor';
+  return t;
+}
+function porId(id) { return construirCatalogo().porId[id] || null; }
+
+/* ================= 4. Adaptadores KPI por tablero =================
+   Los requisitos se nombran en términos de TikTok (MASCOTAS.md §3).
+   Traducción por tablero (INTEGRACION.md §6), con los campos REALES
+   verificados en los JSON en vivo y en el o.a de cada piso:
+   - TikTok: o.a trae llamadas, conexion, efectividad, tasa, monto,
+     cumplimiento, pagoHora (verificado en piso-simulador-x3/tiktok).
+   - Inter (por_asesor): atendidas, ns (0–100), fcr (0–100), demoradas,
+     nps, tmo_seg. Sin tasa ni monto por asesor.
+   - GMF (o.a del piso): promesas, prometido, pagado, pct (=pctCumplidas),
+     cartera. Conexión = recuperación pagado/prometido (§6: "usar
+     recuperación"). Velocidad ≤3 días (pctCumplidas03) NO está en o.a:
+     solo se evalúa si ctx.fila(o) devuelve la fila cruda del JSON.
+   - Total Play (o.a del piso): cuentas, contactoPct (=contacto/cuentas),
+     tasaPromesa (=promesas/contacto), monto, pagos, promesas.
+   Un valor null = "no verificable en este tablero": la mascota queda
+   bloqueada con ese motivo, NUNCA se regala por falta de dato. */
+var ADAPTADORES = {
+  tiktok: {
+    llamadas: 'llamadas', conexion: 'conexion', efectividad: 'efectividad',
+    tasa: 'tasa', monto: 'monto', cumplimiento: 'cumplimiento'
+  },
+  inter: {
+    llamadas: 'atendidas', conexion: 'ns', efectividad: 'fcr',
+    tasa: null, monto: null, cumplimiento: 'ns'
+  },
+  gmf: {
+    llamadas: 'promesas',
+    conexion: function (o) { var a = o.a || {}; return (a.prometido > 0) ? 100 * a.pagado / a.prometido : null; },
+    efectividad: function (o, ctx) { var f = ctx.fila ? ctx.fila(o) : null; return (f && typeof f.pctCumplidas03 === 'number') ? f.pctCumplidas03 : null; },
+    tasa: 'pct', monto: 'pagado', cumplimiento: 'pct'
+  },
+  totalplay: {
+    llamadas: 'cuentas', conexion: 'contactoPct', efectividad: 'tasaPromesa',
+    tasa: 'tasaPromesa', monto: 'monto', cumplimiento: 'contactoPct'
+  },
+  demo: { // la demo usa campos TikTok
+    llamadas: 'llamadas', conexion: 'conexion', efectividad: 'efectividad',
+    tasa: 'tasa', monto: 'monto', cumplimiento: 'cumplimiento'
+  }
+};
+function kpiValor(tablero, campo, o, ctx) {
+  var ad = ADAPTADORES[tablero] || ADAPTADORES.tiktok;
+  if (!(campo in ad)) return null;
+  var def = ad[campo];
+  if (def === null) return null;
+  if (typeof def === 'function') { try { return num(def(o, ctx || {})); } catch (e) { return null; } }
+  return num(o.a ? o.a[def] : null);
+}
+
+/* ================= 5. Guardas ================= */
+function ctxDefecto(o, ctx) {
+  ctx = ctx || {};
+  return {
+    tablero: ctx.tablero || 'demo',
+    agentes: ctx.agentes || null,
+    fila: ctx.fila || null,
+    puntos: ctx.puntos || function (a) {
+      if (typeof window !== 'undefined' && typeof window.puntosAsesor === 'function') return window.puntosAsesor(a);
+      return num(a ? a.puntos : null);
+    },
+    esMentor: ctx.esMentor || function (oo) {
+      if (typeof window !== 'undefined' && typeof window.esMentor === 'function') { try { return !!window.esMentor(oo); } catch (e) { return false; } }
+      return !!(oo.a && oo.a.mentor);
+    },
+    esElegible: ctx.esElegible || function (a) { return !!(a && !a.sinDatos); },
+    tieneCapa: ctx.tieneCapa || function (oo) { return false; },
+    fueraDeLugar: ctx.fueraDeLugar || function (oo) { return !!(oo.ausente || oo.walk || oo.forma); },
+    necesitaApoyo: ctx.necesitaApoyo || function (oo) {
+      var s = oo.a && oo.a.sem;
+      return !!(s && (s.key === 'rojo' || s.key === 'apoyo')) || (oo.a && oo.a.estado === 'rojo');
+    }
+  };
+}
+/* #1 en puntos de su isla (misma regla que el trofeo 🏆 del piso:
+   misma isla, elegibles, orden por puntos y desempate por monto). */
+function esNumero1(o, c) {
+  if (!c.agentes || !c.agentes.length) return null; // sin lista no se puede verificar
+  if (!c.esElegible(o.a)) return false;
+  var pts = c.puntos(o.a); if (pts == null || pts < 1) return false;
+  var pares = c.agentes.filter(function (q) { return q.isla === o.isla && c.esElegible(q.a); });
+  if (!pares.length) return false;
+  var mejor = pares.slice().sort(function (p, q) {
+    var d = (c.puntos(q.a) || 0) - (c.puntos(p.a) || 0);
+    if (d) return d;
+    return (num(kpiValor(c.tablero, 'monto', q, c)) || 0) - (num(kpiValor(c.tablero, 'monto', p, c)) || 0);
+  })[0];
+  return mejor === o;
+}
+function esTopMonto(o, c, n) {
+  if (!c.agentes || !c.agentes.length) return null;
+  if (!c.esElegible(o.a)) return false;
+  var pares = c.agentes.filter(function (q) { return q.isla === o.isla && c.esElegible(q.a); });
+  var m = num(kpiValor(c.tablero, 'monto', o, c)); if (m == null) return null;
+  var orden = pares.slice().sort(function (p, q) {
+    return (num(kpiValor(c.tablero, 'monto', q, c)) || 0) - (num(kpiValor(c.tablero, 'monto', p, c)) || 0);
+  });
+  var idx = orden.indexOf(o);
+  return idx >= 0 && idx < n;
+}
+/* Devuelve {ok, motivo, falta, campo}. motivo: null | 'estrellas' |
+   'kpi' | 'no-verificable' | 'top1' | 'top1Monto' | 'top5Monto' |
+   'mentor' | 'sin-puntos'. */
+function cumpleReq(ent, o, ctx) {
+  var c = ctxDefecto(o, ctx);
+  var pts = c.puntos(o.a);
+  if (pts == null) return { ok: false, motivo: 'sin-puntos' };
+  if (pts < ent.req.estrellas) return { ok: false, motivo: 'estrellas', falta: ent.req.estrellas - pts };
+  if (ent.req.kpi) {
+    var v = kpiValor(c.tablero, ent.req.kpi.campo, o, c);
+    if (v == null) return { ok: false, motivo: 'no-verificable', campo: ent.req.kpi.campo };
+    if (v < ent.req.kpi.min) return { ok: false, motivo: 'kpi', falta: +(ent.req.kpi.min - v).toFixed(1), campo: ent.req.kpi.campo };
+  }
+  if (ent.req.esp === 'top1') { var t1 = esNumero1(o, c); if (t1 === null) return { ok: false, motivo: 'no-verificable', campo: 'top1' }; if (!t1) return { ok: false, motivo: 'top1' }; }
+  if (ent.req.esp === 'top1Monto') { var t1m = esTopMonto(o, c, 1); if (t1m === null) return { ok: false, motivo: 'no-verificable', campo: 'monto' }; if (!t1m) return { ok: false, motivo: 'top1Monto' }; }
+  if (ent.req.esp === 'top5Monto') { var t5 = esTopMonto(o, c, 5); if (t5 === null) return { ok: false, motivo: 'no-verificable', campo: 'monto' }; if (!t5) return { ok: false, motivo: 'top5Monto' }; }
+  if (ent.req.esp === 'mentor' && !c.esMentor(o)) return { ok: false, motivo: 'mentor' };
+  return { ok: true, motivo: null };
+}
+function elegibles(o, ctx) {
+  return construirCatalogo().lista.filter(function (e) { return e.tieneModelo && cumpleReq(e, o, ctx).ok; });
+}
+
+/* ================= 6. Wallet (Patitas) ================= */
+var _memWallet = {};
+function llave(tablero) {
+  if (!tablero) {
+    if (typeof console !== 'undefined' && console.warn) console.warn('[MASCOTAS] sin tablero: usa "demo". El piso debe pasar ctx.tablero.');
+    tablero = 'demo';
+  }
+  return 'piso.mascotas.' + tablero + '.v1';
+}
+function leerWallet(tablero) {
+  var k = llave(tablero);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      var raw = localStorage.getItem(k);
+      if (raw) { var d = JSON.parse(raw); if (d && d.v === 1 && d.porAsesor) return d; }
+    }
+  } catch (e) { /* sin localStorage: memoria */ }
+  if (_memWallet[k]) return _memWallet[k];
+  var nuevo = { v: 1, porAsesor: {} };
+  _memWallet[k] = nuevo;
+  return nuevo;
+}
+function guardarWallet(tablero, w) {
+  var k = llave(tablero);
+  _memWallet[k] = w;
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(k, JSON.stringify(w)); } catch (e) { /* memoria */ }
+}
+function walletAsesor(tablero, login) {
+  var w = leerWallet(tablero);
+  if (!w.porAsesor[login]) w.porAsesor[login] = { patitas: 0, compradas: [], activa: null, preferida: null, nombres: {}, ultimosPuntos: 0, ultimoPeriodo: '', celebrar: false };
+  var x = w.porAsesor[login];
+  if (x.preferida === undefined) x.preferida = x.activa || null; // migración de wallets v1.0.0 sin preferida
+  return { w: w, x: x };
+}
+/* Acreditación: una vez por periodo, sin duplicar (INTEGRACION.md §4.2).
+   periodo = DATA.mes (ej. "2026-10"). Devuelve las Patitas ganadas. */
+function acreditar(login, puntos, periodo, o, ctx) {
+  var c = ctxDefecto(o, ctx);
+  var r = walletAsesor(c.tablero, login), w = r.w, x = r.x;
+  var gano = 0;
+  if (x.ultimoPeriodo !== periodo) {
+    gano = puntos * CFG.PATITAS_POR_ESTRELLA
+      + (esNumero1(o, c) === true ? CFG.BONO_NUMERO1 : 0)
+      + (c.esMentor(o) ? CFG.BONO_MENTOR : 0)
+      + (puntos >= 5 ? CFG.BONO_CINCO_ESTRELLAS : 0);
+    gano = Math.min(gano, CFG.MAX_PATITAS_PERIODO);
+    x.patitas += gano;
+    x.ultimoPeriodo = periodo;
+  } else if (puntos > x.ultimosPuntos) {
+    gano = (puntos - x.ultimosPuntos) * CFG.PATITAS_POR_ESTRELLA;
+    x.patitas += gano;
+  }
+  if (puntos > x.ultimosPuntos) x.celebrar = true; // la mascota celebra en la próxima carga
+  x.ultimosPuntos = puntos;
+  guardarWallet(c.tablero, w);
+  return gano;
+}
+function comprar(login, id, o, ctx) {
+  var c = ctxDefecto(o, ctx);
+  var ent = porId(id);
+  if (!ent) return { ok: false, motivo: 'no-existe' };
+  if (!ent.tieneModelo) return { ok: false, motivo: 'sin-modelo' };
+  var req = cumpleReq(ent, o, c);
+  if (!req.ok) return { ok: false, motivo: req.motivo, falta: req.falta, campo: req.campo };
+  var r = walletAsesor(c.tablero, login), w = r.w, x = r.x;
+  if (x.compradas.indexOf(id) >= 0) return { ok: false, motivo: 'ya-comprada' };
+  if (x.patitas < ent.precio) return { ok: false, motivo: 'falta-dinero', falta: ent.precio - x.patitas };
+  x.patitas -= ent.precio;
+  x.compradas.push(id);
+  x.activa = id;
+  x.preferida = id; // la que el asesor eligió: vuelve sola si se va de vacaciones
+  guardarWallet(c.tablero, w);
+  return { ok: true, precio: ent.precio, saldo: x.patitas };
+}
+function activar(login, id, ctx) {
+  var c = ctxDefecto(null, ctx);
+  var ent = porId(id);
+  if (!ent || !ent.tieneModelo) return { ok: false, motivo: 'sin-modelo' };
+  var r = walletAsesor(c.tablero, login), w = r.w, x = r.x;
+  if (x.compradas.indexOf(id) < 0) return { ok: false, motivo: 'no-comprada' };
+  x.activa = id;
+  x.preferida = id; // cambiar de activa es elegir la preferida
+  guardarWallet(c.tablero, w);
+  return { ok: true };
+}
+function renombrar(login, id, nombre, ctx) {
+  var c = ctxDefecto(null, ctx);
+  var r = walletAsesor(c.tablero, login), w = r.w, x = r.x;
+  if (x.compradas.indexOf(id) < 0) return { ok: false, motivo: 'no-comprada' };
+  nombre = String(nombre || '').slice(0, 24).trim();
+  if (!nombre) { delete x.nombres[id]; } else { x.nombres[id] = nombre; }
+  guardarWallet(c.tablero, w);
+  return { ok: true, nombre: nombre || (porId(id) || {}).nombre };
+}
+/* Vacaciones (MASCOTAS.md §4.5): la activa que ya no cumple el requisito
+   se oculta; la activa pasa sola a la mascota adoptada de mayor tier cuyo
+   requisito SÍ se cumpla (mayor tier, luego mayor precio); si ninguna
+   cumple, queda sin mascota. La preferida (la que el asesor eligió)
+   VUELVE SOLA al recuperar el requisito, sin pagar de nuevo.
+   Lo comprado nunca se pierde. */
+function resolverActiva(login, o, ctx) {
+  var c = ctxDefecto(o, ctx);
+  var r = walletAsesor(c.tablero, login), w = r.w, x = r.x;
+  var preferida = x.preferida ? porId(x.preferida) : null;
+  if (preferida && cumpleReq(preferida, o, c).ok) {
+    if (x.activa !== preferida.id) { x.activa = preferida.id; guardarWallet(c.tablero, w); }
+    return preferida; // la preferida vuelve sola
+  }
+  var cands = (x.compradas || []).map(porId).filter(function (e) { return e && cumpleReq(e, o, c).ok; });
+  cands.sort(function (a, b) { return (TIER_ORDEN[b.tier] - TIER_ORDEN[a.tier]) || (b.precio - a.precio); });
+  var mejor = cands[0] || null;
+  var nuevoId = mejor ? mejor.id : null;
+  if (x.activa !== nuevoId) { x.activa = nuevoId; guardarWallet(c.tablero, w); }
+  return mejor;
+}
+function estadoMascota(ent, login, o, ctx) {
+  var c = ctxDefecto(o, ctx);
+  if (!ent.tieneModelo) return { estado: 'sin-modelo', motivo: 'sin-modelo' };
+  var r = walletAsesor(c.tablero, login), x = r.x;
+  var comprada = x.compradas.indexOf(ent.id) >= 0;
+  var req = cumpleReq(ent, o, c);
+  if (comprada) {
+    if (x.activa === ent.id) {
+      if (req.ok) return { estado: 'adoptada', motivo: null, activa: true };
+      return { estado: 'vacaciones', motivo: req.motivo, falta: req.falta, campo: req.campo };
+    }
+    if (!req.ok) return { estado: 'vacaciones', motivo: req.motivo, falta: req.falta, campo: req.campo };
+    return { estado: 'adoptada', motivo: null, activa: false };
+  }
+  if (!req.ok) return { estado: 'bloqueada', motivo: req.motivo, falta: req.falta, campo: req.campo };
+  if (x.patitas < ent.precio) return { estado: 'falta', motivo: 'falta-dinero', falta: ent.precio - x.patitas };
+  return { estado: 'disponible', motivo: null };
+}
+function tienda(o, ctx) {
+  var c = ctxDefecto(o, ctx);
+  var login = o.a && o.a.login;
+  var r = login ? walletAsesor(c.tablero, login) : null;
+  return construirCatalogo().lista.map(function (ent) {
+    var st = login ? estadoMascota(ent, login, o, c) : { estado: 'bloqueada', motivo: 'sin-login' };
+    return { id: ent.id, nom: ent.nom, nombre: ent.nombre, tier: ent.tier, precio: ent.precio,
+      slot: ent.slot, tam: ent.tam, reqTxt: ent.reqTxt, tieneModelo: ent.tieneModelo,
+      estado: st.estado, motivo: st.motivo, falta: st.falta || 0,
+      comprada: !!(r && r.x.compradas.indexOf(ent.id) >= 0),
+      activa: !!(r && r.x.activa === ent.id),
+      saldo: r ? r.x.patitas : 0 };
+  });
+}
+
+/* ================= 7. Instanciación en el piso =================
+   Enganche: al final de ponerObjetos(o), tras calcular SUP:
+     MASCOTAS.instanciar(o, {THREE:THREE, ANIM:ANIM, SUP:SUP,
+       tablero:'tiktok', agentes:agentes});
+   o = {a, g, p, cab, isla, ...} (la misma forma del piso).
+   Slots (INTEGRACION.md §5.2): esc → (-0.85, SUP, +0.55) en g;
+   hombro → P, (-0.55, 1.30, +0.10) o derecho si lleva capa;
+   suelo → (1.35, 0, +0.35) en g; aire → órbita en el idle. */
+var POS_ESC = [-0.85, 0.55]; // x, z (y = SUP)
+function instanciar(o, ctx) {
+  ctx = ctx || {};
+  var c = ctxDefecto(o, ctx);
+  var THREE = ctx.THREE || (typeof window !== 'undefined' ? window.THREE : null);
+  if (!THREE || !o || !o.g) return null;
+  quitar(o, ctx);
+  var login = o.a && o.a.login;
+  if (!login) return null; // sin login no hay wallet ni mascota
+  var ent = resolverActiva(login, o, ctx);
+  if (!ent || !ent.build) return null;
+  var g;
+  try { g = ent.build(); } catch (e) { return null; }
+  if (!g) return null;
+  if (ent.tamEsEscala) g.scale.setScalar(ent.tam); // aves: tam es escala
+  var giroBase = ent.giroY || 0;
+  if (giroBase) g.rotation.y = giroBase; // aves y reptiles miran a +z: girar PI
+  // Levantar si el modelo se hunde bajo la superficie (serpiente -0.111,
+  // tortuga -0.108, pulpo -0.084 medidos en la verificación cruzada).
+  if (THREE.Box3) {
+    try { var caja = new THREE.Box3().setFromObject(g); if (caja.min.y < 0) g.position.y -= caja.min.y; } catch (e) { /* sin Box3: nada */ }
+  }
+  var SUP = (typeof ctx.SUP === 'number') ? ctx.SUP : 1.2;
+  var padre, pos;
+  if (ent.slot === 'esc') { padre = o.g; pos = [POS_ESC[0], SUP, POS_ESC[1]]; }
+  else if (ent.slot === 'hombro') { padre = o.p || o.g; pos = c.tieneCapa(o) ? [0.55, 1.30, 0.10] : [-0.55, 1.30, 0.10]; }
+  else if (ent.slot === 'suelo') { padre = o.g; pos = [1.35, 0, 0.35]; }
+  else { padre = o.g; pos = [0, 2.70, 0]; } // aire: la órbita la mueve el idle
+  var baseY = pos[1];
+  g.position.set(pos[0], pos[1] + (g.position.y || 0), pos[2]);
+  padre.add(g);
+  // Coronita dorada si es #1 (misma condición que el trofeo 🏆).
+  var corona = null;
+  try {
+    if (esNumero1(o, c) === true) {
+      corona = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.12, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.25, metalness: 0.7 }));
+      corona.position.set(0, (ent.tam || 0.4) + 0.12, 0);
+      g.add(corona);
+    }
+  } catch (e) { corona = null; }
+  // Idle en ANIM (una sola función por mascota, como los desbloqueables).
+  var anim = ent.animar;
+  var t0 = null;
+  var fn = function (t) {
+    if (!g.parent) return;
+    if (t0 === null) t0 = t;
+    var tt = t - t0;
+    var fuera = false, triste = false;
+    try { fuera = c.fueraDeLugar(o); } catch (e) { fuera = false; }
+    try { triste = c.necesitaApoyo(o); } catch (e) { triste = false; }
+    if (ent.slot === 'esc' && fuera) {
+      // Duerme en el escritorio: se hace bolita y respira lento.
+      if (ent.tamEsEscala) g.scale.set(ent.tam, ent.tam * 0.7, ent.tam);
+      else g.scale.set(1, 0.7, 1);
+      try { anim(g, tt * 0.25); } catch (e) { /* idle no puede romper el piso */ }
+    } else {
+      if (ent.tamEsEscala) g.scale.setScalar(ent.tam); else g.scale.set(1, 1, 1);
+      try { anim(g, triste ? tt * 0.4 : tt); } catch (e) { /* idle no puede romper el piso */ }
+    }
+    if (ent.slot === 'aire') {
+      var ang = tt * 0.5;
+      g.position.set(Math.cos(ang) * 0.9, 2.70 + Math.sin(tt * 1.3) * 0.15, Math.sin(ang) * 0.9);
+    }
+  };
+  var ANIM = ctx.ANIM || (typeof window !== 'undefined' ? window.ANIM : null);
+  if (Array.isArray(ANIM)) ANIM.push(fn);
+  o.mascota = { entrada: ent, grupo: g, animFn: fn, corona: corona, baseY: baseY, giroBase: giroBase, slot: ent.slot };
+  // Celebración si subió de puntos desde la última carga.
+  var rw = walletAsesor(c.tablero, login);
+  if (rw.x.celebrar) { rw.x.celebrar = false; guardarWallet(c.tablero, rw.w); celebrar(o, ctx); }
+  return o.mascota;
+}
+function quitar(o, ctx) {
+  if (!o || !o.mascota) return;
+  var m = o.mascota;
+  try { if (m.grupo && m.grupo.parent) m.grupo.parent.remove(m.grupo); } catch (e) { /* nada */ }
+  var ANIM = (ctx && ctx.ANIM) || (typeof window !== 'undefined' ? window.ANIM : null);
+  if (Array.isArray(ANIM) && m.animFn) { var i = ANIM.indexOf(m.animFn); if (i >= 0) ANIM.splice(i, 1); }
+  o.mascota = null;
+}
+
+/* ================= 8. Celebración (subida de puntos) ================= */
+function celebrar(o, ctx) {
+  var m = o.mascota; if (!m || !m.grupo) return;
+  var g = m.grupo;
+  var ANIM = (ctx && ctx.ANIM) || (typeof window !== 'undefined' ? window.ANIM : null);
+  if (!Array.isArray(ANIM)) return;
+  var t0 = null;
+  var fn = function (t) {
+    if (t0 === null) t0 = t;
+    var dt = t - t0;
+    if (dt > 2 || !g.parent) {
+      var i = ANIM.indexOf(fn); if (i >= 0) ANIM.splice(i, 1);
+      if (m.slot !== 'aire') g.position.y = m.baseY;
+      g.rotation.y = m.giroBase || 0;
+      return;
+    }
+    if (m.slot !== 'aire') g.position.y = m.baseY + Math.abs(Math.sin(dt * Math.PI * 1.5)) * 0.25;
+    g.rotation.y = (m.giroBase || 0) + dt * Math.PI;
+  };
+  ANIM.push(fn);
+}
+
+/* ================= 9. Ficha «🐾 Mascota» y tienda ================= */
+function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function fichaHtml(o, ctx) {
+  var c = ctxDefecto(o, ctx);
+  var login = o.a && o.a.login;
+  var cat = construirCatalogo();
+  if (!login) return '<div class="mascota-tab"><p>Sin login: la mascota es del asesor con identidad.</p></div>';
+  var rw = walletAsesor(c.tablero, login), x = rw.x;
+  var activa = x.activa ? porId(x.activa) : null;
+  var h = '<div class="mascota-tab">';
+  h += '<p>🐾 <b>' + x.patitas + ' Patitas</b> · se ganan 100 por ★ por periodo.</p>';
+  if (activa) {
+    var nm = x.nombres[activa.id] || activa.nombre;
+    h += '<h4>Activa: ' + escHtml(nm) + ' (' + escHtml(activa.nom) + ' · ' + TIER_NOM[activa.tier] + ')</h4>';
+    h += '<p><input data-mascota-nombre="' + activa.id + '" value="' + escHtml(nm) + '" maxlength="24"> <button data-mascota-accion="renombrar" data-mascota-id="' + activa.id + '">Guardar nombre</button></p>';
+  } else {
+    h += '<h4>Sin mascota activa</h4>';
+  }
+  h += '<h4>Colección (' + x.compradas.length + ' adoptadas de 54)</h4><div class="mascota-grid">';
+  cat.lista.forEach(function (ent) {
+    var st = estadoMascota(ent, login, o, c);
+    var cls = st.estado === 'adoptada' ? 'tiene' : (st.estado === 'vacaciones' ? 'vacaciones' : 'falta');
+    var etiqueta = st.estado === 'adoptada' ? (st.activa ? '✓ activa' : '✓ adoptada')
+      : st.estado === 'vacaciones' ? '🌴 De vacaciones — vuelve cuando recuperes ' + escHtml(ent.reqTxt)
+      : st.estado === 'sin-modelo' ? '🔒 próximamente'
+      : st.estado === 'disponible' ? '🛒 Adoptar por ' + ent.precio + '🐾'
+      : st.estado === 'falta' ? '🔒 faltan ' + st.falta + '🐾'
+      : '🔒 ' + escHtml(ent.reqTxt);
+    var boton = '';
+    if (st.estado === 'disponible') boton = ' <button data-mascota-accion="adoptar" data-mascota-id="' + ent.id + '">Adoptar</button>';
+    else if (st.estado === 'adoptada' && !st.activa) boton = ' <button data-mascota-accion="activar" data-mascota-id="' + ent.id + '">Poner activa</button>';
+    h += '<div class="mascota-item ' + cls + '" title="' + escHtml(ent.reqTxt) + '"><b>' + escHtml(ent.nom) + '</b> <span style="color:' + TIER_COLOR[ent.tier] + '">' + TIER_NOM[ent.tier] + '</span> · ' + ent.precio + '🐾<br><small>' + etiqueta + '</small>' + boton + '</div>';
+  });
+  h += '</div></div>';
+  return h;
+}
+function conectarFicha(root, o, ctx) {
+  if (!root || !root.querySelectorAll) return;
+  Array.prototype.forEach.call(root.querySelectorAll('[data-mascota-accion]'), function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-mascota-id');
+      var acc = b.getAttribute('data-mascota-accion');
+      var login = o.a && o.a.login;
+      if (!login) return;
+      if (acc === 'adoptar') {
+        var r = comprar(login, id, o, ctx);
+        if (r.ok) instanciar(o, ctx);
+        else if (typeof alert !== 'undefined') alert('No se pudo adoptar: ' + (r.motivo || ''));
+      } else if (acc === 'activar') {
+        if (activar(login, id, ctx).ok) instanciar(o, ctx);
+      } else if (acc === 'renombrar') {
+        var inp = root.querySelector('[data-mascota-nombre="' + id + '"]');
+        if (inp) renombrar(login, id, inp.value, ctx);
+      }
+      if (typeof ctx.onCambio === 'function') ctx.onCambio();
+    };
+  });
+}
+
+/* ================= 10. Mascota embajadora (propuesta, §5) =================
+   La isla #1 del periodo gana un komodo dorado que deambula por el frente
+   de la isla (ancla FC, escala 1,25×, brillo dorado). NO es una mascota
+   de asesor: no se compra, no se guarda, cambia de isla con el líder.
+   Apagada por default: EMBAJADORA_ACTIVA=false hasta que Jonathan diga. */
+function dorado(g, THREE) {
+  if (!THREE) return g;
+  var oro = new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.25, metalness: 0.7 });
+  g.traverse(function (m) { if (m.isMesh) m.material = oro; });
+  return g;
+}
+function embajadoraPara(islaClave, ctx) {
+  if (!CFG.EMBAJADORA_ACTIVA) return null;
+  var base = porId(CFG.EMBAJADORA_ID);
+  if (!base || !base.build) return null;
+  return { id: 'mascota-komodo-dorado', base: base.id, slot: 'FC', escala: CFG.EMBAJADORA_ESCALA, isla: islaClave, build: base.build };
+}
+
+/* ================= 11. Export ================= */
+var MASCOTAS = {
+  version: VERSION,
+  CFG: CFG,
+  lista: function () { return construirCatalogo().lista; },
+  porId: porId,
+  estadoLotes: function () { var l = cargarLotes(); return { porLote: l.porLote, faltantes: l.faltantes, total: l.entradas.length }; },
+  elegibles: elegibles,
+  cumpleReq: cumpleReq,
+  kpiValor: kpiValor,
+  acreditar: acreditar,
+  comprar: comprar,
+  activar: activar,
+  renombrar: renombrar,
+  resolverActiva: resolverActiva,
+  estadoMascota: estadoMascota,
+  tienda: tienda,
+  instanciar: instanciar,
+  quitar: quitar,
+  celebrar: celebrar,
+  fichaHtml: fichaHtml,
+  conectarFicha: conectarFicha,
+  embajadoraPara: embajadoraPara,
+  dorado: dorado,
+  leerWallet: leerWallet,
+  _firmaAnimar: firmaAnimar,
+  _normalizarAnimar: normalizarAnimar
+};
+if (typeof window !== 'undefined') window.MASCOTAS = MASCOTAS;
+if (typeof module !== 'undefined' && module.exports) module.exports = MASCOTAS;
+})();
+</script>
+<script>
+/* MASCOTAS/NAVIDAD — tema-navidad.js v1.0.0 (17631 B, sha1 9a597e62; cierre de script en cabecera escapado) — incrustado por build.py; fuente en staging, no editar aquí */
+/* ============================================================================
+   TEMA NAVIDAD para el Piso 3D simulador de gestión — módulo portable v1.0.0
+   ----------------------------------------------------------------------------
+   Un solo archivo que se enchufa en CUALQUIER piso del simulador (Inter,
+   TikTok, GMF, Total Play) con 2 líneas en el HTML:
+     <link rel="stylesheet" href="./tema-navidad.css">
+     <script src="./tema-navidad.js"><\/script>
+   (justo antes de </body>, DESPUÉS del script del piso).
+
+   Qué hace: interruptor General / Navidad en la barra inferior del piso.
+   Navidad = nieve cayendo + guirnalda parpadeante + árbol procedural en el
+   comedor + gorros de Santa en los avatares + focos en los bordes de las
+   islas + paleta navideña. TODO es presentación: no toca cifras, misiones,
+   guardas, semáforo, desbloqueables, foto fija ni datos. Sin sonido. Sin
+   tocar el codec AV2-.
+
+   Cómo se engancha al 3D: el piso expone UNA línea al final de su script:
+     window.__pisoAPI={THREE:THREE,scene:scene,mundo:mundo,agentes:agentes,
+       ANIM:ANIM,ROOM:ROOM,AW:AW,ISLAS:ISLAS,ponerObjetos:ponerObjetos,
+       avatarDe2:avatarDe2,matC:matC,etiqueta:etiqueta};
+   (ver INTEGRACION.md). ISLAS va en el gancho porque GMF y Total Play NO
+   exponen window.__islas (TikTok sí); ISLAS es top-level en los 4 pisos y
+   lleva cx/cz. Si esa línea no está, el tema sigue funcionando en
+   modo LITE: nieve + guirnalda + paleta + botón, sin árbol/gorros/focos.
+
+   Persistencia: localStorage['piso.tema.v1'] = 'general' | 'navidad'.
+   La llave es GLOBAL a propósito (no por tablero): el tema es una
+   preferencia del usuario, no un dato del tablero — cambiarlo en un piso
+   lo cambia en todos. No hay riesgo de fuga entre tableros porque el valor
+   solo es 'general' o 'navidad', nunca una cartera o un filtro.
+   Contrato compartido de temas (3 temas × 4 superficies): la misma llave
+   acepta también 'ano-nuevo' y 'dia-de-muertos' (los otros módulos); este
+   módulo solo actúa cuando vale 'navidad' y expone window.TEMA_NAVIDAD
+   con aplicar() / quitar() además de set() / tema() / debug().
+   ========================================================================== */
+(function () {
+'use strict';
+
+/* ---------------- constantes ---------------- */
+var KEY = 'piso.tema.v1';          /* llave global, ver nota de arriba */
+var VERSION = '1.0.0';
+var COPOS = 90;                    /* copos de nieve */
+var COLORES_LUZ = [0xe63946, 0xf2b632, 0x2a9d8f, 0x3a86ff]; /* rojo, oro, verde, azul */
+var COLORES_LUZ_CSS = ['#e63946', '#f2b632', '#2a9d8f', '#3a86ff'];
+var COLORES_ADORNO = [0xe63946, 0xf2b632, 0x3a86ff];       /* rojo, oro, azul */
+
+/* ---------------- estado ---------------- */
+var tema = 'general';
+try { var g = localStorage.getItem(KEY); if (g === 'navidad' || g === 'general') tema = g; } catch (e) {}
+var API = null;              /* window.__pisoAPI, cuando el piso lo expone */
+var sinWebGL = false;        /* respaldo 2D: solo DOM, sin 3D */
+var listo3D = false;         /* árbol + gorros + focos construidos */
+var arbol = null;            /* THREE.Group del árbol */
+var adornos = [];            /* materiales emisivos de los adornos (parpadeo) */
+var estrella = null;         /* estrella de la punta (gira) */
+var gorros = [];             /* [{o:agente, g:Group}] */
+var focosGrupo = null;       /* THREE.Group con los focos de las islas */
+var focosMats = [];          /* 4 materiales compartidos (uno por color) */
+var focosBase = [];          /* colores base para el parpadeo */
+var animRegistrado = false;  /* la fn de parpadeo ya está en ANIM */
+var boton = null, tituloTag = null, guirnalda = null;
+var intentos3D = 0;
+
+/* ---------------- nieve (canvas 2D propio) ---------------- */
+var nieve = { cv: null, ctx: null, flakes: [], raf: 0, ultimo: 0, frames: 0, msMedio: 0, activa: false };
+
+function nieveDimensionar() {
+  if (!nieve.cv) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  nieve.cv.width = Math.floor(innerWidth * dpr);
+  nieve.cv.height = Math.floor(innerHeight * dpr);
+  nieve.cv.style.width = innerWidth + 'px';
+  nieve.cv.style.height = innerHeight + 'px';
+  nieve.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function nieveSembrar() {
+  nieve.flakes = [];
+  for (var i = 0; i < COPOS; i++) nieve.flakes.push({
+    x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    r: 1 + Math.random() * 2.4, v: .35 + Math.random() * .85,
+    fase: Math.random() * 6.28, amp: .3 + Math.random() * .7,
+    a: .45 + Math.random() * .5
+  });
+}
+function nievePaso(ts) {
+  if (tema !== 'navidad' || document.hidden) { nieve.raf = 0; nieve.activa = false; return; }
+  var t0 = performance.now();
+  var dt = Math.min(50, ts - (nieve.ultimo || ts)) / 16.7; nieve.ultimo = ts;
+  var ctx = nieve.ctx, W = innerWidth, H = innerHeight;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#ffffff';
+  for (var i = 0; i < nieve.flakes.length; i++) {
+    var f = nieve.flakes[i];
+    f.y += f.v * dt; f.x += Math.sin(ts / 1600 + f.fase) * f.amp * dt * .35;
+    if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+    if (f.x > W + 4) f.x = -4; if (f.x < -4) f.x = W + 4;
+    ctx.globalAlpha = f.a;
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  var ms = performance.now() - t0;
+  nieve.msMedio = nieve.msMedio ? nieve.msMedio * .95 + ms * .05 : ms;
+  nieve.frames++;
+  nieve.raf = requestAnimationFrame(nievePaso);
+}
+function nieveOn() {
+  if (!nieve.cv || nieve.raf) return;
+  nieve.activa = true; nieve.ultimo = 0;
+  nieve.raf = requestAnimationFrame(nievePaso);
+}
+function nieveOff() {
+  if (nieve.raf) cancelAnimationFrame(nieve.raf);
+  nieve.raf = 0; nieve.activa = false;
+  if (nieve.ctx) nieve.ctx.clearRect(0, 0, innerWidth, innerHeight);
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { if (nieve.raf) { cancelAnimationFrame(nieve.raf); nieve.raf = 0; } }
+  else if (tema === 'navidad') nieveOn();
+});
+
+/* ---------------- DOM: botón, guirnalda, etiqueta del título ---------------- */
+function crearBoton() {
+  var bar = document.querySelector('nav.bar') || document.querySelector('.bar');
+  if (!bar || document.getElementById('bTema')) return null;
+  var b = document.createElement('button');
+  b.id = 'bTema'; b.type = 'button';
+  b.title = 'Cambia el tema del piso entre General y Navidad';
+  b.addEventListener('click', function () { setTema(tema === 'navidad' ? 'general' : 'navidad', true); });
+  bar.appendChild(b);
+  return b;
+}
+function pintarBoton() {
+  if (!boton) return;
+  boton.textContent = tema === 'navidad' ? '🌿 General' : '🎄 Navidad';
+  boton.classList.toggle('on', tema === 'navidad');
+}
+function crearGuirnalda() {
+  var g = document.createElement('div');
+  g.id = 'guirnalda'; g.setAttribute('aria-hidden', 'true');
+  for (var i = 0; i < 42; i++) {
+    var s = document.createElement('i');
+    s.style.background = COLORES_LUZ_CSS[i % COLORES_LUZ_CSS.length];
+    s.style.animationDelay = ((i % 7) * .18) + 's';
+    g.appendChild(s);
+  }
+  document.body.appendChild(g);
+  return g;
+}
+function pintarTitulo() {
+  var t = document.querySelector('.hud .chip.title');
+  if (!t) return;
+  if (tema === 'navidad') {
+    if (!tituloTag) { tituloTag = document.createElement('span'); tituloTag.id = 'temaTag'; tituloTag.textContent = '🎄'; t.appendChild(tituloTag); }
+  } else if (tituloTag && tituloTag.parentNode) { tituloTag.parentNode.removeChild(tituloTag); tituloTag = null; }
+}
+
+/* ---------------- 3D: árbol procedural (estilo catálogo: solo geometría) ---------------- */
+function construirArbol() {
+  var T = API.THREE || window.THREE;
+  var grupo = new T.Group();
+  grupo.userData.temaNavidad = 'arbol';
+  function mat(c, extra) {
+    var o = { color: c, roughness: .85 };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return new T.MeshStandardMaterial(o);
+  }
+  var verde = mat(0x1d6b35), verde2 = mat(0x2a8a46), troncoM = mat(0x6b4226);
+  var tronco = new T.Mesh(new T.CylinderGeometry(.22, .3, .9, 8), troncoM);
+  tronco.position.y = .45; tronco.castShadow = true; grupo.add(tronco);
+  var conos = [[1.5, 1.5, 1.35], [1.15, 1.3, 2.25], [.8, 1.15, 3.05]];
+  conos.forEach(function (c, i) {
+    var m = new T.Mesh(new T.ConeGeometry(c[0], c[1], 12), i % 2 ? verde2 : verde);
+    m.position.y = c[2]; m.castShadow = true; grupo.add(m);
+  });
+  /* adornos: 12 esferas sobre la superficie de los conos (posiciones fijas) */
+  function radioEn(h) {
+    var r = 0;
+    var perf = [[.6, 2.1, 1.5], [1.6, 2.9, 1.15], [2.5, 3.6, .8]];
+    perf.forEach(function (p) {
+      if (h >= p[0] && h <= p[1]) r = Math.max(r, p[2] * (p[1] - h) / (p[1] - p[0]));
+    });
+    return r;
+  }
+  var alturas = [1.0, 1.4, 1.8, 2.2, 2.5, 2.8, 3.1, 3.3, 1.2, 1.9, 2.6, 3.0];
+  adornos = [];
+  alturas.forEach(function (h, i) {
+    var r = radioEn(h) * .92, a = i * 2.399; /* ángulo dorado: reparte sin amontonar */
+    var c = COLORES_ADORNO[i % COLORES_ADORNO.length];
+    var m = new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .6, roughness: .4 });
+    var s = new T.Mesh(new T.SphereGeometry(.12, 10, 8), m);
+    s.position.set(Math.cos(a) * r, h, Math.sin(a) * r);
+    grupo.add(s); adornos.push(m);
+  });
+  /* estrella dorada en la punta (gira despacio) */
+  var estrellaM = new T.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb703, emissiveIntensity: .9, roughness: .3 });
+  estrella = new T.Mesh(new T.OctahedronGeometry(.3), estrellaM);
+  estrella.position.y = 3.85; grupo.add(estrella);
+  /* regalos al pie */
+  [[.5, .5, .5, .9, .25, .6, 0xe63946], [.4, .4, .4, -.8, .2, .7, 0x3a86ff], [.45, .35, .45, .2, .18, -.95, 0xf2b632]].forEach(function (g) {
+    var caja = new T.Mesh(new T.BoxGeometry(g[0], g[1], g[2]), mat(g[6]));
+    caja.position.set(g[3], g[4], g[5]); caja.castShadow = true; grupo.add(caja);
+  });
+  /* posición: comedor del anexo, hueco libre junto a la pared divisoria.
+     Se calcula con ROOM en vivo (el piso lo dimensiona según las islas). */
+  var R = API.ROOM || { w: 40, d: 30 };
+  var X0 = R.w / 2, zCap = -R.d / 2 + R.d * .32;
+  grupo.position.set(X0 + 6.5, 0, zCap + 1.2);
+  grupo.visible = (tema === 'navidad');
+  (API.mundo || API.scene).add(grupo);
+  return grupo;
+}
+
+/* ---------------- 3D: gorros de Santa en los avatares ---------------- */
+function tieneSombrero(o) {
+  try {
+    var av = API.avatarDe2 && API.avatarDe2(o);
+    if (!av) return false;
+    if (av.acc === 'gorra' || av.acc === 'corona') return true; /* ya llevan algo en la cabeza */
+    if (av.sombrero || av.headset || av.diadema) return true;   /* ítem de catálogo en la cabeza */
+  } catch (e) {}
+  return false;
+}
+function ponerGorro(o) {
+  if (!o || !o.cab || !API) return null;
+  var hijos = o.cab.children || [];
+  for (var i = 0; i < hijos.length; i++) if (hijos[i].userData.temaNavidad === 'gorro') return hijos[i];
+  if (tieneSombrero(o)) return null;
+  var T = API.THREE || window.THREE;
+  var matC = API.matC || function (c) { return new T.MeshStandardMaterial({ color: c, roughness: .85 }); };
+  var g = new T.Group();
+  g.userData.temaNavidad = 'gorro';
+  var cono = new T.Mesh(new T.ConeGeometry(.5, .95, 12), matC(0xc1121f));
+  cono.position.set(0, .5, .08); cono.rotation.x = .3; /* punta cae hacia atrás */
+  g.add(cono);
+  var ala = new T.Mesh(new T.TorusGeometry(.62, .09, 8, 20), matC(0xf4f4f0));
+  ala.position.set(0, .06, 0); ala.rotation.x = Math.PI / 2; g.add(ala);
+  var pomp = new T.Mesh(new T.SphereGeometry(.13, 10, 8), matC(0xf4f4f0));
+  pomp.position.set(0, .92, .24); g.add(pomp);
+  g.visible = (tema === 'navidad');
+  o.cab.add(g);
+  gorros.push({ o: o, g: g });
+  return g;
+}
+function ponerGorros() {
+  if (!API || !API.agentes) return 0;
+  var n = 0;
+  API.agentes.forEach(function (o) { if (ponerGorro(o)) n++; });
+  return n;
+}
+
+/* ---------------- 3D: focos en los bordes de las islas ---------------- */
+function construirFocos() {
+  /* Fuente de islas: el gancho expone ISLAS (top-level, con cx/cz) en los
+     4 pisos; TikTok además expone window.__islas. Sin islas, no hay focos
+     (el resto del tema sigue igual). */
+  var islas = (API && API.ISLAS && API.ISLAS.length) ? API.ISLAS : (window.__islas || []);
+  if (!islas.length || !API || !API.mundo) return 0;
+  var T = API.THREE || window.THREE;
+  var grupo = new T.Group();
+  grupo.userData.temaNavidad = 'focos';
+  focosMats = COLORES_LUZ.map(function (c) {
+    var m = new T.MeshBasicMaterial({ color: c });
+    grupo.userData['mat' + c] = m;
+    return m;
+  });
+  focosBase = COLORES_LUZ.slice();
+  var geo = new T.SphereGeometry(.13, 8, 6);
+  var n = 0;
+  islas.forEach(function (isla, ii) {
+    if (isla.cx == null || isla.cz == null || !isla.w || !isla.d) return;
+    function foco(x, z) {
+      var m = new T.Mesh(geo, focosMats[n % focosMats.length]);
+      m.position.set(x, .32, z); grupo.add(m); n++;
+    }
+    var x0 = isla.cx - isla.w / 2, x1 = isla.cx + isla.w / 2;
+    var zF = isla.cz - isla.d / 2 + .35, zB = isla.cz + isla.d / 2 - .35;
+    for (var x = x0 + .6; x <= x1 - .4; x += 1.7) foco(x, zF);           /* borde frontal */
+    for (var z = isla.cz - isla.d / 2 + 1.2; z <= isla.cz + isla.d / 2 - 1.2; z += 1.7) {
+      foco(x0 + .35, z); foco(x1 - .35, z);                              /* bordes laterales */
+    }
+    void zB; void ii;
+  });
+  grupo.visible = (tema === 'navidad');
+  API.mundo.add(grupo);
+  focosGrupo = grupo;
+  return n;
+}
+
+/* ---------------- 3D: parpadeo (se cuelga del ANIM del piso, sin rAF propio) ---------------- */
+function registrarAnim() {
+  if (animRegistrado || !API || !API.ANIM || !Array.isArray(API.ANIM)) return;
+  API.ANIM.push(function (t) {
+    if (tema !== 'navidad') return;
+    for (var i = 0; i < adornos.length; i++)
+      adornos[i].emissiveIntensity = .35 + .55 * (.5 + .5 * Math.sin(t * 2.4 + i * 1.1));
+    if (estrella) { estrella.rotation.y = t * .8; }
+    for (var c = 0; c < focosMats.length; c++) {
+      var enc = Math.sin(t * 2.2 + c * 1.57) > 0;
+      focosMats[c].color.setHex(enc ? focosBase[c] : (focosBase[c] >> 1) & 0x7f7f7f);
+    }
+  });
+  animRegistrado = true;
+}
+
+/* ---------------- construcción 3D (cuando el piso ya tiene agentes) ---------------- */
+function pisoListo3D() {
+  if (sinWebGL) return false;
+  API = window.__pisoAPI || null;
+  if (!API || !API.mundo || !API.agentes || !API.agentes.length) return false;
+  return true;
+}
+function construir3D() {
+  if (listo3D || !pisoListo3D()) return false;
+  try {
+    arbol = construirArbol();
+    ponerGorros();
+    construirFocos();
+    registrarAnim();
+    listo3D = true;
+    return true;
+  } catch (e) {
+    try { console.warn('[tema-navidad] 3D no disponible:', e.message); } catch (e2) {}
+    return false;
+  }
+}
+function esperarPiso() {
+  if (listo3D) return;
+  API = window.__pisoAPI || null; /* el gancho existe también en 2D; solo se usa si hay 3D */
+  if (window.__sinWebGL) { sinWebGL = true; return; }
+  if (pisoListo3D()) { construir3D(); return; }
+  intentos3D++;
+  if (intentos3D < 40) setTimeout(esperarPiso, 400); /* ~16 s: el piso carga datos y arma agentes */
+}
+
+/* ---------------- cambio de tema ---------------- */
+function setTema(nuevo, guardar) {
+  if (nuevo !== 'navidad' && nuevo !== 'general') return;
+  tema = nuevo;
+  if (guardar) { try { localStorage.setItem(KEY, tema); } catch (e) {} }
+  document.documentElement.classList.toggle('tema-navidad', tema === 'navidad');
+  pintarBoton(); pintarTitulo();
+  if (guirnalda) guirnalda.style.display = tema === 'navidad' ? '' : 'none';
+  if (tema === 'navidad') { nieveOn(); if (!listo3D) construir3D(); }
+  else nieveOff();
+  var vis = tema === 'navidad';
+  if (arbol) arbol.visible = vis;
+  if (focosGrupo) focosGrupo.visible = vis;
+  gorros.forEach(function (h) { h.g.visible = vis; });
+}
+
+/* ---------------- arranque ---------------- */
+function init() {
+  nieve.cv = document.createElement('canvas');
+  nieve.cv.id = 'nieve';
+  nieve.cv.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(nieve.cv);
+  nieve.ctx = nieve.cv.getContext('2d');
+  nieveDimensionar(); nieveSembrar();
+  addEventListener('resize', function () { nieveDimensionar(); });
+  guirnalda = crearGuirnalda();
+  boton = crearBoton();
+  setTema(tema, false);
+  esperarPiso();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+/* ---------------- API pública (depuración y sondas) ---------------- */
+window.TEMA_NAVIDAD = {
+  version: VERSION, key: KEY,
+  tema: function () { return tema; },
+  set: function (t) { setTema(t, true); },
+  /* Contrato compartido de temas (~/workspace/temas-piso-3d/): aplicar/quitar */
+  aplicar: function () { setTema('navidad', true); },
+  quitar: function () { setTema('general', true); },
+  debug: function () {
+    return {
+      tema: tema, api: !!API, sinWebGL: !!window.__sinWebGL, listo3D: listo3D,
+      agentes: (API && API.agentes) ? API.agentes.length : null,
+      islas: ((API && API.ISLAS && API.ISLAS.length) ? API.ISLAS : (window.__islas || [])).length,
+      arbol: !!arbol, arbolVisible: !!(arbol && arbol.visible),
+      gorros: gorros.length,
+      gorrosVisibles: gorros.filter(function (h) { return h.g.visible; }).length,
+      focos: focosGrupo ? focosGrupo.children.length : 0,
+      nieveActiva: nieve.activa, nieveMs: +nieve.msMedio.toFixed(2), nieveFrames: nieve.frames,
+      nieveMuestra: nieve.flakes.slice(0, 3).map(function (f) { return [+f.x.toFixed(1), +f.y.toFixed(1)]; }),
+      adornoBrillo: adornos.length ? +adornos[0].emissiveIntensity.toFixed(2) : null,
+      boton: !!boton
+    };
+  }
+};
 })();
 </script>
 </body>
