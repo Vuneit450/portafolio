@@ -226,6 +226,7 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
 @keyframes guia{50%{outline-color:#ffd166}}
 .guiatip{position:fixed;z-index:40;background:#3b2f2a;color:#fff;font-weight:700;font-size:.85rem;border-radius:10px;padding:5px 10px;max-width:280px;box-shadow:0 4px 12px rgba(0,0,0,.25);pointer-events:none}
 .pasos{margin:4px 0 0;padding-left:18px;font-size:.82rem}.pasos li{margin:1px 0}
+.cpMan{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center}.cpMan>div{background:#fff;border-radius:14px;padding:14px;width:min(640px,92vw);display:flex;flex-direction:column;gap:8px}.cpMan textarea{width:100%;height:240px;font:12px monospace}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 2px}.chip{background:#eef3fb;border:1px solid #c9d6ea;border-radius:999px;padding:1px 9px;font-size:.78rem;font-weight:700;color:#1d3b66;text-decoration:none}.chip i{font-style:normal;font-weight:600;opacity:.75}
 .rkaux{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:6px}.rkaux th{position:sticky;top:0;background:#f4f6fa;text-align:right;padding:4px 5px;font-weight:800;font-size:.72rem;border-bottom:2px solid #d6dde8}.rkaux th:nth-child(2),.rkaux td:nth-child(2){text-align:left}.rkaux td{text-align:right;padding:3px 5px;border-bottom:1px solid #edf0f5;white-space:nowrap}.rkaux td.n a{font-weight:700;color:#1d3b66;text-decoration:none}.rkaux .bar{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:5px}.rkaux .ex{color:#c4312b;font-weight:800}.rkaux tr.sob td{background:#fff4f3}.rkaux small{opacity:.65}
 .legend{position:fixed;left:12px;bottom:12px;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:4px 10px;font-weight:600;font-size:.85rem;box-shadow:0 4px 0 #d6b386}
@@ -1270,7 +1271,7 @@ function montarEditor(c){
   var bA=document.createElement('button');bA.className='mini';bA.textContent='🎲 Aleatorio';bA.onclick=function(){['eRopa','eRopa2','ePiel','ePelo','eEst'].forEach(function(id){var s=$(id);s.value=Math.floor(Math.random()*s.options.length)});SLOTS.forEach(function(sl){var s=$('s_'+sl.k);if(s&&Math.random()<.5)s.value=s.options[Math.floor(Math.random()*s.options.length)].value});previa();var o2=agentes[YO];AV_PREVIA[o2.a.login||o2.a.nombre]=leerEditor();montarEditor(c)};$('eGuarda').parentNode.insertBefore(bA,$('eGuarda'));
   $('eGuarda').onclick=function(){var nv=leerEditor();$('eCod').innerHTML='<div class="sub">Guardando…</div>';guardarAvatar(o.a.login||o.a.nombre,nv,function(ok){
     var cd=codigoAvatar(nv);$('eCod').innerHTML=ok?'<div class="sub" style="font-size:15px;color:#1f9d55;font-weight:800">✅ ¡Listo! Tu personaje ya aparece así en el piso de todos.</div>'
-      :'<div class="cod" style="word-break:break-all">'+cd+'</div><div class="sub">⚠ No hubo conexión. Se guardó en este teléfono; vuelve a tocar Guardar en un momento o manda este código a tu supervisor.</div><div class="acc"><button class="mini" id="eCopia">📋 Copiar código</button><a class="mini" style="text-decoration:none;display:inline-block" target="_blank" href="https://wa.me/?text='+encodeURIComponent('Mi personaje del piso: '+cd)+'">💬 Enviar por WhatsApp</a></div>';if(!$('eCopia'))return;$('eCopia').onclick=function(){try{navigator.clipboard.writeText(cd).then(function(){$('eCopia').textContent='✅ Copiado'})}catch(e){}};})};
+      :'<div class="cod" style="word-break:break-all">'+cd+'</div><div class="sub">⚠ No hubo conexión. Se guardó en este teléfono; vuelve a tocar Guardar en un momento o manda este código a tu supervisor.</div><div class="acc"><button class="mini" id="eCopia">📋 Copiar código</button><a class="mini" style="text-decoration:none;display:inline-block" target="_blank" href="https://wa.me/?text='+encodeURIComponent('Mi personaje del piso: '+cd)+'">💬 Enviar por WhatsApp</a></div>';if(!$('eCopia'))return;$('eCopia').onclick=function(){try{copiarTexto(cd,'✅ Código copiado');$('eCopia').textContent='✅ Copiado'}catch(e){}};})};
   try{var pc=sessionStorage.getItem('piso.cod');if(pc){sessionStorage.removeItem('piso.cod');$('eCod').innerHTML='<div class="cod">'+pc+'</div><div class="sub">Dale este código a tu supervisor.</div>'}}catch(e){}
 }
 function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
@@ -1278,7 +1279,7 @@ function mostrarQR(o){
   var b=$('qrbox'),pq=plantDe(o);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">No. empleado <b>'+esc(pq.emp)+'</b> · '+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlAsesor(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlAsesor(o)+'" target="_blank" rel="noopener">👁 Ver como '+esc((o.a.nombre||'').split(' ')[0]||'asesor')+'</a>';
   b.hidden=false;b.querySelector('.x').onclick=function(){b.hidden=true};
   try{new QRCode($('qrimg'),{text:urlAsesor(o),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrimg').textContent='(No se pudo dibujar el QR; usa el código)'}
-  $('bCopia').onclick=function(){try{navigator.clipboard.writeText(urlAsesor(o));aviso('🔗 Enlace copiado')}catch(e){}};
+  $('bCopia').onclick=function(){copiarTexto(urlAsesor(o),'🔗 Enlace copiado')};
 }
 var fichaVista={i:-1,tab:'resumen'},VISTA_PREV=null;
 /* ---------- PANEL DE SALA (datos de Agent Activity del día y retro del servidor) ---------- */
@@ -1425,7 +1426,7 @@ function panelSala(sala){
   if(sala==='cap'){h+='<h3>📚 Capacitación</h3>'+cab.replace('Promedio por día trabajado','Productividad = % del tiempo conectado en llamada');
     var P=AG().map(function(o){var x=auxDe(o);return {i:agentes.indexOf(o),x:x}}).filter(function(z){return z.x.prod!=null&&z.x.con>30}).sort(function(a,b){return a.x.prod-b.x.prod}).slice(0,10);
     h+='<h4>Productividad más baja del periodo</h4>'+(P.length?P.map(function(z){var o=agentes[z.i],x=z.x;return '<div class="fr" data-i="'+z.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+x.dias+' día(s) · '+Math.round(x.con)+' min conectado/día'+(x.cap[0]?' · '+Math.round(x.cap[0])+' min capacitación/día':'')+'</small></span><span class="gp">'+Math.round(x.prod)+' %<i class="cerca" style="width:'+Math.round(x.prod)+'%;background:'+(x.prod<30?'#e5534b':'#f2b632')+'"></i></span></div>'}).join(''):'<p class="sub">Sin datos de conexión en el periodo.</p>');
-    if(RED.ok!==false)h+='<h4>Retroalimentaciones por asesor</h4><div id="retroResumen"><p class="sub">Cargando…</p></div>'}
+    if(RED.ok!==false&&RED.sup!==false)h+='<h4>Retroalimentaciones por asesor</h4><div id="retroResumen"><p class="sub">Cargando…</p></div>'}
   p.innerHTML=h;p.hidden=false;$('diag').hidden=true;$('rank').hidden=true;p.querySelector('.x').onclick=function(){p.hidden=true;SALA_ABIERTA='';if(enfoque.camp)panelRanking()};
   Array.prototype.forEach.call(p.querySelectorAll('.fr[data-i],.plan[data-i]'),function(r){r.onclick=function(){if(SALA_ABIERTA==='bano'||SALA_ABIERTA==='comedor'||SALA_ABIERTA==='cap')fichaVista.tab='aux';ficha(+r.getAttribute('data-i'))}});
   if(sala==='cap')cargarRetro().then(function(L){if(!$('retroResumen'))return;var r=rangoPeriodo(),c={};L.forEach(function(x){var k=x.login;c[k]=c[k]||{n:0,pend:0};var d=(x.creado||'').slice(0,10);if(d>=r[0]&&d<=r[1])c[k].n++;if(x.estatus==='pendiente'||x.estatus==='aceptado')c[k].pend++});
@@ -1438,7 +1439,8 @@ function panelSala(sala){
 var API_PISO='https://biblioteca.jesusjonathan171.workers.dev/api/piso/retro',RETRO=null;
 function llaveSup(){var k='';try{k=localStorage.getItem('piso.llave')||''}catch(e){}return k}
 /* RED.ok: el servidor de acuerdos/salas responde (en la red de la oficina está bloqueado) */
-var RED={ok:null};function probarRed(){var t=setTimeout(function(){if(RED.ok===null){RED.ok=false;redCambio()}},5000);try{fetch(API_AV,{cache:'no-store'}).then(function(r){clearTimeout(t);RED.ok=r.ok;redCambio()}).catch(function(){clearTimeout(t);RED.ok=false;redCambio()})}catch(e){clearTimeout(t);RED.ok=false;redCambio()}}
+var RED={ok:null,sup:null};function probarSup(){var k=llaveSup();try{fetch(API_PISO,{headers:k?{'x-piso-llave':k}:{},cache:'no-store'}).then(function(r){RED.sup=r.ok;redCambio()}).catch(function(){RED.sup=false;redCambio()})}catch(e){RED.sup=false}}
+function probarRed(){var t=setTimeout(function(){if(RED.ok===null){RED.ok=false;redCambio()}},5000);try{fetch(API_AV,{cache:'no-store'}).then(function(r){clearTimeout(t);RED.ok=r.ok;if(r.ok&&!MODO_ASESOR)probarSup();redCambio()}).catch(function(){clearTimeout(t);RED.ok=false;redCambio()})}catch(e){clearTimeout(t);RED.ok=false;redCambio()}}
 function redCambio(){var b=$('bVivoS');if(b)b.hidden=RED.ok===false;try{if(!$('card').hidden&&fichaVista.i>=0&&(fichaVista.tab==='retro'||fichaVista.tab==='acuerdos'||fichaVista.tab==='juegos'))ficha(fichaVista.i)}catch(e){}try{if(!$('diag').hidden&&MANDO.tab==='rkj')abrirMando()}catch(e){}}
 setTimeout(probarRed,0);
 function apiPiso(url,op){return fetch(url,op).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(r.status===401){try{localStorage.removeItem('piso.llave')}catch(e){}throw new Error('Las retroalimentaciones aún no están abiertas para todos en el servidor')}if(r.status===404&&j.error==='Ruta no encontrada'||r.status===404&&!j.retro)throw new Error('El servidor de acuerdos aún no está desplegado (rama claude/piso-retro de biblioteca).');if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})})}
@@ -1451,6 +1453,10 @@ function tarjetaRetro(r,sup){var e=EST_RETRO[r.estatus]||[r.estatus,'#999'];
     (r.comentario_asesor?'<div class="ev">💬 Asesor: '+esc(r.comentario_asesor)+'</div>':'')+
     (sup&&(r.estatus==='aceptado'||r.estatus==='pendiente')?'<div class="acc"><button class="mini" data-est="cumplido" data-id="'+r.id+'">✅ Cumplido</button><button class="mini" data-est="no_cumplido" data-id="'+r.id+'">❌ No cumplido</button></div>':'')+
     (!sup&&r.estatus==='pendiente'?'<div class="avin"><input id="com'+r.id+'" placeholder="Comentario (opcional)"><button class="mini" data-acepta="'+r.id+'">🤝 Acepto el acuerdo</button></div>':'')+'</div>'}
+/* copia texto aunque el navegador (o Tableau) bloquee el portapapeles: si nada funciona, lo muestra para copiar a mano */
+function copiarTexto(t,msg){function manual(){var w=document.createElement('div');w.className='cpMan';w.innerHTML='<div><b>Copia este texto</b> <small>(Ctrl+C / ⌘C; el navegador no dejó copiarlo solo)</small><textarea readonly></textarea><button class="mini">Cerrar</button></div>';w.querySelector('textarea').value=t;w.querySelector('button').onclick=function(){w.remove()};document.body.appendChild(w);var ta=w.querySelector('textarea');ta.focus();ta.select()}
+  function viejo(){try{var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();var ok=document.execCommand('copy');ta.remove();if(ok){aviso(msg);return}}catch(e){}manual()}
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){aviso(msg)},viejo);return}}catch(e){}viejo()}
 function esc(t){return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 function montarRetroSup(o,cont){
   var a=o.aVivo||o.a,login=(a.login||'').toLowerCase();
@@ -1699,11 +1705,11 @@ function montarJuegos(o,c){
 
 var FTABS=[['resumen','📋 Resumen'],['kardex','🪪 Kárdex'],['aux','⏱ Auxiliares'],['tmo','🔎 TMO'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos']];
 function ficha(i){
-  var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
+  var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');if($('diag'))$('diag').hidden=true;
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
   var a=o.a,tabs=MODO_ASESOR?[['resumen','🏠 Inicio'],['metas','🎯 Metas'],['kardex','🪪 Kárdex'],['aux','⏱ Tiempos'],['tmo','🔎 TMO'],['objetos','🛍️ Tienda'],['juegos','🎮 Juegos'],['personaje','🎨 Personaje'],['acuerdos','🤝 Acuerdos']]:FTABS.map(function(t){return t[0]==='objetos'?['objetos','🛍️ Tienda']:t}).concat([['retro','📝 Retro']]);
   var xaT=AUX?auxDe(o):null,poco=(a.atendidas||0)<10;
-  tabs=tabs.filter(function(t){var k=t[0];if(k==='aux')return !xaT||(xaT.dias>0&&xaT.con>=30);if(k==='tmo'||k==='numeros')return !poco;if(k==='retro'||k==='acuerdos')return RED.ok!==false;return true});
+  tabs=tabs.filter(function(t){var k=t[0];if(k==='aux')return !xaT||(xaT.dias>0&&xaT.con>=30);if(k==='tmo'||k==='numeros')return !poco;if(k==='acuerdos')return RED.ok!==false;if(k==='retro')return RED.ok!==false&&RED.sup!==false;return true});
   if(!tabs.some(function(t){return t[0]===fichaVista.tab}))fichaVista.tab='resumen';
   if(MODO_ASESOR&&(fichaVista.tab==='numeros'||fichaVista.tab==='insignias'))fichaVista.tab=fichaVista.tab==='insignias'?'metas':'resumen';
   var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],ban=banderas(o),mentor=esMentor(o),tc=a.tmo_componentes_seg||{};
@@ -2495,7 +2501,7 @@ function planHtml(){var L=planAccion(),g=planesG(),fa=MANDO.area||'';
   h+=act.map(card).join('');if(hechos.length)h+='<details class="hechas"><summary>✅ Terminados ('+hechos.length+')</summary>'+hechos.map(card).join('')+'</details>';
   return {h:h,L:V}}
 function abrirMando(tab){
-  if(!DATA)return;if(tab)MANDO.tab=tab;if(MANDO.tab==='duele')MANDO.tab='kpis';if(MANDO.tab==='rkj'&&RED.ok===false)MANDO.tab='plan';if(MANDO.tab==='prod')MANDO.tab='aux';if(proy.on)setProy(false);
+  if(!DATA)return;var cd=$('card');if(cd&&!cd.hidden){cd.hidden=true;fichaVista.i=-1}if(tab)MANDO.tab=tab;if(MANDO.tab==='duele')MANDO.tab='kpis';if(MANDO.tab==='rkj'&&RED.ok===false)MANDO.tab='plan';if(MANDO.tab==='prod')MANDO.tab='aux';if(proy.on)setProy(false);
   var p=$('diag'),g=guardado(),L=pintarNivel(),D=dolores(),K=kpisRiesgo(),M=misionesEquipo();
   var apoyo=AG().filter(function(o){return banderas(o).length}).sort(function(a,b){return banderas(b).length-banderas(a).length||(b.a.atendidas||0)-(a.a.atendidas||0)});
   var mentores=AG().filter(esMentor).sort(function(a,b){return logros(b.a).length-logros(a.a).length||(b.a.atendidas||0)-(a.a.atendidas||0)});
@@ -2570,9 +2576,9 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-pst]'),function(x){x.onchange=function(){planG(x.getAttribute('data-pst'),{st:x.value});if(x.value==='hecho')aviso('✅ Plan terminado');abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-presp]'),function(x){x.onchange=function(){planG(x.getAttribute('data-presp'),{resp:x.value.trim()})}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-pfl]'),function(x){x.onchange=function(){planG(x.getAttribute('data-pfl'),{fl:x.value})}});
-  if($('auxCopia'))$('auxCopia').onclick=function(){var t='☕ Auxiliares · '+etqRango()+(enfoque.camp?' · '+enfoque.camp:'')+'\n#\tAsesor\tCampaña\tAux min/día\tComida\tBaño\tNo disp.\tEn llamada %\tDías\n'+auxRank().map(function(r,k){var x=r.x;return [k+1,r.o.a.nombre||r.o.a.login,r.o.isla||'',Math.round(x.aux),Math.round(x.comida[0]||0),Math.round(x.bano[0]||0),Math.round(x.pausa[0]||0),x.prod!=null?Math.round(x.prod):'',x.dias].join('\t')}).join('\n');try{navigator.clipboard.writeText(t).then(function(){aviso('📋 Lista copiada: pégala en Excel')})}catch(e){}};
+  if($('auxCopia'))$('auxCopia').onclick=function(){var t='☕ Auxiliares · '+etqRango()+(enfoque.camp?' · '+enfoque.camp:'')+'\n#\tAsesor\tCampaña\tAux min/día\tComida\tBaño\tNo disp.\tEn llamada %\tDías\n'+auxRank().map(function(r,k){var x=r.x;return [k+1,r.o.a.nombre||r.o.a.login,r.o.isla||'',Math.round(x.aux),Math.round(x.comida[0]||0),Math.round(x.bano[0]||0),Math.round(x.pausa[0]||0),x.prod!=null?Math.round(x.prod):'',x.dias].join('\t')}).join('\n');copiarTexto(t,'📋 Lista copiada: pégala en Excel')};
   if($('pCopia')){var tx=function(){return '📋 Plan de acción · '+PERIODO.etq+(enfoque.camp?' · '+enfoque.camp:'')+'\n\n'+planTexto(MANDO._pl||[])};
-    $('pCopia').onclick=function(){try{navigator.clipboard.writeText(tx()).then(function(){aviso('📋 Plan copiado')})}catch(e){}};
+    $('pCopia').onclick=function(){copiarTexto(tx(),'📋 Plan copiado')};
     $('pWa').onclick=function(){$('pWa').href='https://wa.me/?text='+encodeURIComponent(tx())}}
   (function(){var hs=p.querySelectorAll('[data-hecha]');if(!hs.length)return;var d=document.createElement('details');d.className='hechas';d.innerHTML='<summary>✅ Completadas hoy ('+hs.length+')</summary>';hs[hs.length-1].parentNode.insertBefore(d,hs[hs.length-1].nextSibling);Array.prototype.forEach.call(hs,function(x){d.appendChild(x)})})();
   Array.prototype.forEach.call(p.querySelectorAll('[data-tiendaas]'),function(b){b.onclick=function(e){e.preventDefault();p.hidden=true;fichaVista.tab='objetos';ficha(+b.getAttribute('data-tiendaas'))}});
@@ -2827,7 +2833,8 @@ function vInicio(msg){var c=vCaja(),y=yoVivo();VIVO.sala=null;
   if(msg)h+='<div class="alerta">'+esc(msg)+'</div>';
   if(!y.sup)h+='<div class="vUnir"><input id="vCod" maxlength="4" placeholder="CÓDIGO" autocomplete="off" aria-label="Código de la sala"><button class="mini" id="vEntra">Entrar</button></div>';
   h+='<div class="kxT" style="margin-top:10px">Salas abiertas</div><div id="vAbiertas" class="sub">Buscando…</div>';
-  h+='<div class="kxT" style="margin-top:10px">Crear una sala'+(y.sup?'':' (tú la diriges)')+'</div><div class="vJuegos">'+VIVO_JUEGOS.map(function(g){return '<button class="jg" data-vj="'+g.k+'"><span class="jgI">'+g.ic+'</span><span><b>'+g.nom+'</b><small>'+g.d+'</small></span></button>'}).join('')+'</div>';
+  if(y.sup&&RED.sup===false)h+='<p class="sub" style="margin-top:8px">Los asesores crean y juegan las salas desde su QR (🎮 Juegos). Aquí ves cuáles están abiertas.</p>';
+  else h+='<div class="kxT" style="margin-top:10px">Crear una sala'+(y.sup?'':' (tú la diriges)')+'</div><div class="vJuegos">'+VIVO_JUEGOS.map(function(g){return '<button class="jg" data-vj="'+g.k+'"><span class="jgI">'+g.ic+'</span><span><b>'+g.nom+'</b><small>'+g.d+'</small></span></button>'}).join('')+'</div>';
   c.innerHTML=h;$('vX').onclick=vCerrar;
   if($('vEntra')){$('vEntra').onclick=function(){var k=($('vCod').value||'').toUpperCase().trim();if(k.length===4)vUnir(k)};$('vCod').onkeydown=function(e){if(e.key==='Enter')$('vEntra').click()}}
   c.querySelectorAll('[data-vj]').forEach(function(b){b.onclick=function(){vCrear(b.getAttribute('data-vj'))}});
