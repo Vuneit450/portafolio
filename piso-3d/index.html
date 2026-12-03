@@ -652,7 +652,7 @@ function guardarAvatar(login,av,cb){var m=avatares();if(av&&!av.juego&&m[login]&
 var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';setTimeout(function(){try{cargarPlant()}catch(e){}},0);
 /* al abrir: el servidor manda. Si trae cambios y el piso ya se armó, se recarga una sola vez. */
 var AV_NUBE=(function(){try{return fetch(API_AV,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
-  if(!j||!j.avatares)return;var loc=avatares(),nv={},k;for(k in loc)if(!/@/.test(k))nv[k]=loc[k];for(k in j.avatares){var v=j.avatares[k];delete v.t;nv[k]=v}
+  if(!j||!j.avatares)return;var loc=avatares(),nv={},k;for(k in loc)if(!/@/.test(k))nv[k]=loc[k];for(k in j.avatares){var v=j.avatares[k];if(!k||!v||typeof v!=='object'||Array.isArray(v))continue; /* un registro dañado no tumba a los demás */delete v.t;nv[k]=v}
   if(JSON.stringify(nv)!==JSON.stringify(loc)){try{localStorage.setItem(AVKEY,JSON.stringify(nv))}catch(e){return}
     if(window.__t&&__t.agentes.length&&!sessionStorage.getItem('piso.avrec')){sessionStorage.setItem('piso.avrec','1');location.reload()}}
   else try{sessionStorage.removeItem('piso.avrec')}catch(e){}}).catch(function(){})}catch(e){}})();
@@ -908,7 +908,7 @@ function topEnAlgo(o){return ['quiz','llamada','masmenos','reto','vivo'].some(fu
 var NIV_J=[[0,'Novato','🌱'],[60,'Aprendiz','📘'],[160,'Practicante','🎧'],[320,'Asesor','💬'],[540,'Asesor Pro','⚡'],[820,'Especialista','🎯'],[1180,'Experto','🧠'],[1620,'Mentor','🤝'],[2150,'Maestro','🏅'],[2800,'Leyenda','👑']];
 var LIGAS=[['Bronce','🥉','#b07a4a'],['Plata','🥈','#8d99a6'],['Oro','🥇','#e0a800'],['Zafiro','🔷','#2f6fd6'],['Rubí','♦️','#d1345b'],['Diamante','💎','#19b5c9']];
 var LIGA_SUBE=.3,LIGA_BAJA=.2;
-function nivelDe(xp){xp=xp||0;var i=0;while(i+1<NIV_J.length&&xp>=NIV_J[i+1][0])i++;var a=NIV_J[i],b=NIV_J[i+1];
+function nivelDe(xp){xp=Math.max(0,+xp||0);var i=0;while(i+1<NIV_J.length&&xp>=NIV_J[i+1][0])i++;var a=NIV_J[i],b=NIV_J[i+1];
   return {n:i+1,nom:a[1],ic:a[2],xp:xp,desde:a[0],hasta:b?b[0]:null,sig:b?b[1]:null,pr:b?(xp-a[0])/(b[0]-a[0]):1}}
 function semAnt(W){var x=new Date(W+'T12:00:00');x.setDate(x.getDate()-7);return x.toISOString().slice(0,10)}
 function semPts(j,W){var f=new Date(W+'T12:00:00');f.setDate(f.getDate()+7);var F=f.toISOString().slice(0,10),t=0;
@@ -950,7 +950,7 @@ var CAM_N=5,CAM_TOPE=3500,CAM_UI={amb:'camp'};
 var CAM_COL=['#7cc46b','#4fb3e8','#f2b632','#ff8a3d','#e5534b','#8e5cf7','#19b5c9','#3d8bfd','#d1345b','#e0a800'];
 var CAM_PJ=[['lina','saluda','¡Aquí empieza tu camino! Cada partida te acerca a la siguiente parada.'],['sofi','senala','Juega un poquito cada día: la racha te lleva más lejos.'],['don_pesos','celebra','¡Ya eres Practicante! El Quiz es tu mejor amigo.'],['don_billeton','senala','Nivel Asesor: aquí ya dominas tu campaña.'],['lina','celebra','¡Asesor Pro! Reta a tu equipo En vivo.'],['sofi','celebra','Especialista: ayuda a un compañero a subir.'],['don_pesos','sorpresa','¡Experto! Pocos llegan hasta aquí.'],['don_billeton','celebra','Mentor: tu ejemplo jala al equipo.'],['lina','sorpresa','¡Maestro! Ya casi eres leyenda.'],['don_billeton','saluda','Leyenda del piso. ¡Felicidades!']];
 function camFin(i){return NIV_J[i+1]?NIV_J[i+1][0]:CAM_TOPE}
-function camParada(xp){xp=xp||0;var i=nivelDe(xp).n-1,a=NIV_J[i][0],b=camFin(i);return Math.min(NIV_J.length*CAM_N-1,i*CAM_N+Math.min(CAM_N-1,Math.floor((xp-a)/(b-a)*CAM_N)))}
+function camParada(xp){xp=Math.max(0,+xp||0);var i=nivelDe(xp).n-1,a=NIV_J[i][0],b=camFin(i);return Math.min(NIV_J.length*CAM_N-1,i*CAM_N+Math.min(CAM_N-1,Math.floor((xp-a)/(b-a)*CAM_N)))}
 function camXP(s){var i=Math.floor(s/CAM_N),r=s%CAM_N;if(i>=NIV_J.length)return CAM_TOPE;var a=NIV_J[i][0],b=camFin(i);return Math.ceil(a+(b-a)*r/CAM_N)}
 function camColor(o){var a=o.aVivo||o.a,av=avatares()[a.login||a.nombre]||{};return ['#ff8a3d','#3d8bfd','#3fb56b','#8e5cf7','#f06292','#f2b632','#2ab3b8','#9aa7ff'][(av.ropa|0)%8]}
 function camIni(o){var n=((o.aVivo||o.a).nombre||'?').split(' ');return (n[0].charAt(0)+(n[1]||'').charAt(0)).toUpperCase()}
@@ -1519,7 +1519,14 @@ function credencialHtml(o){var a=o.aVivo||o.a,p=plantDe(o),G=GRUPOS.filter(funct
    Dan puntos (máx. 60 al día) que se suman a sus monedas de la tienda. Se guardan
    en el servidor junto con su personaje, así el supervisor también los ve. */
 var JUEGO_TOPE=60;
-function juegoDe(o){var a=o.aVivo||o.a,m=avatares(),x=(m[a.login||a.nombre]||{}).juego;return x||{pts:0,dias:{},hecho:{}}}
+function juegoDe(o){var a=o.aVivo||o.a,m=avatares(),x=(m[a.login||a.nombre]||{}).juego;return juegoLimpio(x)}
+/* los datos vienen del servidor/localStorage: se limpian para que un valor raro nunca muestre NaN ni rompa el ranking, las ligas o el camino */
+function juegoLimpio(x){var obj=function(v){return !!v&&typeof v==='object'&&!Array.isArray(v)},n=function(v){v=+v;return isFinite(v)&&v>0?v:0},k;
+  if(!obj(x))return {pts:0,dias:{},hecho:{}};x.pts=n(x.pts);
+  var d={};if(obj(x.dias))for(k in x.dias)if(/^\d{4}-\d\d-\d\d$/.test(k))d[k]=n(x.dias[k]);x.dias=d;if(!obj(x.hecho))x.hecho={};
+  var st={};if(obj(x.st))for(k in x.st)if(Array.isArray(x.st[k]))st[k]=[0,1,2,3,4].map(function(i){return n(x.st[k][i])});x.st=st;if(typeof x.stm!=='string')delete x.stm;
+  if(x.liga&&!(obj(x.liga)&&typeof x.liga.sem==='string'))delete x.liga;else if(x.liga){var l=x.liga.l|0;x.liga.l=l>=0&&l<=5?l:0}
+  x.ligaMax=Math.max(0,Math.min(5,x.ligaMax|0));if(x.vs&&!(obj(x.vs)&&typeof x.vs.sem==='string'))delete x.vs;else if(x.vs)x.vs.p=n(x.vs.p);return x}
 function juegoGuarda(o,j){var a=o.aVivo||o.a,k=a.login||a.nombre,m=avatares(),av=m[k]||avatarDe2(o,true);av=JSON.parse(JSON.stringify(av));
   var dk=Object.keys(j.dias||{}).sort();while(dk.length>40){delete j.dias[dk.shift()]} /* ~mes y medio de detalle (ranking del mes) */
   var hk=Object.keys(j.hecho||{}).sort();while(hk.length>40){delete j.hecho[hk.shift()]}
