@@ -260,6 +260,8 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
 @media (max-width:700px){body:not(.asesor) .mis,body:not(.asesor) .card,body:not(.asesor) .diag{left:6px!important;right:6px!important;width:auto!important;transform:none!important;top:auto!important;bottom:calc(var(--barH,46px) + 14px)!important;max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 30px)!important;padding:10px 10px;border-radius:16px;z-index:12}
 body:not(.asesor) .ftabs{flex-wrap:nowrap;overflow-x:auto}body:not(.asesor) .ftabs button{flex:none}
 body:not(.asesor) .card .x,body:not(.asesor) .mis .x,body:not(.asesor) .diag .x{position:sticky;top:0;float:right;z-index:2;background:var(--paper);border-radius:50%;width:34px;height:34px}}
+.kxH{background:#14324f;color:#fff;border-radius:12px;padding:8px 12px;margin:6px 0}.kxH small{display:block;font-size:.74rem;opacity:.85;margin-top:2px}.kxSem{background:#fff;border:2px solid #f0c27a;border-radius:12px;padding:8px 10px;margin:6px 0}.kxSem small{display:block;font-size:.76rem;margin-top:4px}.kxT{font-weight:800;font-size:.85rem}.kxBar{height:12px;background:#eee2d0;border-radius:6px;overflow:hidden;margin:6px 0}.kxBar u{display:block;height:100%;background:linear-gradient(90deg,#3fb56b,#2a9d8f)}.kxN{display:flex;justify-content:space-between;gap:6px;font-size:.8rem;flex-wrap:wrap}
+@media (max-width:700px){.ftabs{flex-wrap:nowrap!important;overflow-x:auto}.ftabs button{flex:none!important}}
 </style>
 </head>
 <body>
@@ -1296,10 +1298,54 @@ function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+' %'}
 /* ===== 🪪 CREDENCIAL (datos generales NO sensibles, de la plantilla HC) ===== */
 var PLANT=null;function cargarPlant(){return PLANT?Promise.resolve(PLANT):fetch('datos/plantilla.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){PLANT=j;return j}).catch(function(){PLANT={P:{}};return PLANT})}
 function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.logins.length?a.logins:[a.login]);for(var i=0;i<L.length;i++){var x=P[(L[i]||'').toLowerCase()];if(x)return {emp:x[0],puesto:x[1],turno:x[2],cartera:x[3],jefe:x[4],coord:x[5]}}return null}
+/* 🪪 KÁRDEX DE ASISTENCIA: entrada/salida por día (Agent Activity), horario habitual y horas de la semana.
+   Jornada: 8 h diarias (incluye comida) × 6 días = 48 h a la semana, 1 día de descanso. El HC solo trae el nombre del
+   turno; la hora exacta sale de la salida habitual del asesor (moda de sus últimos 30 días, redondeada a la hora). */
+var JORN={h:8,dias:6,tol:10};
+function hm(m){m=Math.round(m);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')}
+function hDur(m){var s=m<0?'-':'';m=Math.abs(Math.round(m));return s+Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0')+' min':'')}
+function entradasDe(o){var a=o.aVivo||o.a,out={},H=AUX&&AUX.H||{};(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){l=(l||'').toLowerCase();var D=H[l]||{};Object.keys(D).forEach(function(d){var v=D[d],t=out[d];out[d]=t?[Math.min(t[0],v[0]),Math.max(t[1],v[1])]:[v[0],v[1]]});
+   var R=ACT&&ACT.ok&&ACT.dia===hoyCDMX().iso&&ACT.por[l];if(R&&R.length){var i=1e9,f=0;R.forEach(function(x){i=Math.min(i,x[1]);f=Math.max(f,x[1]+x[2])});var t2=out[ACT.dia];out[ACT.dia]=[Math.min(t2?t2[0]:1e9,i/60),Math.max(t2?t2[1]:0,f/60),1]}});return out}
+function horarioDe(o){var E=entradasDe(o),ds=Object.keys(E).sort().slice(-30),c={};ds.forEach(function(d){var h=Math.round(E[d][1]/60);if(E[d][1]-E[d][0]>=300)c[h]=(c[h]||0)+1});
+  var k=Object.keys(c).sort(function(a,b){return c[b]-c[a]})[0];if(!k)return null;var fin=+k*60;return {ini:fin-JORN.h*60,fin:fin}}
+function lunesDe(d){var x=new Date(d+'T12:00:00'),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return x.toISOString().slice(0,10)}
+function kardexDe(o){var E=entradasDe(o),hr=horarioDe(o),r=rangoPeriodo(),hoy=hoyCDMX().iso,dias=[],sem={};
+  Object.keys(E).sort().forEach(function(d){var v=E[d],x={d:d,ent:v[0],sal:v[1],min:Math.max(0,v[1]-v[0]),vivo:!!v[2]};
+    if(hr){x.ret=Math.max(0,Math.round(x.ent-hr.ini));x.ant=x.vivo?0:Math.max(0,Math.round(hr.fin-x.sal))}
+    var L=lunesDe(d),S=sem[L]||(sem[L]={l:L,min:0,n:0,ret:0});S.min+=x.min;S.n++;if(x.ret>JORN.tol)S.ret++;if(d>=r[0]&&d<=r[1])dias.push(x)});
+  var fp=faltasPeriodo(),i=agentes.indexOf(o),fx=(fp.L||[]).filter(function(z){return z.i===i})[0];
+  var lh=lunesDe(hoy),sa=sem[lh]||{l:lh,min:0,n:0,ret:0},meta=JORN.h*JORN.dias*60,dw=(new Date(hoy+'T12:00:00').getDay()+6)%7,
+      quedan=0;/* días hábiles que quedan: los que faltan para llegar a 6 trabajados, sin pasarse de los días que quedan en la semana (hoy cuenta si sigue en turno o no ha llegado) */
+  var hoyHecho=E[hoy]&&!E[hoy][2];quedan=Math.max(0,Math.min(JORN.dias-(sem[lh]?sem[lh].n:0)+(E[hoy]&&E[hoy][2]?1:0),7-dw-(hoyHecho?1:0)));
+  return {hr:hr,dias:dias.reverse(),sem:Object.keys(sem).sort().reverse().map(function(k){return sem[k]}),act:sa,meta:meta,falta:Math.max(0,meta-sa.min),quedan:quedan,
+    faltas:fx?fx.faltas:0,fechasF:fx?fx.fal:[],descanso:fx?fx.descanso:null}}
+function kardexHtml(o){var K=kardexDe(o),p=plantDe(o),D=K.dias,tol=JORN.tol;
+  if(!AUX||!AUX.H)return '<p class="sub">Cargando asistencia…</p>';
+  var ret=D.filter(function(x){return x.ret>tol}),ant=D.filter(function(x){return x.ant>tol}),hrs=D.reduce(function(s,x){return s+x.min},0),
+      punt=D.length?Math.round(100*(D.length-ret.length)/D.length):0;
+  var h='<div class="kxH"><b>🪪 Mi kárdex · '+PERIODO.etq+'</b><small>'+(p&&p.turno&&p.turno!=='Sin definir'?'Turno '+esc(p.turno)+' (HC) · ':'')+(K.hr?'Horario habitual <b>'+hm(K.hr.ini)+' a '+hm(K.hr.fin)+'</b>':'Sin horario detectado')+' · jornada '+JORN.h+' h × '+JORN.dias+' días = <b>'+(JORN.h*JORN.dias)+' h/semana</b></small></div>';
+  /* semana actual: cuánto llevo y cuánto me falta */
+  var pc=Math.min(100,Math.round(100*K.act.min/K.meta)),porDia=K.quedan?K.falta/K.quedan:0;
+  h+='<div class="kxSem"><div class="kxT">Esta semana (lun '+fechaDia(K.act.l).split(' ')[1]+')</div><div class="kxBar"><u style="width:'+pc+'%"></u></div>'+
+     '<div class="kxN"><span>Llevas <b>'+hDur(K.act.min)+'</b> de '+(K.meta/60)+' h · '+K.act.n+' día(s)</span><span>'+(K.falta?'Te faltan <b>'+hDur(K.falta)+'</b>':'✅ ¡Semana cumplida!')+'</span></div>'+
+     (K.falta?'<small>'+(K.quedan?'Te quedan <b>'+K.quedan+' día(s)</b> hábiles: ≈ <b>'+hDur(porDia)+'</b> por día'+(porDia>JORN.h*60+5?' ⚠ más de una jornada normal: habla con tu supervisor':'')+'.':'Ya no quedan días hábiles esta semana: lo que falta queda como <b>tiempo debido</b>.')+'</small>':'')+'</div>';
+  h+='<div class="mini4"><div><small>Días trabajados</small><b>'+D.length+'</b></div><div><small>Faltas</small><b'+(K.faltas?' style="color:#e5484d"':'')+'>'+K.faltas+'</b></div><div><small>Retardos</small><b'+(ret.length?' style="color:#e07b1e"':'')+'>'+ret.length+'</b></div><div><small>Puntualidad</small><b>'+punt+' %</b></div></div>';
+  h+='<div class="mini4" style="grid-template-columns:repeat(3,1fr)"><div><small>Horas en el periodo</small><b>'+Math.round(hrs/60)+' h</b></div><div><small>Promedio por día</small><b>'+(D.length?hDur(hrs/D.length):'—')+'</b></div><div><small>Salidas antes</small><b>'+ant.length+'</b></div></div>';
+  if(K.faltas)h+='<div class="plan"><b>Faltas:</b> '+K.fechasF.slice(-8).map(fechaDia).join(', ')+(K.descanso!=null?' <small>(ya se descontaron '+K.descanso+' día(s) de descanso)</small>':'')+'</div>';
+  /* semanas */
+  var SW=K.sem.filter(function(s){return s.l>=lunesDe(rangoPeriodo()[0])&&s.l<=rangoPeriodo()[1]});
+  if(SW.length){h+='<div class="kxT" style="margin-top:8px">Horas por semana (meta '+(K.meta/60)+' h)</div><table class="tdias"><tr><th>Semana</th><th>Días</th><th>Horas</th><th>Diferencia</th><th>Retardos</th></tr>';
+    SW.forEach(function(s){var df=s.min-K.meta,cur=s.l===K.act.l;h+='<tr><td class="tl">'+fechaDia(s.l)+(cur?' <small>(en curso)</small>':'')+'</td><td>'+s.n+'</td><td>'+hDur(s.min)+'</td><td class="'+(df<-30&&!cur?'mal':'')+'">'+(cur?'—':(df>=0?'+':'')+hDur(df))+'</td><td class="'+(s.ret?'mal':'')+'">'+s.ret+'</td></tr>'});h+='</table>'}
+  /* día por día */
+  h+='<div class="kxT" style="margin-top:8px">Día por día</div><table class="tdias"><tr><th>Día</th><th>Entrada</th><th>Salida</th><th>Horas</th><th></th></tr>';
+  D.slice(0,31).forEach(function(x){var e=[];if(x.ret>tol)e.push('⏰ +'+x.ret+' min');if(x.ant>tol)e.push('🚪 −'+x.ant+' min');if(x.vivo)e.push('🟢 hoy');
+    h+='<tr><td class="tl">'+fechaDia(x.d)+'</td><td class="'+(x.ret>tol?'mal':'')+'">'+hm(x.ent)+'</td><td class="'+(x.ant>tol?'mal':'')+'">'+(x.vivo?'…':hm(x.sal))+'</td><td>'+hDur(x.min)+'</td><td style="font-size:.72rem">'+(e.join(' ')||'✅')+'</td></tr>'});
+  h+='</table><p class="sub" style="font-size:.72rem">Entrada = primera conexión del día; salida = última desconexión (Agent Activity, hora CDMX). Retardo: llegar más de '+tol+' min después de tu horario. Las horas incluyen tu comida. Los días festivos y tus descansos no cuentan como falta.</p>';
+  return h}
 function credencialHtml(o){var a=o.aVivo||o.a,p=plantDe(o),G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],jp=juegoDe(o).pts||0;
   var f=function(k,v){return v&&v!=='Sin definir'&&v!=='No considerar'?'<div><small>'+k+'</small><b>'+esc(v)+'</b></div>':''};
   return '<div class="cred"><div class="credTop"><div class="credAv">'+((a.nombre||'?').split(' ').map(function(w){return w[0]}).slice(0,2).join(''))+'</div><div><div class="credN">'+esc(a.nombre||a.login)+'</div><div class="credE">'+(p&&p.emp&&p.emp!=='-'?'No. empleado <b>'+esc(p.emp)+'</b>':'Aún no aparece en la plantilla (HC)')+'</div></div></div>'+
-    '<div class="credG">'+f('Puesto',p&&p.puesto)+f('Turno',p&&p.turno)+f('Campaña',a.campana_dominante||o.isla)+f('Cartera (plantilla)',p&&p.cartera)+f('Jefe directo',p&&p.jefe)+f('Coordinador',p&&p.coord)+f('Usuario',(a.login||'').split('@')[0])+
+    '<div class="credG">'+f('Puesto',p&&p.puesto)+f('Turno',p&&p.turno)+(function(){var hr=AUX&&AUX.H?horarioDe(o):null;return hr?'<div><small>Horario habitual</small><b>'+hm(hr.ini)+' – '+hm(hr.fin)+'</b></div>':''})()+(function(){if(!AUX||!AUX.H)return '';var K=kardexDe(o);return '<div><small>Semana · '+(K.meta/60)+' h</small><b>'+(K.falta?'faltan '+hDur(K.falta):'✅ cumplida')+'</b></div>'})()+f('Campaña',a.campana_dominante||o.isla)+f('Cartera (plantilla)',p&&p.cartera)+f('Jefe directo',p&&p.jefe)+f('Coordinador',p&&p.coord)+f('Usuario',(a.login||'').split('@')[0])+
     '<div><small>Grupo</small><b>'+(G.letra||G.k)+' · '+G.nom+'</b></div><div><small>Insignias</small><b>★ '+logros(a).length+'</b></div><div><small>Puntos de juego</small><b>🎮 '+jp+'</b></div></div></div>'}
 
 /* ===== 🎮 MINIJUEGOS DEL ASESOR =====
@@ -1376,7 +1422,7 @@ function montarJuegos(o,c){
       var okC=u.comida<=45,okB=u.bano<=10,p=(okC?8:0)+(okB?7:0);fin('reto',p,'Tu último día ('+fechaDia(u.d)+'): comida '+Math.round(u.comida)+' min '+(okC?'✅':'❌ (meta 45)')+' · baño '+Math.round(u.bano)+' min '+(okB?'✅':'❌ (meta 10)'))})}
   }})}
 
-var FTABS=[['resumen','📋 Resumen'],['aux','⏱ Auxiliares'],['tmo','🔎 TMO'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos']];
+var FTABS=[['resumen','📋 Resumen'],['kardex','🪪 Kárdex'],['aux','⏱ Auxiliares'],['tmo','🔎 TMO'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos']];
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
@@ -1414,6 +1460,7 @@ function ficha(i){
   }
   if(T==='insignias'){h+=insigniasHtml(a)+desglose(o)}
   if(T==='aux'){h+=auxTabHtml(o)}
+  if(T==='kardex'){h+=kardexHtml(o)}
   if(T==='tmo'){h+=TIP?tmoHtml(o):'<div class="sub">Cargando tipificaciones…</div>';if(!TIP)cargarTip().then(function(){if(fichaVista.tab==='tmo'&&fichaVista.i>=0)ficha(fichaVista.i)}).catch(function(){})}
   if(T==='objetos'){h+='<div class="sub">Se ganan con el requisito y el asesor los compra con sus monedas desde su QR (pestaña 🎨 Personaje). Solo lo comprado aparece en el piso.</div>'+objetosHtml(o)}
   if(T==='personaje'){h+='<div id="edCont"></div>'}
