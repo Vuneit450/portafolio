@@ -181,6 +181,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .avin{display:flex;gap:4px;margin-top:6px}.avin input{flex:1;min-width:0;font:inherit;font-size:.8rem;border:2px solid var(--edge);border-radius:10px;padding:2px 6px}
 .qrbox{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100% - 24px));background:var(--paper);border:3px solid var(--edge);border-radius:18px;box-shadow:0 8px 0 #d6b386;padding:12px 14px;text-align:center}.qrbox[hidden]{display:none}.qrbox .x{position:absolute;right:10px;top:6px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer}
 #kRec{font-size:.62em;opacity:.7;margin-left:4px}#kRec:before{content:'de '}#kRec:empty,#kRec.nd{display:none}
+.cred{background:linear-gradient(135deg,#1f3b5c,#2a6f8f);color:#fff;border-radius:14px;padding:12px;margin:6px 0 10px}.credTop{display:flex;gap:10px;align-items:center}.credAv{width:46px;height:46px;border-radius:50%;background:#ffb547;color:#1f3b5c;font-weight:800;display:grid;place-items:center;font-size:1.1rem}.credN{font-weight:800;font-size:1.02rem}.credE{font-size:.82rem;opacity:.9}.credG{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:10px}.credG small{display:block;font-size:.66rem;opacity:.75;text-transform:uppercase;letter-spacing:.04em}.credG b{font-size:.84rem}
+.jgHead{background:#fff3df;border:2px solid #f0c27a;border-radius:12px;padding:8px 12px;margin:6px 0}.jgHead small{display:block;font-size:.75rem;opacity:.7}.jg{display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:#fff;border:2px solid #e8d6b8;border-radius:12px;padding:10px;margin:6px 0;font:inherit;cursor:pointer}.jg small{display:block;font-size:.74rem;opacity:.7}.jgI{font-size:1.6rem}.jg span:nth-child(2){flex:1}.jgP{font-weight:800;color:#e07b1e}.jg.ya{opacity:.55}
+.jgQ b{display:block;margin:4px 0 8px}.jgQ button{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 12px;border-radius:10px;border:2px solid #e8d6b8;background:#fff;font:inherit;cursor:pointer}.jgQ button.bien{background:#d6f5df;border-color:#3fb56b}.jgQ button.mal{background:#ffd9d6;border-color:#e5534b}.jgSel span{display:block;font-size:.82rem;color:#1f9d55;font-weight:700}.jgFin{text-align:center;padding:10px}
 #qrimg{display:flex;justify-content:center;margin:8px 0}.cod{font-size:1.6rem;font-weight:800;letter-spacing:.12em;background:#fff;border:3px dashed #e0a13d;border-radius:12px;margin:6px 0;padding:2px}
 .ed{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ed label{display:flex;flex-direction:column;font-size:.75rem;font-weight:700}.ed select{font:inherit;font-size:.85rem;border:2px solid var(--edge);border-radius:8px}
 body.asesor .bar,body.asesor .legend,body.asesor #chipSup,body.asesor #chipMon,body.asesor .chip select,body.asesor #coach{display:none!important}
@@ -598,11 +601,11 @@ var _pelo={};function geoPelo(color,largo,cola,dia){var k=[color,largo,cola,dia]
    Se codifica en un "código de personaje" corto (AV-…) que el supervisor
    aplica en la ficha; se guarda en ESTE navegador (sin servidor). */
 var AVKEY='piso.avatares.v1';function avatares(){try{return JSON.parse(localStorage.getItem(AVKEY)||'{}')}catch(e){return {}}}
-function guardarAvatar(login,av,cb){var m=avatares();m[login]=av;try{localStorage.setItem(AVKEY,JSON.stringify(m))}catch(e){}
+function guardarAvatar(login,av,cb){var m=avatares();if(av&&!av.juego&&m[login]&&m[login].juego)av.juego=m[login].juego; /* no perder los puntos de juego al guardar el personaje */m[login]=av;try{localStorage.setItem(AVKEY,JSON.stringify(m))}catch(e){}
   /* un solo personaje para todos: también se guarda en el servidor */
   if(!/@/.test(login||'')){cb&&cb(false);return}
   try{fetch(API_AV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:login,codigo:codigoAcceso({login:login}),avatar:av})}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}}
-var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';
+var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';setTimeout(function(){try{cargarPlant()}catch(e){}},0);
 /* al abrir: el servidor manda. Si trae cambios y el piso ya se armó, se recarga una sola vez. */
 var AV_NUBE=(function(){try{return fetch(API_AV,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(!j||!j.avatares)return;var loc=avatares(),nv={},k;for(k in loc)if(!/@/.test(k))nv[k]=loc[k];for(k in j.avatares){var v=j.avatares[k];delete v.t;nv[k]=v}
@@ -842,7 +845,7 @@ var OBJETOS=[
 var PRECIO_CAMP=80;
 function comprasDe(o){var av=avatarDe2(o,true);return av.compras||[]}
 function comprado(o,id){return comprasDe(o).indexOf(id)>=0}
-function monedasDe(o){return logros(o.a).length*40+Math.floor((o.a.atendidas||0)/20)}
+function monedasDe(o){return logros(o.a).length*40+Math.floor((o.a.atendidas||0)/20)+(typeof juegoDe==='function'?(juegoDe(o).pts||0):0)} /* + puntos de minijuegos */
 function gastadoDe(c){return (c||[]).reduce(function(t,id){if(id.indexOf('c:')===0)return t+PRECIO_CAMP;var x=OBJETOS.filter(function(q){return q.id===id})[0];return t+(x?x.precio:0)},0)}
 function objetosHtml(o){var c=comprasDe(o);return '<div class="sub">🪙 '+(monedasDe(o)-gastadoDe(c))+' monedas disponibles · ganadas: '+monedasDe(o)+' (40 por insignia + 1 por cada 20 atendidas)</div><div class="tienda2">'+OBJETOS.map(function(x){var ok=x.ok(o),b=c.indexOf(x.id)>=0;return '<div class="obj '+(b?'tuyo':ok?'':'no')+'"><div class="oi">'+x.ic+'</div><b>'+x.nom+'</b><small>'+(b?'✓ Comprado':ok?'🪙 '+x.precio+' · disponible':'🔒 '+x.req)+'</small></div>'}).join('')+'</div>'}
 function objetosHtmlViejo(o){return '<div class="ins">'+OBJETOS.map(function(x){var ok=x.ok(o);return '<span class="'+(ok?'':'no')+'" title="'+(ok?'Desbloqueado':'Se gana con: '+x.req)+'">'+x.ic+' '+x.nom+(ok?'':' · 🔒 '+x.req)+'</span>'}).join('')+'</div>'}
@@ -1004,7 +1007,7 @@ function montarEditor(c){
 }
 function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
 function mostrarQR(o){
-  var b=$('qrbox');b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3><div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlAsesor(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button>';
+  var b=$('qrbox'),pq=plantDe(o);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">No. empleado <b>'+esc(pq.emp)+'</b> · '+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlAsesor(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button>';
   b.hidden=false;b.querySelector('.x').onclick=function(){b.hidden=true};
   try{new QRCode($('qrimg'),{text:urlAsesor(o),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrimg').textContent='(No se pudo dibujar el QR; usa el código)'}
   $('bCopia').onclick=function(){try{navigator.clipboard.writeText(urlAsesor(o));aviso('🔗 Enlace copiado')}catch(e){}};
@@ -1269,7 +1272,7 @@ $('fDesde').onchange=$('fHasta').onchange=function(){aplicarPeriodo('rango')};
 function metasDe(o){
   var a=o.a,out=[],at=a.atendidas||0;
   if(a.ns!=null&&a.ns<95&&at>0){var k=Math.max(1,Math.ceil((a.demoradas||0)/0.05-at));out.push({ic:'⏱',t:'Subir tu NS a 95 %',ins:'Insignia Siempre a tiempo',hoy:n1(a.ns)+' %',meta:'95 %',prog:Math.max(0,1-(95-a.ns)/20),accion:'Contesta tus próximas <b>'+k+' llamadas</b> en 20 s o menos (sin dejar esperar al cliente).',peso:95-a.ns})}
-  if(a.pct_transferencias!=null&&a.pct_transferencias>5&&at>0){var tr=a.transferidas!=null?a.transferidas:Math.round(a.pct_transferencias*at/100),n=Math.max(1,Math.ceil(tr/0.05-at));out.push({ic:'🧩',t:'Transferir 5 % o menos',ins:'Insignia Lo resuelvo yo',hoy:n1(a.pct_transferencias)+' %',meta:'≤ 5 %',prog:Math.max(0,1-(a.pct_transferencias-5)/50),accion:'Resuelve tú mismo tus próximas <b>'+n+' llamadas</b> sin transferir. Si dudas, consulta el guion o a tu mentor antes de transferir.',peso:(a.pct_transferencias-5)/2})}
+  var mT=metaTrf(a);if(a.pct_transferencias!=null&&a.pct_transferencias>mT&&at>0){var tr=a.transferidas!=null?a.transferidas:Math.round(a.pct_transferencias*at/100),n=Math.max(1,Math.ceil(tr/(mT/100)-at));out.push({ic:'🧩',t:'Transferir '+mT+' % o menos',ins:'Insignia Lo resuelvo yo',hoy:n1(a.pct_transferencias)+' %',meta:'≤ '+mT+' %'+(mT>5?' (la mitad de lo normal en tu campaña)':''),prog:Math.max(0,1-(a.pct_transferencias-mT)/50),accion:'Resuelve tú mismo tus próximas <b>'+n+' llamadas</b> sin transferir. Si dudas, consulta el guion o a tu mentor antes de transferir.',peso:(a.pct_transferencias-mT)/2})}
   if((a.fcrN||0)>=5&&a.fcr!=null&&a.fcr<70){var N=a.fcrN,fs=a.fcr*N/100,m=Math.max(1,Math.ceil((0.7*N-fs)/0.3));out.push({ic:'🎯',t:'Resolver a la primera (FCR 70 %)',ins:'Insignia A la primera',hoy:n1(a.fcr)+' %',meta:'70 %',prog:a.fcr/70,accion:'Logra <b>'+m+' respuestas "sí se resolvió"</b> seguidas. Antes de colgar pregunta: "¿Queda algo más pendiente?"',peso:(70-a.fcr)/3})}
   if((a.encuestas||0)>=5&&a.nps!=null&&a.nps<50){var E=a.encuestas,pd=a.nps*E/100,x=Math.max(1,Math.ceil((0.5*E-pd)/0.5));out.push({ic:'😊',t:'NPS de 50 o más',ins:'Insignia Cliente feliz',hoy:(a.nps>0?'+':'')+n1(a.nps),meta:'+50',prog:Math.max(0,(a.nps+100)/150),accion:'Consigue <b>'+x+' encuestas de promotor</b> (calificación alta). Saluda por nombre y confirma la solución al final.',peso:(50-a.nps)/5})}
   else if((a.encuestas||0)<5){out.push({ic:'📝',t:'Juntar 5 encuestas',ins:'Para calificar NPS',hoy:fmt(a.encuestas||0),meta:'5',prog:(a.encuestas||0)/5,accion:'Invita a tus clientes a contestar la encuesta al cerrar: faltan <b>'+(5-(a.encuestas||0))+'</b>.',peso:1})}
@@ -1285,17 +1288,101 @@ window.__narr=function(){return NARR};
 function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+String(Math.floor(seg%3600/60)).padStart(2,'0')}
 function kv(l,v){return '<div class="row"><span>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+' %'}
+/* ===== 🪪 CREDENCIAL (datos generales NO sensibles, de la plantilla HC) ===== */
+var PLANT=null;function cargarPlant(){return PLANT?Promise.resolve(PLANT):fetch('datos/plantilla.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){PLANT=j;return j}).catch(function(){PLANT={P:{}};return PLANT})}
+function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.logins.length?a.logins:[a.login]);for(var i=0;i<L.length;i++){var x=P[(L[i]||'').toLowerCase()];if(x)return {emp:x[0],puesto:x[1],turno:x[2],cartera:x[3],jefe:x[4],coord:x[5]}}return null}
+function credencialHtml(o){var a=o.aVivo||o.a,p=plantDe(o),G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],jp=juegoDe(o).pts||0;
+  var f=function(k,v){return v&&v!=='Sin definir'&&v!=='No considerar'?'<div><small>'+k+'</small><b>'+esc(v)+'</b></div>':''};
+  return '<div class="cred"><div class="credTop"><div class="credAv">'+((a.nombre||'?').split(' ').map(function(w){return w[0]}).slice(0,2).join(''))+'</div><div><div class="credN">'+esc(a.nombre||a.login)+'</div><div class="credE">'+(p&&p.emp&&p.emp!=='-'?'No. empleado <b>'+esc(p.emp)+'</b>':'Aún no aparece en la plantilla (HC)')+'</div></div></div>'+
+    '<div class="credG">'+f('Puesto',p&&p.puesto)+f('Turno',p&&p.turno)+f('Campaña',a.campana_dominante||o.isla)+f('Cartera (plantilla)',p&&p.cartera)+f('Jefe directo',p&&p.jefe)+f('Coordinador',p&&p.coord)+f('Usuario',(a.login||'').split('@')[0])+
+    '<div><small>Grupo</small><b>'+(G.letra||G.k)+' · '+G.nom+'</b></div><div><small>Insignias</small><b>★ '+logros(a).length+'</b></div><div><small>Puntos de juego</small><b>🎮 '+jp+'</b></div></div></div>'}
+
+/* ===== 🎮 MINIJUEGOS DEL ASESOR =====
+   Cortos (1–2 min), con contenido sacado de SU operación: metas del glosario, sus
+   números, las tipificaciones de su campaña y buenas prácticas de llamada.
+   Dan puntos (máx. 60 al día) que se suman a sus monedas de la tienda. Se guardan
+   en el servidor junto con su personaje, así el supervisor también los ve. */
+var JUEGO_TOPE=60;
+function juegoDe(o){var a=o.aVivo||o.a,m=avatares(),x=(m[a.login||a.nombre]||{}).juego;return x||{pts:0,dias:{},hecho:{}}}
+function juegoGuarda(o,j){var a=o.aVivo||o.a,k=a.login||a.nombre,m=avatares(),av=m[k]||avatarDe2(o,true);av=JSON.parse(JSON.stringify(av));
+  var dk=Object.keys(j.dias||{}).sort();while(dk.length>14){delete j.dias[dk.shift()]} /* solo 2 semanas de detalle */
+  var hk=Object.keys(j.hecho||{}).sort();while(hk.length>40){delete j.hecho[hk.shift()]}
+  av.juego=j;guardarAvatar(k,av)}
+function juegoSuma(o,clave,p){var j=juegoDe(o),d=hoyISO();j.dias=j.dias||{};j.hecho=j.hecho||{};var hoy=j.dias[d]||0,dar=Math.max(0,Math.min(p,JUEGO_TOPE-hoy));
+  j.hecho[d+':'+clave]=1;j.dias[d]=hoy+dar;j.pts=(j.pts||0)+dar;juegoGuarda(o,j);return dar}
+function yaJugo(o,clave){return !!(juegoDe(o).hecho||{})[hoyISO()+':'+clave]}
+function semillaDia(o){return hash(hoyISO()+'|'+((o.aVivo||o.a).login||''))}
+
+/* --- preguntas del quiz (5 al día, distintas por asesor y por día) --- */
+function preguntasQuiz(o){
+  var a=o.aVivo||o.a,Q=[],r=rnd(semillaDia(o)),mez=function(arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr};
+  var q=function(t,ok,mal,ex){Q.push({t:t,op:mez([ok].concat(mal)),ok:ok,ex:ex})};
+  q('¿Cuál es la meta de Nivel de servicio (NS)?','90 %',['80 %','75 %','100 %'],'La meta es 90 %; arriba de 95 % la operación está en verde.');
+  q('¿En cuántos segundos debe contestarse una llamada para contar "a tiempo"?','20 s',['60 s','45 s','5 s'],'Las llamadas que esperan más de 20 s bajan el NS.');
+  q('¿Cuánto dura la comida dentro de meta?','45 min',['60 min','90 min','30 min'],'Pasarte de comida deja la línea con menos gente y la cola crece.');
+  q('Si varios compañeros salen al baño a la vez en hora pico, ¿qué pasa?','Sube la espera y baja el NS',['Nada, el sistema lo compensa','Sube el NPS','Baja el TMO'],'Escalonar auxiliares es la forma más fácil de cuidar el NS.');
+  q('¿Qué ayuda más a bajar el TMO sin afectar al cliente?','Resumir y confirmar antes de cerrar',['Hablar más rápido','Transferir la llamada','Poner al cliente en espera'],'El control de la llamada (sondeo corto, resumen y cierre) baja el TMO y sube el FCR.');
+  q('¿Qué significa FCR?','Resolver en la primera llamada',['Llamadas fuera de horario','Tiempo de espera','Encuestas contestadas'],'Si el cliente no tiene que volver a llamar, baja la carga de todos.');
+  q('Un cliente detractor en la encuesta NPS es el que califica…','0 a 6',['9 o 10','7 u 8','solo 0'],'Promotores 9–10, pasivos 7–8, detractores 0–6.');
+  if(a.ns!=null){var ns=Math.round(a.ns);q('¿Cuál es TU NS en '+PERIODO.etq+'?',ns+' %',[Math.max(50,ns-9)+' %',Math.min(100,ns+7)===ns?ns-4+' %':Math.min(100,ns+7)+' %',Math.max(40,ns-17)+' %'],'Lo ves siempre en tu ficha, pestaña Resumen.')}
+  if(a.tmo_seg){var t=a.tmo_seg;q('¿Cuál es TU TMO en '+PERIODO.etq+'?',mmss(t),[mmss(Math.round(t*1.35)),mmss(Math.round(t*.7)),mmss(Math.round(t*1.7))],'TMO = tiempo promedio de cada llamada (hablado + espera + poscierre).')}
+  var mc=masCercana(a);if(mc)q('¿Qué insignia tienes más cerca de ganar?',mc.m.ic+' '+mc.m.nom,mez(MISIONES.filter(function(m){return m.id!==mc.m.id})).slice(0,3).map(function(m){return m.ic+' '+m.nom}),'Te falta: '+mc.f[0]+'.');
+  var tc=tipCamp(o);if(tc&&tc.length>=4){var lento=tc.slice().sort(function(x,y){return y.tmo-x.tmo})[0];q('En tu campaña, ¿qué tipificación tarda más en promedio?',lento.k,mez(tc.filter(function(x){return x.k!==lento.k})).slice(0,3).map(function(x){return x.k}),'«'+lento.k+'» promedia '+mmss(lento.tmo)+'. Domina ese proceso y tu TMO baja.');
+    var frec=tc.slice().sort(function(x,y){return y.n-x.n})[0];q('¿Cuál es la tipificación más frecuente en tu campaña?',frec.k,mez(tc.filter(function(x){return x.k!==frec.k})).slice(0,3).map(function(x){return x.k}),frec.n+' llamadas en el periodo.')}
+  return mez(Q).slice(0,5)}
+/* tipificaciones de la campaña del asesor: [{k,n,tmo}] */
+function tipCamp(o){if(!TIP)return null;var r=rangoPeriodo(),L=[];agentes.forEach(function(q){if(q.isla===o.isla)L=L.concat(loginsDe(q))});var t=tipDe(L,r);
+  return Object.keys(t).map(function(k){return {k:k,n:t[k].n,tmo:t[k].n?t[k].tot/t[k].n:0}}).filter(function(x){return x.n>=5&&x.k&&x.k!=='null'})}
+var PASOS_LLAMADA=['👋 Saludo e identificarte','🪪 Validar identidad del cliente','❓ Sondeo: ¿qué necesita?','🛠 Dar la solución','🔁 Resumir y confirmar','🙏 Cierre y despedida'];
+
+function juegosHtml(o){var j=juegoDe(o),hoy=(j.dias||{})[hoyISO()]||0;
+  var it=function(id,ic,t,d,pts){var ya=yaJugo(o,id);return '<button class="jg'+(ya?' ya':'')+'" data-jg="'+id+'"'+(ya?' disabled':'')+'><span class="jgI">'+ic+'</span><span><b>'+t+'</b><small>'+d+'</small></span><span class="jgP">'+(ya?'✅ hecho':'+'+pts)+'</span></button>'};
+  var h='<div class="jgHead"><div>🎮 <b>'+(j.pts||0)+'</b> puntos de juego<small>Hoy: '+hoy+' / '+JUEGO_TOPE+' · se suman a tus 🪙 monedas</small></div></div><div id="jgZona">'+
+    it('quiz','🧠','Quiz de la operación','5 preguntas de metas, tus números y tu campaña',25)+
+    it('llamada','📞','Arma la llamada perfecta','Ordena los pasos de una buena llamada',10)+
+    it('masmenos','⏱','¿Tarda más o menos?','Adivina qué tipificación toma más tiempo',10)+
+    it('reto','✅','Reto verificado de ayer','Comida y baño en meta según tus datos reales',15)+'</div><div id="jgLiga"></div>';
+  return h}
+function montarJuegos(o,c){
+  cargarTip().then(function(){},function(){});
+  var liga=function(){var m=avatares(),L=agentes.filter(function(q){return q.isla===o.isla}).map(function(q){var a=q.aVivo||q.a,x=(m[a.login||a.nombre]||{}).juego;return [q,x&&x.pts||0]}).filter(function(x){return x[1]>0}).sort(function(x,y){return y[1]-x[1]}).slice(0,5);
+    $('jgLiga').innerHTML='<h4>🏆 Liga de tu campaña</h4>'+(L.length?L.map(function(x,i){return '<div class="fr"><span class="nm">'+['🥇','🥈','🥉','4.','5.'][i]+' '+((x[0].a.nombre||'').split(' ')[0])+(x[0]===o?' (tú)':'')+'</span><span class="gp">🎮 '+x[1]+'</span></div>'}).join(''):'<p class="sub">Todavía nadie juega en tu campaña. ¡Sé el primero!</p>')};
+  liga();
+  var fin=function(clave,p,msg){var d=juegoSuma(o,clave,p);$('jgZona').innerHTML='<div class="jgFin"><div style="font-size:2.4rem">'+(p>0?'🎉':'💪')+'</div><b>'+msg+'</b><p>'+(d>0?'+'+d+' puntos':'Sin puntos esta vez')+(d<p?' (llegaste al tope de hoy)':'')+'</p><button class="mini" id="jgOtra">Volver a los juegos</button></div>';
+    $('jgOtra').onclick=function(){fichaVista.tab='juegos';ficha(fichaVista.i)};o.salto=reloj.elapsedTime;if(p>0&&typeof confeti==='function')try{confeti()}catch(e){}};
+  Array.prototype.forEach.call(c.querySelectorAll('[data-jg]'),function(b){b.onclick=function(){var id=b.getAttribute('data-jg'),Z=$('jgZona');
+    if(id==='quiz'){var Q=preguntasQuiz(o),i=0,bien=0;var paso=function(){if(i>=Q.length)return fin('quiz',bien*5,bien+' de '+Q.length+' correctas');var q=Q[i];
+        Z.innerHTML='<div class="jgQ"><small>Pregunta '+(i+1)+' de '+Q.length+'</small><b>'+q.t+'</b>'+q.op.map(function(x,k){return '<button data-op="'+k+'">'+x+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(bb){bb.onclick=function(){var x=q.op[+bb.getAttribute('data-op')],ok=x===q.ok;if(ok)bien++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(z){z.disabled=true;if(q.op[+z.getAttribute('data-op')]===q.ok)z.className='bien';else if(z===bb)z.className='mal'});
+          $('jgEx').innerHTML='<p>'+(ok?'✅ ¡Correcto! ':'❌ ')+q.ex+'</p><button class="mini" id="jgSig">'+(i+1<Q.length?'Siguiente ›':'Ver resultado')+'</button>';$('jgSig').onclick=function(){i++;paso()}}})};paso()}
+    if(id==='llamada'){var r=rnd(semillaDia(o)+7),orden=PASOS_LLAMADA.slice().sort(function(){return r()-.5}),sel=[],intentos=0;
+      var pinta=function(){Z.innerHTML='<div class="jgQ"><b>Toca los pasos en el orden correcto</b><div class="jgSel">'+sel.map(function(s,k){return '<span>'+(k+1)+'. '+s+'</span>'}).join('')+'</div>'+orden.filter(function(s){return sel.indexOf(s)<0}).map(function(s){return '<button data-ps="'+esc(s)+'">'+s+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-ps]'),function(bb){bb.onclick=function(){sel.push(bb.getAttribute('data-ps'));if(sel.length<PASOS_LLAMADA.length)return pinta();
+          var ok=sel.every(function(s,k){return s===PASOS_LLAMADA[k]});intentos++;if(ok)return fin('llamada',intentos===1?10:5,intentos===1?'¡Perfecta al primer intento!':'¡Lo lograste!');
+          if(intentos>=2)return fin('llamada',0,'El orden era: '+PASOS_LLAMADA.join(' → '));$('jgEx').innerHTML='<p>❌ Casi. Tip: primero se identifica al cliente y antes de despedirte se resume.</p><button class="mini" id="jgSig">Intentar de nuevo</button>';$('jgSig').onclick=function(){sel=[];pinta()}}})};pinta()}
+    if(id==='masmenos'){var tc=tipCamp(o);if(!tc||tc.length<3){Z.innerHTML='<p class="sub">Cargando tipificaciones de tu campaña… vuelve a tocar en un momento.</p>';cargarTip().then(function(){fichaVista.tab='juegos';ficha(fichaVista.i)});return}
+      var r2=rnd(semillaDia(o)+3),k=0,bien2=0,N=5;var ronda=function(){if(k>=N)return fin('masmenos',bien2*2,bien2+' de '+N+' aciertos');var x=tc[Math.floor(r2()*tc.length)],y=tc[Math.floor(r2()*tc.length)];if(x===y||Math.abs(x.tmo-y.tmo)<10){y=tc[(tc.indexOf(x)+1)%tc.length]}
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(k+1)+' de '+N+'</small><b>¿Cuál tarda MÁS en tu campaña?</b><button data-mm="0">'+esc(x.k)+'</button><button data-mm="1">'+esc(y.k)+'</button><div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(bb){bb.onclick=function(){var el=bb.getAttribute('data-mm')==='0'?x:y,otro=el===x?y:x,ok=el.tmo>=otro.tmo;if(ok)bien2++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(z){z.disabled=true});bb.className=ok?'bien':'mal';
+          $('jgEx').innerHTML='<p>'+(ok?'✅ ':'❌ ')+'«'+esc(x.k)+'» '+mmss(x.tmo)+' · «'+esc(y.k)+'» '+mmss(y.tmo)+'</p><button class="mini" id="jgSig">Siguiente ›</button>';$('jgSig').onclick=function(){k++;ronda()}}})};ronda()}
+    if(id==='reto'){cargarAux().then(function(){var L=diasAux(o),u=L.filter(function(x){return x.d<hoyISO()&&x.cN>0})[0]; /* último día completo con comida registrada */if(!u){Z.innerHTML='<p class="sub">Aún no hay datos de tus auxiliares.</p>';return}
+      var okC=u.comida<=45,okB=u.bano<=10,p=(okC?8:0)+(okB?7:0);fin('reto',p,'Tu último día ('+fechaDia(u.d)+'): comida '+Math.round(u.comida)+' min '+(okC?'✅':'❌ (meta 45)')+' · baño '+Math.round(u.bano)+' min '+(okB?'✅':'❌ (meta 10)'))})}
+  }})}
+
 var FTABS=[['resumen','📋 Resumen'],['aux','⏱ Auxiliares'],['tmo','🔎 TMO'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos']];
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
-  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]);
+  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['juegos','🎮 Juegos'],['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]);
   var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],ban=banderas(o),mentor=esMentor(o),tc=a.tmo_componentes_seg||{};
   var h='<button class="x" aria-label="Cerrar">✕</button><h3>'+(a.nombre||a.login)+'</h3><div class="sub">'+(a.campana_dominante||o.isla||'')+' · <b>'+PERIODO.etq+'</b></div>'+
     (ACT.ok&&o.real?'<div class="ev">'+NOM_EST[o.estado]+' desde las '+hhmm(o.real[1])+' · '+Math.round(o.real[2]/60)+' min (Agent Activity)</div>':'')+'<div class="tags"><span class="tag" style="background:'+G.col+'">'+(G.letra||G.k)+' · '+G.nom+'</span><span class="tag" style="background:'+ESTADOS[o.estado]+'">'+NOM_EST[o.estado]+'</span>'+(mentor?'<span class="tag" style="background:#7b2cbf">🦸 Mentor</span>':'')+'<span class="tag" style="background:#e0a13d">★ '+logros(a).length+'</span></div>'+
     '<div class="ftabs">'+tabs.map(function(t){return '<button data-ft="'+t[0]+'" class="'+(fichaVista.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div><div id="tabBody">';
   var T=fichaVista.tab;
   if(T==='resumen'){
+    h+=credencialHtml(o);if(!PLANT)cargarPlant().then(function(){if(fichaVista.i===i&&fichaVista.tab==='resumen')ficha(i)});
     h+=semaforoHtml(o);
     if(ban.length)h+='<div class="alerta">🆘 A reforzar: '+ban.join(' · ')+'</div>';
     h+='<div class="mini4">'+[['Atendidas',fmt(a.atendidas)],['NS',pct(a.ns)],['TMO',mmss(a.tmo_seg)],['Espera',a.asa_seg!=null?a.asa_seg+' s':'s/d']].map(function(x){return '<div><small>'+x[0]+'</small><b>'+x[1]+'</b></div>'}).join('')+'</div>';
@@ -1325,11 +1412,13 @@ function ficha(i){
   if(T==='tmo'){h+=TIP?tmoHtml(o):'<div class="sub">Cargando tipificaciones…</div>';if(!TIP)cargarTip().then(function(){if(fichaVista.tab==='tmo'&&fichaVista.i>=0)ficha(fichaVista.i)}).catch(function(){})}
   if(T==='objetos'){h+='<div class="sub">Se ganan con el requisito y el asesor los compra con sus monedas desde su QR (pestaña 🎨 Personaje). Solo lo comprado aparece en el piso.</div>'+objetosHtml(o)}
   if(T==='personaje'){h+='<div id="edCont"></div>'}
+  if(T==='juegos'){h+=juegosHtml(o)}
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
   h+='</div><div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>');
   c.innerHTML=h;c.hidden=false;
   if(MODO_ASESOR){var vs=T==='personaje';if(document.body.classList.contains('vest')!==vs){document.body.classList.toggle('vest',vs);setTimeout(function(){resize();var o3=agentes[YO];if(o3){var wp=new THREE.Vector3();o3.p.getWorldPosition(wp);foco.set(wp.x,1.6,wp.z);zoomObj=vs?ZOOM_VEST:5.5}},50)}}
   if(T==='personaje')montarEditor($('edCont'));
+  if(T==='juegos')montarJuegos(o,$('card'));
   Array.prototype.forEach.call(c.querySelectorAll('[data-irtab]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-irtab');ficha(i)}});
   if(T==='retro')montarRetroSup(o,$('retroCont'));if(T==='acuerdos')montarRetroAsesor(o,$('retroCont'));
   c.querySelector('.x').onclick=function(){c.hidden=true;fichaVista.i=-1;if(VISTA_PREV){foco.copy(VISTA_PREV.f);zoomObj=VISTA_PREV.z;VISTA_PREV=null}};
