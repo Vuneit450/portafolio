@@ -985,10 +985,12 @@ function montarEditor(c){
   var secA='';SLOTS.forEach(function(sl){if(sl.sec!==secA){secA=sl.sec;h+='<div class="edsec">'+sl.sec+'</div>'}h+=selCat('s_'+sl.k,sl.nom+' ('+CAT[sl.k].length+')',sl.k,sl.k==='cuerpo'?'Estándar':sl.k==='prenda'?'Básica':sl.k==='peinado'?'El de arriba':sl.k==='escritorio'||sl.k==='silla'?'El del piso':'Ninguno')});
   var accs=ACCS.filter(function(k){if(k==='ninguno')return true;var x=OBJETOS.filter(function(q){return q.id===k})[0];return x&&x.ok(o)&&VEST.compras.indexOf(k)>=0});
   h+='<label>Accesorio<select id="eAcc">'+accs.map(function(k){var x=OBJETOS.filter(function(q){return q.id===k})[0];return '<option value="'+k+'"'+(k===av.acc?' selected':'')+'>'+(x?x.ic+' '+x.nom:'Ninguno')+'</option>'}).join('')+'</select></label></div>';
-  h+='<div class="sub">Solo puedes ponerte los accesorios que ya compraste en la Tienda.</div><button class="mini" id="eGuarda">💾 Guardar personaje</button><div id="eCod"></div>'+vestTienda(o);
+  h+='<div class="sub">Solo puedes ponerte los accesorios que ya compraste en la Tienda.</div><div class="eBar" style="grid-column:1/-1;width:100%;box-shadow:0 -8px 10px var(--paper);position:sticky;bottom:-14px;z-index:3;background:var(--paper);padding:8px 0 10px;margin-top:6px;border-top:2px solid rgba(224,161,61,.5)"><button class="mini" id="eGuarda" style="font-size:16px;padding:10px 18px">💾 Guardar personaje</button><div id="eCod"></div></div>'+vestTienda(o);
   c.innerHTML=h;
   function previa(){var o2=agentes[YO],m=avatares(),k=o2.a.login||o2.a.nombre,prev=m[k];var nv=leerEditor();
-    AV_PREVIA[k]=nv;ponerObjetos(o2);o2.salto=reloj.elapsedTime}
+    AV_PREVIA[k]=nv;ponerObjetos(o2);o2.salto=reloj.elapsedTime;
+    /* se guarda solo, un momento después del último cambio */
+    clearTimeout(previa.t);$('eCod')&&($('eCod').innerHTML='<div class="sub">✏️ Cambios sin guardar…</div>');previa.t=setTimeout(function(){$('eGuarda')&&$('eGuarda').onclick()},1500)}
   Array.prototype.forEach.call(c.querySelectorAll('.ed select'),function(x){x.onchange=previa});
   swatches('eRopa',ROPA);swatches('eRopa2',ROPA);swatches('ePiel',PIEL);swatches('ePelo',PELO);
   Array.prototype.forEach.call(c.querySelectorAll('[data-buy]'),function(b){b.onclick=function(){VEST.compras.push(b.getAttribute('data-buy'));previa();var o2=agentes[YO];guardarAvatar(o2.a.login||o2.a.nombre,leerEditor());if(b.getAttribute('data-buy').indexOf('c:')===0)montarDesbloqueables();montarEditor(c);$('eCod').innerHTML='<div class="sub">🛍️ ¡Comprado! Toca 💾 Guardar y dale tu código al supervisor.</div>'}});
