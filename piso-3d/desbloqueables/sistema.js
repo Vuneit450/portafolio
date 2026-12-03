@@ -305,9 +305,10 @@ function adaptadorGMF(data){
 function resumenHtml(plan){
   var h='<div class="desbloq"><h4>🏆 Objetos desbloqueados por campaña</h4>';
   plan.forEach(function(z){
-    h+='<div><b>'+z.lugar+'º · '+z.nombre+'</b> — Nivel '+z.nivelNom+
-      ' ('+(z.kpi!=null?Math.round(z.kpi*10)/10+' %':'sin dato')+') · '+z.total+' objetos<br><small>'+
-      z.objetos.map(function(o){return o.nom;}).join(' · ')+'</small></div>';
+    var med=['🥇','🥈','🥉'][z.lugar-1]||(z.lugar+'.º'),niv=/^sin/i.test(z.nivelNom||'')?'sin nivel':'nivel '+z.nivelNom,
+      kp=z.kpi!=null?(Math.round(z.kpi*10)/10).toString().replace('.',',')+' %':'sin dato',ob=z.total===1?'1 objeto':z.total+' objetos';
+    h+='<div><b>'+med+' '+z.nombre+'</b> · '+kp+' · '+niv+' · '+ob+
+      (z.objetos.length?'<br><small>'+z.objetos.map(function(o){return o.nom;}).join(' · ')+'</small>':'')+'</div>';
   });
   return h+'</div>';
 }
