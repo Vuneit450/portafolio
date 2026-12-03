@@ -255,6 +255,11 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
 .sw{display:flex;flex-wrap:wrap;gap:5px;margin:3px 0 6px}.sw button{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #d6c3a8;cursor:pointer;padding:0}.sw button.on{box-shadow:0 0 0 3px #ff8a3d}
 .qq{display:inline-block;min-width:1.3em;text-align:center;border-radius:6px;color:#fff;font-size:.75rem;padding:0 4px;background:#999}.qq.gA{background:#3fb56b}.qq.gB{background:#3d8bfd}.qq.gC{background:#f2b632}.qq.gD{background:#e5534b}
 .qmini{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 8px}.qmini span{border-radius:8px;padding:4px;font-size:.8rem;text-align:center;color:#fff}.qmini small{display:block;font-size:.62rem;opacity:.9;line-height:1.1}.qmini .gA{background:#3fb56b}.qmini .gB{background:#3d8bfd}.qmini .gC{background:#f2b632}.qmini .gD{background:#e5534b}
+
+/* celular (vista general): un panel a la vez, a lo ancho, sin encimarse */
+@media (max-width:700px){body:not(.asesor) .mis,body:not(.asesor) .card,body:not(.asesor) .diag{left:6px!important;right:6px!important;width:auto!important;transform:none!important;top:auto!important;bottom:calc(var(--barH,46px) + 14px)!important;max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 30px)!important;padding:10px 10px;border-radius:16px;z-index:12}
+body:not(.asesor) .ftabs{flex-wrap:nowrap;overflow-x:auto}body:not(.asesor) .ftabs button{flex:none}
+body:not(.asesor) .card .x,body:not(.asesor) .mis .x,body:not(.asesor) .diag .x{position:sticky;top:0;float:right;z-index:2;background:var(--paper);border-radius:50%;width:34px;height:34px}}
 </style>
 </head>
 <body>
@@ -1007,7 +1012,7 @@ function montarEditor(c){
 }
 function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
 function mostrarQR(o){
-  var b=$('qrbox'),pq=plantDe(o);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">No. empleado <b>'+esc(pq.emp)+'</b> · '+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlAsesor(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button>';
+  var b=$('qrbox'),pq=plantDe(o);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">No. empleado <b>'+esc(pq.emp)+'</b> · '+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlAsesor(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlAsesor(o)+'" target="_blank" rel="noopener">👁 Ver como '+esc((o.a.nombre||'').split(' ')[0]||'asesor')+'</a>';
   b.hidden=false;b.querySelector('.x').onclick=function(){b.hidden=true};
   try{new QRCode($('qrimg'),{text:urlAsesor(o),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrimg').textContent='(No se pudo dibujar el QR; usa el código)'}
   $('bCopia').onclick=function(){try{navigator.clipboard.writeText(urlAsesor(o));aviso('🔗 Enlace copiado')}catch(e){}};
@@ -2381,6 +2386,11 @@ function cargar(){
 }
 cargar();
 })();
+/* celular: solo un panel abierto; al cerrar la ficha regresa la lista de donde vino */
+(function(){if(/[?&]asesor=/.test(location.search))return;var $=function(k){return document.getElementById(k)},IDS=['card','rank','mis','diag'],pila=[],cel=function(){return innerWidth<=700};
+ var mo=new MutationObserver(function(ms){if(!cel())return;ms.forEach(function(m){var el=m.target;if(el.hidden){if(el.id==='card'&&pila.length){var v=pila.pop();if(v&&IDS.every(function(k){return $(k).hidden}))$(v).hidden=false}return}
+  IDS.forEach(function(k){var o=$(k);if(k!==el.id&&!o.hidden){if(el.id==='card'&&k!=='card')pila=[k];o.hidden=true}});if(el.id!=='card')pila=[]})});
+ IDS.forEach(function(k){var o=$(k);o&&mo.observe(o,{attributes:true,attributeFilter:['hidden']})})})();
 </script>
 </body>
 </html>
