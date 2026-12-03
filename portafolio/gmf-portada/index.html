@@ -465,6 +465,11 @@
   }
 
 </style>
+<!-- Tema Navidad: módulos en la misma carpeta (Portadas + Bino). -->
+<link rel="stylesheet" href="tema-navidad-portadas.css">
+<link rel="stylesheet" href="tema-navidad-bino.css">
+<!-- Tema por defecto: Navidad para visitante nuevo (solo si no hay tema guardado). -->
+<script>try{if(!localStorage.getItem('piso.tema.v1'))localStorage.setItem('piso.tema.v1','navidad')}catch(e){}</script>
 </head>
 <body>
 
@@ -1012,6 +1017,69 @@
 <!-- Examen GMF: banco de preguntas (módulo aparte, agente de examen).
      En el repo vive en portafolio/examen-gmf/examen-gmf.js -->
 <script defer src="../examen-gmf/examen-gmf.js"></script>
+<!-- Tema Navidad (Portadas + Bino + Personajes): módulos en la misma carpeta.
+     Bino se carga primero y su API se captura antes de que Portadas pise
+     window.TEMA_NAVIDAD; el shim inline une ambos bajo un solo interruptor
+     (el de Portadas en .topbar; el fijo de Bino se oculta por CSS). -->
+<script src="tema-navidad-bino.js"></script>
+<script>window.TEMA_NAVIDAD_BINO = window.TEMA_NAVIDAD;</script>
+<script src="tema-navidad-portadas.js"></script>
+<script>window.TEMA_NAVIDAD_PORTADA = window.TEMA_NAVIDAD;</script>
+<script>
+/* Tema Navidad: une los módulos de Portadas y Bino en UN solo interruptor.
+   Se carga inline después de tema-navidad-bino.js y tema-navidad-portadas.js;
+   las APIs se capturaron entre las etiquetas (window.TEMA_NAVIDAD_BINO y
+   _PORTADA) porque ambos módulos pisan window.TEMA_NAVIDAD al cargarse.
+   - El interruptor visible es el de Portadas (#tema-switch en .topbar).
+   - El fijo del módulo Bino (.tn-interruptor) se oculta por CSS.
+   - Los métodos aplicar()/quitar() del módulo Portadas se parchean para
+     llamar también al módulo Bino: el interruptor de Portadas los resuelve
+     por nombre en cada clic (y el inicio también), así que el parche aplica
+     a clics, inicio y API unificada. Los métodos son idempotentes en ambos
+     módulos, así que la doble llamada no duplica nada.
+   - window.TEMA_NAVIDAD queda como API unificada (aplicar/quitar a ambos).
+   Solo presentación: no toca datos, cifras, exámenes ni intentos. */
+(function(){
+  "use strict";
+  var P = window.TEMA_NAVIDAD_PORTADA, B = window.TEMA_NAVIDAD_BINO;
+  var st = document.createElement("style");
+  st.textContent = ".tn-interruptor{display:none!important}";
+  (document.head || document.documentElement).appendChild(st);
+  if(P && B){
+    var apP = P.aplicar, quP = P.quitar;
+    P.aplicar = function(){
+      var r;
+      try{ r = apP(); }catch(e){}
+      try{ B.aplicar(); }catch(e){}
+      return r;
+    };
+    P.quitar = function(){
+      var r;
+      try{ r = quP(); }catch(e){}
+      try{ B.quitar(); }catch(e){}
+      return r;
+    };
+  }
+  function alCargar(){
+    /* ?tema=navidad aplica Bino pero no Portadas: igualar al cargar. */
+    if(P && B && B.estaAplicado() && !P.activo()) P.aplicar();
+  }
+  if(document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", alCargar);
+  } else alCargar();
+  window.TEMA_NAVIDAD = {
+    aplicar: function(){ if(P) P.aplicar(); else if(B) B.aplicar(); },
+    quitar: function(){ if(P) P.quitar(); else if(B) B.quitar(); },
+    alternar: function(){
+      if(window.TEMA_NAVIDAD.activo()) window.TEMA_NAVIDAD.quitar();
+      else window.TEMA_NAVIDAD.aplicar();
+    },
+    activo: function(){ return !!(P && P.activo()); },
+    estaAplicado: function(){ return !!(B && B.estaAplicado()); }
+  };
+})();
+</script>
+
 <script>
 /* ================= Bino v2 (integrado en la Portada GMF) ================= */
 (function(){
