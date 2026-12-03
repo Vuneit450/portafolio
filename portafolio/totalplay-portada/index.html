@@ -730,7 +730,7 @@
     } catch(e){ return iso; }
   }
   var MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-  function fechaCorta(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
+  function fechaCorta(iso){ try{ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso)); if(m) return (+m[3])+" "+MESES_C[(+m[2])-1]+" "+m[1]; var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
   function hhmmDe(iso){ var m = /T(\d{2}):(\d{2})/.exec(iso || ""); return m ? m[1] + ":" + m[2] : iso; }
 
   /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
@@ -1220,7 +1220,7 @@ var FMT_CDMX = null;
 try {
   FMT_CDMX = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, hourCycle: "h23" });
 } catch (e) { FMT_CDMX = null; }
-function fmtFecha(iso){ try{ if(!iso) return String(iso); var d=new Date(iso); if(isNaN(d.getTime())) return String(iso);
+function fmtFecha(iso){ try{ if(!iso) return String(iso); var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso)); if(m) return (+m[3])+" "+MESES[(+m[2])-1]; var d=new Date(iso); if(isNaN(d.getTime())) return String(iso);
   if(FMT_CDMX){ var parts={}; FMT_CDMX.formatToParts(d).forEach(function(p){ parts[p.type]=p.value; });
     return parseInt(parts.day,10)+" "+MESES[parseInt(parts.month,10)-1]+" "+String(parts.hour).padStart(2,"0")+":"+String(parts.minute).padStart(2,"0"); }
   /* Respaldo sin Intl: UTC-6 fijo (America/Mexico_City no tiene horario
@@ -1511,7 +1511,7 @@ function responder(pregunta){
   if(q.indexOf("muestra chica") >= 0 || q.indexOf("guarda") >= 0 || q.indexOf("volumen") >= 0)
     return "La <b>guarda de volumen es 100 cuentas</b>: solo los 106 asesores con 100 o más entran en rankings y misiones. Los otros 11 llevan la etiqueta «muestra chica».\n" + stamp();
   if(q.indexOf("mejor dia") >= 0 || q.indexOf("dia") >= 0)
-    return "El mejor día por monto fue el <b>15 jul 2026</b>: <b>" + fmtDinero(dv.mejorDia ? dv.mejorDia.monto_recuperado : 0) + "</b> con " + fmtInt(dv.mejorDia ? dv.mejorDia.pagos : 0) + " pagos (" + fmtInt(dv.mejorDia ? dv.mejorDia.cuentas : 0) + " cuentas, " + fmtInt(dv.mejorDia ? dv.mejorDia.promesas : 0) + " promesas).\n" + stamp();
+    return "El mejor día por monto fue el <b>" + (dv.mejorDia ? (function(f){ return /^\d{4}-\d{2}-\d{2}$/.test(String(f)) ? fmtFecha(f) + " " + String(f).slice(0, 4) : fmtFecha(f); })(dv.mejorDia.fecha) : "sin dato") + "</b>: <b>" + fmtDinero(dv.mejorDia ? dv.mejorDia.monto_recuperado : 0) + "</b> con " + fmtInt(dv.mejorDia ? dv.mejorDia.pagos : 0) + " pagos (" + fmtInt(dv.mejorDia ? dv.mejorDia.cuentas : 0) + " cuentas, " + fmtInt(dv.mejorDia ? dv.mejorDia.promesas : 0) + " promesas).\n" + stamp();
   if(q.indexOf("asesor") >= 0 || q.indexOf("asesores") >= 0)
     return "Hay <b>" + fmtInt((d.por_asesor||[]).length) + " asesores</b> en el periodo, <b>todos sin nombre</b> (se muestran por ID). Escríbeme un ID (ej. Asesor 71) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
   if(q.indexOf("daimler") >= 0)
@@ -2558,17 +2558,122 @@ function ocultarBocadillo(){
 }
 /* La usa el cierre del examen (y el inicio): reanuda el ciclo del módulo. */
 function programarCiclo(){ if(binoCtl) binoCtl.reanudar(); }
+/* BEGIN ADAPTADOR BINO TOTALPLAY — relleno {datos} del catálogo propio.
+   Por qué existe: bino.js (biblioteca, compartido con INTER) trae dos capas
+   INTER que no entienden el JSON de Total Play: (1) refrescarDatos() exige
+   j.kpis — el JSON de Total Play SÍ lo trae (6 KPIs), así que D existe;
+   pero (2) rellenar() busca la tabla en BINO_RELLENO[accion.n] y ese mapa
+   solo trae las 93 plantillas de INTER (n 23..298): con el catálogo Total
+   Play (n 1..30) las 13 plantillas devuelven null y se saltan ("sin
+   relleno"). Este adaptador registra las 13 tablas que faltan, una por
+   acción plantilla, con el hueco literal {datos} que trae el texto (o la
+   respuesta, en las preguntas). Cada función recibe la D del módulo y lee
+   el JSON propio en D.raw (el fetch de apiUrl, sin tocar); los formatos
+   salen de D.fmt (los mismos de INTER) y del dinero local (igual que el
+   fmtDinero de la Portada). Si un dato no existe, la función devuelve null
+   y la acción se salta (regla Bino: nunca se inventa una cifra).
+   Dónde vive y por qué aquí: en la Portada, no en bino.js/bino-relleno.js
+   (biblioteca, compartidos con INTER): INTER no carga este bloque y su
+   comportamiento no cambia. Las n tocadas (9..22) no colisionan con
+   BINO_RELLENO de INTER (su única clave <= 30 es la 23, y la n=23 Total
+   Play — "¿Qué es TP_C21?" — no es plantilla, así que nunca se consulta).
+   Guarda de rankings: 100 cuentas (la GUARDA_CUENTAS de la Portada:
+   mínimo de cuentas para rankings y misiones). Los top1 por login (n=20
+   y n=21) devuelven el login, no el nombre: los 117 asesores tienen el
+   nombre en null (el catálogo resolvió 0 de 117) y el slot se llama
+   *_login. La fecha del mejor día y la de frescura se arman por partes
+   (YYYY-MM-DD), sin new Date(): fechaCorta() hace new Date("2026-07-15")
+   (medianoche UTC) y en CDMX getDate() devuelve el 14 — el examen da el 15
+   y la Portada el 14 por ese bug. */
+function __binoRegistrarAdaptadorTotalPlay(){
+  var R = window.BINO_RELLENO;
+  if(!R) return false;
+  var GUARDA_CUENTAS = 100; /* == GUARDA_CUENTAS de la Portada */
+  function dinero(n){
+    if(n == null || isNaN(n)) return null;
+    var v = Number(n);
+    var ent = Math.floor(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    var dec = Math.round((Math.abs(v) - Math.floor(Math.abs(v))) * 100);
+    if(dec === 100){ ent = (Math.floor(Math.abs(v)) + 1).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); dec = 0; }
+    return (v < 0 ? "-$" : "$") + ent + "," + (dec < 10 ? "0" : "") + dec;
+  }
+  function fechaLarga(f){
+    if(!f) return null;
+    var p = String(f).split("-");
+    if(p.length < 3) return null;
+    var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+    var m = MESES[Number(p[1]) - 1];
+    if(!m) return null;
+    return Number(p[2]) + " de " + m + " de " + p[0];
+  }
+  function raw(D){ return (D && D.raw) || {}; }
+  function asesores(D){ var a = raw(D).por_asesor; return Array.isArray(a) ? a : []; }
+  function elegibles(D){ return asesores(D).filter(function(a){ return (a.cuentas || 0) >= GUARDA_CUENTAS; }); }
+  function segmentos(D){ var s = raw(D).por_segmento; return Array.isArray(s) ? s : []; }
+  function segmento(D, nombre){
+    var ss = segmentos(D);
+    for(var i = 0; i < ss.length; i++) if(ss[i].segmento === nombre) return ss[i];
+    return null;
+  }
+  function topPor(lista, campo, n){
+    return lista.slice().sort(function(a, b){ return (b[campo] || 0) - (a[campo] || 0); }).slice(0, n);
+  }
+  function suma(arr, campo){ var s = 0; for(var i = 0; i < arr.length; i++) s += arr[i][campo] || 0; return s; }
+  function pct(D, v){ return v == null ? null : D.fmt.pct1(v); }
+  function entero(D, v){ return v == null ? null : D.fmt.int(v); }
+  function mejorDia(D){
+    var serie = raw(D).serie_diaria;
+    if(!Array.isArray(serie) || !serie.length) return null;
+    var best = null;
+    for(var i = 0; i < serie.length; i++) if(!best || (serie[i].monto_recuperado || 0) > (best.monto_recuperado || 0)) best = serie[i];
+    if(!best || best.fecha == null || best.monto_recuperado == null) return null;
+    var f = fechaLarga(best.fecha);
+    if(!f) return null;
+    return f + " (" + dinero(best.monto_recuperado) + ")";
+  }
+  function topLogin(D, lista, campo){
+    var t = topPor(lista, campo, 1);
+    if(!t.length || t[0].login == null) return null;
+    return String(t[0].login);
+  }
+  var T = {
+    9: [["datos", function(D){ var t = topPor(asesores(D), "monto_recuperado", 5); return t.length ? dinero(suma(t, "monto_recuperado")) : null; }]],
+    10: [["datos", function(D){ var t = topPor(elegibles(D), "contacto_con_titular", 5); return t.length ? entero(D, suma(t, "contacto")) : null; }]],
+    11: [["datos", function(D){ return pct(D, D.kpi("contacto_con_titular")); }]],
+    12: [["datos", function(D){
+      var cuentas = D.kpi("cuentas"), contacto = D.kpi("contacto"), promesas = D.kpi("promesas");
+      if(cuentas == null || contacto == null || promesas == null) return null;
+      var pagos = suma(asesores(D), "pagos");
+      return D.fmt.int(cuentas) + " cuentas → " + D.fmt.int(contacto) + " con contacto → " +
+        D.fmt.int(promesas) + " con promesa → " + D.fmt.int(pagos) + " pagos";
+    }]],
+    13: [["datos", function(D){ return pct(D, D.kpi("conversion_promesa_pago")); }]],
+    14: [["datos", function(D){ var s = segmento(D, "40 a 60"), total = D.kpi("monto_recuperado"); if(!s || total == null || !total) return null; return pct(D, s.monto_recuperado / total * 100); }]],
+    15: [["datos", function(D){ var ss = segmentos(D); return ss.length ? entero(D, suma(ss, "cuentas")) : null; }]],
+    16: [["datos", function(D){ return mejorDia(D); }]],
+    17: [["datos", function(D){ var n = 0, as = asesores(D); for(var i = 0; i < as.length; i++) if(!as[i].nombre) n++; return entero(D, n); }]],
+    19: [["datos", function(D){ var p = raw(D).periodo; return p ? fechaLarga(p.fin) : null; }]],
+    20: [["datos", function(D){ return topLogin(D, asesores(D), "monto_recuperado"); }]],
+    21: [["datos", function(D){ return topLogin(D, elegibles(D), "contacto_con_titular"); }]],
+    22: [["datos", function(D){ var n = 0, as = asesores(D); for(var i = 0; i < as.length; i++) if((as[i].pagos || 0) >= 1) n++; return entero(D, n); }]]
+  };
+  for(var n in T) R[n] = T[n];
+  return true;
+}
+/* END ADAPTADOR BINO TOTALPLAY */
+
 function iniciarBinoPersonajes(){
   if(binoCtl) return;
   /* Sin el módulo (sin conexión a biblioteca) la Portada sigue con chat + examen. */
   if(!window.BinoPersonajes || !window.BINO_ACCIONES) return;
   try{
+    __binoRegistrarAdaptadorTotalPlay(); /* registra las tablas {datos} del catálogo propio en BINO_RELLENO (ver bloque ADAPTADOR BINO TOTALPLAY) */
     binoCtl = BinoPersonajes.init({
       ancla: "#bino",
       burbuja: "#bino-bocadillo",
-      apiUrl: API_URL, /* Total Play: el módulo nunca pide inter-atc.json; sin
-         adaptador Total Play, crearD rechaza el JSON (sin kpis INTER) y el puente
-         cae a alerta/jugar con datos Total Play (ver INFORME.md §5). */
+      apiUrl: API_URL, /* Total Play: el módulo nunca pide inter-atc.json; el
+         JSON trae kpis (D existe) y el adaptador registra las tablas
+         {datos} del catálogo propio (ver ADAPTADOR BINO TOTALPLAY). */
       enUso: function(){ return state.abierto || examenAbierto; },
       intervaloOcioso: params.get("ciclo") === "rapido" ? 1500 : 30000,
       intervaloEnUso: 90000,
@@ -3295,6 +3400,11 @@ function runSelfTest(){
        alerta/jugar con datos Total Play — la Portada sigue con chat + examen). */
     check("módulo BinoPersonajes cargado", !!window.BinoPersonajes);
     check("catálogo 30 acciones Total Play", (window.BINO_ACCIONES || []).length === 30);
+    /* Aserción de contenido (fusión Bino): el conteo solo no distingue clientes —
+       un catálogo ajeno con el mismo largo pasaría en verde. «El anillo es TP_C21.»
+       es título único de Total Play; «Zona A.» es único de GMF (ver vivo/api-*.json). */
+    check("catálogo Total Play: acción propia «El anillo es TP_C21.» presente", (window.BINO_ACCIONES || []).some(function(a){ return a && a.titulo === "El anillo es TP_C21."; }));
+    check("catálogo Total Play: sin acciones GMF («Zona A.» ausente)", !(window.BINO_ACCIONES || []).some(function(a){ return a && a.titulo === "Zona A."; }));
     check("ancla #bino con personaje", !!document.querySelector("#bino .pj"));
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* bienvenida: anillo de % contacto, 6 tarjetas, Lo primero, misiones */

@@ -701,7 +701,7 @@
     } catch(e){ return iso; }
   }
   var MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-  function fechaCorta(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
+  function fechaCorta(iso){ try{ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso)); if(m) return (+m[3])+" "+MESES_C[(+m[2])-1]+" "+m[1]; var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
   function hhmmDe(iso){ var m = /T(\d{2}):(\d{2})/.exec(iso || ""); return m ? m[1] + ":" + m[2] : iso; }
 
   /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
@@ -2533,17 +2533,113 @@ function ocultarBocadillo(){
 }
 /* La usa el cierre del examen (y el inicio): reanuda el ciclo del módulo. */
 function programarCiclo(){ if(binoCtl) binoCtl.reanudar(); }
+/* BEGIN ADAPTADOR BINO TIKTOK — relleno {datos} del catálogo propio.
+   Por qué existe: bino.js (biblioteca, compartido con INTER) trae dos capas
+   INTER que no entienden el JSON de TikTok: (1) refrescarDatos() exige
+   j.kpis — el JSON de TikTok SÍ lo trae (6 KPIs), así que D existe; pero
+   (2) rellenar() busca la tabla en BINO_RELLENO[accion.n] y ese mapa solo
+   trae las 93 plantillas de INTER (n 23..298): con el catálogo TikTok
+   (n 1..30) las 13 plantillas devuelven null y se saltan ("sin relleno").
+   Este adaptador registra las 13 tablas que faltan, una por acción
+   plantilla, con el hueco literal {datos} que trae el texto (o la
+   respuesta, en las preguntas). Cada función recibe la D del módulo y lee
+   el JSON propio en D.raw (el fetch de apiUrl, sin tocar); los formatos
+   salen de D.fmt (los mismos de INTER) y del dinero local (igual que el
+   fmtDinero de la Portada). Si un dato no existe, la función devuelve null
+   y la acción se salta (regla Bino: nunca se inventa una cifra).
+   Dónde vive y por qué aquí: en la Portada, no en bino.js/bino-relleno.js
+   (biblioteca, compartidos con INTER): INTER no carga este bloque y su
+   comportamiento no cambia. Las n tocadas (9..22) no colisionan con
+   BINO_RELLENO de INTER (su única clave <= 30 es la 23, y la n=23 TikTok
+   — "¿Qué es BNPL?" — no es plantilla, así que nunca se consulta).
+   "bajo meta" (n=12 y n=22, mismo slot): menos del 70 % de cumplimiento,
+   el umbral que escribe el propio texto de la n=22. */
+function __binoRegistrarAdaptadorTikTok(){
+  var R = window.BINO_RELLENO;
+  if(!R) return false;
+  function dinero(n){
+    if(n == null || isNaN(n)) return null;
+    var v = Number(n);
+    var ent = Math.floor(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    var dec = Math.round((Math.abs(v) - Math.floor(Math.abs(v))) * 100);
+    if(dec === 100){ ent = (Math.floor(Math.abs(v)) + 1).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); dec = 0; }
+    return (v < 0 ? "-$" : "$") + ent + "," + (dec < 10 ? "0" : "") + dec;
+  }
+  function fechaLarga(f){
+    if(!f) return null;
+    var p = String(f).split("-");
+    if(p.length < 3) return null;
+    var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+    var m = MESES[Number(p[1]) - 1];
+    if(!m) return null;
+    return Number(p[2]) + " de " + m + " de " + p[0];
+  }
+  function raw(D){ return (D && D.raw) || {}; }
+  function asesores(D){ var a = raw(D).por_asesor; return Array.isArray(a) ? a : []; }
+  function canales(D){ var c = raw(D).por_canal; return Array.isArray(c) ? c : []; }
+  function canal(D, nombre){
+    var cs = canales(D);
+    for(var i = 0; i < cs.length; i++) if(cs[i].canal === nombre) return cs[i];
+    return null;
+  }
+  function topPor(D, campo, n){
+    return asesores(D).slice().sort(function(a, b){ return (b[campo] || 0) - (a[campo] || 0); }).slice(0, n);
+  }
+  function suma(arr, campo){ var s = 0; for(var i = 0; i < arr.length; i++) s += arr[i][campo] || 0; return s; }
+  function pct(D, v){ return v == null ? null : D.fmt.pct1(v); }
+  function entero(D, v){ return v == null ? null : D.fmt.int(v); }
+  function bajoMetaN(D){
+    var n = 0, as = asesores(D);
+    for(var i = 0; i < as.length; i++) if(as[i].cumplimiento_meta != null && as[i].cumplimiento_meta < 70) n++;
+    return n;
+  }
+  function mejorDia(D){
+    var serie = raw(D).serie_diaria;
+    if(!Array.isArray(serie) || !serie.length) return null;
+    var best = null;
+    for(var i = 0; i < serie.length; i++) if(!best || (serie[i].monto_recuperado || 0) > (best.monto_recuperado || 0)) best = serie[i];
+    if(!best || best.fecha == null || best.monto_recuperado == null) return null;
+    var f = fechaLarga(best.fecha);
+    if(!f) return null;
+    return f + " (" + dinero(best.monto_recuperado) + ")";
+  }
+  function topNombre(D, campo){
+    var t = topPor(D, campo, 1);
+    if(!t.length || !t[0].nombre) return null;
+    return D.fmt.primerNombre(t[0].nombre);
+  }
+  var T = {
+    9: [["datos", function(D){ var t = topPor(D, "llamadas", 5); return t.length ? entero(D, suma(t, "llamadas")) : null; }]],
+    10: [["datos", function(D){ var t = topPor(D, "monto_recuperado", 5); return t.length ? dinero(suma(t, "monto_recuperado")) : null; }]],
+    11: [["datos", function(D){ return pct(D, D.kpi("cumplimiento_meta")); }]],
+    12: [["datos", function(D){ return entero(D, bajoMetaN(D)); }]],
+    13: [["datos", function(D){ var c = canal(D, "BNPL M2"); return c ? entero(D, c.llamadas) : null; }]],
+    14: [["datos", function(D){ var c = canal(D, "PL M1"); return c ? pct(D, c.efectividad_promesas) : null; }]],
+    15: [["datos", function(D){ return pct(D, D.kpi("conexion")); }]],
+    16: [["datos", function(D){ return mejorDia(D); }]],
+    17: [["datos", function(D){ var n = 0, as = asesores(D); for(var i = 0; i < as.length; i++) if(!as[i].nombre) n++; return entero(D, n); }]],
+    19: [["datos", function(D){ var n = 0, as = asesores(D); for(var i = 0; i < as.length; i++) if((as[i].canales || []).length === 2) n++; return entero(D, n); }]],
+    20: [["datos", function(D){ return topNombre(D, "llamadas"); }]],
+    21: [["datos", function(D){ return topNombre(D, "monto_recuperado"); }]],
+    22: [["datos", function(D){ return entero(D, bajoMetaN(D)); }]]
+  };
+  for(var n in T) R[n] = T[n];
+  return true;
+}
+/* END ADAPTADOR BINO TIKTOK */
+
 function iniciarBinoPersonajes(){
   if(binoCtl) return;
   /* Sin el módulo (sin conexión a biblioteca) la Portada sigue con chat + examen. */
   if(!window.BinoPersonajes || !window.BINO_ACCIONES) return;
   try{
+    __binoRegistrarAdaptadorTikTok(); /* registra las tablas {datos} del catálogo propio en BINO_RELLENO (ver bloque ADAPTADOR BINO TIKTOK) */
     binoCtl = BinoPersonajes.init({
       ancla: "#bino",
       burbuja: "#bino-bocadillo",
-      apiUrl: API_URL, /* TikTok: el módulo nunca pide inter-atc.json; sin
-         adaptador TikTok, crearD rechaza el JSON (sin kpis) y el puente
-         cae a alerta/jugar con datos TikTok (ver INFORME.md §5). */
+      apiUrl: API_URL, /* TikTok: el módulo nunca pide inter-atc.json; el
+         JSON trae kpis (D existe) y el adaptador registra las tablas
+         {datos} del catálogo propio (ver ADAPTADOR BINO TIKTOK). */
       enUso: function(){ return state.abierto || examenAbierto; },
       intervaloOcioso: params.get("ciclo") === "rapido" ? 1500 : 30000,
       intervaloEnUso: 90000,
@@ -3254,6 +3350,11 @@ function runSelfTest(){
        alerta/jugar con datos TikTok — la Portada sigue con chat + examen). */
     check("módulo BinoPersonajes cargado", !!window.BinoPersonajes);
     check("catálogo 30 acciones TikTok", (window.BINO_ACCIONES || []).length === 30);
+    /* Aserción de contenido (fusión Bino): el conteo solo no distingue clientes —
+       un catálogo ajeno con el mismo largo pasaría en verde. «El anillo es la meta.»
+       es título único de TikTok; «Zona A.» es único de GMF (ver vivo/api-*.json). */
+    check("catálogo TikTok: acción propia «El anillo es la meta.» presente", (window.BINO_ACCIONES || []).some(function(a){ return a && a.titulo === "El anillo es la meta."; }));
+    check("catálogo TikTok: sin acciones GMF («Zona A.» ausente)", !(window.BINO_ACCIONES || []).some(function(a){ return a && a.titulo === "Zona A."; }));
     check("ancla #bino con personaje", !!document.querySelector("#bino .pj"));
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* bienvenida: anillo de % cumplimiento, 6 tarjetas, Lo primero, misiones */

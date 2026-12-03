@@ -703,7 +703,7 @@
     } catch(e){ return iso; }
   }
   var MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-  function fechaCorta(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
+  function fechaCorta(iso){ try{ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso)); if(m) return (+m[3])+" "+MESES_C[(+m[2])-1]+" "+m[1]; var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
   function hhmmDe(iso){ var m = /T(\d{2}):(\d{2})/.exec(iso || ""); return m ? m[1] + ":" + m[2] : iso; }
 
   /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
@@ -1286,6 +1286,7 @@ function cargarVivo(){
       var d = adaptar(j);
       if(!d) throw new Error("sin gestores");
       state.data = d; state.live = true;
+      if(typeof __binoActualizarDatosGMF === "function") __binoActualizarDatosGMF(d); /* Bino GMF: el módulo lee los datos por opts.datos (holder); sin esto se quedaría con la foto */
       fuente.textContent = "en vivo · act. " + fmtFecha(state.data.actualizadoISO);
     })
     .catch(function(){
@@ -2664,17 +2665,118 @@ function ocultarBocadillo(){
 }
 /* La usa el cierre del examen (y el inicio): reanuda el ciclo del módulo. */
 function programarCiclo(){ if(binoCtl) binoCtl.reanudar(); }
+/* BEGIN ADAPTADOR BINO GMF — relleno {datos} del catálogo propio + datos del módulo.
+   Por qué existe: bino.js (biblioteca, compartido con INTER) trae dos capas
+   INTER que no entienden el JSON de GMF: (1) refrescarDatos() exige j.kpis
+   y el JSON de GMF NO trae kpis (trae totales + gestores): el fetch tira
+   "sin kpis", D queda null y el puente nunca elige turnos de catálogo
+   (modo sin datos: solo alertas y "jugar"); y (2) rellenar() busca la tabla
+   en BINO_RELLENO[accion.n] y ese mapa solo trae las 93 plantillas de
+   INTER (n 23..298): con el catálogo GMF (n 1..28) las 10 plantillas
+   devuelven null y se saltan ("sin relleno"). Este adaptador cubre las dos:
+   (a) registra las 10 tablas que faltan, una por acción plantilla, con el
+   hueco literal {datos} que trae el texto (o la respuesta, en las
+   preguntas); (b) entrega los datos al módulo por opts.datos (ver
+   iniciarBinoPersonajes), porque esa rama de refrescarDatos() llama a
+   crearD() sin el gate de kpis. Cada función recibe la D del módulo y lee
+   el JSON propio en D.raw (el holder __binoDatosGMF, forma adaptada
+   {totales, gestores}: la misma que D() / derivadosGMF usan); los formatos
+   salen de D.fmt (los mismos de INTER) y del dinero local (igual que el
+   fmtDinero de la Portada). Si un dato no existe, la función devuelve null
+   y la acción se salta (regla Bino: nunca se inventa una cifra).
+   Dónde vive y por qué aquí: en la Portada, no en bino.js/bino-relleno.js
+   (biblioteca, compartidos con INTER): INTER no carga este bloque y su
+   comportamiento no cambia. Las n tocadas (9..20) no colisionan con
+   BINO_RELLENO de INTER (su única clave <= 30 es la 23, y la n=23 GMF
+   — "Vamos a Dirección." — no es plantilla, así que nunca se consulta).
+   Frescura: el holder es un objeto estable; cargarVivo() lo actualiza en
+   su sitio con __binoActualizarDatosGMF(d) y el módulo lo relee al
+   refrescar (caché 10 min). La Portada nunca re-carga sus datos (cargarVivo
+   corre una vez), así que Bino queda exactamente tan fresco como la propia
+   Portada. "En rojo" (n=11 y n=18, mismo slot): pctCumplidas < 60, el
+   umbral que escribe el propio texto de la n=18. */
+var __binoDatosGMF = null; /* holder estable para opts.datos (ver registrar) */
+function __binoActualizarDatosGMF(d){
+  if(!__binoDatosGMF || !d) return;
+  var k;
+  for(k in __binoDatosGMF) delete __binoDatosGMF[k];
+  for(k in d) __binoDatosGMF[k] = d[k];
+}
+function __binoRegistrarAdaptadorGMF(){
+  var R = window.BINO_RELLENO;
+  /* El holder se crea aunque falte BINO_RELLENO: sin él D seguiría null y
+     ni los turnos sin plantilla mostrarían; con él, D existe y el ciclo
+     funciona aunque las plantillas se salten. */
+  try{
+    var d = (typeof D === "function") ? D() : null;
+    __binoDatosGMF = {};
+    if(d) for(var k in d) __binoDatosGMF[k] = d[k];
+  }catch(e){ __binoDatosGMF = {}; }
+  if(!R) return false;
+  function dinero(n){
+    if(n == null || isNaN(n)) return null;
+    var v = Number(n);
+    var ent = Math.floor(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    var dec = Math.round((Math.abs(v) - Math.floor(Math.abs(v))) * 100);
+    if(dec === 100){ ent = (Math.floor(Math.abs(v)) + 1).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); dec = 0; }
+    return (v < 0 ? "-$" : "$") + ent + "," + (dec < 10 ? "0" : "") + dec;
+  }
+  function raw(D){ return (D && D.raw) || {}; }
+  function gestores(D){ var g = raw(D).gestores; return Array.isArray(g) ? g : []; }
+  function totales(D){ return raw(D).totales || {}; }
+  function porPagado(D){ return gestores(D).slice().sort(function(a, b){ return (b.pagado || 0) - (a.pagado || 0); }); }
+  function suma(arr, campo){ var s = 0; for(var i = 0; i < arr.length; i++) s += arr[i][campo] || 0; return s; }
+  function pct(D, v){ return v == null ? null : D.fmt.pct1(v); }
+  function entero(D, v){ return v == null ? null : D.fmt.int(v); }
+  function rojoN(D){
+    var n = 0, gs = gestores(D);
+    for(var i = 0; i < gs.length; i++) if(gs[i].pctCumplidas != null && gs[i].pctCumplidas < 60) n++;
+    return n;
+  }
+  function topShare(D, n){
+    var t = totales(D);
+    if(!t.pagado) return null;
+    var top = porPagado(D).slice(0, n);
+    if(!top.length) return null;
+    return suma(top, "pagado") / t.pagado * 100;
+  }
+  var T = {
+    9: [["datos", function(D){ var t = porPagado(D).slice(0, 5); return t.length ? dinero(suma(t, "pagado")) : null; }]],
+    10: [["datos", function(D){ return pct(D, topShare(D, 2)); }]],
+    11: [["datos", function(D){ return entero(D, rojoN(D)); }]],
+    12: [["datos", function(D){ var gs = gestores(D).slice().sort(function(a, b){ return (b.vencido || 0) - (a.vencido || 0); }); return gs.length ? dinero(gs[0].vencido) : null; }]],
+    14: [["datos", function(D){ return pct(D, topShare(D, 9)); }]],
+    15: [["datos", function(D){ var n = 0, gs = gestores(D); for(var i = 0; i < gs.length; i++) if(!gs[i].nombre) n++; return entero(D, n); }]],
+    16: [["datos", function(D){ var t = totales(D); if(!t.prometido || t.pagado == null) return null; return pct(D, t.pagado / t.prometido * 100); }]],
+    17: [["datos", function(D){ var t = porPagado(D); if(!t.length || !t[0].nombre) return null; return D.fmt.primerNombre(t[0].nombre); }]],
+    18: [["datos", function(D){ return entero(D, rojoN(D)); }]],
+    20: [["datos", function(D){
+      var t = porPagado(D).slice(0, 2);
+      if(t.length < 2) return null;
+      var nombres = t.map(function(g){ return g.nombre || (g.id ? "ID " + g.id : null); });
+      if(nombres[0] == null || nombres[1] == null) return null;
+      return nombres.join("; ");
+    }]]
+  };
+  for(var n in T) R[n] = T[n];
+  return true;
+}
+/* END ADAPTADOR BINO GMF */
+
 function iniciarBinoPersonajes(){
   if(binoCtl) return;
   /* Sin el módulo (sin conexión a biblioteca) la Portada sigue con chat + examen. */
   if(!window.BinoPersonajes || !window.BINO_ACCIONES) return;
   try{
+    __binoRegistrarAdaptadorGMF(); /* registra las tablas {datos} del catálogo propio en BINO_RELLENO (ver bloque ADAPTADOR BINO GMF) */
     binoCtl = BinoPersonajes.init({
       ancla: "#bino",
       burbuja: "#bino-bocadillo",
-      apiUrl: API_URL, /* GMF: el módulo nunca pide inter-atc.json; sin
-         adaptador GMF, crearD rechaza el JSON (sin kpis) y el puente
-         cae a alerta/jugar con datos GMF (ver INFORME.md §5). */
+      apiUrl: API_URL, /* GMF: el módulo nunca pide inter-atc.json. El JSON
+         NO trae kpis, así que el fetch del módulo tiraría "sin kpis" y D
+         quedaría null: los datos van por opts.datos (holder vivo, ver
+         ADAPTADOR BINO GMF); apiUrl queda como referencia de la fuente. */
+      datos: __binoDatosGMF,
       enUso: function(){ return state.abierto || examenAbierto; },
       intervaloOcioso: params.get("ciclo") === "rapido" ? 1500 : 30000,
       intervaloEnUso: 90000,
@@ -3381,6 +3483,11 @@ function runSelfTest(){
        alerta/jugar con datos GMF — la Portada sigue con chat + examen). */
     check("módulo BinoPersonajes cargado", !!window.BinoPersonajes);
     check("catálogo 28 acciones GMF", (window.BINO_ACCIONES || []).length === 28);
+    /* Aserción de contenido (fusión Bino): el conteo solo no distingue clientes —
+       un catálogo ajeno con el mismo largo pasaría en verde. «Zona A.» es título
+       único de GMF; «El anillo es la meta.» es único de TikTok (ver vivo/api-*.json). */
+    check("catálogo GMF: acción propia «Zona A.» presente", (window.BINO_ACCIONES || []).some(function(a){ return a && a.titulo === "Zona A."; }));
+    check("catálogo GMF: sin acciones TikTok («El anillo es la meta.» ausente)", !(window.BINO_ACCIONES || []).some(function(a){ return a && a.titulo === "El anillo es la meta."; }));
     check("ancla #bino con personaje", !!document.querySelector("#bino .pj"));
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* bienvenida: anillo de % cumplidas, 5 tarjetas, Lo primero, misiones */
