@@ -66,9 +66,9 @@ var SETS={
    `cuando(z)` recibe la zona normalizada (ver planIslas). */
 var UMBRALES=[
   {id:'desbloqueable_globo_dorado',slot:'AIRE1',
-   cuando:function(z){return z.rank===0;},motivo:'1er lugar del tablero'},
+   cuando:function(z){return z.rank===0&&z.nivel===3;},motivo:'1er lugar del tablero con nivel Oro'},
   {id:'desbloqueable_globo_plata',slot:'AIRE1',
-   cuando:function(z){return z.rank===1;},motivo:'2º lugar del tablero'},
+   cuando:function(z){return z.rank===1&&z.nivel===2;},motivo:'2º lugar del tablero con nivel Plata'},
   {id:'desbloqueable_letrero_lider',slot:'AIRE2',
    cuando:function(z){return z.kpi!=null&&z.kpiMeta!=null&&z.kpi>=z.kpiMeta;},motivo:'KPI principal en meta o más'},
   {id:'desbloqueable_banderin_cadena',slot:'AIRE_FRENTE',
@@ -305,7 +305,9 @@ function adaptadorGMF(data){
 function resumenHtml(plan){
   var h='<div class="desbloq"><h4>🏆 Objetos desbloqueados por campaña</h4>';
   plan.forEach(function(z){
-    var med=['🥇','🥈','🥉'][z.lugar-1]||(z.lugar+'.º'),niv=/^sin/i.test(z.nivelNom||'')?'sin nivel':'nivel '+z.nivelNom,
+    /* W5b-C01: la medalla es del NIVEL (Oro/Plata/Bronce), no del lugar:
+       una isla Bronce en 1er lugar llevaba 🥇. Sin nivel, el lugar. */
+    var med=z.nivel>=3?'🥇':z.nivel===2?'🥈':z.nivel===1?'🥉':(z.lugar+'.º'),niv=/^sin/i.test(z.nivelNom||'')?'sin nivel':'nivel '+z.nivelNom,
       kp=z.kpi!=null?(Math.round(z.kpi*10)/10).toString().replace('.',',')+' %':'sin dato',ob=z.total===1?'1 objeto':z.total+' objetos';
     h+='<div><b>'+med+' '+z.nombre+'</b> · '+kp+' · '+niv+' · '+ob+
       (z.objetos.length?'<br><small>'+z.objetos.map(function(o){return o.nom;}).join(' · ')+'</small>':'')+'</div>';
