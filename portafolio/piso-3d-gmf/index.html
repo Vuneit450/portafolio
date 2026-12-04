@@ -46,6 +46,1012 @@
 <script src="desbloqueables/objetos.js"></script>
 <script src="desbloqueables/sistema.js"></script>
 <script>
+/* MINIJUEGOS GMF v1 (window.MINIJUEGOS_GMF) — incrustado por build.py, sha1 c61cc5db */
+/* ---------- MINIJUEGOS GMF v1 (2026-12-03) ----------
+   Port del sistema de minijuegos de Inter (main @ 0da6f70a) al piso GMF.
+   Modulo autocontenido: window.MINIJUEGOS_GMF. El piso le pasa un ctx con
+   lo propio de GMF (puntosGestor, masCercana, displayName, clave, etc.)
+   porque el script principal vive dentro de un IIFE y sus funciones no son
+   globales. Sin tocar cifras, misiones, Patitas (salvo el debito descrito
+   en comprar()), desbloqueables, supervisor, Navidad, 2D ni foto fija.
+   Persistencia local: piso.minijuegos.gmf.v1 (+ intento de sync al
+   endpoint /api/piso/minijuegos del worker; si no hay servidor, el
+   ranking es local a este navegador y la UI lo dice explicito).
+   Tope diario 45 (25+10+10). Progresion: "Rango de juego". Moneda:
+   "moneda de juego" (distinta de las Patitas de mascotas). */
+(function(){
+'use strict';
+var KEY='piso.minijuegos.gmf.v1';
+var API_MJ=/[?&]api=local/.test(location.search)?'http://localhost:8787/api/piso/minijuegos':'https://biblioteca.jesusjonathan171.workers.dev/api/piso/minijuegos';
+var API_SALA=/[?&]api=local/.test(location.search)?'http://localhost:8787/api/piso/sala':'https://biblioteca.jesusjonathan171.workers.dev/api/piso/sala';
+var JUEGO_TOPE=45;
+var JG_MAX={quiz:25,llamada:10,masmenos:10,mejordia:10,subebaja:10,reloj:15,adivina:10,vfalso:10,memoria:10};
+var CTX=null;
+var _mem=null; /* respaldo si localStorage no esta disponible */
+var _sync='desconocido'; /* desconocido | comprobando | local | si | no — 'si' SOLO tras un POST con éxito; el GET solo deja 'local' */
+var _syncPendiente=false;
+
+function ctx(){return CTX||{}}
+function agentes(){var c=ctx();return (c.agentes?c.agentes():[])}
+function hoyISO(){var c=ctx();return c.hoyISO?c.hoyISO():(function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()}
+function esc(s){var c=ctx();return c.esc?c.esc(s):String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fila(o){return (o&&(o.aVivo||o.a))||null}
+function claveDe(o){var c=ctx(),a=fila(o);if(!a)return '';return c.clave?c.clave(a):(a.gestorId==null?('idx'+a.id):a.gestorId)}
+function loginDe(o){var a=fila(o);return a?(a.login||claveDe(o)):''}
+/* W7-5 (2026-12-04): 21/38 gestores tienen nombre; los 17 restantes se muestran
+   por ID y el único sin identificador ni nombre (1 promesa, foto 2026-12-02) como
+   «Gestor s/n» — nunca la etiqueta vacía de antes. Los nombres faltantes son
+   dato pendiente (decisión de Jonathan); no se inventa ninguno. */
+function nomCorto(o){var a=fila(o);if(!a)return 'Gestor s/n';if(a.nombre){var p=String(a.nombre).split(' ');return p[0]+(p[1]?' '+p[1].charAt(0)+'.':'')}if(a.gestorId)return 'Gestor '+a.gestorId;return 'Gestor s/n'}
+function zonaDe(o){if(o&&o.isla)return o.isla;var a=fila(o);return (a&&a.cartera)||'?'}
+function lunesDe(d){var x=new Date(d+'T12:00:00');var dow=(x.getDay()+6)%7;x.setDate(x.getDate()-dow);return x.toISOString().slice(0,10)}
+function semAnt(W){var x=new Date(W+'T12:00:00');x.setDate(x.getDate()-7);return x.toISOString().slice(0,10)}
+
+/* ---------- store local ---------- */
+function leerStore(){if(_mem)return _mem;try{var raw=localStorage.getItem(KEY);if(raw){var d=JSON.parse(raw);if(d&&d.v===1&&d.porGestor){_mem=d;return d}}}catch(e){} _mem={v:1,porGestor:{}};return _mem}
+function guardarStore(){try{if(typeof localStorage!=='undefined')localStorage.setItem(KEY,JSON.stringify(_mem))}catch(e){}}
+function juegoVacio(){return {pts:0,dias:{},hecho:{},st:{},stm:'',liga:null,ligaMax:0,vs:null,compras:{},hoyP:null,bonoLiga:null,ligaAnt:null}}
+function juegoDe(o){var s=leerStore(),k=claveDe(o);if(!k)return juegoVacio();return s.porGestor[k]||juegoVacio()}
+function juegoGuarda(o,j){var s=leerStore(),k=claveDe(o);if(!k)return;
+  var dk=Object.keys(j.dias||{}).sort();while(dk.length>40){delete j.dias[dk.shift()]}
+  var hk=Object.keys(j.hecho||{}).sort();while(hk.length>40){delete j.hecho[hk.shift()]}
+  ligaMarca(o,j);s.porGestor[k]=j;guardarStore();syncGuardar(o,j)}
+function juegoStat(j,clave,v){var m=hoyISO().slice(0,7);if(j.stm!==m){j.stm=m;j.st={}}j.st=j.st||{};var x=j.st[clave]||(j.st[clave]=[0,0,0,0,0]);x[0]++;x[1]+=v[0];x[2]=Math.max(x[2],v[0]);if(v[1])x[3]+=v[1];if(v[2])x[4]+=v[2]}
+function juegoSuma(o,clave,p){var j=juegoDe(o),d=hoyISO();j.dias=j.dias||{};j.hecho=j.hecho||{};juegoStat(j,clave,[p]);var hoy=j.dias[d]||0,dar=Math.max(0,Math.min(p,JUEGO_TOPE-hoy));
+  j.hecho[d+':'+clave]=1;j.dias[d]=hoy+dar;j.pts=(j.pts||0)+dar;
+  j.hoyP=j.hoyP||{};if(j.hoyP.d!==d)j.hoyP={d:d,v:{}};j.hoyP.v[clave]=(j.hoyP.v[clave]||0)+dar;
+  juegoGuarda(o,j);return dar}
+function yaJugo(o,clave){return !!(juegoDe(o).hecho||{})[hoyISO()+':'+clave]}
+function semillaDia(o){var c=ctx();return c.hash?c.hash(hoyISO()+'|'+claveDe(o)):0}
+function rndSemilla(seed){var c=ctx();if(c.rnd)return c.rnd(seed);var s=seed>>>0;return function(){s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
+
+/* ---------- sync con el worker (/api/piso/minijuegos) ----------
+   GET ?tablero=gmf al abrir (merge de juegos remotos) + POST
+   {login, codigo, tablero, juego} al guardar. 'si' (ranking
+   compartido) SOLO tras un POST con éxito; el GET por sí solo deja
+   'local' y el aviso dice ranking local. */
+function syncEstado(){return _sync}
+function asegurarSync(){if(_sync!=='desconocido'||_syncPendiente)return;_syncPendiente=true;_sync='comprobando';
+  try{fetch(API_MJ+'?tablero=gmf',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){_syncPendiente=false;
+    if(!d||!d.juegos||typeof d.juegos!=='object'){_sync='no';return}
+    _sync='local';
+    var s=leerStore(),cambio=false;
+    agentes().forEach(function(o){var k=claveDe(o);if(!k||s.porGestor[k])return;var rem=d.juegos[k];if(rem&&typeof rem.pts==='number'){s.porGestor[k]=rem;cambio=true}});
+    if(cambio)guardarStore();
+  }).catch(function(){_syncPendiente=false;_sync='no'})}catch(e){_syncPendiente=false;_sync='no'}}
+function syncGuardar(o,j){asegurarSync();var c=ctx(),a=fila(o);if(!a||!c.codigoAcceso)return;
+  try{fetch(API_MJ,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:claveDe(o),codigo:c.codigoAcceso(a),tablero:'gmf',juego:j})}).then(function(r){if(r.ok)_sync='si'}).catch(function(){})}catch(e){}}
+
+/* ---------- Rango de juego (niveles), ligas, racha ---------- */
+var NIV_J=[[0,'Novato','🌱'],[60,'Aprendiz','📘'],[160,'Practicante','🎧'],[320,'Jugador','🎮'],[540,'Jugador Pro','⚡'],[820,'Especialista','🎯'],[1180,'Experto','🧠'],[1620,'Mentor','🤝'],[2150,'Maestro','🏅'],[2800,'Leyenda','👑']];
+var LIGAS=[['Bronce','🥉','#b07a4a'],['Plata','🥈','#8d99a6'],['Oro','🥇','#e0a800'],['Zafiro','🔷','#2f6fd6'],['Rubí','♦️','#d1345b'],['Diamante','💎','#19b5c9']];
+var LIGA_SUBE=.3,LIGA_BAJA=.2;
+function nivelDe(xp){xp=xp||0;var i=0;while(i+1<NIV_J.length&&xp>=NIV_J[i+1][0])i++;var a=NIV_J[i],b=NIV_J[i+1];
+  return {n:i+1,nom:a[1],ic:a[2],xp:xp,desde:a[0],hasta:b?b[0]:null,sig:b?b[1]:null,pr:b?(xp-a[0])/(b[0]-a[0]):1}}
+function semPts(j,W){var f=new Date(W+'T12:00:00');f.setDate(f.getDate()+7);var F=f.toISOString().slice(0,10),t=0;
+  Object.keys(j.dias||{}).forEach(function(d){if(d>=W&&d<F)t+=j.dias[d]});return t}
+function rachaDe(j){var d=new Date(hoyISO()+'T12:00:00'),n=0,D=j.dias||{},k=function(){return d.toISOString().slice(0,10)};
+  if(!(D[k()]>0))d.setDate(d.getDate()-1);while(D[k()]>0){n++;d.setDate(d.getDate()-1)}return n}
+function ligaGrupo(L,W){var G=[];agentes().forEach(function(o){if(!fila(o))return;var j=juegoDe(o);if(j.liga&&j.liga.sem===W&&j.liga.l===L)G.push({o:o,p:semPts(j,W)})});
+  return G.sort(function(a,b){return b.p-a.p||((nomCorto(a.o)<nomCorto(b.o))?-1:1)})}
+function ligaZonas(n,L){return {sube:L<LIGAS.length-1?Math.max(1,Math.round(n*LIGA_SUBE)):0,baja:L>0&&n>=5?Math.floor(n*LIGA_BAJA):0}}
+function ligaEf(o,W){var j=juegoDe(o),g=j.liga;if(!g)return 0;if(g.sem===W)return g.l;if(g.sem!==semAnt(W))return g.l;
+  var G=ligaGrupo(g.l,g.sem),i=-1;for(var k=0;k<G.length;k++)if(G[k].o===o)i=k;var z=ligaZonas(G.length,g.l);if(i<0)return g.l;
+  if(i<z.sube&&G[i].p>0)return g.l+1;if(i>=G.length-z.baja)return g.l-1;return g.l}
+/* R2: al cambiar de semana se registra en j.bonoLiga el resultado de la semana pasada (campeón / ascenso / defensa de Diamante), medido con el grupo RECONSTRUIDO (ligaGrupoSem): así no depende del orden en que cada jugador abre la app el lunes. La liga que se deja queda en j.ligaAnt. La liga que muestra el piso sigue calculándola ligaEf (regla del rebase, que sí depende del orden: defecto preexistente, ver informe). Sin ascenso ni título, bonoLiga=null (el bono no cobrado de una semana anterior caduca). */
+function ligaMarca(o,j){var W=lunesDe(hoyISO());if(!j.liga||j.liga.sem!==W){var old=j.liga,nl=ligaEf(o,W),info=null;if(old){j.ligaAnt={l:old.l,sem:old.sem};if(old.sem===semAnt(W)){var G=ligaGrupoSem(old.l,old.sem),pos=-1,pp=0;for(var k=0;k<G.length;k++)if(G[k].o===o){pos=k;pp=G[k].p}var z=ligaZonas(G.length,old.l),subio=pos>=0&&pos<z.sube&&pp>0,campeon=pos===0&&pp>0,bajaR=z.baja>0&&pos>=G.length-z.baja,defiende=old.l===LIGAS.length-1&&pos>=0&&pp>0&&!bajaR;if(campeon||subio||defiende)info={sem:W,de:old.l,a:nl,campeon:campeon?1:0,subio:subio?1:0,defiende:defiende?1:0,pos:pos,pts:pp}}}j.liga={l:nl,sem:W};j.bonoLiga=info}j.ligaMax=Math.max(j.ligaMax||0,j.liga.l)}
+function ligaMax(o){var j=juegoDe(o);return Math.max(j.ligaMax||0,j.liga?j.liga.l:0)}
+/* ---------- DINÁMICAS R2 (v1.2): bono de liga, torneo jue–sáb, reto relámpago ----------
+   Regla madre intacta: tope 45/día, 1 jugada/día/juego. Todos los bonos
+   pasan por darBono: min(bono, 45 − puntos_hoy), una sola vez por clave,
+   solo si hoy ya sumaste puntos. Si no cabe nada (hoy en 45), el bono NO
+   se marca como cobrado: se puede cobrar otro día dentro de su ventana
+   (liga: la semana en curso; torneo: dom–mié tras el cierre; relámpago:
+   solo dentro de sus 15 minutos). Los bonos NO tocan j.st: no cuentan
+   como partida ni inflan promedios de ningún juego. Todo se calcula con
+   lo visible en este navegador (local + lo sincronizado por
+   /api/piso/minijuegos): puede quedarse corto, nunca inflarse. */
+var BONO_LIGA_CAMPEON=8,BONO_LIGA_SUBE=5,BONO_LIGA_DEFIENDE=5;
+var TORNEO_PODIO=[10,6,3];
+var RELAMPAGO_SLOTS=[{h:10,m:0},{h:15,m:0}],RELAMPAGO_DUR_MIN=15,RELAMPAGO_BONO=5;
+var DIAS_SEM=['dom','lun','mar','mié','jue','vie','sáb'];
+var MESES_R2=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function sumarDias(s,n){var x=new Date(s+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)}
+function fCorta(d){var x=new Date(d+'T12:00:00');return DIAS_SEM[x.getDay()]+' '+x.getDate()+' '+MESES_R2[x.getMonth()]}
+function darBono(o,clave,bono){var j=juegoDe(o),d=hoyISO();j.hecho=j.hecho||{};j.dias=j.dias||{};
+  if(j.hecho[clave])return 0;
+  var hy=j.dias[d]||0;if(!(hy>0))return 0;
+  var dar=Math.max(0,Math.min(bono,JUEGO_TOPE-hy));if(dar<=0)return 0;
+  j.hecho[clave]=dar;j.dias[d]=hy+dar;j.pts=(j.pts||0)+dar;juegoGuarda(o,j);return dar}
+/* Bono de liga: se registra en ligaMarca al cambiar de semana (j.bonoLiga).
+   Campeón de su grupo la semana pasada +8; ascenso +5; defender Diamante +5.
+   Se cobra una sola vez, en la primera partida de la semana en que quepa.
+   Los flags (campeón/subio/defiende) se miden con el grupo reconstruido, no con
+   ligaEf: si la liga que muestra el piso no subió (orden del lunes), el texto
+   dice 'quedaste entre los primeros' en vez de 'subiste'. */
+function bonoLigaMonto(o){var j=juegoDe(o),b=j.bonoLiga;if(!b||b.sem!==lunesDe(hoyISO()))return null;
+  var cob=(j.hecho||{})[b.sem+':bono:liga'];if(cob)return {monto:0,cobrado:cob,texto:'liga'};
+  var subio=b.subio!=null?!!b.subio:(b.a>b.de),defiende=b.defiende!=null?!!b.defiende:false;
+  var monto=b.campeon?BONO_LIGA_CAMPEON:(subio?BONO_LIGA_SUBE:(defiende?BONO_LIGA_DEFIENDE:0));
+  if(!monto)return null;
+  var texto=b.campeon?('¡Campeón de Liga '+LIGAS[b.de][0]+' la semana pasada!'):(subio?((b.a>b.de)?('¡Subiste de Liga '+LIGAS[b.de][0]+' a Liga '+LIGAS[b.a][0]+'!'):('¡Quedaste entre los primeros de Liga '+LIGAS[b.de][0]+' la semana pasada!')):('¡Defendiste tu Liga '+LIGAS[b.de][0]+'!'));
+  return {monto:monto,cobrado:0,texto:texto}}
+function bonoLigaLinea(o){var b=bonoLigaMonto(o);if(!b)return '';
+  if(b.cobrado)return '<div class="sub">✅ Bono de liga cobrado: +'+b.cobrado+' puntos.</div>';
+  return '<div class="sub">🏆 '+b.texto+' Cobra <b>+'+b.monto+' puntos</b> en tu próxima partida de esta semana.</div>'}
+/* Grupo de una semana ya cerrada, reconstruido: un jugador pertenece a la
+   semana W por su j.liga (si aún no transicionó) o por su j.ligaAnt (la liga
+   que dejó al transicionar). Sin esto, el grupo se achicaría a medida que
+   cada jugador cambia de semana y el 2º pasaría por campeón al salir el 1º. */
+function ligaGrupoSem(L,W){var G=[];agentes().forEach(function(o){if(!fila(o))return; var j=juegoDe(o),ll=null;
+  if(j.liga&&j.liga.sem===W)ll=j.liga.l;else if(j.ligaAnt&&j.ligaAnt.sem===W)ll=j.ligaAnt.l;
+  if(ll===L)G.push({o:o,p:semPts(j,W)})});
+  return G.sort(function(a,b){return b.p-a.p||((nomCorto(a.o)<nomCorto(b.o))?-1:1)})}
+function ligasCampeonesHtml(){var W=lunesDe(hoyISO()),L=[];
+  agentes().forEach(function(o){if(!fila(o))return; var b=juegoDe(o).bonoLiga;if(b&&b.sem===W&&b.campeon)L.push({o:o,b:b})});
+  if(!L.length)return '';
+  return '<div class="kxT" style="margin-top:8px">🏆 Campeones de liga (semana pasada)</div><div class="sub">'+L.map(function(x){return esc(nomCorto(x.o))+' · Liga '+LIGAS[x.b.de][0]+' ('+x.b.pts+' pts)'}).join(' · ')+'</div>'}
+/* Torneo por puntos: ventana corta jueves–sábado de cada semana. Los puntos
+   son los de j.dias (ya con tope 45/día): máx 135 en la ventana. Podio del
+   piso +10/+6/+3, a cobrar dom–mié tras el cierre, una sola vez. Empate en
+   puntos: orden alfabético (el servidor no guarda hora de cada punto). */
+function torneoSemana(W){return {ini:sumarDias(W,3),fin:sumarDias(W,5)}}
+function torneoVentana(){var W=lunesDe(hoyISO()),v=torneoSemana(W),h=hoyISO();
+  return {ini:v.ini,fin:v.fin,estado:h<v.ini?'previo':(h<=v.fin?'curso':'cobro'),etq:fCorta(v.ini)+' – '+fCorta(v.fin)}}
+function torneoPrevio(){var v=torneoSemana(semAnt(lunesDe(hoyISO())));return {ini:v.ini,fin:v.fin}}
+function torneoPts(o,ini,fin){var j=juegoDe(o),t=0;Object.keys(j.dias||{}).forEach(function(d){if(d>=ini&&d<=fin)t+=j.dias[d]});return t}
+function torneoTabla(ini,fin){var T=[];agentes().forEach(function(o){if(!fila(o))return; var p=torneoPts(o,ini,fin);if(p>0)T.push({o:o,p:p})});
+  return T.sort(function(a,b){return b.p-a.p||((nomCorto(a.o)<nomCorto(b.o))?-1:1)})}
+function torneoPos(o,ini,fin){var T=torneoTabla(ini,fin);for(var i=0;i<T.length;i++)if(T[i].o===o)return i+1;return 0}
+function torneoReclamo(o){var V=torneoVentana(),vent=null;
+  if(V.estado==='cobro')vent=V;else if(V.estado==='previo')vent=torneoPrevio();else return null;
+  var pos=torneoPos(o,vent.ini,vent.fin);if(pos<1||pos>3)return null;
+  var j=juegoDe(o);if((j.hecho||{})[vent.ini+':bono:torneo'])return null;
+  return {ini:vent.ini,pos:pos,monto:TORNEO_PODIO[pos-1]}}
+function torneoRelevante(o){var V=torneoVentana();
+  if(V.estado==='previo'){var P=torneoPrevio();if(torneoTabla(P.ini,P.fin).length)return {ini:P.ini,fin:P.fin,estado:'cobro',etq:fCorta(P.ini)+' – '+fCorta(P.fin)}}
+  return V}
+function torneoHtml(o){var V=torneoRelevante(o),T=torneoTabla(V.ini,V.fin),pos=torneoPos(o,V.ini,V.fin),yo=torneoPts(o,V.ini,V.fin),cob=(juegoDe(o).hecho||{})[V.ini+':bono:torneo'];
+  var h='<div class="rkJ"><div class="kxT">🏆 Torneo jue–sáb · '+V.etq+'</div>';
+  if(V.estado==='curso'){h+='<div class="sub">Suma puntos de juego de jueves a sábado: los 3 primeros del piso cobran <b>+10 / +6 / +3</b> (dentro del tope de 45 del día en que se cobra).</div>';
+    if(!T.length)h+='<div class="sub">Nadie ha sumado todavía en este torneo.</div>';
+    else h+='<ol class="rkL">'+T.slice(0,3).map(function(x,i){return '<li class="'+(x.o===o?'yo':'')+'"><span class="rkP">'+(['🥇','🥈','🥉'][i]||(i+1))+'</span><span class="rkN">'+esc(nomCorto(x.o))+'</span><b>'+x.p+' pts</b></li>'}).join('')+'</ol>';
+    h+=yo?'<div class="rkYo">Vas <b>#'+pos+'</b> con <b>'+yo+' pts</b>.</div>':'<div class="sub">Aún no sumas en este torneo: juega hoy para entrar.</div>';
+  }else if(V.estado==='cobro'){var R=torneoReclamo(o);
+    if(R)h+='<div class="sub">🎉 ¡Quedaste <b>#'+R.pos+'</b> del torneo! Cobra <b>+'+R.monto+' puntos</b> en tu próxima partida (dom–mié).</div>';
+    else if(cob)h+='<div class="sub">✅ Torneo cobrado (+'+cob+' puntos): quedaste #'+pos+' con '+yo+' pts.</div>';
+    else if(pos)h+='<div class="sub">Torneo cerrado: quedaste #'+pos+' con '+yo+' pts. El podio cobró +10 / +6 / +3.</div>';
+    else h+='<div class="sub">Torneo cerrado: no sumaste puntos en la ventana.</div>';
+    if(T.length)h+='<ol class="rkL">'+T.slice(0,3).map(function(x,i){return '<li class="'+(x.o===o?'yo':'')+'"><span class="rkP">'+(['🥇','🥈','🥉'][i]||(i+1))+'</span><span class="rkN">'+esc(nomCorto(x.o))+'</span><b>'+x.p+' pts</b></li>'}).join('')+'</ol>';
+  }else{h+='<div class="sub">El próximo torneo es de jueves a sábado: suma puntos de juego en la ventana y los 3 primeros cobran <b>+10 / +6 / +3</b>.</div>'}
+  return h+'</div>'}
+function torneoSupHtml(){var V=torneoRelevante(null),T=torneoTabla(V.ini,V.fin);
+  var h='<div class="kxT" style="margin-top:8px">🏆 Torneo jue–sáb · '+V.etq+'</div>';
+  if(!T.length)return h+'<div class="sub">Nadie ha sumado todavía en este torneo.</div>';
+  return h+'<div class="sub">'+(V.estado==='curso'?'Va arriba: ':'Podio: ')+T.slice(0,3).map(function(x,i){return (i+1)+'. '+esc(nomCorto(x.o))+' ('+x.p+')'}).join(' · ')+'</div>'}
+/* Reto relámpago: dos ventanas fijas al día (10:00 y 15:00, 15 min, hora
+   local del navegador). Terminar cualquier juego dentro de la ventana da
+   +5 extra, una sola vez por ventana. El aviso es al abrir la pestaña
+   🎮 Juegos: sin servidor no hay aviso push (ver informe, spec E3). */
+function relampagoAhora(ahora){var n=ahora||new Date();
+  var dia=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+  for(var i=0;i<RELAMPAGO_SLOTS.length;i++){var s=RELAMPAGO_SLOTS[i];
+    var ini=new Date(n.getFullYear(),n.getMonth(),n.getDate(),s.h,s.m,0),fin=new Date(ini.getTime()+RELAMPAGO_DUR_MIN*60000);
+    if(n>=ini&&n<fin)return {slot:i,dia:dia,fin:fin,quedan:Math.max(1,Math.ceil((fin-n)/60000)),etq:('0'+s.h).slice(-2)+':'+('0'+s.m).slice(-2)}}
+  return null}
+function relampagoProximo(ahora){var n=ahora||new Date();
+  for(var i=0;i<RELAMPAGO_SLOTS.length;i++){var s=RELAMPAGO_SLOTS[i];
+    var ini=new Date(n.getFullYear(),n.getMonth(),n.getDate(),s.h,s.m,0);
+    if(n<ini)return {slot:i,etq:('0'+s.h).slice(-2)+':'+('0'+s.m).slice(-2)}}
+  return null}
+function relampagoHtml(o,ahora){var A=relampagoAhora(ahora),j=juegoDe(o);
+  if(A){var cob=(j.hecho||{})[A.dia+':bono:relampago:'+A.slot];
+    if(cob)return '<div class="mjNota">⚡ Reto relámpago de las '+A.etq+' cobrado: +'+cob+' puntos. Quedan '+A.quedan+' min de ventana.</div>';
+    return '<div class="mjNota">⚡ <b>¡RETO RELÁMPAGO AHORA!</b> Termina un juego antes de las '+('0'+A.fin.getHours()).slice(-2)+':'+('0'+A.fin.getMinutes()).slice(-2)+' y gana <b>+'+RELAMPAGO_BONO+' puntos extra</b> (quedan '+A.quedan+' min).</div>'}
+  var P=relampagoProximo(ahora);
+  if(P)return '<div class="mjNota">⚡ Próximo reto relámpago hoy a las <b>'+P.etq+'</b> (15 min): termina un juego dentro de la ventana y gana +'+RELAMPAGO_BONO+' puntos extra.</div>';
+  return '<div class="mjNota">⚡ Los retos relámpago de hoy (10:00 y 15:00, 15 min) ya pasaron.</div>'}
+/* Acredita los bonos pendientes al terminar un juego en solitario, después
+   de juegoSuma. Orden: relámpago (caduca en minutos), torneo (dom–mié),
+   liga (toda la semana). Un juego En vivo no los cobra: sus premios ya
+   usan el mismo tope y el cobro espera a la próxima partida en solitario. */
+function acreditarBonosR2(o,ahora){var out=[];
+  var A=relampagoAhora(ahora);
+  if(A){var d0=darBono(o,A.dia+':bono:relampago:'+A.slot,RELAMPAGO_BONO);if(d0>0)out.push({dar:d0,monto:RELAMPAGO_BONO,txt:'⚡ Reto relámpago: +'+d0+' puntos extra'})}
+  var R=torneoReclamo(o);
+  if(R){var d1=darBono(o,R.ini+':bono:torneo',R.monto);if(d1>0)out.push({dar:d1,monto:R.monto,txt:'🏆 Torneo ('+fCorta(R.ini)+'): +'+d1+' puntos extra · puesto #'+R.pos})}
+  var L=bonoLigaMonto(o);
+  if(L&&L.monto>0){var sem=(juegoDe(o).bonoLiga||{}).sem;var d2=darBono(o,sem+':bono:liga',L.monto);if(d2>0)out.push({dar:d2,monto:L.monto,txt:'🏟️ Bono de liga: +'+d2+' puntos extra'})}
+  return out}
+
+/* ---------- ranking mensual ---------- */
+var RK_CATS=[
+  {k:'nivel',ic:'⭐',nom:'Rango',d:'rango y XP acumulada desde que empezó',min:1},
+  {k:'activo',ic:'🔥',nom:'Más activos',d:'días que jugó este mes',min:1},
+  {k:'puntos',ic:'🪙',nom:'Más puntos',d:'puntos de juego del mes',min:1},
+  {k:'quiz',ic:'🧠',nom:'Quiz',d:'promedio de aciertos (2+ partidas)',min:2},
+  {k:'llamada',ic:'🧩',nom:'Arma la gestión',d:'promedio (2+ partidas)',min:2},
+  {k:'masmenos',ic:'📊',nom:'¿Quién tiene más?',d:'promedio (2+ partidas)',min:2},
+  {k:'mejordia',ic:'📅',nom:'Tu mejor mes',d:'promedio (2+ partidas)',min:2},
+  {k:'subebaja',ic:'📈',nom:'¿Sube o baja?',d:'promedio (2+ partidas)',min:2},
+  {k:'reloj',ic:'⚡',nom:'Contrarreloj',d:'promedio (2+ partidas)',min:2},
+  {k:'adivina',ic:'🔢',nom:'Adivina el número',d:'promedio (2+ partidas)',min:2},
+  {k:'vfalso',ic:'✅',nom:'Verdadero o falso',d:'promedio (2+ partidas)',min:2},
+  {k:'memoria',ic:'🃏',nom:'Memoria de cifras',d:'promedio (2+ partidas)',min:2},
+  {k:'vivo',ic:'🎮',nom:'En vivo',d:'victorias y podios en salas',min:1},
+  {k:'torneo',ic:'🏆',nom:'Torneo',d:'puntos del torneo jue–sáb (esta semana o el último cerrado)',min:1}];
+var RK_UI={cat:'puntos',amb:'zona'};
+function rkStats(o){var j=juegoDe(o),m=hoyISO().slice(0,7),st=j.stm===m?(j.st||{}):{},ds=Object.keys(j.dias||{}).filter(function(d){return d.slice(0,7)===m&&j.dias[d]>0});
+  return {dias:ds.length,pts:ds.reduce(function(t,d){return t+j.dias[d]},0),st:st}}
+function rkValor(o,k){if(k==='nivel'){var xp=juegoDe(o).pts||0;return xp?[xp,nivelDe(xp).ic+' Rango '+nivelDe(xp).n+' · '+xp+' XP']:null}var S=rkStats(o),x;
+  if(k==='activo')return S.dias?[S.dias+Object.keys(S.st).reduce(function(t,c){return t+S.st[c][0]},0)/1000,S.dias+' días · '+Object.keys(S.st).reduce(function(t,c){return t+S.st[c][0]},0)+' partidas']:null;
+  if(k==='puntos')return S.pts?[S.pts,S.pts+' 🪙']:null;
+  if(k==='vivo'){x=S.st.vivo;return x?[x[3]*1e6+x[4]*1e3+x[1]/1e3,(x[3]?x[3]+' 🥇 · ':'')+x[4]+(x[4]===1?' podio · ':' podios · ')+x[0]+(x[0]===1?' partida':' partidas')]:null}
+  if(k==='torneo'){var T=torneoRelevante(o),p=torneoPts(o,T.ini,T.fin);if(!p)return null;return [p,p+' pts · #'+torneoPos(o,T.ini,T.fin)+' · '+T.etq]}
+  x=S.st[k];if(!x||x[0]<2)return null;var pr=x[1]/x[0]/JG_MAX[k];return [pr+x[0]/1e4,Math.round(pr*100)+' % · '+x[0]+(x[0]===1?' partida':' partidas')]}
+function rankingDe(k,camp){var L=[];agentes().forEach(function(o){if(!fila(o)||(camp&&zonaDe(o)!==camp))return;var v=rkValor(o,k);if(v)L.push({o:o,v:v[0],t:v[1]})});return L.sort(function(a,b){return b.v-a.v})}
+function rkPos(o,k,camp){var L=rankingDe(k,camp);for(var i=0;i<L.length;i++)if(L[i].o===o)return i+1;return 0}
+function topEnAlgo(o){return ['quiz','llamada','masmenos','mejordia','subebaja','reloj','adivina','vfalso','memoria','vivo'].some(function(k){var p=rkPos(o,k,'');return p&&p<=3})}
+function notaSync(){asegurarSync();
+  if(_sync==='si')return '<div class="sub">✅ Ranking compartido: incluye las partidas de todos los navegadores.</div>';
+  return '<div class="sub">⚠️ Ranking local a este navegador: solo refleja las partidas jugadas aquí. El ranking compartido se activa cuando el servidor de puntajes esté conectado.</div>'}
+function rankingHtml(o){var camp=RK_UI.amb==='zona'&&o?zonaDe(o):'',L=rankingDe(RK_UI.cat,camp),c=RK_CATS.filter(function(x){return x.k===RK_UI.cat})[0],yo=o?L.findIndex(function(x){return x.o===o}):-1;
+  var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var h='<div class="rkJ"><div class="kxT">🏆 Ranking de juegos · '+MESES[+hoyISO().slice(5,7)-1]+'</div>'+notaSync();
+  h+='<div class="rkAmb">'+(o?'<button data-rka="zona" class="'+(RK_UI.amb==='zona'?'on':'')+'">Mi zona</button>':'')+'<button data-rka="todo" class="'+(RK_UI.amb!=='zona'||!o?'on':'')+'">Todo el piso</button></div>';
+  h+='<div class="ftabs rkCat">'+RK_CATS.map(function(x){return '<button data-rkc="'+x.k+'" class="'+(x.k===RK_UI.cat?'on':'')+'">'+x.ic+' '+x.nom+'</button>'}).join('')+'</div><div class="sub">'+c.d+'</div>';
+  if(!L.length)h+='<div class="sub">Nadie ha jugado todavía en esta categoría este mes. ¡Sé el primero! 🚀</div>';
+  else h+='<ol class="rkL">'+L.slice(0,10).map(function(x,i){return '<li class="'+(x.o===o?'yo':'')+'"><span class="rkP">'+(['🥇','🥈','🥉'][i]||(i+1))+'</span><span class="rkN">'+esc(nomCorto(x.o))+'<small>Zona '+esc(zonaDe(x.o))+'</small></span><b>'+esc(x.t)+'</b></li>'}).join('')+'</ol>';
+  if(o&&yo>=10)h+='<div class="rkYo">Tú vas en el lugar <b>#'+(yo+1)+'</b> de '+L.length+' · '+esc(L[yo].t)+'</div>';
+  else if(o&&yo<0)h+='<div class="rkYo">Aún no apareces aquí: '+(c.min>1?'juega '+c.min+' partidas de este juego':'juega hoy')+' para entrar al ranking.</div>';
+  /* W7-5: los gestores sin nombre en el catálogo se muestran por su ID; los nombres son dato pendiente (ver nomCorto). */
+  h+='<div class="sub">Los gestores sin nombre en el catálogo se muestran por su ID (nombres pendientes).</div>';
+  h+='<div class="sub" style="margin-top:6px">🎁 Premios: <b>🎮 Control gamer</b> (5 días jugados en el mes) · <b>🏅 Copa En vivo</b> (ganar una sala) · <b>📚 Libro del experto</b> (top 3 del piso en un juego) · <b>🥇 Medalla de campeón</b> (#1 en puntos de tu zona) · <b>🎓 Diploma</b> (Rango 4) · <b>🏟️ Trofeo de liga</b> (subir a Oro). Se compran en 🎮 Juegos.</div>';
+  return h+'</div>'}
+function montarRanking(c,o,re){if(!c)return;var rc=c.querySelector('.rkCat');if(rc){var up=function(){rc.classList.toggle('rkFin',rc.scrollLeft+rc.clientWidth>=rc.scrollWidth-2)};rc.onscroll=up;up()}c.querySelectorAll('[data-rkc]').forEach(function(b){b.onclick=function(){RK_UI.cat=b.getAttribute('data-rkc');re()}});c.querySelectorAll('[data-rka]').forEach(function(b){b.onclick=function(){RK_UI.amb=b.getAttribute('data-rka');re()}})}
+function progresoHtml(o){var j=juegoDe(o),N=nivelDe(j.pts),W=lunesDe(hoyISO()),L=ligaEf(o,W),G=ligaGrupo(L,W),dentro=j.liga&&j.liga.sem===W,
+  hoyD=new Date(hoyISO()+'T12:00:00'),faltan=7-((hoyD.getDay()+6)%7),r=rachaDe(j),lg=LIGAS[L];
+  var h='<div class="pgN"><div class="pgIc">'+N.ic+'</div><div style="flex:1"><b>Rango '+N.n+' · '+N.nom+'</b>'+(r>1?' <span class="pgR">🔥 '+r+' días seguidos</span>':'')+
+    '<div class="pgBar"><i style="width:'+Math.round(N.pr*100)+'%"></i></div><small>'+(N.sig?N.xp+' / '+N.hasta+' XP · faltan <b>'+(N.hasta-N.xp)+'</b> para '+N.sig:'¡Llegaste al rango máximo!')+'</small></div></div><button class="camBtn" data-camino>🗺️ Ver el camino y dónde van tus compañeros</button>';
+  h+='<div class="pgL" style="--lc:'+lg[2]+'"><div class="pgLT">'+lg[1]+' Liga '+lg[0]+'<small>cierra en '+faltan+(faltan===1?' día':' días')+'</small></div>';
+  var z=ligaZonas(G.length,L);
+  if(!dentro)h+='<div class="sub">Juega una partida esta semana para entrar a tu liga.'+(L>0?'':' Empiezas en Bronce.')+'</div>';
+  if(G.length){h+='<ol class="rkL pgLL">'+G.slice(0,30).map(function(x,i){var c2=i<z.sube&&x.p>0?'sube':i>=G.length-z.baja?'baja':'';
+      return '<li class="'+c2+(x.o===o?' yo':'')+'"><span class="rkP">'+(i+1)+'</span><span class="rkN">'+esc(nomCorto(x.o))+'<small>Zona '+esc(zonaDe(x.o))+' · Rango '+nivelDe(juegoDe(x.o).pts).n+'</small></span><b>'+x.p+' XP</b></li>'}).join('')+'</ol>';
+    h+='<div class="sub">'+(z.sube?'🟢 '+(z.sube===1?'El primero sube':'Los primeros '+z.sube+' suben')+' a '+LIGAS[L+1][0]+'. ':'💎 Liga máxima: defiende tu lugar. ')+(z.baja?'🔴 '+(z.baja===1?'El último baja':'Los últimos '+z.baja+' bajan')+' a '+LIGAS[L-1][0]+'.':'Nadie baja esta semana.')+'</div>'}
+  h+=bonoLigaLinea(o);
+  h+='<div class="pgLs">'+LIGAS.map(function(x,i){return '<span class="'+(i===L?'on':i<L?'ya':'')+'" title="'+x[0]+'">'+x[1]+'</span>'}).join('<i>›</i>')+'</div></div>';
+  return '<div class="pg">'+h+'</div>'}
+function ligasSupHtml(){var W=lunesDe(hoyISO()),h='<div class="rkJ"><div class="kxT">🏟️ Ligas de la semana</div><button class="camBtn" id="bCamS">🗺️ Ver el camino de niveles de todo el piso</button><div class="sub">Cada semana los primeros de cada liga suben y los últimos bajan. Así compiten con gente de su nivel aunque sean de otra zona.</div>';
+  var hay=0;for(var L=LIGAS.length-1;L>=0;L--){var G=ligaGrupo(L,W);if(!G.length)continue;hay=1;
+    h+='<div class="pgSup"><b>'+LIGAS[L][1]+' '+LIGAS[L][0]+'</b> · '+G.length+' jugando · va arriba: '+G.slice(0,3).map(function(x){return esc(nomCorto(x.o))+' ('+x.p+')'}).join(', ')+'</div>'}
+  if(!hay)h+='<div class="sub">Nadie ha jugado esta semana todavía.</div>';
+  h+=ligasCampeonesHtml()+torneoSupHtml();
+  var NV=NIV_J.map(function(){return 0});agentes().forEach(function(o){if(fila(o)){var p=juegoDe(o).pts;if(p)NV[nivelDe(p).n-1]++}});
+  h+='<div class="kxT" style="margin-top:8px">⭐ Rangos del piso</div><div class="pgNv">'+NIV_J.map(function(x,i){return NV[i]?'<span>'+x[2]+' '+x[1]+' <b>'+NV[i]+'</b></span>':''}).join('')+'</div>';
+  return h+'</div>'}
+
+/* ---------- Juego 1: Quiz (banco propio GMF) ---------- */
+function n1f(v){var c=ctx();return c.n1?c.n1(v):(v==null?'—':String(Math.round(v*10)/10).replace('.',','))}
+function fmtF(v){var c=ctx();return c.fmt?c.fmt(v):(v==null?'—':String(v))}
+function fmtMoney0F(v){var c=ctx();return c.fmtMoney0?c.fmtMoney0(v):(v==null?'—':'$'+fmtF(Math.round(v)))}
+function pctOpts(v){ /* 4 opciones distintas con %; v en 0-100 o null */
+  if(v==null)return null;var seen={},out=[n1f(v)+' %'];seen[out[0]]=1;
+  [v-9,v+7,v-17,v+17,v-25,v+25,v-4,v+4].forEach(function(x){if(out.length>=4)return;x=Math.max(0,Math.min(100,x));var t=n1f(x)+' %';if(!seen[t]){seen[t]=1;out.push(t)}});
+  var k=1;while(out.length<4){var y=Math.max(0,Math.min(100,v+(k%2?-1:1)*Math.ceil(k/2)*11));var t=n1f(y)+' %';if(!seen[t]){seen[t]=1;out.push(t)}k++;if(k>40)break}
+  return out.length===4?out:null}
+function numOpts(v,fmtFn){ /* opciones numericas distintas alrededor de v */
+  var seen={},out=[fmtFn(v)];
+  [Math.round(v*1.35),Math.round(v*.7),Math.round(v*1.7)].forEach(function(x){var t=fmtFn(x);if(x!==v&&!seen[t]){seen[t]=1;out.push(t)}});
+  var k=1;while(out.length<4){var t=fmtFn(v+37*k);if(!seen[t]){seen[t]=1;out.push(t)}k++}
+  return out}
+function preguntasQuiz(o){
+  var a=fila(o),c=ctx(),Q=[],r=rndSemilla(semillaDia(o)),mez=function(arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr};
+  var q=function(t,ok,mal,ex,dif,fu){Q.push({t:t,op:mez([ok].concat(mal)),ok:ok,ex:ex+(fu?' · Fuente: '+fu:''),dif:dif||2,fu:fu||''})};
+  var D=c.DATA?c.DATA():null,T=D?D.totales:null;
+  q('¿Cuál es la meta de Cumplimiento de promesas?','80 %',['70 %','60 %','90 %'],'La meta es 80 %: de cada 10 promesas, 8 deben cumplirse.',1,'MISIONES · Cumplimiento ≥ 80 %');
+  q('¿Cuál es la meta de Recuperación del monto?','75 %',['60 %','90 %','50 %'],'La meta es 75 % del monto prometido recuperado.',1,'MISIONES · Recuperación ≥ 75 %');
+  q('¿Cuál es la meta de Velocidad de pago (≤3 días)?','78,5 %',['60 %','90 %','50 %'],'La meta es 78,5 % de los pagos en 3 días o menos.',1,'MISIONES · Velocidad ≥ 78,5 %');
+  q('¿Cuál es el tope de promesas Parciales?','8,65 %',['15 %','5 %','20 %'],'Parcial = pagó menos del 90 % de lo prometido; el tope es 8,65 %.',1,'MISIONES · Parciales ≤ 8,65 % (mediana de 26 elegibles)');
+  q('¿Cuál es el tope de Vencido sin pago?','20 % del prometido',['10 % del prometido','30 % del prometido','5 % del prometido'],'El vencido sin pago debe ser 20 % o menos de lo prometido.',1,'MISIONES · Vencido ≤ 20 % del prometido');
+  q('Una promesa se cuenta como CUMPLIDA cuando el cliente pagó…','90 % o más de lo prometido',['cualquier cantidad','50 % o más','el 100 % exacto'],'Cumplida = pagó ≥ 90 % de lo prometido; parcial = pagó < 90 %.',1,'Glosario GMF · cumplida = pagó ≥ 90 %');
+  q('¿Qué es una promesa parcial?','Pagó menos del 90 % de lo prometido',['Pagó todo pero tarde','No pagó nada','Prometió y no contestó'],'La parcial se cobra en parte: hay que darle seguimiento hasta completarla.',1,'Glosario GMF · parcial = pagó < 90 %');
+  q('¿Qué significa que una promesa esté VENCIDA?','Prometió pagar y no pagó nada',['Pagó la mitad','Pagó después de la fecha','Canceló la promesa'],'El vencido sin pago es lo que más pesa: hoy es el 19,5 % aprox. de lo prometido.',2,'totales · vencido/prometido=19,5 %');
+  if(T&&T.promesas)q('¿Cuántas promesas trae el equipo en total?',fmtF(T.promesas),numOpts(T.promesas,fmtF).slice(1),'Lo ves en tu ficha y en el tablero: son las promesas del periodo.',2,'totales.promesas='+fmtF(T.promesas));
+  if(T&&T.pctCumplidas!=null)q('¿Cuál es el % de cumplidas de TODO el equipo?',n1f(T.pctCumplidas)+' %',['60 %','80 %','50 %'],'El equipo está en '+n1f(T.pctCumplidas)+' % de cumplidas; la meta por gestor es 80 %.',1,'totales.pctCumplidas='+n1f(T.pctCumplidas));
+  if(T&&T.pctCumplidas03!=null)q('¿Qué % de los pagos del equipo llegó en 3 días o menos?',n1f(T.pctCumplidas03)+' %',['78,5 %','70 %','40 %'],'El equipo está en '+n1f(T.pctCumplidas03)+' %; la meta es 78,5 %.',2,'totales.pctCumplidas03='+n1f(T.pctCumplidas03)+' (pago03/promesas; ver informe denominador)');
+  if(T&&T.ticketPromedio)q('¿Cuál es el ticket promedio del equipo?',fmtMoney0F(T.ticketPromedio),numOpts(T.ticketPromedio,fmtMoney0F).slice(1),'Ticket promedio = pagado entre pagos del equipo.',2,'totales.ticketPromedio='+fmtMoney0F(T.ticketPromedio));
+  if(a){
+    if(a.pct!=null){var oo=pctOpts(a.pct);if(oo)q('¿Cuál es TU % de cumplidas en '+((c.PERIODO&&c.PERIODO())?c.PERIODO().etq:'el periodo')+'?',oo[0],oo.slice(1),'Lo ves siempre en tu ficha, pestaña Resumen.',2,'tu fila · pctCumplidas='+n1f(a.pct))}
+    if(c.velocidadPctDe){var vel=c.velocidadPctDe(a);if(vel!=null){var ov=pctOpts(vel);if(ov)q('¿Qué % de TUS pagos llegó en 3 días o menos?',ov[0],ov.slice(1),'Velocidad = pagos en ≤3 días entre tus promesas CUMPLIDAS. La meta es 78,5 %.',2,'tu fila · velocidad.pago03/cumplidas='+n1f(vel)+' (definición del piso; ver informe denominador)')}}
+    if(a.pctParciales!=null){var op=pctOpts(a.pctParciales);if(op)q('¿Cuál es TU % de parciales?',op[0],op.slice(1),'Parciales = pagaste menos del 90 %; el tope es 8,65 %.',2,'tu fila · pctParciales='+n1f(a.pctParciales))}
+    if(c.vencidoPctDe){var ven=c.vencidoPctDe(a);if(ven!=null){var ove=pctOpts(ven);if(ove)q('¿Cuál es TU % vencido del prometido?',ove[0],ove.slice(1),'Vencido = prometió y no pagó; el tope es 20 % del prometido.',2,'tu fila · vencido/prometido='+n1f(ven))}}
+    if(a.velocidad&&a.velocidad.pago03!=null)q('¿Cuántos de TUS pagos llegaron en 3 días o menos?',fmtF(a.velocidad.pago03),numOpts(a.velocidad.pago03,fmtF).slice(1),'Es el conteo de tus pagos rápidos (≤3 días).',1,'tu fila · velocidad.pago03='+fmtF(a.velocidad.pago03));
+    if(a.promesas!=null)q('¿Cuántas promesas tienes en el periodo?',fmtF(a.promesas),numOpts(a.promesas,fmtF).slice(1),'Tus promesas del periodo, en tu ficha.',1,'tu fila · promesas='+fmtF(a.promesas));
+    if(a.ticketPromedio)q('¿Cuál es TU ticket promedio?',fmtMoney0F(a.ticketPromedio),numOpts(a.ticketPromedio,fmtMoney0F).slice(1),'Tu ticket = tu pagado entre tus pagos.',2,'tu fila · ticketPromedio='+fmtMoney0F(a.ticketPromedio));
+    if(c.masCercana){var mc=c.masCercana(a);if(mc)q('¿Qué insignia tienes más cerca de ganar?',mc.m.ic+' '+mc.m.nom,mez((c.MISIONES||[]).filter(function(m){return m.id!==mc.m.id})).slice(0,3).map(function(m){return m.ic+' '+m.nom}),'Te falta: '+mc.f[0]+'.',2,'MISIONES · tu insignia más cercana')}
+  }
+  if(D&&D.gestores)q('¿Cuántos gestores tiene el piso?',fmtF(D.gestores.length),numOpts(D.gestores.length,fmtF).slice(1),'Gestores con promesas en el periodo.',1,'gestores.length='+D.gestores.length);
+  if(D&&D.gestores){var sinNom=D.gestores.filter(function(g){return !g.nombre}).length;q('¿Cuántos gestores no tienen nombre?',fmtF(sinNom),numOpts(sinNom,fmtF).slice(1),'Sin nombre se muestran por su ID: Gestor <id>.',2,'gestores · '+sinNom+' sin nombre (se muestran por ID)')}
+  q('¿Cuántas zonas Pareto tiene el piso?','3 (A, B y C)',['2','4','1'],'Las zonas se ordenan por monto pagado.',1,'adaptadorGMF · zonas A/B/C por pagado');
+  q('¿Cómo se ordenan las zonas Pareto?','Por monto pagado: los 9 primeros en A',['Por número de promesas','Por antigüedad','Al azar'],'Zona A = top 9 por pagado; B = siguientes 9; C = el resto.',2,'adaptadorGMF · zona A = top 9 por pagado');
+  try{var ZA={A:[0,0],B:[0,0],C:[0,0]};agentes().forEach(function(gg){var aa=fila(gg),z=zonaDe(gg);if(aa&&ZA[z]){ZA[z][0]+=aa.cumplidas||0;ZA[z][1]+=aa.promesas||0}});var zpct=function(z){return ZA[z][1]?100*ZA[z][0]/ZA[z][1]:0};var zp=['A','B','C'].map(function(z){return {z:z,p:zpct(z)}}).sort(function(x,y){return y.p-x.p});if(zp[0]&&zp[0].p>0)q('¿Qué zona tiene el % de cumplidas más alto?','Zona '+zp[0].z,['Zona A','Zona B','Zona C'].filter(function(z){return z!=='Zona '+zp[0].z}).concat(['Empate']),'Zona A: '+n1f(zpct('A'))+' %; Zona B: '+n1f(zpct('B'))+' %; Zona C: '+n1f(zpct('C'))+' %.',3,'zonas · A '+n1f(zpct('A'))+' % / B '+n1f(zpct('B'))+' % / C '+n1f(zpct('C'))+' % (calculado del JSON)')}catch(e){}
+  if(T&&T.velocidad){var s4=T.velocidad.pago03+T.velocidad.pago47+T.velocidad.pago815+T.velocidad.pago16p;q('¿Cuánto suman las 4 bandas de velocidad?',fmtF(s4),numOpts(s4,fmtF).slice(1),'Las 4 bandas (≤3, 4–7, 8–15 y 16+ días) suman las cumplidas.',3,'totales.velocidad · pago03+pago47+pago815+pago16p='+fmtF(s4)+' = cumplidas')}
+  if(T&&T.velocidad&&T.velocidad.pago47!=null)q('¿Cuántos pagos llegaron entre 4 y 7 días?',fmtF(T.velocidad.pago47),numOpts(T.velocidad.pago47,fmtF).slice(1),'Segunda banda de velocidad (4–7 días).',2,'totales.velocidad.pago47='+fmtF(T.velocidad.pago47));
+  if(T&&T.velocidad&&T.velocidad.pago16p!=null)q('¿Cuántos pagos tardaron 16 días o más?',fmtF(T.velocidad.pago16p),numOpts(T.velocidad.pago16p,fmtF).slice(1),'Última banda de velocidad (16+ días).',2,'totales.velocidad.pago16p='+fmtF(T.velocidad.pago16p));
+  if(a){
+    if(a.prometido!=null)q('¿Cuánto te prometieron pagar a ti?',fmtMoney0F(a.prometido),numOpts(a.prometido,fmtMoney0F).slice(1),'Tu monto prometido del periodo.',2,'tu fila · prometido='+fmtMoney0F(a.prometido));
+    if(a.pagado!=null)q('¿Cuánto te pagaron a ti?',fmtMoney0F(a.pagado),numOpts(a.pagado,fmtMoney0F).slice(1),'Tu monto pagado del periodo.',2,'tu fila · pagado='+fmtMoney0F(a.pagado));
+    if(a.vencido!=null)q('¿Cuánto te quedó vencido sin pago?',fmtMoney0F(a.vencido),numOpts(a.vencido,fmtMoney0F).slice(1),'Tu vencido sin pago del periodo.',2,'tu fila · vencido='+fmtMoney0F(a.vencido));
+    if(a.cumplidas!=null)q('¿Cuántas promesas cumplidas llevas tú?',fmtF(a.cumplidas),numOpts(a.cumplidas,fmtF).slice(1),'Tus cumplidas del periodo.',1,'tu fila · cumplidas='+fmtF(a.cumplidas));
+    if(a.pagos!=null)q('¿Cuántos pagos confirmados llevas tú?',fmtF(a.pagos),numOpts(a.pagos,fmtF).slice(1),'Tus pagos confirmados del periodo.',1,'tu fila · pagos='+fmtF(a.pagos));
+    if(a.pctCumplidas03!=null){var o03=pctOpts(a.pctCumplidas03);if(o03)q('¿Qué % de TUS PROMESAS se pagó en 3 días o menos?',o03[0],o03.slice(1),'Es el campo pctCumplidas03 del JSON: pago03 entre tus promesas.',2,'tu fila · pctCumplidas03='+n1f(a.pctCumplidas03)+' (pago03/promesas)')}
+    if(a.parciales!=null)q('¿Cuántas promesas parciales llevas tú?',fmtF(a.parciales),numOpts(a.parciales,fmtF).slice(1),'Tus parciales del periodo.',1,'tu fila · parciales='+fmtF(a.parciales));
+    if(a.vigentes!=null)q('¿Cuántas promesas vigentes llevas tú?',fmtF(a.vigentes),numOpts(a.vigentes,fmtF).slice(1),'Tus vigentes del periodo.',1,'tu fila · vigentes='+fmtF(a.vigentes));
+    if(a.incumplidas!=null)q('¿Cuántas promesas incumplidas llevas tú?',fmtF(a.incumplidas),numOpts(a.incumplidas,fmtF).slice(1),'Tus incumplidas del periodo.',2,'tu fila · incumplidas='+fmtF(a.incumplidas));
+  }
+  var U={};Q=Q.filter(function(x){if(U[x.t])return false;U[x.t]=1;return true});
+  var porDif=function(d){return mez(Q.filter(function(x){return (x.dif||2)===d}))};
+  var f1=porDif(1),f2=porDif(2),f3=porDif(3),sal=f1.slice(0,2).concat(f2.slice(0,2),f3.slice(0,1));
+  var resto=mez(Q.filter(function(x){return sal.indexOf(x)<0}));while(sal.length<5&&resto.length)sal.push(resto.shift());
+  return mez(sal).slice(0,5)}
+
+/* ---------- Juego 2: Arma la gestión perfecta ---------- */
+var PASOS_GESTION=['👋 Saludo e identificarte','🪪 Validar identidad del cliente','❓ Sondeo: ¿qué debe y qué puede pagar?','🛠 Ofrecer el plan de pago','🔁 Resumir y confirmar','🙏 Cierre y despedida'];
+
+/* ---------- Juego 3: ¿Quién tiene más? ---------- */
+function candidatosMasMenos(o){var z=zonaDe(o);
+  var elig=function(q){var a=fila(q);return a&&(a.promesas||0)>=20&&q!==o};
+  var misma=agentes().filter(function(q){return elig(q)&&zonaDe(q)===z});
+  var resto=agentes().filter(function(q){return elig(q)&&zonaDe(q)!==z});
+  return {misma:misma,resto:resto}}
+function metricasMasMenos(){return [
+  {k:'promesas',nom:'promesas',f:function(a){return a.promesas},fmt:function(v){return fmtF(v)},dif:function(x,y){return x!==y}},
+  {k:'pagado',nom:'pagado',f:function(a){return a.pagado},fmt:function(v){return fmtMoney0F(v)},dif:function(x,y){return x!==y}},
+  {k:'pct',nom:'% cumplidas',f:function(a){return a.pct},fmt:function(v){return n1f(v)+' %'},dif:function(x,y){return Math.abs(x-y)>=0.5}},
+  {k:'vel03',nom:'pagos en ≤3 días',f:function(a){return a.velocidad?a.velocidad.pago03:null},fmt:function(v){return fmtF(v)},dif:function(x,y){return x!==y}}]}
+
+/* ---------- DINÁMICAS NUEVAS (v1.1) + 3 JUEGOS NUEVOS ----------
+   Tope diario sigue en 45: los juegos nuevos compiten por el mismo
+   tope (juegoSuma recorta) y los bonos solo rellenan el hueco que
+   queda (nunca suben el techo). Ningún bono toca j.st: no cuenta
+   como partida ni infla «Más activos». Los puntos de cada juego de
+   hoy se guardan en j.hoyP (solo para la Misión del día). */
+function datosGMF(){var c=ctx();return c.DATA?c.DATA():null}
+function mesCorto(m){var p=String(m||'').split('-');if(p.length!==2)return String(m||'');
+  return ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+p[1]-1]+' '+p[0]}
+function mezclar(arr,r){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr}
+/* Historia mensual del gestor: primero de su fila (aVivo la trae),
+   si no, buscándola en DATA.gestores por id. */
+function gestorEv(o){var a=fila(o);
+  if(a&&Array.isArray(a.evolucionMensual)&&a.evolucionMensual.length)return a.evolucionMensual;
+  var D=datosGMF(),gs=D&&D.gestores;if(!gs)return null;
+  var id=a?(a.id||a.gestorId):null;
+  for(var i=0;i<gs.length;i++){if(String(gs[i].id)===String(id))return gs[i].evolucionMensual||null}
+  return null}
+var MD_MET_GMF=[
+  {k:'promesas',et:'promesas',f:function(v){return fmtF(v)}},
+  {k:'pagado',et:'monto pagado',f:function(v){return fmtMoney0F(v)}},
+  {k:'cumplidas',et:'promesas cumplidas',f:function(v){return fmtF(v)}}];
+var MD_MET_GMF_EQ=[
+  {k:'promesas',et:'promesas',f:function(v){return fmtF(v)}},
+  {k:'pagado',et:'monto pagado',f:function(v){return fmtMoney0F(v)}}];
+/* 📅 Tu mejor mes (mejordia, máx 10 = 5×2): 5 rondas; 3 meses con
+   valores distintos de la métrica; gana el mes con el valor mayor.
+   Personal: tus meses con ≥1 promesa en evolucionMensual (27/38
+   gestores tienen ≥3). Si tienes menos de 3, se juega con los meses
+   del equipo (serie_mensual, 40 meses) y se dice. */
+function rondasMejorDia(o){
+  var ev=gestorEv(o),D=datosGMF(),lista=null,mets=MD_MET_GMF,personal=true;
+  if(ev)lista=ev.filter(function(m){return (m.promesas||0)>=1});
+  if(!lista||lista.length<3){personal=false;lista=(D&&D.serie_mensual)||[];mets=MD_MET_GMF_EQ}
+  if(!lista||lista.length<3)return null;
+  var r=rndSemilla(semillaDia(o)+11),mm=mezclar(mets,r),rondas=[];
+  for(var k=0;k<5;k++){
+    var ok=null;
+    for(var mi=0;mi<mm.length&&!ok;mi++){
+      var m=mm[(k+mi)%mm.length],guard=0;
+      while(guard++<60&&!ok){
+        var a=lista[Math.floor(r()*lista.length)],b=lista[Math.floor(r()*lista.length)],c=lista[Math.floor(r()*lista.length)];
+        if(a===b||b===c||a===c)continue;
+        var va=a[m.k],vb=b[m.k],vc=c[m.k];
+        if(va==null||vb==null||vc==null||va===vb||vb===vc||va===vc)continue;
+        var ops=[{et:mesCorto(a.mes),v:va},{et:mesCorto(b.mes),v:vb},{et:mesCorto(c.mes),v:vc}];
+        var mx=0;for(var q=1;q<3;q++)if(ops[q].v>ops[mx].v)mx=q;
+        ok={m:m,ops:ops,ok:mx,personal:personal};
+      }
+    }
+    if(!ok)return null;
+    rondas.push(ok);
+  }
+  return rondas}
+var SB_MET_GMF=[
+  {k:'promesas',et:'promesas',f:function(v){return fmtF(v)}},
+  {k:'cumplidas',et:'promesas cumplidas',f:function(v){return fmtF(v)}},
+  {k:'pagado',et:'monto pagado',f:function(v){return fmtMoney0F(v)}}];
+var SB_MET_GMF_EQ=[
+  {k:'promesas',et:'promesas',f:function(v){return fmtF(v)}},
+  {k:'pagado',et:'monto pagado',f:function(v){return fmtMoney0F(v)}}];
+/* 📈 ¿Sube o baja? (subebaja, máx 10 = 5×2): 5 rondas; dos meses
+   consecutivos CON DATOS (entradas seguidas de evolucionMensual, o
+   de serie_mensual del equipo si tienes <2 meses); ¿subió, bajó o
+   quedó igual? El empate es respuesta válida («Igual»). */
+function rondasSubeBaja(o){
+  var ev=gestorEv(o),D=datosGMF(),lista=null,mets=SB_MET_GMF,personal=true;
+  if(ev&&ev.length>=2)lista=ev;
+  else{personal=false;lista=(D&&D.serie_mensual)||[];mets=SB_MET_GMF_EQ}
+  if(!lista||lista.length<2)return null;
+  var r=rndSemilla(semillaDia(o)+13),mm=mezclar(mets,r),rondas=[];
+  for(var k=0;k<5;k++){
+    var m=mm[k%mm.length],i=Math.floor(r()*(lista.length-1)),a=lista[i],b=lista[i+1];
+    var va=a[m.k],vb=b[m.k];if(va==null||vb==null)return null;
+    rondas.push({m:m,de:a.mes,a:b.mes,va:va,vb:vb,dir:vb>va?'subio':vb<va?'bajo':'igual',personal:personal});
+  }
+  return rondas}
+/* ---------- bonos diarios (dinámicas D1 racha, D4 reto, D5 misión) ---------- */
+
+/* D4 Reto por equipo: ¿cuántos de tu zona jugaron hoy? Si tu zona
+   tiene menos de 3 elegibles (≥20 promesas), se mide a nivel piso
+   (meta 5). La cuenta es lo que ve este navegador (local +
+   sincronizado): el mismo límite que el ranking. */
+function retoEquipoInfo(o){
+  var d=hoyISO(),z=zonaDe(o);
+  var eleg=function(q){var a=fila(q);return a&&(a.promesas||0)>=20};
+  var grupo=agentes().filter(function(q){return eleg(q)&&zonaDe(q)===z});
+  var meta,ambito;
+  if(grupo.length>=3){meta=3;ambito=grupo}
+  else{meta=5;ambito=agentes().filter(function(q){return eleg(q)})}
+  var n=0;ambito.forEach(function(q){var j=juegoDe(q);if(j.dias&&j.dias[d]>0)n++});
+  return {meta:meta,n:n,ok:n>=meta,piso:grupo.length<3}}
+function juegosHoy(o){var h=juegoDe(o).hecho||{},d=hoyISO(),n=0,ks=['quiz','llamada','masmenos','mejordia','subebaja','reloj','adivina','vfalso','memoria','vivo'];
+  ks.forEach(function(k){if(h[d+':'+k])n++});return n}
+/* D5 Misión del día: una por día, por semilla día+gestor; +3 si se
+   cumple. Las de puntos usan puntos ACREDITADOS hoy (j.hoyP). */
+var MISIONES_DIA=[
+  {id:'quiz25',txt:'sacar 25 en el Quiz',cumple:function(o){var j=juegoDe(o);return !!(j.hoyP&&j.hoyP.d===hoyISO()&&(j.hoyP.v.quiz||0)>=25)}},
+  {id:'doblete',txt:'jugar 2 juegos distintos hoy',cumple:function(o){return juegosHoy(o)>=2}},
+  {id:'llamada10',txt:'sacar 10 en Arma la gestión',cumple:function(o){var j=juegoDe(o);return !!(j.hoyP&&j.hoyP.d===hoyISO()&&(j.hoyP.v.llamada||0)>=10)}},
+  {id:'explora',txt:'jugar un juego nuevo (📅, 📈, ⚡, 🔢, ✅ o 🃏) hoy',cumple:function(o){var h=juegoDe(o).hecho||{},d=hoyISO();return !!(h[d+':mejordia']||h[d+':subebaja']||h[d+':reloj']||h[d+':adivina']||h[d+':vfalso']||h[d+':memoria'])}},
+  {id:'triplete',txt:'jugar 3 juegos distintos hoy',cumple:function(o){return juegosHoy(o)>=3}}];
+function misionDia(o){var r=rndSemilla(semillaDia(o)+21);return MISIONES_DIA[Math.floor(r()*MISIONES_DIA.length)]}
+/* D1 Racha: 2 días seguidos +2, 3 días +3, 4 días +4, 5 o más +5.
+   Se acredita una sola vez al día, al terminar un juego, y solo si
+   hoy ya sumaste puntos. */
+function acreditarBonos(o){
+  var j=juegoDe(o),d=hoyISO(),out={racha:0,reto:0,mision:0};
+  if(!((j.dias||{})[d]>0))return out;
+  var r=rachaDe(j);
+  if(r>=2)out.racha=darBono(o,d+':bono:racha',r>=5?5:r);
+  var RI=retoEquipoInfo(o);
+  if(RI.ok)out.reto=darBono(o,d+':bono:reto',5);
+  var M=misionDia(o);
+  if(M.cumple(o))out.mision=darBono(o,d+':bono:mision',3);
+  return out}
+
+/* ---------- ficha: HTML y montaje ---------- */
+/* ---------- JUEGOS NUEVOS RONDA 2 (v1.2) ----------
+   3 juegos distintos a la ronda 1 (📅 Tu mejor mes, 📈 ¿Sube o
+   baja?, ⚡ Contrarreloj) y a los de base (Quiz, Arma la gestión,
+   ¿Quién tiene más?, En vivo). Mismo tope diario 45 y 1 jugada por
+   día por juego: juegoSuma recorta igual que con los viejos.
+   Nada inventado: todo sale de ctx().DATA() (JSON vivo) o de la
+   fila del gestor. Los ayudantes (datosN2, kpiN2, barajar) no
+   chocan con la ronda 1 (datosGMF, mezclar). */
+function datosN2(){var c=ctx();return c.DATA?c.DATA():null}
+function kpiN2(){var D=datosN2(),k={};(D&&D.kpis||[]).forEach(function(x){k[x.id]=x.valor});return k}
+function barajar(arr,r){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr}
+/* 🔢 Adivina el número (adivina, máx 10 = 5×2): un gestor y una
+   métrica; 3 opciones: su valor real + 2 valores REALES de otros
+   gestores en la misma métrica. Si no hay 2 distintos, se
+   completan con ±30 % / +1, +5… redondeados (el valor correcto
+   nunca se inventa). Pool = el mismo elegible de ¿Quién tiene
+   más? (promesas >= 20, misma zona o piso). Sin 2, null. */
+var AD_METRICAS=[
+  {k:'promesas',et:'promesas',q:function(n){return '¿Cuántas promesas tiene '+n+'?'},f:function(a){return a?a.promesas:null},fmt:function(v){return fmtF(v)}},
+  {k:'pagado',et:'monto pagado',q:function(n){return '¿Cuánto lleva pagado '+n+'?'},f:function(a){return a?a.pagado:null},fmt:function(v){return fmtMoney0F(v)}},
+  {k:'vel03',et:'pagos en ≤3 días',q:function(n){return '¿Cuántos pagos en 3 días o menos lleva '+n+'?'},f:function(a){return a&&a.velocidad?a.velocidad.pago03:null},fmt:function(v){return fmtF(v)}}];
+function rondasAdivina(o){
+  var r=rndSemilla(semillaDia(o)+31),cand=candidatosMasMenos(o);
+  var pool=cand.misma.length>=2?cand.misma:cand.misma.concat(cand.resto);
+  if(pool.length<2)return null;
+  var mets=barajar(AD_METRICAS,r),rondas=[];
+  for(var k=0;k<5;k++){
+    var m=mets[k%mets.length],guard=0,ok=null;
+    while(guard++<40&&!ok){
+      var t=pool[Math.floor(r()*pool.length)],v=m.f(fila(t));
+      if(v==null)continue;
+      var vals=[];
+      pool.forEach(function(q){if(q===t)return;var x=m.f(fila(q));if(x!=null&&x!==v&&m.fmt(x)!==m.fmt(v)&&vals.indexOf(x)<0)vals.push(x)});
+      vals=barajar(vals,r);
+      var cands=vals.slice(0,2);
+      [Math.round(v*.7),Math.round(v*1.3),v+1,v+5,v+10,v+50,Math.round(v*.5),Math.round(v*2)].forEach(function(x){if(cands.length>=2)return;if(x!=null&&x!==v&&x>=0&&m.fmt(x)!==m.fmt(v)&&cands.indexOf(x)<0&&(cands.length===0||m.fmt(x)!==m.fmt(cands[0])))cands.push(x)});
+      if(cands.length<2)continue;
+      if(m.fmt(cands[0])===m.fmt(cands[1]))continue;
+      var ops=barajar([{t:m.fmt(v),ok:1},{t:m.fmt(cands[0]),ok:0},{t:m.fmt(cands[1]),ok:0}],r),ci=0;
+      for(var q2=0;q2<3;q2++)if(ops[q2].ok)ci=q2;
+      ok={m:m,quien:t,v:v,ops:ops,ok:ci};
+    }
+    if(!ok)return null;
+    rondas.push(ok);
+  }
+  return rondas}
+/* ✅❌ Verdadero o falso (vfalso, máx 10 = 5×2): 5 afirmaciones
+   del dato vivo (tus números contra los del equipo). Pool de 10;
+   se baraja con semilla día+gestor y se garantiza mezcla: si las
+   5 salen todas verdaderas o todas falsas, la última se cambia
+   por la primera sin usar de la verdad contraria. */
+function vfPoolGmf(o){
+  var a=fila(o)||{},D=datosN2(),T=D?D.totales:null,out=[];
+  var nG=agentes().filter(function(q){return !!fila(q)}).length,prom=(T&&T.promesas!=null&&nG)?T.promesas/nG:null;
+  var P=function(t,ok,ex){out.push({t:t,ok:!!ok,ex:ex})};
+  if(prom!=null&&a.promesas!=null)P('Tienes más promesas que el promedio del equipo ('+fmtF(Math.round(prom))+')',a.promesas>prom,'Tienes '+fmtF(a.promesas)+' promesas; el promedio del equipo es '+fmtF(Math.round(prom))+'.');
+  if(T&&T.pctCumplidas!=null&&a.pct!=null)P('Tu % de cumplidas es mayor que el del equipo ('+n1f(T.pctCumplidas)+' %)',a.pct>T.pctCumplidas,'Tu % de cumplidas es '+n1f(a.pct)+' %; el del equipo, '+n1f(T.pctCumplidas)+' %.');
+  if(a.pagado!=null)P('Tienes más de $1,000,000 pagados',a.pagado>1000000,'Llevas '+fmtMoney0F(a.pagado)+' pagados.');
+  if(T&&T.velocidad&&T.velocidad.pago03!=null&&T.promesas)P('Más de la mitad de las promesas del equipo se pagó en 3 días o menos',T.velocidad.pago03>T.promesas/2,'El equipo pagó '+fmtF(T.velocidad.pago03)+' promesas en 3 días o menos, de '+fmtF(T.promesas)+'.');
+  if(T&&T.ticketPromedio!=null)P('El ticket promedio del equipo supera los $20,000',T.ticketPromedio>20000,'El ticket promedio es '+fmtMoney0F(T.ticketPromedio)+'.');
+  if(T&&T.promesas!=null)P('El equipo tiene más de 5,000 promesas',T.promesas>5000,'El equipo tiene '+fmtF(T.promesas)+' promesas.');
+  if(T&&T.pctVigentes!=null)P('Las promesas vigentes son más del 1 %',T.pctVigentes>1,'Las vigentes son el '+n1f(T.pctVigentes)+' % de las promesas.');
+  if(a.velocidad&&a.velocidad.pago03!=null)P('Tienes más de 50 pagos en 3 días o menos',a.velocidad.pago03>50,'Tienes '+fmtF(a.velocidad.pago03)+' pagos en 3 días o menos.');
+  if(T&&T.cumplidas!=null)P('El equipo cumplió más de 4,000 promesas',T.cumplidas>4000,'El equipo cumplió '+fmtF(T.cumplidas)+' promesas.');
+  if(a.promesas!=null)P('Tienes más de 500 promesas',a.promesas>500,'Tienes '+fmtF(a.promesas)+' promesas.');
+  return out}
+function rondasVFalso(o){
+  var r=rndSemilla(semillaDia(o)+33),items=barajar(vfPoolGmf(o),r);
+  if(items.length<5)return null;
+  var pick=items.slice(0,5),nT=0,i;for(i=0;i<5;i++)if(pick[i].ok)nT++;
+  if(nT===0||nT===5){var need=nT===0;for(i=5;i<items.length;i++){if(items[i].ok===need){pick[4]=items[i];break}}}
+  return pick}
+/* 🧠 Memoria de cifras (memoria, máx 10): 8 cartas, 4 pares
+   (nombre del KPI del equipo ↔ su valor real). Cada pareja +2 (8);
+   +2 extra si terminas con 1 fallo o menos. */
+var MEM_KPIS=[
+  {id:'pct_cumplidas',et:'% promesas cumplidas',f:function(v){return n1f(v)+' %'}},
+  {id:'promesas',et:'Promesas',f:function(v){return fmtF(v)}},
+  {id:'pagado',et:'Monto pagado',f:function(v){return fmtMoney0F(v)}},
+  {id:'prometido',et:'Monto prometido',f:function(v){return fmtMoney0F(v)}},
+  {id:'ticket_promedio',et:'Ticket promedio',f:function(v){return fmtMoney0F(v)}},
+  {id:'gestores',et:'Gestores',f:function(v){return fmtF(v)}}];
+function paresMemoria(o){
+  var r=rndSemilla(semillaDia(o)+35),K=kpiN2();
+  var defs=MEM_KPIS.filter(function(d){return K[d.id]!=null});
+  if(defs.length<4)return null;
+  defs=barajar(defs,r).slice(0,4);
+  var cartas=[];
+  defs.forEach(function(d,i){cartas.push({par:i,txt:d.et});cartas.push({par:i,txt:d.f(K[d.id])})});
+  return {pares:defs.map(function(d){return d.et}),cartas:barajar(cartas,r)}}
+function juegosHtml(o){var j=juegoDe(o),hoy=(j.dias||{})[hoyISO()]||0;
+  var it=function(id,ic,t,d,pts){var ya=yaJugo(o,id);return '<button class="jg'+(ya?' ya':'')+'" data-jg="'+id+'"'+(ya?' disabled':'')+'><span class="jgI">'+ic+'</span><span><b>'+t+'</b><small>'+d+'</small></span><span class="jgP">'+(ya?'✅ hecho':'+'+pts)+'</span></button>'};
+  var h='<div class="jgHead"><div>🎮 <b>'+(j.pts||0)+'</b> puntos de juego<small>Hoy: '+hoy+' / '+JUEGO_TOPE+' · se suman a tus 🪙 de juego ('+monedasDisponibles(o)+' disponibles)</small></div></div>'+relampagoHtml(o)+torneoHtml(o)+'<div class="mjNota">🎯 Misión de hoy: '+esc(misionDia(o).txt)+' · +3 puntos si la cumples. 🔥 Racha de '+rachaDe(j)+' días: +2 a +5 al jugar. 🤝 Reto de equipo: +5 si 3 de tu zona juegan hoy.</div><div id="jgZona">'+
+    it('quiz','🧠','Quiz de la operación','5 preguntas de metas, tus números y tu equipo',25)+
+    it('llamada','🧩','Arma la gestión perfecta','Ordena los pasos de una buena gestión',10)+
+    it('masmenos','📊','¿Quién tiene más?','Adivina quién lleva más en tu zona',10)+
+    it('mejordia','📅','Tu mejor mes','¿En qué mes te fue mejor?',10)+
+    it('subebaja','📈','¿Sube o baja?','¿Subió o bajó de un mes a otro?',10)+
+    it('reloj','⚡','Contrarreloj','5 preguntas, 15 s cada una, +1 si vas rápido',15)+
+    it('adivina','🔢','Adivina el número','¿Cuánto lleva un gestor de tu zona?',10)+
+    it('vfalso','✅','Verdadero o falso','¿Verdad o mentira con tus datos?',10)+
+    it('memoria','🃏','Memoria de cifras','Junta cada cifra con su nombre',10)+'</div><div id="jgLiga"></div>';
+  return h}
+function fichaHtml(o){
+  var h='<button class="vBtn vivoE" id="bVivo">👥 En vivo con tu equipo <small>Trivia, ahorcado, casos… ¡contra tus compañeros!</small></button>';
+  h+=progresoHtml(o)+juegosHtml(o)+tiendaHtml(o)+'<div id="rkBox">'+rankingHtml(o)+'</div>';
+  return h}
+function montarJuegos(o,c,i){
+  var liga=function(){var L=agentes().filter(function(q){return zonaDe(q)===zonaDe(o)}).map(function(q){return [q,juegoDe(q).pts||0]}).filter(function(x){return x[1]>0}).sort(function(x,y){return y[1]-x[1]}).slice(0,5);
+    var el=document.getElementById('jgLiga');if(!el)return;
+    el.innerHTML='<h4>🏆 Liga de tu zona</h4>'+(L.length?L.map(function(x,k){return '<div class="fr"><span class="nm">'+['🥇','🥈','🥉','4.','5.'][k]+' '+esc(nomCorto(x[0]))+(x[0]===o?' (tú)':'')+'</span><span class="gp">🎮 '+x[1]+'</span></div>'}).join(''):'<p class="sub">Todavía nadie juega en tu zona. ¡Sé el primero!</p>')};
+  liga();
+  var refrescar=function(){var cc=ctx();if(cc.refrescarFicha)cc.refrescarFicha()};
+  var fin=function(clave,p,msg){var n0=nivelDe(juegoDe(o).pts).n,d=juegoSuma(o,clave,p),bonos=acreditarBonosR2(o),tot=d;bonos.forEach(function(b){tot+=b.dar;msg+='<br><span class="pgSube">'+b.txt+(b.dar<b.monto?' (tope diario de '+JUEGO_TOPE+')':'')+'</span>'});var BN=acreditarBonos(o),N1=nivelDe(juegoDe(o).pts);
+    if(BN.racha>0){tot+=BN.racha;msg+='<br>🔥 Racha de '+rachaDe(juegoDe(o))+' días: +'+BN.racha+' puntos extra'};
+    if(BN.reto>0){tot+=BN.reto;msg+='<br>🤝 Reto de equipo: +'+BN.reto+' puntos extra'};
+    if(BN.mision>0){tot+=BN.mision;msg+='<br>🎯 Misión del día cumplida: +'+BN.mision+' puntos extra'};
+    if(N1.n>n0)msg+='<br><span class="pgSube">⬆️ ¡Subiste a Rango '+N1.n+' · '+N1.nom+' '+N1.ic+'!</span>';
+    var Z=document.getElementById('jgZona');if(!Z)return;
+    Z.innerHTML='<div class="jgFin"><div style="font-size:2.4rem">'+(p>0?'🎉':'💪')+'</div><b>'+msg+'</b><p>'+(tot>0?'+'+tot+' puntos':'Sin puntos esta vez')+(d<p?' (llegaste al tope de hoy)':'')+'</p><button class="mini" id="jgOtra">Volver a los juegos</button></div>';
+    document.getElementById('jgOtra').onclick=refrescar;var cc=ctx();if(p>0&&cc.celebrar)cc.celebrar(o);liga()};
+  Array.prototype.forEach.call(c.querySelectorAll('[data-jg]'),function(b){b.onclick=function(){var id=b.getAttribute('data-jg'),Z=document.getElementById('jgZona');if(!Z)return;
+    if(id==='quiz'){var Q=preguntasQuiz(o),qi=0,bien=0;var paso=function(){if(qi>=Q.length)return fin('quiz',bien*5,bien+' de '+Q.length+' correctas');var q=Q[qi];
+        Z.innerHTML='<div class="jgQ"><small>Pregunta '+(qi+1)+' de '+Q.length+'</small><b>'+esc(q.t)+'</b>'+q.op.map(function(x,k){return '<button data-op="'+k+'">'+esc(x)+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(bb){bb.onclick=function(){var x=q.op[+bb.getAttribute('data-op')],ok=x===q.ok;if(ok)bien++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(z){z.disabled=true;if(q.op[+z.getAttribute('data-op')]===q.ok)z.className='bien';else if(z===bb)z.className='mal'});
+          document.getElementById('jgEx').innerHTML='<p>'+(ok?'✅ ¡Correcto! ':'❌ ')+esc(q.ex)+'</p><button class="mini" id="jgSig">'+(qi+1<Q.length?'Siguiente ›':'Ver resultado')+'</button>';document.getElementById('jgSig').onclick=function(){qi++;paso()}}})};paso()}
+    if(id==='llamada'){var r=rndSemilla(semillaDia(o)+7),orden=PASOS_GESTION.slice().sort(function(){return r()-.5}),sel=[],intentos=0;
+      var pinta=function(){Z.innerHTML='<div class="jgQ"><b>Toca los pasos en el orden correcto</b><div class="jgSel">'+sel.map(function(s,k){return '<span>'+(k+1)+'. '+esc(s)+'</span>'}).join('')+'</div>'+orden.filter(function(s){return sel.indexOf(s)<0}).map(function(s){return '<button data-ps="'+esc(s)+'">'+esc(s)+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-ps]'),function(bb){bb.onclick=function(){sel.push(bb.getAttribute('data-ps'));if(sel.length<PASOS_GESTION.length)return pinta();
+          var ok=sel.every(function(s,k){return s===PASOS_GESTION[k]});intentos++;if(ok)return fin('llamada',intentos===1?10:5,intentos===1?'¡Perfecta al primer intento!':'¡Lo lograste!');
+          if(intentos>=2)return fin('llamada',0,'El orden era: '+PASOS_GESTION.join(' → '));document.getElementById('jgEx').innerHTML='<p>❌ Casi. Tip: primero se identifica al cliente y antes de despedirte se resume.</p><button class="mini" id="jgSig">Intentar de nuevo</button>';document.getElementById('jgSig').onclick=function(){sel=[];pinta()}}})};pinta()}
+    if(id==='masmenos'){var cand=candidatosMasMenos(o),pool=cand.misma.length>=2?cand.misma:cand.misma.concat(cand.resto),deOtra=cand.misma.length<2;
+      if(pool.length<2){Z.innerHTML='<p class="sub">Aún no hay suficientes gestores con datos en tu zona para jugar.</p>';return}
+      var r2=rndSemilla(semillaDia(o)+3),k=0,bien2=0,N=5,mets=metricasMasMenos();
+      var ronda=function(){if(k>=N)return fin('masmenos',bien2*2,bien2+' de '+N+' aciertos');
+        var met=mets[Math.floor(r2()*mets.length)],x=pool[Math.floor(r2()*pool.length)],y=pool[Math.floor(r2()*pool.length)],guard=0;
+        while((x===y||met.f(fila(x))==null||met.f(fila(y))==null||!met.dif(met.f(fila(x)),met.f(fila(y))))&&guard++<20){y=pool[Math.floor(r2()*pool.length)]}
+        if(x===y||met.f(fila(x))==null||met.f(fila(y))==null){k++;ronda();return}
+        var vx=met.f(fila(x)),vy=met.f(fila(y));
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(k+1)+' de '+N+(deOtra?' · de otra zona (en la tuya hay pocos con datos)':'')+'</small><b>¿Quién tiene más '+esc(met.nom)+'?</b><button data-mm="0">'+esc(nomCorto(x))+'</button><button data-mm="1">'+esc(nomCorto(y))+'</button><div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(bb){bb.onclick=function(){var el=bb.getAttribute('data-mm')==='0'?x:y,otro=el===x?y:x,ok=met.f(fila(el))>=met.f(fila(otro));if(ok)bien2++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(z){z.disabled=true});bb.className=ok?'bien':'mal';
+          document.getElementById('jgEx').innerHTML='<p>'+(ok?'✅ ':'❌ ')+'«'+esc(nomCorto(x))+'» '+esc(met.fmt(vx))+' · «'+esc(nomCorto(y))+'» '+esc(met.fmt(vy))+' · Fuente: gestores · '+met.k+'</p><button class="mini" id="jgSig">Siguiente ›</button>';document.getElementById('jgSig').onclick=function(){k++;ronda()}}})};ronda()}
+    if(id==='mejordia'){var rondasMD=rondasMejorDia(o);if(!rondasMD){Z.innerHTML='<p class="sub">Aún no hay suficientes meses con datos para este juego.</p>';return}
+      var kMD=0,bienMD=0;var rondaMD=function(){if(kMD>=5)return fin('mejordia',bienMD*2,bienMD+' de 5 aciertos');var R=rondasMD[kMD];
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(kMD+1)+' de 5</small><b>¿En qué mes '+(R.personal?'TUVISTE':'tuvo TODO el equipo')+' más '+esc(R.m.et)+'?</b>'+R.ops.map(function(x,k){return '<button data-md="'+k+'">'+esc(x.et)+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-md]'),function(bb){bb.onclick=function(){var elx=+bb.getAttribute('data-md'),ok=elx===R.ok;if(ok)bienMD++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-md]'),function(z){z.disabled=true;if(+z.getAttribute('data-md')===R.ok)z.className='bien';else if(z===bb)z.className='mal'});
+          document.getElementById('jgEx').innerHTML='<p>'+(ok?'✅ ':'❌ ')+R.ops.map(function(x){return esc(x.et)+' · '+R.m.f(x.v)}).join(' · ')+'</p><button class="mini" id="jgSig">Siguiente ›</button>';document.getElementById('jgSig').onclick=function(){kMD++;rondaMD()}}})};rondaMD()}
+    if(id==='subebaja'){var rondasSB=rondasSubeBaja(o);if(!rondasSB){Z.innerHTML='<p class="sub">Aún no hay suficientes meses con datos para este juego.</p>';return}
+      var kSB=0,bienSB=0;var rondaSB=function(){if(kSB>=5)return fin('subebaja',bienSB*2,bienSB+' de 5 aciertos');var R=rondasSB[kSB];
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(kSB+1)+' de 5</small><b>De '+esc(mesCorto(R.de))+' a '+esc(mesCorto(R.a))+', ¿'+(R.personal?'tus':'las del equipo')+' '+esc(R.m.et)+' subieron, bajaron o quedaron igual?</b><button data-sb="subio">📈 Subieron</button><button data-sb="bajo">📉 Bajaron</button><button data-sb="igual">➡️ Igual</button><div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-sb]'),function(bb){bb.onclick=function(){var elx=bb.getAttribute('data-sb'),ok=elx===R.dir;if(ok)bienSB++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-sb]'),function(z){z.disabled=true;if(z.getAttribute('data-sb')===R.dir)z.className='bien';else if(z===bb)z.className='mal'});
+          document.getElementById('jgEx').innerHTML='<p>'+(ok?'✅ ':'❌ ')+esc(mesCorto(R.de))+' · '+R.m.f(R.va)+' → '+esc(mesCorto(R.a))+' · '+R.m.f(R.vb)+'</p><button class="mini" id="jgSig">Siguiente ›</button>';document.getElementById('jgSig').onclick=function(){kSB++;rondaSB()}}})};rondaSB()}
+    if(id==='reloj'){var Q=preguntasQuiz(o),qi=0,pts=0,TJ=15,tok=0;
+      var paso=function(){if(qi>=Q.length)return fin('reloj',pts,pts+' puntos en Contrarreloj (máx 15)');
+        var q=Q[qi],t0=Date.now(),miTok=++tok,iv=null;
+        var quedan=function(){return Math.max(0,TJ-Math.floor((Date.now()-t0)/1000))};
+        Z.innerHTML='<div class="jgQ"><small>Pregunta '+(qi+1)+' de '+Q.length+' · ⏱ <b id="jgT">'+TJ+' s</b></small><div class="pgBar"><i id="jgBar" style="width:100%"></i></div><b>'+esc(q.t)+'</b>'+q.op.map(function(x,k){return '<button data-op="'+k+'">'+esc(x)+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        var cierra=function(){if(iv){clearInterval(iv);iv=null}};
+        var tiempo=function(){var ex=document.getElementById('jgEx');if(!ex||miTok!==tok)return;
+          var qd=quedan(),t=document.getElementById('jgT'),bar=document.getElementById('jgBar');if(t)t.textContent=qd+' s';if(bar)bar.style.width=Math.round(qd/TJ*100)+'%';
+          if(qd<=0){cierra();Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(z){z.disabled=true;if(q.op[+z.getAttribute('data-op')]===q.ok)z.className='bien'});
+            ex.innerHTML='<p>⏱ ¡Tiempo! La correcta era: <b>'+esc(q.ok)+'</b>. '+esc(q.ex)+'</p><button class="mini" id="jgSig">'+(qi+1<Q.length?'Siguiente ›':'Ver resultado')+'</button>';document.getElementById('jgSig').onclick=function(){qi++;paso()}}};
+        iv=setInterval(tiempo,200);
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(bb){bb.onclick=function(){if(miTok!==tok)return;cierra();
+          var seg=(Date.now()-t0)/1000,x=q.op[+bb.getAttribute('data-op')],ok=x===q.ok;if(ok)pts+=seg<=5?3:2;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(z){z.disabled=true;if(q.op[+z.getAttribute('data-op')]===q.ok)z.className='bien';else if(z===bb)z.className='mal'});
+          document.getElementById('jgEx').innerHTML='<p>'+(ok?'✅ ¡Correcto! '+(seg<=5?'(+3 · ¡rapidísimo!)':'(+2)'):'❌ ')+esc(q.ex)+'</p><button class="mini" id="jgSig">'+(qi+1<Q.length?'Siguiente ›':'Ver resultado')+'</button>';document.getElementById('jgSig').onclick=function(){qi++;paso()}}})};paso()}
+    if(id==='adivina'){var rondasAD=rondasAdivina(o);if(!rondasAD){Z.innerHTML='<p class="sub">Aún no hay suficientes gestores con datos para jugar.</p>';return}
+      var kAD=0,bienAD=0;var rondaAD=function(){if(kAD>=5)return fin('adivina',bienAD*2,bienAD+' de 5 aciertos');var R=rondasAD[kAD];
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(kAD+1)+' de 5</small><b>'+esc(R.m.q(nomCorto(R.quien)))+'</b>'+R.ops.map(function(x,k){return '<button data-ad="'+k+'">'+esc(x.t)+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-ad]'),function(bb){bb.onclick=function(){var elx=+bb.getAttribute('data-ad'),ok=elx===R.ok;if(ok)bienAD++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-ad]'),function(z){z.disabled=true;if(+z.getAttribute('data-ad')===R.ok)z.className='bien';else if(z===bb)z.className='mal'});
+          document.getElementById('jgEx').innerHTML='<p>'+(ok?'✅ ':'❌ ')+esc(nomCorto(R.quien))+' · '+R.m.fmt(R.v)+' '+esc(R.m.et)+'</p><button class="mini" id="jgSig">Siguiente ›</button>';document.getElementById('jgSig').onclick=function(){kAD++;rondaAD()}}})};rondaAD()}
+    if(id==='vfalso'){var rondasVF=rondasVFalso(o);if(!rondasVF){Z.innerHTML='<p class="sub">Aún no hay suficientes datos para este juego.</p>';return}
+      var kVF=0,bienVF=0;var rondaVF=function(){if(kVF>=5)return fin('vfalso',bienVF*2,bienVF+' de 5 aciertos');var R=rondasVF[kVF];
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(kVF+1)+' de 5</small><b>'+esc(R.t)+'</b><button data-vf="1">✅ Verdadero</button><button data-vf="0">❌ Falso</button><div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-vf]'),function(bb){bb.onclick=function(){var dije=bb.getAttribute('data-vf')==='1',ok=dije===R.ok;if(ok)bienVF++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-vf]'),function(z){z.disabled=true;if((z.getAttribute('data-vf')==='1')===R.ok)z.className='bien';else if(z===bb)z.className='mal'});
+          document.getElementById('jgEx').innerHTML='<p>'+(ok?'✅ ':'❌ ')+(R.ok?'Verdadero. ':'Falso. ')+esc(R.ex)+'</p><button class="mini" id="jgSig">Siguiente ›</button>';document.getElementById('jgSig').onclick=function(){kVF++;rondaVF()}}})};rondaVF()}
+    if(id==='memoria'){var PM=paresMemoria(o);if(!PM){Z.innerHTML='<p class="sub">Aún no hay suficientes cifras del equipo para este juego.</p>';return}
+      var cartas=PM.cartas,abiertas=[],hechas={},fallos=0,pares=0,bloq=false;
+      var pintaMem=function(){Z.innerHTML='<div class="jgQ"><small>Memoria de cifras · '+pares+' de 4 parejas · '+fallos+(fallos===1?' fallo':' fallos')+'</small><b>Toca dos cartas: junta cada cifra con su nombre</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+cartas.map(function(c,i){var ab=abiertas.indexOf(i)>=0,he=!!hechas[c.par];return '<button data-mem="'+i+'" class="'+(he?'bien':'')+'"'+((ab||he)?' disabled':'')+'>'+((ab||he)?esc(c.txt):'🃏')+'</button>'}).join('')+'</div><div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-mem]'),function(bb){bb.onclick=function(){if(bloq)return;var i=+bb.getAttribute('data-mem');if(abiertas.indexOf(i)>=0||hechas[cartas[i].par])return;abiertas.push(i);
+          if(abiertas.length<2){pintaMem();return}
+          var a2=abiertas[0],b2=abiertas[1];
+          if(cartas[a2].par===cartas[b2].par){hechas[cartas[a2].par]=1;pares++;abiertas=[];if(pares>=4)return fin('memoria',8+(fallos<=1?2:0),'¡Memoria completa! 4 de 4 parejas con '+fallos+(fallos===1?' fallo':' fallos')+(fallos<=1?' · +2 por casi no fallar':''));pintaMem()}
+          else{fallos++;bloq=true;pintaMem();setTimeout(function(){abiertas=[];bloq=false;pintaMem()},850)}}})};
+      pintaMem()}
+
+  }});
+  var cb=c.querySelector('[data-camino]');if(cb)cb.onclick=function(){caminoAbrir(o)};
+  var bv=document.getElementById('bVivo');if(bv)bv.onclick=function(){vInicio()};
+  var rkc=document.getElementById('rkBox');
+  if(rkc){var re=function(){rkc.innerHTML=rankingHtml(o);montarRanking(rkc,o,re)};montarRanking(rkc,o,re)}
+  montarTienda(o,c,refrescar);
+}
+
+/* ---------- objetos-premio, monedas de juego y Patitas ---------- */
+var PRECIOS_PATITAS={controlJ:200,diploma:250,copaV:300,libroJ:350,trofeoL:450,medallaJ:500}; /* 1 moneda de juego = 5 Patitas */
+function objetosJuego(){return [
+  {id:'controlJ',precio:40,ic:'🎮',nom:'Control gamer',tipo:'esc',perm:1,juego:1,req:'jugar 5 días en el mes',ok:function(o){return rkStats(o).dias>=5}},
+  {id:'copaV',precio:60,ic:'🏅',nom:'Copa En vivo',tipo:'esc',perm:1,juego:1,req:'ganar una sala En vivo',ok:function(o){var x=rkStats(o).st.vivo;return !!(x&&x[3])}},
+  {id:'libroJ',precio:70,ic:'📚',nom:'Libro del experto',tipo:'esc',perm:1,juego:1,req:'top 3 del piso en un juego',ok:function(o){return topEnAlgo(o)}},
+  {id:'diploma',precio:50,ic:'🎓',nom:'Diploma enmarcado',tipo:'esc',perm:1,juego:1,req:'llegar a Rango 4 (Jugador)',ok:function(o){return nivelDe(juegoDe(o).pts).n>=4}},
+  {id:'trofeoL',precio:90,ic:'🏟️',nom:'Trofeo de liga',tipo:'esc',perm:1,juego:1,req:'subir a Liga Oro o más',ok:function(o){return ligaMax(o)>=2}},
+  {id:'medallaJ',precio:100,ic:'🥇',nom:'Medalla de campeón',tipo:'esc',perm:1,juego:1,req:'#1 en puntos de juego de su zona',ok:function(o){return rkPos(o,'puntos',zonaDe(o))===1}}
+]}
+function objetoJuegoPorId(id){var L=objetosJuego();for(var i=0;i<L.length;i++)if(L[i].id===id)return L[i];return null}
+function esComprado(o,id){var j=juegoDe(o);return !!((j.compras||{})[id])}
+function monedasJuegoDe(o){var c=ctx(),a=fila(o);if(!a)return 0;
+  var ins=0;if(c.puntosGestor){var p=c.puntosGestor(a);ins=(p==null?0:p)}
+  return ins*40+Math.floor((a.promesas||0)/20)+(juegoDe(o).pts||0)}
+function gastadoMonedas(o){var j=juegoDe(o),t=0;Object.keys(j.compras||{}).forEach(function(id){if(j.compras[id]==='monedas'){var x=objetoJuegoPorId(id);if(x)t+=x.precio}});return t}
+function monedasDisponibles(o){return monedasJuegoDe(o)-gastadoMonedas(o)}
+/* Patitas: SOLO se descuenta del saldo existente. No se acuna, no se
+   toca ultimoPeriodo/ultimosPuntos ni las reglas de ganancia (100 por
+   estrella, tope 750/periodo, idempotente). Se escribe directo en la
+   misma llave que usa el sistema de mascotas (piso.mascotas.gmf.v1). */
+function patitasDe(o){try{if(window.MASCOTAS&&window.MASCOTAS.leerWallet){var w=window.MASCOTAS.leerWallet('gmf');var x=w&&w.porAsesor&&w.porAsesor[loginDe(o)];return x?x.patitas||0:0}}catch(e){}return 0}
+function debitarPatitas(o,monto){try{if(!window.MASCOTAS||!window.MASCOTAS.leerWallet)return {ok:false,motivo:'sin-wallet'};
+  var w=window.MASCOTAS.leerWallet('gmf');if(!w||!w.porAsesor)return {ok:false,motivo:'sin-wallet'};
+  var lg=loginDe(o),x=w.porAsesor[lg];
+  if(!x)x=w.porAsesor[lg]={patitas:0,compradas:[],activa:null,preferida:null,nombres:{},ultimosPuntos:0,ultimoPeriodo:'',celebrar:false};
+  if((x.patitas||0)<monto)return {ok:false,motivo:'falta-dinero',falta:monto-(x.patitas||0),saldo:x.patitas||0};
+  x.patitas-=monto;
+  try{if(typeof localStorage!=='undefined')localStorage.setItem('piso.mascotas.gmf.v1',JSON.stringify(w))}catch(e2){}
+  return {ok:true,saldo:x.patitas}}catch(e){return {ok:false,motivo:'error'}}}
+function comprar(o,id,metodo){var x=objetoJuegoPorId(id);if(!x)return {ok:false,motivo:'no-existe'};
+  if(!x.ok(o))return {ok:false,motivo:'bloqueado'};
+  if(esComprado(o,id))return {ok:false,motivo:'ya-comprado'};
+  var j=juegoDe(o);j.compras=j.compras||{};
+  if(metodo==='patitas'){var pp=PRECIOS_PATITAS[id],r=debitarPatitas(o,pp);if(!r.ok)return r;j.compras[id]='patitas'}
+  else{if(monedasDisponibles(o)<x.precio)return {ok:false,motivo:'falta-dinero',falta:x.precio-monedasDisponibles(o)};j.compras[id]='monedas'}
+  juegoGuarda(o,j);
+  var c=ctx();if(c.ponerObjetos){try{c.ponerObjetos(o)}catch(e){}}
+  return {ok:true,metodo:metodo}}
+function tiendaHtml(o){var h='<div class="rkJ"><div class="kxT">🎁 Premios de juego</div><div class="sub">El requisito desbloquea la compra. Paga con 🪙 de juego o con 🐾 Patitas (1 🪙 = 5 Patitas), como prefieras. Solo lo comprado aparece en tu escritorio.</div>';
+  h+='<div class="sub">Tienes <b>🪙 '+monedasDisponibles(o)+'</b> de juego · <b>🐾 '+patitasDe(o)+'</b> Patitas</div>';
+  objetosJuego().forEach(function(x){var ok=x.ok(o),ya=esComprado(o,x.id),pp=PRECIOS_PATITAS[x.id],saldo=patitasDe(o);
+    h+='<div class="jgShop"><span class="jgI">'+x.ic+'</span><span style="flex:1"><b>'+x.nom+'</b><small>'+(ya?'✓ Comprado con '+(juegoDe(o).compras[x.id]==='patitas'?'🐾 Patitas':'🪙 de juego'):ok?'Desbloqueado: '+x.req:'🔒 '+x.req)+'</small></span>';
+    if(!ya&&ok)h+='<span><button class="mini" data-buy="'+x.id+'" data-met="monedas"'+(monedasDisponibles(o)<x.precio?' disabled':'')+'>🪙 '+x.precio+'</button> <button class="mini" data-buy="'+x.id+'" data-met="patitas"'+(saldo<pp?' disabled':'')+'>🐾 '+pp+'</button>'+(saldo<pp?'<small> · te faltan '+(pp-saldo)+' 🐾</small>':'')+'</span>';
+    else if(!ya)h+='<span><small>🪙 '+x.precio+' · 🐾 '+pp+'</small></span>';
+    h+='</div>'});
+  return h+'<div id="jgTiendaMsg"></div></div>'}
+function montarTienda(o,c,refrescar){Array.prototype.forEach.call(c.querySelectorAll('[data-buy]'),function(b){b.onclick=function(){
+  var r=comprar(o,b.getAttribute('data-buy'),b.getAttribute('data-met'));
+  var m=document.getElementById('jgTiendaMsg');
+  if(r.ok){var cc=ctx();if(cc.aviso)cc.aviso('🎁 ¡Comprado! Ya está en tu escritorio.');if(cc.celebrar)cc.celebrar(o);refrescar()}
+  else if(m){m.innerHTML='<p class="sub">'+(r.motivo==='falta-dinero'?'❌ No te alcanza: te faltan '+(r.falta||'?')+(b.getAttribute('data-met')==='patitas'?' 🐾 Patitas.':' 🪙 de juego.'):r.motivo==='bloqueado'?'🔒 Todavía no cumples el requisito.':'❌ No se pudo comprar.')+'</p>'}
+}})}
+
+/* ---------- Camino de niveles (50 paradas, simplificado GMF) ---------- */
+var CAM_N=5,CAM_TOPE=3500,CAM_UI={amb:'zona'};
+var CAM_COL=['#7cc46b','#4fb3e8','#f2b632','#ff8a3d','#e5534b','#8e5cf7','#19b5c9','#3d8bfd','#d1345b','#e0a800'];
+var CAM_TXT=['¡Aquí empieza tu camino! Cada partida te acerca a la siguiente parada.','Juega un poquito cada día: la racha te lleva más lejos.','¡Ya eres Practicante! El Quiz es tu mejor amigo.','Rango Jugador: aquí ya dominas tu zona.','¡Jugador Pro! Reta a tu equipo En vivo.','Especialista: ayuda a un compañero a subir.','¡Experto! Pocos llegan hasta aquí.','Mentor: tu ejemplo jala al equipo.','¡Maestro! Ya casi eres leyenda.','Leyenda del piso. ¡Felicidades!'];
+function camFin(i){return NIV_J[i+1]?NIV_J[i+1][0]:CAM_TOPE}
+function camParada(xp){xp=xp||0;var i=nivelDe(xp).n-1,a=NIV_J[i][0],b=camFin(i);return Math.min(NIV_J.length*CAM_N-1,i*CAM_N+Math.min(CAM_N-1,Math.floor((xp-a)/(b-a)*CAM_N)))}
+function camXP(s){var i=Math.floor(s/CAM_N),r=s%CAM_N;if(i>=NIV_J.length)return CAM_TOPE;var a=NIV_J[i][0],b=camFin(i);return Math.ceil(a+(b-a)*r/CAM_N)}
+function camColor(o){var c=ctx(),ropa=0;try{if(c.avatarDe2)ropa=c.avatarDe2(o).ropa|0}catch(e){}return ['#ff8a3d','#3d8bfd','#3fb56b','#8e5cf7','#f06292','#f2b632','#2ab3b8','#9aa7ff'][ropa%8]}
+function camIni(o){var a=fila(o);if(!a)return '?';if(a.nombre){var n=String(a.nombre).split(' ');return (n[0].charAt(0)+(n[1]||'').charAt(0)).toUpperCase()}return 'G'+String(a.gestorId||'').slice(-2)}
+function caminoAbrir(o){var c=document.getElementById('camino');if(!c){c=document.createElement('section');c.id='camino';c.className='camino';c.setAttribute('aria-label','Camino de rangos');document.body.appendChild(c)}c.hidden=false;
+  var camp=o&&CAM_UI.amb==='zona'?zonaDe(o):'',P={},tot=NIV_J.length*CAM_N,W=360,paso=74,H=tot*paso+150;
+  agentes().forEach(function(q){if(!fila(q)||(camp&&zonaDe(q)!==camp))return;var xp=juegoDe(q).pts||0;if(!xp&&q!==o)return;var s=camParada(xp);(P[s]=P[s]||[]).push(q)});
+  var X=function(s){return W/2+Math.sin(s*.85)*W*.28},Y=function(s){return H-90-s*paso};
+  var g='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Mapa de rangos">';
+  for(var i=0;i<NIV_J.length;i++){var y0=Y(i*CAM_N+CAM_N-1)-paso/2,y1=Y(i*CAM_N)+paso/2;g+='<rect x="0" y="'+y0+'" width="'+W+'" height="'+(y1-y0)+'" fill="'+CAM_COL[i]+'" opacity=".16"/>'}
+  var d='';for(var s=0;s<tot;s++)d+=(s?' L':'M')+X(s).toFixed(1)+' '+Y(s);
+  g+='<path d="'+d+'" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><path d="'+d+'" fill="none" stroke="#e9d9bf" stroke-width="5" stroke-dasharray="2 10" stroke-linecap="round"/>';
+  var mio=o?camParada(juegoDe(o).pts):-1;
+  for(s=0;s<tot;s++){var lv=Math.floor(s/CAM_N),x=X(s),y=Y(s),hecho=s<=mio,col=CAM_COL[lv],L=P[s]||[];
+    if(s%CAM_N===0){var izq=x>W/2,bx=izq?14:W-150;
+      g+='<g class="camMundo"><rect x="'+bx+'" y="'+(y-62)+'" width="136" height="44" rx="12" fill="#fff" stroke="'+col+'" stroke-width="3"/><text x="'+(bx+68)+'" y="'+(y-44)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#0B1F3A">'+NIV_J[lv][2]+' Rango '+(lv+1)+'</text><text x="'+(bx+68)+'" y="'+(y-28)+'" text-anchor="middle" font-size="12" fill="'+col+'" font-weight="800">'+NIV_J[lv][1]+'</text></g>'}
+    g+='<g class="camP" data-s="'+s+'"><circle cx="'+x+'" cy="'+y+'" r="19" fill="'+(hecho?col:'#fff')+'" stroke="'+(hecho?'#fff':col)+'" stroke-width="4"/><text x="'+x+'" y="'+(y+5)+'" text-anchor="middle" font-size="14" font-weight="800" fill="'+(hecho?'#fff':'#5a4a3a')+'">'+(s+1)+'</text>'+(s%CAM_N===CAM_N-1?'<text x="'+(x+15)+'" y="'+(y-13)+'" font-size="13">⭐</text>':'')+'</g>';
+    var otros=L.filter(function(q){return q!==o}),lado=x>W/2?-1:1;
+    otros.slice(0,3).forEach(function(q,k){var cx=x+lado*(36+k*22),cy=y+(k%2?6:-6);g+='<g class="camA" data-s="'+s+'"><circle cx="'+cx+'" cy="'+cy+'" r="13" fill="'+camColor(q)+'" stroke="#fff" stroke-width="2.5"/><text x="'+cx+'" y="'+(cy+4)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">'+esc(camIni(q))+'</text></g>'});
+    if(otros.length>3)g+='<text class="camA" data-s="'+s+'" x="'+(x+lado*(36+3*22))+'" y="'+(y+4)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#0B1F3A">+'+(otros.length-3)+'</text>';
+    if(s===mio)g+='<g class="camYo"><circle cx="'+x+'" cy="'+(y-34)+'" r="17" fill="'+camColor(o)+'" stroke="#00B3B8" stroke-width="4"/><text x="'+x+'" y="'+(y-29)+'" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">'+esc(camIni(o))+'</text><text x="'+x+'" y="'+(y-56)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#0B1F3A">TÚ</text></g>'}
+  g+='</svg>';
+  var xp=o?juegoDe(o).pts||0:0,sig=mio+1<tot?camXP(mio+1):0,n=0;Object.keys(P).forEach(function(k){n+=P[k].length});
+  var h='<div class="camTop"><button class="x" id="camX" aria-label="Cerrar">✕</button><b>🗺️ Camino de rangos</b><small>'+(o?(sig?'Vas en la parada <b>'+(mio+1)+'</b> · te faltan <b>'+(sig-xp)+' XP</b> para la '+(mio+2):'¡Llegaste al final del camino!'):n+' gestores en el camino')+'</small>'+
+    (o?'<div class="rkAmb"><button data-cama="zona" class="'+(CAM_UI.amb==='zona'?'on':'')+'">Mi zona</button><button data-cama="todo" class="'+(CAM_UI.amb!=='zona'?'on':'')+'">Todo el piso</button></div>':'')+'</div>';
+  c.innerHTML=h+'<div class="camMapa">'+g+'</div><div class="camInfo" id="camInfo" hidden></div>';
+  document.getElementById('camX').onclick=function(){c.hidden=true};
+  c.querySelectorAll('[data-cama]').forEach(function(b){b.onclick=function(){CAM_UI.amb=b.getAttribute('data-cama');caminoAbrir(o)}});
+  c.querySelectorAll('[data-s]').forEach(function(e){e.onclick=function(){var s=+e.getAttribute('data-s'),L=P[s]||[],lv=Math.floor(s/CAM_N),inf=document.getElementById('camInfo');inf.hidden=false;
+    inf.innerHTML='<button class="x" aria-label="Cerrar">✕</button><b>Parada '+(s+1)+' · '+NIV_J[lv][2]+' '+NIV_J[lv][1]+'</b><small>desde '+camXP(s)+' XP · '+esc(CAM_TXT[lv])+'</small>'+(L.length?'<div class="camGente">'+L.map(function(q){var j=juegoDe(q);return '<span><i style="background:'+camColor(q)+'">'+esc(camIni(q))+'</i>'+esc(nomCorto(q))+(q===o?' (tú)':'')+'<small>Zona '+esc(zonaDe(q))+' · '+(j.pts||0)+' XP · '+LIGAS[ligaEf(q,lunesDe(hoyISO()))][1]+'</small></span>'}).join('')+'</div>':'<div class="sub">Nadie en esta parada todavía.</div>');
+    inf.querySelector('.x').onclick=function(){inf.hidden=true}}});
+  var m=c.querySelector('.camMapa'),yy=Y(Math.max(0,mio));setTimeout(function(){var sv=m.querySelector('svg'),k=sv.getBoundingClientRect().width/W;c.scrollTop=Math.max(0,m.offsetTop+yy*k-c.clientHeight*.55)},30)}
+
+/* ---------- En vivo (multijugador) ---------- */
+function $(id){return document.getElementById(id)}
+function vGuia(txt){return '<div class="vGuia">'+txt+'</div>'}
+var VIVO={sala:null,host:false,est:null,pol:null,off:0,clave:'',loc:{},tic:null,revelando:0};
+var VIVO_COL=['#e5484d','#2f6fde','#e0a100','#2a9d50'],VIVO_FIG=['▲','◆','●','■'];
+var VIVO_JUEGOS=[
+  {k:'trivia',ic:'🏆',nom:'Trivia de la operación',d:'Preguntas tipo Kahoot: metas, KPIs y protocolo. Gana el que contesta bien y más rápido.'},
+  {k:'casos',ic:'🎧',nom:'¿Qué le respondes?',d:'Casos reales de promesas y pagos: elige la mejor respuesta.'},
+  {k:'ahorcado',ic:'🔤',nom:'Ahorcado de casos',d:'Lee el caso del cliente y adivina la palabra clave letra por letra.'},
+  {k:'orden',ic:'🧩',nom:'Arma el proceso',d:'Ordena los pasos de una gestión, una promesa de pago o una aclaración.'},
+  {k:'quien',ic:'🤝',nom:'¿Quién es quién?',d:'Conoce a tu equipo: ¿quién es de qué zona, quién es mentor, quién pagó más?'},
+  {k:'mixto',ic:'🎲',nom:'Mixto',d:'Un poco de todo.'}];
+var BANCO_GMF=[
+  ['Antes de dar información de la cuenta debes…','Validar la identidad del cliente',['Ofrecer un producto','Pedir el pago','Transferir a supervisor'],'Sin validación no se da información: es seguridad del cliente.',1,'Glosario GMF'],
+  ['El cliente promete pagar el viernes y no paga: eso es una promesa…','Vencida',['Parcial','Cumplida','Vigente'],'Vencida = prometió y no pagó nada.',1,'Glosario GMF · vencida = prometió y no pagó nada'],
+  ['¿Para qué sirve el folio que le das al cliente?','Para dar seguimiento a su caso',['Para cobrarle más','Para cerrar la llamada','Para nada'],'Con el folio el cliente puede preguntar por su caso.',1,'Glosario GMF'],
+  ['Al acordar una promesa de pago, ¿qué debe quedar claro?','Monto y fecha del pago',['Solo el monto','Solo la fecha','El nombre del gestor'],'Sin monto y fecha claros no hay promesa que seguir.',1,'Glosario GMF · sin monto y fecha no hay promesa'],
+  ['Si el cliente dice que ya pagó pero sigue apareciendo el adeudo, ¿qué haces?','Reviso el pago con él y lo registro',['Le digo que fue error del sistema','Le pido que pague otra vez','Lo transfiero sin revisar'],'Validar el pago evita cobrar dos veces.',2,'Glosario GMF'],
+  ['¿Qué significa que una promesa esté VIGENTE?','Prometió pagar y aún no llega la fecha',['Prometió y ya venció','Pagó todo','Canceló la promesa'],'Vigente = prometió y aún no llega la fecha.',1,'totales · vigentes=16'],
+  ['¿Qué es el ticket promedio?','Pagado entre pagos del equipo',['Prometido entre promesas','Pagado entre gestores','Vencido entre pagos'],'Ticket promedio = pagado entre pagos.',3,'totales · ticketPromedio=pagado/pagos'],
+  ['¿Qué pesa más: una vencida o una parcial?','La vencida: no pagó nada',['La parcial: pagó poco','Pesan igual','La vigente'],'La vencida no pagó nada; la parcial al menos pagó una parte.',3,'Glosario GMF'],
+  ['¿Qué hay que hacer con una promesa parcial?','Darle seguimiento hasta completarla',['Darle por cumplida','Olvidarla','Cobrarle de más'],'La parcial se cobra en parte: hay que darle seguimiento.',1,'Glosario GMF'],
+  ['¿Qué es el monto prometido?','Lo que los clientes prometieron pagar',['Lo que ya pagaron','Lo que se venció','Lo que cobra el gestor'],'Prometido es lo acordado; pagado es lo que sí llegó.',1,'totales · prometido'],
+  ['¿Qué es la recuperación del monto?','Pagado entre prometido',['Promesas entre pagos','Vencido entre prometido','Pagos entre gestores'],'Recuperación = pagado entre prometido.',2,'totales · pagado/prometido=77,5 %'],
+  ['¿Cuál es la meta de Cumplimiento de promesas?','80 %',['70 %','60 %','90 %'],'La meta es 80 %.',1,'MISIONES · Cumplimiento ≥ 80 %'],
+  ['¿Cuál es la meta de Recuperación del monto?','75 %',['60 %','90 %','50 %'],'La meta es 75 % del monto prometido.',1,'MISIONES · Recuperación ≥ 75 %'],
+  ['¿Cuál es la meta de Velocidad de pago (≤3 días)?','78,5 %',['60 %','90 %','50 %'],'La meta es 78,5 % de los pagos en 3 días o menos.',1,'MISIONES · Velocidad ≥ 78,5 %'],
+  ['¿Cuál es el tope de promesas Parciales?','8,65 %',['15 %','5 %','20 %'],'Parcial = pagó menos del 90 %; el tope es 8,65 %.',1,'MISIONES · Parciales ≤ 8,65 % (mediana de 26 elegibles)'],
+  ['¿Cuál es el tope de Vencido sin pago?','20 % del prometido',['10 % del prometido','30 % del prometido','5 % del prometido'],'El vencido debe ser 20 % o menos de lo prometido.',1,'MISIONES · Vencido ≤ 20 % del prometido'],
+  ['Una promesa es CUMPLIDA cuando el cliente pagó…','90 % o más de lo prometido',['cualquier cantidad','50 % o más','el 100 % exacto'],'Cumplida = ≥ 90 %; parcial = < 90 %.',1,'Glosario GMF · cumplida = pagó ≥ 90 %'],
+  ['¿Cuál es el ticket promedio del equipo?','$19.434,35',['$15.000,00','$25.000,00','$10.000,00'],'Ticket promedio del equipo en el periodo.',2,'totales · ticketPromedio=$19.434,35 (foto 2 dic)'],
+  ['¿Cuántas promesas trae el equipo en total?','5.582',['4.000','6.500','3.200'],'Promesas del periodo en GMF.',2,'totales · promesas=5.582 (foto 2 dic)'],
+  ['¿Cuántos pagos hizo el equipo en el periodo?','4.492',['3.000','5.500','2.800'],'Pagos confirmados del periodo.',2,'totales · pagos=4.492 (foto 2 dic)'],
+  ['¿Cuál es el % de cumplidas de todo el equipo?','70 %',['80 %','60 %','50 %'],'El equipo está en 70 %; la meta por gestor es 80 %.',1,'totales · pctCumplidas=70 % (foto 2 dic)'],
+  ['¿Qué % de los pagos del equipo llegó en 3 días o menos?','51,6 %',['78,5 %','70 %','40 %'],'El equipo está en 51,6 %; la meta es 78,5 %.',2,'totales · pctCumplidas03=51,6 % (foto 2 dic)'],
+];
+var CASOS_GMF=[
+  ['El cliente dice: "No reconozco ese cobro". ¿Qué haces primero?','Valido su identidad y reviso el movimiento con él',['Le digo que fue él','Lo transfiero a cobranza','Le pido que vaya a sucursal'],'Validar, revisar y, si procede, levantar una aclaración con folio.',1,'Glosario GMF'],
+  ['"Me quedé sin trabajo, no puedo pagar". ¿Qué le ofreces?','Un plan de pago acorde a lo que sí puede',['Que pague todo hoy','Nada, que espere','Un descuento que no existe'],'Un plan realista se cumple; una promesa imposible se vence.',2,'Glosario GMF'],
+  ['"Ya pagué pero sigue apareciendo". ¿Qué haces?','Reviso el pago y lo dejo registrado',['Le cobro de nuevo','Le digo que se equivoca','Cuelgo la llamada'],'Revisar evita el doble cobro y la molestia.',2,'Glosario GMF'],
+  ['"Quiero un descuento o no pago". ¿Qué respondes?','Reviso qué opciones reales hay para su caso',['Le doy el descuento que pida','Le digo que no se puede sin revisar','Lo transfiero de inmediato'],'Cada caso tiene opciones distintas; hay que revisarlas antes de prometer.',2,'Glosario GMF'],
+  ['"¡Páseme a su supervisor!" ¿Qué respondes?','"Con gusto; antes déjeme intentar resolverlo yo"',['"No se puede"','Transfiero sin decir nada','"Él está ocupado"'],'Muchas veces puedes resolverlo tú; si no, escalas con contexto.',2,'Glosario GMF'],
+  ['El cliente promete pagar el viernes. ¿Qué anotas?','Monto y fecha, y lo dejo en seguimiento',['Solo que prometió','Nada, me acuerdo','Solo la fecha'],'Sin monto y fecha no se puede dar seguimiento a la promesa.',1,'Glosario GMF'],
+  ['"Me cobran de más". ¿Qué haces primero?','Escucho el caso y reviso el monto con él',['Le digo que está mal','Le pido el comprobante y cuelgo','Lo mando a sucursal'],'Escuchar y revisar: a veces es un parcial no registrado.',2,'Glosario GMF'],
+  ['El cliente no entiende su fecha de pago. ¿Cómo lo explicas?','Con palabras sencillas y un ejemplo de su cuenta',['Le leo el contrato','Le digo que lea su estado','Uso términos técnicos'],'Explicar simple evita que vuelva a llamar y que se venza.',1,'Glosario GMF'],
+  ['«Me cobran intereses que no reconozco». ¿Qué haces?','Reviso el adeudo con él y le explico cada cargo',['Le digo que está mal','Le pido que pague sin revisar','Lo mando a sucursal'],'Escuchar y revisar: a veces es un parcial no registrado.',2,'Glosario GMF'],
+  ['El cliente paga pero no le llega el comprobante. ¿Qué haces?','Reviso el pago y le confirmo el folio',['Le cobro de nuevo','Le digo que se equivoca','Cuelgo la llamada'],'Revisar evita el doble cobro y la molestia.',1,'Glosario GMF'],
+  ['«Quiero cambiar mi fecha de pago». ¿Qué haces?','Reviso si se puede y acuerdo la nueva fecha',['Le digo que no se puede sin revisar','Cambio la fecha sin registrar','Lo transfiero de inmediato'],'Cada caso tiene opciones distintas; hay que revisarlas antes de prometer.',1,'Glosario GMF'],
+  ['El cliente dice que otro gestor le prometió un descuento. ¿Qué haces?','Reviso lo registrado y no prometo lo que no existe',['Le doy el descuento que pida','Le digo que miente','Lo transfiero sin revisar'],'Prometer lo que no existe rompe la confianza.',2,'Glosario GMF']];;
+var AHORCADO_GMF=[
+  ['El cliente promete pagar una cantidad en una fecha: eso es una…','PROMESA'],['Lo que el cliente ya pagó de su adeudo es lo…','PAGADO'],
+  ['Prometió pagar y no pagó nada: quedó…','VENCIDO'],['Pagó el 90 % o más de lo prometido: quedó…','CUMPLIDA'],
+  ['Pagó menos del 90 % de lo prometido: quedó…','PARCIAL'],['La persona que gestiona la cobranza es el…','GESTOR'],
+  ['Acuerdo de pagos en parcialidades con el cliente…','CONVENIO'],['Monto promedio por pago del equipo…','TICKET'],
+  ['Porcentaje del monto prometido que se cobró…','RECUPERACION'],['Pagos que llegan en 3 días o menos…','VELOCIDAD'],
+  ['Número que le das al cliente para seguimiento…','FOLIO'],['Antes de dar información validas su…','IDENTIDAD'],
+  ['"Lamento lo que le pasó" es mostrar…','EMPATIA'],['El cliente quiere cancelar y lo convences de quedarse: eso es…','RETENCION'],
+  ['Al cerrar lo mejor es resumir y…','CONFIRMAR'],['La gestión de cobro de GMF es la…','COBRANZA'],
+  ['Prometió pagar y aún no llega la fecha: está…','VIGENTE'],['Prometió y no pagó nada: quedó…','INCUMPLIDA'],
+  ['Lo que los clientes prometieron pagar es lo…','PROMETIDO'],['El trabajo de cobrar cuentas vencidas es la…','GESTION'],
+  ['Acuerdo de pagos en parcialidades con el cliente…','PLAN'],['Dar seguimiento a una promesa hasta completarla es su…','SEGUIMIENTO']];
+var PROCESOS_GMF=[
+  ['Arma la gestión perfecta',['👋 Saludo e identificarte','🪪 Validar identidad','❓ Sondeo: ¿qué debe y qué puede pagar?','🛠 Ofrecer el plan de pago','🔁 Resumir y confirmar','🙏 Cierre y despedida']],
+  ['Promesa de pago',['👂 Escuchar al cliente','🪪 Validar identidad','💰 Acordar el monto','📅 Acordar la fecha','📝 Registrar y dar seguimiento']],
+  ['Aclaración de un cargo',['👂 Escuchar el caso','🪪 Validar identidad','🔎 Revisar el movimiento','📝 Levantar la aclaración','📅 Dar folio y plazo de respuesta']],
+  ['Cliente molesto',['🤐 Escuchar sin interrumpir','💛 Mostrar empatía','🙏 Disculparse','🛠 Resolver','✅ Confirmar que quedó bien']],
+  ['Convenio de pago',['🔎 Revisar el adeudo','💡 Ofrecer opciones de pago','🤝 Acordar las parcialidades','📅 Confirmar fechas','📝 Registrar el convenio']],
+  ['Vigente en seguimiento',['👂 Escuchar al cliente','📅 Confirmar la fecha de pago','📝 Registrar el seguimiento','🔁 Confirmar el acuerdo']],
+  ['Cliente que paga parcial',['💰 Confirmar lo que sí pagó','📅 Acordar fecha para el resto','📝 Registrar la parcialidad','🔁 Confirmar el acuerdo','📅 Dar seguimiento'] ]];
+function vOrdDif(a){var g={1:[],2:[],3:[]};a.forEach(function(x){var d=x[4]||2;(g[d]=g[d]||[]).push(x)});var p1=vMez(g[1]||[]),p2=vMez(g[2]||[]),p3=vMez(g[3]||[]),out=[],i1=0,i2=0,i3=0;while(out.length<a.length){var nn=out.length;if(i1<p1.length)out.push(p1[i1++]);if(i1<p1.length)out.push(p1[i1++]);if(i2<p2.length)out.push(p2[i2++]);if(i2<p2.length)out.push(p2[i2++]);if(i3<p3.length)out.push(p3[i3++]);if(out.length===nn)break}return out}
+function vivoEquipoGMF(){var c=ctx(),D=null;try{D=c.DATA?c.DATA():null}catch(e){}var T=D?D.totales:null;if(!T)return [];var out=[];
+  if(T.pagos)out.push(['¿Cuántos pagos hizo el equipo en el periodo?',fmtF(T.pagos),numOpts(T.pagos,fmtF).slice(1),'Pagos confirmados del periodo.',2,'totales.pagos='+fmtF(T.pagos)]);
+  if(T.cumplidas)out.push(['¿Cuántas promesas cumplidas trae el equipo?',fmtF(T.cumplidas),numOpts(T.cumplidas,fmtF).slice(1),'Cumplida = pagó 90 % o más de lo prometido.',2,'totales.cumplidas='+fmtF(T.cumplidas)]);
+  if(T.parciales!=null)out.push(['¿Cuántas promesas parciales trae el equipo?',fmtF(T.parciales),numOpts(T.parciales,fmtF).slice(1),'Parcial = pagó menos del 90 % de lo prometido.',3,'totales.parciales='+fmtF(T.parciales)]);
+  if(T.vigentes!=null)out.push(['¿Cuántas promesas vigentes trae el equipo?',fmtF(T.vigentes),numOpts(T.vigentes,fmtF).slice(1),'Vigente = prometió y aún no llega la fecha.',1,'totales.vigentes='+fmtF(T.vigentes)]);
+  if(T.incumplidas)out.push(['¿Cuántas promesas incumplidas trae el equipo?',fmtF(T.incumplidas),numOpts(T.incumplidas,fmtF).slice(1),'Incumplida = prometió y no pagó nada.',2,'totales.incumplidas='+fmtF(T.incumplidas)]);
+  if(T.prometido)out.push(['¿Cuánto prometieron pagar los clientes en total?',fmtMoney0F(T.prometido),numOpts(T.prometido,fmtMoney0F).slice(1),'Monto prometido del periodo.',2,'totales.prometido='+fmtMoney0F(T.prometido)]);
+  if(T.pagado)out.push(['¿Cuánto pagaron los clientes en total?',fmtMoney0F(T.pagado),numOpts(T.pagado,fmtMoney0F).slice(1),'Monto pagado del periodo.',2,'totales.pagado='+fmtMoney0F(T.pagado)]);
+  if(T.vencido)out.push(['¿Cuánto quedó vencido sin pago?',fmtMoney0F(T.vencido),numOpts(T.vencido,fmtMoney0F).slice(1),'Vencido = prometió y no pagó nada.',3,'totales.vencido='+fmtMoney0F(T.vencido)]);
+  if(T.prometido&&T.pagado){var rec=100*T.pagado/T.prometido;out.push(['¿Qué % del monto prometido se recuperó?',n1f(rec)+' %',['75 %','60 %','90 %'],'Recuperación = pagado entre prometido.',3,'totales · pagado/prometido='+n1f(rec)+' %'])}
+  return out}
+function vMez(a,r){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor((r||Math.random)()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function vObf(s){var k='piso3d',o=[];s=String(s);for(var i=0;i<s.length;i++)o.push(s.charCodeAt(i)^k.charCodeAt(i%k.length));return o.join('.')}
+function vDes(x){if(!x)return '';var k='piso3d';return String(x).split('.').map(function(n,i){return String.fromCharCode(+n^k.charCodeAt(i%k.length))}).join('')}
+function vOp(t,ok,mal,ex,d){var ops=vMez([ok].concat(mal));return {p:{tipo:'op',t:t,ops:ops,d:d||20,x:vObf(ex||'')},c:ops.indexOf(ok)}}
+function genVivo(k,n){var out=[];
+  var tri=function(){return vOrdDif(BANCO_GMF.concat(vivoEquipoGMF())).map(function(q){return vOp(q[0],q[1],q[2],q[5]?q[3]+' · Fuente: '+q[5]:q[3])})};
+  var cas=function(){return vMez(CASOS_GMF).map(function(q){return vOp('🎧 '+q[0],q[1],q[2],q[5]?q[3]+' · Fuente: '+q[5]:q[3],25)})};
+  var ahor=function(){return vMez(AHORCADO_GMF).map(function(q){var w=q[1];return {p:{tipo:'ahorcado',t:q[0],n:w.replace(/[A-ZÑ]/g,'_'),x:vObf(w),d:50},c:w}})};
+  var ord=function(){return vMez(PROCESOS_GMF).map(function(q){var it=vMez(q[1]);return {p:{tipo:'orden',t:'🧩 Ordena los pasos: '+q[0],items:it,d:40},c:q[1].map(function(s){return it.indexOf(s)})}})};
+  var qui=function(){var c=ctx(),L=agentes().filter(function(o){var a=fila(o);return a&&a.nombre&&(a.promesas||0)>0}),Q=[],nm=function(o){return String(fila(o).nombre).split(' ').slice(0,2).join(' ')};
+    if(L.length<5)return Q;var zonas=['A','B','C'];
+    vMez(L).slice(0,4).forEach(function(o){Q.push(vOp('¿En qué zona trabaja '+nm(o)+'?', 'Zona '+zonaDe(o), vMez(zonas.filter(function(z){return z!==zonaDe(o)})).map(function(z){return 'Zona '+z}).concat(['En todas']),'¡Salúdalo en el piso! Fuente: gestores · zona'))});
+    var top=L.slice().sort(function(a,b){return (fila(b).pagado||0)-(fila(a).pagado||0)})[0];if(top)Q.push(vOp('¿Quién pagó más este mes?',nm(top),vMez(L.filter(function(o){return o!==top})).slice(0,3).map(nm),nm(top)+' lleva '+fmtMoney0F(fila(top).pagado)+' pagado. Fuente: gestores · pagado'));
+    var topP=L.slice().sort(function(a,b){return (fila(b).promesas||0)-(fila(a).promesas||0)})[0];if(topP)Q.push(vOp('¿Quién tiene más promesas este mes?',nm(topP),vMez(L.filter(function(o){return o!==topP})).slice(0,3).map(nm),nm(topP)+' lleva '+fmtF(fila(topP).promesas)+' promesas. Fuente: gestores · promesas'));
+    if(c.esMentor){var M=L.filter(function(o){try{return c.esMentor(o)}catch(e){return false}});if(M.length){var y=vMez(M)[0];Q.push(vOp('¿Quién es mentor del equipo?',nm(y),vMez(L.filter(function(o){return o!==y})).slice(0,3).map(nm),'Felicítalo en el piso 🦸 · Fuente: piso · esMentor'))}}
+    if(c.puntosGestor){var I=L.filter(function(o){var p=c.puntosGestor(fila(o));return p!=null&&p>=3});if(I.length){var z=vMez(I)[0];Q.push(vOp('¿Quién tiene 3 insignias o más?',nm(z),vMez(L.filter(function(o){var p=c.puntosGestor(fila(o));return p==null||p<3})).slice(0,3).map(nm),'Tiene '+(c.puntosGestor(fila(z))||0)+' insignias 🏅 · Fuente: MISIONES · puntos'))}}
+    return vMez(Q)};
+  if(k==='trivia')out=tri().slice(0,n);else if(k==='casos')out=cas().slice(0,n);else if(k==='ahorcado')out=ahor().slice(0,n);else if(k==='orden')out=ord().slice(0,Math.min(n,5));else if(k==='quien')out=qui().slice(0,n);
+  else out=vMez(tri().slice(0,3).concat(cas().slice(0,2),ahor().slice(0,2),ord().slice(0,1),qui().slice(0,2))).slice(0,n);
+  return {P:out.map(function(x){return x.p}),C:out.map(function(x){return x.c})}}
+function esAsesorVivo(){var c=ctx();return !!(c.esAsesor&&c.esAsesor()&&c.YO&&c.YO()>=0)}
+function yoVivo(){var c=ctx();
+  if(esAsesorVivo()){var o=agentes()[c.YO()],a=fila(o),av={ropa:0,piel:0,pelo:0};try{if(c.avatarDe2)av=c.avatarDe2(o,true)||av}catch(e){}
+    return {login:loginDe(o),codigo:c.codigoAcceso?c.codigoAcceso(a):'',nombre:nomCorto(o),campana:'Zona '+zonaDe(o),av:{ropa:av.ropa,piel:av.piel,pelo:av.pelo},o:o}}
+  return {login:'supervisor',nombre:'Supervisor',sup:true}}
+function vApi(b){var y=yoVivo(),h={'content-type':'application/json'};b.login=y.login;b.codigo=y.codigo;
+  /* GMF: el CREADOR de la sala es el anfitrion, sin llave. El servidor
+     registra host_login en la creacion y solo ese login avanza la sala.
+     Como supervisor, el codigo es el derivado por hash de
+     'gmf|supervisor' (codigoAcceso('gmf','supervisor') del servidor):
+     el cliente lo calcula con su codigoAcceso sobre {gestorId:'supervisor'}. */
+  if(y.sup){var c=ctx();if(c.codigoAcceso)b.codigo=c.codigoAcceso({gestorId:'supervisor'})}
+  if(b.accion==='crear'||b.accion==='unir')b.tablero='gmf';
+  return fetch(API_SALA,{method:'POST',headers:h,body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Error '+r.status);return j})})}
+function vGet(){var y=yoVivo();return fetch(API_SALA+'?sala='+VIVO.sala+'&login='+encodeURIComponent(y.login)+'&_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})}
+function vCaja(){var c=$('vivo');if(!c){c=document.createElement('section');c.id='vivo';c.className='vivo';c.setAttribute('aria-label','Juego en vivo');document.body.appendChild(c)}c.hidden=false;return c}
+function vCerrar(){clearInterval(VIVO.pol);clearInterval(VIVO.tic);VIVO.sala=null;VIVO.est=null;VIVO.clave='';var c=$('vivo');if(c)c.hidden=true}
+function vIni(n){return (n||'?').split(' ').map(function(w){return w[0]}).slice(0,2).join('')}
+function vChip(j,i){var col=['#ff8a3d','#3d8bfd','#3fb56b','#8e5cf7','#f06292','#f2b632','#2ab3b8','#9aa7ff'][(j.av&&j.av.ropa)||i%8];return '<span class="vChip"><i style="background:'+col+'">'+esc(vIni(j.nombre))+'</i>'+esc(j.nombre)+(j.campana?'<small>'+esc(j.campana)+'</small>':'')+'</span>'}
+function vInicio(msg){var c=vCaja(),y=yoVivo();VIVO.sala=null;
+  var h='<button class="x" id="vX" aria-label="Cerrar">✕</button><h2>🎮 En vivo con tu equipo</h2>'+vGuia('¡Juguemos juntos! Entra con el código que te den o crea tu sala. Gana quien contesta <b>bien y más rápido</b>; los primeros lugares se llevan 🪙.');
+  if(msg)h+='<div class="alerta">'+esc(msg)+'</div>';
+  if(!y.sup)h+='<div class="vUnir"><input id="vCod" maxlength="4" placeholder="CÓDIGO" autocomplete="off" aria-label="Código de la sala"><button class="mini" id="vEntra">Entrar</button></div>';
+  h+='<div class="kxT" style="margin-top:10px">Salas abiertas</div><div id="vAbiertas" class="sub">Buscando…</div>';
+  h+='<div class="kxT" style="margin-top:10px">Crear una sala (tú la diriges)</div><div class="vJuegos">'+VIVO_JUEGOS.map(function(g){return '<button class="jg" data-vj="'+g.k+'"><span class="jgI">'+g.ic+'</span><span><b>'+g.nom+'</b><small>'+g.d+'</small></span></button>'}).join('')+'</div>';
+  c.innerHTML=h;$('vX').onclick=vCerrar;
+  if($('vEntra')){$('vEntra').onclick=function(){var k=($('vCod').value||'').toUpperCase().trim();if(k.length===4)vUnir(k)};$('vCod').onkeydown=function(e){if(e.key==='Enter')$('vEntra').click()}}
+  c.querySelectorAll('[data-vj]').forEach(function(b){b.onclick=function(){vCrear(b.getAttribute('data-vj'))}});
+  fetch(API_SALA+'?tablero=gmf',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){var L=j.salas||[],e=$('vAbiertas');if(!e)return;
+    if(!j.salas){e.innerHTML='🛠 Las salas en vivo se activan muy pronto. Mientras, juega los minijuegos y sube en el ranking.';c.querySelectorAll('[data-vj],#vEntra').forEach(function(x){x.disabled=true;x.style.opacity=.5});return}
+    e.innerHTML=L.length?L.map(function(s){return '<button class="semi" data-vs="'+s.codigo+'"><b>'+esc(s.codigo)+'</b> · '+esc(s.juego)+' · de '+esc(s.host_nom)+'<span>'+s.jugadores+' 👥 '+(s.fase==='lobby'?'· esperando':'· jugando')+'</span></button>'}).join(''):'No hay salas abiertas ahorita. ¡Crea una!';
+    e.querySelectorAll('[data-vs]').forEach(function(b){b.onclick=function(){vUnir(b.getAttribute('data-vs'))}})}).catch(function(){var e=$('vAbiertas');if(e)e.textContent='No se pudo conectar. Revisa tu internet.'})}
+function vCrear(k){var g=VIVO_JUEGOS.filter(function(x){return x.k===k})[0],G=genVivo(k,k==='orden'?5:10);if(G.P.length<3)return vInicio('No hay suficientes datos para ese juego todavía.');
+  vApi({accion:'crear',juego:g.ic+' '+g.nom,nombre:yoVivo().nombre,preguntas:G.P,claves:G.C,dur:20}).then(function(j){VIVO.host=true;VIVO.sala=j.codigo;VIVO.G=G;vSeguir()}).catch(function(e){vInicio(e.message)})}
+function vUnir(k){var y=yoVivo();vApi({accion:'unir',sala:k,nombre:y.nombre,campana:y.campana,av:y.av}).then(function(){VIVO.host=false;VIVO.sala=k;vSeguir()}).catch(function(e){vInicio(e.message)})}
+function vSeguir(){clearInterval(VIVO.pol);clearInterval(VIVO.tic);VIVO.clave='';VIVO.loc={};var go=function(){if(!VIVO.sala)return;vGet().then(function(e){if(!VIVO.sala)return;if(e.error){vInicio(e.error);return}VIVO.off=e.ahora-Date.now();VIVO.est=e;vPintar()}).catch(function(){})};go();VIVO.pol=setInterval(go,1300);VIVO.tic=setInterval(vReloj,200)}
+function vRest(){var e=VIVO.est;if(!e||e.fase!=='pregunta')return 0;return Math.max(0,e.dur-(Date.now()+VIVO.off-e.t0)/1000)}
+function vReloj(){var e=VIVO.est,b=$('vBar'),t=$('vT');if(!e||e.fase!=='pregunta'||!b)return;var r=vRest();b.style.width=(100*r/e.dur)+'%';if(t)t.textContent=Math.ceil(r);
+  if(VIVO.host&&!VIVO.revelando&&(r<=0||(e.jugadores.length&&e.respondieron>=e.jugadores.length))){VIVO.revelando=1;setTimeout(function(){vAvanzar('revelar')},r<=0?600:1200)}}
+function vAvanzar(a){vApi({accion:'avanzar',sala:VIVO.sala,a:a}).then(function(){VIVO.revelando=0;return vGet()}).then(function(e){VIVO.est=e;VIVO.off=e.ahora-Date.now();vPintar()}).catch(function(e){VIVO.revelando=0;var c=ctx();if(c.aviso)c.aviso(e.message)})}
+function vPos(e){var y=yoVivo(),M=e.marcador||[];for(var i=0;i<M.length;i++)if(M[i].login===y.login)return i+1;return 0}
+function vPodio(M){var p=[1,0,2].map(function(i){var m=M[i];if(!m)return '<div class="vPod"></div>';return '<div class="vPod p'+(i+1)+'"><div class="vPa">'+vIni(m.nombre)+'</div><b>'+esc(m.nombre)+'</b><small>'+m.pts+' pts</small><div class="vPb">'+['🥇','🥈','🥉'][i]+'</div></div>'}).join('');return '<div class="vPodio">'+p+'</div>'}
+function vTabla(M,n){return '<ol class="vTab">'+M.slice(0,n||8).map(function(m){return '<li'+(m.login===yoVivo().login?' class="yo"':'')+'><span>'+esc(m.nombre)+(m.campana?' <small>'+esc(m.campana)+'</small>':'')+'</span><b>'+m.pts+'</b></li>'}).join('')+'</ol>'}
+/* P9 CORREGIDO: el premio En vivo SI cuenta dentro del tope diario 45.
+   premio_recortado = min(premio, 45 - puntos_hoy); esa cantidad suma a
+   j.dias[hoy] y a j.pts SOLAMENTE. No se toca j.vs: los puntos ya van en
+   dias, y semPts los contaria dos veces si tambien fueran a vs (las
+   victorias/participación se registran como conteos en j.st.vivo). El
+   ranking En vivo (st.vivo) sigue registrando la victoria con los puntos
+   del servidor, aunque el XP del dia se recorte a 0.
+   Premios: los manda el servidor (e.premios = [{login, nombre, pos,
+   premio, pts}]); se normaliza a [1º,2º,3º,participar] y la tabla
+   [30,20,10,5] es solo el respaldo si el servidor no los trae. */
+function vPremios(e){var T=[30,20,10,5],p=e&&e.premios,out=T.slice();if(p&&p.length){var porPos=p.some(function(x){return x&&typeof x==='object'&&x.pos!=null});p.forEach(function(x,i){if(x&&typeof x==='object'&&x.premio!=null){if(porPos){var ps=+x.pos||0;if(ps>=1&&ps<=3)out[ps-1]=x.premio;else if(ps>3)out[3]=x.premio}else if(i<4)out[i]=x.premio}else if(typeof x==='number'&&i<4)out[i]=x})}return out}
+function vPremio(e){var c=ctx();if(VIVO.host||!esAsesorVivo())return '';var pos=vPos(e),pr=vPremios(e),p=pr[pos-1]!=null?pr[pos-1]:pr[pr.length-1],o=agentes()[c.YO()],j=juegoDe(o),k='vivo:'+e.codigo;j.hecho=j.hecho||{};
+  if(!j.hecho[k]){j.hecho[k]=1;var hoy=hoyISO(),ya=(j.dias||{})[hoy]||0,rec=Math.max(0,Math.min(p,JUEGO_TOPE-ya));j.dias=j.dias||{};j.dias[hoy]=ya+rec;j.pts=(j.pts||0)+rec;
+    var mm=(e.marcador||[])[pos-1];juegoStat(j,'vivo',[mm?mm.pts:0,pos===1?1:0,pos&&pos<=3?1:0]);juegoGuarda(o,j);
+    return '<div class="jgFin">🪙 <b>+'+rec+'</b> monedas por '+(pos<=3?'quedar en '+['1er','2º','3er'][pos-1]+' lugar':'participar')+(rec<p?' (tope diario de '+JUEGO_TOPE+')':'')+'</div>'}
+  return '<div class="jgFin">🪙 <b>+0</b> monedas (este premio ya se contó)</div>'}
+function vPintar(){var e=VIVO.est,c=vCaja();if(!e)return;var P=e.pregunta,clave=e.fase+'|'+e.q+'|'+(VIVO.host?'h':'j');
+  var cab='<button class="x" id="vX" aria-label="Salir">✕</button><div class="vCab"><b>'+esc(e.juego)+'</b><span>Sala <b class="vCod">'+e.codigo+'</b> · <b id="vN">'+e.jugadores.length+'</b> 👥'+(e.fase!=='lobby'&&e.fase!=='fin'?' · '+(e.q+1)+'/'+e.total:'')+'</span></div>';
+  if(clave===VIVO.clave){vActualizar(e);return}VIVO.clave=clave;var h=cab;
+  if(e.fase==='lobby'){
+    h+=VIVO.host?'<div class="vGrande">Código<br><b>'+e.codigo+'</b></div><p class="sub" style="text-align:center">Pide a tu equipo que abra su QR → <b>🎮 Juegos</b> → <b>En vivo</b> y escriba el código.</p>':vGuia('¡Ya estás dentro! Espera a que <b>'+esc(e.host_nom)+'</b> empiece. Mientras, mira quién más está jugando 👇');
+    h+='<div class="vChips" id="vChips">'+e.jugadores.map(vChip).join('')+'</div>';
+    if(VIVO.host)h+='<button class="vBtn" id="vGo"'+(e.jugadores.length?'':' disabled')+'>▶ Empezar ('+e.jugadores.length+')</button>'}
+  else if(e.fase==='pregunta'&&P){
+    h+='<div class="vRel"><div class="vBarW"><u id="vBar"></u></div><b id="vT"></b></div><div class="vQ">'+esc(P.t)+'</div>';
+    if(VIVO.host){h+=P.tipo==='op'?'<div class="vOps">'+P.ops.map(function(o,i){return '<div class="vOp" style="background:'+VIVO_COL[i]+'"><i>'+VIVO_FIG[i]+'</i>'+esc(o)+'</div>'}).join('')+'</div>':P.tipo==='ahorcado'?'<div class="vPal">'+P.n.split('').map(function(ch){return '<span>'+(ch===' '?'&nbsp;':'_')+'</span>'}).join('')+'</div>':'<ol class="vOrd">'+P.items.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ol>';
+      h+='<div class="vResp" id="vResp">Respondieron <b>'+(e.respondieron||0)+'</b> de '+e.jugadores.length+'</div><button class="vBtn sec" id="vRev">Revelar ya</button>'}
+    else if(e.mia)h+=vEnviado(e);
+    else h+='<div id="vZona"></div>'}
+  else if(e.fase==='resultado'&&P){var M=e.marcador||[];
+    if(!VIVO.host){var mi=e.mia;h+='<div class="vRes '+(mi&&mi.ok?'bien':'mal')+'">'+(mi?mi.ok?'✅ ¡Correcto! <b>+'+mi.pts+'</b>':'❌ Incorrecto':'⌛ Sin respuesta')+'<small>Vas en el lugar <b>#'+(vPos(e)||'—')+'</b> de '+M.length+'</small></div>'}
+    h+='<div class="vQ chico">'+esc(P.t)+'</div>'+vSolucion(P,e);
+    var ex=vDes(P.x);if(ex&&P.tipo==='op')h+=vGuia(esc(ex));
+    h+='<div class="kxT">Marcador</div>'+vTabla(M,VIVO.host?8:5);
+    if(VIVO.host)h+='<button class="vBtn" id="vSig">'+(e.q+1>=e.total?'🏆 Ver podio':'Siguiente ▶')+'</button>'}
+  else if(e.fase==='fin'){var M2=e.marcador||[],prF=vPremios(e);h+=vGuia('¡Se acabó! Felicidades a <b>'+esc((M2[0]||{}).nombre||'todos')+'</b> 🎉 Los 3 primeros ganan 🪙 '+prF[0]+', '+prF[1]+' y '+prF[2]+'; los demás '+prF[3]+' por participar.');
+    h+=vPodio(M2)+(VIVO.host?'':'<div class="vRes bien" style="margin-top:8px">Quedaste <b>#'+(vPos(e)||'—')+'</b> de '+M2.length+'</div>'+vPremio(e))+vTabla(M2,20)+'<button class="vBtn" id="vOtra">🎮 Otra partida</button>';clearInterval(VIVO.pol)}
+  c.innerHTML=h;$('vX').onclick=function(){if(VIVO.host&&e.fase!=='fin'&&!confirm('¿Cerrar la sala para todos?'))return;if(VIVO.host&&e.fase!=='fin')vApi({accion:'avanzar',sala:e.codigo,a:'fin'}).catch(function(){});vCerrar()};
+  if($('vGo'))$('vGo').onclick=function(){this.disabled=true;vAvanzar('siguiente')};
+  if($('vRev'))$('vRev').onclick=function(){VIVO.revelando=1;vAvanzar('revelar')};
+  if($('vSig'))$('vSig').onclick=function(){this.disabled=true;vAvanzar('siguiente')};
+  if($('vOtra'))$('vOtra').onclick=function(){vCerrar();vInicio()};
+  if($('vZona'))vJugar(P,e);vReloj()}
+function vActualizar(e){var vn=$('vN');if(vn)vn.textContent=e.jugadores.length;var x=$('vResp');if(x)x.innerHTML='Respondieron <b>'+(e.respondieron||0)+'</b> de '+e.jugadores.length;var ch=$('vChips');if(ch&&ch.children.length!==e.jugadores.length)ch.innerHTML=e.jugadores.map(vChip).join('');var g=$('vGo');if(g&&!g.dataset.click){g.disabled=!e.jugadores.length;g.textContent='▶ Empezar ('+e.jugadores.length+')'}
+  if(!VIVO.host&&e.fase==='pregunta'&&e.mia&&$('vZona')){VIVO.clave='';vPintar()}}
+function vEnviado(e){return '<div class="vRes esp">📨 ¡Respuesta enviada!<small>Espera a que se acabe el tiempo…</small></div>'}
+function vSolucion(P,e){var R=e.respuestas||[];if(P.tipo==='op'){var cnt=P.ops.map(function(_,i){return R.filter(function(r){return r.resp===i}).length}),mx=Math.max(1,Math.max.apply(null,cnt));
+    return '<div class="vOps res">'+P.ops.map(function(o,i){return '<div class="vOp'+(i===e.clave?' ok':' no')+'" style="background:'+VIVO_COL[i]+'"><i>'+VIVO_FIG[i]+'</i>'+esc(o)+'<em style="width:'+(100*cnt[i]/mx)+'%"></em><b>'+cnt[i]+'</b>'+(i===e.clave?' ✔':'')+'</div>'}).join('')+'</div>'}
+  if(P.tipo==='ahorcado')return '<div class="vPal ok">'+String(e.clave).split('').map(function(ch){return '<span>'+(ch===' '?'&nbsp;':esc(ch))+'</span>'}).join('')+'</div><div class="sub" style="text-align:center">'+R.filter(function(r){return r.ok}).length+' de '+e.jugadores.length+' la adivinaron</div>';
+  return '<ol class="vOrd ok">'+(e.clave||[]).map(function(i){return '<li>'+esc(P.items[i])+'</li>'}).join('')+'</ol><div class="sub" style="text-align:center">'+R.filter(function(r){return r.ok}).length+' de '+e.jugadores.length+' lo armaron bien</div>'}
+function vMandar(resp,extra){var e=VIVO.est,b={accion:'responder',sala:e.codigo,q:e.q,resp:resp};for(var k in extra)b[k]=extra[k];var z=$('vZona');if(z)z.innerHTML='<div class="vRes esp">📨 Enviando…</div>';
+  vApi(b).then(function(r){VIVO.est.mia={ok:r.ok?1:0,pts:r.pts,ms:r.ms};if(z)z.innerHTML=vEnviado(e)}).catch(function(er){if(z)z.innerHTML='<div class="vRes mal">'+esc(er.message)+'</div>'})}
+function vJugar(P,e){var z=$('vZona');
+  if(P.tipo==='op'){z.innerHTML='<div class="vOps juega">'+P.ops.map(function(o,i){return '<button class="vOp" style="background:'+VIVO_COL[i]+'" data-vo="'+i+'"><i>'+VIVO_FIG[i]+'</i>'+esc(o)+'</button>'}).join('')+'</div>';
+    z.querySelectorAll('[data-vo]').forEach(function(b){b.onclick=function(){vMandar(+b.getAttribute('data-vo'))}});return}
+  if(P.tipo==='ahorcado'){var w=vDes(P.x),L={},f=0,abc='ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('');
+    var pinta=function(){var lista=w.split('').every(function(ch){return ch===' '||L[ch]});
+      z.innerHTML='<div class="vVidas">'+'❤️'.repeat(6-f)+'🤍'.repeat(f)+'</div><div class="vPal">'+w.split('').map(function(ch){return '<span>'+(ch===' '?'&nbsp;':L[ch]?ch:'_')+'</span>'}).join('')+'</div>'+
+        '<div class="vTec">'+abc.map(function(l){return '<button data-vl="'+l+'"'+(L[l]!==undefined?' disabled class="'+(L[l]?'si':'no')+'"':'')+'>'+l+'</button>'}).join('')+'</div>';
+      if(lista){vMandar(w,{fallos:f});return}if(f>=6){vMandar('',{fallos:6});return}
+      z.querySelectorAll('[data-vl]').forEach(function(b){b.onclick=function(){var l=b.getAttribute('data-vl');L[l]=w.indexOf(l)>=0;if(!L[l])f++;pinta()}})};pinta();return}
+  if(P.tipo==='orden'){var sel=[];var pin=function(){z.innerHTML='<div class="sub">Toca los pasos en orden ('+sel.length+'/'+P.items.length+')</div><ol class="vOrd">'+sel.map(function(i){return '<li>'+esc(P.items[i])+'</li>'}).join('')+'</ol><div class="vPasos">'+P.items.map(function(x,i){return sel.indexOf(i)>=0?'':'<button class="semi" data-vi="'+i+'">'+esc(x)+'</button>'}).join('')+'</div>'+(sel.length?'<button class="mini" id="vUndo">↩ Deshacer</button>':'');
+      z.querySelectorAll('[data-vi]').forEach(function(b){b.onclick=function(){sel.push(+b.getAttribute('data-vi'));if(sel.length===P.items.length)vMandar(sel);else pin()}});if($('vUndo'))$('vUndo').onclick=function(){sel.pop();pin()}};pin()}}
+function armarDeepLink(){setTimeout(function esperaSala(){var m=/[?&]sala=([A-Z]{4})/i.exec(location.search);if(!m)return;if(!agentes().length||(ctx().esAsesor&&ctx().esAsesor()&&!esAsesorVivo()))return setTimeout(esperaSala,800);vUnir(m[1].toUpperCase())},1500)}
+
+/* ---------- init y export ---------- */
+function init(c){CTX=c||{};asegurarSync()}
+window.MINIJUEGOS_GMF={
+  init:init,KEY:KEY,JUEGO_TOPE:JUEGO_TOPE,JG_MAX:JG_MAX,NIV_J:NIV_J,LIGAS:LIGAS,RK_CATS:RK_CATS,
+  juegoDe:juegoDe,juegoGuarda:juegoGuarda,juegoSuma:juegoSuma,juegoStat:juegoStat,yaJugo:yaJugo,
+  nivelDe:nivelDe,rachaDe:rachaDe,ligaGrupo:ligaGrupo,ligaEf:ligaEf,ligaMax:ligaMax,ligaMarca:ligaMarca,semPts:semPts,lunesDe:lunesDe,
+  rkStats:rkStats,rkValor:rkValor,rankingDe:rankingDe,rkPos:rkPos,rankingHtml:rankingHtml,montarRanking:montarRanking,topEnAlgo:topEnAlgo,
+  progresoHtml:progresoHtml,ligasSupHtml:ligasSupHtml,caminoAbrir:caminoAbrir,
+  preguntasQuiz:preguntasQuiz,rondasAdivina:rondasAdivina,rondasVFalso:rondasVFalso,paresMemoria:paresMemoria,rondasMejorDia:rondasMejorDia,rondasSubeBaja:rondasSubeBaja,acreditarBonos:acreditarBonos,misionDia:misionDia,retoEquipoInfo:retoEquipoInfo,juegosHtml:juegosHtml,fichaHtml:fichaHtml,montarJuegos:montarJuegos,
+  darBono:darBono,acreditarBonosR2:acreditarBonosR2,ligaGrupoSem:ligaGrupoSem,bonoLigaMonto:bonoLigaMonto,torneoVentana:torneoVentana,torneoPrevio:torneoPrevio,torneoTabla:torneoTabla,torneoPos:torneoPos,torneoPts:torneoPts,torneoReclamo:torneoReclamo,torneoHtml:torneoHtml,relampagoAhora:relampagoAhora,relampagoHtml:relampagoHtml,
+
+  objetosJuego:objetosJuego,esComprado:esComprado,monedasJuegoDe:monedasJuegoDe,monedasDisponibles:monedasDisponibles,
+  patitasDe:patitasDe,comprar:comprar,tiendaHtml:tiendaHtml,montarTienda:montarTienda,PRECIOS_PATITAS:PRECIOS_PATITAS,
+  vInicio:vInicio,vUnir:vUnir,vCrear:vCrear,genVivo:genVivo,vPremio:vPremio,vPremios:vPremios,armarDeepLink:armarDeepLink,
+  syncEstado:syncEstado,nomCorto:nomCorto,zonaDe:zonaDe,claveDe:claveDe,PASOS_GESTION:PASOS_GESTION,
+  BANCO_GMF:BANCO_GMF,CASOS_GMF:CASOS_GMF,AHORCADO_GMF:AHORCADO_GMF,PROCESOS_GMF:PROCESOS_GMF
+};
+})();
+
+</script>
+<script>
 /* MASCOTAS lote 1/4: perros-gatos.js (12) — incrustado por build.py, sha1 075fca3d */
 /* MASCOTAS — PERROS Y GATOS (lote 1 de 4 del proyecto de mascotas del Piso 3D).
    12 mascotas procedurales Three.js, geometría 100% original (sin assets copiados).
@@ -2169,6 +3175,44 @@ html.tema-navidad .chip.title {
 .mascota-item.falta{opacity:.75}
 .mascota-item small{color:#6b5d4f}
 .mascota-item button{margin-top:4px}
+
+/* MINIJUEGOS GMF v1: ficha Juegos, ranking, rangos/ligas, camino, En vivo (2026-12-03) */
+.jgHead{background:#fff3df;border:2px solid #f0c27a;border-radius:12px;padding:8px 12px;margin:6px 0}.jgHead small{display:block;font-size:.75rem;opacity:.7}.jg{display:flex;width:100%;gap:10px;align-items:center;text-align:left;background:#fff;border:2px solid #e8d6b8;border-radius:12px;padding:10px;margin:6px 0;font:inherit;cursor:pointer}.jg small{display:block;font-size:.74rem;opacity:.7}.jgI{font-size:1.6rem}.jg span:nth-child(2){flex:1}.jgP{font-weight:800;color:#e07b1e}.jg.ya{opacity:.55}
+.jgQ b{display:block;margin:4px 0 8px}.jgQ button{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 12px;border-radius:10px;border:2px solid #e8d6b8;background:#fff;font:inherit;cursor:pointer}.jgQ button.bien{background:#d6f5df;border-color:#3fb56b}.jgQ button.mal{background:#ffd9d6;border-color:#e5534b}.jgSel span{display:block;font-size:.82rem;color:#1f9d55;font-weight:700}.jgFin{text-align:center;padding:10px}
+.jgShop{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid #e8d6b8;border-radius:12px;padding:8px 10px;margin:6px 0}.jgShop small{display:block;font-size:.74rem;opacity:.7}.jgShop .mini{white-space:nowrap}
+.rkJ{margin-top:12px;background:#fffaf0;border:2px solid #f0c27a;border-radius:14px;padding:8px 10px}.rkAmb{display:flex;gap:4px;margin:6px 0}.rkAmb button{flex:1;font:inherit;font-weight:700;font-size:.8rem;border:2px solid var(--edge);border-radius:10px;background:#fff;padding:3px;cursor:pointer}.rkAmb button.on{background:#0B1F3A;color:#fff;border-color:#0B1F3A}
+.rkCat{flex-wrap:nowrap!important;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}.rkCat.rkFin{-webkit-mask-image:none;mask-image:none}.rkCat button{flex:none!important;font-size:.74rem!important}.rkL{list-style:none;padding:0;margin:6px 0}.rkL li{display:flex;align-items:center;gap:8px;padding:5px 6px;border-bottom:1px dashed #ead7bb;font-size:.84rem}.rkL li.yo{background:#e6fbfb;border-radius:8px;outline:2px solid #00B3B8}.rkP{width:1.8em;text-align:center;font-weight:800}.rkN{flex:1}.rkN small{display:block;font-size:.66rem;color:#8a7a6a}.rkL b{font-size:.78rem;text-align:right}.rkYo{background:#0B1F3A;color:#fff;border-radius:10px;padding:5px 10px;font-size:.8rem}
+.pg{margin:10px 0;display:grid;gap:8px}.pgN{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--edge);border-radius:14px;padding:8px 10px}.pgIc{font-size:2rem}.pgN small{display:block;font-size:.74rem;color:#7a6a5a}.pgR{font-size:.74rem;background:#fff1de;border-radius:8px;padding:1px 6px;white-space:nowrap}.pgBar{height:10px;background:#efe2cf;border-radius:6px;overflow:hidden;margin:4px 0}.pgBar i{display:block;height:100%;background:linear-gradient(90deg,#00B3B8,#3fb56b);border-radius:6px}
+.pgL{background:#fff;border:2px solid var(--lc);border-radius:14px;padding:8px 10px}.pgLT{font-weight:800;color:var(--lc);font-size:1.05rem;display:flex;justify-content:space-between;align-items:baseline}.pgLT small{font-size:.72rem;color:#7a6a5a;font-weight:600}.pgLL li.sube{border-left:4px solid #3fb56b}.pgLL li.baja{border-left:4px solid #e5534b}.pgLs{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:6px;font-size:1.1rem}.pgLs span{opacity:.35}.pgLs span.ya{opacity:.7}.pgLs span.on{opacity:1;transform:scale(1.35)}.pgLs i{font-style:normal;color:#c9b79f;font-size:.8rem}.pgSube{color:#1f8a4c;font-weight:800}.pgSup{font-size:.82rem;padding:4px 0;border-bottom:1px dashed #ead7bb}.pgNv{display:flex;flex-wrap:wrap;gap:6px;font-size:.8rem}.pgNv span{background:#fff;border:1px solid var(--edge);border-radius:8px;padding:2px 6px}
+.camBtn{width:100%;font:inherit;font-weight:800;font-size:.9rem;border:0;border-radius:12px;padding:9px;cursor:pointer;color:#fff;background:linear-gradient(90deg,#00B3B8,#3fb56b);box-shadow:0 3px 0 #1f7a6a}
+.camino{position:fixed;inset:0;z-index:61;overflow:auto;background:linear-gradient(180deg,#bfe9ff,#fff6e5);color:#0B1F3A}.camino[hidden]{display:none}
+.camTop{position:sticky;top:0;z-index:2;background:#fffaf0ee;border-bottom:2px solid #f0c27a;padding:10px 14px;text-align:center}.camTop b{font-size:1.1rem}.camTop small{display:block;font-size:.82rem;color:#5a4a3a}.camTop .x{position:absolute;right:10px;top:8px;border:0;background:#0B1F3A;color:#fff;border-radius:50%;width:32px;height:32px;font-size:1rem;cursor:pointer}.camTop .rkAmb{max-width:360px;margin:6px auto 0}
+.camMapa{max-width:520px;margin:0 auto}.camP,.camA{cursor:pointer}.camYo{animation:camBota 1.2s ease-in-out infinite;transform-box:fill-box}@keyframes camBota{50%{transform:translateY(-5px)}}
+.camInfo{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:min(94vw,440px);max-height:45vh;overflow:auto;background:#fff;border:3px solid #00B3B8;border-radius:16px;padding:10px 12px;z-index:3;box-shadow:0 8px 24px #0003}.camInfo[hidden]{display:none}.camInfo small{display:block;color:#7a6a5a;font-size:.78rem}.camInfo .x{float:right;border:0;background:none;font-size:1.1rem;cursor:pointer}
+.camGente{display:grid;gap:6px;margin-top:6px}.camGente span{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.88rem;flex-wrap:wrap}.camGente i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:.72rem;font-weight:800}.camGente small{flex-basis:100%;margin-left:36px;margin-top:-6px}
+.vivo{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#0B1F3A,#123a5e 60%,#00686D);color:#fff;overflow:auto;padding:14px 14px 30px;font-size:1rem}.vivo[hidden]{display:none}
+.vivo>*{max-width:760px;margin-left:auto;margin-right:auto}.vivo h2{margin:4px 40px 8px 0}.vivo .x{position:fixed;right:12px;top:10px;z-index:2;background:#fff;color:#0B1F3A;border:0;border-radius:50%;width:38px;height:38px;font-size:1.2rem;cursor:pointer}
+.vivo .sub{color:#cfe9ee}.vivo .kxT{color:#fff;margin:10px 0 4px}.vivo .alerta{background:#ffe1e1;color:#8a1c1c;border-radius:10px;padding:6px 10px}
+.vivo .semi{background:#ffffff1a;color:#fff;border:1px solid #ffffff33}.vivo .semi span{opacity:.8}.vivo .jg{background:#fff;color:#2b2b2b}
+.vivo .vGuia{background:#ffffff1f;border-radius:12px;padding:10px;margin:8px auto}
+.vUnir{display:flex;gap:8px;margin:8px 0}.vUnir input{flex:1;min-width:0;width:100%;font-weight:800;font-size:1.6rem;line-height:1;font-family:inherit;letter-spacing:.3em;text-transform:uppercase;text-align:center;border-radius:12px;border:3px solid #00B3B8;padding:8px}.vUnir .mini{font-size:1.1rem;padding:0 18px}
+.vBtn{display:block;width:100%;margin:12px auto 4px;padding:14px;border:0;border-radius:14px;background:#00B3B8;color:#0B1F3A;font-weight:800;font-size:1.15rem;font-family:inherit;cursor:pointer;box-shadow:0 5px 0 #007F84}.vBtn:disabled{opacity:.5}.vBtn.sec{background:#ffffff26;color:#fff;box-shadow:none;font-size:.95rem;padding:10px}
+.vBtn small{display:block;font-weight:500;font-size:.78rem;opacity:.85}.vBtn.vivoE{background:linear-gradient(90deg,#0B1F3A,#00686D);color:#fff;box-shadow:0 4px 0 #062033}
+.vCab{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 46px 10px 0;font-size:.9rem}.vCod{background:#fff;color:#0B1F3A;border-radius:8px;padding:0 6px;letter-spacing:.12em}
+.vGrande{text-align:center;font-size:1rem;margin:10px auto}.vGrande b{display:inline-block;font-size:3.4rem;letter-spacing:.25em;background:#fff;color:#0B1F3A;border-radius:18px;padding:4px 10px 4px 24px;margin-top:4px}
+.vChips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px auto}.vChip{display:inline-flex;align-items:center;gap:6px;background:#ffffff1f;border-radius:20px;padding:3px 10px 3px 3px;font-weight:700;font-size:.85rem}.vChip i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:.7rem;color:#fff}.vChip small{font-weight:400;opacity:.7;font-size:.68rem}
+.vRel{display:flex;align-items:center;gap:10px}.vBarW{flex:1;height:10px;background:#ffffff26;border-radius:6px;overflow:hidden}.vBarW u{display:block;height:100%;background:#00B3B8;transition:width .2s linear}.vRel b{font-size:1.5rem;min-width:2ch;text-align:right}
+.vQ{background:#fff;color:#0B1F3A;border-radius:16px;padding:14px;margin:10px auto;font-weight:800;font-size:1.2rem;text-align:center}.vQ.chico{font-size:.95rem;padding:8px}
+.vOps{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vOp{position:relative;display:flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:14px 10px;color:#fff;font-weight:700;font-size:.98rem;font-family:inherit;text-align:left;min-height:64px;overflow:hidden;box-shadow:0 4px 0 rgba(0,0,0,.25)}.vOps.juega .vOp{cursor:pointer;min-height:88px}.vOps.juega .vOp:active{transform:translateY(3px)}
+.vOp i{font-style:normal;font-size:1.3rem}.vOps.res .vOp.no{opacity:.45}.vOps.res .vOp.ok{outline:4px solid #fff}.vOp em{position:absolute;left:0;bottom:0;height:5px;background:#fff}.vOp>b{margin-left:auto;font-size:1.1rem}
+@media (max-width:520px){.vOps{grid-template-columns:1fr}}
+.vResp{text-align:center;margin:10px auto;font-size:1.1rem}.vRes{text-align:center;font-size:1.4rem;font-weight:800;border-radius:16px;padding:16px;margin:10px auto}.vRes small{display:block;font-size:.85rem;font-weight:500;margin-top:4px}.vRes.bien{background:#2a9d50}.vRes.mal{background:#e5484d}.vRes.esp{background:#ffffff1f}
+.vPal{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:12px auto}.vPal span{min-width:26px;border-bottom:3px solid #fff;text-align:center;font-weight:800;font-size:1.5rem;line-height:1.3;font-family:inherit}.vPal.ok span{color:#7dffb0}
+.vVidas{text-align:center;font-size:1.2rem;letter-spacing:2px}.vTec{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:8px}.vTec button{font-weight:800;font-size:1rem;font-family:inherit;padding:9px 0;border-radius:8px;border:0;background:#fff;color:#0B1F3A;cursor:pointer}.vTec button.si{background:#2a9d50;color:#fff}.vTec button.no{background:#e5484d;color:#fff;opacity:.6}
+.vOrd{background:#ffffff1a;border-radius:12px;padding:8px 8px 8px 30px;margin:8px auto;min-height:20px}.vOrd li{margin:3px 0;font-weight:700}.vOrd.ok{background:#2a9d5055}.vPasos .semi{font-size:.95rem;padding:10px}
+.vTab{list-style:none;counter-reset:v;padding:0;margin:4px auto}.vTab li{counter-increment:v;display:flex;justify-content:space-between;background:#ffffff14;border-radius:10px;padding:6px 10px;margin:3px 0}.vTab li::before{content:counter(v)'.';width:1.6em;font-weight:800;opacity:.7}.vTab li span{flex:1}.vTab li.yo{background:#00B3B855;outline:2px solid #00B3B8}.vTab small{opacity:.65;font-size:.7rem}
+.vPodio{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:6px;margin:14px auto 6px;text-align:center}.vPod b{display:block;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vPod small{opacity:.8}.vPa{width:52px;height:52px;margin:0 auto 4px;border-radius:50%;background:#fff;color:#0B1F3A;display:grid;place-items:center;font-weight:800}.vPb{margin-top:4px;border-radius:10px 10px 0 0;background:#ffffff26;font-size:1.8rem}.vPod.p1 .vPb{height:110px;background:#e0a100}.vPod.p2 .vPb{height:80px;background:#9aa7b5}.vPod.p3 .vPb{height:60px;background:#b0703a}
+@media (max-width:520px){.vTec{grid-template-columns:repeat(7,1fr)}.vGrande b{font-size:2.4rem}}
 </style>
 </head>
 <body>
@@ -2837,10 +3881,10 @@ function semaforoGMF(pct){
   return {key:'rojo', label:'Rojo', color:'#d93025', dark:'#991b1b', glyph:'✕'};
 }
 function displayName(a){
-  if(!a) return 'Sin ID';
+  if(!a) return 'Gestor s/n'; /* W7-5: nunca la etiqueta vacía; ver nomCorto */
   if(a.nombre) return a.nombre;
   if(a.gestorId) return 'Gestor '+a.gestorId;
-  return 'Sin ID';
+  return 'Gestor s/n';
 }
 /* Nombre corto para listas compactas: el primer nombre, salvo los gestores
    sin nombre, que se muestran con su ID para distinguirlos. */
@@ -3283,13 +4327,16 @@ var OBJETOS=[
   {id:'capa',ic:'🦸',nom:'Capa de mentor',tipo:'acc',req:'ser mentor',ok:function(o){return esMentor(o)}},
   {id:'corona',ic:'👑',nom:'Corona',tipo:'acc',req:'4+ puntos',ok:function(o){return (puntosGestor(o.a)||0)>=4}}
 ];
-function objetosHtml(o){return '<div class="ins">'+OBJETOS.map(function(x){var ok=x.ok(o);return '<span class="'+(ok?'':'no')+'" title="'+(ok?'Desbloqueado':'Se gana con: '+x.req)+'">'+x.ic+' '+x.nom+(ok?'':' · 🔒 '+x.req)+'</span>'}).join('')+'</div>'}
+function objetosHtml(o){return '<div class="ins">'+OBJETOS.map(function(x){var ok=x.ok(o);
+    if(x.juego){var ya=window.MINIJUEGOS_GMF&&MINIJUEGOS_GMF.esComprado(o,x.id);
+      return '<span class="'+(ya?'':ok?'':'no')+'" title="'+(ya?'Comprado':ok?'Desbloqueado: compralo en la pestana Juegos':'Se gana con: '+x.req)+'">'+x.ic+' '+x.nom+(ya?' · ✓ Comprado':ok?' · 🪙 '+x.precio+' en 🎮 Juegos':' · 🔒 '+x.req)+'</span>'}
+    return '<span class="'+(ok?'':'no')+'" title="'+(ok?'Desbloqueado':'Se gana con: '+x.req)+'">'+x.ic+' '+x.nom+(ok?'':' · 🔒 '+x.req)+'</span>'}).join('')+'</div>'}
 var mOro=null;function oro(){return mOro||(mOro=new THREE.MeshStandardMaterial({color:0xffc83d,roughness:.25,metalness:.7}))}
 function ponerObjetos(o){
   if(o.extras)o.extras.forEach(function(m){m.parent&&m.parent.remove(m)});o.extras=[];
   var g=o.g,cab=o.cab,P=o.p,av=avatarDe2(o);
   function add(par,m,x,y,z){m.position.set(x,y,z);par.add(m);o.extras.push(m);return m}
-  OBJETOS.forEach(function(x){if(x.tipo!=='esc'||!x.ok(o))return;
+  OBJETOS.forEach(function(x){if(x.tipo!=='esc'||!x.ok(o))return;if(x.juego&&!(window.MINIJUEGOS_GMF&&MINIJUEGOS_GMF.esComprado(o,x.id)))return;
     if(x.id==='taza')add(g,new THREE.Mesh(new THREE.CylinderGeometry(.13,.11,.25,10),matC(0xffffff)),.85,1.32,-.35);
     if(x.id==='post'){[0xffd166,0xff70a6,0x8ecae6].forEach(function(c,i){add(g,new THREE.Mesh(bx(.18,.18,.02),new THREE.MeshBasicMaterial({color:c})),-.5+i*.2,2.05,-.98)})}
     if(x.id==='planta'){add(g,new THREE.Mesh(new THREE.CylinderGeometry(.13,.1,.18,8),matC(0xd9825b)),-.95,1.3,-.95);add(g,new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,.35,8),matC(0x3c9a4c)),-.95,1.55,-.95)}
@@ -3298,6 +4345,12 @@ function ponerObjetos(o){
     if(x.id==='lampara'){add(g,new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.6,6),matC(0x333333)),-.9,1.5,-.6);add(g,new THREE.Mesh(new THREE.ConeGeometry(.18,.22,10,1,true),matC(0xffd166)),-.9,1.82,-.6)}
     if(x.id==='peluche'){add(g,new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),matC(0xc58b5a)),.95,1.35,-.65);add(g,new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),matC(0xc58b5a)),.95,1.58,-.65)}
     if(x.id==='trofeo')add(g,new THREE.Mesh(new THREE.CylinderGeometry(.15,.07,.3,10),oro()),-.6,1.35,-.4);
+    if(x.id==='controlJ'){add(g,new THREE.Mesh(bx(.36,.07,.2),matC(0x2b2d42)),.35,1.25,-.45);add(g,new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.03,8),matC(0xe5484d)),.45,1.3,-.45);add(g,new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.03,8),matC(0x3d8bfd)),.26,1.3,-.45)}
+    if(x.id==='copaV'){add(g,new THREE.Mesh(new THREE.CylinderGeometry(.12,.05,.22,10),oro()),.3,1.38,-.85);add(g,new THREE.Mesh(bx(.18,.06,.18),matC(0x3b2f2a)),.3,1.24,-.85)}
+    if(x.id==='libroJ'){[0x2a9d8f,0xe76f51,0x264653].forEach(function(cc,i){add(g,new THREE.Mesh(bx(.34,.07,.24),matC(cc)),-.3,1.25+i*.075,-.85).rotation.y=i*.25})}
+    if(x.id==='medallaJ'){add(g,new THREE.Mesh(bx(.04,.3,.04),matC(0x3d8bfd)),-.05,1.4,-.9);var md=add(g,new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.03,14),oro()),-.05,1.55,-.8);md.rotation.x=Math.PI/2}
+    if(x.id==='diploma'){add(g,new THREE.Mesh(bx(.34,.26,.03),matC(0x6b4a2b)),.05,1.45,-.97);add(g,new THREE.Mesh(bx(.28,.2,.035),matC(0xfff8e7)),.05,1.45,-.96)}
+    if(x.id==='trofeoL'){add(g,new THREE.Mesh(new THREE.OctahedronGeometry(.1),matC(0x19b5c9)),-.25,1.5,-.5);add(g,new THREE.Mesh(new THREE.CylinderGeometry(.05,.08,.18,8),oro()),-.25,1.32,-.5)}
   });
   /* catálogo: cuerpo, prenda, peinado, barba, lentes, sombrero, complemento */
   var col={ropa:ROPA[av.ropa],ropa2:ROPA[av.ropa2||0],pelo:PELO[av.pelo],piel:PIEL[av.piel]};
@@ -3615,11 +4668,11 @@ var FTABS=[['resumen','📋 Resumen'],['numeros','📊 Números'],['metas','🎯
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return;var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
-  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]);
+  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['juegos','🎮 Juegos'],['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]);
   var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],ban=banderas(o),mentor=esMentor(o);
   var ins=insigniaDe(a),meds=medallasDe(a),tp=top5Puntos(),lugarTop=-1;
   if(tp)for(var ti=0;ti<tp.length;ti++)if(tp[ti].a===a)lugarTop=ti+1;
-  var h='<button class="x" aria-label="Cerrar">✕</button><h3>'+escHtml(displayName(a))+'</h3><div class="sub">Zona '+a.cartera+' · '+escHtml(carteraDe(a.cartera).nombre)+' · Código '+a.code+' · ID '+(a.gestorId||'sin ID')+' · <b>'+PERIODO.etq+'</b></div>'+
+  var h='<button class="x" aria-label="Cerrar">✕</button><h3>'+escHtml(displayName(a))+'</h3><div class="sub">Zona '+a.cartera+' · '+escHtml(carteraDe(a.cartera).nombre)+' · Código '+a.code+' · ID '+(a.gestorId||'s/n')+' · <b>'+PERIODO.etq+'</b></div>'+
     '<div class="tags"><span class="tag" style="background:'+G.col+'">'+(G.letra||G.k)+' · '+G.nom+'</span><span class="tag" style="background:'+a.sem.color+'">'+a.sem.label+' · '+n1(a.pct)+' %</span>'+(mentor?'<span class="tag" style="background:#7b2cbf">🦸 Mentor</span>':'')+(lugarTop>0?'<span class="tag" style="background:#e0a13d">🏆 Top '+lugarTop+'</span>':'')+'<span class="tag" style="background:#e0a13d">★ '+(ins?ins.puntos:0)+' / '+MISIONES.length+'</span></div>'+
     '<div class="ftabs">'+tabs.map(function(t){return '<button data-ft="'+t[0]+'" class="'+(fichaVista.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div><div id="tabBody">';
   var T=fichaVista.tab;
@@ -3658,12 +4711,14 @@ function ficha(i){
   if(T==='insignias'){h+=insigniasHtml(a);if(meds.length)h+='<div class="sub">Medallas de zona: '+meds.map(function(m){return MEDALLA_EMOJI[m.rango]+' '+m.etiqueta}).join(' · ')+'</div>';h+=desglose(o)}
   if(T==='objetos'){h+='<div class="sub">Los de escritorio aparecen solos al ganarlos; los accesorios se eligen en el personaje.</div>'+objetosHtml(o)}
   if(T==='mascota'){h+=window.MASCOTAS?MASCOTAS.fichaHtml(o,ctxMascota(o)):'<p>🐾 Mascotas no disponibles en este momento.</p>';}
+  if(T==='juegos'){h+=MINIJUEGOS_GMF.fichaHtml(o);}
   if(T==='personaje'){h+='<div id="edCont"></div>'}
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
   h+='</div><div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV2-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>')+
      '<div class="sub" style="margin-top:6px">Cifras de GMF · '+PERIODO.etq+' · '+(window.__gmfVivo&&window.__gmfVivo.estado==='vivo'?'en vivo':'foto fija 2 dic 2026')+' · Cumplida = pagó ≥ 90 % de lo prometido; parcial = pagó &lt; 90 %.</div>';
   c.innerHTML=h;c.hidden=false;c.scrollTop=0;
   if(T==='mascota'&&window.MASCOTAS)MASCOTAS.conectarFicha(c,o,ctxMascota(o,{onCambio:function(){marcarMascota(o);ficha(i)}}));
+  if(T==='juegos')MINIJUEGOS_GMF.montarJuegos(o,c,i);
   if(T==='personaje')montarEditor($('edCont'));
   if(T==='retro')montarRetroSup(o,$('retroCont'));if(T==='acuerdos')montarRetroAsesor(o,$('retroCont'));
   c.querySelector('.x').onclick=function(){c.hidden=true;fichaVista.i=-1;if(VISTA_PREV){foco.copy(VISTA_PREV.f);zoomObj=VISTA_PREV.z;VISTA_PREV=null}};
@@ -4276,7 +5331,7 @@ function abrirMando(tab){
   var pend=D.filter(function(x){return !g[x.id]}).length,riesgo=K.lista.filter(function(x){return x.estado!=='ok'}).length;
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:18px;border:0;background:none;font:inherit;font-size:1.4rem;cursor:pointer">✕</button><h3>🧭 Centro de mando · '+(enfoque.camp||'todo el piso')+'</h3>'+
     '<div class="lvl">Supervisor nivel '+(L.nv+1)+' · '+NIVELES[L.nv]+'<div class="xp"><i style="width:'+(L.nv===NIVELES.length-1?100:(L.x%300)/3)+'%"></i></div>'+L.x+' XP</div>'+
-    '<div class="tabs">'+[['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones del periodo',M.filter(function(x){return !x.ok}).length],['top5','🏆 Top 5',(top5Puntos()||[]).length],['kpis','📉 KPIs en riesgo',riesgo],['islas','🏆 Islas',(PLAN_ISLAS||[]).reduce(function(s,z){return s+(z.total||0)},0)],['tienda','🛒 Tienda',0]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
+    '<div class="tabs">'+[['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones del periodo',M.filter(function(x){return !x.ok}).length],['top5','🏆 Top 5',(top5Puntos()||[]).length],['kpis','📉 KPIs en riesgo',riesgo],['islas','🏆 Islas',(PLAN_ISLAS||[]).reduce(function(s,z){return s+(z.total||0)},0)],['rkj','🎮 Ranking juegos',0],['tienda','🛒 Tienda',0]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
   if(MANDO.tab==='diario'){
     var Dd=diaActual(),Pp=perfil();
     h+='<div class="cardq ok" style="align-items:center"><div class="ic">🔥</div><div style="flex:1"><b>Racha de '+Pp.racha+' día'+(Pp.racha>1?'s':'')+'</b><div class="ev">Entra cada día para subirla (tienes 1 día de gracia). Bono de entrada: +'+(10+Math.min(20,(Pp.racha-1)*5))+' 🪙</div></div><div style="font-weight:800;font-size:1.2rem">🪙 '+Pp.monedas+'</div></div>';
@@ -4286,6 +5341,7 @@ function abrirMando(tab){
     h+='<div class="cardq '+(Dd.cofre?'ok':'')+'"><div class="ic">'+(Dd.cofre?'🎉':'🎁')+'</div><div><b>Cofre del día</b><div class="ev">'+(Dd.cofre?'Abierto: +60 XP, +50 🪙':'Se abre al completar las 3 misiones de hoy')+'</div></div></div>';
   }
   if(MANDO.tab==='islas'){h+='<p style="margin:0 0 4px;opacity:.8">Cada zona Pareto gana objetos en su isla según su cumplimiento: la 1.ª oro, la 2.ª plata y la 3.ª bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>Sin datos.</p>')}
+  if(MANDO.tab==='rkj'){h+='<div class="sub">Quién usa más los minijuegos y quién es el mejor en el mes. Úsalo para reconocer en junta y armar retos entre zonas.</div>'+MINIJUEGOS_GMF.ligasSupHtml()+'<div id="rkBoxS">'+MINIJUEGOS_GMF.rankingHtml(null)+'</div><button class="mini" id="bVivoM">🎮 Abrir una sala En vivo</button>'}
   if(MANDO.tab==='tienda'){
     var Pt=perfil();h+='<p style="margin:0 0 4px;opacity:.8">Gasta tus 🪙 en decoración: aparece en el piso para todos los que miren desde este equipo. Tienes <b>🪙 '+Pt.monedas+'</b>.</p>';
     TIENDA.forEach(function(it){var ya=!!Pt.compras[it.id],alc=Pt.monedas>=it.precio;h+='<div class="cardq '+(ya?'ok':'')+'"><div class="ic">'+it.ic+'</div><div style="flex:1"><b>'+it.nom+'</b><div class="ev">'+it.donde+'</div>'+(ya?'':'<div class="ev">'+(alc?'':'Te faltan '+(it.precio-Pt.monedas)+' 🪙')+'</div>')+'</div><div class="acc">'+(ya?'<button data-decor="'+it.id+'">'+(DECOR[it.id]&&DECOR[it.id].visible?'🙈 Ocultar':'👀 Mostrar')+'</button>':'<button data-compra="'+it.id+'" '+(alc?'':'disabled style="opacity:.5"')+'>🪙 '+it.precio+'</button>')+'</div></div>'});
@@ -4324,7 +5380,7 @@ function abrirMando(tab){
     K.lista.forEach(function(x){h+='<div class="cardq '+(x.estado==='ok'?'ok':x.estado==='vigilar'?'media':'alta')+'"><div class="ic">'+(x.estado==='ok'?'✅':x.estado==='vigilar'?'👀':'🚨')+'</div><div style="flex:1"><b>'+sem(x.estado)+x.nom+': '+x.txt+'</b><div class="ev">'+x.meta+(x.nota?' · '+x.nota:'')+'</div></div></div>'});
   }
   p.innerHTML=h;p.hidden=false;
-  p.querySelector('.x').onclick=function(){p.hidden=true};
+  p.querySelector('.x').onclick=function(){p.hidden=true;if(innerWidth<=700)panelRanking()}; /* F-GMF-RANK: restaurar #rank al cerrar el Mando */
   Array.prototype.forEach.call(p.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){abrirMando(b.getAttribute('data-tab'))}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guia]'),function(b){b.onclick=function(){GUIA[b.getAttribute('data-guia')].ir()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guiaeq]'),function(b){b.onclick=function(){GUIA_EQ[b.getAttribute('data-guiaeq')].ir()}});
@@ -4335,9 +5391,10 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-rev]'),function(b){b.onclick=function(){var g=guardado(),id=b.getAttribute('data-rev');if(!g[id])registrar('revisar',id);if(g[id])delete g[id];else g[id]=1;guardar(g);var antes=L.nv;abrirMando();var ahora=pintarNivel().nv;if(ahora>antes)celebrarNivel(ahora)}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ver]'),function(b){b.onclick=function(){p.hidden=true;enfoque.met=b.getAttribute('data-met')||'cump';var fb=b.parentElement&&b.parentElement.querySelector('[data-ficha]');var idx=fb?+fb.getAttribute('data-ficha'):-1;enfocarCampana(b.getAttribute('data-ver'));if(idx>=0&&agentes[idx]&&enfoque.sel!==agentes[idx])resaltar(agentes[idx])}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ficha]'),function(b){b.onclick=function(){p.hidden=true;ficha(+b.getAttribute('data-ficha'))}});
+  var rks=$('rkBoxS');if(rks){var reS=function(){rks.innerHTML=MINIJUEGOS_GMF.rankingHtml(null);MINIJUEGOS_GMF.montarRanking(rks,null,reS)};MINIJUEGOS_GMF.montarRanking(rks,null,reS)}if($('bVivoM'))$('bVivoM').onclick=function(){MINIJUEGOS_GMF.vInicio()};if($('bCamS'))$('bCamS').onclick=function(){MINIJUEGOS_GMF.caminoAbrir(null)};
 }
 function celebrarNivel(nv){$('toast').style.display='';$('toast').textContent='🎉 ¡Subiste a supervisor nivel '+(nv+1)+' · '+NIVELES[nv]+'!';agentes.forEach(function(o){if(o.g.visible&&Math.random()<.5){o.salto=reloj.elapsedTime;emote(o,'🎉',2)}});setTimeout(function(){$('toast').style.display='none'},4000)}
-$('bDiag').onclick=function(){registrar('mando');var p=$('diag');if(!p.hidden){p.hidden=true;return}$('mis').hidden=true;$('card').hidden=true;abrirMando()};
+$('bDiag').onclick=function(){registrar('mando');var p=$('diag');if(!p.hidden){p.hidden=true;if(innerWidth<=700)panelRanking();return}$('mis').hidden=true;$('card').hidden=true;if(innerWidth<=700)$('rank').hidden=true;abrirMando()}; /* F-GMF-RANK: #rank tapaba #diag a 390px (z-12 vs z-5) */
 $('chipSup').onclick=function(){registrar('mando');abrirMando()};
 $('chipApoyo').onclick=function(){$('mis').hidden=true;abrirMando('apoyo')};
 $('chipMon').onclick=function(){registrar('mando');abrirMando('diario')};
@@ -4465,6 +5522,48 @@ function acreditarMascotas(){
   var per=(DATA&&DATA.actualizadoISO)?String(DATA.actualizadoISO).slice(0,7):'2026-11';
   agentes.forEach(function(o){var pts=puntosGestor(o.a);if(pts==null)return;try{MASCOTAS.acreditar(o.a.login,pts,per,o,ctxMascota(o))}catch(e){}});
 }
+/* ---------- MINIJUEGOS GMF (2026-12-03) ---------- */
+/* ctx del modulo MINIJUEGOS_GMF para GMF. El modulo vive en <head>; aqui
+   se le pasa lo propio del piso (las funciones viven dentro del IIFE).
+   Se ejecuta antes de la CARGA: los 6 objetos-premio entran a OBJETOS
+   (13 -> 19) y el deep link ?sala=ABCD queda armado. */
+function ctxMinijuegos(){
+  return {tablero:'gmf',
+    agentes:function(){return agentes},
+    puntosGestor:function(a){return puntosGestor(a)},
+    masCercana:function(a){return masCercana(a)},
+    MISIONES:MISIONES,
+    esMentor:function(oo){try{return esMentor(oo)}catch(e){return false}},
+    displayName:function(a){return displayName(a)},
+    clave:function(a){return clave(a)},
+    codigoAcceso:function(a){return codigoAcceso(a)},
+    esc:function(s){return esc(s)},
+    escHtml:function(s){return escHtml(s)},
+    hash:function(s){return hash(s)},
+    rnd:function(s){return rnd(s)},
+    hoyISO:function(){return hoyISO()},
+    n1:function(x){return n1(x)},
+    fmt:function(n){return fmt(n)},
+    fmtMoney0:function(n){return fmtMoney0(n)},
+    velocidadPctDe:function(a){return velocidadPctDe(a)},
+    vencidoPctDe:function(a){return vencidoPctDe(a)},
+    recuperacionDe:function(a){return recuperacionDe(a)},
+    DATA:function(){return DATA},
+    PERIODO:function(){return PERIODO},
+    avatarDe2:function(o){return avatarDe2(o)},
+    ponerObjetos:function(o){ponerObjetos(o)},
+    esAsesor:function(){return MODO_ASESOR},
+    YO:function(){return YO},
+    aviso:function(t){aviso(t)},
+    celebrar:function(o){try{o.salto=reloj.elapsedTime;emote(o,'🎉',2.2)}catch(e){}},
+    refrescarFicha:function(){fichaVista.tab='juegos';ficha(fichaVista.i)}};
+}
+if(window.MINIJUEGOS_GMF){
+  MINIJUEGOS_GMF.init(ctxMinijuegos());
+  OBJETOS.push.apply(OBJETOS,MINIJUEGOS_GMF.objetosJuego());
+  MINIJUEGOS_GMF.armarDeepLink();
+}
+
 
 /* ---------- BUSCADOR (del piso GMF actual, adaptado a agentes[]) ----------
    Búsqueda insensible a acentos, por cualquier palabra del nombre (también
@@ -4693,6 +5792,7 @@ function cargar(){
 }
 /* TEMA NAVIDAD: gancho para el modulo (ISLAS va aqui porque GMF no expone window.__islas). */
 window.__pisoAPI={THREE:THREE,scene:scene,mundo:mundo,agentes:agentes,ANIM:ANIM,ROOM:ROOM,AW:AW,ISLAS:ISLAS,ponerObjetos:ponerObjetos,avatarDe2:avatarDe2,matC:matC,etiqueta:etiqueta};
+if(window.MINIJUEGOS_GMF)window.__pisoAPI.minijuegos=window.MINIJUEGOS_GMF;
 cargar();
 })();
 </script>
