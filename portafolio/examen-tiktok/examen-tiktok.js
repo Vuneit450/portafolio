@@ -47,13 +47,14 @@
  *    cumplimiento_meta, estado_meta}
  *  - serie_diaria[] {fecha, llamadas} (para días con/sin llamadas)
  *  Semáforo del libro (Estado_Meta): cumplimiento ≥70 % «Cerca o en
- *  meta», si no «Bajo meta (menos de 70 %)». DECISIÓN DE JONATHAN
- *  2026-12-02: la misión «Meta de llamadas» del examen queda al 20 %
- *  (antes ≥70 % en Portada, ≥100 % en Piso). El examen NO usa
- *  estado_meta del JSON para la misión (sigue al 70 % hasta que el
- *  publicador cambie): calcula «en meta» como cumplimiento_meta ≥
- *  REGLAS.metaCerca (20 %) con la misma guarda ≥10 días (ver
- *  mision-cerca-meta). Meta diaria: 4.000
+ *  meta», si no «Bajo meta (menos de 70 %)» — esa es la clasificación
+ *  del publicador, que sigue al 70 %. DECISIÓN DE JONATHAN
+ *  2026-12-02 (misión «Meta de llamadas» al 20 %) + 2026-12-04
+ *  (decisión #4: el examen aplica la regla 20 %): el examen YA NO
+ *  lee estado_meta del JSON en ningún lado; calcula «en meta» como
+ *  cumplimiento_meta ≥ REGLAS.metaCerca (20 %) en Q1 y en Q5, en vivo
+ *  y en foto, con la misma guarda ≥10 días (ver mision-cerca-meta).
+ *  Meta diaria: 4.000
  *  llamadas por asesor (M_MetaDay / K_MLl_v). Guarda de volumen:
  *  días_con_llamadas ≥10 (ver REGLAS.guardaDias y el comentario
  *  abajo; trasplante del guard ≥20 atendidas de INTER / ≥20 promesas
@@ -131,7 +132,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.3.0";
+  var VERSION = "1.3.1";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -158,7 +159,10 @@
        mision-cerca-meta y a la meta del anillo de cumplimiento-equipo, que
        se calculan desde cumplimiento_meta, NO desde estado_meta del JSON
        (el publicador sigue clasificando estado_meta al 70 %). Con el JSON
-       vivo 2026-12-02T00:54:18-06:00 da 13/13 con la guarda ≥10 días. */
+       vivo 2026-12-02T00:54:18-06:00 da 13/13 con la guarda ≥10 días.
+       v1.3.1 (2026-12-04, decisión #4): el conteo de «Cerca o en meta»
+       de cumplimiento-equipo también se unificó a esta regla (antes en
+       vivo contaba estado_meta: 7; ahora 17 de 19). */
     metaCerca: 20,
     semaforoCerca: 2000,
     endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
@@ -628,22 +632,21 @@
       var sinGuarda = null;
       var conDatos = a.filter(function (x) { return x.llamadas > 0; });
       if (conDatos.length) sinGuarda = conDatos.reduce(function (s, x) { return s + (x.cumplimiento_meta || 0); }, 0) / conDatos.length;
-      /* En modo foto la SNAPSHOT solo trae estado_meta en 2/14 filas
-         (la curación R2 no lo conservó), así que contar estado_meta
-         diría «1» en vez de 12. En foto se cuenta desde
-         cumplimiento_meta ≥ REGLAS.metaCerca (20 %), el mismo criterio
-         de mision-cerca-meta y el que usa el banco: con la foto R2 son
-         12 de 14 (los 2 por debajo del 20 % son Asesor 10 0 % y Asesor 07
-         2,6 %, ambos sin guarda, así que con o sin guarda da 12).
+      /* REGLA 20 % UNIFICADA (decisión #4, 2026-12-04): «Cerca o en
+         meta» se cuenta SIEMPRE desde cumplimiento_meta ≥
+         REGLAS.metaCerca (20 %), en vivo y en foto, el mismo criterio
+         de mision-cerca-meta. Antes en vivo se contaba estado_meta del
+         JSON (clasificado al 70 % por el publicador: 7) y Q1 decía 7
+         mientras Q5 decía 13. Ahora en vivo son 17 de 19 (los 2 por
+         debajo del 20 % son Asesor 10 0 % y Asesor 07 2,6 %, ambos sin
+         guarda); con la foto R2 son 12 de 14 (mismos 2 por debajo).
          El resumen precomputado NO sirve aquí: resumen.sem.enMeta
          (17) y resumen.misiones.llamadas.pasan (13) son cifras del
          dato vivo completo (19 asesores / 13 elegibles), no de la
-         foto, y dirían 17 o 13 contra el 12 del banco. En vivo no
-         cambia nada: se sigue contando estado_meta del JSON. */
-      var foto = ctx.datos && ctx.datos.vivo === false;
-      var cerca = foto
-        ? a.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length
-        : a.filter(function (x) { return x.estado_meta === "Cerca o en meta"; }).length;
+         foto, y dirían 17 o 13 contra el 12 del banco. En foto el
+         estado_meta ni siquiera se conserva (solo 2/14 filas lo
+         traen), así que contar estado_meta diría «1» en vez de 12. */
+      var cerca = a.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length;
       return {
         texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
         correctaTexto: fmtPct1(t.cumplimientoEquipo),
@@ -728,7 +731,7 @@
             { etiqueta: "Cerca o en meta", valor: cumplen, texto: String(cumplen) },
             { etiqueta: "Bajo meta", valor: bajoGuarda, texto: String(bajoGuarda), riesgo: true }
           ] },
-        fuente: "por_asesor[].cumplimiento_meta ≥" + REGLAS.metaCerca + " % con guarda ≥10 días con llamadas (tiktok.json; estado_meta del JSON sigue al 70 %)"
+        fuente: "por_asesor[].cumplimiento_meta ≥" + REGLAS.metaCerca + " % con guarda ≥10 días con llamadas (tiktok.json; el examen no lee estado_meta, que el publicador sigue clasificando al 70 %)"
       };
     });
 

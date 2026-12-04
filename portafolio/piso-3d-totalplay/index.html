@@ -7,6 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>/* F-W7b-2 (2026-12-04): respaldo local de three.js — si el CDN falla, carga la copia three.min.js junto a este archivo. La copia se escribe con document.write y el navegador la ejecuta antes de seguir con el resto del <head>, así que el bloque siguiente ya la ve. */if(typeof THREE==='undefined'){document.write('<script src="three.min.js"><\/script>')}</script>
+<script>/* F-W7b-2b (2026-12-04): si ni el CDN ni la copia local cargaron, instala aquí mismo un doble mínimo de THREE: los catálogos de <head> (ropa/pelo/accesorios/catalogo2/desbloqueables) hacen `var T=THREE` al cargar, antes del guard del IIFE, y sin este doble cada uno revienta con pageerror «THREE is not defined». El doble acepta cualquier acceso, llamada o constructor; WebGLRenderer tira para que el IIFE deje renderer=null y el piso siga en 2D/foto fija. */if(typeof THREE==='undefined'){window.__sinWebGL=true;var __dobleTHREE=function(){return __dobleTHREE};__dobleTHREE=new Proxy(__dobleTHREE,{get:function(t,k){if(k==='WebGLRenderer')return function(){throw new Error('sin WebGL')};if(k===Symbol.toPrimitive)return function(h){return h==='string'?'':0};if(k===Symbol.toStringTag)return 'THREE';return k==='then'?undefined:__dobleTHREE},apply:function(){return __dobleTHREE},construct:function(){return __dobleTHREE},set:function(){return true}});window.THREE=__dobleTHREE}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="/portafolio/piso-3d/catalogo/ropa.js"></script>
 <script src="/portafolio/piso-3d/catalogo/pelo.js"></script>
@@ -825,6 +827,12 @@ document.getElementById('busc-cerrar').onclick=function(){ cerrarBuscador(); };
 document.getElementById('btn-buscar').onclick=function(){ abrirBuscador(); };
 
 /* ---------- escena ---------- */
+/* F-W7b-2 (2026-12-04): si three.js no cargó (CDN caído y sin copia local), el piso
+   no debe morir: se marca sin-WebGL y se pone un doble mínimo de THREE para
+   que la inicialización 3D de abajo no reviente; el piso sigue en 2D/foto
+   fija. El doble tira en WebGLRenderer para que el try/catch de abajo active
+   el camino 2D (USAR3D), igual que el doble de <head>. */
+if(typeof THREE==='undefined'){window.__sinWebGL=true;var __dobleTHREE=function(){return __dobleTHREE};__dobleTHREE=new Proxy(__dobleTHREE,{get:function(t,k){if(k==='WebGLRenderer')return function(){throw new Error('sin WebGL')};if(k===Symbol.toPrimitive)return function(h){return h==='string'?'':0};if(k===Symbol.toStringTag)return 'THREE';return k==='then'?undefined:__dobleTHREE},apply:function(){return __dobleTHREE},construct:function(){return __dobleTHREE},set:function(){return true}});window.THREE=__dobleTHREE}
 var cv=$('c'), renderer=null, USAR3D=true;
 try{
   if(/[?&]vista2d=1/.test(location.search))throw new Error('vista 2D forzada (?vista2d=1)');
