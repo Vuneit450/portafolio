@@ -125,7 +125,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.2.0";
+  var VERSION = "1.3.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -149,7 +149,7 @@
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/totalplay.json"
   };
 
-  /* BANCO DE RESPALDO (R3, v1.2.0) — patrón ALERTAS_RESPALDO de Inter.
+  /* BANCO DE RESPALDO (R3, v1.3.0) — patrón ALERTAS_RESPALDO de Inter.
      Cuando la Portada está en modo foto (datosParaExamen() pasa
      vivo: false porque el JSON en vivo no cargó), el examen pregunta
      estas 5 con RESPUESTAS FIJAS, leídas de la foto curada del
@@ -161,9 +161,10 @@
      re-calcular estas 5 cifras desde la foto nueva y actualizar
      esta constante. R2 (foto curada) debe mantener visibles estos
      campos, o el banco deja de ser verificable desde la foto.
-     NOTA: las cifras se guardan YA FORMATEADAS (es-MX) porque este
-     módulo formatea con toLocaleString("es-MX"), que en Node sin ICU
-     completa cae al formato US; el banco no depende del runtime. */
+     NOTA: las cifras se guardan YA FORMATEADAS (es-MX); el módulo
+     formatea a mano desde v1.3.0 (antes toLocaleString("es-MX"), que en
+     Node sin ICU completa caía al formato US), así que vivo y foto
+     coinciden en ambos motores y el banco no depende del runtime. */
   var FOTO_RESPALDO = {
     sello: "2026-12-02T13:57:03-06:00",
     etiqueta: "Foto fija · 2 dic 2026 (totalplay.json, sello 2026-12-02T13:57:03-06:00)",
@@ -207,15 +208,32 @@
     { id: "desglose-campana-asesor", motivo: "Sin dato en JSON v1: el desglose por campaña de un asesor necesita cuentas por asesor y campaña; el JSON v1 trae solo el segmento dominante por asesor (2 a 9 o 40 a 60). Entra con el publicador v2 si publica por asesor y campaña." }
   ];
 
-  /* ---------- formato es-MX ---------- */
+  /* ---------- formato es-MX (coma decimal, punto de miles) ----------
+     Manual, como GMF y TikTok: toLocaleString("es-MX") da formato US
+     en Node sin ICU completa y en Chromium («29.7 %», «51,428»,
+     «$90,631.49» — hallazgo H5, F-W6), mientras el tablero y la foto
+     usan es-MX («29,7 %», «51.428», «$90.631,49»). El formato es
+     manual y determinista en ambos motores; el gráfico R2 Q1 también
+     sale con coma porque su spec usa estos mismos formateadores. */
+  function miles(n) {
+    var s = String(Math.floor(Math.abs(n)));
+    return s.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
   function fmtInt(n) {
-    return Math.round(n).toLocaleString("es-MX");
+    if (n == null || isNaN(n)) return "sin dato";
+    return (n < 0 ? "-" : "") + miles(Math.round(n));
   }
   function fmtMXN(n) {
-    return "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (n == null || isNaN(n)) return "sin dato";
+    var v = Number(n);
+    var ent = miles(v);
+    var dec = Math.round((Math.abs(v) - Math.floor(Math.abs(v))) * 100);
+    if (dec === 100) { ent = miles(Math.floor(Math.abs(v)) + 1); dec = 0; }
+    return (v < 0 ? "-$" : "$") + ent + "," + (dec < 10 ? "0" : "") + dec;
   }
   function fmtPct1(n) {
-    return (Math.round(n * 10) / 10).toLocaleString("es-MX", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+    if (n == null || isNaN(n)) return "sin dato";
+    return Number(n).toFixed(1).replace(".", ",") + " %";
   }
   var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   var MESES_LARGO = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -662,13 +680,21 @@
       var top = orden[0], segundo = orden[1];
       var topCx = null;
       g.slice().sort(function (x, y) { return y.contacto_con_titular - x.contacto_con_titular; }).forEach(function (x) { if (!topCx) topCx = x; });
+      /* H4 (F-W6): la comparación con el equipo se calcula, no se
+         presupone: 15,0 % NO está por encima del equipo (29,7 %).
+         El segmento top sí está por encima del segundo por
+         construcción (orden desc), pero contra el equipo puede ir
+         por arriba o por abajo según los datos. */
+      var vsEquipo = top.contacto_con_titular >= t.tpC21
+        ? "por encima del equipo (" + fmtPct1(t.tpC21) + ")"
+        : "aunque por debajo del equipo (" + fmtPct1(t.tpC21) + ")";
       return {
         texto: "¿Qué % de contacto con titular tiene el segmento de mora 2 a 9 días?",
         correctaTexto: fmtPct1(top.contacto_con_titular),
         distractores: completarDistractores(fmtPct1(top.contacto_con_titular),
           [fmtPct1(segundo.contacto_con_titular), fmtPct1(t.tpC21),
            topCx ? fmtPct1(topCx.contacto_con_titular) : null], fmtPct1),
-        explicacion: "El segmento 2 a 9 tiene " + fmtPct1(top.contacto_con_titular) + " de contacto (" + fmtInt(top.contacto) + " de " + fmtInt(top.cuentas) + " cuentas), por encima del segmento 40 a 60 (" + fmtPct1(segundo.contacto_con_titular) + ") y del equipo (" + fmtPct1(t.tpC21) + "). Ojo: el 40 a 60 recupera más dinero (" + fmtMXN(segundo.monto_recuperado) + " con " + fmtInt(segundo.pagos) + " pagos, contra " + fmtMXN(top.monto_recuperado) + " del 2 a 9) aunque contacta menos. Los segmentos se solapan y no suman el total.",
+        explicacion: "El segmento 2 a 9 tiene " + fmtPct1(top.contacto_con_titular) + " de contacto (" + fmtInt(top.contacto) + " de " + fmtInt(top.cuentas) + " cuentas), por encima del segmento 40 a 60 (" + fmtPct1(segundo.contacto_con_titular) + "), " + vsEquipo + ". Ojo: el 40 a 60 recupera más dinero (" + fmtMXN(segundo.monto_recuperado) + " con " + fmtInt(segundo.pagos) + " pagos, contra " + fmtMXN(top.monto_recuperado) + " del 2 a 9) aunque contacta menos. Los segmentos se solapan y no suman el total.",
         grafico: specBarras("% contacto con titular por segmento de mora",
           orden.map(function (x) { return { etiqueta: "Segmento " + x.segmento, valor: x.contacto_con_titular, texto: fmtPct1(x.contacto_con_titular) }; }).concat([
             { etiqueta: "Equipo (TP_C21)", valor: Math.round(t.tpC21 * 10) / 10, texto: fmtPct1(t.tpC21) }

@@ -53,7 +53,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6ff,#e9f6ff);font-family:"Baloo 2",system-ui,sans-serif;color:var(--ink)}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none} /* tamaño CSS fijo: el búfer puede ser 0,75x–2x sin mover el encuadre */
-.hud{position:fixed;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.hud{position:fixed;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:3}
 .chip{pointer-events:auto;background:var(--paper);border:3px solid var(--edge);border-radius:16px;padding:4px 12px;box-shadow:0 4px 0 #d6b386;display:flex;align-items:center;gap:6px;font-weight:700;line-height:1.1}
 .chip .k{font-size:.72rem;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
 .chip .v{font-size:1.15rem}
@@ -234,11 +234,16 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
   .hud::-webkit-scrollbar,.bar::-webkit-scrollbar{display:none}
   .chip{flex:none;padding:3px 9px}.chip .v{font-size:1rem}
   .bar{left:8px;right:8px;width:auto;max-width:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:0 2px 6px;scrollbar-width:none}
+  /* W5b-E01/E02: en móvil Buscar y Modo TV van primero (sin desplazar) */
+  .bar #btn-buscar{order:-2}.bar #bProy{order:-1}
   .bar button{flex:none;padding:5px 10px}
   .coach{left:8px;right:8px;max-width:none}
   .mis,.card{top:64px}
   .diag{top:60px;padding:10px 12px}
   .tabs{flex-wrap:nowrap;overflow-x:auto}.tabs button{flex:none}
+  /* F-W5: indicador de que la fila se desliza (sin él, los KPIs de la derecha no se ven) */
+  .scroll-hint{display:none;position:fixed;z-index:15;top:14px;right:12px;background:rgba(59,47,42,.88);color:#fff;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:20px;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  .scroll-hint.bar-hint{top:auto;bottom:16px}
 }
 .qq{display:inline-block;min-width:1.3em;text-align:center;border-radius:6px;color:#fff;font-size:.75rem;padding:0 4px;background:#999}.qq.gA{background:#3fb56b}.qq.gB{background:#3d8bfd}.qq.gC{background:#f2b632}.qq.gD{background:#e5534b}
 .qmini{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 8px}.qmini span{border-radius:8px;padding:4px;font-size:.8rem;text-align:center;color:#fff}.qmini small{display:block;font-size:.62rem;opacity:.9;line-height:1.1}.qmini .gA{background:#3fb56b}.qmini .gB{background:#3d8bfd}.qmini .gC{background:#f2b632}.qmini .gD{background:#e5534b}
@@ -381,13 +386,14 @@ html.tema-navidad .chip.title {
   <div class="chip"><div><div class="k">Promesas</div><div class="v" id="kPromesas">—</div></div></div>
   <div class="chip"><div><div class="k">Monto recuperado</div><div class="v" id="kMonto">—</div></div></div>
   <div class="chip"><div><div class="k">Datos</div><div class="v" id="sello-vivo" style="font-size:.85rem">Foto fija · 2 ene–29 jul 2026</div></div></div>
-  <div class="chip sup apoyo" id="chipApoyo" title="Quién necesita apoyo"><div><div class="k">🆘 Necesitan apoyo</div><div class="v" id="kApoyo">—</div></div></div>
+  <div class="chip sup apoyo" id="chipApoyo" title="Quién necesita apoyo: asesores con 100+ cuentas y al menos una alerta (contacto <10 %, promesa <10 % de contactados, 0 pagos con 20+ promesas). Cuenta solo el segmento en foco."><div><div class="k">🆘 Necesitan apoyo</div><div class="v" id="kApoyo">—</div></div></div>
   <div class="chip sup" id="chipSup" title="Abrir el Centro de mando"><div><div class="k">Supervisor</div><div class="v" id="kSup">Nv 1</div></div><div class="meter"><i id="mSup" style="width:0;background:#ff8a3d"></i></div></div>
   <div class="chip sup" id="chipMon" title="Misiones de hoy"><div><div class="k">Hoy</div><div class="v" id="kMon">🪙 0  🔥 0</div></div></div>
   <div class="chip"><div><div class="k">Periodo</div><div class="v" style="font-size:.85rem">2 ene–29 jul 2026 · periodo cerrado</div></div></div>
   <div class="chip"><div><div class="k">Segmento</div><select id="fCampana" aria-label="Enfocar un segmento"><option value="">Todo el piso</option></select></div></div>
 
 </div>
+<div class="scroll-hint" id="hudHint" aria-hidden="true">Desliza → para ver todos los KPIs</div>
 <aside class="card" id="card" hidden></aside>
 <aside class="mis" id="mis" hidden></aside>
 <aside class="mis rank" id="rank" hidden></aside>
@@ -415,6 +421,7 @@ html.tema-navidad .chip.title {
   <button id="btn-buscar">🔍 Buscar</button>
   <span hidden><button id="bPausa"></button><button id="bTop"></button></span>
 </nav>
+<div class="scroll-hint bar-hint" id="barHint" aria-hidden="true">Desliza →</div>
 <script>
 (function(){
 var MODO_ASESOR=/[?&]asesor=/.test(location.search),YO=-1;
@@ -579,7 +586,7 @@ function contenidoInsignias(a){
   if(!ins) return '';
   var h='';
   if(ins.nombre){
-    h+='<div class="insignia-row"><span class="medallon '+ins.nivel+'">'+ins.puntos+'</span><span>'+ins.nombre+' · '+ins.puntos+' puntos</span>';
+    h+='<div class="insignia-row"><span class="medallon '+ins.nivel+'">'+ins.puntos+'</span><span>'+ins.nombre+' · '+ins.puntos+(ins.puntos===1?' punto':' puntos')+'</span>';
     h+= ins.siguiente?('<span class="sig">'+ins.falta+(ins.falta===1?' punto':' puntos')+' para '+ins.siguiente.nombre+'</span>'):'<span class="sig">Nivel máximo</span>';
     h+='</div><div class="insignia-prog"><i style="width:'+Math.round(ins.progreso*100)+'%"></i></div>';
   } else {
@@ -1408,6 +1415,9 @@ function tarjetaTV(o){
   g.globalAlpha=1;t.needsUpdate=true;
 }
 function mostrarProy(){
+  /* W5b-B01: en 2D no hay TV 3D; se abre la ficha del asesor y se repinta
+     el plano, como TikTok. */
+  if(window.__sinWebGL){var o2=agentes[proy.i];if(!o2)return;ficha(proy.i);$('proy').textContent='📺 Proyección · '+(o2.a.nombre||o2.a.login)+' ('+(proy.i+1)+'/'+agentes.length+') · '+(o2.logros||0)+' insignias';dibujar2D();return}
   agentes.forEach(function(o){o.flecha.visible=false});
   var o=agentes[proy.i];if(!o)return;o.flecha.visible=true;
   /* encuadre: a medio camino entre el asesor y la TV, para ver ambos */
@@ -1419,12 +1429,12 @@ function mostrarProy(){
   $('proy').textContent='📺 Proyección · '+(o.a.nombre||o.a.login)+' ('+(proy.i+1)+'/'+agentes.length+') · '+(o.logros||0)+' insignias';
 }
 function setProy(on){
-  if(on&&!USAR3D){aviso('La proyección necesita la vista 3D');return}
+  if(window.__sinWebGL){proy.on=on;proy.t=0;$('bProy').classList.toggle('on',on);$('bProy').textContent=on?'⏹ Detener':'📺 Proyección';$('proy').hidden=!on;if(on){$('card').hidden=true;$('mis').hidden=true;mostrarProy()}else{$('card').hidden=true}return}
   if(on&&enfoque.camp)enfocarCampana('');
   proy.on=on;proy.t=0;$('bProy').classList.toggle('on',on);$('bProy').textContent=on?'⏹ Detener':'📺 Proyección';$('proy').hidden=!on;
   if(!on)spot.visible=false;
   letreros.forEach(function(l){l.visible=!on});
-  if(on){$('card').hidden=true;$('mis').hidden=true;mostrarProy()}else{agentes.forEach(function(o){o.flecha.visible=false});foco.set(0,0,0);zoomObj=1;pintarTV()}
+  if(on){$('card').hidden=true;$('mis').hidden=true;mostrarProy()}else{$('card').hidden=true;agentes.forEach(function(o){o.flecha.visible=false});foco.set(0,0,0);zoomObj=1;pintarTV()}
 }
 
 /* desglose TP: cada indicador con su calificacion A–D, de lo mas fuerte a lo mas debil */
@@ -1556,7 +1566,7 @@ function metasDe(o){
   return out.sort(function(x,y){return y.peso-x.peso});
 }
 /* TP: sin semana por asesor (filaSemana omitida). */
-function puesto(o,campo,mejor){var f=CAMPO[campo];var pares=agentes.filter(function(q){return q.isla===o.isla&&(q.a.cuentas||0)>=100&&q.a[f]!=null});if((o.a.cuentas||0)<100||o.a[f]==null)return '—';pares.sort(function(x,y){return mejor==='alto'?y.a[f]-x.a[f]:x.a[f]-y.a[f]});return '#'+(pares.indexOf(o)+1)+' de '+pares.length}
+function puesto(o,campo,mejor){var f=CAMPO[campo];var pares=agentes.filter(function(q){return q.isla===o.isla&&(q.a.cuentas||0)>=100&&q.a[f]!=null});if((o.a.cuentas||0)<100||o.a[f]==null)return '—';pares.sort(function(x,y){return mejor==='alto'?y.a[f]-x.a[f]:x.a[f]-y.a[f]});return '#'+(pares.indexOf(o)+1)+' de '+pares.length+' calificados'}
 
 function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+String(Math.floor(seg%3600/60)).padStart(2,'0')}
 function kv(l,v){return '<div class="row"><span>'+l+'</span><span>'+v+'</span></div>'}
@@ -1566,7 +1576,7 @@ var CAMPO={cct:'contactoPct',prom:'tasaPromesa',pag:'pagos',mon:'monto',cta:'cue
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
-  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]).concat([['mascota','🐾 Mascota']]);
+  var a=o.a,tabs=FTABS.concat([['mascota','🐾 Mascota']]).concat(MODO_ASESOR?[['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]);
   var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],ban=banderas(o),mentor=esMentor(o);
   var conv=a.promesas>0?(a.pagos/a.promesas*100):null;
   var h='<button class="x" aria-label="Cerrar">✕</button><h3>'+escHtml(displayName(a))+(a.nombre?'':' <span class="sindato">· sin nombre</span>')+'</h3><div class="sub">Segmento '+escHtml(a.segmento)+' · Código '+a.code+' · ID '+escHtml(a.login)+' · <b>Periodo cerrado 2 ene–29 jul 2026</b></div>'+
@@ -1583,7 +1593,7 @@ function ficha(i){
   }
   if(T==='numeros'){
     h+=kv('Cuentas','<b class="mono">'+fmt(a.cuentas)+'</b>'+(a.cuentas<100?' <span class="sindato">· muestra chica</span>':''))+kv('Contacto','<b class="mono">'+fmt(a.contacto)+'</b>')+kv('% contacto con titular',contactoConCuentas(a))+kv('Promesas','<b class="mono">'+fmt(a.promesas)+'</b>')+kv('Tasa de promesa',a.contacto>0?('<b class="mono">'+n1(a.tasaPromesa)+' %</b> ('+fmt(a.promesas)+' de '+fmt(a.contacto)+' contactados)'):('<span class="sindato">sin contacto</span>'))+kv('Pagos confirmados','<b class="mono">'+fmt(a.pagos)+'</b>')+kv('Monto recuperado','<b class="mono">'+fmtMoney(a.monto)+'</b>')+kv('Conversión promesa → pago',conv!=null?('<b class="mono">'+n1(conv)+' %</b>'):('<span class="sindato">sin promesas</span>'))+kv('Segmento dominante',escHtml(a.segmento))+kv('Adherencia',sindatoHtml()+' <span class="sindato">Sin dato: sin jornadas en la fuente Asesores Total Play en el periodo (Asesores trae octubre 2026 y Cobranza ene–jul, no se solapan).</span>')+kv('Retraso de entrada',sindatoHtml()+' <span class="sindato">Sin dato: viene con la adherencia, que no tiene jornadas en el periodo.</span>');
-    h+='<h4>Su lugar en '+escHtml(a.segmento)+'</h4>'+kv('Contacto con titular',puesto(o,'cct','alto'))+kv('Tasa de promesa',puesto(o,'prom','alto'))+kv('Pagos',puesto(o,'pag','alto'))+kv('Monto recuperado',puesto(o,'mon','alto'))+kv('Cuentas',puesto(o,'cta','alto'));
+    h+='<h4>Su lugar en '+escHtml(a.segmento)+'</h4>'+kv('Contacto con titular',puesto(o,'cct','alto'))+kv('Tasa de promesa',puesto(o,'prom','alto'))+kv('Pagos',puesto(o,'pag','alto'))+kv('Monto recuperado',puesto(o,'mon','alto'))+kv('Cuentas',puesto(o,'cta','alto'))+'<p class="empty" style="margin:6px 0">Lugar entre los asesores de su segmento con 100+ cuentas y dato en esa métrica. En su segmento hay '+agentes.filter(function(q){return q.isla===o.isla}).length+' asesores; '+agentes.filter(function(q){return q.isla===o.isla&&(q.a.cuentas||0)>=100}).length+' cumplen el filtro'+(function(){var nP=agentes.filter(function(q){return q.isla===o.isla&&(q.a.cuentas||0)>=100&&q.a.tasaPromesa!=null}).length;return nP<agentes.filter(function(q){return q.isla===o.isla&&(q.a.cuentas||0)>=100}).length?' (en Tasa de promesa son '+nP+': el resto no tiene contactos)':''})()+'.</p>';
   }
   if(T==='metas'){
     var M=metasDe(o);h+='<div class="sub">Objetivos medibles del periodo cerrado. Cumple uno y ganas su insignia.</div>';
@@ -1701,8 +1711,6 @@ function transicion(o,prev){
 /* Bromas entre vecinos: humor de oficina, ligero y para todos. */
 var BROMAS=[
   ['¿Ya viste el contacto de hoy?','Sí, hasta mi café está en verde ☕'],
-  ['Hoy contacté en el primer intento','Yo también… pero era mi mamá 😂'],
-  ['¿Quién se comió mi galleta?','La promesa, se lleva todo 🍪'],
   ['El cliente me confirmó el pago','¡A cobrar! Invítame un café 😎'],
   ['¿Me cubres 5 minutos?','Si me traes café, te cubro 6 ☕'],
   ['Mi silla rechina cada que contacto','Es tu porra personal 📣'],
@@ -2174,7 +2182,7 @@ function abrirMando(tab){
   var pend=D.filter(function(x){return !g[x.id]}).length,riesgo=K.lista.filter(function(x){return x.estado!=='ok'}).length;
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:18px;border:0;background:none;font:inherit;font-size:1.4rem;cursor:pointer">✕</button><h3>🧭 Centro de mando · '+(enfoque.camp||'todo el piso')+'</h3>'+
     '<div class="lvl">Supervisor nivel '+(L.nv+1)+' · '+NIVELES[L.nv]+'<div class="xp"><i style="width:'+(L.nv===NIVELES.length-1?100:(L.x%300)/3)+'%"></i></div>'+L.x+' XP</div>'+
-    '<div class="tabs">'+[['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones del mes',M.filter(function(x){return !x.ok}).length],['kpis','📉 KPIs en riesgo',riesgo],['islas','🏆 Islas',0],['tienda','🛒 Tienda',0]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
+    '<div class="tabs">'+[['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones del mes',M.filter(function(x){return !x.ok}).length],['kpis','📉 KPIs en riesgo',riesgo],['islas','🏆 Islas',(PLAN_ISLAS||[]).reduce(function(s,z){return s+(z.total||0)},0)],['tienda','🛒 Tienda',0]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
   if(MANDO.tab==='diario'){
     var Dd=diaActual(),Pp=perfil();
     h+='<div class="cardq ok" style="align-items:center"><div class="ic">🔥</div><div style="flex:1"><b>Racha de '+Pp.racha+' día'+(Pp.racha>1?'s':'')+'</b><div class="ev">Entra cada día para subirla (tienes 1 día de gracia). Bono de entrada: +'+(10+Math.min(20,(Pp.racha-1)*5))+' 🪙</div></div><div style="font-weight:800;font-size:1.2rem">🪙 '+Pp.monedas+'</div></div>';
@@ -2201,7 +2209,7 @@ function abrirMando(tab){
     if(duplas.length){h+='<h4 style="margin:10px 0 2px">🤝 Duplas sugeridas (misma campaña)</h4>';duplas.slice(0,8).forEach(function(dp){var kd=(dp[0].a.login||dp[0].a.nombre)+'>'+(dp[1].a.login||dp[1].a.nombre),Dv=diaActual().vistos.dupla||{};h+='<div class="cardq"><div class="ic">🧑‍🏫</div><div><b>'+(dp[0].a.nombre||dp[0].a.login).split(' ')[0]+' acompaña a '+(dp[1].a.nombre||dp[1].a.login).split(' ')[0]+'</b><p>'+'Segmento '+dp[1].a.segmento+' · a reforzar: '+banderas(dp[1]).join(', ')+'</p><div class="acc"><button data-dupla="'+kd+'" '+(Dv[kd]?'disabled':'')+'>'+(Dv[kd]?'✔ Asignada':'🤝 Asignar dupla')+'</button></div></div></div>'})}
   }
   if(MANDO.tab==='apoyo'){
-    h+='<p style="margin:0 0 4px;opacity:.8">Asesores con 100+ cuentas y al menos una alerta: contacto &lt; 10 %, tasa de promesa &lt; 10 % (10+ contactos) o 0 pagos con 20+ promesas.</p>';
+    h+='<p style="margin:0 0 4px;opacity:.8">Asesores con 100+ cuentas y al menos una alerta: contacto &lt; 10 %, tasa de promesa &lt; 10 % (10+ contactos) o 0 pagos con 20+ promesas. Cuenta solo el segmento en foco'+(enfoque.camp?' ('+enfoque.camp+')':' (todo el piso)')+'.</p>';
     if(!apoyo.length)h+='<div class="cardq ok"><div class="ic">💪</div><div><b>Todo el equipo sin alertas</b></div></div>';
     apoyo.slice(0,15).forEach(function(o){var b=banderas(o),a=o.a;h+='<div class="cardq '+(b.length>=2?'alta':'media')+'"><div class="ic">'+(b.length>=2?'🆘':'⚠')+'</div><div><b>'+(a.nombre||a.login)+' · '+'Segmento '+a.segmento+'</b><p>'+b.join(' · ')+'</p><div class="acc"><button data-ficha="'+agentes.indexOf(o)+'">Ver ficha</button><button data-ver="'+o.isla+'" data-met="cct">Ver su campaña</button></div></div></div>'});
   }
@@ -2224,7 +2232,7 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-ins]'),function(b){b.onclick=function(){p.hidden=true;panelMisiones('sin')}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-dupla]'),function(b){b.onclick=function(){registrar('dupla',b.getAttribute('data-dupla'));b.textContent='✔ Asignada';b.disabled=true}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-rev]'),function(b){b.onclick=function(){var g=guardado(),id=b.getAttribute('data-rev');if(!g[id])registrar('revisar',id);if(g[id])delete g[id];else g[id]=1;guardar(g);var antes=L.nv;abrirMando();var ahora=pintarNivel().nv;if(ahora>antes)celebrarNivel(ahora)}});
-  Array.prototype.forEach.call(p.querySelectorAll('[data-ver]'),function(b){b.onclick=function(){p.hidden=true;enfoque.met=b.getAttribute('data-met')||'cct';enfocarCampana(b.getAttribute('data-ver'))}});
+  Array.prototype.forEach.call(p.querySelectorAll('[data-ver]'),function(b){b.onclick=function(){p.hidden=true;enfoque.met=b.getAttribute('data-met')||'cct';var fb=b.parentElement&&b.parentElement.querySelector('[data-ficha]');var idx=fb?+fb.getAttribute('data-ficha'):-1;enfocarCampana(b.getAttribute('data-ver'));if(idx>=0&&agentes[idx]&&enfoque.sel!==agentes[idx])resaltar(agentes[idx])}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ficha]'),function(b){b.onclick=function(){p.hidden=true;ficha(+b.getAttribute('data-ficha'))}});
 }
 function celebrarNivel(nv){$('toast').style.display='';$('toast').textContent='🎉 ¡Subiste a supervisor nivel '+(nv+1)+' · '+NIVELES[nv]+'!';agentes.forEach(function(o){if(o.g.visible&&Math.random()<.5){o.salto=reloj.elapsedTime;emote(o,'🎉',2)}});setTimeout(function(){$('toast').style.display='none'},4000)}
@@ -2280,7 +2288,7 @@ function medirCalidad(dtReal){
 function loop(){
   requestAnimationFrame(loop);var dt=Math.min(.05,reloj.getDelta()),t=reloj.elapsedTime;var ahora=performance.now()/1000,dtR=Math.min(1,ahora-(window.__tR||ahora));window.__tR=ahora; /* dtR: tiempo real (no depende de los fps) */
   if(!pausa&&agentes.length&&USAR3D){acum+=dt*vel;if(acum>.5){if(ACT.ok&&ACT.modo==='vivo'){minuto=hoyCDMX().min}else{minuto+=Math.floor(acum/.5)*(ACT.ok?vel:1);if(minuto>=23*60)minuto=7*60}acum%=.5;tick()}}
-  if(proy.on&&agentes.length&&USAR3D){proy.seg=(proy.seg||0)+dtR;if(proy.seg>60&&!proy.reg){proy.reg=1;registrar('proy')}proy.t+=dtR;if(proy.t>proy.DUR){proy.t=0;proy.i=(proy.i+1)%agentes.length;mostrarProy()}}
+  if(proy.on&&agentes.length){proy.seg=(proy.seg||0)+dtR;if(proy.seg>60&&!proy.reg){proy.reg=1;registrar('proy')}proy.t+=dtR;if(proy.t>proy.DUR){proy.t=0;proy.i=(proy.i+1)%agentes.length;mostrarProy()}}
   agentes.forEach(function(o){if(o.flecha.visible){o.flecha.position.y=5.3+Math.sin(t*5)*.25;o.flecha.rotation.y=t*2}});
   for(var ai=0;ai<ANIM.length;ai++)ANIM[ai](t);
   zoom+=(zoomObj-zoom)*.12;colocarCam();
@@ -2413,7 +2421,7 @@ window.__construirEscena=function(){
   var t=$('toast');t.style.display='';
   if(!hay)t.textContent='Aún no hay asesores con datos en el periodo. El piso se llenará cuando el extracto traiga llamadas.';
   else{t.textContent=(DATA&&DATA.mes||'')+' · '+ASESORES.length+' asesores · Total Play · periodo 2 ene–29 jul 2026';setTimeout(function(){t.style.display='none'},6000)}
-  if(!USAR3D){$('c').style.display='none';var c2=$('c2d');if(c2)c2.hidden=false;var bp=$('bProy');if(bp)bp.disabled=true;construir2D();}
+  if(!USAR3D){$('c').style.display='none';var c2=$('c2d');if(c2)c2.hidden=false;construir2D();}
 };
 function aplicarAsesores(lista,roster,datos){
   if(datos)DATA=datos;
@@ -2487,9 +2495,9 @@ var _desk2d=[];
 function construir2D(){dibujar2D()}
 function dibujar2D(){
   var c2=$('c2d');if(!c2||c2.hidden)return;var ctx=c2.getContext('2d');if(!ctx)return;
+  if(!ISLAS2D.length)return; /* W5b-E07: sin geometría no se borra el plano ya pintado */
   var w=c2.width=innerWidth,h=c2.height=innerHeight;
   ctx.fillStyle='#e9f6ff';ctx.fillRect(0,0,w,h);
-  if(!ISLAS2D.length)return;
   var minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
   ISLAS2D.forEach(function(s){minX=Math.min(minX,s.x);maxX=Math.max(maxX,s.x+s.w);minZ=Math.min(minZ,s.z);maxZ=Math.max(maxZ,s.z+s.d)});
   var sc=Math.min((w-80)/(maxX-minX),(h-160)/(maxZ-minZ)),ox=(w-(maxX-minX)*sc)/2,oy=80+((h-160)-(maxZ-minZ)*sc)/2;
@@ -3721,65 +3729,65 @@ function cargarLotes() {
    - Las 6 del lote 5 no tienen modelo: quedan con tieneModelo:false. */
 var ROSTER = [
   /* --- Lote 1: perros y gatos (12) --- */
-  ['mascota-labrador', 'raro', 380, 2, ['llamadas', 10000], null, null],
+  ['mascota-labrador', 'raro', 380, 2, ['cuentas', 2000], null, null],
   ['mascota-chihuahua', 'comun', 130, 1, null, null, null],
   ['mascota-pug', 'comun', 140, 1, null, null, null],
-  ['mascota-pastor-aleman', 'raro', 380, 2, ['efectividad', 50], null, null],
-  ['mascota-husky', 'raro', 400, 2, ['conexion', 4], null, null],
-  ['mascota-dalmata', 'raro', 400, 2, ['llamadas', 20000], null, null],
+  ['mascota-pastor-aleman', 'raro', 380, 2, ['tasaPromesa', 40], null, null],
+  ['mascota-husky', 'raro', 400, 2, ['contacto', 20], null, null],
+  ['mascota-dalmata', 'raro', 400, 2, ['cuentas', 3000], null, null],
   ['mascota-salchicha', 'comun', 140, 1, null, null, null],
   ['mascota-gato-siames', 'comun', 120, 1, null, null, null],
   ['mascota-gato-persa', 'comun', 120, 1, null, null, null],
   ['mascota-gato-naranja', 'comun', 110, 1, null, null, null],
   ['mascota-gato-negro', 'comun', 110, 1, null, null, null],
-  ['mascota-gato-esfinge', 'raro', 380, 2, ['tasa', 10], null, null],
+  ['mascota-gato-esfinge', 'raro', 380, 2, ['pagos', 3], null, null],
   /* --- Lote 2: aves (12) --- */
-  ['mascota-loro', 'raro', 350, 2, ['conexion', 4], null, 'Perico'],
-  ['mascota-guacamaya', 'exotico', 800, 3, ['conexion', 5], null, null],
+  ['mascota-loro', 'raro', 350, 2, ['contacto', 20], null, 'Perico'],
+  ['mascota-guacamaya', 'exotico', 800, 3, ['contacto', 30], null, null],
   ['mascota-periquito', 'comun', 70, 1, null, null, null],
-  ['mascota-buho', 'raro', 320, 2, ['efectividad', 50], null, 'Sabio'],
-  ['mascota-tucan', 'exotico', 700, 3, ['tasa', 12], null, null],
-  ['mascota-pinguino', 'exotico', 700, 3, ['llamadas', 15000], null, null],
+  ['mascota-buho', 'raro', 320, 2, ['tasaPromesa', 40], null, 'Sabio'],
+  ['mascota-tucan', 'exotico', 700, 3, ['pagos', 5], null, null],
+  ['mascota-pinguino', 'exotico', 700, 3, ['cuentas', 3000], null, null],
   ['mascota-pavo-real', 'exotico', 850, 3, null, 'top1Monto', null],
   ['mascota-aguila', 'legendario', 1200, 5, null, 'top1', null],
-  ['mascota-colibri', 'raro', 200, 2, ['efectividad', 60], null, null],
+  ['mascota-colibri', 'raro', 200, 2, ['tasaPromesa', 60], null, null],
   ['mascota-canario', 'comun', 70, 1, null, null, null],
-  ['mascota-cacatua', 'raro', 300, 2, ['conexion', 4.5], null, null],
-  ['mascota-cuervo', 'raro', 300, 2, ['llamadas', 30000], null, null],
+  ['mascota-cacatua', 'raro', 300, 2, ['contacto', 25], null, null],
+  ['mascota-cuervo', 'raro', 300, 2, ['cuentas', 5000], null, null],
   /* --- Lote 3: reptiles y exóticos (12) ---
      OJO: el modelo registra 'mascota-dragon-komodo'; MASCOTAS.md §3.3
      lo llama 'mascota-komodo'. El modelo manda: el sistema usa el id
      del modelo y el doc del roster necesita esa corrección de 1 línea. */
-  ['mascota-iguana', 'exotico', 750, 3, ['efectividad', 55], null, 'Godzilla'],
-  ['mascota-camaleon', 'exotico', 800, 3, ['conexion', 5], null, null],
-  ['mascota-serpiente', 'raro', 280, 2, ['tasa', 10], null, null],
+  ['mascota-iguana', 'exotico', 750, 3, ['tasaPromesa', 50], null, 'Godzilla'],
+  ['mascota-camaleon', 'exotico', 800, 3, ['contacto', 30], null, null],
+  ['mascota-serpiente', 'raro', 280, 2, ['pagos', 3], null, null],
   ['mascota-tortuga', 'comun', 90, 1, null, null, null],
-  ['mascota-dragon-komodo', 'exotico', 900, 3, ['llamadas', 40000], null, null],
+  ['mascota-dragon-komodo', 'exotico', 900, 3, ['cuentas', 5000], null, null],
   ['mascota-gecko', 'comun', 90, 1, null, null, null],
-  ['mascota-axolote', 'raro', 220, 2, ['conexion', 4], null, null],
+  ['mascota-axolote', 'raro', 220, 2, ['contacto', 20], null, null],
   ['mascota-rana', 'comun', 80, 1, null, null, null],
   ['mascota-sapo', 'comun', 90, 1, null, null, null],
-  ['mascota-lagarto', 'raro', 250, 2, ['efectividad', 50], null, null],
+  ['mascota-lagarto', 'raro', 250, 2, ['tasaPromesa', 40], null, null],
   ['mascota-cocodrilo-bebe', 'exotico', 900, 3, null, 'top5Monto', null],
-  ['mascota-salamandra', 'raro', 250, 2, ['tasa', 10], null, null],
+  ['mascota-salamandra', 'raro', 250, 2, ['pagos', 3], null, null],
   /* --- Lote 4: acuáticos y pequeños (12) --- */
   ['mascota-pez-dorado', 'comun', 50, 1, null, null, 'Burbujas'],
   ['mascota-pez-betta', 'comun', 60, 1, null, null, 'Fuego'],
-  ['mascota-pez-payaso', 'exotico', 500, 3, ['conexion', 5], null, null],
-  ['mascota-pulpo', 'exotico', 550, 3, ['efectividad', 60], null, null],
+  ['mascota-pez-payaso', 'exotico', 500, 3, ['contacto', 35], null, null],
+  ['mascota-pulpo', 'exotico', 550, 3, ['tasaPromesa', 60], null, null],
   ['mascota-hamster', 'comun', 80, 1, null, null, 'Cachetes'],
-  ['mascota-erizo', 'raro', 220, 2, ['conexion', 4], null, null],
-  ['mascota-huron', 'raro', 280, 2, ['llamadas', 10000], null, null],
-  ['mascota-capibara', 'exotico', 650, 3, ['llamadas', 25000], null, 'Zen'],
-  ['mascota-zorro', 'exotico', 650, 3, ['tasa', 12], null, null],
-  ['mascota-mono', 'exotico', 600, 3, ['efectividad', 55], null, null],
-  ['mascota-perezoso', 'exotico', 550, 3, ['llamadas', 5000], null, 'Lento'],
-  ['mascota-ardilla', 'raro', 240, 2, ['conexion', 4], null, null],
+  ['mascota-erizo', 'raro', 220, 2, ['contacto', 20], null, null],
+  ['mascota-huron', 'raro', 280, 2, ['cuentas', 2000], null, null],
+  ['mascota-capibara', 'exotico', 650, 3, ['cuentas', 5000], null, 'Zen'],
+  ['mascota-zorro', 'exotico', 650, 3, ['pagos', 7], null, null],
+  ['mascota-mono', 'exotico', 600, 3, ['tasaPromesa', 50], null, null],
+  ['mascota-perezoso', 'exotico', 550, 3, ['cuentas', 1000], null, 'Lento'],
+  ['mascota-ardilla', 'raro', 240, 2, ['contacto', 20], null, null],
   /* --- Lote 5: añadidos sin modelo (6) — solo roster, sin build --- */
   ['mascota-conejo', 'comun', 100, 1, null, null, null],
   ['mascota-pato', 'comun', 100, 1, null, null, null],
-  ['mascota-mapache', 'raro', 350, 2, ['efectividad', 50], null, 'Bandido'],
-  ['mascota-koala', 'raro', 350, 2, ['conexion', 4.5], null, 'Siesta'],
+  ['mascota-mapache', 'raro', 350, 2, ['tasaPromesa', 40], null, 'Bandido'],
+  ['mascota-koala', 'raro', 350, 2, ['contacto', 25], null, 'Siesta'],
   ['mascota-dragon-bebe', 'legendario', 1800, 5, null, 'mentor', 'Chispas'],
   ['mascota-fenix', 'legendario', 2000, 5, null, 'top1', 'Ceniza']
 ];
@@ -3795,7 +3803,7 @@ var SIN_MODELO = {
 var TIER_ORDEN = { comun: 1, raro: 2, exotico: 3, legendario: 4 };
 var TIER_COLOR = { comun: '#7a8a7a', raro: '#3a86ff', exotico: '#7b2cbf', legendario: '#d4a017' };
 var TIER_NOM = { comun: 'Común', raro: 'Raro', exotico: 'Exótico', legendario: 'Legendario' };
-var KPI_ETIQUETA = { llamadas: 'llamadas', conexion: 'conexión', efectividad: 'efectividad', tasa: 'tasa', monto: 'monto', cumplimiento: 'cumplimiento' };
+var KPI_ETIQUETA = { cuentas: 'Cuentas', contacto: 'Contacto con titular', tasaPromesa: 'Tasa de promesa', pagos: 'Pagos confirmados' };
 
 var _cacheCatalogo = null;
 function construirCatalogo() {
@@ -3834,11 +3842,11 @@ function textoRequisito(ent) {
   var t = ent.req.estrellas + '★';
   if (ent.req.kpi) {
     var et = KPI_ETIQUETA[ent.req.kpi.campo] || ent.req.kpi.campo;
-    t += ' + ' + et + ' ≥ ' + ent.req.kpi.min + (ent.req.kpi.campo === 'llamadas' ? '' : ' %');
-    if (ent.req.kpi.campo === 'llamadas') t += ' llamadas';
+    var esPct = ent.req.kpi.campo === 'contacto' || ent.req.kpi.campo === 'tasaPromesa';
+    t += ' + ' + et + ' ≥ ' + ent.req.kpi.min + (esPct ? ' %' : '');
   }
   if (ent.req.esp === 'top1') t += ' + #1 en puntos de su isla';
-  if (ent.req.esp === 'top1Monto') t += ' + #1 de su canal en monto';
+  if (ent.req.esp === 'top1Monto') t += ' + #1 de su segmento en monto';
   if (ent.req.esp === 'top5Monto') t += ' + monto top 5';
   if (ent.req.esp === 'mentor') t += ' + ser mentor';
   return t;
@@ -3846,7 +3854,10 @@ function textoRequisito(ent) {
 function porId(id) { return construirCatalogo().porId[id] || null; }
 
 /* ================= 4. Adaptadores KPI por tablero =================
-   Los requisitos se nombran en términos de TikTok (MASCOTAS.md §3).
+   Los requisitos del ROSTER de este archivo ya usan las métricas reales
+   de Total Play (cuentas, contacto, tasa de promesa, pagos); los
+   adaptadores de abajo traducen además los nombres viejos de TikTok
+   por compatibilidad.
    Traducción por tablero (INTEGRACION.md §6), con los campos REALES
    verificados en los JSON en vivo y en el o.a de cada piso:
    - TikTok: o.a trae llamadas, conexion, efectividad, tasa, monto,
@@ -3878,7 +3889,8 @@ var ADAPTADORES = {
   },
   totalplay: {
     llamadas: 'cuentas', conexion: 'contactoPct', efectividad: 'tasaPromesa',
-    tasa: 'tasaPromesa', monto: 'monto', cumplimiento: 'contactoPct'
+    tasa: 'tasaPromesa', monto: 'monto', cumplimiento: 'contactoPct',
+    cuentas: 'cuentas', contacto: 'contactoPct', tasaPromesa: 'tasaPromesa', pagos: 'pagos'
   },
   demo: { // la demo usa campos TikTok
     llamadas: 'llamadas', conexion: 'conexion', efectividad: 'efectividad',
@@ -4733,6 +4745,10 @@ window.TEMA_NAVIDAD = {
 };
 })();
 
+</script>
+<script>
+/* F-W5: indicador de desplazamiento del HUD y la barra en móvil (E08) */
+(function(){function hint(bar,el){if(!bar||!el)return;function up(){var over=bar.scrollWidth>bar.clientWidth+4;var fin=bar.scrollLeft+bar.clientWidth>=bar.scrollWidth-4;el.style.display=(over&&!fin)?'block':'none'}bar.addEventListener('scroll',up,{passive:true});addEventListener('resize',up);up()}hint(document.querySelector('.hud'),document.getElementById('hudHint'));hint(document.querySelector('.bar'),document.getElementById('barHint'))})();
 </script>
 </body>
 </html>
