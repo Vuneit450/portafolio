@@ -23,10 +23,15 @@
  *  - Frescura: si el JSON tiene más de 60 min (maxMinutos del
  *    contrato), el examen lo dice y usa la foto fija con su sello;
  *    nunca inventa cifras frescas.
- *  - «Sin dato»: una pregunta que no se puede calcular con el JSON v1
- *    (velocidad de pago, parciales, evolución mensual) NO se genera;
- *    las preguntas de reserva completan siempre 5. Ver
- *    preguntasFuera() y PREGUNTAS_FUERA.
+ *  - «Sin dato»: una pregunta que no se puede calcular con el JSON
+ *    (adherencia, retraso, monto prometido legacy, NPS/TMO/FCR/NS,
+ *    % cartera gestionada, detalle por cuenta, cambio vs periodo
+ *    previo, desglose por campaña de un asesor) NO se genera; las
+ *    preguntas de reserva completan siempre 5. Ver preguntasFuera()
+ *    y PREGUNTAS_FUERA. La velocidad de pago, los parciales, los
+ *    vigentes y la evolución mensual SÍ se preguntan desde v1.3.0:
+ *    el publicador v2 ya los trae (totales.velocidad, parciales,
+ *    vigentes, evolucionMensual) y el pool los incluye como reservas.
  *
  * CONTRATO gmf.json v1/v2 (campos usados):
  *  - actualizadoISO, totales {promesas, prometido, pagado, vencido}
@@ -39,8 +44,11 @@
  *  guard ≥20 atendidas de INTER; sin ella el Top 5 lo ganan gestores
  *  de 1–3 promesas al 100 %).
  *  Misiones §4.5 (gmf.md): cumplimiento ≥80 %, recuperación ≥75 %,
- *  vencido ≤20 % del prometido. Velocidad (≤3 d ≥78,5 %) y parciales
- *  (≤8,3 %) quedan FUERA hasta el publicador v2.
+ *  vencido ≤20 % del prometido. Velocidad (≤3 d) y parciales ya se
+ *  preguntan desde el publicador v2 (v1.3.0, hallazgo H6). Ojo con el
+ *  denominador: el examen pregunta los % sobre PROMESAS y lo dice en
+ *  cada texto (2.883 de 5.582 = 51,6 % en ≤3 días), sin mezclarlo con
+ *  los umbrales de misión del libro (≤3 d ≥78,5 %, parciales ≤8,3 %).
  *
  * Interfaz (window.GMF_EXAMEN):
  *  - generarPreguntas(datosGMF[, {excluir} | mapaClaves]) → [5 preguntas]
@@ -91,7 +99,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.2.0";
+  var VERSION = "1.3.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -108,7 +116,7 @@
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json"
   };
 
-  /* BANCO DE RESPALDO (R3, v1.2.0) — patrón ALERTAS_RESPALDO de Inter.
+  /* BANCO DE RESPALDO (R3, v1.3.0) — patrón ALERTAS_RESPALDO de Inter.
      Cuando la Portada está en modo foto (datosParaExamen() pasa
      vivo: false porque el JSON en vivo no cargó), el examen pregunta
      estas 5 con RESPUESTAS FIJAS, leídas de la foto curada del
@@ -116,10 +124,12 @@
      reales de esa foto — nunca inventadas — y se responden solo con
      ella. Con datos en vivo (vivo: true, o sin el flag) el banco NO
      se emite y el examen es byte-idéntico al de v1.1.0.
-     OJO: la foto GMF (30 nov) es MÁS VIEJA que el JSON vivo
-     (2 dic 02:43); sus cifras difieren de las vivas a propósito
-     (promesas 5.563 vs 5.582; pagado $86.719.141 vs $87.299.098,82).
-     El banco responde con la FOTO, no con el vivo.
+     OJO (H8, F-W6): la foto GMF es del 2 dic 02:43 — el MISMO sello
+     que el JSON vivo — y sus cifras son idénticas a las vivas
+     (promesas 5.582; pagado $87.299.098,82). El comentario anterior
+     decía que era del 30 nov con cifras distintas (5.563;
+     $86.719.141): falso; la foto se re-curó el 2 dic. El banco
+     responde con la FOTO, que aquí coincide con el vivo.
      MANTENIMIENTO: si la foto se re-cura (nuevo sello), hay que
      re-calcular estas 5 cifras desde la foto nueva y actualizar
      esta constante. R2 (foto curada) debe mantener visibles estos
@@ -154,10 +164,10 @@
      Se documentan aquí y las devuelve preguntasFuera(); el banco
      tiene reservas calculables para completar siempre 5. */
   var PREGUNTAS_FUERA = [
-    { id: "velocidad-pago", motivo: "Sin dato en JSON v1: % que paga en ≤3 días por gestor (necesita Fecha Pago − Fecha Entrada por gestor; solo 3 fichas de muestra lo traen). Entra con el publicador v2." },
-    { id: "parciales", motivo: "Sin dato en JSON v1: % de parciales por gestor (necesita el Estado por promesa: cumplida/parcial/vigente/vencida). Entra con el publicador v2." },
-    { id: "evolucion-mensual", motivo: "Sin dato: evolución mensual por gestor. El JSON v2 la trae como evolucionMensual[] por gestor (y en totales); si falta, la pregunta queda fuera." },
-    { id: "vigentes", motivo: "Sin dato en JSON v1: conteos de parciales y vigentes por gestor (necesita el Estado por promesa). Entra con el publicador v2." }
+    { id: "velocidad-pago", motivo: "Entra con el publicador v2 (desde v1.3.0 ya se pregunta: velocidad-pago03). Sin dato en JSON v1: % que paga en ≤3 días por gestor (necesita Fecha Pago − Fecha Entrada por gestor; solo 3 fichas de muestra lo traen)." },
+    { id: "parciales", motivo: "Entra con el publicador v2 (desde v1.3.0 ya se pregunta: parciales-equipo). Sin dato en JSON v1: % de parciales por gestor (necesita el Estado por promesa: cumplida/parcial/vigente/vencida)." },
+    { id: "evolucion-mensual", motivo: "Entra con el publicador v2 (desde v1.3.0 ya se pregunta: evolucion-mejor-mes). Sin dato en JSON v1: evolución mensual por gestor. El JSON v2 la trae como evolucionMensual[] por gestor (y en totales); si falta, la pregunta queda fuera." },
+    { id: "vigentes", motivo: "Entra con el publicador v2 (desde v1.3.0 ya se pregunta: vigentes-equipo). Sin dato en JSON v1: conteos de parciales y vigentes por gestor (necesita el Estado por promesa)." }
   ];
 
   /* ---------- formato es-MX (coma decimal, punto de miles) ----------
@@ -186,6 +196,14 @@
     return Number(n).toFixed(1).replace(".", ",") + " %";
   }
   var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  /* Mes de evolucionMensual ("2026-11") → "nov 2026" (H6, v1.3.0). */
+  function fmtMes(m) {
+    if (!m) return "sin dato";
+    var p = String(m).split("-");
+    if (p.length < 2) return String(m);
+    var mi = parseInt(p[1], 10);
+    return (MESES[mi - 1] || p[1]) + " " + p[0];
+  }
   function fmtFecha(iso) {
     if (!iso) return "sin fecha";
     var d = new Date(iso);
@@ -278,6 +296,14 @@
     "mision-vencido": "misiones",
     "total-brecha": "global",
     "gestor-peor-cumplidas": "cumplidas-gestor",
+    /* V2 (H6, v1.3.0): vistas nuevas; la Portada las pinta desde el
+       spec (barras) por el `default` de graficoPregunta, y el mismo
+       mapa vive en la Portada (regla AMBOS). */
+    "velocidad-pago03": "velocidad",
+    "parciales-equipo": "parciales",
+    "evolucion-mejor-mes": "evolucion",
+    "vigentes-equipo": "vigentes",
+    "gestor-mas-rapido": "velocidad-gestor",
     /* Banco de respaldo (R3): vistas EXISTENTES — el gráfico sale del
        spec (filas) vía barrasSpec o del recomputo por vista; «global»
        NO se usa en el banco porque con clave desconocida cae a la
@@ -359,6 +385,10 @@
      grafico, fuente} o null si no se puede calcular. */
   function candidatas(ctx) {
     var g = ctx.gestores, t = ctx.totales;
+    /* Totales crudos del JSON (velocidad, parciales, vigentes,
+       evolucionMensual, cumplidas…): ctx.totales solo trae los 4
+       campos que totalesDe() reduce. Los builders v2 leen de aquí. */
+    var tot = (ctx.datos && ctx.datos.totales) || {};
     var porPag = g.slice().sort(porPagadoDesc);
     var porVenc = g.slice().sort(function (a, b) { return (b.vencido - a.vencido) || String(a.id || "").localeCompare(String(b.id || "")); });
     var conGuarda = g.filter(function (x) { return x.promesas >= REGLAS.guardaPromesas; });
@@ -660,6 +690,116 @@
         grafico: { tipo: "barras", titulo: "% de promesas cumplidas por gestor (más bajos, con ≥20 promesas)", efecto: "resorte", soloIntento2: true,
           filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: x.pctCumplidas, texto: fmtPct1(x.pctCumplidas) }; }) },
         fuente: "gestores[].pctCumplidas, menor valor con guarda ≥20 promesas (ID, no nombre)"
+      };
+    });
+
+    /* --- V2 (publicador v2, H6 F-W6): velocidad, parciales, vigentes y
+           evolución mensual. El JSON ya los trae (totales.velocidad,
+           parciales, vigentes, evolucionMensual + lo mismo por gestor)
+           pero el pool (11) no preguntaba nada de eso. Entran como
+           reservas (pesos 48→40): en la ronda 1 mandan las 5 primarias
+           y en la ronda 2 aparecen las v2. Cada respuesta se recalcula
+           desde el JSON que se pasa y cita su fuente; si falta el campo,
+           la candidata devuelve null y el pool sigue en 11 (sin romper
+           JSON v1 viejos). Denominador explícito en cada texto: las
+           velocidades y los estados se miden sobre PROMESAS. */
+    add("velocidad-pago03", "velocidad", 48, function () {
+      var v = tot.velocidad;
+      if (!v || v.pago03 == null || !(t.promesas > 0)) return null;
+      var p03 = v.pago03 / t.promesas * 100;
+      var p47 = v.pago47 != null ? v.pago47 / t.promesas * 100 : null;
+      var p815 = v.pago815 != null ? v.pago815 / t.promesas * 100 : null;
+      var p16p = v.pago16p != null ? v.pago16p / t.promesas * 100 : null;
+      return {
+        texto: "¿Qué % de las promesas se pagó en 3 días o menos?",
+        correctaTexto: fmtPct1(p03),
+        distractores: completarDistractores(fmtPct1(p03),
+          [p47 != null ? fmtPct1(p47) : null, p815 != null ? fmtPct1(p815) : null, p16p != null ? fmtPct1(p16p) : null], fmtPct1),
+        explicacion: "De las " + fmtInt(t.promesas) + " promesas, " + fmtInt(v.pago03) + " se pagaron en ≤3 días = " + fmtPct1(p03) + ". Las demás tardaron más: 4 a 7 días " + (p47 != null ? fmtPct1(p47) : "sin dato") + " · 8 a 15 días " + (p815 != null ? fmtPct1(p815) : "sin dato") + " · 16 días o más " + (p16p != null ? fmtPct1(p16p) : "sin dato") + ".",
+        grafico: { tipo: "barras", titulo: "Velocidad de pago: % de promesas por días hasta el pago", efecto: "escalonado", soloIntento2: true,
+          filas: [
+            { etiqueta: "≤3 días", valor: Math.round(p03 * 10) / 10, texto: fmtPct1(p03) },
+            { etiqueta: "4 a 7 días", valor: p47 != null ? Math.round(p47 * 10) / 10 : 0, texto: p47 != null ? fmtPct1(p47) : "sin dato" },
+            { etiqueta: "8 a 15 días", valor: p815 != null ? Math.round(p815 * 10) / 10 : 0, texto: p815 != null ? fmtPct1(p815) : "sin dato" },
+            { etiqueta: "16 días o más", valor: p16p != null ? Math.round(p16p * 10) / 10 : 0, texto: p16p != null ? fmtPct1(p16p) : "sin dato" }
+          ] },
+        fuente: "totales.velocidad.pago03 / totales.promesas (gmf.json)"
+      };
+    });
+
+    add("parciales-equipo", "parciales", 46, function () {
+      if (!(t.promesas > 0) || tot.parciales == null || tot.cumplidas == null || tot.incumplidas == null || tot.vigentes == null) return null;
+      var pParc = tot.parciales / t.promesas * 100;
+      var pCump = tot.cumplidas / t.promesas * 100;
+      var pInc = tot.incumplidas / t.promesas * 100;
+      var pVig = tot.vigentes / t.promesas * 100;
+      return {
+        texto: "¿Qué % de las promesas quedó parcial (pagó solo una parte)?",
+        correctaTexto: fmtPct1(pParc),
+        distractores: completarDistractores(fmtPct1(pParc),
+          [fmtPct1(pVig), fmtPct1(pInc), fmtPct1(pCump)], fmtPct1),
+        explicacion: fmtInt(tot.parciales) + " de " + fmtInt(t.promesas) + " promesas quedaron parciales = " + fmtPct1(pParc) + ". El resto: cumplidas " + fmtPct1(pCump) + " · incumplidas " + fmtPct1(pInc) + " · vigentes " + fmtPct1(pVig) + ".",
+        grafico: { tipo: "barras", titulo: "Estado de las promesas (% del total)", efecto: "escalonado", soloIntento2: true,
+          filas: [
+            { etiqueta: "Cumplidas", valor: Math.round(pCump * 10) / 10, texto: fmtPct1(pCump) },
+            { etiqueta: "Parciales", valor: Math.round(pParc * 10) / 10, texto: fmtPct1(pParc) },
+            { etiqueta: "Incumplidas", valor: Math.round(pInc * 10) / 10, texto: fmtPct1(pInc) },
+            { etiqueta: "Vigentes", valor: Math.round(pVig * 10) / 10, texto: fmtPct1(pVig) }
+          ] },
+        fuente: "totales.parciales / totales.promesas (gmf.json)"
+      };
+    });
+
+    add("evolucion-mejor-mes", "evolucion", 44, function () {
+      var ev = tot.evolucionMensual || (ctx.datos && ctx.datos.serie_mensual);
+      if (!ev || ev.length < 4) return null;
+      var orden = ev.slice().sort(function (x, y) { return (y.pagado || 0) - (x.pagado || 0); });
+      if (orden[0].pagado == null || orden[3].pagado == null) return null;
+      var top = orden.slice(0, 4);
+      return {
+        texto: "¿En qué mes se pagó más dinero (monto pagado)?",
+        correctaTexto: fmtMes(top[0].mes),
+        distractores: [fmtMes(top[1].mes), fmtMes(top[2].mes), fmtMes(top[3].mes)],
+        explicacion: "En " + fmtMes(top[0].mes) + " se pagaron " + fmtMXN(top[0].pagado) + " de " + fmtInt(top[0].promesas) + " promesas, el mayor monto mensual. Después: " + fmtMes(top[1].mes) + " " + fmtMXN(top[1].pagado) + " · " + fmtMes(top[2].mes) + " " + fmtMXN(top[2].pagado) + ".",
+        grafico: { tipo: "barras", titulo: "Pagado por mes (mayores)", efecto: "escalonado", soloIntento2: true,
+          filas: top.map(function (x) { return { etiqueta: fmtMes(x.mes), valor: x.pagado, texto: fmtMXN(x.pagado) }; }) },
+        fuente: "totales.evolucionMensual[].pagado, mayor valor (gmf.json)"
+      };
+    });
+
+    add("vigentes-equipo", "vigentes", 42, function () {
+      if (tot.vigentes == null || tot.parciales == null || tot.incumplidas == null || tot.cumplidas == null || !(t.promesas > 0)) return null;
+      return {
+        texto: "¿Cuántas promesas siguen vigentes (ni pagadas ni vencidas)?",
+        correctaTexto: fmtInt(tot.vigentes),
+        distractores: completarDistractores(fmtInt(tot.vigentes),
+          [fmtInt(tot.parciales), fmtInt(tot.incumplidas), tot.pagos != null ? fmtInt(tot.pagos) : null], fmtInt),
+        explicacion: "Siguen vigentes " + fmtInt(tot.vigentes) + " promesas de " + fmtInt(t.promesas) + " (" + fmtPct1(tot.vigentes / t.promesas * 100) + "). No son las parciales (" + fmtInt(tot.parciales) + ") ni las incumplidas (" + fmtInt(tot.incumplidas) + ").",
+        grafico: { tipo: "barras", titulo: "Promesas por estado (conteo)", efecto: "escalonado", soloIntento2: true,
+          filas: [
+            { etiqueta: "Cumplidas", valor: tot.cumplidas, texto: fmtInt(tot.cumplidas) },
+            { etiqueta: "Parciales", valor: tot.parciales, texto: fmtInt(tot.parciales) },
+            { etiqueta: "Incumplidas", valor: tot.incumplidas, texto: fmtInt(tot.incumplidas) },
+            { etiqueta: "Vigentes", valor: tot.vigentes, texto: fmtInt(tot.vigentes) }
+          ] },
+        fuente: "totales.vigentes (gmf.json)"
+      };
+    });
+
+    add("gestor-mas-rapido", "gestor", 40, function () {
+      var conVel = conGuarda.filter(function (x) { return x.velocidad && x.velocidad.pago03 != null && x.pctCumplidas03 != null; });
+      if (conVel.length < 4) return null;
+      var orden = conVel.slice().sort(function (a, b) { return (b.pctCumplidas03 - a.pctCumplidas03) || String(a.id || "").localeCompare(String(b.id || "")); });
+      var top = orden.slice(0, 4);
+      return {
+        texto: "Con 20 promesas o más, ¿qué gestor (ID) cobra más rápido (mayor % de sus promesas pagado en 3 días o menos)?",
+        correctaTexto: idGestor(top[0]),
+        distractores: [idGestor(top[1]), idGestor(top[2]), idGestor(top[3])],
+        correctas: empatadosEnExtremo(orden, function (x) { return x.pctCumplidas03; }),
+        explicacion: "El gestor " + idGestor(top[0]) + " pagó en ≤3 días el " + fmtPct1(top[0].pctCumplidas03) + " de sus promesas (" + fmtInt(top[0].velocidad.pago03) + " de " + fmtInt(top[0].promesas) + "), el mayor entre los de 20 promesas o más.",
+        grafico: { tipo: "barras", titulo: "% de promesas pagado en ≤3 días por gestor (mayores, con ≥20 promesas)", efecto: "resorte", soloIntento2: true,
+          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: x.pctCumplidas03, texto: fmtPct1(x.pctCumplidas03) }; }) },
+        fuente: "gestores[].pctCumplidas03, mayor valor con guarda ≥20 promesas (ID, no nombre) (gmf.json)"
       };
     });
 

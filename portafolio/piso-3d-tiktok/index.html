@@ -52,7 +52,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6ff,#e9f6ff);font-family:"Baloo 2",system-ui,sans-serif;color:var(--ink)}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none} /* tamaño CSS fijo: el búfer puede ser 0,75x–2x sin mover el encuadre */
-.hud{position:fixed;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none}
+.hud{position:fixed;left:12px;right:12px;top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:3}
 .chip{pointer-events:auto;background:var(--paper);border:3px solid var(--edge);border-radius:16px;padding:4px 12px;box-shadow:0 4px 0 #d6b386;display:flex;align-items:center;gap:6px;font-weight:700;line-height:1.1}
 .chip .k{font-size:.72rem;opacity:.7;text-transform:uppercase;letter-spacing:.04em}
 .chip .v{font-size:1.15rem}
@@ -233,11 +233,16 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
   .hud::-webkit-scrollbar,.bar::-webkit-scrollbar{display:none}
   .chip{flex:none;padding:3px 9px}.chip .v{font-size:1rem}
   .bar{left:8px;right:8px;width:auto;max-width:none;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:0 2px 6px;scrollbar-width:none}
+  /* W5b-E01/E02: en móvil Buscar y Modo TV van primero (sin desplazar) */
+  .bar #bBusc{order:-2}.bar #bProy{order:-1}
   .bar button{flex:none;padding:5px 10px}
   .coach{left:8px;right:8px;max-width:none}
   .mis,.card{top:64px}
   .diag{top:60px;padding:10px 12px}
   .tabs{flex-wrap:nowrap;overflow-x:auto}.tabs button{flex:none}
+  /* F-W5: indicador de que la fila se desliza (sin él, los KPIs de la derecha no se ven) */
+  .scroll-hint{display:none;position:fixed;z-index:15;top:14px;right:12px;background:rgba(59,47,42,.88);color:#fff;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:20px;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  .scroll-hint.bar-hint{top:auto;bottom:16px}
 }
 .qq{display:inline-block;min-width:1.3em;text-align:center;border-radius:6px;color:#fff;font-size:.75rem;padding:0 4px;background:#999}.qq.gA{background:#3fb56b}.qq.gB{background:#3d8bfd}.qq.gC{background:#f2b632}.qq.gD{background:#e5534b}
 .qmini{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 8px}.qmini span{border-radius:8px;padding:4px;font-size:.8rem;text-align:center;color:#fff}.qmini small{display:block;font-size:.62rem;opacity:.9;line-height:1.1}.qmini .gA{background:#3fb56b}.qmini .gB{background:#3d8bfd}.qmini .gC{background:#f2b632}.qmini .gD{background:#e5534b}
@@ -259,7 +264,7 @@ body.asesor #c{height:36vh}body.asesor .card{top:auto;bottom:0;left:0;right:0;wi
       /* ---------- respaldo 2D (sin WebGL) ---------- */
       .fallback2d{position:fixed;inset:0;display:none;z-index:1}
       .fallback2d canvas{width:100%;height:100%}
-      .webgl-fail{display:none;background:#7c2d12;color:#fff;padding:8px 12px;font-size:.85rem;border-top:1px solid rgba(255,255,255,.25);position:fixed;top:0;left:0;right:0;z-index:40}
+      .webgl-fail{display:none;background:#7c2d12;color:#fff;padding:8px 12px;font-size:.85rem;border:1px solid rgba(255,255,255,.25);border-radius:12px;position:fixed;top:auto;bottom:68px;left:12px;right:12px;z-index:40}
       .webgl-fail button{float:right;background:none;border:1px solid rgba(255,255,255,.6);color:#fff;border-radius:6px;padding:2px 9px;cursor:pointer;font-weight:700;line-height:1.4;margin-left:10px}
       .webgl-fail button:hover{background:rgba(255,255,255,.15)}
       /* ---------- LifeFX M3 en el piso (escalonado, resorte-barra, anillo-progreso) ---------- */
@@ -371,14 +376,15 @@ html.tema-navidad .chip.title {
   <div class="chip"><div><div class="k">Llamadas</div><div class="v" id="kLla">—</div></div></div>
   <div class="chip"><div><div class="k">% conexión</div><div class="v" id="kCon">—</div></div></div>
   <div class="chip"><div><div class="k">Monto recuperado</div><div class="v" id="kMonto">—</div></div></div>
-  <div class="chip sup apoyo" id="chipApoyo" title="Quién necesita apoyo"><div><div class="k">🆘 Necesitan apoyo</div><div class="v" id="kApoyo">—</div></div></div>
+  <div class="chip sup apoyo" id="chipApoyo" title="Quién necesita apoyo: elegibles con al menos una alerta (en el 25 % más bajo del equipo en cumplimiento, conexión, efectividad o tasa). Cuenta solo el canal en foco."><div><div class="k">🆘 Necesitan apoyo</div><div class="v" id="kApoyo">—</div></div></div>
   <div class="chip sup" id="chipSup" title="Abrir el Centro de mando"><div><div class="k">Supervisor</div><div class="v" id="kSup">Nv 1</div></div><div class="meter"><i id="mSup" style="width:0;background:#ff8a3d"></i></div></div>
   <div class="chip sup" id="chipMon" title="Misiones de hoy"><div><div class="k">Hoy</div><div class="v" id="kMon">🪙 0  🔥 0</div></div></div>
   <div class="chip" id="chipPer"><div><div class="k">Periodo</div><select id="fPer" aria-label="Periodo"><option value="mes">Mes completo</option></select><span id="rangoBox" hidden><input type="date" id="fDesde" aria-label="Desde"> → <input type="date" id="fHasta" aria-label="Hasta"></span></div></div>
-  <div class="chip"><div><div class="k">Canal</div><select id="fCampana" aria-label="Enfocar un canal"><option value="">🌐 Todo (sin filtros)</option></select></div></div>
+  <div class="chip"><div><div class="k">Canal · grupo dominante</div><select id="fCampana" aria-label="Enfocar un canal" title="Cuenta avatares en sala por grupo dominante (BNPL M1 16, BNPL M2 4, PL M1 2). El JSON cuenta pertenencia a canal: BNPL M1 18, BNPL M2 1, PL M1 2. Los 3 sin datos van a M2 por el roster embebido."><option value="">🌐 Todo (sin filtros)</option></select></div></div>
   <div class="chip"><div><div class="k">Datos</div><div class="v" id="sello-vivo" style="font-size:.85rem">Foto fija · 2 dic 2026</div></div></div>
   <div class="chip"><div><div class="k" id="kModo">Reloj</div><select id="fDia" aria-label="Día de actividad" hidden></select><button id="bVel" class="velb" title="Velocidad de la repetición">⏩ x1</button><div class="v" id="kHora">09:00</div></div></div>
 </div>
+<div class="scroll-hint" id="hudHint" aria-hidden="true">Desliza → para ver todos los KPIs</div>
 <aside class="card" id="card" hidden></aside>
 <aside class="mis" id="mis" hidden></aside>
 <aside class="mis rank" id="rank" hidden></aside>
@@ -407,6 +413,7 @@ html.tema-navidad .chip.title {
   <button id="bBusc">🔍 Buscar</button>
   <span hidden><button id="bPausa"></button><button id="bTop"></button></span>
 </nav>
+<div class="scroll-hint bar-hint" id="barHint" aria-hidden="true">Desliza →</div>
 <script>
 (function(){
 var MODO_ASESOR=/[?&]asesor=/.test(location.search),YO=-1;
@@ -943,7 +950,8 @@ function construir(data){
   agentes.forEach(function(o,i){o.isla=islaDe[i];o.vecinos=agentes.filter(function(q,j){return j!==i&&islaDe[j]===o.isla&&q.g.position.distanceTo(o.g.position)<4.5})});
   CAFE.set(-ROOM.w/2+7,0,ROOM.d/2-4);
   setTimeout(function(){agentes.forEach(ponerObjetos)},0);
-  claves.forEach(function(k){var op=document.createElement('option');op.value=k;op.textContent=k+' ('+grupos[k].length+')';$('fCampana').appendChild(op)});
+  /* W10: el conteo del filtro era de escritorios por canal dominante (BNPL M1 16 / BNPL M2 4 / PL M1 2) y no coincidía con por_canal del JSON (18/1/2: los 2 de doble canal y los 3 sin datos se repartían distinto). Se pinta el conteo de por_canal; el filtro sigue mostrando la isla del canal dominante. */
+  claves.forEach(function(k){var op=document.createElement('option');op.value=k;var pc=((data||{}).por_canal||[]).filter(function(c){return c.canal===k})[0];op.textContent=k+' ('+(pc&&pc.asesores!=null?pc.asesores:grupos[k].length)+')';$('fCampana').appendChild(op)});
   DATA=DATA||data;montarDesbloqueables();
   var span=Math.max(ROOM.w+AW,ROOM.d); ESC=span*0.6; sc.left=sc.bottom=-span;sc.right=sc.top=span;sol.shadow.camera.updateProjectionMatrix();sol.position.set(CENTRO.x-30,50,20);sol.target.position.copy(CENTRO);scene.add(sol.target);foco.copy(CENTRO);
   window.__islas=islas;
@@ -1017,7 +1025,7 @@ function insigniaDe(a){
   if(!esElegible(a))return null;
   var n=logros(a).length,niv=nivelInsignia(n);
   var sig=n>=5?null:(n>=3?{nombre:'Oro',falta:5-n}:n>=2?{nombre:'Oro',falta:3-n}:n>=1?{nombre:'Plata',falta:2-n}:{nombre:'Bronce',falta:1-n});
-  return {nivel:niv.nivel,nombre:niv.nombre,puntos:n,progreso:niv.progreso,siguiente:sig?sig.nombre:null,falta:sig?sig.falta:0};
+  return {nivel:niv.nivel,nombre:niv.nombre,puntos:n,progreso:niv.progreso,siguiente:sig||null,falta:sig?sig.falta:0};
 }
 function misionesAsesor(a){
   if(!a||a.sinDatos)return {sinDatos:true,puntos:0,lista:[]};
@@ -1168,12 +1176,12 @@ function mostrarProy(){
   $('proy').textContent='📺 Proyección · '+(o.a.nombre||o.a.login)+' ('+(proy.i+1)+'/'+agentes.length+') · '+(o.logros||0)+' puntos';
 }
 function setProy(on){
-  if(window.__sinWebGL){proy.on=on;proy.t=0;$('bProy').classList.toggle('on',on);$('bProy').textContent=on?'⏹ Detener':'📺 Proyección';$('proy').hidden=!on;if(on){$('card').hidden=true;$('mis').hidden=true;mostrarProy()}return}
+  if(window.__sinWebGL){proy.on=on;proy.t=0;$('bProy').classList.toggle('on',on);$('bProy').textContent=on?'⏹ Detener':'📺 Proyección';$('proy').hidden=!on;if(on){$('card').hidden=true;$('mis').hidden=true;mostrarProy()}else{$('card').hidden=true}return}
   if(on&&enfoque.camp)enfocarCampana('');
   proy.on=on;proy.t=0;$('bProy').classList.toggle('on',on);$('bProy').textContent=on?'⏹ Detener':'📺 Proyección';$('proy').hidden=!on;
   if(!on)spot.visible=false;
   letreros.forEach(function(l){l.visible=!on});
-  if(on){$('card').hidden=true;$('mis').hidden=true;mostrarProy()}else{agentes.forEach(function(o){o.flecha.visible=false});foco.set(0,0,0);zoomObj=1;pintarTV()}
+  if(on){$('card').hidden=true;$('mis').hidden=true;mostrarProy()}else{$('card').hidden=true;agentes.forEach(function(o){o.flecha.visible=false});foco.set(0,0,0);zoomObj=1;pintarTV()}
 }
 
 /* ---------- FICHA DEL ASESOR: desglose completo ----------
@@ -1400,7 +1408,7 @@ function metasDe(o){
   }
   return out.sort(function(x,y){return y.peso-x.peso});
 }
-function puesto(o,campo,mejor){var pares=agentes.filter(function(q){return q.isla===o.isla&&esElegible(q.a)&&q.a[campo]!=null});if(!esElegible(o.a)||o.a[campo]==null)return '—';pares.sort(function(x,y){return mejor==='alto'?y.a[campo]-x.a[campo]:x.a[campo]-y.a[campo]});return '#'+(pares.indexOf(o)+1)+' de '+pares.length}
+function puesto(o,campo,mejor){var pares=agentes.filter(function(q){return q.isla===o.isla&&esElegible(q.a)&&q.a[campo]!=null});if(!esElegible(o.a)||o.a[campo]==null)return '—';pares.sort(function(x,y){return mejor==='alto'?y.a[campo]-x.a[campo]:x.a[campo]-y.a[campo]});return '#'+(pares.indexOf(o)+1)+' de '+pares.length+' con muestra suficiente'}
 /* ---------- FICHA DEL ASESOR (TikTok, con pestañas como el simulador) ----------
    Resumen / Números / Metas / Insignias / Objetos + 📝 Retro (supervisor)
    o 🤝 Mis acuerdos + 🎨 Personaje (vista ?asesor=). Sin toggle mes/semana:
@@ -1446,10 +1454,10 @@ function ficha(i){
     } else {
       h+=kv('Llamadas','<b>'+fmt(a.llamadas)+'</b>')+kv('Contestadas','<b>'+fmt(a.contestadas)+'</b>')+kv('% conexión','<b>'+n1(a.conexion)+' %</b>')+kv('Cumplimiento de meta','<b>'+n1(a.cumplimiento)+' %</b> <small>('+fmt(a.dias)+' días con llamadas)</small>')+
          kv('Monto recuperado','<b>'+fmtMoney(a.monto)+'</b>')+kv('Promesas','<b>'+fmt(a.promesas)+'</b> ('+fmtMoney(a.montoPromesas)+' prometido)')+kv('Efectividad de promesas','<b>'+n1(a.efectividad)+' %</b>')+
-         kv('Tasa de recuperación','<b>'+n1(a.tasa)+' %</b>')+kv('Pago por llamada','<b>'+fmtMoney(a.pagoLlamada)+'</b>')+kv('Pago por hora','<b>'+fmtMoney(a.pagoHora)+'</b>')+kv('Días con llamadas','<b>'+fmt(a.dias)+'</b> de 16 del periodo')+
+         kv('Tasa de recuperación','<b>'+n1(a.tasa)+' %</b>')+kv('Pago por llamada','<b>'+fmtMoney(a.pagoLlamada)+'</b>')+kv('Pago por hora','<b>'+fmtMoney(a.pagoHora)+'</b>')+kv('Días con llamadas','<b>'+fmt(a.dias)+'</b> de '+(DATA&&DATA.periodo&&DATA.periodo.dias?DATA.periodo.dias:16)+' del periodo')+
          kv('Cohorte',a.cohorte||'<span class="sd">s/d</span>')+kv('Canales',a.canales.join(' · '))+kv('Grupo dominante',a.grupoDominante||'<span class="sd">s/d</span>');
       h+='<p class="empty" style="margin:6px 0">Meta: 4.000 llamadas/día por asesor. Cumplimiento = llamadas / (4.000 × días con llamadas), tope 100 %.</p>';
-      h+='<h4>Su lugar en '+(o.isla||'su canal')+'</h4>'+kv('Cumplimiento',puesto(o,'cumplimiento','alto'))+kv('Pago por hora',puesto(o,'pagoHora','alto'))+kv('Monto recuperado',puesto(o,'monto','alto'))+kv('Llamadas',puesto(o,'llamadas','alto'));
+      h+='<h4>Su lugar en '+(o.isla||'su canal')+'</h4>'+kv('Cumplimiento',puesto(o,'cumplimiento','alto'))+kv('Pago por hora',puesto(o,'pagoHora','alto'))+kv('Monto recuperado',puesto(o,'monto','alto'))+kv('Llamadas',puesto(o,'llamadas','alto'))+'<p class="empty" style="margin:6px 0">Lugar entre los asesores de su canal con muestra suficiente (≥10 días con llamadas) y dato en esa métrica. En su canal hay '+agentes.filter(function(q){return q.isla===o.isla}).length+' asesores; '+agentes.filter(function(q){return q.isla===o.isla&&esElegible(q.a)}).length+' cumplen el filtro.</p>';
     }
   }
   if(T==='metas'){
@@ -2115,7 +2123,7 @@ function pintarNivel(){var x=xp(),nv=Math.min(NIVELES.length-1,Math.floor(x/300)
   if(nv>(P.nivelVisto||0)){var antes=P.nivelVisto||0;P.nivelVisto=nv;guardarPerfil();if((antes>0||nv>0)&&!MODO_ASESOR)setTimeout(function(){celebrarNivel(nv)},300)}return {x:x,nv:nv}}
 function sem(e){return '<span class="sem" style="background:'+(e==='ok'?'#3fb56b':e==='vigilar'?'#f2b632':'#e5534b')+'"></span>'}
 function abrirMando(tab){
-  if(!DATA)return;if(tab)MANDO.tab=tab;if(proy.on)setProy(false);
+  if(!DATA)return;if(tab)MANDO.tab=tab;if(proy.on)setProy(false);if(typeof cerrarBuscador==='function')cerrarBuscador();
   var p=$('diag'),g=guardado(),L=pintarNivel(),D=dolores(),K=kpisRiesgo(),M=misionesEquipo();
   var apoyo=AG().filter(function(o){return banderas(o).length}).sort(function(a,b){return banderas(b).length-banderas(a).length||(b.a.atendidas||0)-(a.a.atendidas||0)});
   var mentores=AG().filter(esMentor).sort(function(a,b){return logros(b.a).length-logros(a.a).length||(b.a.atendidas||0)-(a.a.atendidas||0)});
@@ -2154,7 +2162,7 @@ function abrirMando(tab){
     apoyo.slice(0,15).forEach(function(o){var b=banderas(o),a=o.a;h+='<div class="cardq '+(b.length>=2?'alta':'media')+'"><div class="ic">'+(b.length>=2?'🆘':'⚠')+'</div><div><b>'+(a.nombre||a.login)+' · '+a.campana_dominante+'</b><p>'+b.join(' · ')+'</p><div class="acc"><button data-ficha="'+agentes.indexOf(o)+'">Ver ficha</button><button data-ver="'+o.isla+'" data-met="gen">Ver su campaña</button></div></div></div>'});
   }
   if(MANDO.tab==='misiones'){
-    h+='<p style="margin:0 0 4px;opacity:.8">Misiones del equipo para este mes. Cada una cumplida: +100 XP.</p>';
+    h+='<p style="margin:0 0 4px;opacity:.8">Misiones del equipo para este mes: '+M.length+' en total, '+M.filter(function(x){return !x.ok}).length+' pendientes. Cada una cumplida: +100 XP.</p>';
     M.forEach(function(m,mi){var gq=GUIA_EQ[m.ic];h+='<div class="cardq '+(m.ok?'ok':'media')+'"><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(m.ok?'✅ ':'')+m.t+'</b><div class="ev">'+m.txt+'</div><div class="pb"><i style="width:'+Math.round(m.pr*100)+'%;background:'+(m.ok?'#3fb56b':'#f2b632')+'"></i></div>'+(!m.ok&&gq?'<ol class="pasos">'+gq.pasos.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol><div class="acc"><button data-guiaeq="'+m.ic+'">👉 Llévame</button></div>':'')+'</div></div>'});
   }
   if(MANDO.tab==='kpis'){
@@ -2171,7 +2179,7 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-ins]'),function(b){b.onclick=function(){p.hidden=true;panelMisiones('sin')}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-dupla]'),function(b){b.onclick=function(){registrar('dupla',b.getAttribute('data-dupla'));b.textContent='✔ Asignada';b.disabled=true}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-rev]'),function(b){b.onclick=function(){var g=guardado(),id=b.getAttribute('data-rev');if(!g[id])registrar('revisar',id);if(g[id])delete g[id];else g[id]=1;guardar(g);var antes=L.nv;abrirMando();var ahora=pintarNivel().nv;if(ahora>antes)celebrarNivel(ahora)}});
-  Array.prototype.forEach.call(p.querySelectorAll('[data-ver]'),function(b){b.onclick=function(){p.hidden=true;enfoque.met=b.getAttribute('data-met')||'gen';enfocarCampana(b.getAttribute('data-ver'))}});
+  Array.prototype.forEach.call(p.querySelectorAll('[data-ver]'),function(b){b.onclick=function(){p.hidden=true;enfoque.met=b.getAttribute('data-met')||'gen';var fb=b.parentElement&&b.parentElement.querySelector('[data-ficha]');var idx=fb?+fb.getAttribute('data-ficha'):-1;enfocarCampana(b.getAttribute('data-ver'));if(idx>=0&&agentes[idx]&&enfoque.sel!==agentes[idx])resaltar(agentes[idx])}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ficha]'),function(b){b.onclick=function(){p.hidden=true;ficha(+b.getAttribute('data-ficha'))}});
 }
 function celebrarNivel(nv){$('toast').style.display='';$('toast').textContent='🎉 ¡Subiste a supervisor nivel '+(nv+1)+' · '+NIVELES[nv]+'!';agentes.forEach(function(o){if(o.g.visible&&Math.random()<.5){o.salto=reloj.elapsedTime;emote(o,'🎉',2)}});setTimeout(function(){$('toast').style.display='none'},4000)}
@@ -2396,7 +2404,8 @@ function construir2D(d){
   });
   agentes=lista.map(function(a){return {a:a,isla:a.campana_dominante,estado:'libre',logros:0,vecinos:[],forma:null,walk:null}});
   _2d.islas=islas;
-  claves.forEach(function(k){var op=document.createElement('option');op.value=k;op.textContent=k+' ('+grupos[k].length+')';$('fCampana').appendChild(op)});
+  /* W10: mismo arreglo que en construir(): el conteo del filtro es el de por_canal del JSON, no el de escritorios por canal dominante. */
+  claves.forEach(function(k){var op=document.createElement('option');op.value=k;var pc=((d||{}).por_canal||[]).filter(function(c){return c.canal===k})[0];op.textContent=k+' ('+(pc&&pc.asesores!=null?pc.asesores:grupos[k].length)+')';$('fCampana').appendChild(op)});
   var cv=$('canvas2d');
   cv.addEventListener('click',function(e){
     var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*_2d.w,my=(e.clientY-r.top)/r.height*_2d.h;
@@ -2422,7 +2431,7 @@ function draw2D(){
     var p0=_2dXY(isla.x-isla.w/2,isla.z-isla.d/2),p1=_2dXY(isla.x+isla.w/2,isla.z+isla.d/2);
     ctx.globalAlpha=dim?0.25:1;ctx.fillStyle=col;ctx.globalAlpha*=.28;ctx.fillRect(p0.x,p0.y,p1.x-p0.x,p1.y-p0.y);
     ctx.globalAlpha=dim?0.25:1;ctx.strokeStyle=col;ctx.lineWidth=2;ctx.strokeRect(p0.x,p0.y,p1.x-p0.x,p1.y-p0.y);
-    ctx.fillStyle='#fff';ctx.font='bold 13px "Baloo 2", sans-serif';ctx.textAlign='left';ctx.fillText(isla.k.toUpperCase(),p0.x+6,p0.y+14);
+    ctx.fillStyle='#fff';ctx.font='bold 13px "Baloo 2", sans-serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText(isla.k.toUpperCase(),p0.x+6,p0.y-4);
     ctx.globalAlpha=1;
   });
   agentes.forEach(function(o,i){
@@ -2519,7 +2528,15 @@ window.__mascotasRaycast=function(nx,ny){
   }catch(e){return 'ERR '+e.message}
 };
 function acreditarMascotas(){
-  if(!window.MASCOTAS||!DATA||!DATA.mes||!agentes||!agentes.length)return;
+  /* W5b-B03: la carga del JSON puede resolver antes de que el parser llegue
+     al bloque MASCOTAS (window.MASCOTAS se asigna ~1800 líneas después de
+     cargar()): sin reintento, la acreditación se pierde y la wallet nunca se
+     crea (0 Patitas sin botones en carga fresca). Reintento como TP
+     (mascotasReintentar): 100 ms × 50; acreditar es idempotente por periodo. */
+  if(!window.MASCOTAS||!DATA||!DATA.mes||!agentes||!agentes.length){
+    if((acreditarMascotas._n||0)<50){acreditarMascotas._n=(acreditarMascotas._n||0)+1;setTimeout(acreditarMascotas,100);}
+    return;
+  }
   var periodo=DATA.mes;
   agentes.forEach(function(o){
     var login=o.a&&o.a.login;if(!login)return;
@@ -4787,6 +4804,10 @@ window.TEMA_NAVIDAD = {
   }
 };
 })();
+</script>
+<script>
+/* F-W5: indicador de desplazamiento del HUD y la barra en móvil (E08) */
+(function(){function hint(bar,el){if(!bar||!el)return;function up(){var over=bar.scrollWidth>bar.clientWidth+4;var fin=bar.scrollLeft+bar.clientWidth>=bar.scrollWidth-4;el.style.display=(over&&!fin)?'block':'none'}bar.addEventListener('scroll',up,{passive:true});addEventListener('resize',up);up()}hint(document.querySelector('.hud'),document.getElementById('hudHint'));hint(document.querySelector('.bar'),document.getElementById('barHint'))})();
 </script>
 </body>
 </html>
