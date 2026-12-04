@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portada · Total Play — Cobranza</title>
+<!-- W4-04: favicon inline (SVG data URI, sin archivos nuevos): el navegador
+     pedía /favicon.ico y daba 404 en consola. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230D2340'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2314B8D4' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffffff' stroke-width='4' stroke-dasharray='14 43' stroke-linecap='round'/%3E%3C/svg%3E">
 <!-- Bino con los 4 personajes: CSS del módulo (biblioteca) -->
 <link rel="stylesheet" href="https://biblioteca.jesusjonathan171.workers.dev/css/bino.css">
 <style>
@@ -56,9 +59,18 @@
   .ring svg{display:block;transform:rotate(-90deg)}
   .ring .track{fill:none;stroke:rgba(255,255,255,.22);stroke-width:15}
   .ring .prog{fill:none;stroke:var(--cyan);stroke-width:15;stroke-linecap:round}
-  .ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  /* W4-05: la etiqueta (.l) llegaba hasta el trazo y en móvil se salía del
+     círculo por los lados (la cuerda a esa altura es más estrecha que el
+     diámetro). Aire lateral + letra más chica. 2º pase: con 10px/1px GMF
+     seguía fuera («PROMESAS CUMPLIDAS» 133,2 px vs cuerda 121,9 en móvil);
+     se baja a 9px/0,5px en las 3 (TikTok/TP ya cabían y quedan con más aire).
+     3er pase: TikTok y TP re-envolvieron mal (línea máx. 122,5/132,7 px vs
+     cuerda 121,9–127: cabe=false). Tope max-width:118px solo en .l (.l es
+     <span> pero flex-item, así que el tope aplica y fuerza el salto de línea
+     sin tocar el % grande; 118 < cuerda 121,9 en móvil 390). */
+  .ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 14px}
   .ring .center .v{font-size:38px;font-weight:800;line-height:1}
-  .ring .center .l{font-size:11px;font-weight:700;letter-spacing:1.6px;color:#cfe6f2;margin-top:7px}
+  .ring .center .l{font-size:9px;font-weight:700;letter-spacing:.5px;color:#cfe6f2;margin-top:7px;line-height:1.35;max-width:118px}
   .ring .center .m{font-size:12px;color:#9fc3d8;margin-top:3px}
   .ring-note{max-width:320px}
   .ring-note .t{font-size:15px;font-weight:700}
@@ -153,6 +165,15 @@
     .nav-grid{grid-template-columns:1fr 1fr}
     .ring{width:168px;height:168px}
     .ring .center .v{font-size:37px}
+    /* W4-06: en móvil el anillo quedaba pegado al borde inferior del primer
+       viewport, en la misma banda que el FAB de Bino (62 px, bottom:16).
+       Se compacta el hero para que el anillo entero quede por encima de
+       la huella del FAB al cargar. */
+    .hero-in{padding-top:16px;padding-bottom:18px}
+    .ring-row{margin-top:12px}
+    .chips{gap:8px;margin-top:10px}
+    .chip{padding:7px 12px}
+    h1{font-size:34px}
   }
   /* ---------- Bino v2 ---------- */
   #bino-wrap{position:fixed;right:16px;bottom:16px;z-index:9999;transition:left .6s ease,top .6s ease}
@@ -428,6 +449,10 @@
   /* ---------- Total Play: Lo primero + Misiones (no existen en INTER) ---------- */
   .badge-stale{display:none;align-items:center;gap:6px;background:#fef3f2;border:1px solid #fecdca;color:#b42318;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
   .badge-stale.on{display:inline-flex}
+  /* W4-03: la píldora duplicaba al indicador .live (misma info: estado +
+     hora del sello). Se oculta solo visualmente: el elemento y su clase
+     .on se conservan porque los selftests los consultan. */
+  .badge-stale{display:none !important}
   .primero-band{background:#fff;padding:22px 28px 4px}
   .primero-in{max-width:1560px;margin:0 auto}
   .primero-title{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--muted)}
@@ -455,9 +480,13 @@
   .mision.sindato .mv{color:var(--muted)}
   /* Segunda cifra grande del hero: monto recuperado (solo CONFIRMADO). */
   .monto-grande{margin-top:12px;display:flex;flex-direction:column;gap:2px}
-  .monto-grande .mg-v{font-size:30px;font-weight:800;color:var(--navy);line-height:1}
-  .monto-grande .mg-l{font-size:11px;font-weight:800;letter-spacing:1.4px;color:var(--muted)}
-  .nota-formula{margin-top:10px;font-size:12px;line-height:1.5;color:var(--muted)}
+  /* W4-01: el monto y la nota usan var(--navy)/var(--muted), oscuros sobre
+     el fondo oscuro del héroe en ambos temas (Navidad redefine --navy a
+     burdeos #4a0e12: contraste 1,02). Colores claros fijos, como el
+     resto del héroe (.desc #d6e4f0, .ring-note .d #cfe0ee). */
+  .monto-grande .mg-v{font-size:30px;font-weight:800;color:#fff;line-height:1}
+  .monto-grande .mg-l{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#d6e4f0}
+  .nota-formula{margin-top:10px;font-size:12px;line-height:1.5;color:#cfe0ee}
   /* Personajes nuevos: figuras SVG inline (no hay webp de los 3 nuevos).
      Misma altura y flotación que las img webp de INTER. */
   .hero-pj svg{height:118px;width:auto;display:block;margin:0 auto;animation:pj-flota 2.8s ease-in-out infinite;animation-delay:var(--pj-d,0s)}
@@ -625,7 +654,7 @@
 <section class="misiones-band" aria-label="Misiones del equipo">
   <div class="misiones-in">
     <div class="misiones-title">MISIONES · % DE ASESORES QUE LAS PASAN (CON 100+ CUENTAS)</div>
-    <p class="misiones-sub">Guarda de volumen: solo cuentan los 106 asesores con 100 o más cuentas (de 117). Los 11 restantes llevan la etiqueta «muestra chica». La meta 90 % del anillo NO es umbral de misión (daría 0/106): los umbrales se fijaron con los datos reales. Los segmentos se solapan: una cuenta en 2 campañas cuenta en ambas (2 a 9: 84.646 + 40 a 60: 115.465 = 200.111 vs 51.428 totales) — no se suman esperando el total.</p>
+    <p class="misiones-sub">Guarda de volumen: solo cuentan los 106 asesores con 100 o más cuentas (de 117). Los 11 restantes llevan la etiqueta «muestra chica». La meta 90 % del anillo NO es umbral de misión (daría 0/106): los umbrales se fijaron con los datos reales. Los segmentos se solapan: una cuenta en 2 campañas cuenta en ambas (2 a 9: 84.646 + 40 a 60: 115.465 = 200.111 vs 51.428 totales) — no se suman esperando el total. Los KPI son cuentas distintas; los desgloses cuentan gestiones: una cuenta contactada en 2 campañas o en 2 días cuenta 2 veces (contacto 15.285 en el KPI vs 26.715 sumando segmentos; promesas 5.161 vs 6.226 por asesor).</p>
     <div class="misiones-grid">
       <div class="mision" id="m-contacto">
         <div class="mk">Contacto ≥ 20 %</div>
@@ -645,7 +674,7 @@
       <div class="mision sindato" id="m-adherencia">
         <div class="mk">Adherencia</div>
         <div class="mv">sin dato</div>
-        <div class="ms">El JSON v1 no trae adherencia; llega en <b>v1.1</b> (sonda ya funciona)</div>
+        <div class="ms">El JSON vivo ya trae adherencia (extras.adherencia): <b>0 jornadas</b> en el periodo — 0 de 117 asesores con jornada registrada, así que no hay % que calcular y la misión sigue sin puntuar</div>
       </div>
     </div>
   </div>
@@ -698,7 +727,7 @@
      - Contacto: pasa con ≥20 % (equipo 29,7 %; meta 90 % NO es umbral: daría 0/106).
      - Promesa: pasa con ≥40 % de los contactados (equipo 33,8 %).
      - Pago: pasa con ≥1 pago confirmado (136 pagos en total).
-     - Adherencia: SIN DATO en el JSON v1 (llega en v1.1; la sonda ya funciona). */
+     - Adherencia: SIN DATO (el JSON trae 0 jornadas en el periodo). */
   var UMBRAL_CONTACTO = 20, UMBRAL_PROMESA = 40;
 
   function fmtInt(n){ if(n == null || isNaN(n)) return "sin dato"; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -747,10 +776,10 @@
       contacto: {pasan: pasan(function(a){ return a.contacto_con_titular >= UMBRAL_CONTACTO; }), total: elegibles.length, umbral: "≥ 20 %"},
       promesa: {pasan: pasan(function(a){ return promesaPct(a) >= UMBRAL_PROMESA; }), total: elegibles.length, umbral: "≥ 40 % de los contactados"},
       pago: {pasan: pasan(function(a){ return (a.pagos || 0) >= 1; }), total: elegibles.length, umbral: "≥ 1 pago confirmado"},
-      adherencia: {pasan: null, total: elegibles.length, umbral: "sin dato (v1.1)"}
+      adherencia: {pasan: null, total: elegibles.length, umbral: "sin dato (0 jornadas)"}
     };
     /* Máximo de puntos hoy: 3 de 4 (solo el asesor 55683 llega a 3; la
-       adherencia no puntúa en v1 porque el JSON no la trae). */
+       adherencia no puntúa porque el JSON trae 0 jornadas en el periodo). */
     var maxPuntos = 0, conMax = [];
     elegibles.forEach(function(a){
       var p = (a.contacto_con_titular >= UMBRAL_CONTACTO ? 1 : 0) +
@@ -1188,7 +1217,7 @@ var MISIONES_DEF = [
   {id: "contacto", n: "Contacto ≥ 20 %", umbral: "contacto con titular ≥ 20 % de sus cuentas"},
   {id: "promesa", n: "Promesa ≥ 40 % de los contactados", umbral: "promesas ≥ 40 % de los contactados"},
   {id: "pago", n: "Pago ≥ 1 pago confirmado", umbral: "al menos 1 pago CONFIRMADO"},
-  {id: "adherencia", n: "Adherencia", umbral: "sin dato en el JSON v1 (llega en v1.1)"}
+  {id: "adherencia", n: "Adherencia", umbral: "sin dato: el JSON trae 0 jornadas en el periodo"}
 ];
 
 var state = { data: SNAPSHOT, live: false, abierto: false, saludado: false };
@@ -1318,8 +1347,8 @@ function cargarVivo(){
 
 /* ---------- misiones ----------
    Guarda de muestra: 100+ cuentas; con menos cuentas el % es ruido y no da
-   el punto. La adherencia es «sin dato» en v1 (el JSON no la trae): no
-   puntúa ni se marca como fallida. Máximo hoy: 3 de 4 puntos. */
+   el punto. La adherencia es «sin dato» (el JSON trae 0 jornadas en el
+   periodo): no puntúa ni se marca como fallida. Máximo hoy: 3 de 4 puntos. */
 function misionesAsesor(a){
   var dv = derivadosTotalPlay(D());
   var conMuestra = (a.cuentas || 0) >= GUARDA_CUENTAS;
@@ -1330,7 +1359,7 @@ function misionesAsesor(a){
       v: !conMuestra ? "muestra chica (" + (a.cuentas || 0) + " cuentas)" : fmtPct1(promesaPct(a))},
     {id: "pago", n: "Pago ≥ 1 pago confirmado", ok: conMuestra ? (a.pagos || 0) >= 1 : null,
       v: !conMuestra ? "muestra chica (" + (a.cuentas || 0) + " cuentas)" : fmtInt(a.pagos || 0) + " pago(s)"},
-    {id: "adherencia", n: "Adherencia", ok: null, v: "sin dato (JSON v1; llega en v1.1)"}
+    {id: "adherencia", n: "Adherencia", ok: null, v: "sin dato (0 jornadas en el periodo)"}
   ];
   var hechas = m.filter(function(x){ return x.ok === true; }).length;
   var conDato = m.filter(function(x){ return x.ok !== null; }).length;
@@ -1375,7 +1404,7 @@ function fichaAsesor(a){
   l.push("Promesas: <b>" + fmtInt(a.promesas) + "</b> (" + fmtPct1(promesaPct(a)) + " de los contactados) · Pagos CONFIRMADO: <b>" +
     fmtInt(a.pagos) + "</b> · Monto recuperado: <b>" + fmtDinero(a.monto_recuperado) + "</b>");
   if(!a.nombre) l.push("Sin nombre en el catálogo: se muestra por ID; nunca se inventa un nombre.");
-  l.push("Misiones: <b>" + m.hechas + " de " + m.conDato + "</b> calculables (" + m.hechas + " puntos; la adherencia es sin dato en v1).");
+  l.push("Misiones: <b>" + m.hechas + " de " + m.conDato + "</b> calculables (" + m.hechas + " puntos; la adherencia es sin dato: 0 jornadas en el periodo).");
   l.push(stamp());
   return l.join("\n");
 }
@@ -1436,7 +1465,7 @@ function cumplimientoMisiones(){
   l.push(linea("Contacto ≥ 20 %", m.contacto, "equipo " + fmtPct1(dv.kpi.contacto_con_titular) + "; la meta 90 % del anillo NO es umbral (daría 0/106)"));
   l.push(linea("Promesa ≥ 40 % de los contactados", m.promesa, "equipo " + fmtPct1(dv.kpi.contacto ? dv.kpi.promesas / dv.kpi.contacto * 100 : 0)));
   l.push(linea("Pago ≥ 1 pago confirmado", m.pago, dv.sinPago.length + " asesores sin ningún pago"));
-  l.push(linea("Adherencia", m.adherencia, "el JSON v1 no la trae; llega en v1.1"));
+  l.push(linea("Adherencia", m.adherencia, "el JSON ya la trae: 0 jornadas en el periodo (0 de 117 asesores)"));
   l.push("1 punto por misión cumplida, 3 máximo por asesor hoy (solo 55683 llega a 3). Se ven en la ficha de cada asesor y en el Piso Total Play.");
   l.push(stamp());
   return l.join("\n");
@@ -1481,13 +1510,13 @@ function responder(pregunta){
   if(/\bmejor(es)?\b/.test(q) || q.indexOf("top") >= 0 || q.indexOf("destacad") >= 0 || q.indexOf("primeros") >= 0) return listaMejores();
 
   if(q.indexOf("mision") >= 0 || q.indexOf("misiones") >= 0 || q.indexOf("puntos") >= 0 || q.indexOf("juego") >= 0)
-    return "<b>4 misiones por asesor</b> (1 punto cada una): contacto ≥ 20 %, promesa ≥ 40 % de los contactados, pago ≥ 1 pago confirmado y adherencia (sin dato en v1).\n" + cumplimientoMisiones();
+    return "<b>4 misiones por asesor</b> (1 punto cada una): contacto ≥ 20 %, promesa ≥ 40 % de los contactados, pago ≥ 1 pago confirmado y adherencia (sin dato: 0 jornadas en el periodo).\n" + cumplimientoMisiones();
   if(q.indexOf("piso") >= 0 || q.indexOf("3d") >= 0 || q.indexOf("como uso") >= 0 || q.indexOf("donde esta") >= 0)
     return "El <b>piso Total Play</b> (3D, con los 117 asesores por ID) ya está en vivo: ábrelo desde la tarjeta <b>Piso 3D</b> y toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien por su ID y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % contacto más bajo).";
   if(q.indexOf("adherencia") >= 0)
-    return "La <b>adherencia</b> es <b>sin dato</b> en el JSON v1: el publicador aún no la trae (llega en v1.1; la sonda ya funciona en vivo). Por eso la misión de adherencia no puntúa hoy y el máximo es <b>3 de 4 puntos</b>.\n" + stamp();
+    return "La <b>adherencia</b> es <b>sin dato</b> porque el JSON ya la trae con <b>0 jornadas</b> en el periodo (extras.adherencia: 0 de 117 asesores con jornada registrada, fuente Asesores Total Play). Por eso la misión de adherencia no puntúa hoy y el máximo es <b>3 de 4 puntos</b>.\n" + stamp();
   if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("seguimiento") >= 0 || q.indexOf("avance") >= 0 || q.indexOf("cartera") >= 0 || q.indexOf("operativo") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0)
-    return "El libro tiene <b>5 vistas</b>:\n• <b>Dirección:</b> el panorama (contacto, promesas, pagos y monto por segmento).\n• <b>Operación:</b> el detalle operativo del día (cuentas, contacto y promesas por día y por asesor).\n• <b>Seguimiento:</b> contacto y promesas por asesor, con su segmento dominante.\n• <b>AVANCE DE CARTERA:</b> cuánto de la cartera se gestionó, por segmento de mora.\n• <b>OPERATIVO · ADHERENCIA:</b> el operativo y la adherencia a la jornada (el dato de adherencia llega en v1.1).\nLa <b>Guía de uso</b> es la ayuda del libro (glosario y reglas), no una vista más. ¿De cuál quieres saber más?";
+    return "El libro tiene <b>5 vistas</b>:\n• <b>Dirección:</b> el panorama (contacto, promesas, pagos y monto por segmento).\n• <b>Operación:</b> el detalle operativo del día (cuentas, contacto y promesas por día y por asesor).\n• <b>Seguimiento:</b> contacto y promesas por asesor, con su segmento dominante.\n• <b>AVANCE DE CARTERA:</b> cuánto de la cartera se gestionó, por segmento de mora.\n• <b>OPERATIVO · ADHERENCIA:</b> el operativo y la adherencia a la jornada (el dato ya viene en el JSON, con 0 jornadas en el periodo).\nLa <b>Guía de uso</b> es la ayuda del libro (glosario y reglas), no una vista más. ¿De cuál quieres saber más?";
   if(q.indexOf("actualizado") >= 0 || q.indexOf("cuando") >= 0 || q.indexOf("corte") >= 0 || q.indexOf("fecha") >= 0 || q.indexOf("datos de") >= 0 || q.indexOf("antiguedad") >= 0 || q.indexOf("viejo") >= 0)
     return "Los datos son del <b>2 ene–29 jul 2026</b> (188 días), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El último dato es del <b>29 jul 2026</b>: los datos tienen ~4 meses de antigüedad. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
 
@@ -1508,7 +1537,7 @@ function responder(pregunta){
   if(q.indexOf("conversion") >= 0)
     return "<b>Conversión promesa → pago: " + fmtPct1(dv.kpi.conversion_promesa_pago) + "</b> (" + fmtInt(dv.pagos) + " pagos CONFIRMADO de " + fmtInt(dv.kpi.promesas) + " promesas). <b>" + fmtInt(dv.sinPago.length) + " asesores</b> no tienen ningún pago confirmado en todo el periodo.\n" + stamp();
   if(q.indexOf("segmento") >= 0 || q.indexOf("mora") >= 0 || q.indexOf("solape") >= 0 || q.indexOf("suma") >= 0)
-    return "Hay <b>2 segmentos de mora</b> con datos: <b>2 a 9</b> (84.646 cuentas, 15,0 % de contacto, $36.934,00) y <b>40 a 60</b> (115.465 cuentas, 12,1 % de contacto, $53.697,49). <b>Se solapan</b>: una cuenta en 2 campañas cuenta en ambas, así que suman 200.111 contra 51.428 totales — el libro calcula igual y <b>no se suman esperando el total</b>.\n" + stamp();
+    return "Hay <b>2 segmentos de mora</b> con datos: <b>2 a 9</b> (84.646 cuentas, 15,0 % de contacto, $36.934,00) y <b>40 a 60</b> (115.465 cuentas, 12,1 % de contacto, $53.697,49). <b>Se solapan</b>: una cuenta en 2 campañas cuenta en ambas, así que suman 200.111 contra 51.428 totales — el libro calcula igual y <b>no se suman esperando el total</b>. Y ojo: los KPI son cuentas distintas; los desgloses cuentan gestiones (contacto 15.285 vs 26.715 sumando segmentos; promesas 5.161 vs 6.226 por asesor).\n" + stamp();
   if(q.indexOf("sin nombre") >= 0 || q.indexOf("anonimo") >= 0 || q.indexOf("no tiene nombre") >= 0 || q.indexOf("sin-nombre") >= 0){
     return "<b>Los 117 asesores no tienen nombre</b> en el catálogo: se muestran por su ID (Usuario Id), como los 17 sin nombre de GMF. Solo Jonathan o Edgar pueden completar los nombres. Escríbeme un ID (ej. 57459) y te doy su ficha.\n" + stamp();
   }
@@ -1721,7 +1750,7 @@ var examenAbierto = false;
    valor?, meta?, metaTexto?, filas?: [{etiqueta, valor, texto, riesgo?}],
    efecto, soloIntento2}. La calificación es POR ÍNDICE (opciones[correcta]);
    las opciones se muestran TAL CUAL las emite el módulo (decimales con
-   punto, ej. "29.7 %"), sin reformatear a es-MX.
+   coma, ej. "29,7 %": el módulo ya emite es-MX desde v1.3.0), sin reformatear.
    datosTotalPlay = {actualizadoISO, periodo, kpis, por_segmento, por_asesor, vivo}.
    Las preguntas usan el LOGIN del asesor (Total Play no tiene nombres: los
    117 vienen con nombre null y se muestran por ID, como los 17 de GMF).
@@ -2095,6 +2124,34 @@ function enviarExamen(payload){
     body: JSON.stringify(payload)
   }).then(function(r){ return r.ok; }).catch(function(){ return false; });
 }
+/* ---------- Cola de resultados: reenvío (H9, F-W6) ----------
+   guardarExamenEnCola guarda el resultado cuando el POST falla, pero
+   hasta v1.2.0 nadie lo reenviaba: quedaba en el equipo para siempre.
+   reenviarColaExamenes() reintenta cada pendiente en orden y solo borra
+   los que el endpoint acepta (200); los que siguen fallando quedan en
+   la cola para el siguiente intento. Se llama al abrir el examen y
+   cuando el navegador recupera conexión (evento online). Al reenviar
+   con éxito también se anota el intento local (H1). */
+function reenviarColaExamenes(){
+  var cola = colaExamenes();
+  if(!cola.length) return;
+  var restantes = [];
+  var i = 0;
+  (function siguiente(){
+    if(i >= cola.length){
+      try{ localStorage.setItem("bino-examenes-pendientes", JSON.stringify(restantes)); }catch(e){}
+      return;
+    }
+    var p = cola[i++];
+    enviarExamen(p).then(function(ok){
+      if(ok) guardarIntentoLocal(p.identidad_clave, p.intento);
+      else restantes.push(p);
+      siguiente();
+    });
+  })();
+}
+window.addEventListener("online", reenviarColaExamenes);
+
 /* Al abrir el examen se vuelve a pedir el JSON en vivo (GET fresco, no el de
    la carga de la página): las preguntas salen con los datos de ese momento.
    Si el JSON no carga, se usa lo que ya hay (vivo de la carga o foto) y se dice. */
@@ -2149,6 +2206,39 @@ function claveDeIdentidad(id){
   if(id.tipo === "login" && id.login) return "login:" + id.login;
   return "nombre:" + norm(id.nombre || "");
 }
+/* ---------- Conteo local de intentos (H1, F-W6): mitigación ----------
+   El GET de estado del worker vivo tarda ~2-3 min en reflejar un POST
+   (el worker en vivo es más nuevo que el staging local, que ni siquiera
+   tiene handler GET para /api/bino-examen: solo OPTIONS/POST; el POST
+   guarda en R2 bajo la fecha UTC de fechaISO y el conteo probablemente
+   lista el prefijo del día, con la consistencia eventual de R2).
+   En esa ventana, re-entrar mostraba el intento 1 de nuevo. El examen
+   guarda su propio conteo local tras cada POST confirmado (fecha CDMX +
+   identidad_clave) y estadoExamen toma el MAYOR entre servidor y local:
+   solo sube, nunca baja; el servidor sigue mandando entre dispositivos.
+   El arreglo de fondo (conteo inmediato en el worker) queda pendiente
+   del lado del worker. */
+var INTENTOS_LOCAL_KEY = "bino-examen-intentos-local-v1";
+function intentosLocalesHoy(clave){
+  try{
+    var m = JSON.parse(localStorage.getItem(INTENTOS_LOCAL_KEY) || "{}");
+    var r = m[clave];
+    if(r && r.fecha === fechaCDMX()) return r.intentos || 0;
+  }catch(e){}
+  return 0;
+}
+function guardarIntentoLocal(clave, intento){
+  if(!clave) return;
+  try{
+    var m = JSON.parse(localStorage.getItem(INTENTOS_LOCAL_KEY) || "{}");
+    var hoy = fechaCDMX();
+    var r = m[clave];
+    if(!r || r.fecha !== hoy) r = {fecha: hoy, intentos: 0};
+    r.intentos = Math.max(r.intentos || 0, intento || 1);
+    m[clave] = r;
+    localStorage.setItem(INTENTOS_LOCAL_KEY, JSON.stringify(m));
+  }catch(e){}
+}
 function estadoExamen(clave){
   return new Promise(function(resolve){
     var ctl = null, t = null;
@@ -2166,11 +2256,22 @@ function estadoExamen(clave){
           else if(j.proximo_intento === 1 || j.proximo_intento === "1") intento = 1;
           else if(j.intento === 2 || j.intento === "2" || j.intento_actual === 2) intento = 2;
         }
+        /* H1: el conteo del servidor puede ir ~2-3 min por detrás del
+           POST; manda el mayor entre servidor y conteo local. */
+        var loc = intentosLocalesHoy(clave);
+        var srv = (j && typeof j.intentos_completados === "number") ? j.intentos_completados : (b ? 2 : intento - 1);
+        var ef = Math.max(srv, loc);
+        if(ef >= 2){ b = true; intento = 2; }
+        else if(ef === 1){ intento = 2; }
         resolve({bloqueado: !!b, intento: intento, mensaje: (j && j.mensaje) || null, sinConexion: false});
       })
       .catch(function(){
         if(t) clearTimeout(t);
-        resolve({bloqueado: false, intento: 1, mensaje: null, sinConexion: true});
+        /* H1: sin conexión el servidor no responde; el conteo local
+           evita regalar un intento ya usado hoy en este equipo. */
+        var loc = intentosLocalesHoy(clave);
+        if(loc >= 2) resolve({bloqueado: true, intento: 2, mensaje: "Ya usaste tus 2 intentos de hoy (registro de este equipo).", sinConexion: true});
+        else resolve({bloqueado: false, intento: loc === 1 ? 2 : 1, mensaje: null, sinConexion: true});
       });
   });
 }
@@ -2192,6 +2293,7 @@ function lanzarExamen(forzado){
   if(examenAbierto) return;
   if(!forzado && examenHechoSesion()) return;
   examenAbierto = true;
+  reenviarColaExamenes(); /* H9: al abrir el examen se reintentan los pendientes */
   examenFetchPromise = null;
   refrescarDatosExamen(); /* calienta el fetch mientras pide el nombre */
   ocultarBocadillo();
@@ -2506,7 +2608,7 @@ function lanzarExamen(forzado){
     if(aprobado){ try{ sessionStorage.setItem("bino-examen-hecho", "1"); localStorage.setItem("bino-examen-hecho", fechaCDMX()); }catch(e){} }
     enviarExamen(payload).then(function(ok){
       var el = $("ex-envio"); if(!el) return;
-      if(ok){ el.textContent = "Resultado enviado."; }
+      if(ok){ el.textContent = "Resultado enviado."; guardarIntentoLocal(identidadClave, intento); /* H1 */ }
       else {
         guardarExamenEnCola(payload);
         el.textContent = "Guardado en este equipo; se enviará cuando el endpoint esté listo.";
@@ -2790,7 +2892,7 @@ function calcularAlertas(){
   out.push({id:"datos-viejos", target:"lp-frescura",
     texto:"¡Ojo! El último dato es del 29 jul 2026: los datos tienen ~4 meses de antigüedad."});
   out.push({id:"adherencia-sindato", target:"m-adherencia",
-    texto:"¡Ojo! La adherencia es sin dato en v1: llega en v1.1."});
+    texto:"¡Ojo! La adherencia es sin dato: el JSON trae 0 jornadas en el periodo."});
   if(dv.sinNombre.length) out.push({id:"sin-nombre", target:"lp-top",
     texto:"¡Ojo! Los " + dv.sinNombre.length + " asesores no tienen nombre: se muestran por ID."});
   return out;
@@ -3599,7 +3701,34 @@ if(params.get("selftest") === "1"){
   /* 1600 ms (antes 400): el anillo héroe barre + cuenta al cargar
      (~1,2 s, hallazgo 7), así que el self-test lee el KPI ya asentado
      («29,7») y no a mitad del conteo. */
-  window.addEventListener("load", function(){ accionesPromise.then(function(){ setTimeout(runSelfTest, 1600); }); });
+  /* W8 (F-W4b): el selftest leía state.data = foto y fallaba 3 checks cuando
+     el JSON venía lento (58/61 en TikTok con JSON a 5000 ms; mismo patrón
+     aquí — TP pasaba 66/66 (en vivo) solo por el colchón de 1600 ms, no por
+     esperar al dato). La espera al héroe (__totalplayVivoListo) no bastaba:
+     el veredicto lee state (Bino), alimentado por su propio fetch
+     (cargarVivo), ~1-2 s posterior al del héroe. Tras la promesa del héroe
+     se espera además a state.live; si el héroe terminó en foto-fija, Bino
+     tampoco tendrá vivo y se corre ya. Tope 12 s; en foto real (JSON muerto)
+     el veredicto foto sigue siendo válido. */
+  window.addEventListener("load", function(){ accionesPromise.then(function(){
+    var ya = false;
+    var correr = function(){ if(ya) return; ya = true; setTimeout(runSelfTest, 1600); };
+    setTimeout(correr, 30000);
+    var esperarBino = function(){
+      var t0 = Date.now();
+      var tick = function(){
+        if(ya) return;
+        if(state.live){ correr(); return; }
+        var hv = window.__totalplayVivo;
+        if(hv && hv.estado === "foto-fija"){ correr(); return; }
+        if(Date.now() - t0 > 12000){ correr(); return; }
+        setTimeout(tick, 250);
+      };
+      tick();
+    };
+    var listo = window.__totalplayVivoListo;
+    if(listo && listo.then) listo.then(function(){ esperarBino(); }); else esperarBino();
+  }); });
 } else {
   if(params.get("abierto") === "1"){
     window.addEventListener("load", function(){ setTimeout(abrir, 300); });
