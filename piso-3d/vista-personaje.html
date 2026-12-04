@@ -1960,6 +1960,37 @@ function despuesDeCambio(){
     guardarLook(false);
   },1500);
 }
+/* D2: probar sin comprar no se persiste. El snapshot guardable es el
+   borrador con cada slot de catálogo cuyo ítem equipado sea de pago y no
+   poseído revertido a su valor guardado; igual el acc legacy no poseído
+   (salvo 'ninguno'/'auto'). El borrador NO se toca: los try-ons quedan
+   como cambios sin guardar (Descartar sigue funcionando y el contador
+   de cambios sigue siendo veraz). La posesión se mira con esTuyo()
+   (VISTA.owned o ECO/localStorage): si el espejo owned está desactualizado
+   (p. ej. compra en otra pestaña), no se revierte por error lo poseído. */
+function sanitizarLookParaGuardar(snap){
+  var out=clone(snap);
+  SLOTS.forEach(function(sl){
+    var id=out[sl.k];
+    if(!id)return;
+    if(ecoEsGratis(id,'catalogo'))return; /* gratis = de todos */
+    if(esTuyo(id,'catalogo'))return; /* poseído */
+    out[sl.k]=(VISTA.saved&&VISTA.saved[sl.k])||'';
+  });
+  var acc=out.acc;
+  if(acc&&acc!=='ninguno'&&acc!=='auto'&&legacyDe(acc)&&!esTuyo(acc,'legado')){
+    out.acc=(VISTA.saved&&VISTA.saved.acc)||'ninguno';
+  }
+  return out;
+}
+function igualesLook(a,b){
+  if(!a||!b)return false;
+  var keys={},k;
+  Object.keys(a).forEach(function(k){keys[k]=1});
+  Object.keys(b).forEach(function(k){keys[k]=1});
+  for(k in keys){if(JSON.stringify(a[k])!==JSON.stringify(b[k]))return false}
+  return true;
+}
 function guardarLook(manual){
   /* El autoguardado pendiente queda cancelado: si se disparara después,
      re-guardaría el mismo borrador y prevSaved dejaría de ser el look
@@ -1972,10 +2003,17 @@ function guardarLook(manual){
      más de 1,5 s y el autoguardado se adelanta legítimamente). */
   if(cambiosSinGuardar()===0){if(manual)toast('Sin cambios sin guardar.');return;}
   var prev=clone(VISTA.saved);
+  /* D2: del borrador solo se guarda lo guardable (lo probado sin comprar
+     no se persiste). Si nada es guardable, no se guarda nada: en manual
+     se explica, en autoguardado silencio. */
+  var snap=sanitizarLookParaGuardar(VISTA.draft);
+  if(igualesLook(snap,VISTA.saved)){
+    if(manual)toast('Nada que guardar: lo que estás probando aún no es tuyo — cómpralo para que se guarde.');
+    return;
+  }
   /* Foto del borrador EN EL MOMENTO de guardar: si el usuario cambia algo
      mientras el POST está en curso, ese cambio no debe colarse en `saved`
      (antes se clonaba VISTA.draft dentro del callback). */
-  var snap=clone(VISTA.draft);
   guardarAvatar(VISTA.login,snap,function(ok){
     if(ok){
       VISTA.prevSaved=prev;VISTA.saved=clone(snap);

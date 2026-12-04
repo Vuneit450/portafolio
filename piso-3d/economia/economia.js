@@ -59,6 +59,13 @@
   function b36(n) { return Math.max(0, n).toString(36); }
   function p36(s) { var n = parseInt(s, 36); return isNaN(n) ? -1 : n; }
 
+  /* Código de acceso de 6 caracteres (B1): hash FNV-1a byte-idéntico al de
+     la vista (vista-personaje.html L816/L966). Es el ÚNICO código que el
+     servidor acepta en el POST /api/piso/avatares (o la cabecera de
+     supervisor); el código AV3 del avatar NO es un código de acceso. */
+  function hash(str){var h=2166136261>>>0;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
+  function codigoAccesoDe(login) { return (hash('inter-atc|' + login) >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(-6); }
+
   function leerLS(clave) {
     try {
       var raw = global.localStorage && global.localStorage.getItem(clave);
@@ -469,6 +476,74 @@
     });
   }
 
+  /* ---------------- fusión con el servidor (B2) ---------------- */
+  // El POST reemplaza el registro entero en el servidor: antes de publicar
+  // se lee el registro y se fusiona, para no borrar compras previas hechas
+  // desde otro navegador (p. ej. la taza de mlal).
+  function unionListas(a, b) {
+    var out = [];
+    (a || []).forEach(function (id) { if (out.indexOf(id) < 0) out.push(id); });
+    (b || []).forEach(function (id) { if (out.indexOf(id) < 0) out.push(id); });
+    return out;
+  }
+  // Fusiona el avatar local (nuevo) con el del servidor. Reglas:
+  // - compras / comprasCat: unión servidor ∪ local.
+  // - cada slot de catálogo: el valor local manda SOLO si el ítem es poseído
+  //   tras la unión o gratis (precio 0); si no, el valor del servidor (o '').
+  //   Un slot local vacío no borra lo del servidor: para quitar un ítem hay
+  //   que guardarlo con Guardar, que escribe directo al servidor.
+  // - acc: 'auto' se deja tal cual; un id legacy no poseído tras la unión
+  //   vuelve al valor del servidor (o 'ninguno').
+  // - el resto de campos (ropa, piel, pelo, estilo...) manda el local.
+  function fusionarAvatares(avLocal, avServidor) {
+    if (!PRECIOS) return clonar(avLocal);
+    if (!avServidor) return clonar(avLocal);
+    var fusionado = clonar(avLocal);
+    var compras = unionListas(avServidor.compras, avLocal.compras);
+    var comprasCat = unionListas(avServidor.comprasCat, avLocal.comprasCat);
+    fusionado.compras = compras;
+    fusionado.comprasCat = comprasCat;
+    (SLOTS_ORDEN || []).forEach(function (slot) {
+      var local = avLocal[slot];
+      // Chequeo directo (no esGratis()): precioDe() con origen explícito
+      // lanza si el id no existe en el catálogo; aquí un id ajeno no es gratis.
+      var gratis = !!(PRECIOS.objetos[local] && PRECIOS.objetos[local].precio === 0);
+      var poseido = compras.indexOf(local) >= 0 || comprasCat.indexOf(local) >= 0;
+      if (local && (poseido || gratis)) fusionado[slot] = local;
+      else fusionado[slot] = avServidor[slot] || '';
+    });
+    var accLocal = avLocal.acc;
+    if (accLocal === 'auto') {
+      fusionado.acc = 'auto';
+    } else if (accLocal == null || accLocal === '') {
+      fusionado.acc = avServidor.acc || 'ninguno';
+    } else if (PRECIOS.legacy[accLocal] && compras.indexOf(accLocal) < 0) {
+      fusionado.acc = avServidor.acc || 'ninguno';
+    } else {
+      fusionado.acc = accLocal;
+    }
+    return fusionado;
+  }
+  // GET al endpoint (cache no-store). Si falla o no hay registro, devuelve
+  // el avatar local: el POST fallará igual sin red y no se cobra nada
+  // (fail closed, como hoy). Nunca rechaza.
+  function fusionarConServidor(login, avLocal) {
+    if (typeof global.fetch !== 'function') return Promise.resolve(clonar(avLocal));
+    var p;
+    try {
+      p = global.fetch(ENDPOINT, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (j) {
+        var srv = j && j.avatares && j.avatares[login];
+        return fusionarAvatares(avLocal, srv || null);
+      });
+    } catch (e) {
+      return Promise.resolve(clonar(avLocal));
+    }
+    return p.catch(function () { return clonar(avLocal); });
+  }
+
   // comprar(login, id, opts)
   // opts: {simulado:boolean, confirmado:boolean, origen:'catalogo'|'legado',
   //   requisitoOk:boolean, verificarRequisito:fn, periodo:string, monedasPeriodo:number}
@@ -517,9 +592,18 @@
       if (esLegacy) nuevoAv.compras = nuevoAv.compras.filter(function (v) { return v !== id; }).concat([id]);
       else nuevoAv.comprasCat = nuevoAv.comprasCat.filter(function (v) { return v !== id; }).concat([id]);
       var codigo = codificarAV3(nuevoAv);
-      var confirmar = opts.simulado ? Promise.resolve(true) : publicarAvatar(login, nuevoAv, codigo);
+      // B1: el POST lleva el código de acceso de 6 caracteres, NO el AV3
+      // (el `codigo` devuelto sigue siendo el AV3, como antes: la vista
+      // no lo usa, pero no se cambia el contrato).
+      // B2: antes del POST se fusiona con el registro del servidor y en
+      // local se guarda el avatar FUSIONADO, no el local solo.
+      var avatarAEnviar = nuevoAv;
+      var confirmar = opts.simulado ? Promise.resolve(true) : fusionarConServidor(login, nuevoAv).then(function (fusionado) {
+        avatarAEnviar = fusionado;
+        return publicarAvatar(login, fusionado, codigoAccesoDe(login));
+      });
       return confirmar.then(function () {
-        guardarAvatar(login, nuevoAv);
+        guardarAvatar(login, avatarAEnviar);
         registrarGasto(login, precio, opts.periodo);
         return { ok: true, precio: precio, saldo: saldoVitalicio(login), codigo: codigo };
       }, function () {
@@ -575,9 +659,16 @@
       if (esLegacy) nuevoAv.compras = nuevoAv.compras.filter(function (v) { return v !== id; }).concat([id]);
       else nuevoAv.comprasCat = nuevoAv.comprasCat.filter(function (v) { return v !== id; }).concat([id]);
       var codigo = codificarAV3(nuevoAv);
-      var confirmar = opts.simulado ? Promise.resolve(true) : publicarAvatar(asesorLogin, nuevoAv, codigo);
+      // B1: el POST lleva el código de acceso del ASESOR (dueño del
+      // registro), NO el AV3. B2: fusión con el registro del asesor y en
+      // local se guarda el avatar FUSIONADO.
+      var avatarAEnviar = nuevoAv;
+      var confirmar = opts.simulado ? Promise.resolve(true) : fusionarConServidor(asesorLogin, nuevoAv).then(function (fusionado) {
+        avatarAEnviar = fusionado;
+        return publicarAvatar(asesorLogin, fusionado, codigoAccesoDe(asesorLogin));
+      });
       return confirmar.then(function () {
-        guardarAvatar(asesorLogin, nuevoAv);
+        guardarAvatar(asesorLogin, avatarAEnviar);
         registrarGasto(supervisorLogin, precio, opts.periodo);
         var libro = leerLibro();
         var e = libro[supervisorLogin];
@@ -616,6 +707,8 @@
     registrarPeriodo: registrarPeriodo,
     comprar: comprar,
     regalar: regalar,
+    codigoAccesoDe: codigoAccesoDe,
+    fusionarAvatares: fusionarAvatares,
     codificarAV3: codificarAV3,
     decodificarAV3: decodificarAV3,
     leerAV2: leerAV2,
