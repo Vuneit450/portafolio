@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portada · GMF — Cobranza</title>
+<!-- W4-04: favicon inline (SVG data URI, sin archivos nuevos): el navegador
+     pedía /favicon.ico y daba 404 en consola. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230D2340'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2314B8D4' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffffff' stroke-width='4' stroke-dasharray='14 43' stroke-linecap='round'/%3E%3C/svg%3E">
 <!-- Bino con los 4 personajes: CSS del módulo (biblioteca) -->
 <link rel="stylesheet" href="https://biblioteca.jesusjonathan171.workers.dev/css/bino.css">
 <style>
@@ -56,9 +59,18 @@
   .ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
   .ring .track{fill:none;stroke:rgba(255,255,255,.22);stroke-width:15}
   .ring .prog{fill:none;stroke:var(--cyan);stroke-width:15;stroke-linecap:round}
-  .ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  /* W4-05: la etiqueta (.l) llegaba hasta el trazo y en móvil se salía del
+     círculo por los lados (la cuerda a esa altura es más estrecha que el
+     diámetro). Aire lateral + letra más chica. 2º pase: con 10px/1px GMF
+     seguía fuera («PROMESAS CUMPLIDAS» 133,2 px vs cuerda 121,9 en móvil);
+     se baja a 9px/0,5px en las 3 (TikTok/TP ya cabían y quedan con más aire).
+     3er pase: TikTok y TP re-envolvieron mal (línea máx. 122,5/132,7 px vs
+     cuerda 121,9–127: cabe=false). Tope max-width:118px solo en .l (.l es
+     <span> pero flex-item, así que el tope aplica y fuerza el salto de línea
+     sin tocar el % grande; 118 < cuerda 121,9 en móvil 390). */
+  .ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 14px}
   .ring .center .v{font-size:38px;font-weight:800;line-height:1}
-  .ring .center .l{font-size:11px;font-weight:700;letter-spacing:1.6px;color:#cfe6f2;margin-top:7px}
+  .ring .center .l{font-size:9px;font-weight:700;letter-spacing:.5px;color:#cfe6f2;margin-top:7px;line-height:1.35;max-width:118px}
   .ring .center .m{font-size:12px;color:#9fc3d8;margin-top:3px}
   .ring-note{max-width:320px}
   .ring-note .t{font-size:15px;font-weight:700}
@@ -154,6 +166,15 @@
     .nav-grid{grid-template-columns:1fr 1fr}
     .ring{width:168px;height:168px}
     .ring .center .v{font-size:37px}
+    /* W4-06: en móvil el anillo quedaba pegado al borde inferior del primer
+       viewport, en la misma banda que el FAB de Bino (62 px, bottom:16).
+       Se compacta el hero para que el anillo entero quede por encima de
+       la huella del FAB al cargar. */
+    .hero-in{padding-top:16px;padding-bottom:18px}
+    .ring-row{margin-top:12px}
+    .chips{gap:8px;margin-top:10px}
+    .chip{padding:7px 12px}
+    h1{font-size:34px}
   }
   /* ---------- Bino v2 ---------- */
   #bino-wrap{position:fixed;right:16px;bottom:16px;z-index:9999;transition:left .6s ease,top .6s ease}
@@ -427,6 +448,10 @@
   /* ---------- GMF: Lo primero + Misiones (no existen en INTER) ---------- */
   .badge-stale{display:none;align-items:center;gap:6px;background:#fef3f2;border:1px solid #fecdca;color:#b42318;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
   .badge-stale.on{display:inline-flex}
+  /* W4-03: la píldora duplicaba al indicador .live (misma info: estado +
+     hora del sello). Se oculta solo visualmente: el elemento y su clase
+     .on se conservan porque los selftests los consultan. */
+  .badge-stale{display:none !important}
   .primero-band{background:#fff;padding:22px 28px 4px}
   .primero-in{max-width:1560px;margin:0 auto}
   .primero-title{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--muted)}
@@ -502,15 +527,15 @@
         <span class="chip" id="chip-meta">Meta 80 % cumplidas</span>
       </div>
       <div class="ring-row">
-        <div class="ring" id="ring-hero" role="img" aria-label="Promesas cumplidas 69,5 por ciento (media simple), meta 80 por ciento">
+        <div class="ring" id="ring-hero" role="img" aria-label="Promesas cumplidas 70,0 por ciento (ponderado), meta 80 por ciento">
           <svg width="172" height="172" viewBox="0 0 196 196">
             <circle class="track" cx="98" cy="98" r="80"></circle>
             <circle class="prog" id="ring-prog" cx="98" cy="98" r="80"
               stroke-dasharray="502.65" stroke-dashoffset="153.3"></circle>
           </svg>
           <div class="center">
-            <span class="v" id="cumplidas-valor">69,5&nbsp;%</span>
-            <span class="l">PROMESAS CUMPLIDAS<br>MEDIA SIMPLE</span>
+            <span class="v" id="cumplidas-valor">70,0&nbsp;%</span>
+            <span class="l">PROMESAS CUMPLIDAS<br>PONDERADO</span>
             <span class="m">META 80&nbsp;%</span>
           </div>
         </div>
@@ -719,7 +744,10 @@
 
   /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
   function derivados(d){
-    if(d.resumen) return d.resumen; /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes */
+    /* W10: mismo arreglo que derivadosGMF — el ponderado (70,0 %) es el KPI; la media simple (69,5 %) queda como dato secundario. */
+    var t0 = (d && d.totales) || {};
+    var pond = (t0.cumplidas != null && t0.promesas) ? 100 * t0.cumplidas / t0.promesas : (typeof t0.pctCumplidas === 'number' ? t0.pctCumplidas : null);
+    if (d.resumen) { if (d.resumen.ponderado == null && pond != null) d.resumen.ponderado = pond; return d.resumen; } /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes */
     var gs = d.gestores || [], t = d.totales || {};
     var pcts = gs.map(function(g){ return g.pctCumplidas; }).sort(function(a,b){ return a-b; });
     var media = pcts.length ? pcts.reduce(function(a,b){ return a+b; }, 0) / pcts.length : null;
@@ -752,7 +780,7 @@
       parciales: {pasan: conPar.filter(function(g){ return parcialesGestor(g) <= PARC_MEDIANA; }).length, total: conPar.length, sinDato: elegibles.length - conPar.length, umbral: "≤ 8,65 %"},
       vencido: {pasan: pasan(function(g){ return g.prometido > 0 && g.vencido / g.prometido <= 0.20; }), total: elegibles.length, umbral: "≤ 20 %"}
     };
-    return {media: media, mediana: mediana, recuperacion: recuperacion, vencidoPct: vencidoPct,
+    return {media: media, mediana: mediana, ponderado: pond, recuperacion: recuperacion, vencidoPct: vencidoPct,
       elegibles: elegibles, chicos: chicos, sem: sem, rojo: rojo,
       rojoElegibles: rojo.filter(function(g){ return g.promesas >= GUARDA; }),
       rojoChicos: rojo.filter(function(g){ return g.promesas < GUARDA; }),
@@ -797,19 +825,20 @@
   function render(d, vivo){
     var dv = derivados(d), t = d.totales || {};
     var nGest = (typeof d.gestores === "number" ? d.gestores : (d.gestores || []).length); /* R2: SNAP trae el conteo, no la lista */
-    /* Anillo héroe: media simple de % cumplidas del equipo vs meta 80 %.
-       No es NS (GMF no mide NS). La mediana va en la nota del anillo.
+    /* Anillo héroe: ponderado de % cumplidas del equipo (KPI: 3.907 cumplidas de 5.582 promesas = 70,0 %) vs meta 80 %.
+       No es NS (GMF no mide NS). La media simple (69,5 %) y la mediana van en la nota del anillo.
        M4: anima con `anillo-progreso` (barrido easeOutCubic + conteo +
        pulso al llegar), mismo mecanismo que animarPanelGrafico en el
        gráfico del examen; sin movimiento con prefers-reduced-motion. */
-    if(dv.media != null){
+    var anillo = (dv.ponderado != null ? dv.ponderado : dv.media);
+    if(anillo != null){
       var ringProg = el("ring-prog");
-      var frac = Math.max(0, Math.min(1, dv.media / 100));
+      var frac = Math.max(0, Math.min(1, anillo / 100));
       var offFinal = (CIRC * (1 - frac)).toFixed(1);
       var reducido = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       var miToken = ++anilloToken;
       if(reducido || !ringProg){
-        setTxt("cumplidas-valor", fmtPct1(dv.media));
+        setTxt("cumplidas-valor", fmtPct1(anillo));
         if(ringProg) ringProg.setAttribute("stroke-dashoffset", offFinal);
       } else {
         var dur = (1.25 - 0.45 * frac) * 1000;
@@ -820,11 +849,11 @@
           if(t0 == null) t0 = ts;
           var k = Math.min(1, (ts - t0) / dur);
           var e = easeOutCubic(k);
-          setTxt("cumplidas-valor", fmtPct1(dv.media * e));
+          setTxt("cumplidas-valor", fmtPct1(anillo * e));
           ringProg.setAttribute("stroke-dashoffset", (CIRC * (1 - e * frac)).toFixed(1));
           if(k < 1) requestAnimationFrame(paso);
           else {
-            setTxt("cumplidas-valor", fmtPct1(dv.media));
+            setTxt("cumplidas-valor", fmtPct1(anillo));
             ringProg.setAttribute("stroke-dashoffset", offFinal);
             ringProg.style.animation = "exAnilloPulso .6s ease";
             setTimeout(function(){ ringProg.style.animation = ""; }, 650);
@@ -834,10 +863,10 @@
       }
       var ringEl = el("ring-hero");
       if(ringEl) ringEl.setAttribute("aria-label", "Promesas cumplidas " +
-        Number(dv.media).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}) +
-        " por ciento (media simple), meta 80 por ciento");
+        Number(anillo).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}) +
+        " por ciento (ponderado), meta 80 por ciento");
     }
-    setTxt("cumplidas-vs", "Mediana " + fmtPct1(dv.mediana) + " · " +
+    setTxt("cumplidas-vs", "Mediana " + fmtPct1(dv.mediana) + " · media simple " + fmtPct1(dv.media) + " · " +
       dv.misiones.cumplimiento.pasan + " de " + dv.misiones.cumplimiento.total + " con muestra llegan al 80 %");
     setTxt("cumplidas-detalle", fmtInt(t.promesas) + " promesas · " + fmtDinero(t.pagado) +
       " pagados de " + fmtDinero(t.prometido) + " prometidos (" + fmtPct1(dv.recuperacion) + ")");
@@ -947,10 +976,11 @@
   window.__gmfAnilloTerminar = function(){
     anilloToken++;
     var dv = window.__gmfPortada && window.__gmfPortada.derivados;
-    if(dv && dv.media != null){
-      setTxt("cumplidas-valor", fmtPct1(dv.media));
+    var anillo = dv && (dv.ponderado != null ? dv.ponderado : dv.media);
+    if(anillo != null){
+      setTxt("cumplidas-valor", fmtPct1(anillo));
       var rp = el("ring-prog");
-      if(rp) rp.setAttribute("stroke-dashoffset", (CIRC * (1 - Math.max(0, Math.min(1, dv.media / 100)))).toFixed(1));
+      if(rp) rp.setAttribute("stroke-dashoffset", (CIRC * (1 - Math.max(0, Math.min(1, anillo / 100)))).toFixed(1));
     }
   };
 
@@ -1237,7 +1267,10 @@ function shuffle(arr){ var a = arr.slice(); for(var i=a.length-1;i>0;i--){ var j
 
 /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
 function derivadosGMF(d){
-  if(d.resumen) return d.resumen; /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes */
+  /* W10: el anillo héroe pintaba la media simple (69,5 %); el KPI es el ponderado (70,0 % = cumplidas/promesas). Se calcula en los dos caminos (foto y vivo) y se adjunta al resumen curado, que no lo trae. */
+  var t0 = (d && d.totales) || {};
+  var pond = (t0.cumplidas != null && t0.promesas) ? 100 * t0.cumplidas / t0.promesas : (typeof t0.pctCumplidas === 'number' ? t0.pctCumplidas : null);
+  if (d.resumen) { if (d.resumen.ponderado == null && pond != null) d.resumen.ponderado = pond; return d.resumen; } /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes */
   var gs = (d && d.gestores) || [], t = (d && d.totales) || {};
   var pcts = gs.map(function(g){ return g.pctCumplidas; }).sort(function(a,b){ return a-b; });
   var media = pcts.length ? pcts.reduce(function(a,b){ return a+b; }, 0) / pcts.length : null;
@@ -1266,7 +1299,7 @@ function derivadosGMF(d){
     parciales: {pasan: conPar.filter(function(g){ return parcialesGestor(g) <= 8.65; }).length, total: conPar.length, sinDato: elegibles.length - conPar.length},
     vencido: {pasan: pasan(function(g){ return g.prometido > 0 && g.vencido / g.prometido <= 0.20; }), total: elegibles.length}
   };
-  return {media: media, mediana: mediana, recuperacion: recuperacion, vencidoPct: vencidoPct,
+  return {media: media, mediana: mediana, ponderado: pond, recuperacion: recuperacion, vencidoPct: vencidoPct,
     elegibles: elegibles, rojo: rojo,
     rojoElegibles: rojo.filter(function(g){ return g.promesas >= GUARDA_PROMESAS; }),
     rojoChicos: rojo.filter(function(g){ return g.promesas < GUARDA_PROMESAS; }),
@@ -1499,7 +1532,7 @@ function responder(pregunta){
   if(q.indexOf("cumplimiento") >= 0 || q.indexOf("cumplidas") >= 0 || q.indexOf("porcentaje") >= 0){
     if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0 || q.indexOf("definicion") >= 0 || q.indexOf("como se calcula") >= 0 || q.indexOf("formula") >= 0)
       return "Una promesa está <b>cumplida</b> cuando el cliente pagó <b>al menos el 90 % de lo prometido</b>. El % de cumplidas de un gestor es sus promesas cumplidas entre sus promesas. La meta del equipo es <b>80 %</b> (verde desde 80 %, amarillo 60–79 %, rojo menos de 60 %). GMF no mide NS: el % de cumplidas es su equivalente.";
-    return "<b>Cumplimiento del equipo: " + fmtPct1(dv.media) + "</b> (media simple; mediana " + fmtPct1(dv.mediana) + ", meta " + fmtPct1(META_CUMPLIDAS) + "). " +
+    return "<b>Cumplimiento del equipo: " + fmtPct1(dv.ponderado != null ? dv.ponderado : dv.media) + "</b> (ponderado: " + fmtInt(t.cumplidas) + " cumplidas de " + fmtInt(t.promesas) + " promesas; media simple " + fmtPct1(dv.media) + "; mediana " + fmtPct1(dv.mediana) + ", meta " + fmtPct1(META_CUMPLIDAS) + "). " +
       "Semáforo: " + dv.rojo.length + " en rojo, " + ((d.gestores||[]).length - dv.rojo.length) + " en verde o amarillo. " +
       dv.misiones.cumplimiento.pasan + " de " + dv.misiones.cumplimiento.total + " gestores con muestra llegan al 80 %.\n" + stamp();
   }
@@ -1809,7 +1842,7 @@ function dondeHtml(texto, vistaKey){
    con transition + conteo del número. Sin ids: el hero ya usa ring-prog/cumplidas-valor. */
 function anilloGMFHtml(media, vsTxt, detalleTxt, etiqueta, metaTxt){
   var off = (EX_CIRC * (1 - media / 100)).toFixed(1);
-  var et = etiqueta || "PROMESAS CUMPLIDAS \u00b7 MEDIA SIMPLE";
+  var et = etiqueta || "PROMESAS CUMPLIDAS \u00b7 PONDERADO";
   var mt = metaTxt || "META 80\u00a0%";
   var h = "<div class='ex-ring'><div class='ring' role='img' aria-label='" + esc(et) + " " + esc(fmtPct1(media)) + ", " + esc(mt.toLowerCase()) + "'>" +
     "<svg width='140' height='140' viewBox='0 0 196 196'>" +
@@ -1993,6 +2026,12 @@ var VISTA_POR_CLAVE = {
   "mision-vencido": "misiones",
   "total-brecha": "global",
   "gestor-peor-cumplidas": "cumplidas-gestor",
+  /* V2 (H6, v1.3.0): mismas vistas que en el módulo (regla AMBOS). */
+  "velocidad-pago03": "velocidad",
+  "parciales-equipo": "parciales",
+  "evolucion-mejor-mes": "evolucion",
+  "vigentes-equipo": "vigentes",
+  "gestor-mas-rapido": "velocidad-gestor",
   /* Banco de respaldo (R3): mismas vistas que sus hermanas vivas.
      El módulo ya trae p.vista; este mapa es solo el respaldo si
      derivarVista se llama sin vista (la regla AMBOS del módulo). */
@@ -2031,7 +2070,7 @@ function graficoPregunta(p){
     var t = d.totales || {};
     var filas = [
       ["Promesas", fmtInt(t.promesas)], ["Prometido", fmtDinero(t.prometido)], ["Pagado", fmtDinero(t.pagado)],
-      ["Vencido", fmtDinero(t.vencido)], ["Cumplidas (media)", fmtPct1(dv.media)], ["Recuperación", fmtPct1(dv.recuperacion)]
+      ["Vencido", fmtDinero(t.vencido)], ["Cumplidas (ponderado)", fmtPct1(dv.ponderado != null ? dv.ponderado : dv.media)], ["Cumplidas (media simple)", fmtPct1(dv.media)], ["Recuperación", fmtPct1(dv.recuperacion)]
     ];
     var h = "<div class='ex-gtit'>Datos globales · GMF</div>";
     filas.forEach(function(f){
@@ -2152,10 +2191,10 @@ function graficoPregunta(p){
           dondeHtml("Este es el anillo de recuperación: pagado entre prometido.", "direccion") + pie();
       }
       if(p.clave === "cumplidas-global" || p.clave === "media-global"){
-        var vsG = "Mediana " + fmtPct1(dv.mediana) + " · meta 80 %";
+        var vsG = "Mediana " + fmtPct1(dv.mediana) + " · media simple " + fmtPct1(dv.media) + " · meta 80 %";
         var detG = fmtInt(d.totales.promesas) + " promesas · " + fmtDinero(d.totales.pagado) + " pagados de " + fmtDinero(d.totales.prometido) + " prometidos";
         return "<div class='ex-gtit'>Promesas cumplidas · GMF</div>" +
-          anilloGMFHtml(dv.media, vsG, detG) +
+          anilloGMFHtml(dv.ponderado != null ? dv.ponderado : dv.media, vsG, detG, "PROMESAS CUMPLIDAS \u00b7 PONDERADO") +
           dondeHtml("Este es el <b>anillo de % cumplidas del tablero</b>, el del encabezado de la Portada.") + pie();
       }
       if(p.clave === "pagado-global"){
@@ -2200,6 +2239,34 @@ function enviarExamen(payload){
     body: JSON.stringify(payload)
   }).then(function(r){ return r.ok; }).catch(function(){ return false; });
 }
+/* ---------- Cola de resultados: reenvío (H9, F-W6) ----------
+   guardarExamenEnCola guarda el resultado cuando el POST falla, pero
+   hasta v1.2.0 nadie lo reenviaba: quedaba en el equipo para siempre.
+   reenviarColaExamenes() reintenta cada pendiente en orden y solo borra
+   los que el endpoint acepta (200); los que siguen fallando quedan en
+   la cola para el siguiente intento. Se llama al abrir el examen y
+   cuando el navegador recupera conexión (evento online). Al reenviar
+   con éxito también se anota el intento local (H1). */
+function reenviarColaExamenes(){
+  var cola = colaExamenes();
+  if(!cola.length) return;
+  var restantes = [];
+  var i = 0;
+  (function siguiente(){
+    if(i >= cola.length){
+      try{ localStorage.setItem("bino-examenes-pendientes", JSON.stringify(restantes)); }catch(e){}
+      return;
+    }
+    var p = cola[i++];
+    enviarExamen(p).then(function(ok){
+      if(ok) guardarIntentoLocal(p.identidad_clave, p.intento);
+      else restantes.push(p);
+      siguiente();
+    });
+  })();
+}
+window.addEventListener("online", reenviarColaExamenes);
+
 /* Al abrir el examen se vuelve a pedir el JSON en vivo (GET fresco, no el de
    la carga de la página): las preguntas salen con los datos de ese momento.
    Si el JSON no carga, se usa lo que ya hay (vivo de la carga o foto) y se dice. */
@@ -2257,6 +2324,39 @@ function claveDeIdentidad(id){
   if(id.tipo === "id" && id.id) return "id:" + id.id;
   return "nombre:" + norm(id.nombre || "");
 }
+/* ---------- Conteo local de intentos (H1, F-W6): mitigación ----------
+   El GET de estado del worker vivo tarda ~2-3 min en reflejar un POST
+   (el worker en vivo es más nuevo que el staging local, que ni siquiera
+   tiene handler GET para /api/bino-examen: solo OPTIONS/POST; el POST
+   guarda en R2 bajo la fecha UTC de fechaISO y el conteo probablemente
+   lista el prefijo del día, con la consistencia eventual de R2).
+   En esa ventana, re-entrar mostraba el intento 1 de nuevo. El examen
+   guarda su propio conteo local tras cada POST confirmado (fecha CDMX +
+   identidad_clave) y estadoExamen toma el MAYOR entre servidor y local:
+   solo sube, nunca baja; el servidor sigue mandando entre dispositivos.
+   El arreglo de fondo (conteo inmediato en el worker) queda pendiente
+   del lado del worker. */
+var INTENTOS_LOCAL_KEY = "bino-examen-intentos-local-v1";
+function intentosLocalesHoy(clave){
+  try{
+    var m = JSON.parse(localStorage.getItem(INTENTOS_LOCAL_KEY) || "{}");
+    var r = m[clave];
+    if(r && r.fecha === fechaCDMX()) return r.intentos || 0;
+  }catch(e){}
+  return 0;
+}
+function guardarIntentoLocal(clave, intento){
+  if(!clave) return;
+  try{
+    var m = JSON.parse(localStorage.getItem(INTENTOS_LOCAL_KEY) || "{}");
+    var hoy = fechaCDMX();
+    var r = m[clave];
+    if(!r || r.fecha !== hoy) r = {fecha: hoy, intentos: 0};
+    r.intentos = Math.max(r.intentos || 0, intento || 1);
+    m[clave] = r;
+    localStorage.setItem(INTENTOS_LOCAL_KEY, JSON.stringify(m));
+  }catch(e){}
+}
 function estadoExamen(clave){
   return new Promise(function(resolve){
     var ctl = null, t = null;
@@ -2274,11 +2374,22 @@ function estadoExamen(clave){
           else if(j.proximo_intento === 1 || j.proximo_intento === "1") intento = 1;
           else if(j.intento === 2 || j.intento === "2" || j.intento_actual === 2) intento = 2;
         }
+        /* H1: el conteo del servidor puede ir ~2-3 min por detrás del
+           POST; manda el mayor entre servidor y conteo local. */
+        var loc = intentosLocalesHoy(clave);
+        var srv = (j && typeof j.intentos_completados === "number") ? j.intentos_completados : (b ? 2 : intento - 1);
+        var ef = Math.max(srv, loc);
+        if(ef >= 2){ b = true; intento = 2; }
+        else if(ef === 1){ intento = 2; }
         resolve({bloqueado: !!b, intento: intento, mensaje: (j && j.mensaje) || null, sinConexion: false});
       })
       .catch(function(){
         if(t) clearTimeout(t);
-        resolve({bloqueado: false, intento: 1, mensaje: null, sinConexion: true});
+        /* H1: sin conexión el servidor no responde; el conteo local
+           evita regalar un intento ya usado hoy en este equipo. */
+        var loc = intentosLocalesHoy(clave);
+        if(loc >= 2) resolve({bloqueado: true, intento: 2, mensaje: "Ya usaste tus 2 intentos de hoy (registro de este equipo).", sinConexion: true});
+        else resolve({bloqueado: false, intento: loc === 1 ? 2 : 1, mensaje: null, sinConexion: true});
       });
   });
 }
@@ -2300,6 +2411,7 @@ function lanzarExamen(forzado){
   if(examenAbierto) return;
   if(!forzado && examenHechoSesion()) return;
   examenAbierto = true;
+  reenviarColaExamenes(); /* H9: al abrir el examen se reintentan los pendientes */
   examenFetchPromise = null;
   refrescarDatosExamen(); /* calienta el fetch mientras pide el nombre */
   ocultarBocadillo();
@@ -2637,7 +2749,7 @@ function lanzarExamen(forzado){
     if(aprobado){ try{ sessionStorage.setItem("bino-examen-hecho", "1"); localStorage.setItem("bino-examen-hecho", fechaCDMX()); }catch(e){} }
     enviarExamen(payload).then(function(ok){
       var el = $("ex-envio"); if(!el) return;
-      if(ok){ el.textContent = "Resultado enviado."; }
+      if(ok){ el.textContent = "Resultado enviado."; guardarIntentoLocal(identidadClave, intento); /* H1 */ }
       else {
         guardarExamenEnCola(payload);
         el.textContent = "Guardado en este equipo; se enviará cuando el endpoint esté listo.";
@@ -3519,7 +3631,7 @@ function runSelfTest(){
     }
     var pruebas = [
       ["hola", "Bino"],
-      ["cómo va el cumplimiento", function(){ return fmtPct1c(derivadosGMF(D()).media); }],
+      ["cómo va el cumplimiento", function(){ var dv = derivadosGMF(D()); return fmtPct1c(dv.ponderado != null ? dv.ponderado : dv.media); }],
       ["quién necesita apoyo", peorApoyo],
       ["Gestor 04", "Gestor 04"],
       ["ricardo", "RICARDO"],
@@ -3560,13 +3672,14 @@ function runSelfTest(){
     /* bienvenida: anillo de % cumplidas, 5 tarjetas, Lo primero, misiones */
     check("bienvenida: anillo % cumplidas presente", !!document.querySelector(".ring") && !!$("cumplidas-valor"));
     /* M4: el conteo es transitorio; el self-test deja el anillo en su valor
-       final y lo compara con la media que pintó el propio anillo (la del
-       primer script), no con la del chat, para no depender de qué fetch
+       final y lo compara con el ponderado que pintó el propio anillo (el del
+       primer script), no con el del chat, para no depender de qué fetch
        resolvió antes. */
     if(window.__gmfAnilloTerminar) window.__gmfAnilloTerminar();
-    check("bienvenida: anillo pinta la media del equipo", (function(){
+    check("bienvenida: anillo pinta el ponderado del equipo", (function(){
       var v = ($("cumplidas-valor") || {}).textContent || "";
-      var med = (window.__gmfPortada && window.__gmfPortada.derivados) ? window.__gmfPortada.derivados.media : derivadosGMF(D()).media;
+      var dvv = (window.__gmfPortada && window.__gmfPortada.derivados) ? window.__gmfPortada.derivados : derivadosGMF(D());
+      var med = (dvv.ponderado != null ? dvv.ponderado : dvv.media);
       return v.indexOf(fmtPct1c(med)) >= 0;
     })());
     check("bienvenida: subtítulo con gestores y promesas del dato", (function(){
@@ -3716,7 +3829,34 @@ document.querySelectorAll(".nav-card").forEach(function(a){
 /* ---------- inicio ---------- */
 cargarVivo();
 if(params.get("selftest") === "1"){
-  window.addEventListener("load", function(){ accionesPromise.then(function(){ setTimeout(runSelfTest, 400); }); });
+  /* W8 (F-W4b): el selftest leía state.data = foto y fallaba 3 checks cuando
+     el JSON venía lento (58/61 en TikTok con JSON a 5000 ms; mismo patrón
+     aquí: sonda GMF delay5 dio 64/64 (foto) con el héroe ya en vivo). La
+     espera al héroe (__gmfVivoListo) no bastaba: el veredicto lee state
+     (Bino), alimentado por su propio fetch (cargarVivo), ~1-2 s posterior
+     al del héroe. Tras la promesa del héroe se espera además a state.live;
+     si el héroe terminó en foto-fija, Bino tampoco tendrá vivo y se corre
+     ya. Tope 12 s; en foto real (JSON muerto) el veredicto foto sigue
+     siendo válido. */
+  window.addEventListener("load", function(){ accionesPromise.then(function(){
+    var ya = false;
+    var correr = function(){ if(ya) return; ya = true; setTimeout(runSelfTest, 400); };
+    setTimeout(correr, 30000);
+    var esperarBino = function(){
+      var t0 = Date.now();
+      var tick = function(){
+        if(ya) return;
+        if(state.live){ correr(); return; }
+        var hv = window.__gmfVivo;
+        if(hv && hv.estado === "foto-fija"){ correr(); return; }
+        if(Date.now() - t0 > 12000){ correr(); return; }
+        setTimeout(tick, 250);
+      };
+      tick();
+    };
+    var listo = window.__gmfVivoListo;
+    if(listo && listo.then) listo.then(function(){ esperarBino(); }); else esperarBino();
+  }); });
 } else {
   if(params.get("abierto") === "1"){
     window.addEventListener("load", function(){ setTimeout(abrir, 300); });
