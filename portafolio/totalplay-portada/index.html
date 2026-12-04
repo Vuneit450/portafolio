@@ -681,6 +681,8 @@
   var API = "https://biblioteca.jesusjonathan171.workers.dev/api/totalplay.json";
   if (window.__TOTALPLAY_VIVO_URL) API = window.__TOTALPLAY_VIVO_URL; /* solo pruebas locales */
   var CIRC = 502.65; // 2*pi*80
+  var anilloToken = 0; // un repintado nuevo cancela el conteo del anterior (espejo GMF M4)
+  var anilloUltimoTp = null; // último TP_C21 pintado por animarAnilloHeroe
   var META_CONTACTO = 90; // TP_C21: meta 90 % PROVISIONAL (pendiente de confirmación de Jonathan)
   var GUARDA_CUENTAS = 100; // guarda de volumen: mínimo de cuentas para rankings y misiones
   /* Foto fija del 2 dic 13:57 (sello de totalplay.json 2026-12-02T13:57:03-06:00) —
@@ -816,6 +818,7 @@
      a barrer. Sin LifeFX o con reduced-motion, el valor final se fija
      directo (el dato nunca queda mal, solo sin animación). */
   function animarAnilloHeroe(tp){
+    var miToken = ++anilloToken; anilloUltimoTp = tp;
     var prog = el("ring-prog"), valor = el("contacto-valor");
     var frac = Math.max(0, Math.min(1, tp / 100));
     var off = (CIRC * (1 - frac)).toFixed(1);
@@ -842,6 +845,7 @@
     var dur = (1.25 - 0.45 * frac) * 1000, t0 = null;
     valor.textContent = fmtPct1(0);
     var paso = function(ts){
+      if(miToken !== anilloToken) return; /* un repintado nuevo manda */
       if(t0 == null) t0 = ts;
       var k = Math.min(1, (ts - t0) / dur);
       var e = 1 - Math.pow(1 - k, 3);
@@ -955,6 +959,23 @@
 
     window.__totalplayPortada = {datos: d, vivo: vivo, stale: stale, derivados: dv};
   }
+
+  /* Gancho de verificación (espejo GMF M4): deja el anillo en su valor final y cancela
+     el conteo en curso. Lo usa el self-test, que lee el valor pintado
+     (a mitad del conteo el texto es transitorio). El barrido del stroke lo
+     hace el efecto LifeFX y converge al mismo final; aquí solo se fija el
+     texto y el offset final. La animación normal no cambia. */
+  window.__totalplayAnilloTerminar = function(){
+    anilloToken++;
+    var tp = anilloUltimoTp;
+    var dv = window.__totalplayPortada && window.__totalplayPortada.derivados;
+    if(tp == null && dv && dv.kpi) tp = dv.kpi.contacto_con_titular;
+    if(tp != null){
+      setTxt("contacto-valor", fmtPct1(tp));
+      var rp = el("ring-prog");
+      if(rp) rp.setAttribute("stroke-dashoffset", (CIRC * (1 - Math.max(0, Math.min(1, tp / 100)))).toFixed(1));
+    }
+  };
   function esc2(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
   /* Foto fija primero; el vivo la repinta si llega y valida. */
@@ -3420,6 +3441,9 @@ function runSelfTest(){
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* bienvenida: anillo de % contacto, 6 tarjetas, Lo primero, misiones */
     check("bienvenida: anillo % contacto presente", !!document.querySelector(".ring") && !!$("contacto-valor"));
+    /* Espejo GMF M4: el conteo es transitorio; el self-test deja el anillo en su valor
+       final antes de leerlo. */
+    if(window.__totalplayAnilloTerminar) window.__totalplayAnilloTerminar();
     check("bienvenida: anillo pinta el KPI TP_C21", (function(){
       var v = ($("contacto-valor") || {}).textContent || "";
       return v.indexOf(fmtPct1c(derivadosTotalPlay(D()).kpi.contacto_con_titular)) >= 0;
