@@ -2166,14 +2166,14 @@ function registrarSim(id){registrar(id)}
 var avisos=[],avisoOn=false;
 function aviso(txt){avisos.push(txt);if(!avisoOn)sigAviso()}
 function sigAviso(){var t=avisos.shift();if(!t){avisoOn=false;return}avisoOn=true;var el=$('logro');el.textContent=t;el.hidden=false;el.classList.remove('sale');void el.offsetWidth;el.classList.add('entra');setTimeout(function(){el.classList.add('sale');setTimeout(function(){el.hidden=true;sigAviso()},400)},2600)}
-var TIENDA=[
-  {id:'globos',ic:'🎈',nom:'Globos de festejo',precio:0,donde:'piso principal'},
-  {id:'planta',ic:'🪴',nom:'Plantas grandes',precio:0,donde:'piso principal'},
-  {id:'cuadros',ic:'🖼️',nom:'Cuadros en la pared',precio:0,donde:'muro izquierdo'},
-  {id:'dulces',ic:'🍬',nom:'Dulcero',precio:0,donde:'comedor'},
-  {id:'pizza',ic:'🍕',nom:'Pizza del viernes',precio:0,donde:'comedor'},
-  {id:'pecera',ic:'🐠',nom:'Pecera',precio:0,donde:'comedor'},
-  {id:'trofeo',ic:'🏆',nom:'Trofeo del equipo',precio:0,donde:'piso principal'}
+var TIENDA=[ /* B02: fuera de modo prueba — precios reales de Inter (B7, piso-3d/index.html; misma escala: ~1–3 días de 🪙 de supervisor por pieza, ingreso +10–30/día, misiones +15 c/u, cofre +50). */
+  {id:'globos',ic:'🎈',nom:'Globos de festejo',precio:100,donde:'piso principal'},
+  {id:'planta',ic:'🪴',nom:'Plantas grandes',precio:120,donde:'piso principal'},
+  {id:'cuadros',ic:'🖼️',nom:'Cuadros en la pared',precio:150,donde:'muro izquierdo'},
+  {id:'dulces',ic:'🍬',nom:'Dulcero',precio:80,donde:'comedor'},
+  {id:'pizza',ic:'🍕',nom:'Pizza del viernes',precio:200,donde:'comedor'},
+  {id:'pecera',ic:'🐠',nom:'Pecera',precio:180,donde:'comedor'},
+  {id:'trofeo',ic:'🏆',nom:'Trofeo del equipo',precio:250,donde:'piso principal'}
 ];
 function aplicarDecor(){var P=perfil();Object.keys(DECOR).forEach(function(k){DECOR[k].visible=!!P.compras[k]})}
 function ingresoDelDia(){var D=diaActual();if(D.ingreso)return;D.ingreso=true;var P=perfil(),bono=10+Math.min(20,(P.racha-1)*5);premio(10,bono,'☀️ ¡Buen día! Racha de '+P.racha+' día'+(P.racha>1?'s':'')+' 🔥')}
@@ -2202,7 +2202,7 @@ function abrirMando(tab){
   if(MANDO.tab==='islas'){h+='<p style="margin:0 0 4px;opacity:.8">Cada campaña gana objetos en su isla según su KPI contra la meta oficial 90 % (TP_C21): el nivel sale del KPI frente a la meta y del lugar — Oro, Plata o Bronce — más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>Sin datos.</p>')}
   if(MANDO.tab==='tienda'){
     var Pt=perfil();h+='<p style="margin:0 0 4px;opacity:.8">Gasta tus 🪙 en decoración: aparece en el piso para todos los que miren desde este equipo. Tienes <b>🪙 '+Pt.monedas+'</b>.</p>';
-    TIENDA.forEach(function(it){var ya=!!Pt.compras[it.id],alc=Pt.monedas>=it.precio;h+='<div class="cardq '+(ya?'ok':'')+'"><div class="ic">'+it.ic+'</div><div style="flex:1"><b>'+it.nom+'</b><div class="ev">'+it.donde+'</div></div><div class="acc">'+(ya?'<button data-decor="'+it.id+'">'+(DECOR[it.id]&&DECOR[it.id].visible?'🙈 Ocultar':'👀 Mostrar')+'</button>':'<button data-compra="'+it.id+'" '+(alc?'':'disabled style="opacity:.5"')+'>🪙 '+it.precio+'</button>')+'</div></div>'});
+    TIENDA.forEach(function(it){var ya=!!Pt.compras[it.id],alc=Pt.monedas>=it.precio;h+='<div class="cardq '+(ya?'ok':'')+'"><div class="ic">'+it.ic+'</div><div style="flex:1"><b>'+it.nom+'</b><div class="ev">'+it.donde+'</div>'+(ya?'':'<div class="ev">'+(alc?'':'Te faltan '+(it.precio-Pt.monedas)+' 🪙')+'</div>')+'</div><div class="acc">'+(ya?'<button data-decor="'+it.id+'">'+(DECOR[it.id]&&DECOR[it.id].visible?'🙈 Ocultar':'👀 Mostrar')+'</button>':'<button data-compra="'+it.id+'" '+(alc?'':'disabled style="opacity:.5"')+'>🪙 '+it.precio+'</button>')+'</div></div>'});
   }
   if(MANDO.tab==='duele'){
     h+='<p style="margin:0 0 4px;opacity:.8">Lo que más le pega a la operación, de lo más grave a lo menos. Marca "Revisado" cuando lo atiendas: +25 XP.</p>';
@@ -2235,7 +2235,7 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){abrirMando(b.getAttribute('data-tab'))}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guia]'),function(b){b.onclick=function(){GUIA[b.getAttribute('data-guia')].ir()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guiaeq]'),function(b){b.onclick=function(){GUIA_EQ[b.getAttribute('data-guiaeq')].ir()}});
-  Array.prototype.forEach.call(p.querySelectorAll('[data-compra]'),function(b){b.onclick=function(){var it=TIENDA.filter(function(x){return x.id===b.getAttribute('data-compra')})[0],P=perfil();if(P.monedas<it.precio)return;P.monedas-=it.precio;P.compras[it.id]=1;guardarPerfil();aplicarDecor();premio(20,0,'🛒 Compraste: '+it.nom);agentes.forEach(function(o){if(o.g.visible&&Math.random()<.3){o.salto=reloj.elapsedTime;emote(o,it.ic,2)}});abrirMando()}});
+  Array.prototype.forEach.call(p.querySelectorAll('[data-compra]'),function(b){b.onclick=function(){var it=TIENDA.filter(function(x){return x.id===b.getAttribute('data-compra')})[0],P=perfil();if(!it)return;if(P.compras[it.id]){abrirMando();return}if(P.monedas<it.precio){aviso('🪙 Te faltan '+(it.precio-P.monedas)+' 🪙 para '+it.nom+'.');abrirMando();return}P.monedas-=it.precio;P.compras[it.id]=1;guardarPerfil();aplicarDecor();premio(20,0,'🛒 Compraste: '+it.nom);agentes.forEach(function(o){if(o.g.visible&&Math.random()<.3){o.salto=reloj.elapsedTime;emote(o,it.ic,2)}});abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-decor]'),function(b){b.onclick=function(){var k=b.getAttribute('data-decor');DECOR[k].visible=!DECOR[k].visible;abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ins]'),function(b){b.onclick=function(){p.hidden=true;panelMisiones('sin')}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-dupla]'),function(b){b.onclick=function(){registrar('dupla',b.getAttribute('data-dupla'));b.textContent='✔ Asignada';b.disabled=true}});
