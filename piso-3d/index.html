@@ -3406,51 +3406,32 @@ function iniciarAsesor(){
   /* encuadre: su personaje en la franja de arriba (el lienzo ocupa 36 % de la altura) */
   var wp0=new THREE.Vector3();o.p.getWorldPosition(wp0);foco.set(wp0.x,1.6,wp0.z);zoomObj=5.5;resize();
 }
-function leerEditor(){var nv={compras:(VEST.compras||[]).slice(),comprasPer:copiaComprasPer(VEST.comprasPer),ropa:+$('eRopa').value,ropa2:+$('eRopa2').value,piel:+$('ePiel').value,pelo:+$('ePelo').value,estilo:+$('eEst').value,acc:$('eAcc').value};SLOTS.forEach(function(sl){var e=$('s_'+sl.k);nv[sl.k]=e?e.value:''});return nv}
 var VEST={compras:[]},ZOOM_VEST=12;
-function vestTienda(o){var c=VEST.compras,lib=saldoDe(o),z=(PLAN_ISLAS||[]).filter(function(q){return q.clave===o.isla})[0];
-  var h='<div class="edsec">🛍️ Tienda · <span class="mon">🪙 '+lib+'</span></div><div class="sub">Gana el requisito y luego cómpralo. Lo que no compras no aparece en el piso. Saldo de '+PERIODO.etq+'.</div><div class="tienda2">';
-  h+=OBJETOS.map(function(x){var ok=x.ok(o),b=c.indexOf(x.id)>=0,pu=ok&&!b&&lib>=x.precio;return '<div class="obj '+(b?'tuyo':ok?'':'no')+'"><div class="oi">'+x.ic+'</div><b>'+x.nom+'</b><small>'+(x.tipo==='acc'?'Accesorio':'Escritorio')+'</small>'+(b?'<small>✓ Tuyo'+(x.tipo==='acc'?' · elígelo abajo':'')+'</small>':ok?'<button class="mini" data-buy="'+x.id+'"'+(pu?'':' disabled')+'>🪙 '+x.precio+'</button>'+(pu?'':'<small>Te faltan '+(x.precio-lib)+' 🪙</small>'):'<small>🔒 '+x.req+'</small>')+'</div>'}).join('');
-  if(z&&z.disponibles&&z.disponibles.length)h+='</div><div class="edsec">🏝️ Para tu campaña ('+esc(z.nombre)+(/^sin/i.test(z.nivelNom||'')?'':' · nivel '+z.nivelNom)+')</div><div class="sub">Tu campaña los desbloqueó; aparecen en la isla cuando alguien del equipo los compra.</div><div class="tienda2">'+z.disponibles.map(function(q){var id='c:'+q.id,b=c.indexOf(id)>=0,yaEq=z.objetos.some(function(w){return w.id===q.id}),pu=!b&&!yaEq&&lib>=PRECIO_CAMP;return '<div class="obj '+(b||yaEq?'tuyo':'')+'"><div class="oi">🎁</div><b>'+esc(q.nom)+'</b><small>'+esc(q.motivo||'')+'</small>'+(b?'<small>✓ Lo compraste</small>':yaEq?'<small>✓ Ya lo compró tu equipo</small>':'<button class="mini" data-buy="'+id+'"'+(pu?'':' disabled')+'>🪙 '+PRECIO_CAMP+'</button>'+(pu?'':'<small>Te faltan '+(PRECIO_CAMP-lib)+' 🪙</small>'))+'</div>'}).join('');
-  return h+'</div>'}
-function swatches(id,cols){var s=$(id);if(!s)return;var w=document.createElement('div');w.className='sw';cols.forEach(function(c,i){var b=document.createElement('button');b.type='button';b.style.background='#'+('00000'+c.toString(16)).slice(-6);if(+s.value===i)b.className='on';b.onclick=function(){s.value=i;s.dispatchEvent(new Event('change'));Array.prototype.forEach.call(w.children,function(x){x.className=''});b.className='on'};w.appendChild(b)});s.parentNode.appendChild(w);s.parentNode.style.gridColumn='1/-1';s.style.display='none'}
-function montarEditor(c){
-  reconstruirCAT(); /* F-W1 E6: el vestidor se monta con CAT ya reconstruido */
-  var o=agentes[YO],av=avatarDe2(o),h=(VEST.compras=(avatarDe2(o,true).compras||[]).slice(),VEST.comprasPer=copiaComprasPer((avatarDe2(o,true).comprasPer)||{}),'')+'<div class="edsec">🎨 Vestidor <small style="font-weight:400">· mírate arriba mientras eliges</small></div><div class="ed">';
-  function sel(id,lab,ops,v){return '<label>'+lab+'<select id="'+id+'">'+ops.map(function(x,i){return '<option value="'+i+'"'+(i===v?' selected':'')+'>'+x+'</option>'}).join('')+'</select></label>'}
-  h+=sel('eRopa','Ropa',['Naranja','Azul','Verde','Morado','Rosa','Amarillo','Turquesa','Lavanda'],av.ropa)+sel('ePiel','Piel',['Muy clara','Clara','Media','Morena','Oscura'],av.piel)+sel('ePelo','Pelo',['Negro','Castaño','Rubio','Pelirrojo','Azul noche'],av.pelo)+sel('eEst','Peinado',['Corto','Largo','Corto + coleta','Largo + coleta'],av.estilo);
-  h+=sel('eRopa2','Color 2',['Naranja','Azul','Verde','Morado','Rosa','Amarillo','Turquesa','Lavanda'],av.ropa2||0);
-  function selCat(id,lab,campo,ninguno){var L=CAT[campo];return '<label>'+lab+'<select id="'+id+'"><option value="">'+ninguno+'</option>'+L.map(function(x){return '<option value="'+x.id+'"'+(x.id===av[campo]?' selected':'')+'>'+x.nom+'</option>'}).join('')+'</select></label>'}
-  var secA='';SLOTS.forEach(function(sl){if(sl.sec!==secA){secA=sl.sec;h+='<div class="edsec">'+sl.sec+'</div>'}h+=selCat('s_'+sl.k,sl.nom+' ('+CAT[sl.k].length+')',sl.k,sl.k==='cuerpo'?'Estándar':sl.k==='prenda'?'Básica':sl.k==='peinado'?'El de arriba':sl.k==='escritorio'||sl.k==='silla'?'El del piso':'Ninguno')});
-  var accs=ACCS.filter(function(k){if(k==='ninguno')return true;var x=OBJETOS.filter(function(q){return q.id===k})[0];return x&&x.ok(o)&&VEST.compras.indexOf(k)>=0});
-  h+='<label>Accesorio<select id="eAcc">'+accs.map(function(k){var x=OBJETOS.filter(function(q){return q.id===k})[0];return '<option value="'+k+'"'+(k===av.acc?' selected':'')+'>'+(x?x.ic+' '+x.nom:'Ninguno')+'</option>'}).join('')+'</select></label></div>';
-  h+='<div class="sub">Solo puedes ponerte los accesorios que ya compraste en la Tienda.</div><div class="eBar" style="grid-column:1/-1;width:100%;box-shadow:0 -8px 10px var(--paper);position:sticky;bottom:-14px;z-index:3;background:var(--paper);padding:8px 0 10px;margin-top:6px;border-top:2px solid rgba(224,161,61,.5)"><button class="mini" id="eGuarda" style="font-size:16px;padding:10px 18px">💾 Guardar personaje</button><div id="eCod"></div></div>'+/* P2-A1 · W7 §3.8: Personaje enlaza a Tienda en vez de incrustarla. */'<div class="sub">Tus compras viven en 🛍️ Tienda: <button class="mini" data-irtab="objetos">Ir a Tienda ›</button></div>';
-  c.innerHTML=h;
-  function previa(){var o2=agentes[YO],m=avatares(),k=o2.a.login||o2.a.nombre,prev=m[k];var nv=leerEditor();
-    AV_PREVIA[k]=nv;ponerObjetos(o2);o2.salto=reloj.elapsedTime;
-    /* se guarda solo, un momento después del último cambio */
-    clearTimeout(previa.t);$('eCod')&&($('eCod').innerHTML='<div class="sub">✏️ Cambios sin guardar…</div>');previa.t=setTimeout(function(){$('eGuarda')&&$('eGuarda').onclick()},1500)}
-  Array.prototype.forEach.call(c.querySelectorAll('.ed select'),function(x){x.onchange=previa});
-  swatches('eRopa',ROPA);swatches('eRopa2',ROPA);swatches('ePiel',PIEL);swatches('ePelo',PELO);
-  Array.prototype.forEach.call(c.querySelectorAll('[data-buy]'),function(b){b.onclick=function(){var id=b.getAttribute('data-buy'),o2=agentes[YO],r=comprarObjeto(o2,id);
-    if(!r.ok){montarEditor(c);var m0=$('eCod');if(m0)m0.innerHTML='<div class="sub">'+msgCompra(r)+'</div>';aviso(msgCompra(r));return}
-    VEST.compras=r.av.compras.slice();VEST.comprasPer=copiaComprasPer(r.av.comprasPer);previa();
-    guardarAvatar(o2.a.login||o2.a.nombre,leerEditor(),function(ok){if(id.indexOf('c:')===0)montarDesbloqueables();montarEditor(c);
-      var m=$('eCod');if(!m)return;
-      if(ok)m.innerHTML='<div class="sub">🛍️ ¡Comprado! Ya aparece en tu escritorio del piso.</div>';
-      else{var cd=codigoAvatar(leerEditor());m.innerHTML='<div class="cod" style="word-break:break-all">'+cd+'</div><div class="sub">⚠ No hubo conexión. Se guardó en este teléfono; vuelve a tocar Guardar en un momento o manda este código a tu supervisor.</div>'}})}});
-  var bA=document.createElement('button');bA.className='mini';bA.textContent='🎲 Aleatorio';bA.onclick=function(){['eRopa','eRopa2','ePiel','ePelo','eEst'].forEach(function(id){var s=$(id);s.value=Math.floor(Math.random()*s.options.length)});SLOTS.forEach(function(sl){var s=$('s_'+sl.k);if(s&&Math.random()<.5)s.value=s.options[Math.floor(Math.random()*s.options.length)].value});previa();var o2=agentes[YO];AV_PREVIA[o2.a.login||o2.a.nombre]=leerEditor();montarEditor(c)};$('eGuarda').parentNode.insertBefore(bA,$('eGuarda'));
-  $('eGuarda').onclick=function(){var nv=leerEditor();$('eCod').innerHTML='<div class="sub">Guardando…</div>';guardarAvatar(o.a.login||o.a.nombre,nv,function(ok){
-    var cd=codigoAvatar(nv);$('eCod').innerHTML=ok?'<div class="sub" style="font-size:15px;color:#1f9d55;font-weight:800">✅ ¡Listo! Tu personaje ya aparece así en el piso de todos.</div>'
-      :'<div class="cod" style="word-break:break-all">'+cd+'</div><div class="sub">⚠ No hubo conexión. Se guardó en este teléfono; vuelve a tocar Guardar en un momento o manda este código a tu supervisor.</div><div class="acc"><button class="mini" id="eCopia">📋 Copiar código</button><a class="mini" style="text-decoration:none;display:inline-block" target="_blank" href="https://wa.me/?text='+encodeURIComponent('Mi personaje del piso: '+cd)+'">💬 Enviar por WhatsApp</a></div>';if(!$('eCopia'))return;$('eCopia').onclick=function(){try{copiarTexto(cd,'✅ Código copiado');$('eCopia').textContent='✅ Copiado'}catch(e){}};})};
-  try{var pc=sessionStorage.getItem('piso.cod');if(pc){sessionStorage.removeItem('piso.cod');$('eCod').innerHTML='<div class="cod">'+pc+'</div><div class="sub">Dale este código a tu supervisor.</div>'}}catch(e){}
-}
 function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
+/* Vista dedicada del personaje (misma carpeta que el piso). */
+function urlVistaPersonaje(o){
+  return location.origin+location.pathname.replace(/[^/]*$/,'vista-personaje.html')
+    +'?asesor='+codigoAcceso(o.a);
+}
+function urlVistaSup(o){
+  return location.origin+location.pathname.replace(/[^/]*$/,'vista-personaje.html')
+    +'?modo=supervisor&asesor='+(o.a.login||'');
+}
+function nombrePrendaActual(o){
+  var av=avatarDe2(o,true),id=av&&av.prenda;
+  if(!id)return null;
+  var x=((CAT&&CAT.prenda)||[]).filter(function(q){return q.id===id})[0];
+  return x?x.nom:null;
+}
+function tarjetaEditarPersonaje(o){
+  var pr=nombrePrendaActual(o)||'Uniforme blanco BINATSA';
+  return '<div class="edsec">🎨 Mi personaje</div><div class="sub">🧍 <b>'+esc(pr)+'</b> · 🪙 '+fmt(saldoDe(o))+' siempre</div><a class="mini" href="'+urlVistaPersonaje(o)+'" target="_blank" rel="noopener">🎨 Editar personaje ›</a>';
+}
 function mostrarQR(o){
-  var b=$('qrbox'),pq=plantDe(o);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">No. empleado <b>'+esc(pq.emp)+'</b> · '+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlAsesor(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlAsesor(o)+'" target="_blank" rel="noopener">👁 Ver como '+esc((o.a.nombre||'').split(' ')[0]||'asesor')+'</a>';
+  var b=$('qrbox'),pq=plantDe(o);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">No. empleado <b>'+esc(pq.emp)+'</b> · '+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o QR al asesor: verá solo SU información y podrá personalizar su personaje.</div><div id="qrimg"></div><div class="cod">'+codigoAcceso(o.a)+'</div><div class="sub" style="word-break:break-all">'+urlVistaPersonaje(o)+'</div><button class="mini" id="bCopia">Copiar enlace</button> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlVistaPersonaje(o)+'" target="_blank" rel="noopener">👁 Ver como '+esc((o.a.nombre||'').split(' ')[0]||'asesor')+'</a> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlAsesor(o)+'" target="_blank" rel="noopener">Ver en el piso</a> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlVistaSup(o)+'" target="_blank" rel="noopener">Ver como supervisor</a>';
   b.hidden=false;b.querySelector('.x').onclick=function(){b.hidden=true};
-  try{new QRCode($('qrimg'),{text:urlAsesor(o),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrimg').textContent='(No se pudo dibujar el QR; usa el código)'}
-  $('bCopia').onclick=function(){copiarTexto(urlAsesor(o),'🔗 Enlace copiado')};
+  try{new QRCode($('qrimg'),{text:urlVistaPersonaje(o),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrimg').textContent='(No se pudo dibujar el QR; usa el código)'}
+  $('bCopia').onclick=function(){copiarTexto(urlVistaPersonaje(o),'🔗 Enlace copiado')};
 }
 var fichaVista={i:-1,tab:'resumen'},VISTA_PREV=null;
 /* ---------- PANEL DE SALA (datos de Agent Activity del día y retro del servidor) ---------- */
@@ -4082,7 +4063,7 @@ function accionAsesor(o,tipo){if(!o||!o.g.visible||o.walk||o.forma)return null;v
    son propiedades de los nodos); ninguna cifra se recalcula aquí: héroe,
    semana y secciones reusan los helpers de la base. La vista general no se
    toca: todo va guardado por MODO_ASESOR && QB. */
-var QB_TABS=[['resumen','🏠 Inicio'],['metas','🎯 Metas'],['juegos','🎮 Jugar'],['numeros','📊 Mis cifras'],['tmo','🔎 TMO'],['aux','⏱ Tiempos'],['objetos','🛍️ Tienda'],['insignias','🏅 Mis insignias'],['mascota','🐾 Mascota'],['personaje','🎨 Personaje'],['kardex','🪪 Kárdex'],['acuerdos','🤝 Acuerdos']];
+var QB_TABS=[['resumen','🏠 Inicio'],['metas','🎯 Metas'],['juegos','🎮 Jugar'],['numeros','📊 Mis cifras'],['tmo','🔎 TMO'],['aux','⏱ Tiempos'],['insignias','🏅 Mis insignias'],['mascota','🐾 Mascota'],['kardex','🪪 Kárdex'],['acuerdos','🤝 Acuerdos']];
 /* Auditoría móvil #1: leyendas propias de la hoja (M5 dos TMO, B3 símbolos del Kárdex).
    No tocan los renderers de la base: eso es del lote de 12 puntos. */
 var QB_CAP={numeros:'Cifras oficiales (inter-atc): todas tus llamadas, no solo las tipificadas.',
@@ -4129,7 +4110,7 @@ function fichaHojaB(i){
       '<div class="qb-h"><small>TMO oficial</small><b>'+mmss(a.tmo_seg)+'</b><span>'+(med?'campaña '+mmss(med):'min:seg')+'</span></div>'+
       '<div class="qb-h"><small>🪙 Monedas</small><b>'+fmt(saldo)+'</b><span>nivel '+N.n+' · '+esc(N.nom)+'</span></div>'+
       '<div class="qb-h"><small>🎮 Racha</small><b>'+rachaDe(j)+' días</b><span>'+fmt(j.pts||0)+' pts</span></div>'+
-      '</div><div class="qb-nav">'+secs.map(function(s){return '<button class="qb-chip" data-qb="qb-'+s.k+'">'+s.etq+'</button>'}).join('')+'</div><div class="qb-fade qb-fade-r" id="qbFadeR"></div><div class="qb-fade qb-fade-l" id="qbFadeL"></div></div>';
+      '</div>'+tarjetaEditarPersonaje(o)+'<div class="qb-nav">'+secs.map(function(s){return '<button class="qb-chip" data-qb="qb-'+s.k+'">'+s.etq+'</button>'}).join('')+'</div><div class="qb-fade qb-fade-r" id="qbFadeR"></div><div class="qb-fade qb-fade-l" id="qbFadeL"></div></div>';
     c.innerHTML=h;
     secs.forEach(function(s){c.appendChild(s.el)});
     if(QB_TIP_ERROR)qbTipError(); /* V-01: si TIP falló antes de anexar las secciones, pintar el error ahora que #qb-tmo está en el DOM */
@@ -4171,7 +4152,7 @@ function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */cerrarTip(); /* el re-render huérfana el tooltip: se cierra y se reabre con tap */var c=$('card');if(fichaVista.i!==i&&!proy.on)accionAsesor(o);if($('diag'))$('diag').hidden=true;
   if(MODO_ASESOR&&QB&&!QB_HARVEST){fichaHojaB(i);return} /* VARIANTE B: hoja larga en vez de pestañas */
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
-  var a=o.a,tabs=MODO_ASESOR?[['resumen','🏠 Inicio'],['metas','🎯 Metas'],['plan','📋 Mi plan'],['insignias','🏅 Mis insignias'],['kardex','🪪 Kárdex'],['aux','⏱ Tiempos'],['tmo','🔎 TMO'],['numeros','📊 Números'],['objetos','🛍️ Tienda'],['mascota','🐾 Mascota'],['juegos','🎮 Juegos'],['personaje','🎨 Personaje'],['acuerdos','🤝 Acuerdos']]:FTABS.map(function(t){return t[0]==='objetos'?['objetos','🛍️ Tienda']:t}).concat([['retro','📝 Retro']]); /* W11: pestaña 📋 Mi plan + F-W1 E1: el asesor SÍ tiene pestaña Números */
+  var a=o.a,tabs=MODO_ASESOR?[['resumen','🏠 Inicio'],['metas','🎯 Metas'],['plan','📋 Mi plan'],['insignias','🏅 Mis insignias'],['kardex','🪪 Kárdex'],['aux','⏱ Tiempos'],['tmo','🔎 TMO'],['numeros','📊 Números'],['mascota','🐾 Mascota'],['juegos','🎮 Juegos'],['acuerdos','🤝 Acuerdos']]:FTABS.map(function(t){return t[0]==='objetos'?['objetos','🛍️ Tienda']:t}).concat([['retro','📝 Retro']]); /* W11: pestaña 📋 Mi plan + F-W1 E1: el asesor SÍ tiene pestaña Números */
   var xaT=AUX?auxDe(o):null,poco=(a.atendidas||0)<MUESTRA_MIN;
   /* FUSIÓN P2-A1+P2-A2 · M33+M21: ni 🔎 TMO ni 📊 Números desaparecen con
      poca muestra (umbral MUESTRA_MIN=20): si el asesor no tiene datos de
@@ -4193,6 +4174,7 @@ function ficha(i){
        (→ Números), kv comida/baño/aux (→ Auxiliares), «A reforzar» con cifras
        (fusionado en el semáforo), subirHtml completo y «siguiente meta» con
        acción (→ Metas), «insignia más cerca» (→ Insignias). */
+    if(MODO_ASESOR)h+=tarjetaEditarPersonaje(o);
     if(MODO_ASESOR)h+=guiaPj('lina','saluda','¡Hola, <b>'+esc(nom1(o))+'</b>! Así vas · <b>'+PERIODO.etq+'</b>');
     if(MODO_ASESOR&&PLANT&&esCodigo(o)&&!plantDe(o))h+='<div class="sub">Tu nombre aparece como código ('+esc(a.nombre||a.login)+') porque la plantilla (HC) no trae tu nombre registrado. Pídele a tu supervisor que lo actualice.</div>'; /* F-W1 C4: no se inventa un nombre; se declara que falta el dato */
     if(!MODO_ASESOR)h+=credencialHtml(o);if(!PLANT)cargarPlant().then(function(){if(fichaVista.i===i&&fichaVista.tab==='resumen')ficha(i)});
@@ -4243,21 +4225,13 @@ function ficha(i){
   if(T==='aux'){var xa=AUX?auxDe(o):null;h+=guiaPj('sofi','senala','Comida <b>45 min</b>, baño <b>10 min</b> al día y regresa a <b>Disponible</b> en cuanto vuelvas.'+(xa&&xa.prod!=null?' En días completos, tu tiempo en llamada es <b>'+Math.round(xa.prod)+' %</b>.':''))+auxTabHtml(o)}
   if(T==='kardex'){h+=kardexHtml(o)}
   if(T==='tmo'){if(poco){var _tt=TIP&&Object.keys(tipDe(loginsDe(o),rangoPeriodo())).length>0;h+='<div class="sub">⚠ Sin muestra para calificar: lleva <b>'+(a.atendidas||0)+' atendidas</b> en el periodo (mín. 20). '+(_tt?'El diagnóstico por tipificación de tus llamadas sí aparece abajo.':'El diagnóstico por tipificación aparece con 20 o más atendidas.')+'</div>'} /* F-W1 C8: el aviso no contradice la pestaña: si ya hay diagnóstico con sus llamadas tipificadas, lo dice · V-01: si falla la carga, aviso + Reintentar (qbTipError) */h+=TIP?tmoHtml(o):'<div class="sub cargando" id="qbTipCargando"><span class="spin"></span>Cargando tipificaciones…</div>';if(!TIP)cargarTip().then(function(){QB_TIP_ERROR=false;if(fichaVista.tab==='tmo'&&fichaVista.i>=0)ficha(fichaVista.i)}).catch(function(){QB_TIP_ERROR=true;qbTipError()})}
-  if(T==='objetos'){VEST.compras=(avatarDe2(o,true).compras||[]).slice();h+='<div class="sub">Compra con tus 🪙. Lo que compras aparece en tu escritorio del piso; los accesorios te los pones en 🎨 Personaje.</div>'+vestTienda(o)+'<div id="tdMsg"></div><div class="acc"><button class="mini" id="bVerObj">👀 Ver su escritorio</button></div>'}
   if(T==='mascota'){h+=window.MASCOTAS?MASCOTAS.fichaHtml(o,ctxMascota(o)):'<div class="sub">🐾 Mascotas no cargadas (falta el módulo).</div>'}
-  if(T==='personaje'){h+='<div id="edCont"></div>'}
   if(T==='juegos'){if(RED.ok!==false)h+='<button class="vBtn vivoE" id="bVivo">👥 En vivo con tu equipo <small>Trivia, ahorcado, casos… ¡contra tus compañeros!</small></button>';h+=guiaPj('don_pesos','saluda','Cada juego te enseña algo de la operación y te da 🪙. ¡Hasta '+JUEGO_TOPE+' monedas al día! El <b>Reto real</b> se gana con lo que hiciste en tu turno.')+progresoHtml(o)+juegosHtml(o)+'<div id="rkBox">'+rankingHtml(o)+'</div>'}
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
-  h+='</div><div class="acc" style="margin-top:8px">'+(MODO_ASESOR?'':'<button class="mini" id="bReco">👏 Reconocer</button>')+'<button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>');
+  h+='</div><div class="acc" style="margin-top:8px">'+(MODO_ASESOR?'':'<button class="mini" id="bReco">👏 Reconocer</button>')+'<button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+(MODO_ASESOR?'':'<button class="mini" id="bVerPj">🎨 Ver personaje</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>');
   c.innerHTML=h;c.hidden=false;
   if(MODO_ASESOR){var vs=T==='personaje';if(document.body.classList.contains('vest')!==vs){document.body.classList.toggle('vest',vs);setTimeout(function(){resize();var o3=agentes[YO];if(o3){var wp=new THREE.Vector3();o3.p.getWorldPosition(wp);foco.set(wp.x,1.6,wp.z);zoomObj=vs?ZOOM_VEST:5.5}},50)}}
-  if(T==='personaje')montarEditor($('edCont'));
   if($('bVerObj'))$('bVerObj').onclick=function(){c.hidden=true;if(enfoque.camp!==o.isla)enfocarCampana(o.isla);setTimeout(function(){if(enfoque.formar&&$('bFormar'))$('bFormar').click();setTimeout(function(){var wp=new THREE.Vector3();o.g.getWorldPosition(wp);foco.set(wp.x,1.2,wp.z);zoomObj=3.2;o.salto=reloj.elapsedTime;emote(o,'🛍️',2.5)},250)},250)};
-  if(T==='objetos')Array.prototype.forEach.call(c.querySelectorAll('[data-buy]'),function(b){b.onclick=function(){if(!MODO_ASESOR){var m0=$('tdMsg');if(m0)m0.innerHTML='<div class="sub">La Tienda solo está en la vista del asesor (con su QR).</div>';return}
-    var id=b.getAttribute('data-buy'),r=comprarObjeto(o,id);
-    if(!r.ok){var m1=$('tdMsg');if(m1)m1.innerHTML='<div class="sub">'+msgCompra(r)+'</div>';return}
-    var k=o.a.login||o.a.nombre,av=r.av;delete AV_PREVIA[k];
-    b.disabled=true;b.textContent='Guardando…';guardarAvatar(k,av,function(ok){if(id.indexOf('c:')===0){try{montarDesbloqueables()}catch(e){}}try{ponerObjetos(o)}catch(e){}o.salto=reloj.elapsedTime;ficha(i);var m=$('tdMsg');if(m)m.innerHTML=ok?'<div class="sub" style="color:#1f9d55;font-weight:800">🛍️ ¡Comprado! Ya aparece en '+(MODO_ASESOR?'tu':'su')+' escritorio del piso.</div>':'<div class="sub" style="color:#1f9d55;font-weight:800">🛍️ ¡Comprado! Ya aparece en '+(MODO_ASESOR?'tu':'su')+' escritorio. Se guardó en este equipo'+(RED.ok===false?' (la red de la oficina no deja compartirlo con otros equipos).':'.')+'</div>'})}});
   if(T==='mascota'&&window.MASCOTAS)MASCOTAS.conectarFicha(c,o,ctxMascota(o,{onCambio:function(){marcarMascota(o);ficha(i)}}));
   if(T==='juegos'){montarJuegos(o,$('card'));var cb=$('card').querySelector('[data-camino]');if(cb)cb.onclick=function(){caminoAbrir(o)};var gb=$('card').querySelector('[data-gamer]');if(gb)gb.onclick=function(){gamerAbrir()};var rkc=$('rkBox');if(rkc)montarRanking(rkc,o,function(){rkc.innerHTML=rankingHtml(o);montarRanking(rkc,o,arguments.callee)});if($('bVivo'))$('bVivo').onclick=function(){vInicio()}}
   Array.prototype.forEach.call(c.querySelectorAll('[data-irtab]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-irtab');ficha(i)}});
@@ -4266,6 +4240,7 @@ function ficha(i){
   Array.prototype.forEach.call(c.querySelectorAll('[data-ft]'),function(b){b.onclick=function(){fichaVista.tab=b.getAttribute('data-ft');ficha(i);var tb=$('tabBody');if(tb)c.scrollTop=0}});
   if($('bReco'))$('bReco').onclick=function(){var k=o.a.login||o.a.nombre,D=diaActual();if((D.vistos.reconocer||{})[k]){aviso('Ya reconociste hoy a '+(o.a.nombre||'').split(' ')[0]);return}registrar('reconocer',k);o.salto=reloj.elapsedTime;emote(o,'🥰',2.2);aviso('👏 Reconociste a '+(o.a.nombre||o.a.login).split(' ')[0])};
   if($('bQR'))$('bQR').onclick=function(){mostrarQR(o)};
+  if($('bVerPj'))$('bVerPj').onclick=function(){window.open(urlVistaSup(o),'_blank')};
   if($('bAv'))$('bAv').onclick=function(){var av=leerCodigoAvatar($('inAv').value);if(!av){aviso('⚠ Código de personaje no válido');return}guardarAvatar(o.a.login||o.a.nombre,av);aviso('🎨 Personaje de '+(o.a.nombre||'').split(' ')[0]+' actualizado');setTimeout(function(){location.reload()},900)};
   $('bUbica').onclick=function(){if(enfoque.camp!==o.isla)enfocarCampana(o.isla);ficha(i);if(enfoque.sel!==o)resaltar(o)};
   if(grupoDe(o)==='D')registrar('fichaD',o.a.login||o.a.nombre);
