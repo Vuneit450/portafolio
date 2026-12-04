@@ -125,7 +125,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.1.0";
+  var VERSION = "1.2.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -147,6 +147,50 @@
     metaContacto: 90,
     endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/totalplay.json"
+  };
+
+  /* BANCO DE RESPALDO (R3, v1.2.0) — patrón ALERTAS_RESPALDO de Inter.
+     Cuando la Portada está en modo foto (datosParaExamen() pasa
+     vivo: false porque el JSON en vivo no cargó), el examen pregunta
+     estas 5 con RESPUESTAS FIJAS, leídas de la foto curada del
+     tablero (la SNAPSHOT de la Portada, sello abajo). Son las cifras
+     reales de esa foto — nunca inventadas — y se responden solo con
+     ella. Con datos en vivo (vivo: true, o sin el flag) el banco NO
+     se emite y el examen es byte-idéntico al de v1.1.0.
+     MANTENIMIENTO: si la foto se re-cura (nuevo sello), hay que
+     re-calcular estas 5 cifras desde la foto nueva y actualizar
+     esta constante. R2 (foto curada) debe mantener visibles estos
+     campos, o el banco deja de ser verificable desde la foto.
+     NOTA: las cifras se guardan YA FORMATEADAS (es-MX) porque este
+     módulo formatea con toLocaleString("es-MX"), que en Node sin ICU
+     completa cae al formato US; el banco no depende del runtime. */
+  var FOTO_RESPALDO = {
+    sello: "2026-12-02T13:57:03-06:00",
+    etiqueta: "Foto fija · 2 dic 2026 (totalplay.json, sello 2026-12-02T13:57:03-06:00)",
+    /* 1. kpis.contacto_con_titular (TP_C21); mediana; meta 90; seg 2 a 9. */
+    tpC21: 29.7, tpC21Txt: "29,7 %",
+    medianaContactoTxt: "12,0 %", metaTxt: "90,0 %", seg29Txt: "15,0 %",
+    /* 2. kpis.cuentas / contacto / promesas / pagos; suma segmentos. */
+    cuentas: 51428, cuentasTxt: "51.428",
+    contactoTxt: "15.285", promesasTxt: "5.161", pagos: 136, sumaSegTxt: "200.111",
+    /* 3. kpis.monto_recuperado; por_segmento[].monto_recuperado. */
+    montoRecuperado: 90631.49, montoRecuperadoTxt: "$90.631,49",
+    montoSeg4060Txt: "$53.697,49", montoSeg29Txt: "$36.934,00",
+    mejorDiaTxt: "$5.722,00",
+    /* 4. por_asesor[].monto_recuperado con guarda ≥100 cuentas (top 4). */
+    topMonto: [
+      { login: "57459", monto: 5554, txt: "$5.554,00" },
+      { login: "57780", monto: 4394, txt: "$4.394,00" },
+      { login: "55390", monto: 4046, txt: "$4.046,00" },
+      { login: "55413", monto: 4012, txt: "$4.012,00" }
+    ],
+    /* 5. serie_diaria[].monto_recuperado (top 4 días). */
+    topDias: [
+      { fecha: "15 jul 2026", monto: 5722, txt: "$5.722,00", pagos: 8 },
+      { fecha: "16 jul 2026", monto: 4574, txt: "$4.574,00", pagos: 6 },
+      { fecha: "14 jul 2026", monto: 3506, txt: "$3.506,00", pagos: 4 },
+      { fecha: "11 feb 2026", monto: 3410, txt: "$3.410,00", pagos: 1 }
+    ]
   };
 
   /* Preguntas que NO se pueden hacer con el JSON v1 (sin dato).
@@ -340,7 +384,13 @@
     "mision-pago": "misiones",
     "asesores-sin-pago": "misiones",
     "promesas-equipo": "embudo",
-    "serie-promesas-mes": "serie"
+    "serie-promesas-mes": "serie",
+    /* Banco de respaldo (R3): mismas vistas que sus hermanas vivas. */
+    "tp-c21-equipo-foto": "global",
+    "cuentas-equipo-foto": "embudo",
+    "monto-recuperado-foto": "monto-segmento",
+    "asesor-top-monto-foto": "top-pago",
+    "mejor-dia-monto-foto": "mejor-dia"
   };
   /* Etiquetas del anillo (hallazgo 9): el mapa de la Portada no
      tenía clave `conversion` y caía al fallback
@@ -427,6 +477,100 @@
     var list = [];
 
     function add(id, tipo, peso, fn) { list.push({ id: id, tipo: tipo, peso: peso, construir: fn }); }
+
+    /* --- BANCO DE RESPALDO (foto fija, R3) ---
+       Solo cuando ctx.datos.vivo === false (la Portada lo pone así
+       cuando el JSON en vivo no cargó y pinta la foto). Las 5 usan
+       los mismos tipos y pesos que las 5 primarias vivas (100/95/90/
+       85/80) — la 5ª es tipo «dia», como la reserva mejor-dia-monto —
+       y se insertan ANTES que ellas: el sort por peso es estable,
+       así que en empate por tipo gana el banco y la ronda 1 en modo
+       foto es exactamente estas 5. En la ronda 2 (banco excluido)
+       salen las 5 primarias vivas calculadas desde la foto, como en
+       Inter; con 13 candidatas vivas disponibles no se dispara el
+       throw de generar() («la ronda 2 NUNCA repite»). Las respuestas
+       son fijas (FOTO_RESPALDO): no se calculan del JSON que se pasa,
+       así que el banco nunca se rompe aunque a la foto le falte un
+       campo. Los gráficos salen del spec (la Portada pinta desde el
+       spec, nunca desde una tabla global). */
+    if (ctx.datos && ctx.datos.vivo === false) {
+      var F = FOTO_RESPALDO;
+      add("tp-c21-equipo-foto", "totales", 100, function () {
+        return {
+          texto: "¿Cuál es el % de contacto con titular (TP_C21) del equipo en 2026?",
+          correctaTexto: F.tpC21Txt,
+          distractores: [F.medianaContactoTxt, F.metaTxt, F.seg29Txt],
+          explicacion: "TP_C21 = cuentas con contacto / cuentas = 15.285 de 51.428 = " + F.tpC21Txt + ". La meta del libro es " + F.metaTxt + " (provisional) y la mediana por asesor es " + F.medianaContactoTxt + ": el promedio del equipo está muy por encima de la mitad de los asesores.",
+          grafico: specAnillo("TP_C21 del equipo (% contacto con titular)", F.tpC21, REGLAS.metaContacto,
+            "Meta del libro: " + F.metaTxt + " (provisional)", "TP_C21 del equipo",
+            [
+              { etiqueta: "TP_C21 del equipo", valor: F.tpC21, texto: F.tpC21Txt },
+              { etiqueta: "Meta del libro (provisional)", valor: REGLAS.metaContacto, texto: F.metaTxt },
+              { etiqueta: "Mediana por asesor", valor: 12, texto: F.medianaContactoTxt }
+            ], "anillo-progreso"),
+          fuente: F.etiqueta + " · kpis.contacto_con_titular (TP_C21 = CCont/Cuentas); meta del kpi"
+        };
+      });
+
+      add("cuentas-equipo-foto", "volumen", 95, function () {
+        return {
+          texto: "¿Cuántas cuentas de Total Play se gestionaron en 2026?",
+          correctaTexto: F.cuentasTxt,
+          distractores: [F.contactoTxt, F.promesasTxt, F.sumaSegTxt],
+          explicacion: "El equipo gestionó " + F.cuentasTxt + " cuentas distintas (COUNTD). La suma por segmento es " + F.sumaSegTxt + ": NO es el total, porque una cuenta en 2 campañas cuenta en ambas (solape COUNTD, el libro calcula igual). Con contacto hubo " + F.contactoTxt + " y con promesa " + F.promesasTxt + ".",
+          grafico: specBarras("Cuentas del embudo (Total Play, 2026)",
+            [
+              { etiqueta: "Cuentas gestionadas", valor: F.cuentas, texto: F.cuentasTxt },
+              { etiqueta: "Con contacto", valor: 15285, texto: F.contactoTxt },
+              { etiqueta: "Con promesa", valor: 5161, texto: F.promesasTxt },
+              { etiqueta: "Con pago confirmado", valor: F.pagos, texto: "136" }
+            ], "escalonado"),
+          fuente: F.etiqueta + " · kpis.cuentas = COUNTD(Campana Cuenta Id)"
+        };
+      });
+
+      add("monto-recuperado-foto", "recuperacion", 90, function () {
+        return {
+          texto: "¿Cuánto dinero recuperó el equipo en 2026 (solo pagos CONFIRMADO)?",
+          correctaTexto: F.montoRecuperadoTxt,
+          distractores: [F.montoSeg4060Txt, F.montoSeg29Txt, F.mejorDiaTxt],
+          explicacion: "El equipo recuperó " + F.montoRecuperadoTxt + " en 136 pagos confirmados. Por segmento: 40 a 60 " + F.montoSeg4060Txt + " · 2 a 9 " + F.montoSeg29Txt + ". El mejor día (15 jul 2026) aportó " + F.mejorDiaTxt + ", que no es el total.",
+          grafico: specBarras("Monto recuperado por segmento",
+            [
+              { etiqueta: "Segmento 40 a 60", valor: 53697.49, texto: F.montoSeg4060Txt },
+              { etiqueta: "Segmento 2 a 9", valor: 36934, texto: F.montoSeg29Txt },
+              { etiqueta: "Total del equipo", valor: F.montoRecuperado, texto: F.montoRecuperadoTxt }
+            ], "escalonado"),
+          fuente: F.etiqueta + " · kpis.monto_recuperado = SUM(Importe solo CONFIRMADO)"
+        };
+      });
+
+      add("asesor-top-monto-foto", "asesor", 85, function () {
+        var top = F.topMonto;
+        return {
+          texto: "¿Qué asesor (Usuario Id) recuperó más dinero en 2026?",
+          correctaTexto: top[0].login,
+          distractores: [top[1].login, top[2].login, top[3].login],
+          explicacion: "El asesor " + top[0].login + " recuperó " + top[0].txt + " con 7.912 cuentas y 16,0 % de contacto (segmento dominante 40 a 60), el mayor del equipo. Los logins son numéricos y el JSON v1 no trae nombres: la identidad es por Usuario Id.",
+          grafico: specBarras("Monto recuperado por asesor (mayores)",
+            top.map(function (x) { return { etiqueta: "Asesor " + x.login, valor: x.monto, texto: x.txt }; }), "resorte-barra"),
+          fuente: F.etiqueta + " · por_asesor[].monto_recuperado, mayor valor"
+        };
+      });
+
+      add("mejor-dia-monto-foto", "dia", 80, function () {
+        var top = F.topDias;
+        return {
+          texto: "¿Qué día se recuperó más dinero en 2026?",
+          correctaTexto: top[0].fecha,
+          distractores: [top[1].fecha, top[2].fecha, top[3].fecha],
+          explicacion: "El " + top[0].fecha + " se recuperaron " + top[0].txt + " en " + top[0].pagos + " pagos, el día más alto de 2026. El segundo fue el " + top[1].fecha + " (" + top[1].txt + ").",
+          grafico: specBarras("Monto recuperado por día (mejores días)",
+            top.map(function (x) { return { etiqueta: x.fecha, valor: x.monto, texto: x.txt }; }), "escalonado"),
+          fuente: F.etiqueta + " · serie_diaria[].monto_recuperado, día con más monto"
+        };
+      });
+    }
 
     /* --- PRIMARIAS (una por tipo, en orden de peso) --- */
     add("tp-c21-equipo", "totales", 100, function () {
@@ -723,7 +867,13 @@
       pagos: (function () {
         /* El JSON v1 no trae kpi de pagos: se suma por_asesor (SUM
            aditiva; los pagos CONFIRMADO sí suman, a diferencia de
-           COUNTD). La suma coincide con el total del publicador. */
+           COUNTD). La suma coincide con el total del publicador.
+           En modo foto la SNAPSHOT trae por_asesor como subconjunto
+           (75/117) y la suma daría 51 en vez de 136: en foto se
+           prefiere resumen.pagos (136, precomputado por derivados()
+           desde el JSON vivo completo). En vivo el JSON no trae
+           resumen, así que el camino no cambia. */
+        if (datos && datos.vivo === false && datos.resumen && typeof datos.resumen.pagos === "number") return datos.resumen.pagos;
         return asesores.reduce(function (s, x) { return s + (x.pagos || 0); }, 0);
       })(),
       montoRecuperado: kpiValor(datos, "monto_recuperado"),
@@ -850,6 +1000,7 @@
   return {
     VERSION: VERSION,
     REGLAS: REGLAS,
+    FOTO_RESPALDO: FOTO_RESPALDO,
     PREGUNTAS_FUERA: PREGUNTAS_FUERA,
     ETIQUETAS_ANILLO: ETIQUETAS_ANILLO,
     VISTA_POR_CLAVE: VISTA_POR_CLAVE,
