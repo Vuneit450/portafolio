@@ -287,3 +287,94 @@ reg('desbloqueable_alfombra_azul','Alfombra azul','🔵','plata','suelo',null,fu
 
 window.CATALOGO_DESBLOQUEABLES=L;
 })();
+
+/* ============ FUSIÓN CATÁLOGO AMPLIADO → CATALOGO_DESBLOQUEABLES ============
+   2026-12-04 · Decisión 19 de Jonathan («sí» a fusionar el catálogo en Inter).
+   Pieza 3 de 3 · Staging: ~/workspace/decisiones-1204-grandes/pieza3-catalogo/
+   NADA empujado: este archivo es el entregable para el pusher/coordinador.
+
+   QUÉ HACE: suma a los 38 desbloqueables de Inter los 1.760 objetos del
+   catálogo ampliado que Inter NO tenía, sin duplicar nada:
+     Inter antes (38) + catálogo (1.798) − solapamiento (38) = fusionado (1.798).
+   El solapamiento son EXACTAMENTE los 38 desbloqueables: el catálogo trae su
+   propia copia de desbloqueables-campana/objetos.js, byte-idéntica a la viva.
+
+   CLAVE DE DEDUPLICACIÓN: `id` (cadena exacta). Verificado por ejecución:
+   0 duplicados dentro del catálogo y 0 colisiones fuera del solapamiento
+   (ningún otro id del catálogo empieza por `desbloqueable_`).
+
+   ORDEN (intencionado, NO reordenar): los 38 originales PRIMERO (índices
+   0–37), luego el catálogo en el orden de carga de catalogo2/*.js en
+   index.html (anillos → zapatos) y, dentro de cada tipo, el orden del
+   archivo. Los códigos de compra 'c:' (codCompras/leerCompras en
+   index.html) codifican el ÍNDICE en CATALOGO_DESBLOQUEABLES: con los 38
+   primero, todos los códigos ya repartidos siguen apuntando al mismo objeto.
+   Los 1.760 nuevos quedan en los índices 38–1.797.
+
+   CONVERSIÓN de cada objeto del catálogo {id, nom, cat, ancla, build} al
+   formato desbloqueable {id, nom, ic, tier, capa, anim, build}:
+   - build: SE REUTILIZA la función original (closure sobre los helpers de su
+     archivo). Recibe la paleta {ropa, ropa2, pelo, piel, isla}: los builds
+     del catálogo solo usan ropa/ropa2/pelo/piel, así que son compatibles.
+   - ic: emoji por `cat` (tabla IC abajo; barba_* → 🧔; sin cat → 📦).
+   - tier: 'bronce' para TODOS. El catálogo NO trae rareza ni precio
+     (verificado); asignar oro/plata inventaría un valor. Es un neutro a la
+     espera de la economía de precios (vista-personaje). sistema.js no lee
+     tier, así que no cambia ningún comportamiento.
+   - capa: 'base' para TODOS. Ningún objeto del catálogo flota ni es
+     alfombra/suelo. sistema.js no lee capa.
+   - anim: null para TODOS. Los builds del catálogo no registran
+     userData.onda/gira/agua/piezas, así que registrarAnim no haría nada.
+   - cat/ancla (y h/sup/ancho/fondo/silla/nota cuando existen) se CONSERVAN
+     como campos extra, para que el Vestidor/tienda puedan filtrar por tipo.
+
+   DEPENDENCIA DE ORDEN DE CARGA: este bloque cosecha los globales
+   window.CATALOGO_* que registran catalogo2/*.js (defer, líneas 14–43 de
+   index.html), que corren ANTES que desbloqueables/objetos.js (línea 44).
+   Si un tipo no está cargado, se salta sin romper nada (su conteo queda en
+   0 en window.__FUSION_CATALOGO) y el piso sigue con los 38. Los globales
+   CATALOGO_* se DEJAN intactos: el Vestidor (SLOTS/CAT) los sigue usando.
+
+   QUÉ NO CAMBIA (a propósito, sin inventar reglas):
+   - sistema.js NO se toca: SETS/UMBRALES siguen listando solo los 38
+     originales. Un objeto del catálogo comprado ('c:<id>', precio plano
+     PRECIO_CAMP=80 que ya existe en index.html) queda registrado y
+     codificado, pero NO aparece en ninguna isla hasta que se decida la
+     regla de colocación (qué objetos, en qué slot, a qué escala: los
+     builds del catálogo son a escala de persona/escritorio, no de isla).
+     Esa regla es decisión pendiente de Jonathan, no de esta pieza.
+   - Las compras 'c:' siguen siendo UNA por equipo (comprarObjeto bloquea
+     con motivo 'equipo' si la isla ya lo tiene). */
+(function(){
+var CAT=window.CATALOGO_DESBLOQUEABLES||[];
+if(!CAT.length)return;
+var vistos={};
+CAT.forEach(function(o){vistos[o.id]=1;});
+var IC={anillo:'💍',arete:'💎',botella:'🍾',bufanda:'🧣',cinturon:'🔗',collar:'📿',
+  computadora:'🖥️',diadema:'🎀',escritorio:'🗄️',falda:'👗',guante:'🧤',
+  headset:'🎧',lentes:'👓',mochila:'🎒',mouse:'🖱️',pantalon:'👖',pelo:'💇',
+  pulsera:'💠',reloj:'⌚',ropa:'👕',silla:'🪑',taza:'☕',teclado:'⌨️',
+  telefono:'☎️',termo:'🧴',zapato:'👞'};
+/* Mismo orden que los <script defer src="catalogo2/..."> de index.html. */
+var TIPOS=['ANILLOS','ARETES','BOTELLAS','BUFANDAS','CAMISAS','CHALECOS',
+  'CHAQUETAS','CINTURONES','COLLARES','COMPUTADORAS','DIADEMAS','ESCRITORIOS',
+  'FALDAS','GUANTES','HEADSETS','LENTES','MOCHILAS','MOUSE','PANTALONES',
+  'PEINADOS','PULSERAS','RELOJES','SILLAS','SUDADERAS','SUETERES','TAZAS',
+  'TECLADOS','TELEFONOS','TERMOS','ZAPATOS'];
+var base=CAT.length, agreg=0, porTipo={};
+TIPOS.forEach(function(t){
+  var arr=window['CATALOGO_'+t]||[], n=0;
+  arr.forEach(function(o){
+    if(!o||!o.id||typeof o.build!=='function'||vistos[o.id])return;
+    vistos[o.id]=1;
+    var ic=IC[o.cat]||'📦';
+    if(o.cat==='pelo'&&/^barba/.test(o.id))ic='🧔';
+    var e={id:o.id,nom:o.nom,ic:ic,tier:'bronce',capa:'base',anim:null,
+      build:o.build,cat:o.cat,ancla:o.ancla};
+    for(var k in o){if(!(k in e))e[k]=o[k];}
+    CAT.push(e); n++;
+  });
+  porTipo[t]=n; agreg+=n;
+});
+try{window.__FUSION_CATALOGO={base:base,agregados:agreg,total:CAT.length,porTipo:porTipo};}catch(e){}
+})();
