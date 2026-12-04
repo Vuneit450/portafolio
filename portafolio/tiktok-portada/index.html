@@ -937,6 +937,21 @@
 
     window.__tiktokPortada = {datos: d, vivo: vivo, stale: stale, derivados: dv};
   }
+
+  /* Gancho de verificación (espejo GMF M4): deja el anillo en su valor final y cancela
+     el barrido en curso. Lo usa el self-test, que lee el valor pintado
+     (a mitad del conteo el texto es transitorio). La animación normal no cambia. */
+  window.__tiktokAnilloTerminar = function(){
+    if(heroRingRAF){ try{ cancelAnimationFrame(heroRingRAF); }catch(e){} heroRingRAF = 0; }
+    var fin = heroRingUltimo;
+    var dv = window.__tiktokPortada && window.__tiktokPortada.derivados;
+    if(fin == null && dv) fin = dv.media;
+    if(fin != null){
+      var progHero = el("ring-prog"), valHero = el("cumplimiento-valor");
+      if(valHero) valHero.textContent = fmtPct1(fin);
+      if(progHero) progHero.setAttribute("stroke-dashoffset", (CIRC * (1 - Math.max(0, Math.min(1, fin / 100)))).toFixed(1));
+    }
+  };
   function esc2(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
   /* Foto fija primero; el vivo la repinta si llega y valida. */
@@ -3401,6 +3416,9 @@ function runSelfTest(){
     check("control del ciclo activo", !!binoCtl && typeof binoCtl.estado === "function");
     /* bienvenida: anillo de % cumplimiento, 6 tarjetas, Lo primero, misiones */
     check("bienvenida: anillo % cumplimiento presente", !!document.querySelector(".ring") && !!$("cumplimiento-valor"));
+    /* Espejo GMF M4: el conteo es transitorio; el self-test deja el anillo en su valor
+       final antes de leerlo. */
+    if(window.__tiktokAnilloTerminar) window.__tiktokAnilloTerminar();
     check("bienvenida: anillo pinta la media del equipo", (function(){
       var v = ($("cumplimiento-valor") || {}).textContent || "";
       return v.indexOf(fmtPct1c(derivadosTikTok(D()).media)) >= 0;
