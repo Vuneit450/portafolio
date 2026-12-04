@@ -131,7 +131,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.2.0";
+  var VERSION = "1.3.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -165,7 +165,7 @@
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json"
   };
 
-  /* BANCO DE RESPALDO (R3, v1.2.0) — patrón ALERTAS_RESPALDO de Inter.
+  /* BANCO DE RESPALDO (R3, v1.3.0) — patrón ALERTAS_RESPALDO de Inter.
      Cuando la Portada está en modo foto (datosParaExamen() pasa
      vivo: false porque el JSON en vivo no cargó), el examen pregunta
      estas 5 con RESPUESTAS FIJAS, leídas de la foto curada del
@@ -181,8 +181,14 @@
   var FOTO_RESPALDO = {
     sello: "2026-12-02T00:54:18-06:00",
     etiqueta: "Foto fija · 2 dic 2026 (tiktok.json, sello 2026-12-02T00:54:18-06:00)",
-    /* 1. kpis.cumplimiento_meta (media por asesor, 19 asesores). */
+    /* 1. kpis.cumplimiento_meta (media por asesor, 19 asesores).
+       H7 (F-W6): 60,6 % es el KPI del tablero (media de los 19 en
+       vivo), NO la media de los 14 de la foto: esa media es 59,5 %
+       (64,1 % sin el asesor sin llamadas). La respuesta correcta sigue
+       siendo el KPI, que es lo que pregunta la pregunta y lo que se ve
+       en el tablero; la explicación ya no lo atribuye a los 14. */
     cumplimientoEquipo: 60.6, cumplimientoEquipoTxt: "60,6 %",
+    mediaFotoTxt: "59,5 %",
     cumplimientoSinGuardaTxt: "64,1 %",
     efectividadTxt: "44,8 %",
     /* 2. por_canal[].llamadas (BNPL M1 mayor; total del equipo). */
@@ -543,7 +549,7 @@
           texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
           correctaTexto: F.cumplimientoEquipoTxt,
           distractores: [F.cumplimientoSinGuardaTxt, F.efectividadTxt, "20,0 %"],
-          explicacion: "Media por asesor: " + F.cumplimientoEquipoTxt + " (los " + F.asesoresTotal + " asesores de por_asesor, incluido uno sin llamadas). La meta es 20 % para estar «Cerca o en meta»; hoy hay " + F.cercaMeta + " asesores en ese estado.",
+          explicacion: F.cumplimientoEquipoTxt + " es el KPI del tablero (media de los 19 asesores en vivo). La media de los " + F.asesoresTotal + " asesores de la foto es " + F.mediaFotoTxt + " (" + F.cumplimientoSinGuardaTxt + " sin el asesor sin llamadas): la respuesta es el KPI que muestra el tablero. La meta es 20 % para estar «Cerca o en meta»; hoy hay " + F.cercaMeta + " asesores en ese estado.",
           grafico: { tipo: "anillo", titulo: "Cumplimiento de meta de llamadas del equipo", valor: F.cumplimientoEquipo, meta: REGLAS.metaCerca, metaTexto: "Meta: ≥" + REGLAS.metaCerca + " % «Cerca o en meta»", efecto: "anillo-progreso", soloIntento2: true,
             filas: [
               { etiqueta: "Cumplimiento del equipo", valor: F.cumplimientoEquipo, texto: F.cumplimientoEquipoTxt },
@@ -749,16 +755,16 @@
       if (t.efectividad == null) return null;
       var porCanal = ch.slice().sort(function (x, y) { return y.efectividad_promesas - x.efectividad_promesas; });
       return {
-        texto: "¿Qué % del monto prometido (PTP) se cobró (efectividad de promesas del equipo)?",
+        texto: "¿Qué % de las promesas registradas terminó en pago (efectividad de promesas del equipo)?",
         correctaTexto: fmtPct1(t.efectividad),
         distractores: completarDistractores(fmtPct1(t.efectividad),
           porCanal.slice(0, 2).map(function (c) { return fmtPct1(c.efectividad_promesas); }).concat([fmtPct1(t.conexion != null ? t.conexion : 0)]), fmtPct1),
-        explicacion: "Efectividad = monto cobrado de promesas (KP) / monto prometido (PTP) = " + fmtPct1(t.efectividad) + ". El equipo hizo " + fmtInt(t.promesas) + " promesas por " + fmtMXN(t.montoPromesas) + ". Por canal, la más alta es " + (porCanal[0] ? porCanal[0].canal + " (" + fmtPct1(porCanal[0].efectividad_promesas) + ")" : "—") + ".",
-        grafico: { tipo: "barras", titulo: "Efectividad de promesas por canal (monto KP / monto PTP)", efecto: "escalonado", soloIntento2: true,
+        explicacion: "Efectividad = promesas que terminaron en pago / promesas registradas = " + fmtPct1(t.efectividad) + " (por conteo de promesas, no por monto: el monto recuperado del periodo no se divide entre el prometido). El equipo hizo " + fmtInt(t.promesas) + " promesas por " + fmtMXN(t.montoPromesas) + ". Por canal, la más alta es " + (porCanal[0] ? porCanal[0].canal + " (" + fmtPct1(porCanal[0].efectividad_promesas) + ")" : "—") + ".",
+        grafico: { tipo: "barras", titulo: "Efectividad de promesas por canal (promesas cobradas / promesas)", efecto: "escalonado", soloIntento2: true,
           filas: porCanal.map(function (c) { return { etiqueta: c.canal, valor: c.efectividad_promesas, texto: fmtPct1(c.efectividad_promesas) }; }).concat([
             { etiqueta: "Equipo", valor: Math.round(t.efectividad * 10) / 10, texto: fmtPct1(t.efectividad) }
           ]) },
-        fuente: "kpis.efectividad_promesas = monto_kp / monto_ptp (tiktok.json)"
+        fuente: "kpis.efectividad_promesas (tiktok.json): % de promesas que terminaron en pago, por conteo"
       };
     });
 
@@ -865,7 +871,7 @@
         correctaTexto: nombreAsesor(top[0]),
         distractores: [nombreAsesor(top[1]), nombreAsesor(top[2]), nombreAsesor(top[3])],
         correctas: empatadosEnExtremo(orden, function (x) { return x.efectividad_promesas; }, nombreAsesor),
-        explicacion: nombreAsesor(top[0]) + " tiene " + fmtPct1(top[0].efectividad_promesas) + " de efectividad (monto KP / monto PTP), la más alta entre los " + g.length + " asesores con 10 días o más. Trabaja en " + (top[0].canales || []).join(" y ") + (top[0].canales && top[0].canales.length > 1 ? " (homónima: su identidad se resuelve por nombre + canal)." : "."),
+        explicacion: nombreAsesor(top[0]) + " tiene " + fmtPct1(top[0].efectividad_promesas) + " de efectividad (promesas que terminaron en pago / promesas registradas), la más alta entre los " + g.length + " asesores con 10 días o más. Trabaja en " + (top[0].canales || []).join(" y ") + (top[0].canales && top[0].canales.length > 1 ? " (homónima: su identidad se resuelve por nombre + canal)." : "."),
         grafico: { tipo: "barras", titulo: "Efectividad de promesas por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte-barra", soloIntento2: true,
           filas: top.map(function (x) { return { etiqueta: nombreAsesor(x), valor: x.efectividad_promesas, texto: fmtPct1(x.efectividad_promesas) }; }) },
         fuente: "por_asesor[].efectividad_promesas, mayor valor con guarda ≥10 días con llamadas (tiktok.json)"
