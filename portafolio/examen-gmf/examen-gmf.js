@@ -91,7 +91,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.1.0";
+  var VERSION = "1.2.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -106,6 +106,48 @@
     semaforoAmarillo: 60,
     endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json"
+  };
+
+  /* BANCO DE RESPALDO (R3, v1.2.0) — patrón ALERTAS_RESPALDO de Inter.
+     Cuando la Portada está en modo foto (datosParaExamen() pasa
+     vivo: false porque el JSON en vivo no cargó), el examen pregunta
+     estas 5 con RESPUESTAS FIJAS, leídas de la foto curada del
+     tablero (la SNAPSHOT de la Portada, sello abajo). Son las cifras
+     reales de esa foto — nunca inventadas — y se responden solo con
+     ella. Con datos en vivo (vivo: true, o sin el flag) el banco NO
+     se emite y el examen es byte-idéntico al de v1.1.0.
+     OJO: la foto GMF (30 nov) es MÁS VIEJA que el JSON vivo
+     (2 dic 02:43); sus cifras difieren de las vivas a propósito
+     (promesas 5.563 vs 5.582; pagado $86.719.141 vs $87.299.098,82).
+     El banco responde con la FOTO, no con el vivo.
+     MANTENIMIENTO: si la foto se re-cura (nuevo sello), hay que
+     re-calcular estas 5 cifras desde la foto nueva y actualizar
+     esta constante. R2 (foto curada) debe mantener visibles estos
+     campos, o el banco deja de ser verificable desde la foto. */
+  var FOTO_RESPALDO = {
+    sello: "2026-12-02T02:43:19-06:00",
+    etiqueta: "Foto fija · 2 dic 2026 (gmf.json, sello 2026-12-02T02:43:19-06:00)",
+    /* 1. totales.pagado / totales.prometido. */
+    prometido: 112674217.55, prometidoTxt: "$112.674.217,55",
+    pagado: 87299098.82, pagadoTxt: "$87.299.098,82",
+    vencido: 21924473.88, vencidoTxt: "$21.924.473,88",
+    recuperacion: 77.5, recuperacionTxt: "77,5 %",
+    vencidoPctTxt: "19,5 %", mediaCumplidasTxt: "69,5 %",
+    /* 2. Semáforo por pctCumplidas (verde ≥80, amarillo 60–79, rojo <60).
+       Rojo (5) coincide con verde (5): NO sirve de distractor; el
+       tercero es el total de gestores (38). */
+    verde: 5, amarillo: 28, rojo: 5, conGuarda: 26, gestoresTotal: 38,
+    /* 3. Pareto: top 2 / top 9 (zona A) / top 18 del pagado. */
+    top2Txt: "26,6 %", top9: 79.5, top9Txt: "79,5 %", top18Txt: "95,0 %",
+    /* 4. gestores[].pagado (top 4). */
+    topPagado: [
+      { id: "Gestor 04", pagado: 12015505.65, txt: "$12.015.505,65" },
+      { id: "Gestor 10", pagado: 11166129.36, txt: "$11.166.129,36" },
+      { id: "Gestor 05", pagado: 8692350.91, txt: "$8.692.350,91" },
+      { id: "Gestor 27", pagado: 7326459.73, txt: "$7.326.459,73" }
+    ],
+    /* 5. Misión recuperación ≥75 % con guarda ≥20 promesas: 15/26. */
+    misionRecuperacion: 15, misionSinGuarda: 21, misionVencidoOk: 8, cumpl80: 5
   };
 
   /* Preguntas que NO se pueden hacer con el JSON v1 (sin dato).
@@ -235,7 +277,16 @@
     "semaforo-rojo": "semaforo",
     "mision-vencido": "misiones",
     "total-brecha": "global",
-    "gestor-peor-cumplidas": "cumplidas-gestor"
+    "gestor-peor-cumplidas": "cumplidas-gestor",
+    /* Banco de respaldo (R3): vistas EXISTENTES — el gráfico sale del
+       spec (filas) vía barrasSpec o del recomputo por vista; «global»
+       NO se usa en el banco porque con clave desconocida cae a la
+       tabla global y el self-test exige barras o anillo. */
+    "total-recuperacion-foto": "total-promesas",
+    "semaforo-verde-foto": "semaforo",
+    "pareto-top9-foto": "pareto",
+    "gestor-top1-pagado-foto": "top-pagado",
+    "mision-recuperacion-foto": "misiones"
   };
   /* Construye una pregunta completa desde una candidata (la usa
      generarPreguntas —vía tomar— y pool). `clave` es el id: la Portada
@@ -314,6 +365,98 @@
     var list = [];
 
     function add(id, tipo, peso, fn) { list.push({ id: id, tipo: tipo, peso: peso, construir: fn }); }
+
+    /* --- BANCO DE RESPALDO (foto fija, R3) ---
+       Solo cuando ctx.datos.vivo === false (la Portada lo pone así
+       cuando el JSON en vivo no cargó y pinta la foto). Las 5 usan
+       los mismos tipos y pesos que las 5 primarias vivas (100/95/90/
+       85/80) y se insertan ANTES que ellas: el sort por peso es
+       estable, así que en empate por tipo gana el banco y la ronda 1
+       en modo foto es exactamente estas 5. En la ronda 2 (banco
+       excluido) salen las 5 primarias vivas calculadas desde la foto,
+       como en Inter. Las respuestas son fijas (FOTO_RESPALDO): no se
+       calculan del JSON que se pasa, así que el banco nunca se rompe
+       aunque a la foto le falte un campo. Los gráficos salen del spec
+       (barrasSpec) o del recomputo por vista sobre la foto; las 5
+       pintan barras, nunca la tabla global. */
+    if (ctx.datos && ctx.datos.vivo === false) {
+      var F = FOTO_RESPALDO;
+      add("total-recuperacion-foto", "totales", 100, function () {
+        return {
+          texto: "¿Qué porcentaje del monto prometido ya se cobró (pagado)?",
+          correctaTexto: F.recuperacionTxt,
+          distractores: [F.vencidoPctTxt, F.mediaCumplidasTxt, "80,0 %"],
+          explicacion: "Pagado " + F.pagadoTxt + " de " + F.prometidoTxt + " prometido = " + F.recuperacionTxt + ".",
+          grafico: { tipo: "barras", titulo: "Recuperación del monto", efecto: "escalonado", soloIntento2: true,
+            filas: [
+              { etiqueta: "Prometido", valor: F.prometido, texto: F.prometidoTxt },
+              { etiqueta: "Pagado", valor: F.pagado, texto: F.pagadoTxt },
+              { etiqueta: "Vencido sin pago", valor: F.vencido, texto: F.vencidoTxt }
+            ] },
+          fuente: F.etiqueta + " · totales.pagado / totales.prometido"
+        };
+      });
+
+      add("semaforo-verde-foto", "semaforo", 95, function () {
+        return {
+          texto: "¿Cuántos gestores están en verde (80 % o más de promesas cumplidas)?",
+          correctaTexto: String(F.verde),
+          distractores: [String(F.amarillo), String(F.gestoresTotal), String(F.conGuarda)],
+          explicacion: "Verde " + F.verde + " · amarillo " + F.amarillo + " · rojo " + F.rojo + ". Verde es ≥80 % de promesas cumplidas.",
+          grafico: { tipo: "barras", titulo: "Semáforo del equipo (verde ≥80 %, amarillo 60–79 %, rojo <60 %)", efecto: "escalonado", soloIntento2: true,
+            filas: [
+              { etiqueta: "Verde (≥80 %)", valor: F.verde, texto: String(F.verde) },
+              { etiqueta: "Amarillo (60–79 %)", valor: F.amarillo, texto: String(F.amarillo) },
+              { etiqueta: "Rojo (<60 %)", valor: F.rojo, texto: String(F.rojo) }
+            ] },
+          fuente: F.etiqueta + " · gestores[].pctCumplidas con semáforo verde ≥80 / amarillo 60–79 / rojo <60"
+        };
+      });
+
+      add("pareto-top9-foto", "pareto", 90, function () {
+        return {
+          texto: "¿Qué porcentaje del pagado concentran los 9 primeros gestores (zona A)?",
+          correctaTexto: F.top9Txt,
+          distractores: [F.top2Txt, F.top18Txt, F.mediaCumplidasTxt],
+          explicacion: "Los 9 primeros suman $69.371.457,71 de " + F.pagadoTxt + " pagado = " + F.top9Txt + ".",
+          grafico: { tipo: "barras", titulo: "Pagado acumulado por los primeros gestores (zona A = 9)", efecto: "escalonado", soloIntento2: true,
+            filas: [
+              { etiqueta: "Top 2", valor: 26.6, texto: F.top2Txt },
+              { etiqueta: "Top 9 (zona A)", valor: F.top9, texto: F.top9Txt },
+              { etiqueta: "Top 18", valor: 95.0, texto: F.top18Txt }
+            ] },
+          fuente: F.etiqueta + " · gestores[].pagado ordenado desc. / totales.pagado (zona A = 9 primeros)"
+        };
+      });
+
+      add("gestor-top1-pagado-foto", "gestor", 85, function () {
+        var top = F.topPagado;
+        return {
+          texto: "¿Qué gestor (ID) tiene más pagado?",
+          correctaTexto: top[0].id,
+          distractores: [top[1].id, top[2].id, top[3].id],
+          explicacion: "El gestor " + top[0].id + " tiene " + top[0].txt + " pagado, el mayor del equipo.",
+          grafico: { tipo: "barras", titulo: "Pagado por gestor (mayores)", efecto: "resorte", soloIntento2: true,
+            filas: top.map(function (x) { return { etiqueta: "Gestor " + x.id, valor: x.pagado, texto: x.txt }; }) },
+          fuente: F.etiqueta + " · gestores[].pagado, mayor valor (ID, no nombre)"
+        };
+      });
+
+      add("mision-recuperacion-foto", "misiones", 80, function () {
+        return {
+          texto: "Con 20 promesas o más, ¿cuántos gestores cobran el 75 % o más de su monto prometido?",
+          correctaTexto: String(F.misionRecuperacion),
+          distractores: [String(F.misionSinGuarda), String(F.misionVencidoOk), String(F.cumpl80)],
+          explicacion: "De los " + F.conGuarda + " gestores con 20 promesas o más, " + F.misionRecuperacion + " cobran ≥75 % de lo prometido. Sin la guarda de 20 serían " + F.misionSinGuarda + " de 38.",
+          grafico: { tipo: "barras", titulo: "Misión recuperación ≥75 % (solo gestores con ≥20 promesas)", efecto: "meta", soloIntento2: true,
+            filas: [
+              { etiqueta: "Cumplen ≥75 %", valor: F.misionRecuperacion, texto: String(F.misionRecuperacion) },
+              { etiqueta: "No llegan", valor: F.conGuarda - F.misionRecuperacion, texto: String(F.conGuarda - F.misionRecuperacion), riesgo: true }
+            ] },
+          fuente: F.etiqueta + " · gestores[].pagado / gestores[].prometido ≥75 %, con guarda ≥20 promesas"
+        };
+      });
+    }
 
     /* --- PRIMARIAS (una por tipo, en orden de peso) --- */
     add("total-recuperacion", "totales", 100, function () {
@@ -546,7 +689,7 @@
     if (!datos || typeof datos !== "object") throw new Error("GMF_EXAMEN: falta el JSON de GMF (datosGMF).");
     var gestores = gestoresDe(datos);
     if (gestores.length < 4) throw new Error("GMF_EXAMEN: datos insuficientes (menos de 4 gestores con promesas).");
-    var ctx = { gestores: gestores, totales: totalesDe(datos, gestores) };
+    var ctx = { datos: datos, gestores: gestores, totales: totalesDe(datos, gestores) };
     var frescura = evaluarFrescura(datos);
     var excluir = (opts && opts.excluir) || opts || {};
     var elegidas = [];
@@ -607,7 +750,7 @@
     if (!datos || typeof datos !== "object") throw new Error("GMF_EXAMEN: falta el JSON de GMF (datosGMF).");
     var gestores = gestoresDe(datos);
     if (gestores.length < 4) throw new Error("GMF_EXAMEN: datos insuficientes (menos de 4 gestores con promesas).");
-    var ctx = { gestores: gestores, totales: totalesDe(datos, gestores) };
+    var ctx = { datos: datos, gestores: gestores, totales: totalesDe(datos, gestores) };
     var frescura = evaluarFrescura(datos);
     var out = [];
     candidatas(ctx).sort(function (a, b) { return b.peso - a.peso; }).forEach(function (c) {
@@ -620,6 +763,7 @@
   return {
     VERSION: VERSION,
     REGLAS: REGLAS,
+    FOTO_RESPALDO: FOTO_RESPALDO,
     PREGUNTAS_FUERA: PREGUNTAS_FUERA,
     generarPreguntas: generarPreguntas,
     generarConMeta: generarConMeta,

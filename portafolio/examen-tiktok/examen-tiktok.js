@@ -131,7 +131,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.1.1";
+  var VERSION = "1.2.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -163,6 +163,47 @@
     semaforoCerca: 2000,
     endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json"
+  };
+
+  /* BANCO DE RESPALDO (R3, v1.2.0) — patrón ALERTAS_RESPALDO de Inter.
+     Cuando la Portada está en modo foto (datosParaExamen() pasa
+     vivo: false porque el JSON en vivo no cargó), el examen pregunta
+     estas 5 con RESPUESTAS FIJAS, leídas de la foto curada del
+     tablero (la SNAPSHOT de la Portada, sello abajo). Son las cifras
+     reales de esa foto — nunca inventadas — y se responden solo con
+     ella. Con datos en vivo (vivo: true, o sin el flag) el banco NO
+     se emite y el examen es byte-idéntico al de v1.1.1.
+     MANTENIMIENTO: si la foto se re-cura (nuevo sello), hay que
+     re-calcular estas 5 cifras desde la foto nueva y actualizar
+     esta constante (mismo sello, mismas 5 preguntas, nuevos valores).
+     R2 (foto curada) debe mantener visibles estos campos, o el banco
+     deja de ser verificable desde la foto. */
+  var FOTO_RESPALDO = {
+    sello: "2026-12-02T00:54:18-06:00",
+    etiqueta: "Foto fija · 2 dic 2026 (tiktok.json, sello 2026-12-02T00:54:18-06:00)",
+    /* 1. kpis.cumplimiento_meta (media por asesor, 19 asesores). */
+    cumplimientoEquipo: 60.6, cumplimientoEquipoTxt: "60,6 %",
+    cumplimientoSinGuardaTxt: "64,1 %",
+    efectividadTxt: "44,8 %",
+    /* 2. por_canal[].llamadas (BNPL M1 mayor; total del equipo). */
+    canalTop: "BNPL M1", canalTopLlamadas: 513880, canalTopLlamadasTxt: "513.880",
+    canal2Txt: "70.226", canal3Txt: "309", llamadasTotalTxt: "584.415",
+    /* 3. por_asesor[].llamadas con guarda ≥10 días (top 4). */
+    topLlamadas: [
+      { nombre: "Asesor 13", llamadas: 53842, txt: "53.842" },
+      { nombre: "Asesor 03", llamadas: 50384, txt: "50.384" },
+      { nombre: "Asesor 19", llamadas: 46295, txt: "46.295" },
+      { nombre: "Asesor 22", llamadas: 45584, txt: "45.584" }
+    ],
+    /* 4. kpis.monto_recuperado; por_canal[].monto_recuperado; PTP. */
+    montoRecuperado: 4612942.86, montoRecuperadoTxt: "$4.612.942,86",
+    montoCanalTopTxt: "$4.057.139,54", montoCanal2Txt: "$555.603,32",
+    montoCanal3: 200, montoCanal3Txt: "$200,00",
+    montoPromesasTxt: "$722.808,13",
+    /* 5. Misión «Cerca o en meta» ≥20 % con guarda ≥10 días: 12/12.
+       por_asesor de la foto R2 trae 14 (unión); el equipo tiene 19
+       según `asesores` (5 caen de por_asesor, todos con ≥20 %). */
+    cercaMeta: 12, bajoGuarda: 0, bajoSinGuarda: 2, asesoresTotal: 14
   };
 
   /* Preguntas que NO se pueden hacer con el JSON v1 (sin dato).
@@ -484,13 +525,119 @@
 
     function add(id, tipo, peso, fn) { list.push({ id: id, tipo: tipo, peso: peso, construir: fn }); }
 
+    /* --- BANCO DE RESPALDO (foto fija, R3) ---
+       Solo cuando ctx.datos.vivo === false (la Portada lo pone así
+       cuando el JSON en vivo no cargó y pinta la foto). Las 5 usan
+       los mismos tipos y pesos que las 5 primarias vivas (100/95/90/
+       85/80) y se insertan ANTES que ellas: el sort por peso es
+       estable, así que en empate por tipo gana el banco y la ronda 1
+       en modo foto es exactamente estas 5. En la ronda 2 (banco
+       excluido) salen las 5 primarias vivas calculadas desde la foto,
+       como en Inter. Las respuestas son fijas (FOTO_RESPALDO): no se
+       calculan del JSON que se pasa, así que el banco nunca se rompe
+       aunque a la foto le falte un campo. */
+    if (ctx.datos && ctx.datos.vivo === false) {
+      var F = FOTO_RESPALDO;
+      add("cumplimiento-equipo-foto", "totales", 100, function () {
+        return {
+          texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
+          correctaTexto: F.cumplimientoEquipoTxt,
+          distractores: [F.cumplimientoSinGuardaTxt, F.efectividadTxt, "20,0 %"],
+          explicacion: "Media por asesor: " + F.cumplimientoEquipoTxt + " (los " + F.asesoresTotal + " asesores de por_asesor, incluido uno sin llamadas). La meta es 20 % para estar «Cerca o en meta»; hoy hay " + F.cercaMeta + " asesores en ese estado.",
+          grafico: { tipo: "anillo", titulo: "Cumplimiento de meta de llamadas del equipo", valor: F.cumplimientoEquipo, meta: REGLAS.metaCerca, metaTexto: "Meta: ≥" + REGLAS.metaCerca + " % «Cerca o en meta»", efecto: "anillo-progreso", soloIntento2: true,
+            filas: [
+              { etiqueta: "Cumplimiento del equipo", valor: F.cumplimientoEquipo, texto: F.cumplimientoEquipoTxt },
+              { etiqueta: "Meta «Cerca o en meta»", valor: REGLAS.metaCerca, texto: "20,0 %" },
+              { etiqueta: "Asesores «Cerca o en meta»", valor: F.cercaMeta, texto: F.cercaMeta + " de " + F.asesoresTotal }
+            ] },
+          fuente: F.etiqueta + " · kpis.cumplimiento_meta"
+        };
+      });
+
+      add("canal-mas-llamadas-foto", "canal", 95, function () {
+        return {
+          texto: "¿Cuántas llamadas salientes hizo " + F.canalTop + ", el canal con más llamadas?",
+          correctaTexto: F.canalTopLlamadasTxt,
+          distractores: [F.canal2Txt, F.canal3Txt, F.llamadasTotalTxt],
+          explicacion: F.canalTop + " hizo " + F.canalTopLlamadasTxt + " llamadas de " + F.llamadasTotalTxt + " del equipo (87,9 %). Los otros canales: PL M1 " + F.canal2Txt + " · BNPL M2 " + F.canal3Txt + ".",
+          grafico: { tipo: "barras", titulo: "Llamadas salientes por canal", efecto: "escalonado", soloIntento2: true,
+            filas: [
+              { etiqueta: "BNPL M1", valor: F.canalTopLlamadas, texto: F.canalTopLlamadasTxt },
+              { etiqueta: "PL M1", valor: 70226, texto: F.canal2Txt },
+              { etiqueta: "BNPL M2", valor: 309, texto: F.canal3Txt }
+            ] },
+          fuente: F.etiqueta + " · por_canal[].llamadas, canal con más llamadas"
+        };
+      });
+
+      add("asesor-top-llamadas-foto", "asesor", 90, function () {
+        var top = F.topLlamadas;
+        return {
+          texto: "Con 10 días o más con llamadas, ¿qué asesor hizo más llamadas salientes en el periodo?",
+          correctaTexto: top[0].nombre,
+          distractores: [top[1].nombre, top[2].nombre, top[3].nombre],
+          explicacion: top[0].nombre + " hizo " + top[0].txt + " llamadas en 16 días con llamadas, la mayor cifra entre los 12 asesores con 10 días o más.",
+          grafico: { tipo: "barras", titulo: "Llamadas salientes por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte-barra", soloIntento2: true,
+            filas: top.map(function (x) { return { etiqueta: x.nombre, valor: x.llamadas, texto: x.txt }; }) },
+          fuente: F.etiqueta + " · por_asesor[].llamadas, mayor valor con guarda ≥10 días con llamadas"
+        };
+      });
+
+      add("monto-recuperado-foto", "recuperacion", 85, function () {
+        return {
+          texto: "¿Cuánto dinero recuperó el equipo en el periodo (1–19 oct 2026)?",
+          correctaTexto: F.montoRecuperadoTxt,
+          distractores: [F.montoCanalTopTxt, F.montoCanal2Txt, F.montoPromesasTxt],
+          explicacion: "El equipo recuperó " + F.montoRecuperadoTxt + ". Por canal: BNPL M1 " + F.montoCanalTopTxt + " · PL M1 " + F.montoCanal2Txt + " · BNPL M2 " + F.montoCanal3Txt + ". El monto prometido en promesas (PTP) fue " + F.montoPromesasTxt + ", que no es lo recuperado.",
+          grafico: { tipo: "barras", titulo: "Monto recuperado por canal", efecto: "escalonado", soloIntento2: true,
+            filas: [
+              { etiqueta: "BNPL M1", valor: 4057139.54, texto: F.montoCanalTopTxt },
+              { etiqueta: "PL M1", valor: 555603.32, texto: F.montoCanal2Txt },
+              { etiqueta: "BNPL M2", valor: F.montoCanal3, texto: F.montoCanal3Txt },
+              { etiqueta: "Total del equipo", valor: F.montoRecuperado, texto: F.montoRecuperadoTxt }
+            ] },
+          fuente: F.etiqueta + " · kpis.monto_recuperado"
+        };
+      });
+
+      add("mision-cerca-meta-foto", "misiones", 80, function () {
+        return {
+          texto: "Con 10 días o más con llamadas, ¿cuántos asesores están «Cerca o en meta» (20 % o más de cumplimiento)?",
+          correctaTexto: String(F.cercaMeta),
+          distractores: [String(F.bajoSinGuarda), String(F.bajoGuarda), String(F.asesoresTotal)],
+          explicacion: "De los 12 asesores con 10 días o más con llamadas, " + F.cercaMeta + " están «Cerca o en meta» (≥20 % de cumplimiento) y " + F.bajoGuarda + " «Bajo meta». Sin la guarda de 10 días, los «Bajo meta» serían " + F.bajoSinGuarda + " de " + F.asesoresTotal + ".",
+          grafico: { tipo: "barras", titulo: "Misión «Cerca o en meta» ≥20 % (solo asesores con ≥10 días con llamadas)", efecto: "meta-pulso", soloIntento2: true,
+            filas: [
+              { etiqueta: "Cerca o en meta", valor: F.cercaMeta, texto: String(F.cercaMeta) },
+              { etiqueta: "Bajo meta", valor: F.bajoGuarda, texto: String(F.bajoGuarda), riesgo: true }
+            ] },
+          fuente: F.etiqueta + " · por_asesor[].cumplimiento_meta ≥20 % con guarda ≥10 días con llamadas"
+        };
+      });
+    }
+
     /* --- PRIMARIAS (una por tipo, en orden de peso) --- */
     add("cumplimiento-equipo", "totales", 100, function () {
       if (t.cumplimientoEquipo == null || !a.length) return null;
       var sinGuarda = null;
       var conDatos = a.filter(function (x) { return x.llamadas > 0; });
       if (conDatos.length) sinGuarda = conDatos.reduce(function (s, x) { return s + (x.cumplimiento_meta || 0); }, 0) / conDatos.length;
-      var cerca = a.filter(function (x) { return x.estado_meta === "Cerca o en meta"; }).length;
+      /* En modo foto la SNAPSHOT solo trae estado_meta en 2/14 filas
+         (la curación R2 no lo conservó), así que contar estado_meta
+         diría «1» en vez de 12. En foto se cuenta desde
+         cumplimiento_meta ≥ REGLAS.metaCerca (20 %), el mismo criterio
+         de mision-cerca-meta y el que usa el banco: con la foto R2 son
+         12 de 14 (los 2 por debajo del 20 % son Asesor 10 0 % y Asesor 07
+         2,6 %, ambos sin guarda, así que con o sin guarda da 12).
+         El resumen precomputado NO sirve aquí: resumen.sem.enMeta
+         (17) y resumen.misiones.llamadas.pasan (13) son cifras del
+         dato vivo completo (19 asesores / 13 elegibles), no de la
+         foto, y dirían 17 o 13 contra el 12 del banco. En vivo no
+         cambia nada: se sigue contando estado_meta del JSON. */
+      var foto = ctx.datos && ctx.datos.vivo === false;
+      var cerca = foto
+        ? a.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length
+        : a.filter(function (x) { return x.estado_meta === "Cerca o en meta"; }).length;
       return {
         texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
         correctaTexto: fmtPct1(t.cumplimientoEquipo),
@@ -874,6 +1021,7 @@
   return {
     VERSION: VERSION,
     REGLAS: REGLAS,
+    FOTO_RESPALDO: FOTO_RESPALDO,
     PREGUNTAS_FUERA: PREGUNTAS_FUERA,
     generarPreguntas: generarPreguntas,
     generarConMeta: generarConMeta,
