@@ -454,8 +454,8 @@
           </div>
         </div>
         <div class="ring-note">
-          <div class="t">El mes va arriba de la meta</div>
-          <div class="d"><b id="ns-vs">+2,0 pts vs oct 2026 (89,4&nbsp;%)</b><br>
+          <div class="t" id="ns-estado">El mes va arriba de la meta</div>
+          <div class="d"><b id="ns-vs">+2.0 pts vs oct 2026 (89.4&nbsp;%)</b><br>
             <span id="ns-detalle">16.258 atendidas de 16.660 recibidas · 97,6&nbsp;% de atención</span></div>
         </div>
       </div>
@@ -553,7 +553,8 @@
   var MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   var MESES_L = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
   function cap1(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-  function fechaCorta(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
+  /* Fecha del corte en hora de CDMX (antes salía en la zona del equipo: «Corte 5 dic» junto a «4 dic 23:06»). */
+  function fechaCorta(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); var p=d.toLocaleDateString("en-CA",{timeZone:"America/Mexico_City"}).split("-"); return (+p[2])+" "+MESES_C[+p[1]-1]+" "+p[0]; }catch(e){ return String(iso); } }
 
   function render(d, vivo){
     var ns = (d.ns != null ? d.ns : kpi(d.kpis,"ns"));
@@ -581,7 +582,16 @@
     if(rec != null && ate != null){
       document.getElementById("ns-detalle").textContent =
         fmtInt(ate) + " atendidas de " + fmtInt(rec) + " recibidas · " +
-        (atn != null ? fmtPct1(atn) : "—") + " de atención";
+        (atn != null ? fmtPct1(atn) : "—") + " de atención · todas las carteras (ATC + BRADES Retención)";
+    }
+    /* NS contra el mes anterior desde la serie mensual (antes era un texto fijo «+2,0 pts vs oct 2026»). */
+    var vs = document.getElementById("ns-vs"), est = document.getElementById("ns-estado");
+    if(ns != null && est) est.textContent = ns >= (d.meta || 90) ? "El mes va arriba de la meta" : "El mes va debajo de la meta";
+    if(vs && ns != null && d.serie_mensual && d.mes){
+      var ant = null; d.serie_mensual.forEach(function(x){ if(x.mes < d.mes && x.ns != null && (!ant || x.mes > ant.mes)) ant = x; });
+      if(ant){ var dp = ns - ant.ns, am = String(ant.mes).split("-");
+        vs.innerHTML = (dp >= 0 ? "+" : "−") + Math.abs(dp).toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}) + " pts vs " + MESES_C[+am[1]-1] + " " + am[0] + " (" + fmtPct1(ant.ns).replace(" ", "&nbsp;") + ")"; }
+      else vs.textContent = "";
     }
     if(d.semana){
       var sem = (typeof d.semana === "string") ? d.semana : d.semana.etiqueta;
@@ -632,7 +642,7 @@
         asesores: (j.por_asesor||[]).length, carteras: (j.por_cartera||[]).length,
         asesoresSemana: (j.por_asesor_semana||[]).length,
         semana: j.semana, actualizadoISO: j.actualizadoISO,
-        mes: j.mes, mesEnCurso: j.mesEnCurso
+        mes: j.mes, mesEnCurso: j.mesEnCurso, serie_mensual: j.serie_mensual
       }, true);
     })
     .catch(function(){ clearTimeout(to); /* se queda la foto fija con su aviso */ });
