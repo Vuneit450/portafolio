@@ -132,7 +132,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.3.1";
+  var VERSION = "1.3.2";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -162,7 +162,10 @@
        vivo 2026-12-02T00:54:18-06:00 da 13/13 con la guarda ≥10 días.
        v1.3.1 (2026-12-04, decisión #4): el conteo de «Cerca o en meta»
        de cumplimiento-equipo también se unificó a esta regla (antes en
-       vivo contaba estado_meta: 7; ahora 17 de 19). */
+       vivo contaba estado_meta: 7; ahora 17 de 19 sin guarda).
+       v1.3.2 (2026-12-04, decisión #12): cumplimiento-equipo (Q1)
+       cuenta con la guarda ≥10 días, como mision-cerca-meta: 13/13
+       (antes 17 de 19). La foto manda 13/13 (decisión #13). */
     metaCerca: 20,
     semaforoCerca: 2000,
     endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
@@ -210,10 +213,16 @@
     montoCanalTopTxt: "$4.057.139,54", montoCanal2Txt: "$555.603,32",
     montoCanal3: 200, montoCanal3Txt: "$200,00",
     montoPromesasTxt: "$722.808,13",
-    /* 5. Misión «Cerca o en meta» ≥20 % con guarda ≥10 días: 12/12.
-       por_asesor de la foto R2 trae 14 (unión); el equipo tiene 19
-       según `asesores` (5 caen de por_asesor, todos con ≥20 %). */
-    cercaMeta: 12, bajoGuarda: 0, bajoSinGuarda: 2, asesoresTotal: 14
+    /* 5. Misión «Cerca o en meta» ≥20 % con guarda ≥10 días: 13/13
+       (decisión #13, 2026-12-04: la foto manda 13/13, su
+       resumen.misiones.llamadas). por_asesor de la foto R2 trae 14
+       filas y solo 12 con guarda: Asesor 18 (15 días, 70,8 %)
+       no viene en por_asesor de la foto pero sí cuenta en el
+       resumen (13 elegibles). Sin guarda, los «Bajo meta» son 2
+       de 19 (resumen.sem). cercaMetaTotal es el denominador con
+       guarda (13); asesoresTotal sigue siendo 14 (filas de la
+       foto, para la media 59,5 % y el distractor). */
+    cercaMeta: 13, cercaMetaTotal: 13, bajoGuarda: 0, bajoSinGuarda: 2, asesoresTotal: 14, equipoTotal: 19
   };
 
   /* Preguntas que NO se pueden hacer con el JSON v1 (sin dato).
@@ -509,15 +518,27 @@
     var seen = {}, out = [];
     seen[String(correcta)] = true;
     (lista || []).forEach(function (v) {
+      if (v == null) return; /* banda sin dato: no vale "null" de distractor */
       var s = String(v);
       if (!seen[s]) { seen[s] = true; out.push(s); }
     });
     var base = numDe(correcta);
+    /* REPARO tresDistintos (decisión #7, 2026-12-04): el relleno nunca
+       emite valores negativos. Con correcta 0 o 1 el delta −1 daba
+       «−1» (o «−1,0 %») como distractor, imposible para un conteo o
+       un %. La deduplicación por seen (aquí y en armarOpciones) ya
+       garantiza 3 distractores distintos entre sí y distintos de la
+       respuesta; esto quita además el negativo. Verificado por fuzz:
+       95 preguntas (vivo, foto y variantes con valores 0/1), 0
+       duplicados y 0 negativos antes y después del cambio. */
     var deltas = [1, -1, 2, -2, 5, -5, 10, -10, 3, -3, 20, -20];
     var i = 0;
     while (out.length < 3 && i < deltas.length && !isNaN(base)) {
-      var v = fmt(base + deltas[i]);
-      if (!seen[v]) { seen[v] = true; out.push(v); }
+      var cand = base + deltas[i];
+      if (cand >= 0) {
+        var v = fmt(cand);
+        if (!seen[v]) { seen[v] = true; out.push(v); }
+      }
       i++;
     }
     return out.slice(0, 3);
@@ -553,12 +574,12 @@
           texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
           correctaTexto: F.cumplimientoEquipoTxt,
           distractores: [F.cumplimientoSinGuardaTxt, F.efectividadTxt, "20,0 %"],
-          explicacion: F.cumplimientoEquipoTxt + " es el KPI del tablero (media de los 19 asesores en vivo). La media de los " + F.asesoresTotal + " asesores de la foto es " + F.mediaFotoTxt + " (" + F.cumplimientoSinGuardaTxt + " sin el asesor sin llamadas): la respuesta es el KPI que muestra el tablero. La meta es 20 % para estar «Cerca o en meta»; hoy hay " + F.cercaMeta + " asesores en ese estado.",
+          explicacion: F.cumplimientoEquipoTxt + " es el KPI del tablero (media de los 19 asesores en vivo). La media de los " + F.asesoresTotal + " asesores de la foto es " + F.mediaFotoTxt + " (" + F.cumplimientoSinGuardaTxt + " sin el asesor sin llamadas): la respuesta es el KPI que muestra el tablero. La meta es 20 % para estar «Cerca o en meta»; hoy hay " + F.cercaMeta + " de " + F.cercaMetaTotal + " asesores en ese estado.",
           grafico: { tipo: "anillo", titulo: "Cumplimiento de meta de llamadas del equipo", valor: F.cumplimientoEquipo, meta: REGLAS.metaCerca, metaTexto: "Meta: ≥" + REGLAS.metaCerca + " % «Cerca o en meta»", efecto: "anillo-progreso", soloIntento2: true,
             filas: [
               { etiqueta: "Cumplimiento del equipo", valor: F.cumplimientoEquipo, texto: F.cumplimientoEquipoTxt },
               { etiqueta: "Meta «Cerca o en meta»", valor: REGLAS.metaCerca, texto: "20,0 %" },
-              { etiqueta: "Asesores «Cerca o en meta»", valor: F.cercaMeta, texto: F.cercaMeta + " de " + F.asesoresTotal }
+              { etiqueta: "Asesores «Cerca o en meta»", valor: F.cercaMeta, texto: F.cercaMeta + " de " + F.cercaMetaTotal }
             ] },
           fuente: F.etiqueta + " · kpis.cumplimiento_meta"
         };
@@ -586,7 +607,7 @@
           texto: "Con 10 días o más con llamadas, ¿qué asesor hizo más llamadas salientes en el periodo?",
           correctaTexto: top[0].nombre,
           distractores: [top[1].nombre, top[2].nombre, top[3].nombre],
-          explicacion: top[0].nombre + " hizo " + top[0].txt + " llamadas en 16 días con llamadas, la mayor cifra entre los 12 asesores con 10 días o más.",
+          explicacion: top[0].nombre + " hizo " + top[0].txt + " llamadas en 16 días con llamadas, la mayor cifra entre los 13 asesores con 10 días o más.",
           grafico: { tipo: "barras", titulo: "Llamadas salientes por asesor (mayores, con ≥10 días con llamadas)", efecto: "resorte-barra", soloIntento2: true,
             filas: top.map(function (x) { return { etiqueta: x.nombre, valor: x.llamadas, texto: x.txt }; }) },
           fuente: F.etiqueta + " · por_asesor[].llamadas, mayor valor con guarda ≥10 días con llamadas"
@@ -615,7 +636,7 @@
           texto: "Con 10 días o más con llamadas, ¿cuántos asesores están «Cerca o en meta» (20 % o más de cumplimiento)?",
           correctaTexto: String(F.cercaMeta),
           distractores: [String(F.bajoSinGuarda), String(F.bajoGuarda), String(F.asesoresTotal)],
-          explicacion: "De los 12 asesores con 10 días o más con llamadas, " + F.cercaMeta + " están «Cerca o en meta» (≥20 % de cumplimiento) y " + F.bajoGuarda + " «Bajo meta». Sin la guarda de 10 días, los «Bajo meta» serían " + F.bajoSinGuarda + " de " + F.asesoresTotal + ".",
+          explicacion: "De los 13 asesores con 10 días o más con llamadas, " + F.cercaMeta + " están «Cerca o en meta» (≥20 % de cumplimiento) y " + F.bajoGuarda + " «Bajo meta». Sin la guarda de 10 días, los «Bajo meta» serían " + F.bajoSinGuarda + " de " + F.equipoTotal + ".",
           grafico: { tipo: "barras", titulo: "Misión «Cerca o en meta» ≥20 % (solo asesores con ≥10 días con llamadas)", efecto: "meta-pulso", soloIntento2: true,
             filas: [
               { etiqueta: "Cerca o en meta", valor: F.cercaMeta, texto: String(F.cercaMeta) },
@@ -632,32 +653,34 @@
       var sinGuarda = null;
       var conDatos = a.filter(function (x) { return x.llamadas > 0; });
       if (conDatos.length) sinGuarda = conDatos.reduce(function (s, x) { return s + (x.cumplimiento_meta || 0); }, 0) / conDatos.length;
-      /* REGLA 20 % UNIFICADA (decisión #4, 2026-12-04): «Cerca o en
-         meta» se cuenta SIEMPRE desde cumplimiento_meta ≥
-         REGLAS.metaCerca (20 %), en vivo y en foto, el mismo criterio
-         de mision-cerca-meta. Antes en vivo se contaba estado_meta del
-         JSON (clasificado al 70 % por el publicador: 7) y Q1 decía 7
-         mientras Q5 decía 13. Ahora en vivo son 17 de 19 (los 2 por
-         debajo del 20 % son Asesor 10 0 % y Asesor 07 2,6 %, ambos sin
-         guarda); con la foto R2 son 12 de 14 (mismos 2 por debajo).
-         El resumen precomputado NO sirve aquí: resumen.sem.enMeta
-         (17) y resumen.misiones.llamadas.pasan (13) son cifras del
-         dato vivo completo (19 asesores / 13 elegibles), no de la
-         foto, y dirían 17 o 13 contra el 12 del banco. En foto el
-         estado_meta ni siquiera se conserva (solo 2/14 filas lo
-         traen), así que contar estado_meta diría «1» en vez de 12. */
-      var cerca = a.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length;
+      /* REGLA 20 % UNIFICADA (decisión #4, 2026-12-04) + DENOMINADOR
+         13/13 (decisión #12, 2026-12-04): «Cerca o en meta» se cuenta
+         SIEMPRE desde cumplimiento_meta ≥ REGLAS.metaCerca (20 %),
+         en vivo y en foto, con la guarda ≥10 días, el mismo criterio
+         de mision-cerca-meta (Q5). Antes Q1 contaba sin guarda: 17 de
+         19 (los 2 por debajo del 20 % son Asesor 10 0 % y Asesor 07
+         2,6 %, ambos sin guarda); ahora son 13 de 13, igual que Q5
+         y que la foto (13/13, decisión #13: la foto manda). Antes de
+         la decisión #4 en vivo se contaba estado_meta del JSON
+         (clasificado al 70 % por el publicador: 7). El resumen
+         precomputado NO sirve aquí para el conteo sin guarda:
+         resumen.sem.enMeta (17) es sin guarda; resumen.misiones.
+         llamadas.pasan (13) sí es con guarda y coincide con el 13
+         del banco. En foto el estado_meta ni siquiera se conserva
+         (solo 2/14 filas lo traen), así que contar estado_meta
+         diría «1» en vez de 13. */
+      var cerca = g.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length;
       return {
         texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
         correctaTexto: fmtPct1(t.cumplimientoEquipo),
         distractores: completarDistractores(fmtPct1(t.cumplimientoEquipo),
           [sinGuarda != null ? fmtPct1(sinGuarda) : null, fmtPct1(t.efectividad != null ? t.efectividad : 0), fmtPct1(REGLAS.metaCerca)], fmtPct1),
-        explicacion: "Media por asesor: " + fmtPct1(t.cumplimientoEquipo) + " (los " + a.length + " asesores de por_asesor, incluido uno sin llamadas). La meta es " + REGLAS.metaCerca + " % para estar «Cerca o en meta»; hoy hay " + cerca + " asesores en ese estado.",
+        explicacion: "Media por asesor: " + fmtPct1(t.cumplimientoEquipo) + " (los " + a.length + " asesores de por_asesor, incluido uno sin llamadas). La meta es " + REGLAS.metaCerca + " % para estar «Cerca o en meta»; hoy hay " + cerca + " de " + g.length + " asesores en ese estado (con 10 días o más con llamadas).",
         grafico: { tipo: "anillo", titulo: "Cumplimiento de meta de llamadas del equipo", valor: Math.round(t.cumplimientoEquipo * 10) / 10, meta: REGLAS.metaCerca, metaTexto: "Meta: ≥" + REGLAS.metaCerca + " % «Cerca o en meta»", efecto: "anillo-progreso", soloIntento2: true,
           filas: [
             { etiqueta: "Cumplimiento del equipo", valor: Math.round(t.cumplimientoEquipo * 10) / 10, texto: fmtPct1(t.cumplimientoEquipo) },
             { etiqueta: "Meta «Cerca o en meta»", valor: REGLAS.metaCerca, texto: fmtPct1(REGLAS.metaCerca) },
-            { etiqueta: "Asesores «Cerca o en meta»", valor: cerca, texto: String(cerca) + " de " + a.length }
+            { etiqueta: "Asesores «Cerca o en meta»", valor: cerca, texto: String(cerca) + " de " + g.length }
           ] },
         fuente: "kpis.cumplimiento_meta = media de por_asesor[].cumplimiento_meta (tiktok.json)"
       };
