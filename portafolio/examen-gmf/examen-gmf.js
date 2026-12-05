@@ -366,16 +366,23 @@
     var seen = {}, out = [];
     seen[String(correcta)] = true;
     (lista || []).forEach(function (v) {
+      if (v == null) return; /* banda sin dato: no vale "null" de distractor */
       var s = String(v);
       if (!seen[s]) { seen[s] = true; out.push(s); }
     });
     var base = numDe(correcta);
-    var deltas = [1, -1, 2, -2, 5, -5, 10, -10, 3, -3, 20, -20];
+    /* % (0–100) y conteos (≥0): con correcta 0 o 1 el ±1 viejo caía
+       en "-1" / "-1,0 %" y en ">100 %". Se saltan los imposibles y
+       la escalera se alarga para completar siempre 3 distintos. */
+    var esPct = String(correcta).indexOf("%") >= 0;
+    var deltas = [1, -1, 2, -2, 5, -5, 10, -10, 3, -3, 4, -4, 6, -6, 7, -7, 8, -8, 15, -15, 20, -20, 25, -25, 50, -50, 100, -100];
     var i = 0;
     while (out.length < 3 && i < deltas.length && !isNaN(base)) {
-      var v = fmt(base + deltas[i]);
-      if (!seen[v]) { seen[v] = true; out.push(v); }
+      var n = base + deltas[i];
       i++;
+      if (n < 0 || (esPct && n > 100)) continue;
+      var v = fmt(n);
+      if (!seen[v]) { seen[v] = true; out.push(v); }
     }
     return out.slice(0, 3);
   }
