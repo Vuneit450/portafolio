@@ -2413,7 +2413,7 @@ html.tema-navidad .chip.title {
 <nav class="bar">
   <button id="bCentrar" title="Regresa a ver todo el piso">🗺️ Vista general</button>
   <button id="bCalor" title="Mapa de calor por nivel de servicio: verde ≥95 · ámbar 90–94 · rojo &lt;90">🔥 Calor</button><select id="sCalor" aria-label="Modo del mapa de calor" title="Qué pinta el calor"><option value="ns">Color = NS · brillo = llamadas</option><option value="vol">Solo volumen</option><option value="dem">Solo demoras</option></select>
-  <button id="bDiag" title="Alertas, apoyo, misiones del supervisor y tienda">🧭 Mando</button>
+  <button id="bDiag" title="Alertas, apoyo y misiones del supervisor">🧭 Mando</button>
   <button id="bMis" title="Quién tiene cada insignia y quién falta">🎖 Insignias</button>
   <button id="bGamer" title="Zona gamer: niveles, XP, ligas y progreso de todos">🕹️ Zona gamer</button>
   <button id="bVivoS" title="Juegos en vivo con el equipo (tipo Kahoot)">👥 En vivo</button>
@@ -2767,7 +2767,7 @@ function guardarAvatar(login,av,cb){var m=avatares();if(av&&!av.juego&&m[login]&
   /* un solo personaje para todos: también se guarda en el servidor */
   if(!/@/.test(login||'')){cb&&cb(false);return}
   try{fetch(API_AV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:login,codigo:codigoAcceso({login:login}),avatar:av})}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}}
-var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';setTimeout(function(){try{cargarPlant().then(function(){poblarJefes();if(!$('diag').hidden)abrirMando()})}catch(e){}},0); /* P8: al resolver la plantilla se puebla el filtro de jefe y se repinta el Mando si está abierto */
+var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';setTimeout(function(){try{cargarPlant().then(function(){poblarJefes();if(!$('diag').hidden)abrirMando();if(MANDO.jefe)aplicarFiltroJefe() /* H2 (2026-12-04): al resolver la plantilla se re-aplica el filtro de jefe guardado. Sin esto, si el foco del boot (+400 ms) corría antes de que cargara la plantilla, esDelJefe() era falso para todos, el piso quedaba en 0 visibles y nada lo restauraba al llegar la plantilla (poblarJefes solo repuebla el select). Reproducido en el VM lento: arranque con jefe Fany daba gVis 0; en el vivo con timing real no muerde (gVis 1), pero con red lenta sí. aplicarFiltroJefe es idempotente y no hay ciclo: refrescarAmbito→poblarJefes no vuelve a llamar a cargarPlant().then */})}catch(e){}},0); /* P8: al resolver la plantilla se puebla el filtro de jefe y se repinta el Mando si está abierto */
 /* al abrir: el servidor manda. Si trae cambios y el piso ya se armó, se recarga una sola vez. */
 var AV_NUBE=(function(){try{return fetch(API_AV,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(!j||!j.avatares)return;var loc=avatares(),nv={},k;for(k in loc)if(!/@/.test(k))nv[k]=loc[k];for(k in j.avatares){var v=j.avatares[k];if(!k||!v||typeof v!=='object'||Array.isArray(v))continue; /* un registro dañado no tumba a los demás */delete v.t;nv[k]=v}
@@ -3062,8 +3062,7 @@ function masCercana(a){var best=null;insDisp().forEach(function(m){if(m.ok(a))re
 var UMBRAL={vol:Infinity},TRFMED={},TRF_N={};
 function etqPerCorto(){return PERIODO.k==='semana'?'esta semana':PERIODO.k==='mes'?'este mes':'en este periodo'} /* B19: las misiones dicen el periodo que se está viendo, no siempre «mes» */
 function metaTrf(a){var m=TRF_N[a.campana_dominante]>=2?TRFMED[a.campana_dominante]:TRFMED['*'];return Math.max(5,Math.round((m||0)/2))} /* M24: con <2 asesores con 10+ atendidas en la campaña la mediana sería autorreferencial; se usa la mediana global */
-function calcUmbrales(){var tv={};agentes.forEach(function(o){var a=o.a;if((a.atendidas||0)>=10&&a.pct_transferencias!=null)(tv[a.campana_dominante]=tv[a.campana_dominante]||[]).push(a.pct_transferencias)});TRFMED={};TRF_N={};var tg=[];for(var c in tv){TRFMED[c]=percentil(tv[c],.5);TRF_N[c]=tv[c].length;tg=tg.concat(tv[c])}TRFMED['*']=percentil(tg,.5);TRF_N['*']=tg.length;var v=agentes.map(function(o){return o.a.atendidas||0}).sort(function(a,b){return a-b});if(v.length){UMBRAL.vol=Math.max(1,v[Math.floor(v.length*.75)]);MISIONES[2].desc='Atendidas en el 25% más alto del equipo (≥ '+UMBRAL.vol+' '+etqPerCorto()+')'}MISIONES[0].desc='NS '+(PERIODO.k==='semana'?'de la semana':PERIODO.k==='mes'?'del mes':'del periodo')+' ≥ 95% (meta 90%)'} /* B19: descripciones con el periodo en curso */
-function logros(a){return MISIONES.filter(function(m){return m.ok(a)})}
+function calcUmbrales(){var tv={};agentes.forEach(function(o){var a=o.a;if((a.atendidas||0)>=10&&a.pct_transferencias!=null)(tv[a.campana_dominante]=tv[a.campana_dominante]||[]).push(a.pct_transferencias)});TRFMED={};TRF_N={};var tg=[];for(var c in tv){TRFMED[c]=percentil(tv[c],.5);TRF_N[c]=tv[c].length;tg=tg.concat(tv[c])}TRFMED['*']=percentil(tg,.5);TRF_N['*']=tg.length;var v=agentes.map(function(o){return o.a.atendidas||0}).sort(function(a,b){return a-b});if(v.length){UMBRAL.vol=Math.max(1,percentil(v,.75));MISIONES[2].desc='Atendidas en el 25% más alto del equipo (≥ '+UMBRAL.vol+' '+etqPerCorto()+')'}MISIONES[0].desc='NS '+(PERIODO.k==='semana'?'de la semana':PERIODO.k==='mes'?'del mes':'del periodo')+' ≥ 95% (meta 90%)'} /* B19: descripciones con el periodo en curso */function logros(a){return MISIONES.filter(function(m){return m.ok(a)})}
 function insDisp(){return PERIODO.hist?MISIONES.filter(function(m){return m.id==='ns'||m.id==='asa'||m.id==='vol'}):MISIONES}
 function minRef(){return 3} /* Referente: 3 insignias (en meses anteriores son las 3 que hay: NS, espera y volumen) */
 var _medCache={};
@@ -3253,18 +3252,37 @@ function comprasDe(o){var av=avatarDe2(o,true);return av.compras||[]}
 function comprado(o,id){return comprasDe(o).indexOf(id)>=0}
 function monedasDe(o){return logros(o.a).length*40+Math.floor((o.a.atendidas||0)/20)+(typeof juegoDe==='function'?(juegoDe(o).pts||0):0)} /* + puntos de minijuegos */
 function gastadoDe(c){return (c||[]).reduce(function(t,id){if(id.indexOf('c:')===0)return t+PRECIO_CAMP;var x=OBJETOS.filter(function(q){return q.id===id})[0];return t+(x?x.precio:0)},0)}
-/* ===== tienda: saldo por periodo + compra única con revalidación (M14/M16/B6) =====
-   D8 (pendiente de Jonathan): el saldo es POR PERIODO — lo ganado es del
-   periodo que se está viendo (monedasDe ya es del periodo) y solo descuentan
-   las compras de ese periodo. Lo comprado se conserva como posesión en todos
-   los periodos («comprado es comprado», M15): el avatar guarda `compras`
+/* ===== tienda: saldo VITALICIO + compra única con revalidación (M14/M16/B6) =====
+   D17 (2026-12-04, decisión 17 de Jonathan): el saldo es VITALICIO —
+   ganado siempre − gastado siempre, sin reinicio por periodo. D8 queda
+   resuelto: antes saldoDe era monedasDe(periodo) − gastoPeriodo(periodo)
+   y el sobrante del periodo se perdía al cambiar de mes.
+   El piso no guarda historial de ganancias por periodo: el remanente de
+   meses pasados se persiste en localStorage (piso.monedas.remanente.v1)
+   con la misma suposición documentada en economia.js (siembra): el
+   excedente de meses anteriores a este cambio es desconocido y parte en
+   0. En cada cambio de mes (DATA.mes, estable al navegar periodos
+   históricos) el neto del mes que termina (ganado − gastado del mes) se
+   suma al remanente. Lo comprado se conserva como posesión en todos los
+   periodos («comprado es comprado», M15): el avatar guarda `compras`
    (posesión, lista de ids, sin periodo — la que codifica el código AV3-) y
    `comprasPer` (libro de gasto: {periodo: [ids]}). Migración: las compras
    viejas sin periodo no traen libro; se cuentan en el mes en curso
    (DATA.mes) y solo ahí. El saldo nunca baja de 0 (guarda de presentación). */
 function periodoCompra(){if(PERIODO.k==='mes')return (DATA&&DATA.mes)||'mes';if(PERIODO.k==='semana')return 'semana:'+((DATA&&DATA.mes)||'');return PERIODO.k}
 function gastoPeriodo(o,per){var av=avatarDe2(o,true),cp=av.comprasPer;if(cp)return gastadoDe(cp[per]||[]);return per===((DATA&&DATA.mes)||'mes')?gastadoDe(av.compras||[]):0}
-function saldoDe(o){return Math.max(0,monedasDe(o)-gastoPeriodo(o,periodoCompra()))}
+var REM_KEY='piso.monedas.remanente.v1';
+function leerRemanente(){try{return JSON.parse(localStorage.getItem(REM_KEY)||'{}')}catch(e){return{}}}
+function guardarRemanente(r){try{localStorage.setItem(REM_KEY,JSON.stringify(r))}catch(e){}}
+function saldoDe(o){
+  var login=o.a.login||o.a.nombre,per=periodoCompra();
+  var neto=monedasDe(o)-gastoPeriodo(o,per); /* ganado − gastado del mes en curso */
+  var mes=(DATA&&DATA.mes)||'mes'; /* DATA.mes no cambia al navegar periodos históricos */
+  var rem=leerRemanente(),e=rem[login]||{mes:null,monto:0,ultimo:0};
+  if(e.mes&&e.mes!==mes){e.monto=Math.max(0,(e.monto||0)+(e.ultimo||0));e.ultimo=0;} /* cambio de mes: el neto del mes que termina pasa al remanente */
+  e.mes=mes;e.ultimo=neto;rem[login]=e;guardarRemanente(rem);
+  return Math.max(0,(e.monto||0)+neto);
+}
 function precioDe(id){if(id.indexOf('c:')===0)return PRECIO_CAMP;var x=OBJETOS.filter(function(q){return q.id===id})[0];return x?x.precio:0}
 function copiaComprasPer(cp){var o={};Object.keys(cp||{}).forEach(function(k){o[k]=(cp[k]||[]).slice()});return o}
 /* Comprar con revalidación EN EL CLIC (no solo botón disabled): relee el
@@ -3685,7 +3703,7 @@ var USUAL={};
 function horaUsual(){USUAL.__ok=1;return fetch('datos/indice.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(ix){var ds=ix.actividad.filter(function(d){return d<(ACT.dia||hoyCDMX().iso)}).slice(-5);
   return Promise.all(ds.map(function(d){return fetch('datos/actividad-'+d+'.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null})}))}).then(function(js){var por={};
   js.forEach(function(j){if(!j)return;var f={};j.registros.forEach(function(x){if(f[x[0]]==null||x[1]<f[x[0]])f[x[0]]=x[1]});Object.keys(f).forEach(function(l){(por[l]=por[l]||[]).push(f[l])})});
-  AG().forEach(function(o){var v=[];loginsDe(o).forEach(function(l){v=v.concat(por[(l||'').toLowerCase()]||[])});if(!v.length)return;v.sort(function(a,b){return a-b});var m=Math.round(v[Math.floor(v.length/2)]/60);USUAL[o.a.login]=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')})}).catch(function(){})}
+  AG().forEach(function(o){var v=[];loginsDe(o).forEach(function(l){v=v.concat(por[(l||'').toLowerCase()]||[])});if(!v.length)return;v.sort(function(a,b){return a-b});var m=Math.round(percentil(v,.5)/60); /* D6: mediana por interpolación lineal */USUAL[o.a.login]=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')})}).catch(function(){})}
 function etqRango(){if(PERIODO.k==='semana')return PERIODO.etq;var r=rangoPeriodo(),u=ultimoDiaDatos();return PERIODO.etq+' ('+fechaCorta(r[0])+' – '+fechaCorta(r[1])+')'+(u&&u<r[1]?' · datos hasta '+fechaCorta(u):'')} /* M31: en semana la etiqueta ya trae el rango cortado; F-W1 E7: en mes se declara hasta dónde llegan los datos */
 function topAux(campo,n){return AG().map(function(o){var x=auxDe(o),m=campo==='aux'?x.aux:x[campo][0];return {i:agentes.indexOf(o),min:m,veces:campo==='aux'?x.bano[1]+x.comida[1]+x.pausa[1]:x[campo][1],dias:x.dias}}).filter(function(x){return x.min>0}).sort(function(a,b){return b.min-a.min}).slice(0,n||12)}
 function filasAux(L,met){if(!L.length)return '<p class="sub">Sin registros de este tipo en el periodo.</p>';var abu=L.filter(function(x){var k=met==='com'?'comida':met==='ban'?'bano':'aux',D=diasAux(agentes[x.i]);return D.length>=3&&D.filter(function(d){return d[k]>META_AUX[k][0]}).length/D.length>=.5&&D.reduce(function(t,d){return t+d[k]},0)/D.length>META_AUX[k][0]});var mx=L[0].min,C={A:'#3fb56b',B:'#3d8bfd',C:'#f2b632',D:'#e5534b'};
@@ -3824,7 +3842,8 @@ function filaDeHist(av,por){var x={at:0,dem:0,tmo:0,esp:0};(av.logins&&av.logins
   var ns=x.at?Math.round(1000*(1-x.dem/x.at))/10:null;
   return {login:av.login,logins:av.logins,nombre:av.nombre,campana_dominante:av.campana_dominante,atendidas:x.at,demoradas:x.dem,ns:ns,pct_espera_mayor_20:ns==null?null:Math.round((100-ns)*10)/10,tmo_seg:x.at?Math.round(x.tmo/x.at):null,asa_seg:x.at?Math.round(x.esp/x.at):null,espera_media_seg:x.at?Math.round(x.esp/x.at):null,nps:null,encuestas:null,transferidas:null,pct_transferencias:null,fcr:null,fcrN:0,ocupacion_pct:null,tmo_componentes_seg:null,reparto_por_servicio:null}}
 function fechaCorta(d){return +d.slice(8)+' '+MESES[+d.slice(5,7)-1].slice(0,3)}
-function aplicarPeriodo(k,silencio){var A=null;
+function aplicarPeriodo(k,silencio){NARR=null; /* D-03 (2026-12-04): la narrativa se recalcula al cambiar el ámbito; antes quedaba cacheada con el ámbito del primer tick y dejaba «0 momentos clave» */
+  var A=null;
   agentes.forEach(function(o){o.aVivo=o.aVivo||o.a});
   if(k==='rango'){$('rangoBox').hidden=false;var d1=$('fDesde').value,d2=$('fHasta').value;if(!d1||!d2)return;if(d1>d2){var t=d1;d1=d2;d2=t}k='r:'+d1+':'+d2}else $('rangoBox').hidden=true;
   if(k==='mes'){PERIODO={k:k,etq:'mes en curso',hist:false};agentes.forEach(function(o){o.a=o.aVivo});var fc0=filaCamp();if(fc0)hudKpis(fc0.ns,fc0.recibidas,fc0.atendidas,fc0.tmo_segundos,{ab:fc0.abandono_gt5,asa:fc0.asa_segundos,nps:fc0.nps,fcr:fc0.fcr});else hud(DATA)}
@@ -3833,7 +3852,7 @@ function aplicarPeriodo(k,silencio){var A=null;
   else{var d1,d2;if(k.indexOf('m:')===0){var m=k.slice(2);d1=m+'-01';d2=m+'-31';PERIODO={k:k,etq:MESES[+m.slice(5)-1]+' '+m.slice(0,4),hist:true,d1:d1,d2:d2}}else{var pp=k.split(':');d1=pp[1];d2=pp[2];PERIODO={k:k,etq:fechaCorta(d1)+' – '+fechaCorta(d2),hist:true,d1:d1,d2:d2}}
     A=agregaHist(d1,d2);agentes.forEach(function(o){o.a=filaDeHist(o.aVivo,A.por)});var T=A.tot;if(enfoque.camp){T={at:0,dem:0,tmo:0};AG().forEach(function(o){var a=o.a;T.at+=a.atendidas;T.dem+=a.demoradas;T.tmo+=(a.tmo_seg||0)*a.atendidas})}hudKpis(T.at?100*(1-T.dem/T.at):null,null,T.at,T.at?T.tmo/T.at:null)}
   /* plantilla del periodo: quien no atendió en ese lapso no está en el piso */
-  agentes.forEach(function(o){o.ausente=!(o.a&&o.a.atendidas>0);var v=(!enfoque.camp||o.isla===enfoque.camp)&&!o.ausente;if(!v)liberar(o);if(o.forma&&!v)o.forma=null;o.g.visible=v});pintarConteosCampana();
+  agentes.forEach(function(o){o.ausente=!(o.a&&o.a.atendidas>0);var v=(!enfoque.camp||o.isla===enfoque.camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe); /* D-02 (2026-12-04): el filtro JEFE también filtra el piso en periodos históricos; antes aplicarPeriodo lo borraba */if(!v)liberar(o);if(o.forma&&!v)o.forma=null;o.g.visible=v});pintarConteosCampana();
   PERIODO.exAsesores=[];if(PERIODO.hist&&HIST){var conocidos={};agentes.forEach(function(o){var a=o.aVivo||o.a;(a.logins||[a.login]).forEach(function(l){conocidos[l]=1})});Object.keys(A.por).forEach(function(l){var x=A.por[l];if(!conocidos[l]&&x.at>0)PERIODO.exAsesores.push(l)});PERIODO.exDet=PERIODO.exAsesores.map(function(l){var x=A.por[l];return [l,x.at,Math.round(1000*(1-x.dem/x.at))/10]}).sort(function(a,b){return b[1]-a[1]})}
   aplicarMedallas();
   poblarJefes(); /* P8: los conteos por jefe cambian con el periodo */
@@ -3842,6 +3861,7 @@ function aplicarPeriodo(k,silencio){var A=null;
   if(enfoque.camp)ordenarYFormar();if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);if(!$('mis').hidden&&!SALA_ABIERTA)panelMisiones();if(!$('diag').hidden)abrirMando();
   var na=AG().filter(function(o){return banderas(o).length}).length;$('kApoyo').textContent=na;
   if(salaAb)panelSala(salaAb);
+  if(typeof tick==='function')tick(); /* OBS-2 (2026-12-04): tick síncrono al final del cambio de periodo, igual que en aplicarFiltroJefe/enfocarCampana: sin esto la ventana momentos=None duraba hasta el siguiente tick del bucle (~69 s en headless). tick() → pintarLinea() recalcula NARR en el acto */
   aviso('📅 Viendo: '+PERIODO.etq);
 }
 function refrescarAmbito(){
@@ -3896,12 +3916,12 @@ function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.login
    con la campaña por AND (AG() lo aplica); la lista siempre trae los 8 jefes
    (jefesDelAmbito). Sin jefe atribuible (sin entrada en plantilla o 'Sin definir') → null. */
 function jefeDe(o){var p=plantDe(o);return (p&&p.jefe&&p.jefe!=='Sin definir')?p.jefe:null}
-function esDelJefe(o,j){return !j||jefeDe(o)===j}
+function esDelJefe(o,j){return !j||!PLANT_OK||jefeDe(o)===j} /* OBS-R1/R2 (2026-12-04): sin plantilla (aún no cargada o fallida) el filtro de jefe no puede excluir a nadie: jefeDe() es null para todos y el filtro escondía el piso entero (gVis 0). Con la plantilla cargada el filtro aplica normal; al resolver, el .then H2 lo re-aplica */
 function jefesDelAmbito(){var m={};agentes.forEach(function(o){if(o.ausente)return;var j=jefeDe(o);if(j)m[j]=(m[j]||0)+1});return Object.keys(m).map(function(j){return {j:j,n:m[j]}}).sort(function(a,b){return b.n-a.n||(a.j<b.j?-1:1)})} /* BOTONES-JEFE (c): siempre los 8 jefes del periodo, con cualquier campaña; los conteos son del piso completo, no de la campaña enfocada */
 function filtrarPlanesPorJefe(L,J){if(!J)return L;var out=[];L.forEach(function(x){if(!x.per)return;var p=x.per.filter(function(o){return esDelJefe(o,J)});if(!p.length)return;var c={};for(var k in x)c[k]=x[k];c.per=p;var m=/^(\d+) asesores?/.exec(c.t);if(m)c.t=p.length+(p.length===1?' asesor':' asesores')+c.t.slice(m[0].length);out.push(c)});return out} /* P8: los 2 planes por campaña (NS de campaña) no llevan `per` y se excluyen con jefe elegido; el conteo del título se reescribe al equipo filtrado */
 function poblarJefes(){var s=$('fJefe');if(!s)return;var val=MANDO.jefe||'';s.innerHTML='';var o0=document.createElement('option');o0.value='';o0.textContent='🌐 General';s.appendChild(o0);
   if(!PLANT){var o=document.createElement('option');o.value='';o.disabled=true;o.textContent='Cargando jefes…';s.appendChild(o);s.value='';return}
-  if(!PLANT_OK){var o=document.createElement('option');o.value='';o.disabled=true;o.textContent='Sin plantilla: no se puede filtrar';s.appendChild(o);s.value='';return}
+  if(!PLANT_OK){var o=document.createElement('option');o.value='';o.disabled=true;o.textContent='Sin plantilla: no se puede filtrar';s.appendChild(o);s.value='';if(val){MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}} /* OBS-R1 (2026-12-04): con la plantilla fallida no queda jefe válido: se limpia el guardado para que ningún filtro posterior lo re-aplique con jefeDe()=null */return}
   var lista=jefesDelAmbito();lista.forEach(function(x){var op=document.createElement('option');op.value=x.j;op.textContent=x.j+' ('+x.n+')';s.appendChild(op)});
   if(val&&lista.some(function(x){return x.j===val}))s.value=val;
   else{if(val){MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}}s.value=''}}
@@ -3925,7 +3945,7 @@ function corteAct(o){if(!ACT||!ACT.ok||ACT.dia!==hoyCDMX().iso)return null;var a
    El horario habitual único (moda de salida) esconde que el sábado es 9:00–15:00 (M34). */
 function horarioSab(o){var E=entradasDe(o),ent=[],sal=[];Object.keys(E).sort().slice(-70).forEach(function(d){if(new Date(d+'T12:00:00').getDay()!==6)return;var v=E[d];if(v[1]-v[0]<240)return;ent.push(v[0]);sal.push(v[1])});
  if(ent.length<2)return null;ent.sort(function(a,b){return a-b});sal.sort(function(a,b){return a-b});
- var m=function(v){return v[Math.floor(v.length/2)]};return {ini:m(ent),fin:m(sal)}}
+ var m=function(v){return percentil(v,.5)}; /* D6: mediana por interpolación lineal */return {ini:m(ent),fin:m(sal)}}
 function kardexDe(o){var E=entradasDe(o),hr=horarioDe(o),sab=horarioSab(o),r=rangoPeriodo(),hoy=hoyCDMX().iso,dias=[],diasSem=[],sem={};
   /* La semana del Kárdex depende del PERIODO (M4): en meses pasados es la última
      semana con datos del periodo, no la semana actual. */
@@ -4022,9 +4042,8 @@ function semillaDia(o){return hash(hoyISO()+'|'+((o.aVivo||o.a).login||''))}
 /* --- preguntas del quiz (5 al día, distintas por asesor y por día) --- */
 function preguntasQuiz(o){
   var a=o.aVivo||o.a,Q=[],r=rnd(semillaDia(o)),mez=function(arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr};
-  var q=function(t,ok,mal,ex){Q.push({t:t,op:mez([ok].concat(mal)),ok:ok,ex:ex})};
-  q('¿Cuál es la meta de Nivel de servicio (NS)?','90%',['80%','75%','100%'],'La meta es 90%; arriba de 95% la operación está en verde.');
-  q('¿En cuántos segundos debe contestarse una llamada para contar "a tiempo"?','20 s',['60 s','45 s','5 s'],'Las llamadas que esperan más de 20 s bajan el NS.');
+  var q=function(t,ok,mal,ex){var u=[];mal.forEach(function(x){if(x!==ok&&u.indexOf(x)<0)u.push(x)});if(u.length<3)return;Q.push({t:t,op:mez([ok].concat(u)),ok:ok,ex:ex})}; /* D7: los 3 distractores distintos entre sí y distintos de la respuesta; si no hay 3, la pregunta no se genera */
+  q('¿Cuál es la meta de Nivel de servicio (NS)?','90%',['80%','75%','100%'],'La meta es 90%; arriba de 95% la operación está en verde.');  q('¿En cuántos segundos debe contestarse una llamada para contar "a tiempo"?','20 s',['60 s','45 s','5 s'],'Las llamadas que esperan más de 20 s bajan el NS.');
   q('¿Cuánto dura la comida dentro de meta?','45 min',['60 min','90 min','30 min'],'Pasarte de comida deja la línea con menos gente y la cola crece.');
   q('Si varios compañeros salen al baño a la vez en hora pico, ¿qué pasa?','Sube la espera y baja el NS',['Nada, el sistema lo compensa','Sube el NPS','Baja el TMO'],'Escalonar auxiliares es la forma más fácil de cuidar el NS.');
   q('¿Qué ayuda más a bajar el TMO sin afectar al cliente?','Resumir y confirmar antes de cerrar',['Hablar más rápido','Transferir la llamada','Poner al cliente en espera'],'El control de la llamada (sondeo corto, resumen y cierre) baja el TMO y sube el FCR.');
@@ -4319,7 +4338,7 @@ function sinAA(o){if(!AUX)return false;var a=o.aVivo||o.a;return !(a.logins&&a.l
 function diaCerrado(seg){return ACT.modo!=='vivo'||seg>=12*3600}
 function estadoDe(o,t){if(ACT.ok)return estadoReal(o,t*60);var r=rnd(o.seed+Math.floor(t/7)*7919)();return r<.08?'larga':r<.55?'llamada':r<.68?'poscierre':r<.82?'pausa':'libre'}
 function poblarDias(){fetch('datos/indice.json',{cache:'no-store'}).then(function(r){return r.json()}).catch(function(){return {actividad:[]}}).then(function(ix){Object.keys(window.__VIVO).forEach(function(k){var d=k.slice(10);if(ix.actividad.indexOf(d)<0)ix.actividad.push(d)});ix.actividad.sort();var s=$('fDia'),h=hoyCDMX().iso;s.innerHTML=ix.actividad.slice().reverse().map(function(d){return '<option value="'+d+'">'+(d===h?'Hoy (en vivo)':fechaCorta(d))+'</option>'}).join('');s.value=ACT.dia||'';s.hidden=false;
-  s.onchange=function(){var d=s.value;REP_FIN=false;cargarActividad(d).then(function(){ACT.modo=d===hoyCDMX().iso&&vel===1?'vivo':'repe';minuto=ACT.modo==='vivo'?hoyCDMX().min:7*60;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();aviso('🕒 '+(ACT.modo==='vivo'?'En vivo':'Repitiendo el '+fechaCorta(d)+' desde las 07:00'))}).catch(function(){aviso('⚠ Sin actividad el '+fechaCorta(d)+': se mantiene '+(ACT.dia?fechaCorta(ACT.dia):'la simulación'));s.value=ACT.dia||'' /* BOTONES-JEFE (b): día vacío o sin archivo no deja el selector en un día sin datos */})}}).catch(function(){})}
+  s.onchange=function(){var d=s.value;REP_FIN=false;cargarActividad(d).then(function(){ACT.modo=d===hoyCDMX().iso&&vel===1?'vivo':'repe';minuto=ACT.modo==='vivo'?hoyCDMX().min:7*60;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();if(!saltarPrimeraLlegada())aviso('🕒 '+(ACT.modo==='vivo'?'En vivo':'Repitiendo el '+fechaCorta(d)+' desde las 07:00')) /* D-01: si saltó, el aviso del salto ya dice la hora real */}).catch(function(){aviso('⚠ Sin actividad el '+fechaCorta(d)+': se mantiene '+(ACT.dia?fechaCorta(ACT.dia):'la simulación'));s.value=ACT.dia||'' /* BOTONES-JEFE (b): día vacío o sin archivo no deja el selector en un día sin datos */})}}).catch(function(){})}
 /* Dentro de Tableau el data app consulta Agent Activity (al abrir y cada 15 min) y
    manda aquí la actividad del último día con datos y los KPI del mes en curso.
    Si además manda franjas [[idx30, recibidas, atendidas, demoradas]], el piso
@@ -4349,6 +4368,33 @@ function pintarTV(){
 var ACT_FRANJAS=[],NARR=null,narrVisto={};
 function muestra(min){var c={n:0,llamada:0,libre:0,bano:0,comida:0,pausa:0,cap:0,trabajo:0,quien:{bano:[],comida:[],pausa:[],llamada:[]}};
   AG().forEach(function(o){var e=estadoReal(o,min*60);if(e==='fuera'||e==='ausente'||e==='cumplida')return;c.n++;var k=e==='larga'?'llamada':e;c[k]=(c[k]||0)+1;if(c.quien[k])c.quien[k].push(o)});return c}
+/* D-01 (2026-12-04): la repetición arrancaba a las 07:00 en una isla legítimamente
+   vacía (en CREDIAUTO nadie llega antes de las 07:45) sin decirlo. Primer minuto
+   del día con ≥1 conectado en el ámbito actual (campaña + jefe, vía muestra()/AG());
+   420 (= 07:00) si nadie llega nunca en ese ámbito. */
+function primerMinutoConGente(){if(!ACT.ok)return 420;for(var m=420;m<=1380;m+=1){if(muestra(m).n>0)return m}return 420}
+/* D-01: en repetición, saltar a la primera llegada del ámbito actual y avisar con
+   la hora real. Solo avanza (nunca retrocede el reloj): si un salto previo con otro
+   ámbito ya dejó el minuto más allá, no se mueve. Devuelve true si saltó (entonces
+   ya avisó); false si no hacía falta (ya había gente a las 07:00, nadie llega hoy,
+   o es en vivo). El ámbito efectivo es el vivo si ya se aplicó; si no, el guardado
+   en localStorage: el arranque de la repetición corre antes de que el boot aplique
+   la campaña guardada (setTimeout 400 ms), y sin esto el salto usaría Todo aunque
+   el usuario tenga CREDIAUTO guardada. */
+function saltarPrimeraLlegada(){
+  if(!ACT.ok||ACT.modo==='vivo')return false;
+  var campVivo=enfoque.camp,jefeVivo=MANDO.jefe,tmp=false;
+  try{
+    if(!campVivo){var pc=localStorage.getItem('piso.camp');if(pc&&pc!=='*'&&[].slice.call($('fCampana').options).map(function(o){return o.value}).indexOf(pc)>=0){enfoque.camp=pc;tmp=true}}
+    if(!jefeVivo){var pj=localStorage.getItem('piso.jefe');if(pj){MANDO.jefe=pj;tmp=true}}
+  }catch(e){}
+  var pm;
+  try{pm=primerMinutoConGente()}finally{if(tmp){enfoque.camp=campVivo;MANDO.jefe=jefeVivo}}
+  if(pm<=420||pm<=minuto)return false;
+  minuto=pm;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();
+  aviso('🕒 Repetición '+fechaCorta(ACT.dia)+': a las 07:00 aún no había llegado nadie; empezando a las '+hhmmMin(pm)+' con la primera llegada');
+  return true;
+}
 function hhmmMin(m){return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0')}
 function calcNarrativa(){
   if(!ACT.ok)return [];var ev=[],M={};
@@ -4477,8 +4523,32 @@ function encenderSala(sala){var m=SALAS_CLIC.filter(function(x){return x.userDat
   var luz=new THREE.Mesh(new THREE.PlaneGeometry(AW,m.geometry.parameters.depth),new THREE.MeshBasicMaterial({color:0xe5534b,transparent:true,opacity:.35,depthWrite:false}));luz.rotation.x=-Math.PI/2;luz.position.set(m.position.x,.05,m.position.z);mundo.add(luz);
   var t0=reloj.elapsedTime;ANIM.push(function(t){if(!luz.parent)return;luz.material.opacity=.15+Math.abs(Math.sin((t-t0)*3))*.3;if(t-t0>9){mundo.remove(luz);luz.geometry.dispose()}})}
 
+/* D-04 (2026-12-04): seguimiento de la última re-formación, para que tick() re-forme
+   cuando cambie el conjunto de conectados. Solo repetición (en vivo no se mueve la cámara
+   mientras se mira); ver el gancho dentro de tick(). */
+var __ultRefN=null,__ultRefMin=0,__ultRefT=0,__ultRefAus=-1; /* OBS-3: __ultRefAus = nº de ausentes sellado por el último letrero de Todo (lo lee el gancho) */
 function tick(){
   agentes.forEach(function(o){var prev=o.estado;o.estado=estadoDe(o,minuto);if(o.forma&&(o.estado==='fuera'||o.estado==='ausente'||o.estado==='cumplida')&&!(MODO_ASESOR&&o===agentes[YO])){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=true})} /* P10: quien terminó, faltó o aún no llega no se queda formado en los cuadrantes: sale a su zona (antes la formación bloqueaba transicion y se quedaba parado en la cuadrícula) */if(prev!==o.estado)transicion(o,prev);else if(!o.forma&&!o.walk&&o.g.visible&&!(MODO_ASESOR&&o===agentes[YO])){if(o.estado==='ausente')aSalaAusentes(o,true);else if(o.estado==='cumplida')aSalaAusentes(o,true,'jornada');else if(o.estado==='fuera'&&o.p.visible)o.p.visible=false}o.bm.color.set(ESTADOS[o.estado]);o.pantalla.material.color.set(o.estado==='pausa'?0x334455:0x9fd8ff)});
+  /* D-04: la formación A–E era foto fija (solo se re-formaba al cambiar filtros). En
+     repetición con campaña enfocada, re-formar cuando cambie el conjunto de conectados,
+     con throttling (cruzar un múltiplo de 5 min simulados o 30 s reales desde la última
+     re-formación) para no re-encuadrar la cámara a cada cambio de estado. */
+  if(enfoque.camp&&enfoque.formar&&ACT.ok&&ACT.modo!=='vivo'&&__ultRefN!=null){
+    var nc=0;agentes.forEach(function(o){if(o.isla===enfoque.camp&&!o.ausente&&esDelJefe(o,MANDO.jefe)&&o.estado!=='fuera'&&o.estado!=='ausente'&&o.estado!=='cumplida')nc++});
+    if((nc!==__ultRefN||__ultRefN===0)&&(Math.floor(minuto/5)!==Math.floor(__ultRefMin/5)||Date.now()-__ultRefT>30000))ordenarYFormar(); /* OBS-R3 (2026-12-04): con el piso vacío el letrero congelaba la hora de su creación (nc se queda en 0 y el gancho nunca re-formaba). Si __ultRefN es 0 el letrero está visible: re-formar también al cruzar el throttle para que su hora siga al reloj. Con gente el comportamiento no cambia; con lf vacío encuadrar() retorna sin mover la cámara */
+  }
+  /* OBS-3 (2026-12-04): lo mismo en Todo (sin campaña enfocada): el gancho
+     exigía enfoque.camp y el letrero nunca se pintaba en ese ámbito. Con el
+     piso vacío se pinta/refresca el letrero de Todo; en cuanto llega alguien
+     se retira y el gancho se desengancha (__ultRefN=null), así que con gente
+     el comportamiento no cambia. No corre en vivo ni en modo asesor. El
+     repintado al cruzar el throttle sigue la hora como en R3; el cambio en
+     el nº de ausentes (periodo/jefe) repinta en el acto. */
+  else if(!enfoque.camp&&!MODO_ASESOR&&ACT.ok&&ACT.modo!=='vivo'){
+    var cT=conteoTodo();
+    if(cT.n===0){if(__ultRefN!==0||cT.aus!==__ultRefAus||Math.floor(minuto/5)!==Math.floor(__ultRefMin/5)||Date.now()-__ultRefT>30000)letreroTodoVacio()}
+    else if(__ultRefN===0){$('formaEtq').innerHTML='';__ultRefN=null}
+  }
   $('bVel').hidden=!ACT.ok;$('bVel').title=ACT.ok?(ACT.modo==='vivo'?'Rebobinar: saltar a una hora de hoy':ACT.modo==='repe-hoy'?'Velocidad del rebobinado':'Velocidad de la repetición'):'Velocidad de la repetición';var br=$('bRebob');if(br){br.hidden=!(ACT.ok&&ACT.dia===hoyCDMX().iso);br.textContent=ACT.modo==='repe-hoy'?'🔴 En vivo':'⏪ Rebobinar hoy'}pintarLinea();
   var h=Math.floor(minuto/60)%24,m=Math.floor(minuto%60);$('kModo').textContent=ACT.ok?(ACT.modo==='vivo'?(vivoAgotado()?'⏸ En vivo hasta las '+hhmm(ACT.fin):'🔴 En vivo'):ACT.modo==='repe-hoy'?'⏪ Rebobinado hoy':'⏪ Repetición '+fechaCorta(ACT.dia)):'Reloj simulado';$('kHora').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');pintarSello();pintarTV();
 }
@@ -4762,12 +4832,35 @@ function texZona(G,n){
     var pal=w.split(' '),lin='';pal.forEach(function(p){if(g.measureText(lin+p).width>340){g.fillText(lin,150,y);y+=32;lin=''}lin+=p+' '});g.fillText(lin,150,y);
   });
 }
+/* OBS-3 (2026-12-04): conteo del ámbito Todo (todas las islas, con el filtro de
+   jefe si lo hay) a partir de o.estado, que tick() acaba de actualizar — igual
+   que el conteo nc del gancho D-04 con campaña. n = conectados; aus = ausentes
+   hoy (sin registro ese día), los que se ven parados en la sala de ausentes. */
+function conteoTodo(){var r={n:0,aus:0};AG().forEach(function(o){var e=o.estado;if(e==='ausente')r.aus++;else if(e&&e!=='fuera'&&e!=='cumplida')r.n++});return r}
+/* OBS-3 (2026-12-04): letrero veraz del piso vacío en Todo. Mismo mecanismo que
+   el letrero D-01 (div .zh con punto 3D en foco; sin _o no lo toca resaltar())
+   y mismo sello __ultRefN=0 para que el gancho lo refresque. El texto NO dice
+   «nadie conectado»: a las 07:00 hay 8 ausentes visibles en la sala de
+   ausentes (borde izquierdo, en encuadre a 1920 y 390 px) y el letrero lo
+   refleja. Antes de la primera llegada dice que aún no ha llegado nadie;
+   si ya llegaron y se fueron (p. ej. de noche), dice que no hay actividad. */
+function letreroTodoVacio(){
+  var pm0=primerMinutoConGente(),c=conteoTodo(),d0=document.createElement('div');
+  d0.className='zh';d0._p=new THREE.Vector3(foco.x,2.5,foco.z);
+  var sm=pm0>420?'Primera llegada: '+hhmmMin(pm0):'Sin llegadas en este ámbito hoy';
+  if(c.aus)sm+=' · '+c.aus+(c.aus===1?' ausente en sala':' ausentes en sala');
+  if(pm0>420)sm+=' · toca la línea para ir';
+  d0.innerHTML='<span class="gl" style="background:#8a8178">🕒</span><span><b>'+(minuto<pm0?'A las '+hhmmMin(minuto)+' aún no ha llegado nadie':'A las '+hhmmMin(minuto)+' no hay actividad en el piso')+'</b><small>'+sm+'</small></span>';
+  var cont=$('formaEtq');cont.innerHTML='';verDesbloq();cont.appendChild(d0);
+  __ultRefN=0;__ultRefMin=minuto;__ultRefT=Date.now();__ultRefAus=c.aus;
+}
 function enfocarCampana(camp){
+  NARR=null; /* D-03: recalcular la narrativa al cambiar de campaña */
   if(proy.on)setProy(false);
   enfoque.camp=camp;enfoque.sel=null;var _ka=$('kAmbito');if(_ka)_ka.textContent=camp||'Todo el piso';$('fCampana').value=camp; /* B24: el héroe KPI etiqueta su ámbito */$('card').hidden=true;$('mis').hidden=true;$('diag').hidden=true;if(camp)$('coach').hidden=true;
   agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||o.isla===camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe);o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!(camp&&enfoque.formar)}); /* P2-C · A7: la mascota no se esconde en formación */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
   letreros.forEach(function(l){l.visible=!camp||l.userData.isla===camp});spot.visible=false;
-  $('formaEtq').innerHTML='';limpiarZonas();
+  $('formaEtq').innerHTML='';__ultRefN=null; /* OBS-3: el letrero que hubiera (de campaña o de Todo) queda retirado; el gancho D-04 lo repinta si el ámbito sigue vacío (con campaña lo re-sella ordenarYFormar() abajo; en Todo lo pinta el gancho). Sin esto, un __ultRefN===0 heredado de la campaña impedía pintar el letrero de Todo al cambiar de ámbito */limpiarZonas();
   if(!camp){enfoque.lista=[];enfoque.formar=true;verDesbloq();$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;refrescarAmbito();if(typeof tick==='function')tick();return} /* P10: el tick aquí mismo (síncrono): al quitar el filtro cada quien aparece ya en su zona sin esperar al siguiente frame — con el bucle de render saturado el tick tardaba decenas de segundos y los terminados se quedaban visibles en sus escritorios */
   refrescarAmbito();
   registrar('enfocar',camp);
@@ -4777,7 +4870,13 @@ function enfocarCampana(camp){
 function ordenarYFormar(){
   var camp=enfoque.camp,l=ordenar(camp,enfoque.met);enfoque.lista=l;limpiarZonas();
   var lf=l.filter(function(o){return o.estado!=='fuera'&&o.estado!=='ausente'&&o.estado!=='cumplida'}); /* P10: quien ya terminó, faltó o se fue NO se forma en los cuadrantes: su sitio es su zona. Sin esto cada refresco (líneas 3655/5598) los volvía a formar y el tick los sacaba, en bucle: siempre había alguno formado con estado terminal. */
+  __ultRefN=lf.length;__ultRefMin=minuto;__ultRefT=Date.now(); /* D-04: sello de la última re-formación (lo lee el gancho de tick()) */
   var cont=$('formaEtq');cont.innerHTML='';verDesbloq();
+  if(!lf.length){ /* D-01: ámbito sin nadie conectado a esta hora — letrero veraz en el piso, no silencio. El div lleva _p (punto 3D) para que moverFormacion() lo posicione; sin _o no lo toca resaltar(). */
+    var pm0=primerMinutoConGente(),d0=document.createElement('div');d0.className='zh';d0._p=new THREE.Vector3(foco.x,2.5,foco.z);
+    d0.innerHTML='<span class="gl" style="background:#8a8178">🕒</span><span><b>'+(ACT.ok&&ACT.modo!=='vivo'?'Nadie conectado a las '+hhmmMin(minuto):'Nadie conectado en este ámbito')+'</b><small>'+(ACT.ok?(pm0>420?'Primera llegada: '+hhmmMin(pm0)+' · toca la línea para ir':'Sin llegadas en este ámbito hoy'):'')+'</small></span>';
+    cont.appendChild(d0);
+  }
   if(!enfoque.formar){ /* solo filtro: cada quien en su escritorio con su actividad real */
     l.forEach(function(o){if(o.forma){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=true})});
     encuadrar(l.map(function(o){return o.g.position.clone()}).concat(l.map(function(o){return o.g.position.clone().setY(4)})));panelRanking();return}
@@ -4893,6 +4992,7 @@ function moverFormacion(dt,t){
 $('fCampana').onchange=function(){try{localStorage.setItem('piso.camp',this.value||'*')}catch(e){}enfocarCampana(this.value)};
 /* BOTONES-JEFE (c): filtro por jefe directo — filtra el PISO y el Mando, componiendo con la campaña por AND (sin resetearla) */
 function aplicarFiltroJefe(){
+  NARR=null; /* D-03: recalcular la narrativa al cambiar de jefe */
   agentes.forEach(function(o){var vis=(!enfoque.camp||o.isla===enfoque.camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe);if(o.g.visible!==vis){o.g.visible=vis;if(!vis){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});
   if(enfoque.camp)ordenarYFormar();
   refrescarAmbito();
@@ -5302,15 +5402,6 @@ function cerrarAviso(){
   clearTimeout(avisoTimer);avisoTimer=null;var el=$('logro');el.classList.remove('entra');el.classList.add('sale'); /* D-02: quitar 'entra' al cerrar para que la próxima tanda pueda fundir de nuevo */
   setTimeout(function(){el.hidden=true;avisoOn=false;if(avisos.length)mostrarAviso();else avisoPausa=false},400);
 }
-var TIENDA=[ /* B7: precios reales (propuesta, pendiente de Jonathan — antes todo 0, «Modo prueba»). Escala: ~1–3 días de 🪙 de supervisor por pieza (ingreso +10–30/día, misiones +15 c/u, cofre +50). */
-  {id:'globos',ic:'🎈',nom:'Globos de festejo',precio:100,donde:'piso principal'},
-  {id:'planta',ic:'🪴',nom:'Plantas grandes',precio:120,donde:'piso principal'},
-  {id:'cuadros',ic:'🖼️',nom:'Cuadros en la pared',precio:150,donde:'muro izquierdo'},
-  {id:'dulces',ic:'🍬',nom:'Dulcero',precio:80,donde:'comedor'},
-  {id:'pizza',ic:'🍕',nom:'Pizza del viernes',precio:200,donde:'comedor'},
-  {id:'pecera',ic:'🐠',nom:'Pecera',precio:180,donde:'comedor'},
-  {id:'trofeo',ic:'🏆',nom:'Trofeo del equipo',precio:250,donde:'piso principal'}
-];
 function aplicarDecor(){var P=perfil();Object.keys(DECOR).forEach(function(k){DECOR[k].visible=!!P.compras[k]})}
 function ingresoDelDia(){var D=diaActual();if(D.ingreso)return;D.ingreso=true;var P=perfil(),bono=10+Math.min(20,(P.racha-1)*5);premio(10,bono,'☀️ ¡Buen día! Racha de '+P.racha+' día'+(P.racha>1?'s':'')+' 🔥')}
 var XPM=0;function xp(){var g=guardado(),m=PERIODO.k==='mes'?(XPM=misionesEquipo().filter(function(x){return x.ok}).length):XPM; /* el nivel solo cuenta el mes en curso */return m*100+Object.keys(g).length*25+perfil().xp}
@@ -5587,8 +5678,7 @@ function abrirMando(tab){
   var D2=enfoque.camp?D.filter(function(x){return !kR[x.met]}):D;
   var pend=D2.filter(function(x){return !g[x.id]}).length,riesgo=K.lista.filter(function(x){return x.estado!=='ok'}).length;
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:18px;border:0;background:none;font:inherit;font-size:1.4rem;cursor:pointer">✕</button><h3>🧭 Centro de mando · '+(enfoque.camp||'todo el piso')+(J?' · 👤 '+esc(J):'')+'</h3>'+avisoJefe+    '<div class="lvl">Supervisor nivel '+(L.nv+1)+' · '+NIVELES[L.nv]+'<div class="xp"><i style="width:'+(L.nv===NIVELES.length-1?100:(L.x%300)/3)+'%"></i></div>'+L.x+' XP</div>'+
-    '<div class="tabs">'+[['plan','📋 Plan de acción',planesJ.filter(function(x){return (planesG()[x.id]||{}).st!=='hecho'}).length],['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['kpis','📉 KPIs y alertas',riesgo+pend],['aux','☕ Auxiliares',auxJ().filter(function(r){return r.x.aux>80}).length],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones',M.filter(function(x){return !x.ok}).length],['islas','🏆 Islas',0]]/* Jonathan 5 dic: Tienda y Ranking de juegos fuera del Mando de gerentes (el ranking sigue en 🕹️ Zona gamer) */.map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
-  if(MANDO.tab==='diario'){h+=notaNoJefe;
+    '<div class="tabs">'+[['plan','📋 Plan de acción',planesJ.filter(function(x){return (planesG()[x.id]||{}).st!=='hecho'}).length],['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['kpis','📉 KPIs y alertas',riesgo+pend],['aux','☕ Auxiliares',auxJ().filter(function(r){return r.x.aux>80}).length],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones',M.filter(function(x){return !x.ok}).length],['islas','🏆 Islas',0]]/* Jonathan 5 dic: Tienda y Ranking de juegos fuera del Mando de gerentes (el ranking sigue en 🕹️ Zona gamer) */.map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';  if(MANDO.tab==='diario'){h+=notaNoJefe;
     var Dd=diaActual(),Pp=perfil();
     h+='<div class="cardq ok" style="align-items:center"><div class="ic">🔥</div><div style="flex:1"><b>Racha de '+Pp.racha+' día'+(Pp.racha>1?'s':'')+'</b><div class="ev">Entra cada día para subirla (tienes 1 día de gracia). Bono de entrada: +'+(10+Math.min(20,(Pp.racha-1)*5))+' 🪙</div></div><div style="font-weight:800;font-size:1.2rem">🪙 '+Pp.monedas+'</div></div>';
     h+='<p style="margin:6px 0 4px;opacity:.8">Misiones de hoy: cada una da +40 XP y +15 🪙. Completa las 3 y se abre el 🎁 cofre (+60 XP, +50 🪙). Se renuevan mañana.</p>';
@@ -5598,11 +5688,6 @@ function abrirMando(tab){
   }
   if(MANDO.tab==='islas'){h+=notaNoJefe+'<p style="margin:0 0 4px;opacity:.8">Cada campaña gana objetos en su isla según su KPI: el 1.º lugar oro, el 2.º plata y el 3.º bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>'+(!PLAN_ISLAS?'Sin datos de islas: aún no se armó el plan de islas (no hay PLAN_ISLAS).':'Sin datos de islas: falta el módulo de desbloqueables de campaña (DESBLOQUEABLES_CAMPANA no cargó).')+'</p>') /* B12 */}
   if(MANDO.tab==='rkj'){h+=notaJefe+'<div class="sub">Quién usa más los minijuegos y quién es el mejor en cada uno este mes. Úsalo para reconocer en junta y armar retos entre campañas.</div>'+ligasSupHtml(J)+'<div id="rkBoxS">'+rankingHtml(null,J)+'</div><button class="mini" id="bVivoM">🎮 Abrir una sala En vivo</button>'}
-  if(MANDO.tab==='tienda'){h+=notaNoJefe;
-    var Pt=perfil(),nomS=nombreSup();h+='<h4 style="margin:4px 0 2px">🎈 Decoración del piso</h4><p class="sub">Se compra con tus 🪙 de supervisor'+(nomS?' ('+esc(nomS)+')':'')+' · saldo 🪙 '+Pt.monedas+'. Monedero por supervisor, no compartido. Aparece en el piso de este equipo; toca 👀 para mostrar u ocultar.</p>';
-    TIENDA.forEach(function(it){var ya=!!Pt.compras[it.id],alc=Pt.monedas>=it.precio;h+='<div class="cardq '+(ya?'ok':'')+'"><div class="ic">'+it.ic+'</div><div style="flex:1"><b>'+it.nom+'</b><div class="ev">'+it.donde+'</div>'+(ya?'':'<div class="ev">'+(alc?'':'Te faltan '+(it.precio-Pt.monedas)+' 🪙')+'</div>')+'</div><div class="acc">'+(ya?'<button data-decor="'+it.id+'">'+(DECOR[it.id]&&DECOR[it.id].visible?'🙈 Ocultar':'👀 Mostrar')+'</button>':'<button data-compra="'+it.id+'" '+(alc?'':'disabled style="opacity:.5"')+'>🪙 '+it.precio+'</button>')+'</div></div>'});
-    /* A9: la «Tienda de los asesores» sale del Mando — la tienda del asesor solo vive en su vista (QR / ?asesor=). */
-  }
   if(MANDO.tab==='confia'){h+=notaJefe;
     h+='<p style="margin:0 0 4px;opacity:.8">Mentores: buen volumen, 4+ insignias y sin alertas. Asígnales a quién acompañar de su campaña.</p>';
     if(!mentores.length)h+='<div class="cardq"><div class="ic">🔎</div><div><b>Aún no hay mentores claros</b><p>Con más días de datos aparecerán.</p></div></div>';
@@ -5645,7 +5730,6 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){abrirMando(b.getAttribute('data-tab'))}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guia]'),function(b){b.onclick=function(){GUIA[b.getAttribute('data-guia')].ir()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guiaeq]'),function(b){b.onclick=function(){GUIA_EQ[b.getAttribute('data-guiaeq')].ir()}});
-  Array.prototype.forEach.call(p.querySelectorAll('[data-compra]'),function(b){b.onclick=function(){var it=TIENDA.filter(function(x){return x.id===b.getAttribute('data-compra')})[0],P=perfil();if(!it)return;if(P.compras[it.id]){abrirMando();return}if(P.monedas<it.precio){aviso('🪙 Te faltan '+(it.precio-P.monedas)+' 🪙 para '+it.nom+'.');abrirMando();return}P.monedas-=it.precio;P.compras[it.id]=1;guardarPerfil();aplicarDecor();premio(20,0,'🛒 Compraste: '+it.nom);agentes.forEach(function(o){if(o.g.visible&&Math.random()<.3){o.salto=reloj.elapsedTime;emote(o,it.ic,2)}});abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-decor]'),function(b){b.onclick=function(){var k=b.getAttribute('data-decor');DECOR[k].visible=!DECOR[k].visible;abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ins]'),function(b){b.onclick=function(){p.hidden=true;panelMisiones('sin')}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-dupla]'),function(b){b.onclick=function(){registrar('dupla',b.getAttribute('data-dupla'));b.textContent='✔ Asignada';b.disabled=true}});
@@ -5899,7 +5983,7 @@ var PROCESOS=[
 function vMez(a,r){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor((r||Math.random)()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function vObf(s){var k='piso3d',o=[];s=String(s);for(var i=0;i<s.length;i++)o.push(s.charCodeAt(i)^k.charCodeAt(i%k.length));return o.join('.')}
 function vDes(x){if(!x)return '';var k='piso3d';return String(x).split('.').map(function(n,i){return String.fromCharCode(+n^k.charCodeAt(i%k.length))}).join('')}
-function vOp(t,ok,mal,ex,d){var ops=vMez([ok].concat(mal));return {p:{tipo:'op',t:t,ops:ops,d:d||20,x:vObf(ex||'')},c:ops.indexOf(ok)}}
+function vOp(t,ok,mal,ex,d){var u=[];mal.forEach(function(x){if(x!=null&&x!==ok&&u.indexOf(x)<0)u.push(x)});if(u.length<3)return null;var ops=vMez([ok].concat(u.slice(0,3)));return {p:{tipo:'op',t:t,ops:ops,d:d||20,x:vObf(ex||'')},c:ops.indexOf(ok)}} /* D7: 3 distractores distintos entre sí y distintos de la respuesta; filtra null y topa a 3; si no hay 3, null (genVivo los filtra) */
 function genVivo(k,n){var out=[];
   var tri=function(){return vMez(BANCO_CC).map(function(q){return vOp(q[0],q[1],q[2],q[3])})};
   var cas=function(){return vMez(CASOS_RESP).map(function(q){return vOp('🎧 '+q[0],q[1],q[2],q[3],25)})};
@@ -5915,6 +5999,7 @@ function genVivo(k,n){var out=[];
     return vMez(Q)};
   if(k==='trivia')out=tri().slice(0,n);else if(k==='casos')out=cas().slice(0,n);else if(k==='ahorcado')out=ahor().slice(0,n);else if(k==='orden')out=ord().slice(0,Math.min(n,5));else if(k==='quien')out=qui().slice(0,n);
   else out=vMez(tri().slice(0,3).concat(cas().slice(0,2),ahor().slice(0,2),ord().slice(0,1),qui().slice(0,2))).slice(0,n);
+  out=out.filter(function(x){return !!x}); /* D7: filtra preguntas sin 3 distractores distintos */
   return {P:out.map(function(x){return x.p}),C:out.map(function(x){return x.c})}}
 function yoVivo(){if(MODO_ASESOR&&YO>=0){var o=agentes[YO],a=o.a,av=avatarDe2(o,true);return {login:a.login,codigo:codigoAcceso(a),nombre:(a.nombre||a.login).split(' ').slice(0,2).join(' '),campana:o.isla,av:{ropa:av.ropa,piel:av.piel,pelo:av.pelo},o:o}}
   return {login:'supervisor',nombre:'Supervisor',sup:true}}
@@ -6077,7 +6162,7 @@ function loop(){
   for(var ai=0;ai<ANIM.length;ai++)ANIM[ai](t);
   if(!isFinite(zoomObj)||zoomObj<=0)zoomObj=1;zoom+=(zoomObj-zoom)*.12;if(!isFinite(zoom)||zoom<=0)zoom=zoomObj;if(!isFinite(foco.x+foco.y+foco.z))foco.set(0,0,0);colocarCam();
   var ahora=performance.now()/1000,dtR=Math.min(1,ahora-(window.__tR||ahora));window.__tR=ahora; /* tiempo real (no depende de los fps) */
-  if(enfoque.camp)moverFormacion(dtR,t);
+  if(enfoque.camp||__ultRefN===0)moverFormacion(dtR,t); /* OBS-3 (2026-12-04): en Todo el letrero vacío también necesita posicionarse: sin campaña moverFormacion() no corría y el div .zh quedaba en su left:0/top:0 del CSS (esquina superior, recortado). __ultRefN===0 ⟺ hay un letrero de piso vacío visible (de campaña o de Todo); con gente no cambia nada */
   if(agentes.length){actualizarCharlas(dtR);famTick(dtR,t);tipT+=dtR;if(tipT>22){tipT=0;mostrarTip()}}
   agentes.forEach(function(o){
     var hablando=o.estado==='llamada'||o.estado==='larga', B=o.brazos, k='feliz';
@@ -6230,11 +6315,10 @@ function cargar(){
     reintento=15;var primera=!DATA;
     if(!primera){if(firmar(d)!==firmar(DATA)){location.reload();return}actualizarEnSitio(d)}
     else{
-      DATA=d;setTimeout(poblarPeriodos,0);cargarAux().then(function(){agentes.forEach(function(o){if(o.estado==='ausente'&&sinAA(o)){liberar(o);o.estado=null}});if(typeof tick==='function')tick();if(enfoque.camp&&METRICAS[enfoque.met].aux)ordenarYFormar();if(!$('diag').hidden&&(MANDO.tab==='plan'||MANDO.tab==='aux'))abrirMando(MANDO.tab)}).catch(function(){});(function(){var h=hoyCDMX().iso,ay=new Date(Date.parse(h)-864e5).toISOString().slice(0,10);indiceAct().then(function(ix){if(ix.actividad&&ix.actividad.indexOf(h)<0)throw 0;return cargarActividad(h)}).then(function(){minuto=hoyCDMX().min;ACT.modo='vivo';agentes.forEach(function(o){o.estado=null;liberar(o)});tick();if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados() /* F-W1b B3: al llegar ACT la ficha abierta se re-renderiza (antes el chip «Cargando…» quedaba fijo: tick() no re-renderiza la ficha) */}).catch(function(){aviso('⚠ Hoy aún no hay actividad: repitiendo ayer ('+fechaCorta(ay)+')');return cargarActividad(ay).then(function(){ACT.modo='repe';minuto=7*60;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados()}) /* F-W1b B3: idem en la rama repetición (hoy sin publicar) */}).catch(function(){toastEstados()})})();var hay=construir(d)!==false;aplicarMedallas();acreditarMascotas(); /* F-W1 E4: aplicarMedallas (→calcUmbrales) ANTES de acreditar: UMBRAL.vol ya no es Infinity y Maratonista cuenta desde la primera carga */if(window.MAPA_CALOR)MAPA_CALOR.crear({THREE:THREE,mundo:mundo,ROOM:ROOM,ANIM:ANIM,agentes:agentes});hud(d);aplicarMedallas();armarTips(d);tick();aplicarDecor();diaActual();pintarNivel();if(MODO_ASESOR){iniciarAsesor();}else{setTimeout(ingresoDelDia,2500);
-        /* F-W2 (COSM 11) + F-W3 E7+E1: por defecto se abre en Todo (global, KPI 97,8%, sin ranking auto-abierto); solo se respeta la última
-           campaña elegida guardada. Antes abría en la campaña más grande. */
+      DATA=d;setTimeout(poblarPeriodos,0);cargarAux().then(function(){agentes.forEach(function(o){if(o.estado==='ausente'&&sinAA(o)){liberar(o);o.estado=null}});if(typeof tick==='function')tick();if(enfoque.camp&&METRICAS[enfoque.met].aux)ordenarYFormar();if(!$('diag').hidden&&(MANDO.tab==='plan'||MANDO.tab==='aux'))abrirMando(MANDO.tab)}).catch(function(){});(function(){var h=hoyCDMX().iso,ay=new Date(Date.parse(h)-864e5).toISOString().slice(0,10);indiceAct().then(function(ix){if(ix.actividad&&ix.actividad.indexOf(h)<0)throw 0;return cargarActividad(h)}).then(function(){minuto=hoyCDMX().min;ACT.modo='vivo';agentes.forEach(function(o){o.estado=null;liberar(o)});tick();if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados() /* F-W1b B3: al llegar ACT la ficha abierta se re-renderiza (antes el chip «Cargando…» quedaba fijo: tick() no re-renderiza la ficha) */}).catch(function(){aviso('⚠ Hoy aún no hay actividad: repitiendo ayer ('+fechaCorta(ay)+')');return cargarActividad(ay).then(function(){ACT.modo='repe';minuto=7*60;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();saltarPrimeraLlegada(); /* D-01: no arrancar a las 07:00 en vacío */if(enfoque.camp)ordenarYFormar(); /* OBS-1 (2026-12-04): re-formar tras cargar ACT: el enfocarCampana del boot (+400 ms) corre antes de que llegue la actividad y pinta el letrero con ACT.ok falso (texto genérico); si el ámbito no tiene llegadas el salto devuelve false y el gancho D-04 solo re-forma si cambia el nº de conectados, así que nada lo re-renderizaba. Con ACT ya cargada el letrero sale completo («Nadie conectado a las 07:00 · Sin llegadas en este ámbito hoy») */if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados()}) /* F-W1b B3: idem en la rama repetición (hoy sin publicar) */}).catch(function(){toastEstados()})})();var hay=construir(d)!==false;aplicarMedallas();acreditarMascotas(); /* F-W1 E4: aplicarMedallas (→calcUmbrales) ANTES de acreditar: UMBRAL.vol ya no es Infinity y Maratonista cuenta desde la primera carga */if(window.MAPA_CALOR)MAPA_CALOR.crear({THREE:THREE,mundo:mundo,ROOM:ROOM,ANIM:ANIM,agentes:agentes});hud(d);aplicarMedallas();armarTips(d);tick();aplicarDecor();diaActual();pintarNivel();if(MODO_ASESOR){iniciarAsesor();}else{setTimeout(ingresoDelDia,2500);
+        /* F-W2 (COSM 11) + F-W3 E7+E1: por defecto se abre en Todo (global, KPI 97,8%, sin ranking auto-abierto); solo se respeta la última           campaña elegida guardada. Antes abría en la campaña más grande. */
         var pj;try{pj=localStorage.getItem('piso.jefe')||''}catch(e){pj=''}if(pj)MANDO.jefe=pj; /* P8: se valida en poblarJefes() cuando cargue la plantilla */        var pc;try{pc=localStorage.getItem('piso.camp')}catch(e){}var ops=[].slice.call($('fCampana').options).map(function(o){return o.value});
-        var ini=pc==='*'?'':(pc&&ops.indexOf(pc)>=0?pc:'');if(ini)setTimeout(function(){enfocarCampana(ini)},400);else refrescarAmbito()}
+        var ini=pc==='*'?'':(pc&&ops.indexOf(pc)>=0?pc:'');if(ini)setTimeout(function(){enfocarCampana(ini);saltarPrimeraLlegada() /* D-01: reintento del salto ya con la campaña enfocada (por si la plantilla aún no había cargado al arrancar la repetición) */},400);else refrescarAmbito()}
       var t=$('toast');t.style.display='';
       if(!hay)t.textContent='Aún no hay asesores con datos en '+(d.mes||'este mes')+'. El piso se llenará cuando el extracto traiga llamadas.';
       else{t.textContent=(d.mes||'')+' · '+d.por_asesor.length+' asesores · datos de INTER ATC · cargando actividad…';setTimeout(function(){t.style.display='none'},6000)} /* B2: el texto de estados lo pone toastEstados() cuando llega la actividad */

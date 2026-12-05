@@ -1681,7 +1681,7 @@ function masCercana(a){var best=null;MISIONES.forEach(function(m){if(m.ok(a))ret
 /* Umbrales relativos: el volumen y el monto se miden contra el propio equipo
    (percentil 75 entre elegibles, ≥ 100 cuentas). */
 var UMBRAL={vol:Infinity,mon:Infinity};
-function calcUmbrales(){var e=agentes.filter(function(o){return (o.a.cuentas||0)>=100});var vc=e.map(function(o){return o.a.cuentas||0}).sort(function(a,b){return a-b}),vm=e.map(function(o){return o.a.monto||0}).sort(function(a,b){return a-b});if(vc.length){UMBRAL.vol=Math.max(1,vc[Math.floor(vc.length*.75)]);MISIONES[4].desc='Cuentas en el 25 % más alto del equipo (≥ '+fmt(UMBRAL.vol)+' este periodo)'}if(vm.length){UMBRAL.mon=Math.max(1,vm[Math.floor(vm.length*.75)]);MISIONES[5].desc='Monto recuperado en el 25 % más alto del equipo (≥ '+fmtMoney(UMBRAL.mon)+' este periodo)'}}
+function calcUmbrales(){var e=agentes.filter(function(o){return (o.a.cuentas||0)>=100});var vc=e.map(function(o){return o.a.cuentas||0}).sort(function(a,b){return a-b}),vm=e.map(function(o){return o.a.monto||0}).sort(function(a,b){return a-b});if(vc.length){UMBRAL.vol=Math.max(1,percentil(vc,.75));MISIONES[4].desc='Cuentas en el 25 % más alto del equipo (≥ '+fmt(UMBRAL.vol)+' este periodo)'}if(vm.length){UMBRAL.mon=Math.max(1,percentil(vm,.75));MISIONES[5].desc='Monto recuperado en el 25 % más alto del equipo (≥ '+fmtMoney(UMBRAL.mon)+' este periodo)'}} /* D6: p75 por interpolación lineal */
 function logros(a){return MISIONES.filter(function(m){return m.ok(a)})}
 var _medCache={};
 function texMedalla(n){
@@ -2086,7 +2086,7 @@ function grupoDe(o){
    (la mediana del monto es $0 en «40 a 60»: los percentiles por segmento
    se degeneran). Cuentas: percentiles dentro del propio segmento.
    Insignias: conteo de las 6 misiones del simulador. */
-function pctlZona(o,campo){var v=agentes.filter(function(q){return q.isla===o.isla&&(q.a.cuentas||0)>=100&&q.a[campo]!=null}).map(function(q){return q.a[campo]}).sort(function(x,y){return x-y});return function(f){return v.length?v[Math.min(v.length-1,Math.floor(v.length*f))]:null}}
+function pctlZona(o,campo){var v=agentes.filter(function(q){return q.isla===o.isla&&(q.a.cuentas||0)>=100&&q.a[campo]!=null}).map(function(q){return q.a[campo]}).sort(function(x,y){return x-y});return function(f){return percentil(v,f)}} /* D6: misma interpolación lineal que percentil() */
 var CORTES={
   cct:{c:['≥ 20 %','15–20 %','10–15 %','< 10 %'],g:function(o){var v=o.a.contactoPct;return v==null?'E':v>=20?'A':v>=15?'B':v>=10?'C':'D'}},
   prom:{c:['≥ 40 %','30–40 %','20–30 %','< 20 %'],g:function(o){var v=o.a.tasaPromesa;return v==null?'E':v>=40?'A':v>=30?'B':v>=20?'C':'D'}},
@@ -2251,7 +2251,7 @@ var DATA=null, MANDO={tab:'duele'};
 function numNps(x){if(x==null)return null;if(typeof x==='number')return x;var v=parseFloat(String(x).replace(',','.'));return isNaN(v)?null:v}
 function guardado(){try{return JSON.parse(localStorage.getItem('piso.mando.totalplay.'+(DATA&&DATA.mes))||'{}')}catch(e){return {}}}
 function guardar(g){try{localStorage.setItem('piso.mando.totalplay.'+(DATA&&DATA.mes),JSON.stringify(g))}catch(e){}}
-function percentil(arr,q){var a=arr.filter(function(x){return x!=null}).sort(function(x,y){return x-y});return a.length?a[Math.min(a.length-1,Math.floor(a.length*q))]:null}
+function percentil(arr,q){var a=arr.filter(function(x){return x!=null}).sort(function(x,y){return x-y});if(!a.length)return null;var p=(a.length-1)*q,i=Math.floor(p),f=p-i;return i+1<a.length?a[i]+(a[i+1]-a[i])*f:a[i]} /* D6: interpolación lineal; con n par la mediana es el promedio de los dos centrales */
 
 /* --- quién necesita apoyo: banderas en varias métricas --- */
 /* --- quién necesita apoyo: banderas en métricas propias de TP --- */
@@ -2355,15 +2355,6 @@ function registrarSim(id){registrar(id)}
 var avisos=[],avisoOn=false;
 function aviso(txt){avisos.push(txt);if(!avisoOn)sigAviso()}
 function sigAviso(){var t=avisos.shift();if(!t){avisoOn=false;return}avisoOn=true;var el=$('logro');el.textContent=t;el.hidden=false;el.classList.remove('sale');void el.offsetWidth;el.classList.add('entra');setTimeout(function(){el.classList.add('sale');setTimeout(function(){el.hidden=true;sigAviso()},400)},2600)}
-var TIENDA=[
-  {id:'globos',ic:'🎈',nom:'Globos de festejo',precio:30,donde:'piso principal'},
-  {id:'planta',ic:'🪴',nom:'Plantas grandes',precio:40,donde:'piso principal'},
-  {id:'cuadros',ic:'🖼️',nom:'Cuadros en la pared',precio:50,donde:'muro izquierdo'},
-  {id:'dulces',ic:'🍬',nom:'Dulcero',precio:60,donde:'comedor'},
-  {id:'pizza',ic:'🍕',nom:'Pizza del viernes',precio:80,donde:'comedor'},
-  {id:'pecera',ic:'🐠',nom:'Pecera',precio:120,donde:'comedor'},
-  {id:'trofeo',ic:'🏆',nom:'Trofeo del equipo',precio:200,donde:'piso principal'}
-];
 function aplicarDecor(){var P=perfil();Object.keys(DECOR).forEach(function(k){DECOR[k].visible=!!P.compras[k]})}
 function ingresoDelDia(){var D=diaActual();if(D.ingreso)return;D.ingreso=true;var P=perfil(),bono=10+Math.min(20,(P.racha-1)*5);premio(10,bono,'☀️ ¡Buen día! Racha de '+P.racha+' día'+(P.racha>1?'s':'')+' 🔥')}
 function xp(){var g=guardado(),m=misionesEquipo().filter(function(x){return x.ok}).length;return m*100+Object.keys(g).length*25+perfil().xp}
@@ -2379,7 +2370,7 @@ function abrirMando(tab){
   var pend=D.filter(function(x){return !g[x.id]}).length,riesgo=K.lista.filter(function(x){return x.estado!=='ok'}).length;
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:18px;border:0;background:none;font:inherit;font-size:1.4rem;cursor:pointer">✕</button><h3>🧭 Centro de mando</h3>'+
     '<div class="lvl">Supervisor nivel '+(L.nv+1)+' · '+NIVELES[L.nv]+'<div class="xp"><i style="width:'+(L.nv===NIVELES.length-1?100:(L.x%300)/3)+'%"></i></div>'+L.x+' XP</div>'+
-    '<div class="tabs">'+[['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['apoyo','🆘 Quién necesita apoyo',apoyo.length],['misiones','🎯 Misiones del mes',M.filter(function(x){return !x.ok}).length],['kpis','📉 KPIs en riesgo',riesgo],['tienda','🛒 Tienda',0]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
+    '<div class="tabs">'+[['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['apoyo','🆘 Quién necesita apoyo',apoyo.length],['misiones','🎯 Misiones del mes',M.filter(function(x){return !x.ok}).length],['kpis','📉 KPIs en riesgo',riesgo]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
   if(MANDO.tab==='diario'){
     var Dd=diaActual(),Pp=perfil();
     h+='<div class="cardq ok" style="align-items:center"><div class="ic">🔥</div><div style="flex:1"><b>Racha de '+Pp.racha+' día'+(Pp.racha>1?'s':'')+'</b><div class="ev">Entra cada día para subirla (tienes 1 día de gracia). Bono de entrada: +'+(10+Math.min(20,(Pp.racha-1)*5))+' 🪙</div></div><div style="font-weight:800;font-size:1.2rem">🪙 '+Pp.monedas+'</div></div>';
@@ -2387,10 +2378,6 @@ function abrirMando(tab){
     Dd.misiones.forEach(function(id){var m=DIARIAS.filter(function(x){return x.id===id})[0],pr=Math.min(m.meta,Dd.prog[id]||0),ok=!!Dd.hechas[id];
       h+='<div class="cardq '+(ok?'ok':'media')+'"><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(ok?'✅ ':'')+m.t+'</b><div class="ev">'+pr+' / '+m.meta+(ok?' · ¡hecho!':'')+'</div><div class="pb"><i style="width:'+Math.round(pr/m.meta*100)+'%;background:'+(ok?'#3fb56b':'#f2b632')+'"></i></div></div></div>'});
     h+='<div class="cardq '+(Dd.cofre?'ok':'')+'"><div class="ic">'+(Dd.cofre?'🎉':'🎁')+'</div><div><b>Cofre del día</b><div class="ev">'+(Dd.cofre?'Abierto: +60 XP, +50 🪙':'Se abre al completar las 3 misiones de hoy')+'</div></div></div>';
-  }
-  if(MANDO.tab==='tienda'){
-    var Pt=perfil();h+='<p style="margin:0 0 4px;opacity:.8">Gasta tus 🪙 en decoración: aparece en el piso para todos los que miren desde este equipo. Tienes <b>🪙 '+Pt.monedas+'</b>.</p>';
-    TIENDA.forEach(function(it){var ya=!!Pt.compras[it.id],alc=Pt.monedas>=it.precio;h+='<div class="cardq '+(ya?'ok':'')+'"><div class="ic">'+it.ic+'</div><div style="flex:1"><b>'+it.nom+'</b><div class="ev">'+it.donde+'</div></div><div class="acc">'+(ya?'<button data-decor="'+it.id+'">'+(DECOR[it.id]&&DECOR[it.id].visible?'🙈 Ocultar':'👀 Mostrar')+'</button>':'<button data-compra="'+it.id+'" '+(alc?'':'disabled style="opacity:.5"')+'>🪙 '+it.precio+'</button>')+'</div></div>'});
   }
   if(MANDO.tab==='duele'){
     h+='<p style="margin:0 0 4px;opacity:.8">Lo que más le pega a la operación, de lo más grave a lo menos. Marca "Revisado" cuando lo atiendas: +25 XP.</p>';
@@ -2421,7 +2408,6 @@ function abrirMando(tab){
   p.innerHTML=h;p.hidden=false;
   p.querySelector('.x').onclick=function(){p.hidden=true};
   Array.prototype.forEach.call(p.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){abrirMando(b.getAttribute('data-tab'))}});
-  Array.prototype.forEach.call(p.querySelectorAll('[data-compra]'),function(b){b.onclick=function(){var it=TIENDA.filter(function(x){return x.id===b.getAttribute('data-compra')})[0],P=perfil();if(P.monedas<it.precio)return;P.monedas-=it.precio;P.compras[it.id]=1;guardarPerfil();aplicarDecor();premio(20,0,'🛒 Compraste: '+it.nom);agentes.forEach(function(o){if(o.g.visible&&Math.random()<.3){o.salto=reloj.elapsedTime;emote(o,it.ic,2)}});abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-decor]'),function(b){b.onclick=function(){var k=b.getAttribute('data-decor');DECOR[k].visible=!DECOR[k].visible;abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ins]'),function(b){b.onclick=function(){p.hidden=true;panelMisiones('sin')}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-dupla]'),function(b){b.onclick=function(){registrar('dupla',b.getAttribute('data-dupla'));b.textContent='✔ Asignada';b.disabled=true}});
