@@ -46,11 +46,13 @@
  *  Misiones §4.5 (gmf.md): cumplimiento ≥80 %, recuperación ≥75 %,
  *  vencido ≤20 % del prometido. Velocidad (≤3 d) y parciales ya se
  *  preguntan desde el publicador v2 (v1.3.0, hallazgo H6). Ojo con el
- *  denominador (D1, estándar unificado): la velocidad se pregunta
- *  sobre PAGOS y lo dice en cada texto (6.083 de 10.014 = 60,7 % en
- *  ≤3 días, vivo 5 dic 16:47); los estados (parciales, vigentes,
- *  cumplidas) se preguntan sobre PROMESAS, sin mezclarlo con los
- *  umbrales de misión del libro (≤3 d ≥78,5 %, parciales ≤8,3 %).
+ *  denominador (D1, estándar unificado): la velocidad del EQUIPO se
+ *  pregunta sobre PAGOS y lo dice en cada texto (6.083 de 10.014 =
+ *  60,7 % en ≤3 días, vivo 5 dic 16:47); la velocidad por ASESOR
+ *  (gestor-mas-rapido) va sobre CUMPLIDAS (#7, Jonathan 5 dic: el más
+ *  rápido llega al 100,0 % = 23 de 23). Los estados (parciales,
+ *  vigentes, cumplidas) se preguntan sobre PROMESAS, sin mezclarlo con
+ *  los umbrales de misión del libro (≤3 d ≥78,5 %, parciales ≤8,3 %).
  *
  * Interfaz (window.GMF_EXAMEN):
  *  - generarPreguntas(datosGMF[, {excluir} | mapaClaves]) → [5 preguntas]
@@ -101,7 +103,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.3.1";
+  var VERSION = "1.3.2";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -799,20 +801,20 @@
     });
 
     add("gestor-mas-rapido", "gestor", 40, function () {
-      var conVel = conGuarda.filter(function (x) { return x.velocidad && x.velocidad.pago03 != null && x.pagos > 0; });
+      var conVel = conGuarda.filter(function (x) { return x.velocidad && x.velocidad.pago03 != null && x.cumplidas > 0; });
       if (conVel.length < 4) return null;
-      var velPagos = function (x) { return x.velocidad.pago03 / x.pagos * 100; };
-      var orden = conVel.slice().sort(function (a, b) { return (velPagos(b) - velPagos(a)) || String(a.id || "").localeCompare(String(b.id || "")); });
+      var velCump = function (x) { return x.velocidad.pago03 / x.cumplidas * 100; };
+      var orden = conVel.slice().sort(function (a, b) { return (velCump(b) - velCump(a)) || String(a.id || "").localeCompare(String(b.id || "")); });
       var top = orden.slice(0, 4);
       return {
-        texto: "Con 20 promesas o más, ¿qué gestor (ID) cobra más rápido (mayor % de sus pagos hecho en 3 días o menos)?",
+        texto: "Con 20 promesas o más, ¿qué gestor (ID) cobra más rápido (mayor % de sus promesas CUMPLIDAS pagado en 3 días o menos)?",
         correctaTexto: idGestor(top[0]),
         distractores: [idGestor(top[1]), idGestor(top[2]), idGestor(top[3])],
-        correctas: empatadosEnExtremo(orden, velPagos),
-        explicacion: "El gestor " + idGestor(top[0]) + " hizo en ≤3 días el " + fmtPct1(velPagos(top[0])) + " de sus pagos (" + fmtInt(top[0].velocidad.pago03) + " de " + fmtInt(top[0].pagos) + "), el mayor entre los de 20 promesas o más.",
-        grafico: { tipo: "barras", titulo: "% de pagos hecho en ≤3 días por gestor (mayores, con ≥20 promesas)", efecto: "resorte", soloIntento2: true,
-          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: Math.round(velPagos(x) * 10) / 10, texto: fmtPct1(velPagos(x)) }; }) },
-        fuente: "gestores[].velocidad.pago03 / gestores[].pagos, mayor valor con guarda ≥20 promesas (ID, no nombre) (gmf.json)"
+        correctas: empatadosEnExtremo(orden, velCump),
+        explicacion: "El gestor " + idGestor(top[0]) + " hizo en ≤3 días el " + fmtPct1(velCump(top[0])) + " de sus promesas CUMPLIDAS (" + fmtInt(top[0].velocidad.pago03) + " de " + fmtInt(top[0].cumplidas) + "), el mayor entre los de 20 promesas o más.",
+        grafico: { tipo: "barras", titulo: "% de promesas CUMPLIDAS pagado en ≤3 días por gestor (mayores, con ≥20 promesas)", efecto: "resorte", soloIntento2: true,
+          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: Math.round(velCump(x) * 10) / 10, texto: fmtPct1(velCump(x)) }; }) },
+        fuente: "gestores[].velocidad.pago03 / gestores[].cumplidas, mayor valor con guarda ≥20 promesas (ID, no nombre) (gmf.json)"
       };
     });
 
