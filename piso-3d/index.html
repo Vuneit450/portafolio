@@ -3089,7 +3089,7 @@ function texMedalla(n){
 /* ---------- 🏆 RANKING DE MINIJUEGOS (del mes) ----------
    Quién juega más y quién es el mejor en qué. Sale de los puntos guardados en el personaje de cada
    asesor (compartidos en el servidor). Los primeros lugares desbloquean objetos de la tienda. */
-var JG_MAX={quiz:25,llamada:10,masmenos:10,reto:15};
+var JG_MAX={quiz:25,llamada:10,masmenos:10,reto:15,mejordia:10,subebaja:10};
 var RK_CATS=[
   {k:'nivel',ic:'⭐',nom:'Nivel',d:'nivel y XP acumulada desde que empezó',min:1},
   {k:'activo',ic:'🔥',nom:'Más activos',d:'días que jugó este mes',min:1},
@@ -3097,6 +3097,8 @@ var RK_CATS=[
   {k:'quiz',ic:'🧠',nom:'Quiz',d:'promedio de aciertos (2+ partidas)',min:2},
   {k:'llamada',ic:'📞',nom:'Arma la llamada',d:'promedio (2+ partidas)',min:2},
   {k:'masmenos',ic:'📊',nom:'¿Más o menos?',d:'promedio (2+ partidas)',min:2},
+  {k:'mejordia',ic:'📅',nom:'El mejor día',d:'promedio de aciertos (2+ partidas)',min:2},
+  {k:'subebaja',ic:'📈',nom:'¿Sube o baja?',d:'promedio de aciertos (2+ partidas)',min:2},
   {k:'reto',ic:'⏱',nom:'Reto real',d:'promedio (2+ partidas)',min:2},
   {k:'vivo',ic:'🎮',nom:'En vivo',d:'victorias y podios en salas',min:1}];
 var RK_UI={cat:'puntos',amb:'camp'},RK_CACHE=null;
@@ -3121,7 +3123,7 @@ function rankingHtml(o,jefe){var camp=RK_UI.amb==='camp'&&o?o.isla:'',L=rankingD
   h+='<div class="sub" style="margin-top:6px">🎁 Premios: <b>🎮 Control gamer</b> (5 días jugados en el mes) · <b>🏅 Copa En vivo</b> (ganar una sala) · <b>📚 Libro del experto</b> (top 3 del piso en un juego) · <b>🥇 Medalla de campeón</b> (#1 en puntos de tu campaña) · <b>🎓 Diploma</b> (Nivel 4) · <b>🏟️ Trofeo de liga</b> (subir a Oro). Se compran en 🛍️ Tienda (tu QR).</div>';
   return h+'</div>'}
 function montarRanking(c,o,re){c.querySelectorAll('[data-rkc]').forEach(function(b){b.onclick=function(){RK_UI.cat=b.getAttribute('data-rkc');re()}});c.querySelectorAll('[data-rka]').forEach(function(b){b.onclick=function(){RK_UI.amb=b.getAttribute('data-rka');re()}});c.querySelectorAll('[data-retar]').forEach(function(b){b.onclick=function(){duelosRetar(o,b.getAttribute('data-retar'),b.getAttribute('data-juego'),re)}})} /* Pieza 2: botón ⚔️ Retar junto al ranking del juego */
-function topEnAlgo(o){return ['quiz','llamada','masmenos','reto','vivo'].some(function(k){var p=rkPos(o,k,'');return p&&p<=3})}
+function topEnAlgo(o){return ['quiz','llamada','masmenos','reto','mejordia','subebaja','vivo'].some(function(k){var p=rkPos(o,k,'');return p&&p<=3})}
 /* --- Niveles (experiencia acumulada) y ligas semanales (como Duolingo: los primeros suben, los últimos bajan) --- */
 var NIV_J=[[0,'Novato','🌱'],[60,'Aprendiz','📘'],[160,'Practicante','🎧'],[320,'Asesor','💬'],[540,'Asesor Pro','⚡'],[820,'Especialista','🎯'],[1180,'Experto','🧠'],[1620,'Mentor','🤝'],[2150,'Maestro','🏅'],[2800,'Leyenda','👑']];
 var LIGAS=[['Bronce','🥉','#b07a4a'],['Plata','🥈','#8d99a6'],['Oro','🥇','#e0a800'],['Zafiro','🔷','#2f6fd6'],['Rubí','♦️','#d1345b'],['Diamante','💎','#19b5c9']];
@@ -4035,6 +4037,296 @@ function credencialHtml(o){var a=o.aVivo||o.a,p=plantDe(o),G=GRUPOS.filter(funct
    números, las tipificaciones de su campaña y buenas prácticas de llamada.
    Dan puntos (máx. 60 al día) que se suman a sus monedas de la tienda. Se guardan
    en el servidor junto con su personaje, así el supervisor también los ve. */
+/* PIEZA 1 SERIE DIARIA B (2026-12-05): exposicion-juegos.js sha1 e85f0b0c inlinearo integro — ver parche-piso.md */
+/* Serie diaria Inter (via B) para los juegos «El mejor día» y «¿Sube o baja?»
+   PIEZA 1 de 3, serie diaria Inter via B (decision 3, 2026-12-04 13:00).
+   Staging: ~/workspace/decisiones-1204-grandes/pieza1-serie-diaria/
+   Nada de esto esta en el piso vivo todavia: es el modulo a inlinear en
+   piso-3d/index.html junto a los juegos (ver parche-piso.md).
+
+   Datos (todos ya los carga el piso; nada nuevo que pedir al servidor):
+   - DATA.serie_diaria_asesor (NUEVO, publicador fase 4): dia x asesor,
+     compacto [dia_idx, asesor_idx, at, dem, tmo_suma, espera_suma].
+     NS = 1 - dem/at ; TMO = tmo_suma/at. Sin esta serie el juego NO se
+     ofrece (null): historico.json NO es respaldo (viene de CALL_SOLO
+     embebida y en dic 2026 diverge +18,3 % del feed; jugar con esas
+     cifras contradiria la ficha del asesor).
+   - DATA.serie_diaria_equipo (NUEVO, publicador fase 4): variante por
+     equipo, mismo patron que TikTok/TP (serie_diaria en el JSON).
+   - TIP (datos/tipificaciones.json, ya lo carga cargarTip()): metrica
+     de tipificacion de «El mejor dia».
+   - AUX (datos/auxiliares.json, ya lo carga cargarAux()): comida/bano
+     propios por dia para «¿Sube o baja?». Se lee AUX.L DIRECTO (no
+     diasAux): diasAux respeta el PERIODO elegido y en modo mes solo
+     trae los dias del mes en curso (3 en diciembre); el juego necesita
+     la ventana completa. Mismo tratamiento que el Reto verificado:
+     solo los datos del asesor de la ficha abierta (o), nunca de otro.
+   - Semilla y azar: semillaDia(o) + rnd() del piso (mismos offsets
+     que TikTok: +11 mejor dia, +13 sube/baja). 5 rondas x 2 pts = 10
+     por juego (JG_MAX mejordia:10, subebaja:10).
+
+   Estilo ES5 como el resto del piso. Las funciones leen los globales
+   del piso (DATA, TIP, AUX, semillaDia, rnd, fechaCorta, mmss, n1);
+   en Node se prueban con esos globales como stubs (harness_js.cjs). */
+
+function mezclarSD(arr, r) {
+  arr = arr.slice();
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(r() * (i + 1)), t = arr[i];
+    arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+
+/* Decodifica serie_diaria_asesor (compacta) a {porLogin, asesores}.
+   porLogin: login en minusculas -> [{d, at, dem, ns, tmo, esp}]
+   ordenado por dia. ns en fraccion 0..1; tmo/esp en segundos (float);
+   esp null si la fila no trae espera_suma. */
+function decodificarSerieDiaria(serie) {
+  var out = {porLogin: {}, asesores: []};
+  if (!serie || !serie.dias || !serie.asesores || !serie.filas) return out;
+  var dias = serie.dias, porIdx = {};
+  serie.asesores.forEach(function (a, i) {
+    porIdx[i] = a;
+    (a.logins || [a.login]).forEach(function (l) {
+      out.porLogin[String(l || '').toLowerCase()] = [];
+    });
+  });
+  serie.filas.forEach(function (f) {
+    var d = dias[f[0]], a = porIdx[f[1]];
+    if (!d || !a) return;
+    var at = f[2], dem = f[3], tmoS = f[4], espS = f[5];
+    if (!(at > 0)) return;
+    var e = {d: d, at: at, dem: dem, ns: 1 - dem / at,
+             tmo: tmoS / at, esp: espS == null ? null : espS / at};
+    (a.logins || [a.login]).forEach(function (l) {
+      var L = out.porLogin[String(l || '').toLowerCase()];
+      if (L) L.push(e);
+    });
+  });
+  Object.keys(out.porLogin).forEach(function (l) {
+    out.porLogin[l].sort(function (x, y) {
+      return x.d < y.d ? -1 : x.d > y.d ? 1 : 0;
+    });
+  });
+  out.asesores = serie.asesores;
+  return out;
+}
+
+/* Serie personal del asesor de la ficha (o.aVivo || o.a): sus dias con
+   llamadas, NS y TMO. null si no hay serie o el asesor no tiene dias.
+   La identidad se resuelve por login (cualquiera de sus logins). */
+function seriePersonalDe(o) {
+  var a = (o && (o.aVivo || o.a)) || null;
+  if (!a || typeof DATA === 'undefined' || !DATA) return null;
+  var dec = decodificarSerieDiaria(DATA.serie_diaria_asesor);
+  var logins = (a.logins && a.logins.length ? a.logins : [a.login]);
+  var porDia = {};
+  for (var i = 0; i < logins.length; i++) {
+    var L = dec.porLogin[String(logins[i] || '').toLowerCase()];
+    if (L && L.length) {
+      L.forEach(function (e) { porDia[e.d] = e; });
+    }
+  }
+  // Un dia aparece una sola vez aunque el asesor tenga 2 logins
+  // fusionados (la fila ya trae el total fusionado; porDia[e.d] = e
+  // descarta el duplicado, que es identico).
+  var dias = Object.keys(porDia).sort().map(function (d) {
+    return porDia[d];
+  });
+  if (!dias.length) return null;
+  return dias;
+}
+
+/* Serie del equipo (un objeto por dia): [{d, at, dem, ns, tmo}].
+   ns en fraccion. null si no hay serie. */
+function serieEquipoDe() {
+  if (typeof DATA === 'undefined' || !DATA || !DATA.serie_diaria_equipo) {
+    return null;
+  }
+  return DATA.serie_diaria_equipo.map(function (r) {
+    return {d: r.dia, at: r.atendidas, dem: r.demoradas,
+            ns: r.ns == null ? null : r.ns / 100, tmo: r.tmo_seg};
+  }).filter(function (e) { return e.at > 0; });
+}
+
+/* Tipificaciones propias por dia: {tip: [{d, llamadas, tmo}]} con
+   tmo = TMO medio de esa tipificacion ese dia (segundos).
+   Suma los logins del asesor; solo dias con llamadas > 0. null si no
+   hay TIP o el asesor no tiene tipificaciones. */
+function tipificacionesDe(o) {
+  var a = (o && (o.aVivo || o.a)) || null;
+  if (!a || typeof TIP === 'undefined' || !TIP || !TIP.T) return null;
+  var logins = (a.logins && a.logins.length ? a.logins : [a.login])
+    .map(function (l) { return String(l || '').toLowerCase(); });
+  var porTip = {};
+  logins.forEach(function (l) {
+    var D = TIP.T[l] || {};
+    Object.keys(D).forEach(function (d) {
+      Object.keys(D[d]).forEach(function (tip) {
+        var v = D[d][tip];
+        var e = porTip[tip] || (porTip[tip] = {});
+        var x = e[d] || (e[d] = {d: d, llamadas: 0, tmoS: 0});
+        x.llamadas += v[0];
+        x.tmoS += v[1];
+      });
+    });
+  });
+  var out = {};
+  Object.keys(porTip).forEach(function (tip) {
+    var dias = Object.keys(porTip[tip]).sort().map(function (d) {
+      var x = porTip[tip][d];
+      return {d: d, llamadas: x.llamadas,
+              tmo: x.llamadas ? x.tmoS / x.llamadas : null};
+    }).filter(function (e) { return e.llamadas > 0; });
+    if (dias.length) out[tip] = dias;
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+/* Auxiliares propios por dia: [{d, comida, bano}] en minutos, orden
+   ascendente. Se lee AUX.L directo (ver nota del encabezado: diasAux
+   respeta el PERIODO y recortaria la ventana). null si no hay AUX. */
+function auxiliaresDe(o) {
+  var a = (o && (o.aVivo || o.a)) || null;
+  if (!a || typeof AUX === 'undefined' || !AUX || !AUX.L) return null;
+  var logins = (a.logins && a.logins.length ? a.logins : [a.login])
+    .map(function (l) { return String(l || '').toLowerCase(); });
+  var porDia = {};
+  logins.forEach(function (l) {
+    var D = AUX.L[l] || {};
+    Object.keys(D).forEach(function (d) {
+      var v = D[d];
+      var x = porDia[d] || (porDia[d] = {d: d, comida: 0, bano: 0});
+      x.bano += v[0] || 0;
+      x.comida += v[2] || 0;
+    });
+  });
+  var dias = Object.keys(porDia).sort().map(function (d) {
+    return porDia[d];
+  });
+  return dias.length ? dias : null;
+}
+
+var SD_METRICAS = [
+  {k: 'at', et: 'llamadas',
+   f: function (v) { return String(Math.round(v)); }},
+  {k: 'ns', et: 'nivel de servicio',
+   f: function (v) { return n1(v * 100) + ' %'; }},
+  {k: 'tmo', et: 'TMO',
+   f: function (v) { return mmss(v); }}
+];
+
+/* 📅 El mejor día (mejordia, máx 10 = 5×2): 5 rondas; 3 fechas de TU
+   serie personal con valores distintos de la métrica; gana la fecha
+   con el valor mayor. Métricas: llamadas, NS, TMO + la tipificación
+   con más llamadas (si da 3 días distintos). Si una métrica no da 3
+   valores distintos se prueba con la siguiente; si ninguna da, el
+   juego no se ofrece (null) en vez de inventar. Misma forma de ronda
+   que TikTok: {m, ops:[{et, v, d}], ok}. */
+function rondasMejorDia(o) {
+  var sd = seriePersonalDe(o);
+  if (!sd || sd.length < 3) return null;
+  var mets = SD_METRICAS.slice();
+  var tips = tipificacionesDe(o);
+  if (tips) {
+    var top = Object.keys(tips).map(function (tip) {
+      var tot = tips[tip].reduce(function (t, e) {
+        return t + e.llamadas;
+      }, 0);
+      return {tip: tip, dias: tips[tip], tot: tot};
+    }).filter(function (x) {
+      var vals = {};
+      x.dias.forEach(function (e) { vals[e.llamadas] = 1; });
+      return Object.keys(vals).length >= 3;
+    }).sort(function (x, y) { return y.tot - x.tot; }).slice(0, 3);
+    top.forEach(function (x) {
+      mets.push({k: 'tip:' + x.tip, et: 'llamadas de «' + x.tip + '»',
+                 tip: x.tip, dias: x.dias,
+                 f: function (v) { return String(Math.round(v)); }});
+    });
+  }
+  var r = rnd(semillaDia(o) + 11);
+  mets = mezclarSD(mets, r);
+  var rondas = [];
+  for (var k = 0; k < 5; k++) {
+    var ok = null;
+    for (var mi = 0; mi < mets.length && !ok; mi++) {
+      var m = mets[(k + mi) % mets.length], guard = 0;
+      var lista = m.dias || sd;
+      while (guard++ < 60 && !ok) {
+        var a = lista[Math.floor(r() * lista.length)],
+            b = lista[Math.floor(r() * lista.length)],
+            c = lista[Math.floor(r() * lista.length)];
+        if (a === b || b === c || a === c) continue;
+        var va = m.k.indexOf('tip:') === 0 ? a.llamadas : a[m.k],
+            vb = m.k.indexOf('tip:') === 0 ? b.llamadas : b[m.k],
+            vc = m.k.indexOf('tip:') === 0 ? c.llamadas : c[m.k];
+        if (va == null || vb == null || vc == null ||
+            va === vb || vb === vc || va === vc) continue;
+        var ops = [{et: fechaCorta(a.d), v: va, d: a.d},
+                   {et: fechaCorta(b.d), v: vb, d: b.d},
+                   {et: fechaCorta(c.d), v: vc, d: c.d}];
+        var mx = 0, q;
+        for (q = 1; q < 3; q++) if (ops[q].v > ops[mx].v) mx = q;
+        ok = {m: m, ops: ops, ok: mx};
+      }
+    }
+    if (!ok) return null;
+    rondas.push(ok);
+  }
+  return rondas;
+}
+
+/* 📈 ¿Sube o baja? (subebaja, máx 10 = 5×2): 5 rondas; dos días
+   consecutivos CON DATOS (entradas seguidas de la lista, se muestran
+   ambas fechas) y una métrica; ¿subió, bajó o quedó igual? El empate
+   es respuesta válida («Igual»). Métricas: llamadas, NS, TMO +
+   comida y baño propios (minutos, de AUX.L). Misma forma de ronda que
+   TikTok: {m, de, a, va, vb, dir}. */
+function rondasSubeBaja(o) {
+  var sd = seriePersonalDe(o);
+  if (!sd || sd.length < 2) return null;
+  var mets = SD_METRICAS.map(function (m) {
+    return {k: m.k, et: m.et, f: m.f, lista: sd};
+  });
+  var aux = auxiliaresDe(o);
+  if (aux && aux.length >= 2) {
+    mets.push({k: 'comida', et: 'comida', lista: aux,
+               f: function (v) { return Math.round(v) + ' min'; }});
+    mets.push({k: 'bano', et: 'baño', lista: aux,
+               f: function (v) { return Math.round(v) + ' min'; }});
+  }
+  var disp = mets.filter(function (m) { return m.lista.length >= 2; });
+  if (!disp.length) return null;
+  var r = rnd(semillaDia(o) + 13);
+  disp = mezclarSD(disp, r);
+  var rondas = [];
+  for (var k = 0; k < 5; k++) {
+    var m = disp[k % disp.length], lista = m.lista;
+    var i = Math.floor(r() * (lista.length - 1));
+    var a = lista[i], b = lista[i + 1];
+    var va = a[m.k], vb = b[m.k];
+    if (va == null || vb == null) return null;
+    rondas.push({m: m, de: a.d, a: b.d, va: va, vb: vb,
+                 dir: vb > va ? 'subio' : vb < va ? 'bajo' : 'igual'});
+  }
+  return rondas;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    mezclarSD: mezclarSD,
+    decodificarSerieDiaria: decodificarSerieDiaria,
+    seriePersonalDe: seriePersonalDe,
+    serieEquipoDe: serieEquipoDe,
+    tipificacionesDe: tipificacionesDe,
+    auxiliaresDe: auxiliaresDe,
+    rondasMejorDia: rondasMejorDia,
+    rondasSubeBaja: rondasSubeBaja,
+    SD_METRICAS: SD_METRICAS
+  };
+}
 var JUEGO_TOPE=60;
 /* --- Pieza 2 (2026-12-05): Duelos 1 a 1 + E1 ligas + E2 torneo + E3 avisos ---
    Cliente de /api/piso/duelos, /api/piso/ligas/cierre, /api/piso/torneo y
@@ -4241,7 +4533,9 @@ function juegosHtml(o){var j=juegoDe(o),hoy=(j.dias||{})[hoyISO()]||0;
     it('quiz','🧠','Quiz de la operación','5 preguntas de metas, tus números y tu campaña',25)+
     it('llamada','📞','Arma la llamada perfecta','Ordena los pasos de una buena llamada',10)+
     it('masmenos','⏱','¿Tarda más o menos?','Adivina qué tipificación toma más tiempo',10)+
-    it('reto','✅','Reto verificado','Comida y baño en meta según tu último día con datos reales',15)+'<button class="jg" data-jgl><span class="jgI">🎲</span><span><b>Más juegos: solo, por turnos o contra bots</b><small>Trivia, casos, ahorcado, procesos y ¿quién es quién?</small></span><span class="jgP">+10</span></button></div><div id="jgLiga"></div>'; /* F-W1 C5: no era «de ayer»: usa el último día con comida registrada y el mensaje ya da su fecha real */
+    it('reto','✅','Reto verificado','Comida y baño en meta según tu último día con datos reales',15)+
+    it('mejordia','📅','El mejor día','¿Qué día tuviste más llamadas, NS o TMO?',10)+
+    it('subebaja','📈','¿Sube o baja?','¿Tu día subió o bajó respecto al anterior?',10)+'<button class="jg" data-jgl><span class="jgI">🎲</span><span><b>Más juegos: solo, por turnos o contra bots</b><small>Trivia, casos, ahorcado, procesos y ¿quién es quién?</small></span><span class="jgP">+10</span></button></div><div id="jgLiga"></div>'; /* F-W1 C5: no era «de ayer»: usa el último día con comida registrada y el mensaje ya da su fecha real */
   return h}
 function montarJuegos(o,c){
   cargarTip().then(function(){},function(){});
@@ -4270,6 +4564,18 @@ function montarJuegos(o,c){
         Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(bb){bb.onclick=function(){var el=bb.getAttribute('data-mm')==='0'?x:y,otro=el===x?y:x,ok=el.tmo>=otro.tmo;if(ok)bien2++;
           Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(z){z.disabled=true});bb.className=ok?'bien':'mal';
           $('jgEx').innerHTML='<p>'+(ok?'✅ ':'❌ ')+'«'+esc(x.k)+'» '+mmss(x.tmo)+' · «'+esc(y.k)+'» '+mmss(y.tmo)+'</p><button class="mini" id="jgSig">Siguiente ›</button>';$('jgSig').onclick=function(){k++;ronda()}}})};ronda()}
+    if(id==='mejordia'){var R=rondasMejorDia(o);if(!R){Z.innerHTML='<p class="sub">Aún no hay suficientes días con datos para este juego (necesita 3 días con llamadas).</p>';return}
+      var i=0,bien=0;var paso=function(){if(i>=R.length)return fin('mejordia',bien*2,bien+' de '+R.length+' aciertos');var r=R[i];
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(i+1)+' de '+R.length+'</small><b>¿Qué día tuviste más '+r.m.et+'?</b>'+r.ops.map(function(x,k){return '<button data-op="'+k+'">'+x.et+'</button>'}).join('')+'<div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(bb){bb.onclick=function(){var k2=+bb.getAttribute('data-op'),ok=k2===r.ok;if(ok)bien++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(z){z.disabled=true;if(+z.getAttribute('data-op')===r.ok)z.className='bien';else if(z===bb)z.className='mal'});
+          $('jgEx').innerHTML='<p>'+(ok?'✅ ¡Correcto! ':'❌ ')+r.ops.map(function(x){return x.et+' · '+r.m.f(x.v)}).join(' · ')+'</p><button class="mini" id="jgSig">'+(i+1<R.length?'Siguiente ›':'Ver resultado')+'</button>';$('jgSig').onclick=function(){i++;paso()}}})};paso()}
+    if(id==='subebaja'){var S=rondasSubeBaja(o);if(!S){Z.innerHTML='<p class="sub">Aún no hay suficientes días con datos para este juego (necesita 2 días con datos).</p>';return}
+      var j=0,bienS=0;var rondaS=function(){if(j>=S.length)return fin('subebaja',bienS*2,bienS+' de '+S.length+' aciertos');var s=S[j];
+        Z.innerHTML='<div class="jgQ"><small>Ronda '+(j+1)+' de '+S.length+'</small><b>Tu '+s.m.et+' de '+fechaCorta(s.de)+' a '+fechaCorta(s.a)+': ¿subió, bajó o quedó igual?</b><button data-sb="subio">📈 Subió</button><button data-sb="bajo">📉 Bajó</button><button data-sb="igual">➡️ Igual</button><div id="jgEx"></div></div>';
+        Array.prototype.forEach.call(Z.querySelectorAll('[data-sb]'),function(bb){bb.onclick=function(){var ok=bb.getAttribute('data-sb')===s.dir;if(ok)bienS++;
+          Array.prototype.forEach.call(Z.querySelectorAll('[data-sb]'),function(z){z.disabled=true;if(z.getAttribute('data-sb')===s.dir)z.className='bien';else if(z===bb)z.className='mal'});
+          $('jgEx').innerHTML='<p>'+(ok?'✅ ¡Correcto! ':'❌ ')+fechaCorta(s.de)+' · '+s.m.f(s.va)+' → '+fechaCorta(s.a)+' · '+s.m.f(s.vb)+'</p><button class="mini" id="jgSig">'+(j+1<S.length?'Siguiente ›':'Ver resultado')+'</button>';$('jgSig').onclick=function(){j++;rondaS()}}})};rondaS()}
     if(id==='reto'){cargarAux().then(function(){var L=diasAux(o),u=L.filter(function(x){return x.d<hoyISO()&&x.cN>0})[0]; /* último día completo con comida registrada */if(!u){Z.innerHTML='<p class="sub">Aún no hay datos de tus auxiliares.</p>';return}
       var okC=u.comida<=45,okB=u.bano<=10,p=(okC?8:0)+(okB?7:0);fin('reto',p,'Tu último día ('+fechaDia(u.d)+'): comida '+Math.round(u.comida)+' min '+(okC?'✅':'❌ (meta 45)')+' · baño '+Math.round(u.bano)+' min '+(okB?'✅':'❌ (meta 10)'))})}
   }})}
@@ -6503,7 +6809,7 @@ function cargar(){
     clearTimeout(timerCarga);timerCarga=setTimeout(cargar,Math.max(5,+d.cadenciaMinutos||60)*60000);
   }).catch(errorCarga);
 }
-window.__pisoAPI={THREE:THREE,scene:scene,mundo:mundo,agentes:agentes,ANIM:ANIM,ROOM:ROOM,AW:AW,ISLAS:ISLAS,ponerObjetos:ponerObjetos,avatarDe2:avatarDe2,matC:matC,etiqueta:etiqueta};
+window.__pisoAPI={THREE:THREE,scene:scene,mundo:mundo,agentes:agentes,ANIM:ANIM,ROOM:ROOM,AW:AW,ISLAS:ISLAS,ponerObjetos:ponerObjetos,avatarDe2:avatarDe2,matC:matC,etiqueta:etiqueta,get DATA(){return DATA},get HIST(){return HIST},get TIP(){return TIP},get AUX(){return AUX}};
 /* W11 (estrés nocturno): gancho de pruebas — expone el generador de planes y la ficha para verificación automatizada. No cambia ningún comportamiento; mismo patrón que window.__festejar («para probar»). */
 window.__W11={planAccion:planAccion,ficha:ficha,abrirMando:abrirMando,banderas:banderas,grupoDe:grupoDe,logros:logros,subirHtml:subirHtml,planAsesor:planAsesor,diagnosticoAsesor:diagnosticoAsesor,tmoExceso:tmoExceso,histResumen:histResumen,fcrFaltan:fcrFaltan,cargarTip:cargarTip,cargarAux:cargarAux,cargarHist:cargarHist,hoyCDMX:hoyCDMX,mmss:mmss,n1:n1,verFicha:function(i,t){fichaVista.tab=t||'resumen';ficha(i)},get DATA(){return DATA},get AUX(){return AUX},get TIP(){return TIP},get HIST(){return HIST},get agentes(){return agentes},get PERIODO(){return PERIODO}};
 cargar();
