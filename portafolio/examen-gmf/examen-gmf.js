@@ -46,9 +46,11 @@
  *  Misiones §4.5 (gmf.md): cumplimiento ≥80 %, recuperación ≥75 %,
  *  vencido ≤20 % del prometido. Velocidad (≤3 d) y parciales ya se
  *  preguntan desde el publicador v2 (v1.3.0, hallazgo H6). Ojo con el
- *  denominador: el examen pregunta los % sobre PROMESAS y lo dice en
- *  cada texto (2.883 de 5.582 = 51,6 % en ≤3 días), sin mezclarlo con
- *  los umbrales de misión del libro (≤3 d ≥78,5 %, parciales ≤8,3 %).
+ *  denominador (D1, estándar unificado): la velocidad se pregunta
+ *  sobre PAGOS y lo dice en cada texto (6.083 de 10.014 = 60,7 % en
+ *  ≤3 días, vivo 5 dic 16:47); los estados (parciales, vigentes,
+ *  cumplidas) se preguntan sobre PROMESAS, sin mezclarlo con los
+ *  umbrales de misión del libro (≤3 d ≥78,5 %, parciales ≤8,3 %).
  *
  * Interfaz (window.GMF_EXAMEN):
  *  - generarPreguntas(datosGMF[, {excluir} | mapaClaves]) → [5 preguntas]
@@ -99,7 +101,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.3.0";
+  var VERSION = "1.3.1";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -708,29 +710,32 @@
            y en la ronda 2 aparecen las v2. Cada respuesta se recalcula
            desde el JSON que se pasa y cita su fuente; si falta el campo,
            la candidata devuelve null y el pool sigue en 11 (sin romper
-           JSON v1 viejos). Denominador explícito en cada texto: las
-           velocidades y los estados se miden sobre PROMESAS. */
+           JSON v1 viejos). Denominador explícito en cada texto: la
+           velocidad se mide sobre PAGOS (D1, estándar unificado:
+           pago03/pagos) y los estados sobre PROMESAS. */
     add("velocidad-pago03", "velocidad", 48, function () {
       var v = tot.velocidad;
-      if (!v || v.pago03 == null || !(t.promesas > 0)) return null;
-      var p03 = v.pago03 / t.promesas * 100;
-      var p47 = v.pago47 != null ? v.pago47 / t.promesas * 100 : null;
-      var p815 = v.pago815 != null ? v.pago815 / t.promesas * 100 : null;
-      var p16p = v.pago16p != null ? v.pago16p / t.promesas * 100 : null;
+      if (!v || v.pago03 == null || !(tot.pagos > 0)) return null;
+      var p03 = v.pago03 / tot.pagos * 100;
+      var p47 = v.pago47 != null ? v.pago47 / tot.pagos * 100 : null;
+      var p815 = v.pago815 != null ? v.pago815 / tot.pagos * 100 : null;
+      var p16p = v.pago16p != null ? v.pago16p / tot.pagos * 100 : null;
+      var pParc = tot.parciales != null ? tot.parciales / tot.pagos * 100 : null;
       return {
-        texto: "¿Qué % de las promesas se pagó en 3 días o menos?",
+        texto: "¿Qué % de los pagos se hizo en 3 días o menos?",
         correctaTexto: fmtPct1(p03),
         distractores: completarDistractores(fmtPct1(p03),
-          [p47 != null ? fmtPct1(p47) : null, p815 != null ? fmtPct1(p815) : null, p16p != null ? fmtPct1(p16p) : null], fmtPct1),
-        explicacion: "De las " + fmtInt(t.promesas) + " promesas, " + fmtInt(v.pago03) + " se pagaron en ≤3 días = " + fmtPct1(p03) + ". Las demás tardaron más: 4 a 7 días " + (p47 != null ? fmtPct1(p47) : "sin dato") + " · 8 a 15 días " + (p815 != null ? fmtPct1(p815) : "sin dato") + " · 16 días o más " + (p16p != null ? fmtPct1(p16p) : "sin dato") + ".",
-        grafico: { tipo: "barras", titulo: "Velocidad de pago: % de promesas por días hasta el pago", efecto: "escalonado", soloIntento2: true,
+          [p47 != null ? fmtPct1(p47) : null, p815 != null ? fmtPct1(p815) : null, p16p != null ? fmtPct1(p16p) : null, pParc != null ? fmtPct1(pParc) : null], fmtPct1),
+        explicacion: "De los " + fmtInt(tot.pagos) + " pagos, " + fmtInt(v.pago03) + " se hicieron en ≤3 días = " + fmtPct1(p03) + ". Las demás: 4 a 7 días " + (p47 != null ? fmtPct1(p47) : "sin dato") + " · 8 a 15 días " + (p815 != null ? fmtPct1(p815) : "sin dato") + " · 16 días o más " + (p16p != null ? fmtPct1(p16p) : "sin dato") + " · parciales " + (pParc != null ? fmtPct1(pParc) : "sin dato") + ".",
+        grafico: { tipo: "barras", titulo: "Velocidad de pago: % de pagos por días hasta el pago", efecto: "escalonado", soloIntento2: true,
           filas: [
             { etiqueta: "≤3 días", valor: Math.round(p03 * 10) / 10, texto: fmtPct1(p03) },
             { etiqueta: "4 a 7 días", valor: p47 != null ? Math.round(p47 * 10) / 10 : 0, texto: p47 != null ? fmtPct1(p47) : "sin dato" },
             { etiqueta: "8 a 15 días", valor: p815 != null ? Math.round(p815 * 10) / 10 : 0, texto: p815 != null ? fmtPct1(p815) : "sin dato" },
-            { etiqueta: "16 días o más", valor: p16p != null ? Math.round(p16p * 10) / 10 : 0, texto: p16p != null ? fmtPct1(p16p) : "sin dato" }
+            { etiqueta: "16 días o más", valor: p16p != null ? Math.round(p16p * 10) / 10 : 0, texto: p16p != null ? fmtPct1(p16p) : "sin dato" },
+            { etiqueta: "Parciales", valor: pParc != null ? Math.round(pParc * 10) / 10 : 0, texto: pParc != null ? fmtPct1(pParc) : "sin dato" }
           ] },
-        fuente: "totales.velocidad.pago03 / totales.promesas (gmf.json)"
+        fuente: "totales.velocidad.pago03 / totales.pagos (gmf.json)"
       };
     });
 
@@ -794,19 +799,20 @@
     });
 
     add("gestor-mas-rapido", "gestor", 40, function () {
-      var conVel = conGuarda.filter(function (x) { return x.velocidad && x.velocidad.pago03 != null && x.pctCumplidas03 != null; });
+      var conVel = conGuarda.filter(function (x) { return x.velocidad && x.velocidad.pago03 != null && x.pagos > 0; });
       if (conVel.length < 4) return null;
-      var orden = conVel.slice().sort(function (a, b) { return (b.pctCumplidas03 - a.pctCumplidas03) || String(a.id || "").localeCompare(String(b.id || "")); });
+      var velPagos = function (x) { return x.velocidad.pago03 / x.pagos * 100; };
+      var orden = conVel.slice().sort(function (a, b) { return (velPagos(b) - velPagos(a)) || String(a.id || "").localeCompare(String(b.id || "")); });
       var top = orden.slice(0, 4);
       return {
-        texto: "Con 20 promesas o más, ¿qué gestor (ID) cobra más rápido (mayor % de sus promesas pagado en 3 días o menos)?",
+        texto: "Con 20 promesas o más, ¿qué gestor (ID) cobra más rápido (mayor % de sus pagos hecho en 3 días o menos)?",
         correctaTexto: idGestor(top[0]),
         distractores: [idGestor(top[1]), idGestor(top[2]), idGestor(top[3])],
-        correctas: empatadosEnExtremo(orden, function (x) { return x.pctCumplidas03; }),
-        explicacion: "El gestor " + idGestor(top[0]) + " pagó en ≤3 días el " + fmtPct1(top[0].pctCumplidas03) + " de sus promesas (" + fmtInt(top[0].velocidad.pago03) + " de " + fmtInt(top[0].promesas) + "), el mayor entre los de 20 promesas o más.",
-        grafico: { tipo: "barras", titulo: "% de promesas pagado en ≤3 días por gestor (mayores, con ≥20 promesas)", efecto: "resorte", soloIntento2: true,
-          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: x.pctCumplidas03, texto: fmtPct1(x.pctCumplidas03) }; }) },
-        fuente: "gestores[].pctCumplidas03, mayor valor con guarda ≥20 promesas (ID, no nombre) (gmf.json)"
+        correctas: empatadosEnExtremo(orden, velPagos),
+        explicacion: "El gestor " + idGestor(top[0]) + " hizo en ≤3 días el " + fmtPct1(velPagos(top[0])) + " de sus pagos (" + fmtInt(top[0].velocidad.pago03) + " de " + fmtInt(top[0].pagos) + "), el mayor entre los de 20 promesas o más.",
+        grafico: { tipo: "barras", titulo: "% de pagos hecho en ≤3 días por gestor (mayores, con ≥20 promesas)", efecto: "resorte", soloIntento2: true,
+          filas: top.map(function (x) { return { etiqueta: "Gestor " + idGestor(x), valor: Math.round(velPagos(x) * 10) / 10, texto: fmtPct1(velPagos(x)) }; }) },
+        fuente: "gestores[].velocidad.pago03 / gestores[].pagos, mayor valor con guarda ≥20 promesas (ID, no nombre) (gmf.json)"
       };
     });
 
