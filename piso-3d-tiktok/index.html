@@ -1060,11 +1060,11 @@ function construir(data){
    (llamadas / (4.000 × 0)) y NO cuenta en el promedio: se recalcula aquí
    desde por_asesor y se sobrescribe el KPI y el cumplimiento por canal
    (BNPL M1 63,8 % → 67,6 %; PL M1 y BNPL M2 no cambian). La cifra de
-   llamadas que faltan para el 70 % (40.326) YA NO se calcula: metasDe()
-   muestra el hueco en puntos hacia el 70 % (decisión #8, 2026-12-05),
+   La cifra de llamadas que faltan para la meta (40.326 con la meta 70 %) YA NO se calcula: metasDe()
+   muestra el hueco en puntos hacia el 80 % (decisión #8, 2026-12-05; meta del equipo 80 % desde 2026-12-06),
    no en llamadas. Los tres umbrales de TikTok son distintos y no se
    mezclan: estado «Cerca o en meta» ≥ 20 % (publicador, D8), meta del
-   equipo 70 % (libro) y semáforo ámbar desde 80 % (J3). */
+   equipo 80 % (decisión Jonathan 2026-12-06; igualada al semáforo) y semáforo ámbar desde 80 % (J3). */
 function promedioCumplimiento(lista){
   var s=0,n=0;
   (lista||[]).forEach(function(a){
@@ -1521,7 +1521,7 @@ $('fPer').onchange=function(){aplicarPeriodo(this.value)};
    huecos con fórmula VERIFICADA en el JSON de TikTok:
    - Cumplimiento = llamadas / (4.000 × días con llamadas), tope 100 %
      (verificado asesor por asesor: 84,1 % con 53.842/64.000). Para el
-     70 % faltan 2.800 × días − llamadas.
+     80 % faltan 3.200 × días − llamadas.
    - Conexión = contestadas / llamadas (verificado: 3,12 % con
      1.679/53.842). Para el 4,0 % faltan 0,04 × llamadas − contestadas.
    - Pago/hora: hueco en $/h contra el 5.º lugar (UMBRAL.pago5).
@@ -1533,15 +1533,15 @@ function metasDe(o){
   var a=o.a,out=[];
   if(!a||a.sinDatos||!esElegible(a))return out;
   var dias=a.dias||0,llam=a.llamadas||0;
-  if(a.cumplimiento!=null&&a.cumplimiento<70&&dias>0){
+  if(a.cumplimiento!=null&&a.cumplimiento<80&&dias>0){
     /* D8 (decisión #8, 2026-12-05): el hueco hacia la meta del equipo se
-       muestra en PUNTOS (70 − cumplimiento), no en llamadas: la meta 70 %
-       es un umbral en % (70 % = 2.800 llamadas/día) y el hueco absoluto en
-       llamadas crece 2.800 por día trabajado, así que no es una meta fija.
+       muestra en PUNTOS (80 − cumplimiento), no en llamadas: la meta 80 %
+       es un umbral en % (80 % = 3.200 llamadas/día) y el hueco absoluto en
+       llamadas crece 3.200 por día trabajado, así que no es una meta fija.
        No confundir con «Cerca o en meta» (estado del publicador, ≥ 20 %)
        ni con el semáforo (ámbar desde 80 %, J3). 0 días: sin meta, como
        la media del equipo. */
-    out.push({ic:'📞',t:'Subir tu cumplimiento a 70 %',ins:'Meta del equipo',hoy:n1(a.cumplimiento)+' %',meta:'70 %',prog:Math.max(0,Math.min(1,a.cumplimiento/70)),accion:'Te faltan <b>'+n1(70-a.cumplimiento)+' puntos</b> para llegar al 70 % (meta del equipo · hoy '+n1(a.cumplimiento)+' % · 70 % = 2.800 llamadas/día).',peso:70-a.cumplimiento});
+    out.push({ic:'📞',t:'Subir tu cumplimiento a 80 %',ins:'Meta del equipo',hoy:n1(a.cumplimiento)+' %',meta:'80 %',prog:Math.max(0,Math.min(1,a.cumplimiento/80)),accion:'Te faltan <b>'+n1(80-a.cumplimiento)+' puntos</b> para llegar al 80 % (meta del equipo · hoy '+n1(a.cumplimiento)+' % · 80 % = 3.200 llamadas/día).',peso:80-a.cumplimiento});
   }
   if(a.conexion!=null&&a.conexion<4&&llam>0){
     var needC=Math.max(1,Math.ceil(llam*0.04-(a.contestadas||0)));
@@ -1591,7 +1591,7 @@ function ficha(i){
       h+='<div class="mini4">'+[['Llamadas',fmt(a.llamadas)],['Cumplimiento',n1(a.cumplimiento)+' %'],['Conexión',n1(a.conexion)+' %'],['Monto',fmtMoney(a.monto)]].map(function(x){return '<div><small>'+x[0]+'</small><b>'+x[1]+'</b></div>'}).join('')+'</div>';
       /* Tres escalas distintas en una línea (D8/J3): el semáforo es ámbar
          desde 80 %, el estado «Cerca o en meta» es ≥ 20 % (publicador) y
-         la meta del equipo es 70 % (se ve en «Tu siguiente meta» abajo).
+         la meta del equipo es 80 % (se ve en «Tu siguiente meta» abajo).
          Sin los cortes entre paréntesis, un asesor en rojo se lee como
          «cerca de meta» y en rojo a la vez. */
       h+='<div class="ev" style="margin:6px 0">● <b style="color:'+a.sem.color+'">'+a.sem.label+'</b> (semáforo: ámbar desde 80 %) · '+n1(a.cumplimiento)+' % de meta · '+(a.estadoMeta||'sin dato')+' (estado: desde 20 %)</div>';
@@ -1878,8 +1878,8 @@ function n1(x){return x==null?'—':String(Math.round(x*10)/10).replace('.',',')
 function armarTips(d){
   var k={};(d.kpis||[]).forEach(function(x){k[x.id]=x.valor});
   var pc=d.por_canal||[],sd=(d.serie_diaria||[]).filter(function(s){return s.llamadas>0});
-  TIPS.push(['¿Qué es el cumplimiento de meta?','Cumplimiento = llamadas ÷ (4.000 × días con llamadas), tope 100 %. Meta del equipo 70 %. Hoy vamos en '+n1(k.cumplimiento_meta)+' %.']);
-  TIPS.push(['Estado: cerca o en meta','«Cerca o en meta» es el estado del publicador: cumplimiento ≥ 20 %. No es la meta del equipo (70 %) ni el semáforo (ámbar desde 80 %). Hoy '+(d.por_asesor||[]).filter(function(a){return a.cumplimiento>=20}).length+' de '+(d.por_asesor||[]).length+' están cerca o en meta.']);
+  TIPS.push(['¿Qué es el cumplimiento de meta?','Cumplimiento = llamadas ÷ (4.000 × días con llamadas), tope 100 %. Meta del equipo 80 %. Hoy vamos en '+n1(k.cumplimiento_meta)+' %.']);
+  TIPS.push(['Estado: cerca o en meta','«Cerca o en meta» es el estado del publicador: cumplimiento ≥ 20 %. No es la meta del equipo (80 %) ni el semáforo (ámbar desde 80 %). Hoy '+(d.por_asesor||[]).filter(function(a){return a.cumplimiento>=20}).length+' de '+(d.por_asesor||[]).length+' están cerca o en meta.']);
   if(sd.length>=2){var u=sd[sd.length-1],p=sd[sd.length-2];TIPS.push(['Último día con llamadas','El '+u.fecha+': '+fmt(u.llamadas)+' llamadas y conexión de '+n1(u.conexion)+' % (el día anterior: '+fmt(p.llamadas)+' llamadas, '+n1(p.conexion)+' %).'])}
   if(pc.length){var mejor=pc.slice().sort(function(a,b){return b.cumplimiento_meta-a.cumplimiento_meta})[0],peor=pc.slice().sort(function(a,b){return a.cumplimiento_meta-b.cumplimiento_meta})[0];
     TIPS.push(['Canal con más cumplimiento',mejor.canal+' lleva '+n1(mejor.cumplimiento_meta)+' % de cumplimiento con '+fmt(mejor.llamadas)+' llamadas. ¡Aplausos! 👏']);
@@ -2119,7 +2119,7 @@ $('fCampana').onchange=function(){try{localStorage.setItem('piso.camp',this.valu
 
 /* ================= CENTRO DE MANDO DEL SUPERVISOR =================
    Juego para quien usa el tablero. Todo sale del JSON de TikTok y de
-   las metas propias del tablero (cumplimiento de meta 70 %, conexión
+   las metas propias del tablero (cumplimiento de meta 80 %, conexión
    4,0 %, efectividad de promesas 50 %, tasa de recuperación 10 %).
    XP: misión del equipo cumplida = 100, alerta revisada = 25
    (guardado en este navegador). */
@@ -2144,7 +2144,7 @@ function banderas(o){
 function esMentor(o){var a=o.a,med=percentil(agentes.map(function(q){return q.a.contestadas}),.5);return esElegible(a)&&(a.contestadas||0)>=Math.max(10,med)&&puntosAsesor(a)>=2&&!banderas(o).length}
 function dolores(){
   var d=DATA,ex=d.extras||{},out=[],pc=d.por_canal||[];
-  pc.filter(function(c){return c.cumplimiento_meta<70}).forEach(function(c){out.push({id:'cum-'+c.canal,sev:c.cumplimiento_meta<20?'alta':'media',ic:'📞',t:c.canal+': cumplimiento de meta en '+n1(c.cumplimiento_meta)+' %',p:'Debajo de la meta del equipo (70 %). '+fmt(c.llamadas)+' llamadas, '+fmt(c.contestadas)+' contestadas.',ev:'Conexión '+n1(c.conexion)+' % · efectividad '+n1(c.efectividad_promesas)+' %',camp:c.canal,met:'cum'})});
+  pc.filter(function(c){return c.cumplimiento_meta<80}).forEach(function(c){out.push({id:'cum-'+c.canal,sev:c.cumplimiento_meta<20?'alta':'media',ic:'📞',t:c.canal+': cumplimiento de meta en '+n1(c.cumplimiento_meta)+' %',p:'Debajo de la meta del equipo (80 %). '+fmt(c.llamadas)+' llamadas, '+fmt(c.contestadas)+' contestadas.',ev:'Conexión '+n1(c.conexion)+' % · efectividad '+n1(c.efectividad_promesas)+' %',camp:c.canal,met:'cum'})});
   var k={};(d.kpis||[]).forEach(function(x){k[x.id]=x.valor});
   if(k.conexion!=null&&k.conexion<4)out.push({id:'conexion',sev:k.conexion<3?'alta':'media',ic:'📶',t:'Conexión del equipo en '+n1(k.conexion)+' %',p:'La meta es 4,0 %. Cada llamada contestada suma: con 4.000 llamadas/día por asesor, cada punto de conexión son miles de conversaciones.',ev:'Meta 4,0 % · '+fmt(k.llamadas)+' llamadas'});
   if(k.efectividad_promesas!=null&&k.efectividad_promesas<50)out.push({id:'efectividad',sev:'media',ic:'🤝',t:'Efectividad de promesas en '+n1(k.efectividad_promesas)+' %',p:'La meta es 50 %. '+fmt(k.promesas)+' promesas en el periodo; las que no se cumplen son trabajo perdido.',ev:'Meta 50 %'});
@@ -2161,7 +2161,7 @@ function kpisRiesgo(){
   var d=DATA,ex=d.extras||{},k={};(d.kpis||[]).forEach(function(x){k[x.id]=x.valor});
   var out=[];
   function f(nom,val,txt,estado,meta,nota){out.push({nom:nom,val:val,txt:txt,estado:estado,meta:meta,nota:nota})}
-  f('Cumplimiento de meta',k.cumplimiento_meta,n1(k.cumplimiento_meta)+' %',k.cumplimiento_meta>=70?'ok':k.cumplimiento_meta>=60?'vigilar':'riesgo','Meta del equipo 70 %','');
+  f('Cumplimiento de meta',k.cumplimiento_meta,n1(k.cumplimiento_meta)+' %',k.cumplimiento_meta>=80?'ok':k.cumplimiento_meta>=60?'vigilar':'riesgo','Meta del equipo 80 %','');
   f('% conexión',k.conexion,n1(k.conexion)+' %',k.conexion>=4?'ok':k.conexion>=3?'vigilar':'riesgo','Meta 4,0 %','');
   f('Efectividad de promesas',k.efectividad_promesas,n1(k.efectividad_promesas)+' %',k.efectividad_promesas>=50?'ok':k.efectividad_promesas>=40?'vigilar':'riesgo','Meta 50 %','');
   f('Monto recuperado',k.monto_recuperado,fmtMoney(k.monto_recuperado),'ok','Sin meta en el libro','De '+fmt(k.promesas)+' promesas');
@@ -2169,7 +2169,7 @@ function kpisRiesgo(){
   var ult=sd.length?sd[sd.length-1]:null;
   if(ult)f('Conexión último día',ult.conexion,n1(ult.conexion)+' %',ult.conexion>=4?'ok':ult.conexion>=3?'vigilar':'riesgo','Meta 4,0 %',ult.fecha+' · '+fmt(ult.llamadas)+' llamadas');
   var pc=(d.por_canal||[]).slice().sort(function(a,b){return a.cumplimiento_meta-b.cumplimiento_meta})[0];
-  if(pc)f('Canal más bajo',pc.cumplimiento_meta,pc.canal+' · '+n1(pc.cumplimiento_meta)+' %',pc.cumplimiento_meta>=70?'ok':pc.cumplimiento_meta>=20?'vigilar':'riesgo','Meta del equipo 70 %','');
+  if(pc)f('Canal más bajo',pc.cumplimiento_meta,pc.canal+' · '+n1(pc.cumplimiento_meta)+' %',pc.cumplimiento_meta>=80?'ok':pc.cumplimiento_meta>=20?'vigilar':'riesgo','Meta del equipo 80 %','');
   return {lista:out,nota:''};
 }
 function misionesEquipo(){
@@ -2177,8 +2177,8 @@ function misionesEquipo(){
   var pc=(d.por_canal||[]),n=agentes.length;
   var conApoyo=agentes.filter(function(o){return banderas(o).length}).length,con3=agentes.filter(function(o){return puntosAsesor(o.a)>=3}).length;
   return [
-    {ic:'📞',t:'Cumplir la meta del equipo (70 %)',v:k.cumplimiento_meta,meta:70,txt:n1(k.cumplimiento_meta)+' % / 70 %',ok:k.cumplimiento_meta>=70,pr:Math.min(1,k.cumplimiento_meta/70)},
-    {ic:'🟢',t:'Todos los canales en 70 % o más',txt:pc.filter(function(c){return c.cumplimiento_meta>=70}).length+' / '+pc.length+' canales',ok:pc.every(function(c){return c.cumplimiento_meta>=70}),pr:pc.length?pc.filter(function(c){return c.cumplimiento_meta>=70}).length/pc.length:0},
+    {ic:'📞',t:'Cumplir la meta del equipo (80 %)',v:k.cumplimiento_meta,meta:80,txt:n1(k.cumplimiento_meta)+' % / 80 %',ok:k.cumplimiento_meta>=80,pr:Math.min(1,k.cumplimiento_meta/80)},
+    {ic:'🟢',t:'Todos los canales en 80 % o más',txt:pc.filter(function(c){return c.cumplimiento_meta>=80}).length+' / '+pc.length+' canales',ok:pc.every(function(c){return c.cumplimiento_meta>=80}),pr:pc.length?pc.filter(function(c){return c.cumplimiento_meta>=80}).length/pc.length:0},
     {ic:'📶',t:'Conexión del equipo en 4,0 % o más',txt:n1(k.conexion)+' %',ok:k.conexion>=4,pr:Math.min(1,k.conexion/4)},
     {ic:'🤝',t:'Efectividad de promesas en 50 % o más',txt:n1(k.efectividad_promesas)+' %',ok:k.efectividad_promesas>=50,pr:Math.min(1,k.efectividad_promesas/50)},
     {ic:'💰',t:'Tasa de recuperación ≥ 10 % en todos los canales',txt:pc.filter(function(c){return c.tasa_recuperacion>=10}).length+' / '+pc.length+' canales',ok:pc.every(function(c){return c.tasa_recuperacion>=10}),pr:pc.length?pc.filter(function(c){return c.tasa_recuperacion>=10}).length/pc.length:0},
@@ -2221,8 +2221,8 @@ var GUIA={
   cap:{pasos:['Toca la sala 📚 Capacitación en el piso','TikTok no trae registro de actividad por día: no hay llegadas que contar','La sala muestra los promedios de auxiliares del periodo'],ir:function(){$('diag').hidden=true;panelSala('cap');setTimeout(function(){guiar('#mis h3','Sala 📚 Capacitación · sin registro de actividad en TikTok')},150)}}
 };
 var GUIA_EQ={
-  '⏱':{pasos:['Abre 📉 KPIs en riesgo y lee la tarjeta de Cumplimiento de meta','En 🔥 ¿Qué le duele? busca el canal con cumplimiento bajo','Toca 👀 Ver equipo y ordena por Cumplimiento: los del grupo D son tu prioridad'],ir:function(){irMando('kpis','.cardq','Lee aquí el cumplimiento actual contra la meta del 70 %')}},
-  '🟢':{pasos:['En 🔥 ¿Qué le duele? las alertas 📞 dicen qué canal está debajo de 70 %','Toca 👀 Ver equipo','Con el botón Cumplimiento verás a quién llevar a meta'],ir:function(){irMando('duele','[data-ver]','Toca Ver equipo del canal debajo de 70 %')}},
+  '⏱':{pasos:['Abre 📉 KPIs en riesgo y lee la tarjeta de Cumplimiento de meta','En 🔥 ¿Qué le duele? busca el canal con cumplimiento bajo','Toca 👀 Ver equipo y ordena por Cumplimiento: los del grupo D son tu prioridad'],ir:function(){irMando('kpis','.cardq','Lee aquí el cumplimiento actual contra la meta del 80 %')}},
+  '🟢':{pasos:['En 🔥 ¿Qué le duele? las alertas 📞 dicen qué canal está debajo de 80 %','Toca 👀 Ver equipo','Con el botón Cumplimiento verás a quién llevar a meta'],ir:function(){irMando('duele','[data-ver]','Toca Ver equipo del canal debajo de 80 %')}},
   '📵':{pasos:['TikTok no trae repetición del día ni línea de tiempo','Toca la sala 🚻 para ver los auxiliares del periodo','Sin registros: el JSON de TikTok no trae auxiliares por día'],ir:function(){$('diag').hidden=true;panelSala('bano');setTimeout(function(){guiar('#mis h3','Sala 🚻 Baños y auxiliares · sin registros en TikTok')},150)}},
   '⚡':{pasos:['Agrupa por Cumplimiento en el panel del canal','Los del grupo D están en el 25 % más bajo: revisa su ficha'],ir:function(){$('diag').hidden=true;guiar('#fCampana','Elige canal y luego agrupa por Cumplimiento')}},
   '😊':{pasos:['Agrupa por Efectividad en el panel del canal','Abre la ficha de los del grupo D y registra una 📝 Retro de cierre amable'],ir:function(){$('diag').hidden=true;guiar('#fCampana','Elige canal y agrupa por Efectividad')}},
@@ -2301,7 +2301,7 @@ function abrirMando(tab){
       var G0=GUIA[id];h+='<div class="cardq '+(ok?'ok':'media')+'"><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(ok?'✅ ':'')+m.t+'</b><div class="ev">'+pr+' / '+m.meta+(ok?' · ¡hecho!':'')+'</div><div class="pb"><i style="width:'+Math.round(pr/m.meta*100)+'%;background:'+(ok?'#3fb56b':'#f2b632')+'"></i></div>'+(!ok&&G0?'<ol class="pasos">'+G0.pasos.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol><div class="acc"><button data-guia="'+id+'">👉 Llévame</button></div>':'')+'</div></div>'});
     h+='<div class="cardq '+(Dd.cofre?'ok':'')+'"><div class="ic">'+(Dd.cofre?'🎉':'🎁')+'</div><div><b>Cofre del día</b><div class="ev">'+(Dd.cofre?'Abierto: +60 XP, +50 🪙':'Se abre al completar las 3 misiones de hoy')+'</div></div></div>';
   }
-  if(MANDO.tab==='islas'){h+='<p style="margin:0 0 4px;opacity:.8">Cada canal gana objetos en su isla según su cumplimiento de meta (meta 70 %): el 1.º lugar oro, el 2.º plata y el 3.º bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>Sin datos.</p>')}
+  if(MANDO.tab==='islas'){h+='<p style="margin:0 0 4px;opacity:.8">Cada canal gana objetos en su isla según su cumplimiento de meta (meta 80 %): el 1.º lugar oro, el 2.º plata y el 3.º bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>Sin datos.</p>')}
   if(MANDO.tab==='rkj'){h+='<div class="sub">Quién usa más los minijuegos y quién es el mejor en cada uno este mes. Úsalo para reconocer en junta y armar retos entre canales.</div>'+(window.MINIJUEGOS_TIKTOK?window.MINIJUEGOS_TIKTOK.ligasSupHtml()+'<div id="rkBoxS">'+window.MINIJUEGOS_TIKTOK.rankingHtml(null)+'</div><button class="mini" id="bVivoM">🎮 Abrir una sala En vivo</button>':'<p class="sub">Los minijuegos no cargaron en este navegador.</p>')}
   if(MANDO.tab==='tienda'){
     var Pt=perfil();h+='<p style="margin:0 0 4px;opacity:.8">Gasta tus 🪙 en decoración: aparece en el piso para todos los que miren desde este equipo. Tienes <b>🪙 '+Pt.monedas+'</b>.</p>';
@@ -4985,7 +4985,7 @@ window.TEMA_NAVIDAD = {
    Juegos en solitario + ranking mensual + Rango de juego + ligas
    semanales + 6 objetos-premio + En vivo multijugador, adaptados a
    TikTok (mes 2026-10, 19 asesores + 3 del roster sin datos, canales
-   BNPL M1 / BNPL M2 / PL M1, meta 70 %). Módulo autocontenido con
+   BNPL M1 / BNPL M2 / PL M1, meta 80 %). Módulo autocontenido con
    namespace window.MINIJUEGOS_TIKTOK y un ctx que lee del piso por
    window.__pisoAPI (extendido en build.py). No toca cifras, misiones,
    guardas, puntos de misión, Patitas (salvo el débito descrito abajo),
@@ -5409,7 +5409,7 @@ function tresDistintos(correcto,cands,fmtFn){
 function preguntasQuiz(o){
   var a=(o.aVivo||o.a)||{},Q=[],r=rndF(semillaDia(o)),mez=function(arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr};
   var q=function(t,ok,mal,ex,dif,fu){Q.push({t:t,op:mez([ok].concat(mal)),ok:ok,ex:ex+(fu?' · Fuente: '+fu:''),dif:dif||2,fu:fu||''})};
-  q('¿Cuál es la meta de cumplimiento de llamadas del equipo?','70 %',['60 %','80 %','90 %'],'La meta del equipo es 70 % (la del libro). «Cerca o en meta» es otra cosa: ≥ 20 % (corte del publicador). El semáforo es ámbar desde 80 %.',1,'libro: meta del equipo 70 % (el JSON trae meta 20 = corte D8 del publicador, no la meta del equipo)');
+  q('¿Cuál es la meta de cumplimiento de llamadas del equipo?','80 %',['60 %','70 %','90 %'],'La meta del equipo es 80 % (decisión Jonathan 2026-12-06: igualada al semáforo). «Cerca o en meta» es otra cosa: ≥ 20 % (corte del publicador). El semáforo es ámbar desde 80 %.',1,'libro: meta del equipo 80 % (el JSON trae meta 20 = corte D8 del publicador, no la meta del equipo)');
   q('¿Cuál es la meta de % conexión?','4,0 %',['3,0 %','5,0 %','10 %'],'La meta es 4,0 %: de cada 100 llamadas, 4 contestadas.',1,'MISIONES · Conexión ≥ 4,0 %');
   q('¿Cuál es la meta de efectividad de promesas?','50 %',['40 %','70 %','90 %'],'La meta es 50 % de promesas cumplidas.',1,'MISIONES · Efectividad ≥ 50 %');
   q('¿Cuál es la meta de tasa de recuperación?','10 %',['5 %','20 %','30 %'],'La meta es 10 %.',1,'MISIONES · Tasa de recuperación ≥ 10 %');
@@ -5427,7 +5427,7 @@ function preguntasQuiz(o){
   if(a.pagoHora!=null){var ph=a.pagoHora;q('¿Cuál es TU pago por hora en este mes?',fmtMoney(ph),tresDistintos(ph,[Math.round(ph*.5),Math.round(ph*1.35),Math.round(ph*1.7),500,1500,3000,5000],fmtMoney),'Lo ves siempre en tu ficha, pestaña Números.',2,'tu fila · pago_por_hora='+fmtMoney(ph))}
   var DT=null;try{DT=piso().DATA||null}catch(e){}var K={};if(DT&&DT.kpis)DT.kpis.forEach(function(x){K[x.id]=x.valor});
   var PC={};if(DT&&DT.por_canal)DT.por_canal.forEach(function(x){PC[x.canal]=x});
-  if(K.cumplimiento_meta!=null)q('¿Cuál es el cumplimiento de meta de TODO el equipo?',pctF(K.cumplimiento_meta),tresDistintos(K.cumplimiento_meta,[Math.max(0,K.cumplimiento_meta-17),Math.max(0,K.cumplimiento_meta-9),Math.min(100,K.cumplimiento_meta+7),Math.min(100,K.cumplimiento_meta+12),5,15,25,50,75,95],pctF),'El equipo va en '+pctF(K.cumplimiento_meta)+' contra la meta de 70 %.',1,'kpis.cumplimiento_meta='+n1(K.cumplimiento_meta));
+  if(K.cumplimiento_meta!=null)q('¿Cuál es el cumplimiento de meta de TODO el equipo?',pctF(K.cumplimiento_meta),tresDistintos(K.cumplimiento_meta,[Math.max(0,K.cumplimiento_meta-17),Math.max(0,K.cumplimiento_meta-9),Math.min(100,K.cumplimiento_meta+7),Math.min(100,K.cumplimiento_meta+12),5,15,25,50,75,95],pctF),'El equipo va en '+pctF(K.cumplimiento_meta)+' contra la meta de 80 %.',1,'kpis.cumplimiento_meta='+n1(K.cumplimiento_meta));
   if(K.llamadas!=null)q('¿Cuántas llamadas hizo todo el equipo?',fmt(K.llamadas),tresDistintos(K.llamadas,[Math.round(K.llamadas*.7),Math.round(K.llamadas*1.3),Math.round(K.llamadas*.5),100000,300000,800000],fmt),'Son las llamadas salientes del periodo.',2,'kpis.llamadas='+fmt(K.llamadas));
   if(K.conexion!=null)q('¿Cuál es la conexión de todo el equipo?',pctF(K.conexion),tresDistintos(K.conexion,[Math.max(0,K.conexion-1.5),Math.max(0,K.conexion-0.8),K.conexion+0.8,K.conexion+1.5,1,2,5,7],pctF),'El equipo contesta el '+pctF(K.conexion)+' % de las llamadas; la meta es 4,0 %.',1,'kpis.conexion='+n1(K.conexion));
   if(K.monto_recuperado!=null)q('¿Cuánto recuperó todo el equipo?',fmtMoney(K.monto_recuperado),tresDistintos(K.monto_recuperado,[Math.round(K.monto_recuperado*.5),Math.round(K.monto_recuperado*1.35),Math.round(K.monto_recuperado*1.7),500000,1500000,3000000,5000000],fmtMoney),'Monto recuperado del periodo.',2,'kpis.monto_recuperado='+fmtMoney(K.monto_recuperado));
@@ -5824,7 +5824,7 @@ var BANCO_CC=[
   ['El cliente pide que ya no lo llamen. ¿Qué haces?','Registro su petición y la respeto',['Sigo marcando igual','Le discuto','Lo transfiero'],'Respetar la petición y dejarla registrada.',1,'Glosario del piso'],
   ['¿Para qué sirve tipificar la llamada?','Para registrar el motivo y dar seguimiento',['Para cobrar más rápido','Para transferir','Para nada'],'Sin tipificación no hay seguimiento ni mejora.',2,'Glosario del piso'],
   ['¿Qué mide el pago por hora?','Cuánto se recupera por cada hora de llamada',['Cuántas llamadas haces por hora','Cuánto dura cada llamada','Cuánto ganas al mes'],'Es monto recuperado entre horas de llamada.',2,'por_asesor · pago_por_hora (monto por hora)'],
-  ['¿Qué significa que tu estado sea «Bajo meta»?','Tu cumplimiento está abajo de 20 %',['Tu conexión está baja','No tienes puntos','No tienes llamadas'],'«Cerca o en meta» es cumplimiento ≥ 20 % (corte del publicador, D8). No es la meta del equipo (70 %) ni el semáforo (ámbar desde 80 %).',2,'piso · estado_meta: ≥ 20 % Cerca o en meta (publicador, D8)'],
+  ['¿Qué significa que tu estado sea «Bajo meta»?','Tu cumplimiento está abajo de 20 %',['Tu conexión está baja','No tienes puntos','No tienes llamadas'],'«Cerca o en meta» es cumplimiento ≥ 20 % (corte del publicador, D8). No es la meta del equipo (80 %) ni el semáforo (ámbar desde 80 %).',2,'piso · estado_meta: ≥ 20 % Cerca o en meta (publicador, D8)'],
   ['¿Cuándo ofreces una promesa de pago?','Cuando el cliente puede pagar en una fecha clara',['Siempre que llame','Cuando no contesta','Nunca se ofrece'],'La promesa necesita monto y fecha que sí se puedan cumplir.',2,'Glosario del piso']];;
 var CASOS_RESP=[
   ['El cliente grita: "¡Llevo 20 minutos esperando!" ¿Qué dices primero?','"Lamento mucho la espera, ahorita lo ayudo"',['"No es mi culpa"','"Hay mucha gente llamando"','"Cálmese por favor"'],'Primero empatía y disculpa; luego resolver.',1,'Glosario del piso'],
@@ -5863,7 +5863,7 @@ function vOrdDif(a){var g={1:[],2:[],3:[]};a.forEach(function(x){var d=x[4]||2;(
 function vivoEquipoTK(){var DT=null;try{DT=piso().DATA||null}catch(e){}if(!DT||!DT.por_canal)return [];var PC={};DT.por_canal.forEach(function(x){PC[x.canal]=x});var out=[];
   if(PC['BNPL M1'])out.push(['¿Cuánto recuperó el canal BNPL M1?',fmtMoney(PC['BNPL M1'].monto_recuperado),[fmtMoney(Math.round(PC['BNPL M1'].monto_recuperado*.5)),fmtMoney(Math.round(PC['BNPL M1'].monto_recuperado*1.5)),fmtMoney(500000)],'BNPL M1 concentra casi todo lo recuperado.',2,'por_canal · BNPL M1 monto_recuperado='+fmtMoney(PC['BNPL M1'].monto_recuperado)]);
   if(PC['PL M1'])out.push(['¿Cuánto recuperó el canal PL M1?',fmtMoney(PC['PL M1'].monto_recuperado),[fmtMoney(Math.round(PC['PL M1'].monto_recuperado*.5)),fmtMoney(Math.round(PC['PL M1'].monto_recuperado*1.5)),fmtMoney(100000)],'PL M1 recuperó menos en monto, pero con la mejor efectividad.',2,'por_canal · PL M1 monto_recuperado='+fmtMoney(PC['PL M1'].monto_recuperado)]);
-  if(PC['PL M1'])out.push(['¿Cuál es el cumplimiento del canal PL M1?',n1(PC['PL M1'].cumplimiento_meta)+' %',[n1(Math.max(0,PC['PL M1'].cumplimiento_meta-17))+' %',n1(Math.min(100,PC['PL M1'].cumplimiento_meta+12))+' %','70 %'],'PL M1 va en '+n1(PC['PL M1'].cumplimiento_meta)+' % contra la meta de 70 %.',2,'por_canal · PL M1 cumplimiento_meta='+n1(PC['PL M1'].cumplimiento_meta)]);
+  if(PC['PL M1'])out.push(['¿Cuál es el cumplimiento del canal PL M1?',n1(PC['PL M1'].cumplimiento_meta)+' %',[n1(Math.max(0,PC['PL M1'].cumplimiento_meta-17))+' %',n1(Math.min(100,PC['PL M1'].cumplimiento_meta+12))+' %','70 %'],'PL M1 va en '+n1(PC['PL M1'].cumplimiento_meta)+' % contra la meta de 80 %.',2,'por_canal · PL M1 cumplimiento_meta='+n1(PC['PL M1'].cumplimiento_meta)]);
   if(PC['PL M1'])out.push(['¿Cuál es la tasa de recuperación del canal PL M1?',n1(PC['PL M1'].tasa_recuperacion)+' %',[n1(Math.max(0,PC['PL M1'].tasa_recuperacion-6))+' %',n1(PC['PL M1'].tasa_recuperacion+6)+' %','10 %'],'PL M1 tiene la tasa más alta del piso.',3,'por_canal · PL M1 tasa_recuperacion='+n1(PC['PL M1'].tasa_recuperacion)]);
   if(PC['PL M1'])out.push(['¿Cuántas llamadas hizo el canal PL M1?',fmt(PC['PL M1'].llamadas),[fmt(Math.round(PC['PL M1'].llamadas*.5)),fmt(Math.round(PC['PL M1'].llamadas*1.5)),fmt(10000)],'PL M1 tiene solo 2 asesores.',2,'por_canal · PL M1 llamadas='+fmt(PC['PL M1'].llamadas)]);
   if(PC['BNPL M2'])out.push(['¿Cuántas llamadas hizo el canal BNPL M2?',fmt(PC['BNPL M2'].llamadas),[fmt(1000),fmt(100),fmt(10000)],'BNPL M2 tiene 1 asesor y 3 días con llamadas.',3,'por_canal · BNPL M2 llamadas='+fmt(PC['BNPL M2'].llamadas)]);
