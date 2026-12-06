@@ -1553,11 +1553,11 @@ window.__narr=function(){return NARR};
 function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+String(Math.floor(seg%3600/60)).padStart(2,'0')}
 function kv(l,v){return '<div class="row"><span>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+' %'}
-var FTABS=[['resumen','📋 Resumen'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos']]; /* Jonathan 5 dic (#5): Mascota solo en la vista del asesor, no en la hoja de datos */
+var FTABS=[['resumen','📋 Resumen'],['numeros','📊 Números'],['metas','🎯 Metas'],['insignias','🏅 Insignias'],['objetos','🎁 Objetos'],['mascota','🐾 Mascota']];
 function ficha(i){
   var o=agentes[i];if(!o)return;if(MODO_ASESOR&&i!==YO)return; /* el asesor solo ve su ficha */var c=$('card');
   if(fichaVista.i!==i){fichaVista.i=i}fichaVista.tab=fichaVista.tab||'resumen';
-  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['juegos','🎮 Juegos'],['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje'],['mascota','🐾 Mascota']]:[['retro','📝 Retro']]);
+  var a=o.a,tabs=FTABS.concat(MODO_ASESOR?[['juegos','🎮 Juegos'],['acuerdos','🤝 Mis acuerdos'],['personaje','🎨 Personaje']]:[['retro','📝 Retro']]);
   var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],ban=banderas(o),mentor=esMentor(o),ins=insigniaDe(a),meds=medallasDe(a);
   var h='<button class="x" aria-label="Cerrar">✕</button><h3>'+displayName(a)+'</h3><div class="sub">'+(a.campana_dominante||o.isla||'')+' · <b>'+PERIODO.etq+'</b> · Código '+a.code+'</div>'+
     (ACT.ok&&o.real?'<div class="ev">'+NOM_EST[o.estado]+' desde las '+hhmm(o.real[1])+' · '+Math.round(o.real[2]/60)+' min (Agent Activity)</div>':'')+'<div class="tags"><span class="tag" style="background:'+G.col+'">'+(G.letra||G.k)+' · '+G.nom+'</span><span class="tag" style="background:'+ESTADOS[o.estado]+'">'+NOM_EST[o.estado]+'</span>'+(mentor?'<span class="tag" style="background:#7b2cbf">🦸 Mentor</span>':'')+(a.sinDatos?'<span class="tag" style="background:#94a3b8">Sin datos</span>':'')+'<span class="tag" style="background:#e0a13d">★ '+logros(a).length+'</span></div>'+
@@ -1853,7 +1853,7 @@ function armarTips(d){
   var k={};(d.kpis||[]).forEach(function(x){k[x.id]=x.valor});
   var pc=d.por_canal||[],sd=(d.serie_diaria||[]).filter(function(s){return s.llamadas>0});
   TIPS.push(['¿Qué es el cumplimiento de meta?','Cumplimiento = llamadas ÷ (4.000 × días con llamadas), tope 100 %. Meta del equipo 70 %. Hoy vamos en '+n1(k.cumplimiento_meta)+' %.']);
-  TIPS.push(['Estado: cerca o en meta','Cumplimiento ≥ 70 % es "Cerca o en meta"; abajo es "Bajo meta". Hoy '+(d.por_asesor||[]).filter(function(a){return a.cumplimiento>=70}).length+' de '+(d.por_asesor||[]).length+' están cerca o en meta.']);
+  TIPS.push(['Estado: cerca o en meta','Cumplimiento ≥ 20 % es "Cerca o en meta"; abajo es "Bajo meta". Hoy '+(d.por_asesor||[]).filter(function(a){return a.cumplimiento>=20}).length+' de '+(d.por_asesor||[]).length+' están cerca o en meta.']);
   if(sd.length>=2){var u=sd[sd.length-1],p=sd[sd.length-2];TIPS.push(['Último día con llamadas','El '+u.fecha+': '+fmt(u.llamadas)+' llamadas y conexión de '+n1(u.conexion)+' % (el día anterior: '+fmt(p.llamadas)+' llamadas, '+n1(p.conexion)+' %).'])}
   if(pc.length){var mejor=pc.slice().sort(function(a,b){return b.cumplimiento_meta-a.cumplimiento_meta})[0],peor=pc.slice().sort(function(a,b){return a.cumplimiento_meta-b.cumplimiento_meta})[0];
     TIPS.push(['Canal con más cumplimiento',mejor.canal+' lleva '+n1(mejor.cumplimiento_meta)+' % de cumplimiento con '+fmt(mejor.llamadas)+' llamadas. ¡Aplausos! 👏']);
@@ -1880,13 +1880,15 @@ window.__tips=function(){return TIPS};
      (Inter las saca contra la propia campaña; aquí el equipo es
      pequeño, así que el percentil es de equipo.)
    - D: 2+ alertas · C: 1 alerta · B: 0 alertas · A: ≤1 alerta +
-     cumplimiento ≥70 % («Cerca o en meta») + Oro (3 puntos).
+     cumplimiento ≥20 % («Cerca o en meta», decisión #8 2026-12-04)
+     + Oro (3 puntos).
      La regla de Inter pedía 0 alertas para A; aquí dejaría A vacío
      hoy (los 2 con Oro tienen 1 alerta cada uno), así que se
      suaviza a ≤1 alerta y se documenta.
-   Con los datos de 2026-12-02: A 1 · B 1 · C 6 · D 5 · E 9. */
+   Con los datos de 2026-12-02: A 2 · B 1 · C 5 · D 5 · E 9 (con
+   A ≥70 % era A 1 · B 1 · C 6 · D 5 · E 9). */
 var GRUPOS=[
-  {k:'A',nom:'Referentes',ic:'🏆',col:'#3fb56b',piso:'#bfe8c9',crit:'Cumplimiento ≥ 70 % · Oro (3 puntos) · ≤ 1 alerta'},
+  {k:'A',nom:'Referentes',ic:'🏆',col:'#3fb56b',piso:'#bfe8c9',crit:'Cumplimiento ≥ 20 % · Oro (3 puntos) · ≤ 1 alerta'},
   {k:'B',nom:'En meta',ic:'✅',col:'#3d8bfd',piso:'#c9ddff',crit:'Sin alertas relativas'},
   {k:'C',nom:'Atención',ic:'👀',col:'#f2b632',piso:'#ffe6a8',crit:'1 alerta: en el 25 % más bajo del equipo'},
   {k:'D',nom:'Apoyo prioritario',ic:'🆘',col:'#e5534b',piso:'#ffc4bf',crit:'2+ alertas relativas'},
@@ -1896,7 +1898,7 @@ function grupoDe(o){
   var a=o.a;if(!esElegible(a))return 'E';
   var b=banderas(o);
   if(b.length>=2)return 'D';
-  if(b.length<=1&&a.cumplimiento>=70&&puntosAsesor(a)>=3)return 'A';
+  if(b.length<=1&&a.cumplimiento>=20&&puntosAsesor(a)>=3)return 'A';
   if(b.length===1)return 'C';
   return 'B';
 }
@@ -1918,7 +1920,7 @@ var CORTES={
   com:{c:['≤ 45 min/día','45–60 min/día','60–75 min/día','> 75 min/día'],g:function(o){var v=auxDe(o).comida[0];if(!auxDe(o).aux)return 'E';return v==null?'E':v<=45?'A':v<=60?'B':v<=75?'C':'D'}},
   ban:{c:['≤ 10 min/día','10–20 min/día','20–30 min/día','> 30 min/día'],g:function(o){var v=auxDe(o).bano[0];if(!auxDe(o).aux)return 'E';return v==null?'E':v<=10?'A':v<=20?'B':v<=30?'C':'D'}}
 };
-function pctlCamp(o,campo){var v=agentes.filter(function(q){return q.isla===o.isla&&esElegible(q.a)&&q.a[campo]!=null}).map(function(q){return q.a[campo]}).sort(function(x,y){return x-y});return function(f){return v.length?v[Math.min(v.length-1,Math.floor(v.length*f))]:null}}
+function pctlCamp(o,campo){var v=agentes.filter(function(q){return q.isla===o.isla&&esElegible(q.a)&&q.a[campo]!=null}).map(function(q){return q.a[campo]}).sort(function(x,y){return x-y});return function(f){return percentil(v,f)}} /* D6: misma interpolación lineal que percentil() */
 var METRICAS={
   gen:{nom:'General',mejor:'alto',v:function(a){return a.cumplimiento},f:function(v){return n1(v)+' %'}},
   cum:{nom:'Cumplimiento',mejor:'alto',v:function(a){return a.cumplimiento},f:function(v){return n1(v)+' %'}},
@@ -2099,13 +2101,13 @@ var DATA=null, MANDO={tab:'apoyo'};
 function numNps(x){if(x==null)return null;if(typeof x==='number')return x;var v=parseFloat(String(x).replace(',','.'));return isNaN(v)?null:v}
 function guardado(){try{return JSON.parse(localStorage.getItem('piso.mando.tiktok.'+(DATA&&DATA.mes))||'{}')}catch(e){return {}}}
 function guardar(g){try{localStorage.setItem('piso.mando.tiktok.'+(DATA&&DATA.mes),JSON.stringify(g))}catch(e){}}
-function percentil(arr,q){var a=arr.filter(function(x){return x!=null}).sort(function(x,y){return x-y});return a.length?a[Math.min(a.length-1,Math.floor(a.length*q))]:null}
+function percentil(arr,q){var a=arr.filter(function(x){return x!=null}).sort(function(x,y){return x-y});if(!a.length)return null;var h=(a.length-1)*q,lo=Math.floor(h),hi=Math.ceil(h);return a[lo]+(a[hi]-a[lo])*(h-lo)} /* interpolación LINEAL (decisión #6, 2026-12-04): antes rango más cercano a[floor(n*q)] */
 
 /* --- quién necesita apoyo: alertas relativas al propio equipo --- */
 function banderas(o){
   var a=o.a,f=[];if(!esElegible(a))return f;
   var pares=agentes.filter(function(q){return esElegible(q.a)});
-  function p25(campo){var v=pares.map(function(q){return q.a[campo]}).sort(function(x,y){return x-y});return v.length?v[Math.floor(v.length*.25)]:null}
+  function p25(campo){var v=pares.map(function(q){return q.a[campo]});return percentil(v,.25)} /* D6: interpolación lineal, igual que percentil() */
   var c25=p25('cumplimiento'),x25=p25('conexion'),e25=p25('efectividad'),t25=p25('tasa');
   if(c25!=null&&a.cumplimiento<=c25)f.push('Cumplimiento '+n1(a.cumplimiento)+' % (25 % más bajo del equipo)');
   if(x25!=null&&a.conexion<=x25)f.push('Conexión '+n1(a.conexion)+' % (25 % más bajo del equipo)');
@@ -2239,15 +2241,6 @@ function registrarSim(id){registrar(id)}
 var avisos=[],avisoOn=false;
 function aviso(txt){avisos.push(txt);if(!avisoOn)sigAviso()}
 function sigAviso(){var t=avisos.shift();if(!t){avisoOn=false;return}avisoOn=true;var el=$('logro');el.textContent=t;el.hidden=false;el.classList.remove('sale');void el.offsetWidth;el.classList.add('entra');setTimeout(function(){el.classList.add('sale');setTimeout(function(){el.hidden=true;sigAviso()},400)},2600)}
-var TIENDA=[ /* B02: fuera de modo prueba — precios reales de Inter (B7, piso-3d/index.html; misma escala: ~1–3 días de 🪙 de supervisor por pieza, ingreso +10–30/día, misiones +15 c/u, cofre +50). */
-  {id:'globos',ic:'🎈',nom:'Globos de festejo',precio:100,donde:'piso principal'},
-  {id:'planta',ic:'🪴',nom:'Plantas grandes',precio:120,donde:'piso principal'},
-  {id:'cuadros',ic:'🖼️',nom:'Cuadros en la pared',precio:150,donde:'muro izquierdo'},
-  {id:'dulces',ic:'🍬',nom:'Dulcero',precio:80,donde:'comedor'},
-  {id:'pizza',ic:'🍕',nom:'Pizza del viernes',precio:200,donde:'comedor'},
-  {id:'pecera',ic:'🐠',nom:'Pecera',precio:180,donde:'comedor'},
-  {id:'trofeo',ic:'🏆',nom:'Trofeo del equipo',precio:250,donde:'piso principal'}
-];
 function aplicarDecor(){var P=perfil();Object.keys(DECOR).forEach(function(k){DECOR[k].visible=!!P.compras[k]})}
 function ingresoDelDia(){var D=diaActual();if(D.ingreso)return;D.ingreso=true;var P=perfil(),bono=10+Math.min(20,(P.racha-1)*5);premio(10,bono,'☀️ ¡Buen día! Racha de '+P.racha+' día'+(P.racha>1?'s':'')+' 🔥')}
 function xp(){var g=guardado(),m=misionesEquipo().filter(function(x){return x.ok}).length;return m*100+Object.keys(g).length*25+perfil().xp}
@@ -2263,7 +2256,7 @@ function abrirMando(tab){
   var pend=D.filter(function(x){return !g[x.id]}).length,riesgo=K.lista.filter(function(x){return x.estado!=='ok'}).length;
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:18px;border:0;background:none;font:inherit;font-size:1.4rem;cursor:pointer">✕</button><h3>🧭 Centro de mando · '+(enfoque.camp||'todo el piso')+'</h3>'+
     '<div class="lvl">Supervisor nivel '+(L.nv+1)+' · '+NIVELES[L.nv]+'<div class="xp"><i style="width:'+(L.nv===NIVELES.length-1?100:(L.x%300)/3)+'%"></i></div>'+L.x+' XP</div>'+
-    '<div class="tabs">'+[['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones del mes',M.filter(function(x){return !x.ok}).length],['kpis','📉 KPIs en riesgo',riesgo],['islas','🏆 Islas',(PLAN_ISLAS||[]).reduce(function(s,z){return s+(z.total||0)},0)],['tienda','🛒 Tienda',0],['rkj','🎮 Ranking juegos',0]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
+    '<div class="tabs">'+[['apoyo','🆘 Quién necesita apoyo',apoyo.length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()],['duele','🔥 ¿Qué le duele?',pend],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones del mes',M.filter(function(x){return !x.ok}).length],['kpis','📉 KPIs en riesgo',riesgo],['islas','🏆 Islas',(PLAN_ISLAS||[]).reduce(function(s,z){return s+(z.total||0)},0)],['rkj','🎮 Ranking juegos',0]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div>';
   if(MANDO.tab==='diario'){
     var Dd=diaActual(),Pp=perfil();
     h+='<div class="cardq ok" style="align-items:center"><div class="ic">🔥</div><div style="flex:1"><b>Racha de '+Pp.racha+' día'+(Pp.racha>1?'s':'')+'</b><div class="ev">Entra cada día para subirla (tienes 1 día de gracia). Bono de entrada: +'+(10+Math.min(20,(Pp.racha-1)*5))+' 🪙</div></div><div style="font-weight:800;font-size:1.2rem">🪙 '+Pp.monedas+'</div></div>';
@@ -2274,10 +2267,6 @@ function abrirMando(tab){
   }
   if(MANDO.tab==='islas'){h+='<p style="margin:0 0 4px;opacity:.8">Cada canal gana objetos en su isla según su cumplimiento de meta (meta 70 %): el 1.º lugar oro, el 2.º plata y el 3.º bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>Sin datos.</p>')}
   if(MANDO.tab==='rkj'){h+='<div class="sub">Quién usa más los minijuegos y quién es el mejor en cada uno este mes. Úsalo para reconocer en junta y armar retos entre canales.</div>'+(window.MINIJUEGOS_TIKTOK?window.MINIJUEGOS_TIKTOK.ligasSupHtml()+'<div id="rkBoxS">'+window.MINIJUEGOS_TIKTOK.rankingHtml(null)+'</div><button class="mini" id="bVivoM">🎮 Abrir una sala En vivo</button>':'<p class="sub">Los minijuegos no cargaron en este navegador.</p>')}
-  if(MANDO.tab==='tienda'){
-    var Pt=perfil();h+='<p style="margin:0 0 4px;opacity:.8">Gasta tus 🪙 en decoración: aparece en el piso para todos los que miren desde este equipo. Tienes <b>🪙 '+Pt.monedas+'</b>.</p>';
-    TIENDA.forEach(function(it){var ya=!!Pt.compras[it.id],alc=Pt.monedas>=it.precio;h+='<div class="cardq '+(ya?'ok':'')+'"><div class="ic">'+it.ic+'</div><div style="flex:1"><b>'+it.nom+'</b><div class="ev">'+it.donde+'</div>'+(ya?'':'<div class="ev">'+(alc?'':'Te faltan '+(it.precio-Pt.monedas)+' 🪙')+'</div>')+'</div><div class="acc">'+(ya?'<button data-decor="'+it.id+'">'+(DECOR[it.id]&&DECOR[it.id].visible?'🙈 Ocultar':'👀 Mostrar')+'</button>':'<button data-compra="'+it.id+'" '+(alc?'':'disabled style="opacity:.5"')+'>🪙 '+it.precio+'</button>')+'</div></div>'});
-  }
   if(MANDO.tab==='duele'){
     h+='<p style="margin:0 0 4px;opacity:.8">Lo que más le pega a la operación, de lo más grave a lo menos. Marca "Revisado" cuando lo atiendas: +25 XP.</p>';
     if(!D.length)h+='<div class="cardq ok"><div class="ic">🎉</div><div><b>Nada urgente</b><p>No hay alertas con los datos de hoy.</p></div></div>';
@@ -2309,7 +2298,6 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){abrirMando(b.getAttribute('data-tab'))}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guia]'),function(b){b.onclick=function(){GUIA[b.getAttribute('data-guia')].ir()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guiaeq]'),function(b){b.onclick=function(){GUIA_EQ[b.getAttribute('data-guiaeq')].ir()}});
-  Array.prototype.forEach.call(p.querySelectorAll('[data-compra]'),function(b){b.onclick=function(){var it=TIENDA.filter(function(x){return x.id===b.getAttribute('data-compra')})[0],P=perfil();if(!it)return;if(P.compras[it.id]){abrirMando();return}if(P.monedas<it.precio){aviso('🪙 Te faltan '+(it.precio-P.monedas)+' 🪙 para '+it.nom+'.');abrirMando();return}P.monedas-=it.precio;P.compras[it.id]=1;guardarPerfil();aplicarDecor();premio(20,0,'🛒 Compraste: '+it.nom);agentes.forEach(function(o){if(o.g.visible&&Math.random()<.3){o.salto=reloj.elapsedTime;emote(o,it.ic,2)}});abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-decor]'),function(b){b.onclick=function(){var k=b.getAttribute('data-decor');DECOR[k].visible=!DECOR[k].visible;abrirMando()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-ins]'),function(b){b.onclick=function(){p.hidden=true;panelMisiones('sin')}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-dupla]'),function(b){b.onclick=function(){registrar('dupla',b.getAttribute('data-dupla'));b.textContent='✔ Asignada';b.disabled=true}});
