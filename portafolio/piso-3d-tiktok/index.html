@@ -1015,6 +1015,33 @@ function construir(data){
   resize();
 }
 
+/* ---------- PROMEDIO DEL EQUIPO SIN 0 DÍAS (decisión Jonathan 2026-12-05) ----------
+   El KPI cumplimiento_meta del JSON es un promedio simple sobre por_asesor
+   que incluye a quien no tiene días con llamadas (Asesor 10: 0 días,
+   0 llamadas, cumplimiento 0 %), lo que baja el promedio de 63,9 % a 60,6 %.
+   Un asesor con 0 días con llamadas no tiene base para el cumplimiento
+   (llamadas / (4.000 × 0)) y NO cuenta en el promedio: se recalcula aquí
+   desde por_asesor y se sobrescribe el KPI y el cumplimiento por canal
+   (BNPL M1 63,8 % → 67,6 %; PL M1 y BNPL M2 no cambian). La cifra de
+   llamadas que faltan para el 70 % (40.326) NO se toca: es una suma por
+   asesor de metasDe(), no el promedio. */
+function promedioCumplimiento(lista){
+  var s=0,n=0;
+  (lista||[]).forEach(function(a){
+    if(a&&typeof a.cumplimiento_meta==='number'&&(a.dias_con_llamadas||0)>0){s+=a.cumplimiento_meta;n++}
+  });
+  return n?Math.round(s/n*10)/10:null;
+}
+function normalizarPromediosTikTok(d){
+  if(!d||!Array.isArray(d.por_asesor))return d;
+  var g=promedioCumplimiento(d.por_asesor);
+  if(g!=null)(d.kpis||[]).forEach(function(x){if(x.id==='cumplimiento_meta')x.valor=g});
+  (d.por_canal||[]).forEach(function(c){
+    var m=promedioCumplimiento((d.por_asesor||[]).filter(function(a){return (a.canales||[]).indexOf(c.canal)>=0}));
+    if(m!=null)c.cumplimiento_meta=m;
+  });
+  return d;
+}
 /* ---------- HUD con datos reales ---------- */
 function hud(d){
   var k={};(d.kpis||[]).forEach(function(x){k[x.id]=x.valor});
@@ -2642,7 +2669,7 @@ function firmar(d){return (d.por_asesor||[]).map(function(a){return a.login||a.n
 function errorCarga(e){
   if(!DATA&&typeof FOTO_FIJA_JSON!=='undefined'&&FOTO_FIJA_JSON){
     /* Sin conexión: se pinta la foto fija y se sigue reintentando en vivo por detrás. */
-    var d=JSON.parse(JSON.stringify(FOTO_FIJA_JSON));d.por_asesor=normalizarTikTok(d);d.fuente='foto';
+    var d=JSON.parse(JSON.stringify(FOTO_FIJA_JSON));normalizarPromediosTikTok(d);d.por_asesor=normalizarTikTok(d);d.fuente='foto';
     DATA=d;var hay=window.__sinWebGL?construir2D(d)!==false:construir(d)!==false;montarDesbloqueables();hud(d);aplicarMedallas();armarTips(d);if(!window.__sinWebGL)tick();if(!window.__sinWebGL)aplicarDecor();diaActual();pintarNivel();
     acreditarMascotas();
     /* W7-1 (2026-12-04): sin conexión el asesor también entra a Juegos con los
@@ -2667,7 +2694,7 @@ function actualizarEnSitio(d){
 function cargar(){
   fetch(URL,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){
     if(!d||!Array.isArray(d.por_asesor))throw new Error('formato inesperado');
-    d=limpiar(d);d.por_asesor=normalizarTikTok(d);d.fuente='vivo';
+    d=limpiar(d);normalizarPromediosTikTok(d);d.por_asesor=normalizarTikTok(d);d.fuente='vivo';
     reintento=15;var primera=!DATA;
     if(!primera){if(firmar(d)!==firmar(DATA)){location.reload();return}actualizarEnSitio(d)}
     else{
