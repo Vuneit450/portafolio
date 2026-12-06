@@ -99,9 +99,13 @@ var UMBRALES=[
    - La ISLA la decide la cartera (campana_dominante): una por cartera,
      como siempre. El GRUPO es la zona dentro de la isla.
    - El grupo lo decide el TIPO del objeto, nunca `cat` solo (A1: cat=ropa
-     lo comparten 5 tipos; A2: peinados mezcla pelo+barba; A10: cat=lentes
+     lo comparten 5 tipos; A2: peinados mezclaba pelo+barba — resuelto
+     #11: barba_ es tipo 'barbas', subzona de Accesorios; A10: cat=lentes
      va en plural). El tipo sale del prefijo del id (o del global
      CATALOGO_*); los 38 originales no tienen tipo y NO entran aquí.
+   - Opcionales #11 (Jonathan 21:41): barbas subzona de Accesorios;
+     telefono_casco_base como headset (TIPO_POR_ID); 6ª zona 'disfraces'
+     para los 13 de disfraz/juguete (GRUPO_POR_ID, sin cambiar su tipo).
    - Los 38 originales NO se tocan: ya salen por SETS/UMBRALES y su
      comportamiento queda byte-idéntico (mismos slots, mismas posiciones).
      La vitrina solo añade los 1.760 del catálogo ampliado, con slot
@@ -117,25 +121,42 @@ var GRUPO_POR_TIPO={
   camisas:'ropa',chalecos:'ropa',chaquetas:'ropa',sudaderas:'ropa',sueteres:'ropa',
   pantalones:'ropa',faldas:'ropa',zapatos:'ropa',bufandas:'ropa',guantes:'ropa',cinturones:'ropa',
   anillos:'accesorios',aretes:'accesorios',collares:'accesorios',pulseras:'accesorios',
-  relojes:'accesorios',lentes:'accesorios',diademas:'accesorios',peinados:'accesorios',mochilas:'accesorios',
+  relojes:'accesorios',lentes:'accesorios',diademas:'accesorios',peinados:'accesorios',barbas:'accesorios',mochilas:'accesorios',
   computadoras:'tecnologia',teclados:'tecnologia',mouse:'tecnologia',headsets:'tecnologia',telefonos:'tecnologia',
   escritorios:'muebles',sillas:'muebles',
   tazas:'hogar',botellas:'hogar',termos:'hogar'
 };
-var GRUPOS_ORDEN=['ropa','accesorios','tecnologia','muebles','hogar'];
-var GRUPO_NOM={ropa:'Ropa',accesorios:'Accesorios',tecnologia:'Tecnología',muebles:'Muebles',hogar:'Hogar'};
-/* Prefijo del id (singular; barba_ es peinado) -> tipo. */
+var GRUPOS_ORDEN=['ropa','accesorios','tecnologia','muebles','hogar','disfraces'];
+var GRUPO_NOM={ropa:'Ropa',accesorios:'Accesorios',tecnologia:'Tecnología',muebles:'Muebles',hogar:'Hogar',disfraces:'Disfraces'};
+/* OPCIONALES DE ISLAS (2026-12-05, Jonathan 21:41, decisión #11):
+   1) barba_* es su propia subzona dentro de Accesorios (tipo 'barbas',
+      escala medida 0,75 — ver medicion-escalas-opc.json en staging).
+   2) telefono_casco_base («Diadema en base (headset)») se vende como
+      headset: TIPO_POR_ID lo fuerza a tipo 'headsets' (sigue en tecnologia).
+   3) 6ª zona 'disfraces' para los 13 de disfraz/juguete: GRUPO_POR_ID los
+      manda al grupo 'disfraces' sin cambiar su tipo (la escala sigue siendo
+      la de su tipo: zapatos 1,32, mouse 3,27, headsets 0,56). */
+var TIPO_POR_ID={'telefono_casco_base':'headsets'};
+var GRUPO_POR_ID={
+  zapato_payaso:'disfraces',zapato_elfo:'disfraces',zapato_ortopedico:'disfraces',
+  mouse_gato:'disfraces',mouse_coche:'disfraces',mouse_huevo:'disfraces',
+  mouse_piedra:'disfraces',mouse_anillo:'disfraces',
+  headset_gato:'disfraces',headset_cuernos:'disfraces',headset_corona_luces:'disfraces',
+  headset_militar:'disfraces',headset_espacial:'disfraces'};
+var SUBZONA_NOM={barbas:'Barbas'};
+/* Prefijo del id (singular) -> tipo. barba_ es su propio tipo 'barbas'
+   (subzona de Accesorios, #11); telefono_casco_base va por TIPO_POR_ID. */
 var TIPO_POR_PREFIJO={anillo:'anillos',arete:'aretes',botella:'botellas',
   bufanda:'bufandas',camisa:'camisas',chaleco:'chalecos',chaqueta:'chaquetas',
   cinturon:'cinturones',collar:'collares',computadora:'computadoras',
   diadema:'diademas',escritorio:'escritorios',falda:'faldas',guante:'guantes',
   headset:'headsets',lente:'lentes',mochila:'mochilas',mouse:'mouse',
-  pantalon:'pantalones',peinado:'peinados',barba:'peinados',pulsera:'pulseras',
+  pantalon:'pantalones',peinado:'peinados',barba:'barbas',pulsera:'pulseras',
   reloj:'relojes',silla:'sillas',sudadera:'sudaderas',sueter:'sueteres',
   taza:'tazas',teclado:'teclados',telefono:'telefonos',termo:'termos',zapato:'zapatos'};
-function tipoDeId(id){return TIPO_POR_PREFIJO[(id||'').split('_')[0]]||null;}
-function grupoDeId(id){var t=tipoDeId(id);return t?GRUPO_POR_TIPO[t]:null;}
-var ESCALA_POR_TIPO={anillos:4.29,aretes:0.67,botellas:1.76,bufandas:0.88,
+function tipoDeId(id){return TIPO_POR_ID[id]||TIPO_POR_PREFIJO[(id||'').split('_')[0]]||null;}
+function grupoDeId(id){if(GRUPO_POR_ID[id])return GRUPO_POR_ID[id];var t=tipoDeId(id);return t?GRUPO_POR_TIPO[t]:null;}
+var ESCALA_POR_TIPO={anillos:4.29,aretes:0.67,barbas:0.75,botellas:1.76,bufandas:0.88,
   camisas:0.66,chalecos:0.69,chaquetas:0.64,cinturones:0.73,collares:1.08,
   computadoras:0.7,diademas:0.65,escritorios:0.37,faldas:0.75,guantes:0.67,
   headsets:0.56,lentes:1.17,mochilas:0.72,mouse:3.27,pantalones:0.78,
@@ -153,7 +174,7 @@ function vitrinaCatalogo(){
   var lista=[];
   cat.forEach(function(o){
     if(!o||!o.id||o.id.indexOf('desbloqueable_')===0)return;
-    var tipo=tipoDeId(o.id), grupo=tipo?GRUPO_POR_TIPO[tipo]:null;
+    var tipo=tipoDeId(o.id), grupo=grupoDeId(o.id);
     if(!grupo)return;
     lista.push({id:o.id,nom:o.nom||o.id,grupo:grupo,tipo:tipo,escala:ESCALA_POR_TIPO[tipo]||1});
   });
@@ -244,7 +265,7 @@ function planIslas(zonas,opts){
     var vit=vitrinaCatalogo();
     vit.forEach(function(v){
       z.objetos.push({id:v.id,nom:v.nom,slot:'REPISA_'+(rep++),origen:'vitrina',
-        motivo:'Vitrina · '+GRUPO_NOM[v.grupo],grupo:v.grupo,tipo:v.tipo,escala:v.escala});
+        motivo:'Vitrina · '+GRUPO_NOM[v.grupo]+(SUBZONA_NOM[v.tipo]?' · '+SUBZONA_NOM[v.tipo]:''),grupo:v.grupo,tipo:v.tipo,escala:v.escala});
     });
     z.vitrina=vit.length;
     z.total=z.objetos.length;
@@ -415,7 +436,8 @@ function resumenHtml(plan){
 window.DESBLOQUEABLES_CAMPANA={
   NIVELES:NIVELES,SETS:SETS,UMBRALES:UMBRALES,
   GRUPO_POR_TIPO:GRUPO_POR_TIPO,GRUPOS_ORDEN:GRUPOS_ORDEN,GRUPO_NOM:GRUPO_NOM,
-  TIPO_POR_PREFIJO:TIPO_POR_PREFIJO,tipoDeId:tipoDeId,grupoDeId:grupoDeId,
+  TIPO_POR_PREFIJO:TIPO_POR_PREFIJO,TIPO_POR_ID:TIPO_POR_ID,GRUPO_POR_ID:GRUPO_POR_ID,
+  SUBZONA_NOM:SUBZONA_NOM,tipoDeId:tipoDeId,grupoDeId:grupoDeId,
   ESCALA_POR_TIPO:ESCALA_POR_TIPO,vitrinaCatalogo:vitrinaCatalogo,
   puntajeDe:puntajeDe,nivelDe:nivelDe,slotsDe:slotsDe,repisaPos:repisaPos,
   planIslas:planIslas,instanciar:instanciar,lanzarConfeti:lanzarConfeti,
