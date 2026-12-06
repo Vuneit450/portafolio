@@ -46,9 +46,9 @@
  *    efectividad_promesas, pago_por_hora, dias_con_llamadas,
  *    cumplimiento_meta, estado_meta}
  *  - serie_diaria[] {fecha, llamadas} (para días con/sin llamadas)
- *  Semáforo del libro (Estado_Meta): cumplimiento ≥70 % «Cerca o en
- *  meta», si no «Bajo meta (menos de 70 %)» — esa es la clasificación
- *  del publicador, que sigue al 70 %. DECISIÓN DE JONATHAN
+ *  Semáforo del libro (Estado_Meta): cumplimiento ≥20 % «Cerca o en
+ *  meta», si no «Bajo meta (menos de 20 %)» — esa es la clasificación
+ *  del publicador (D8). DECISIÓN DE JONATHAN
  *  2026-12-02 (misión «Meta de llamadas» al 20 %) + 2026-12-04
  *  (decisión #4: el examen aplica la regla 20 %): el examen YA NO
  *  lee estado_meta del JSON en ningún lado; calcula «en meta» como
@@ -158,7 +158,7 @@
        20 % (antes 70 % en Portada, 100 % en Piso). Se aplica a la pregunta
        mision-cerca-meta y a la meta del anillo de cumplimiento-equipo, que
        se calculan desde cumplimiento_meta, NO desde estado_meta del JSON
-       (el publicador sigue clasificando estado_meta al 70 %). Con el JSON
+       (el publicador clasifica estado_meta al 20 %, D8). Con el JSON
        vivo 2026-12-02T00:54:18-06:00 da 13/13 con la guarda ≥10 días.
        v1.3.1 (2026-12-04, decisión #4): el conteo de «Cerca o en meta»
        de cumplimiento-equipo también se unificó a esta regla (antes en
@@ -737,8 +737,8 @@
       if (g.length < 4) return null;
       /* Umbral 20 % (REGLAS.metaCerca, decisión Jonathan 2026-12-02):
          se calcula desde cumplimiento_meta, NO desde estado_meta del
-         JSON (el publicador sigue clasificando al 70 %: 7 «Cerca o en
-         meta»; al 20 % son 13/13 con la guarda). Con el JSON vivo
+         JSON (el publicador clasifica estado_meta al 20 %: 17 «Cerca o en
+         meta» sin guarda; al 20 % son 13/13 con la guarda). Con el JSON vivo
          2026-12-02T00:54:18-06:00: cumplen 13, bajo 0 con guarda, 2
          sin guarda (Asesor 07 2,6 % y Asesor 10 0,0 %). */
       var cumplen = g.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length;
@@ -754,7 +754,7 @@
             { etiqueta: "Cerca o en meta", valor: cumplen, texto: String(cumplen) },
             { etiqueta: "Bajo meta", valor: bajoGuarda, texto: String(bajoGuarda), riesgo: true }
           ] },
-        fuente: "por_asesor[].cumplimiento_meta ≥" + REGLAS.metaCerca + " % con guarda ≥10 días con llamadas (tiktok.json; el examen no lee estado_meta, que el publicador sigue clasificando al 70 %)"
+        fuente: "por_asesor[].cumplimiento_meta ≥" + REGLAS.metaCerca + " % con guarda ≥10 días con llamadas (tiktok.json; el examen no lee estado_meta, que el publicador clasifica al 20 %)"
       };
     });
 
