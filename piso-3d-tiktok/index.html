@@ -1060,8 +1060,11 @@ function construir(data){
    (llamadas / (4.000 × 0)) y NO cuenta en el promedio: se recalcula aquí
    desde por_asesor y se sobrescribe el KPI y el cumplimiento por canal
    (BNPL M1 63,8 % → 67,6 %; PL M1 y BNPL M2 no cambian). La cifra de
-   llamadas que faltan para el 70 % (40.326) NO se toca: es una suma por
-   asesor de metasDe(), no el promedio. */
+   llamadas que faltan para el 70 % (40.326) YA NO se calcula: metasDe()
+   muestra el hueco en puntos hacia el 70 % (decisión #8, 2026-12-05),
+   no en llamadas. Los tres umbrales de TikTok son distintos y no se
+   mezclan: estado «Cerca o en meta» ≥ 20 % (publicador, D8), meta del
+   equipo 70 % (libro) y semáforo ámbar desde 80 % (J3). */
 function promedioCumplimiento(lista){
   var s=0,n=0;
   (lista||[]).forEach(function(a){
@@ -1531,8 +1534,14 @@ function metasDe(o){
   if(!a||a.sinDatos||!esElegible(a))return out;
   var dias=a.dias||0,llam=a.llamadas||0;
   if(a.cumplimiento!=null&&a.cumplimiento<70&&dias>0){
-    var need=Math.ceil(2800*dias-llam);
-    if(need>0)out.push({ic:'📞',t:'Subir tu cumplimiento a 70 %',ins:'Meta del equipo',hoy:n1(a.cumplimiento)+' %',meta:'70 %',prog:Math.max(0,Math.min(1,a.cumplimiento/70)),accion:'Te faltan <b>'+fmt(need)+' llamadas</b> para llegar al 70 % (meta: 2.800 por día con llamadas).',peso:70-a.cumplimiento});
+    /* D8 (decisión #8, 2026-12-05): el hueco hacia la meta del equipo se
+       muestra en PUNTOS (70 − cumplimiento), no en llamadas: la meta 70 %
+       es un umbral en % (70 % = 2.800 llamadas/día) y el hueco absoluto en
+       llamadas crece 2.800 por día trabajado, así que no es una meta fija.
+       No confundir con «Cerca o en meta» (estado del publicador, ≥ 20 %)
+       ni con el semáforo (ámbar desde 80 %, J3). 0 días: sin meta, como
+       la media del equipo. */
+    out.push({ic:'📞',t:'Subir tu cumplimiento a 70 %',ins:'Meta del equipo',hoy:n1(a.cumplimiento)+' %',meta:'70 %',prog:Math.max(0,Math.min(1,a.cumplimiento/70)),accion:'Te faltan <b>'+n1(70-a.cumplimiento)+' puntos</b> para llegar al 70 % (meta del equipo · hoy '+n1(a.cumplimiento)+' % · 70 % = 2.800 llamadas/día).',peso:70-a.cumplimiento});
   }
   if(a.conexion!=null&&a.conexion<4&&llam>0){
     var needC=Math.max(1,Math.ceil(llam*0.04-(a.contestadas||0)));
@@ -1580,7 +1589,12 @@ function ficha(i){
       h+='<div class="ev" style="margin:6px 0">Sin datos del periodo 1–19 oct 2026: este asesor no tiene filas en el resumen diario del libro. Se muestra igual que los demás: nadie se quita del piso.</div>';
     } else {
       h+='<div class="mini4">'+[['Llamadas',fmt(a.llamadas)],['Cumplimiento',n1(a.cumplimiento)+' %'],['Conexión',n1(a.conexion)+' %'],['Monto',fmtMoney(a.monto)]].map(function(x){return '<div><small>'+x[0]+'</small><b>'+x[1]+'</b></div>'}).join('')+'</div>';
-      h+='<div class="ev" style="margin:6px 0">● <b style="color:'+a.sem.color+'">'+a.sem.label+'</b> · '+n1(a.cumplimiento)+' % de meta · '+(a.estadoMeta||'sin dato')+'</div>';
+      /* Tres escalas distintas en una línea (D8/J3): el semáforo es ámbar
+         desde 80 %, el estado «Cerca o en meta» es ≥ 20 % (publicador) y
+         la meta del equipo es 70 % (se ve en «Tu siguiente meta» abajo).
+         Sin los cortes entre paréntesis, un asesor en rojo se lee como
+         «cerca de meta» y en rojo a la vez. */
+      h+='<div class="ev" style="margin:6px 0">● <b style="color:'+a.sem.color+'">'+a.sem.label+'</b> (semáforo: ámbar desde 80 %) · '+n1(a.cumplimiento)+' % de meta · '+(a.estadoMeta||'sin dato')+' (estado: desde 20 %)</div>';
       var me=metasDe(o)[0];if(me)h+='<div class="meta1">🎯 <b>Tu siguiente meta:</b> '+me.accion+'</div>';
       var mc=masCercana(a);if(mc)h+=kv('Misión más cerca',mc.m.ic+' '+mc.m.nom+' · '+mc.f[0]);
       h+=kv('Su lugar en Cumplimiento',puesto(o,'cumplimiento','alto'))+kv('Su lugar en Pago por hora',puesto(o,'pagoHora','alto'));
@@ -1865,7 +1879,7 @@ function armarTips(d){
   var k={};(d.kpis||[]).forEach(function(x){k[x.id]=x.valor});
   var pc=d.por_canal||[],sd=(d.serie_diaria||[]).filter(function(s){return s.llamadas>0});
   TIPS.push(['¿Qué es el cumplimiento de meta?','Cumplimiento = llamadas ÷ (4.000 × días con llamadas), tope 100 %. Meta del equipo 70 %. Hoy vamos en '+n1(k.cumplimiento_meta)+' %.']);
-  TIPS.push(['Estado: cerca o en meta','Cumplimiento ≥ 20 % es "Cerca o en meta"; abajo es "Bajo meta". Hoy '+(d.por_asesor||[]).filter(function(a){return a.cumplimiento>=20}).length+' de '+(d.por_asesor||[]).length+' están cerca o en meta.']);
+  TIPS.push(['Estado: cerca o en meta','«Cerca o en meta» es el estado del publicador: cumplimiento ≥ 20 %. No es la meta del equipo (70 %) ni el semáforo (ámbar desde 80 %). Hoy '+(d.por_asesor||[]).filter(function(a){return a.cumplimiento>=20}).length+' de '+(d.por_asesor||[]).length+' están cerca o en meta.']);
   if(sd.length>=2){var u=sd[sd.length-1],p=sd[sd.length-2];TIPS.push(['Último día con llamadas','El '+u.fecha+': '+fmt(u.llamadas)+' llamadas y conexión de '+n1(u.conexion)+' % (el día anterior: '+fmt(p.llamadas)+' llamadas, '+n1(p.conexion)+' %).'])}
   if(pc.length){var mejor=pc.slice().sort(function(a,b){return b.cumplimiento_meta-a.cumplimiento_meta})[0],peor=pc.slice().sort(function(a,b){return a.cumplimiento_meta-b.cumplimiento_meta})[0];
     TIPS.push(['Canal con más cumplimiento',mejor.canal+' lleva '+n1(mejor.cumplimiento_meta)+' % de cumplimiento con '+fmt(mejor.llamadas)+' llamadas. ¡Aplausos! 👏']);
@@ -5018,22 +5032,6 @@ function el(id){return DOC?DOC.getElementById(id):null}
 function lunesDe(d){var x=new Date(d+'T12:00:00'),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return x.toISOString().slice(0,10)}
 function semAnt(W){var x=new Date(W+'T12:00:00');x.setDate(x.getDate()-7);return x.toISOString().slice(0,10)}
 
-/* Nombres (P7): del CASE login->nombre del .twb «TIK TOK Comite v23»
-   (modelo-inter-x3/tiktok-datos/). Cubre 21/22 logins, incluidos los
-   3 del roster sin datos. Asesor 10 NO está en el .twb ni en
-   el publicador: queda pendiente de Jonathan. */
-var NOMBRE_TWB={
-'Asesor 13':'Asesor 13','Asesor 03':'Asesor 03',
-'Asesor 19':'Asesor 19','Asesor 22':'Asesor 22',
-'Asesor 15':'Asesor 15','Asesor 18':'Asesor 18',
-'Asesor 12':'Asesor 12','Asesor 21':'Asesor 21',
-'Asesor 05':'Asesor 05','Asesor 14':'Asesor 14',
-'Asesor 01':'Asesor 01','Asesor 02':'Asesor 02',
-'Asesor 16':'Asesor 16','Asesor 17':'Asesor 17',
-'Asesor 08':'Asesor 08','Asesor 09':'Asesor 09',
-'Asesor 11':'Asesor 11','Asesor 07':'Asesor 07',
-'Asesor 20':'Asesor 20','Asesor 06':'Asesor 06',
-'Asesor 04':'Asesor 04'};
 function mjNom(o){var a=(o&&(o.aVivo||o.a))||{};return displayName(a)}
 function mjNomCorto(o){var n=mjNom(o).split(' ');return n[0]+(n[1]?' '+n[1].charAt(0)+'.':'')}
 
@@ -5411,7 +5409,7 @@ function tresDistintos(correcto,cands,fmtFn){
 function preguntasQuiz(o){
   var a=(o.aVivo||o.a)||{},Q=[],r=rndF(semillaDia(o)),mez=function(arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr};
   var q=function(t,ok,mal,ex,dif,fu){Q.push({t:t,op:mez([ok].concat(mal)),ok:ok,ex:ex+(fu?' · Fuente: '+fu:''),dif:dif||2,fu:fu||''})};
-  q('¿Cuál es la meta de cumplimiento de llamadas del equipo?','70 %',['60 %','80 %','90 %'],'La meta del equipo es 70 %.',1,'kpis.cumplimiento_meta.meta=70');
+  q('¿Cuál es la meta de cumplimiento de llamadas del equipo?','70 %',['60 %','80 %','90 %'],'La meta del equipo es 70 % (la del libro). «Cerca o en meta» es otra cosa: ≥ 20 % (corte del publicador). El semáforo es ámbar desde 80 %.',1,'libro: meta del equipo 70 % (el JSON trae meta 20 = corte D8 del publicador, no la meta del equipo)');
   q('¿Cuál es la meta de % conexión?','4,0 %',['3,0 %','5,0 %','10 %'],'La meta es 4,0 %: de cada 100 llamadas, 4 contestadas.',1,'MISIONES · Conexión ≥ 4,0 %');
   q('¿Cuál es la meta de efectividad de promesas?','50 %',['40 %','70 %','90 %'],'La meta es 50 % de promesas cumplidas.',1,'MISIONES · Efectividad ≥ 50 %');
   q('¿Cuál es la meta de tasa de recuperación?','10 %',['5 %','20 %','30 %'],'La meta es 10 %.',1,'MISIONES · Tasa de recuperación ≥ 10 %');
@@ -5826,7 +5824,7 @@ var BANCO_CC=[
   ['El cliente pide que ya no lo llamen. ¿Qué haces?','Registro su petición y la respeto',['Sigo marcando igual','Le discuto','Lo transfiero'],'Respetar la petición y dejarla registrada.',1,'Glosario del piso'],
   ['¿Para qué sirve tipificar la llamada?','Para registrar el motivo y dar seguimiento',['Para cobrar más rápido','Para transferir','Para nada'],'Sin tipificación no hay seguimiento ni mejora.',2,'Glosario del piso'],
   ['¿Qué mide el pago por hora?','Cuánto se recupera por cada hora de llamada',['Cuántas llamadas haces por hora','Cuánto dura cada llamada','Cuánto ganas al mes'],'Es monto recuperado entre horas de llamada.',2,'por_asesor · pago_por_hora (monto por hora)'],
-  ['¿Qué significa que tu estado sea «Bajo meta»?','Tu cumplimiento está abajo de 20 %',['Tu conexión está baja','No tienes puntos','No tienes llamadas'],'Cerca o en meta es cumplimiento ≥ 20 %.',2,'piso · estado_meta: ≥ 20 % Cerca o en meta'],
+  ['¿Qué significa que tu estado sea «Bajo meta»?','Tu cumplimiento está abajo de 20 %',['Tu conexión está baja','No tienes puntos','No tienes llamadas'],'«Cerca o en meta» es cumplimiento ≥ 20 % (corte del publicador, D8). No es la meta del equipo (70 %) ni el semáforo (ámbar desde 80 %).',2,'piso · estado_meta: ≥ 20 % Cerca o en meta (publicador, D8)'],
   ['¿Cuándo ofreces una promesa de pago?','Cuando el cliente puede pagar en una fecha clara',['Siempre que llame','Cuando no contesta','Nunca se ofrece'],'La promesa necesita monto y fecha que sí se puedan cumplir.',2,'Glosario del piso']];;
 var CASOS_RESP=[
   ['El cliente grita: "¡Llevo 20 minutos esperando!" ¿Qué dices primero?','"Lamento mucho la espera, ahorita lo ayudo"',['"No es mi culpa"','"Hay mucha gente llamando"','"Cálmese por favor"'],'Primero empatía y disculpa; luego resolver.',1,'Glosario del piso'],
@@ -5879,7 +5877,7 @@ function genVivo(k,n){var out=[];
   var cas=function(){return vMez(CASOS_RESP).map(function(q){return vOp('🎧 '+q[0],q[1],q[2],q[5]?q[3]+' · Fuente: '+q[5]:q[3],25)})};
   var ahor=function(){return vMez(CASOS_AHORCADO).map(function(q){var w=q[1];return {p:{tipo:'ahorcado',t:q[0],n:w.replace(/[A-ZÑ]/g,'_'),x:vObf(w),d:50},c:w}})};
   var ord=function(){return vMez(PROCESOS).map(function(q){var it=vMez(q[1]);return {p:{tipo:'orden',t:'🧩 Ordena los pasos: '+q[0],items:it,d:40},c:q[1].map(function(s){return it.indexOf(s)})}})};
-  var qui=function(){var L=ags().filter(function(o){return o.a&&(o.a.nombre||NOMBRE_TWB[o.a.login])&&(o.a.llamadas||0)>0}),Q=[],nm=function(o){return mjNom(o).split(' ').slice(0,2).join(' ')};
+  var qui=function(){var L=ags().filter(function(o){return o.a&&displayName(o.a)&&(o.a.llamadas||0)>0}),Q=[],nm=function(o){return mjNom(o).split(' ').slice(0,2).join(' ')};
     if(L.length<5)return Q;var camps={};L.forEach(function(o){camps[o.isla]=1});var campList=Object.keys(camps);
     var todosCh=[];try{var _dt=piso().DATA;if(_dt&&_dt.por_canal)_dt.por_canal.forEach(function(x){todosCh.push(x.canal)})}catch(e){}if(!todosCh.length)todosCh=campList;vMez(L).slice(0,4).forEach(function(o){if(campList.length>=2)Q.push(vOp('¿En qué canal trabaja '+nm(o)+'?',o.isla,vMez(todosCh.filter(function(c){return c!==o.isla})).slice(0,2).concat(['En todos']),'¡Salúdalo en el piso! Fuente: por_asesor · canales'))});
     var gd=fP('grupoDe',null);if(gd){var A=L.filter(function(o){return gd(o)==='A'});if(A.length){var x=vMez(A)[0];Q.push(vOp('¿Quién de estos es Referente (grupo A) este mes?',nm(x),vMez(L.filter(function(o){return gd(o)!=='A'})).slice(0,3).map(nm),'Pregúntale su secreto 😉 · Fuente: piso · grupo A (Referente)'))}}
