@@ -92,6 +92,79 @@ var UMBRALES=[
   {id:'desbloqueable_campana_victoria',slot:'REPISA',
    cuando:function(z){return z.secundarios.tmo!=null&&z.secundarios.tmoMeta!=null&&z.secundarios.tmo<=z.secundarios.tmoMeta;},motivo:'TMO en meta'}
 ];
+/* ---------- REGLA DE ISLAS (2026-12-05, Jonathan 19:47) ----------
+   «Cada objeto va en el grupo/isla que más se le acerque por tipo (ropa
+   con ropa, tecnología con tecnología, decoración con decoración, etc.),
+   para que lo comprado se vea en el piso».
+   - La ISLA la decide la cartera (campana_dominante): una por cartera,
+     como siempre. El GRUPO es la zona dentro de la isla.
+   - El grupo lo decide el TIPO del objeto, nunca `cat` solo (A1: cat=ropa
+     lo comparten 5 tipos; A2: peinados mezcla pelo+barba; A10: cat=lentes
+     va en plural). El tipo sale del prefijo del id (o del global
+     CATALOGO_*); los 38 originales no tienen tipo y NO entran aquí.
+   - Los 38 originales NO se tocan: ya salen por SETS/UMBRALES y su
+     comportamiento queda byte-idéntico (mismos slots, mismas posiciones).
+     La vitrina solo añade los 1.760 del catálogo ampliado, con slot
+     REPISA continuando el contador `rep` de los umbrales.
+   - Solo se INSTANCIAN los comprados: montarDesbloqueables (index.html)
+     filtra z.objetos por las compras 'c:' del equipo; el resto del plan
+     queda en z.disponibles y la tienda «Para tu campaña» los ofrece sola.
+   - Escala de vitrina: los builds son a escala persona/escritorio (~1u);
+     en la repisa se escalan a ~0,9u. Medida real (THREE r128 + Box3,
+     muestra de 3 por tipo, mediana; ver medicion-escalas.json en staging):
+     escala = 0,9 / mediana. instanciar la multiplica por el nivel. */
+var GRUPO_POR_TIPO={
+  camisas:'ropa',chalecos:'ropa',chaquetas:'ropa',sudaderas:'ropa',sueteres:'ropa',
+  pantalones:'ropa',faldas:'ropa',zapatos:'ropa',bufandas:'ropa',guantes:'ropa',cinturones:'ropa',
+  anillos:'accesorios',aretes:'accesorios',collares:'accesorios',pulseras:'accesorios',
+  relojes:'accesorios',lentes:'accesorios',diademas:'accesorios',peinados:'accesorios',mochilas:'accesorios',
+  computadoras:'tecnologia',teclados:'tecnologia',mouse:'tecnologia',headsets:'tecnologia',telefonos:'tecnologia',
+  escritorios:'muebles',sillas:'muebles',
+  tazas:'hogar',botellas:'hogar',termos:'hogar'
+};
+var GRUPOS_ORDEN=['ropa','accesorios','tecnologia','muebles','hogar'];
+var GRUPO_NOM={ropa:'Ropa',accesorios:'Accesorios',tecnologia:'Tecnología',muebles:'Muebles',hogar:'Hogar'};
+/* Prefijo del id (singular; barba_ es peinado) -> tipo. */
+var TIPO_POR_PREFIJO={anillo:'anillos',arete:'aretes',botella:'botellas',
+  bufanda:'bufandas',camisa:'camisas',chaleco:'chalecos',chaqueta:'chaquetas',
+  cinturon:'cinturones',collar:'collares',computadora:'computadoras',
+  diadema:'diademas',escritorio:'escritorios',falda:'faldas',guante:'guantes',
+  headset:'headsets',lente:'lentes',mochila:'mochilas',mouse:'mouse',
+  pantalon:'pantalones',peinado:'peinados',barba:'peinados',pulsera:'pulseras',
+  reloj:'relojes',silla:'sillas',sudadera:'sudaderas',sueter:'sueteres',
+  taza:'tazas',teclado:'teclados',telefono:'telefonos',termo:'termos',zapato:'zapatos'};
+function tipoDeId(id){return TIPO_POR_PREFIJO[(id||'').split('_')[0]]||null;}
+function grupoDeId(id){var t=tipoDeId(id);return t?GRUPO_POR_TIPO[t]:null;}
+var ESCALA_POR_TIPO={anillos:4.29,aretes:0.67,botellas:1.76,bufandas:0.88,
+  camisas:0.66,chalecos:0.69,chaquetas:0.64,cinturones:0.73,collares:1.08,
+  computadoras:0.7,diademas:0.65,escritorios:0.37,faldas:0.75,guantes:0.67,
+  headsets:0.56,lentes:1.17,mochilas:0.72,mouse:3.27,pantalones:0.78,
+  peinados:0.69,pulseras:4.07,relojes:3.27,sillas:0.55,sudaderas:0.62,
+  sueteres:0.65,tazas:2.61,teclados:0.74,telefonos:1.41,termos:1.73,zapatos:1.32};
+/* Vitrina del catálogo, ordenada por (grupo, id) para que cada grupo quede
+   junto en la repisa. Excluye los desbloqueable_* (ya van por SETS/UMBRALES)
+   y cualquier id sin grupo. Con caché: el catálogo no cambia tras la carga
+   y planIslas se llama en cada refresco de datos. */
+var _vitrinaCache=null;
+function vitrinaCatalogo(){
+  var cat=window.CATALOGO_DESBLOQUEABLES||[];
+  var primero=cat[0]&&cat[0].id, ultimo=cat.length?cat[cat.length-1].id:null;
+  if(_vitrinaCache&&_vitrinaCache.n===cat.length&&_vitrinaCache.primero===primero&&_vitrinaCache.ultimo===ultimo)return _vitrinaCache.lista;
+  var lista=[];
+  cat.forEach(function(o){
+    if(!o||!o.id||o.id.indexOf('desbloqueable_')===0)return;
+    var tipo=tipoDeId(o.id), grupo=tipo?GRUPO_POR_TIPO[tipo]:null;
+    if(!grupo)return;
+    lista.push({id:o.id,nom:o.nom||o.id,grupo:grupo,tipo:tipo,escala:ESCALA_POR_TIPO[tipo]||1});
+  });
+  lista.sort(function(a,b){
+    var ga=GRUPOS_ORDEN.indexOf(a.grupo), gb=GRUPOS_ORDEN.indexOf(b.grupo);
+    if(ga!==gb)return ga-gb;
+    return a.id<b.id?-1:a.id>b.id?1:0;
+  });
+  _vitrinaCache={n:cat.length,primero:primero,ultimo:ultimo,lista:lista};
+  return lista;
+}
 function puntajeDe(z){
   if(z.kpi==null||z.kpiMeta==null||z.kpiMeta<=0)return 0;
   /* Sin tope en 1: un NS 100 debe rankear por encima de un NS 97,4 aunque
@@ -159,6 +232,21 @@ function planIslas(zonas,opts){
       z.objetos.push({id:u.id,nom:nom(u.id),slot:slot,origen:'umbral',motivo:u.motivo});
       z.desbloqueos.push({id:u.id,nom:nom(u.id),motivo:u.motivo});
     });
+    /* REGLA DE ISLAS: la vitrina del catálogo entra al plan con slot
+       REPISA y su grupo, ordenada por (grupo, id). Los REPISA_n continúan
+       el contador `rep` de los umbrales: son la clave de orden estable del
+       plan. La POSICIÓN visible la pone instanciar con un contador corrido
+       entre los REPISA que realmente se colocan (ver colocar): con 1.760
+       entradas, usar el REPISA_n como posición mandaría lo comprado a
+       miles de unidades de su isla. Solo se instancian los comprados (el
+       filtro vive en montarDesbloqueables); el resto queda en z.disponibles
+       para la tienda. */
+    var vit=vitrinaCatalogo();
+    vit.forEach(function(v){
+      z.objetos.push({id:v.id,nom:v.nom,slot:'REPISA_'+(rep++),origen:'vitrina',
+        motivo:'Vitrina · '+GRUPO_NOM[v.grupo],grupo:v.grupo,tipo:v.tipo,escala:v.escala});
+    });
+    z.vitrina=vit.length;
     z.total=z.objetos.length;
     return z;
   });
@@ -178,11 +266,21 @@ function instanciar(plan,islas,ctx){
     var pal={ropa:0xff8a3d,ropa2:0x4aa3ff,pelo:0x2b1d16,piel:0xf6d2b0,isla:isla.color};
     function colocar(obj,slotKey,escala){
       var pos;
-      if(slotKey.indexOf('REPISA_')===0){pos=repisaPos(isla,parseInt(slotKey.slice(7),10));}
+      /* REPISA densa: la posición visible es el índice corrido entre los
+         objetos REPISA que REALMENTE se colocan (los comprados, en orden
+         del plan), no el REPISA_n del plan. El plan trae 1.760 entradas de
+         vitrina y su REPISA_n es solo la clave de orden estable; usarlo
+         como posición mandaría un objeto comprado a miles de unidades de
+         su isla (n=1.580 → z≈-2.300). Para los 38 originales el contador
+         corrido coincide con su REPISA_n (mismo orden relativo, sin
+         huecos), así que sus posiciones quedan byte-idénticas. */
+      if(slotKey.indexOf('REPISA_')===0){pos=repisaPos(isla,rep++);}
       else{pos=sl[slotKey]; if(!pos)return null;}
       var def=porId[obj.id]; if(!def)return null;
       var g=def.build(pal);
-      var esc=(escala||1)*(NIVELES[z.nivel].escala||1);
+      /* REGLA DE ISLAS: la entrada del plan puede traer su propia escala
+         (vitrina por tipo); los 38 originales no la traen y quedan igual. */
+      var esc=((obj&&obj.escala)||escala||1)*(NIVELES[z.nivel].escala||1);
       if(obj.slot==='AIRE_FRENTE'){esc=Math.min(esc,(isla.w-2)/7);}
       g.scale.set(esc,esc,esc);
       g.position.set(pos[0],pos[1]||0,pos[2]);
@@ -316,6 +414,9 @@ function resumenHtml(plan){
 }
 window.DESBLOQUEABLES_CAMPANA={
   NIVELES:NIVELES,SETS:SETS,UMBRALES:UMBRALES,
+  GRUPO_POR_TIPO:GRUPO_POR_TIPO,GRUPOS_ORDEN:GRUPOS_ORDEN,GRUPO_NOM:GRUPO_NOM,
+  TIPO_POR_PREFIJO:TIPO_POR_PREFIJO,tipoDeId:tipoDeId,grupoDeId:grupoDeId,
+  ESCALA_POR_TIPO:ESCALA_POR_TIPO,vitrinaCatalogo:vitrinaCatalogo,
   puntajeDe:puntajeDe,nivelDe:nivelDe,slotsDe:slotsDe,repisaPos:repisaPos,
   planIslas:planIslas,instanciar:instanciar,lanzarConfeti:lanzarConfeti,
   adaptadorInter:adaptadorInter,adaptadorTikTok:adaptadorTikTok,
