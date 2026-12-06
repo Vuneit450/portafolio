@@ -2025,6 +2025,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .logro button:disabled{opacity:.4;cursor:default}
 .logro .avt{flex:1;min-width:0;text-align:center}
 .logro .avc{font-size:.75rem;opacity:.8;white-space:nowrap;flex:none}
+/* Pieza 2 (2026-12-05): Duelos + E1/E2/E3 — banner de avisos (visible también
+   en modo asesor, donde .logro está oculto) y botones de duelo/torneo. */
+.dueloBanner{position:fixed;z-index:40;left:50%;top:8px;transform:translateX(-50%);background:linear-gradient(90deg,#7b2cbf,#d1345b);color:#fff;font-weight:800;border:2px solid #fff;border-radius:14px;padding:6px 12px;box-shadow:0 6px 16px rgba(0,0,0,.25);max-width:calc(100% - 24px);text-align:center;font-size:.9rem}
+.dueloBanner[hidden]{display:none}
+.dueloBanner button{font:inherit;font-weight:800;font-size:.8rem;border:2px solid #fff;border-radius:8px;background:rgba(255,255,255,.25);color:#fff;cursor:pointer;padding:0 6px;margin-left:8px}
+.rkRetar{margin-left:6px;white-space:nowrap}
+.dueloBox .kxT{margin-top:10px}
+.dueloBox .sub{margin:4px 0}
+.dueloFila{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.dueloFila b{flex:1;min-width:120px}
 .badge{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:#e5534b;color:#fff;font-size:.72rem;margin-left:4px;padding:0 4px}
 .desg{background:#fff;border-radius:10px;padding:4px 6px;margin:4px 0}.dr{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:2px 6px;padding:3px 0;border-bottom:1px solid #f1e4d2}.dr .gl{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:800;font-size:.8rem;grid-row:span 2}.dr small{grid-column:2/4;font-size:.72rem;opacity:.7}
 .avin{display:flex;gap:4px;margin-top:6px}.avin input{flex:1;min-width:0;font:inherit;font-size:.8rem;border:2px solid var(--edge);border-radius:10px;padding:2px 6px}
@@ -2406,6 +2416,7 @@ html.tema-navidad .chip.title {
 <div class="linea" id="linea" hidden></div>
 <div class="narra" id="narra" hidden></div>
 <div class="logro" id="logro" hidden role="status" aria-live="polite"></div>
+<div class="dueloBanner" id="dueloBanner" hidden role="status" aria-live="polite"></div>
 <div class="coach" id="coach" hidden><div class="av"><img id="coachPj" src="personajes/lina_senala.webp" alt="" width="52" height="60"></div><div><b id="coachT">Tip del coach</b><p id="coachTxt"></p></div><button class="x" id="coachX" aria-label="Cerrar tip">✕</button></div>
 <div class="toast" id="toast">Cargando el piso…</div>
 <div class="legend" id="legend"><div class="tip">💡 Toca una sala (baño, comedor, capacitación, faltaron hoy, jornada cumplida) para ver su información</div><span style="background:#3fb56b"></span>Disponible<span style="background:#3d8bfd"></span>Llamada<span style="background:#e5534b"></span>Larga<span style="background:#f2b632"></span>Poscierre<span style="background:#a99c90"></span>Pausa<span style="background:#38a3c6"></span>Baño<span style="background:#e36d1f"></span>Comida<span style="background:#7b2cbf"></span>Capacitación<span style="background:#d63384"></span>Emisión<span style="background:#cfc6bb"></span>Fuera de turno<span style="background:#8a8178"></span>Faltó hoy<span style="background:#2a9d8f"></span>Jornada cumplida</div>
@@ -3103,12 +3114,13 @@ function rankingHtml(o,jefe){var camp=RK_UI.amb==='camp'&&o?o.isla:'',L=rankingD
   h+='<div class="rkAmb">'+(jefe?'<span class="sub">👤 Equipo de '+esc(jefe)+'</span>':(o?'<button data-rka="camp" class="'+(RK_UI.amb==='camp'?'on':'')+'">Mi campaña</button>':'')+'<button data-rka="todo" class="'+(RK_UI.amb!=='camp'||!o?'on':'')+'">Todo el piso</button>')+'</div>';
   h+='<div class="ftabs rkCat">'+RK_CATS.map(function(x){return '<button data-rkc="'+x.k+'" class="'+(x.k===RK_UI.cat?'on':'')+'">'+x.ic+' '+x.nom+'</button>'}).join('')+'</div><div class="sub">'+c.d+'</div>';
   if(!L.length)h+='<div class="sub">Nadie ha jugado todavía en esta categoría este mes'+(jefe?' en este equipo':'')+'. ¡Sé el primero! 🚀</div>';
-  else h+='<ol class="rkL">'+L.slice(0,10).map(function(x,i){return '<li class="'+(x.o===o?'yo':'')+'"><span class="rkP">'+(['🥇','🥈','🥉'][i]||(i+1))+'</span><span class="rkN">'+esc(nom1(x.o))+' '+esc(((x.o.a.nombre||'').split(' ')[1]||'').charAt(0))+'.<small>'+esc(x.o.isla||'')+'</small></span><b>'+esc(x.t)+'</b></li>'}).join('')+'</ol>';
+  else h+='<ol class="rkL">'+L.slice(0,10).map(function(x,i){var retar=(o&&x.o!==o&&DUELO_JUEGOS[RK_UI.cat]&&DUELOS.duelosOk)?'<button class="mini rkRetar" data-retar="'+esc(((x.o.aVivo||x.o.a).login||''))+'" data-juego="'+RK_UI.cat+'">⚔️ Retar</button>':'';
+    return '<li class="'+(x.o===o?'yo':'')+'"><span class="rkP">'+(['🥇','🥈','🥉'][i]||(i+1))+'</span><span class="rkN">'+esc(nom1(x.o))+' '+esc(((x.o.a.nombre||'').split(' ')[1]||'').charAt(0))+'.<small>'+esc(x.o.isla||'')+'</small></span><b>'+esc(x.t)+'</b>'+retar+'</li>'}).join('')+'</ol>';
   if(o&&yo>=10)h+='<div class="rkYo">Tú vas en el lugar <b>#'+(yo+1)+'</b> de '+L.length+' · '+esc(L[yo].t)+'</div>';
   else if(o&&yo<0)h+='<div class="rkYo">Aún no apareces aquí: '+(c.min>1?'juega '+c.min+' partidas de este juego':'juega hoy')+' para entrar al ranking.</div>';
   h+='<div class="sub" style="margin-top:6px">🎁 Premios: <b>🎮 Control gamer</b> (5 días jugados en el mes) · <b>🏅 Copa En vivo</b> (ganar una sala) · <b>📚 Libro del experto</b> (top 3 del piso en un juego) · <b>🥇 Medalla de campeón</b> (#1 en puntos de tu campaña) · <b>🎓 Diploma</b> (Nivel 4) · <b>🏟️ Trofeo de liga</b> (subir a Oro). Se compran en 🛍️ Tienda (tu QR).</div>';
   return h+'</div>'}
-function montarRanking(c,o,re){c.querySelectorAll('[data-rkc]').forEach(function(b){b.onclick=function(){RK_UI.cat=b.getAttribute('data-rkc');re()}});c.querySelectorAll('[data-rka]').forEach(function(b){b.onclick=function(){RK_UI.amb=b.getAttribute('data-rka');re()}})}
+function montarRanking(c,o,re){c.querySelectorAll('[data-rkc]').forEach(function(b){b.onclick=function(){RK_UI.cat=b.getAttribute('data-rkc');re()}});c.querySelectorAll('[data-rka]').forEach(function(b){b.onclick=function(){RK_UI.amb=b.getAttribute('data-rka');re()}});c.querySelectorAll('[data-retar]').forEach(function(b){b.onclick=function(){duelosRetar(o,b.getAttribute('data-retar'),b.getAttribute('data-juego'),re)}})} /* Pieza 2: botón ⚔️ Retar junto al ranking del juego */
 function topEnAlgo(o){return ['quiz','llamada','masmenos','reto','vivo'].some(function(k){var p=rkPos(o,k,'');return p&&p<=3})}
 /* --- Niveles (experiencia acumulada) y ligas semanales (como Duolingo: los primeros suben, los últimos bajan) --- */
 var NIV_J=[[0,'Novato','🌱'],[60,'Aprendiz','📘'],[160,'Practicante','🎧'],[320,'Asesor','💬'],[540,'Asesor Pro','⚡'],[820,'Especialista','🎯'],[1180,'Experto','🧠'],[1620,'Mentor','🤝'],[2150,'Maestro','🏅'],[2800,'Leyenda','👑']];
@@ -3131,11 +3143,13 @@ function ligaEf(o,W){var j=juegoDe(o),g=j.liga;if(!g)return 0;if(g.sem===W)retur
   if(i<z.sube&&G[i].p>0)return g.l+1;if(i>=G.length-z.baja)return g.l-1;return g.l}
 function ligaMarca(o,j){var W=lunesDe(hoyISO());if(!j.liga||j.liga.sem!==W)j.liga={l:ligaEf(o,W),sem:W};j.ligaMax=Math.max(j.ligaMax||0,j.liga.l)}
 function ligaMax(o){var j=juegoDe(o);return Math.max(j.ligaMax||0,j.liga?j.liga.l:0)}
-function progresoHtml(o){var j=juegoDe(o),N=nivelDe(j.pts),W=lunesDe(hoyISO()),L=ligaEf(o,W),G=ligaGrupo(L,W),dentro=j.liga&&j.liga.sem===W,
+function progresoHtml(o){var j=juegoDe(o),N=nivelDe(j.pts),W=lunesDe(hoyISO()),LC=cierreLigaDe(o),L=LC?LC.liga:ligaEf(o,W),G=ligaGrupo(L,W),dentro=j.liga&&j.liga.sem===W, /* Pieza 2 E1: con cierre oficial, la liga efectiva y el campeón salen del servidor, no de ligaEf local */
   hoyD=new Date(hoyISO()+'T12:00:00'),faltan=7-((hoyD.getDay()+6)%7),r=rachaDe(j),lg=LIGAS[L];
   var h='<div class="pgN"><div class="pgIc">'+N.ic+'</div><div style="flex:1"><b>Nivel '+N.n+' · '+N.nom+'</b>'+(r>1?' <span class="pgR">🔥 '+r+' días seguidos</span>':'')+
     '<div class="pgBar"><i style="width:'+Math.round(N.pr*100)+'%"></i></div><small>'+(N.sig?N.xp+' / '+N.hasta+' XP · faltan <b>'+(N.hasta-N.xp)+'</b> para '+N.sig:'¡Llegaste al nivel máximo!')+'</small></div></div><button class="camBtn" data-camino>🗺️ Ver el camino y dónde van tus compañeros</button><button class="camBtn gmBtn" data-gamer>🕹️ Zona gamer: puntos y progreso de todos</button>';
   h+='<div class="pgL" style="--lc:'+lg[2]+'"><div class="pgLT">'+lg[1]+' Liga '+lg[0]+'<small>cierra en '+faltan+(faltan===1?' día':' días')+'</small></div>';
+  if(LC){var campAg=LC.campeon?duelosAgentePorLogin(LC.campeon):null;
+    h+='<div class="sub">🏆 Campeón de la semana pasada: <b>'+esc(campAg?nom1(campAg):(LC.campeon||''))+'</b>'+(LC.bono>0?' · tu bono de liga: <b>+'+LC.bono+' 🪙</b>'+((j.hecho||{})[(DUELOS.cierreSem||'')+':bono:liga']?' ✅ acreditado':' (se acredita al jugar hoy)'):'')+'</div>'}
   var z=ligaZonas(G.length,L);
   if(!dentro)h+='<div class="sub">Juega una partida esta semana para entrar a tu liga.'+(L>0?'':' Empiezas en Bronce.')+'</div>';
   if(G.length){h+='<ol class="rkL pgLL">'+G.slice(0,30).map(function(x,i){var c=i<z.sube&&x.p>0?'sube':i>=G.length-z.baja?'baja':'';
@@ -3766,6 +3780,7 @@ var RED={ok:null,sup:null};function probarSup(){var k=llaveSup();if(!k){RED.sup=
 function probarRed(){var t=setTimeout(function(){if(RED.ok===null){RED.ok=false;redCambio()}},15000); /* W8: 15 s, no 5 s — el servidor por el proxy tarda ~9 s; a los 5 s se declaraba «sin conexión» un servidor que solo iba lento. El badge literal «Sin conexión — datos de las …» es de la Portada TikTok, no de este archivo: aquí el equivalente es este temporizador */try{fetch(API_AV,{cache:'no-store'}).then(function(r){clearTimeout(t);RED.ok=r.ok;if(r.ok&&!MODO_ASESOR)probarSup();redCambio()}).catch(function(){clearTimeout(t);RED.ok=false;redCambio()})}catch(e){clearTimeout(t);RED.ok=false;redCambio()}}
 function redCambio(){var b=$('bVivoS');if(b)b.hidden=RED.ok===false;try{if(!$('card').hidden&&fichaVista.i>=0&&(fichaVista.tab==='retro'||fichaVista.tab==='acuerdos'||fichaVista.tab==='juegos'))ficha(fichaVista.i)}catch(e){}try{if(!$('diag').hidden&&MANDO.tab==='rkj')abrirMando()}catch(e){}}
 setTimeout(probarRed,0);
+setTimeout(function(){avisosPoll(true)},1000);setInterval(function(){avisosPoll(false)},60000); /* Pieza 2 E3: avisos al abrir el piso + polling suave cada 60 s */
 function apiPiso(url,op){return fetch(url,op).then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(r.status===401){try{localStorage.removeItem('piso.llave')}catch(e){}throw new Error('Las retroalimentaciones aún no están abiertas para todos en el servidor')}if(r.status===404&&j.error==='Ruta no encontrada'||r.status===404&&!j.retro)throw new Error('El servidor de acuerdos aún no está desplegado (rama claude/piso-retro de biblioteca).');if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})})}
 function cargarRetro(forzar){if(RETRO&&!forzar)return Promise.resolve(RETRO);var k=llaveSup();
   if(!k)return Promise.reject(new Error('Falta la llave del supervisor: sin llave no se piden retroalimentaciones al servidor')); /* F-W3 E6: no pedir retro sin llave (evita el 401) */
@@ -4021,6 +4036,166 @@ function credencialHtml(o){var a=o.aVivo||o.a,p=plantDe(o),G=GRUPOS.filter(funct
    Dan puntos (máx. 60 al día) que se suman a sus monedas de la tienda. Se guardan
    en el servidor junto con su personaje, así el supervisor también los ve. */
 var JUEGO_TOPE=60;
+/* --- Pieza 2 (2026-12-05): Duelos 1 a 1 + E1 ligas + E2 torneo + E3 avisos ---
+   Cliente de /api/piso/duelos, /api/piso/ligas/cierre, /api/piso/torneo y
+   /api/piso/avisos. Patrón de activación (igual que En vivo): si el endpoint
+   no existe o no trae su propiedad, el cliente sigue como hoy. TAB='inter-atc'
+   (el worker rechaza 'inter' con 400). El ganador NUNCA se decide en cliente:
+   el servidor devuelve ganador+bono y el cliente solo acredita con el tope
+   del día (REGLA MADRE: min(bono, 60-puntosHoy), una sola vez por clave,
+   solo si hoy ya se sumaron puntos, sin tocar j.st). */
+var API_DUELOS=/[?&]api=local/.test(location.search)?'http://localhost:8787':'https://biblioteca.jesusjonathan171.workers.dev';
+var DUELOS_TAB='inter-atc';
+var DUELOS={lista:null,duelosOk:false,torneos:null,torneoOk:false,cargaUlt:0,cierre:null,cierreSem:null,cierreVisto:null,cierreIntento:0,cierreVuelo:false,jugando:null,avisosUlt:0,avisosVistos:{},bannerH:'',bannerCerrado:''};
+var DUELO_JUEGOS={quiz:1,masmenos:1}; /* juegos en solitario que admiten duelo (JG_MAX quiz 25, masmenos 10) */
+var DUELO_NOM={quiz:'🧠 Quiz',masmenos:'📊 ¿Más o menos?'};
+function duelosYo(){if(!MODO_ASESOR||YO<0||!agentes[YO])return null;var a=agentes[YO].aVivo||agentes[YO].a;return {login:(a.login||'').toLowerCase(),codigo:codigoAcceso(a),o:agentes[YO]}}
+function duelosGet(url,op){return fetch(url,op||{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
+function duelosPost(url,body){return fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){return {st:r.status,j:j}}).catch(function(){return {st:r.status,j:{}}})}).catch(function(){return null})}
+function duelosAgentePorLogin(login){for(var i=0;i<agentes.length;i++){var a=agentes[i].aVivo||agentes[i].a;if((a.login||'').toLowerCase()===login)return agentes[i]}return null}
+function hhmmCDMX(iso){var d=new Date(iso);if(isNaN(d.getTime()))return '';var h=(d.getUTCHours()-6+24)%24;return String(h).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')}
+/* REGLA MADRE §5: acredita min(bono, TOPE-puntosHoy), una sola vez por clave,
+   solo si hoy ya se sumaron puntos, sin tocar j.st. Devuelve lo acreditado. */
+function duelosAcreditarBono(o,bono,clave){if(!(bono>0))return 0;var j=juegoDe(o),d=hoyISO(),hoy=(j.dias||{})[d]||0;
+  if(hoy<=0)return 0;if((j.hecho||{})[clave])return 0;
+  var dar=Math.min(bono,JUEGO_TOPE-hoy);if(dar<=0)return 0;
+  j.dias[d]=hoy+dar;j.pts=(j.pts||0)+dar;j.hecho[clave]=dar;juegoGuarda(o,j);return dar}
+function duelosFinNota(msg){var p=document.querySelector('#jgZona .jgFin p');if(p){p.innerHTML+='<br>'+esc(msg)}else aviso(msg)}
+/* --- E1: cierre semanal de ligas --- */
+function cierrePedir(cb){var ahora=Date.now();
+  if(DUELOS.cierreVuelo||ahora-DUELOS.cierreIntento<300000)return; /* 1 intento cada 5 min */
+  var yo=duelosYo(),url=API_DUELOS+'/api/piso/ligas/cierre?tablero='+DUELOS_TAB,k=llaveSup(),op={cache:'no-store'};
+  if(yo)url+='&login='+encodeURIComponent(yo.login)+'&codigo='+yo.codigo;
+  else if(k)op.headers={'x-piso-llave':k};
+  else return; /* sin login ni llave no se puede consultar (401) */
+  DUELOS.cierreIntento=ahora;DUELOS.cierreVuelo=true;
+  fetch(url,op).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
+    DUELOS.cierreVuelo=false;
+    if(j&&('grupos' in j)){DUELOS.cierre=j;DUELOS.cierreSem=j.semana||null}
+    if(cb)cb()})}
+function cierreLigaDe(o){var C=DUELOS.cierre;if(!C||!C.grupos)return null;var yo=duelosYo();if(!yo)return null;
+  for(var i=0;i<C.grupos.length;i++){var g=C.grupos[i];
+    for(var k=0;k<(g.tabla||[]).length;k++){var r=g.tabla[k];
+      if((r.login||'').toLowerCase()===yo.login){
+        var camp=null;for(var m=0;m<(g.tabla||[]).length;m++)if(g.tabla[m].campeon)camp=g.tabla[m].login;
+        return {liga:Math.max(0,Math.min(5,g.liga+(r.sube?1:0)-(r.baja?1:0))),grupo:g.liga,campeon:camp,bono:r.bono||0}}}}
+  return null}
+function cierreAplicar(o){var LC=cierreLigaDe(o);if(!LC)return;
+  duelosAcreditarBono(o,LC.bono,(DUELOS.cierreSem||'')+':bono:liga');
+  if(DUELOS.cierreVisto===DUELOS.cierreSem)return; /* ya se re-renderizó con este cierre */
+  DUELOS.cierreVisto=DUELOS.cierreSem;
+  if(!QB_HARVEST&&fichaVista.tab==='juegos'&&fichaVista.i>=0)ficha(fichaVista.i)}
+/* --- Duelos + torneo: carga y render de la pestaña 🎮 Juegos --- */
+function duelosCargar(o){var yo=duelosYo();if(!yo)return;
+  var ahora=Date.now();
+  if(DUELOS.lista&&ahora-DUELOS.cargaUlt<30000){duelosRender(o);return} /* caché 30 s */
+  DUELOS.cargaUlt=ahora;
+  duelosGet(API_DUELOS+'/api/piso/duelos?tablero='+DUELOS_TAB+'&login='+encodeURIComponent(yo.login)).then(function(j){DUELOS.duelosOk=!!(j&&('duelos' in j));DUELOS.lista=(j&&j.duelos)||[];duelosRender(o);duelosRefrescarRanking(o)});
+  /* torneo SIN login: con login el servidor filtra solo los inscritos y no se verían los torneos en inscripción */
+  duelosGet(API_DUELOS+'/api/piso/torneo?tablero='+DUELOS_TAB).then(function(j){DUELOS.torneoOk=!!(j&&('torneos' in j));DUELOS.torneos=(j&&j.torneos)||[];duelosRender(o)})}
+function duelosRender(o){var box=$('dueloBox');if(!box)return;var yo=duelosYo();if(!yo){box.innerHTML='';return}
+  var h='';
+  if(DUELOS.duelosOk){var L=DUELOS.lista||[],ab=L.filter(function(d){return d.estado==='abierto'}),cer=L.filter(function(d){return d.estado==='cerrado'||d.estado==='vencido'});
+    h+='<div class="kxT">⚔️ Mis retos</div>';
+    if(!L.length)h+='<div class="sub">Sin retos todavía. Reta a alguien desde el ranking de Quiz o ¿Más o menos?</div>';
+    else{h+=ab.slice(0,5).map(function(d){return dueloFilaHtml(o,yo,d)}).join('')+cer.slice(0,3).map(function(d){return dueloFilaHtml(o,yo,d)}).join('')}}
+  if(DUELOS.torneoOk){var T=DUELOS.torneos||[];
+    h+='<div class="kxT">🏆 Torneo</div>';
+    if(!T.length)h+='<div class="sub">No hay torneo eliminatorio activo en este momento.</div>';
+    else h+=T.map(function(t){return torneoFilaHtml(o,yo,t)}).join('')}
+  box.innerHTML=h;
+  box.querySelectorAll('[data-duelo-jugar]').forEach(function(b){b.onclick=function(){duelosJugarReto(o,b.getAttribute('data-duelo-jugar'))}});
+  box.querySelectorAll('[data-torneo-jugar]').forEach(function(b){b.onclick=function(){torneoJugarRonda(o,b.getAttribute('data-torneo-jugar'))}});
+  box.querySelectorAll('[data-torneo-inscribir]').forEach(function(b){b.onclick=function(){torneoInscribir(o,b.getAttribute('data-torneo-inscribir'))}});
+  duelosAcreditarCerrados(o,yo)}
+function dueloFilaHtml(o,yo,d){var j=juegoDe(o),yoRet=d.retador===yo.login,rival=yoRet?d.retado:d.retador,ag=duelosAgentePorLogin(rival),nom=ag?nom1(ag):rival;
+  var jugadoYo=yoRet?d.jugado_retador:d.jugado_retado,miP=yoRet?d.puntaje_retador:d.puntaje_retado,miB=yoRet?d.bono_retador:d.bono_retado;
+  var h='<div class="dueloFila"><b>⚔️ '+esc(nom)+' · '+(DUELO_NOM[d.juego]||d.juego)+'</b>';
+  if(d.estado==='vencido')h+='<span class="sub">⏰ Venció sin jugar</span>';
+  else if(d.estado==='cerrado'){h+='<span>'+(d.ganador===yo.login?'🏆 Ganaste':d.ganador==='empate'?'🤝 Empate':'😞 Perdiste')+' · '+(miP!=null?miP+' pts':'')+(miB>0?' · +'+miB+' 🪙':'')+((j.hecho||{})['duelo:'+d.id]?' ✅':'')+'</span>'}
+  else if(jugadoYo)h+='<span class="sub">Esperando a '+esc(nom)+' · tú: '+(miP!=null?miP+' pts':'')+'</span>';
+  else if(yaJugo(o,d.juego))h+='<span class="sub">Ya jugaste hoy este juego — el reto vence hoy</span>';
+  else h+='<button class="mini" data-duelo-jugar="'+d.id+'">⚔️ Jugar</button>';
+  return h+'</div>'}
+function torneoFilaHtml(o,yo,t){var h='<div class="dueloFila"><b>'+(DUELO_NOM[t.juego]||t.juego)+' · '+(t.tamano||'')+' jugadores</b>';
+  if(t.estado==='inscripcion'){var insc=(t.inscritos||[]).indexOf(yo.login)>=0;
+    h+='<span class="sub">'+(t.inscritos||[]).length+'/'+(t.tamano||'?')+' inscritos</span>';
+    h+=insc?'<span class="sub">✅ Inscrito — arranca al completarse</span>':'<button class="mini" data-torneo-inscribir="'+t.id+'">Inscribirme</button>'}
+  else if(t.estado==='curso'){var ronda=(t.rondas||[])[t.rondas.length-1],p=null;
+    if(ronda)(ronda.parejas||[]).forEach(function(x){if((x.a===yo.login||x.b===yo.login)&&!x.ganador)p=x});
+    if(!p)h+='<span class="sub">Sin ronda pendiente</span>';
+    else{var rival=p.a===yo.login?p.b:p.a,ag=duelosAgentePorLogin(rival),lado=p.a===yo.login?'A':'B';
+      if(p['puntos'+lado]!=null)h+='<span class="sub">Esperando a '+(ag?esc(nom1(ag)):esc(rival))+'…</span>';
+      else if(yaJugo(o,t.juego))h+='<span class="sub">Ya jugaste hoy — tu ronda vence hoy</span>';
+      else h+='<span>vs '+(ag?esc(nom1(ag)):esc(rival))+'</span><button class="mini" data-torneo-jugar="'+t.id+'">⚔️ Jugar mi ronda</button>'}}
+  else if(t.estado==='fin'){var camp=duelosAgentePorLogin(t.campeon);
+    h+='<span>'+(t.campeon===yo.login?'🏆 ¡Campeón! +15 🪙':t.subcampeon===yo.login?'🥈 Subcampeón +6 🪙':'🏆 Campeón: '+(camp?esc(nom1(camp)):esc(t.campeon||'')))+'</span>'}
+  return h+'</div>'}
+function duelosAcreditarCerrados(o,yo){
+  (DUELOS.lista||[]).forEach(function(d){if(d.estado!=='cerrado')return;
+    var yoRet=d.retador===yo.login,miB=yoRet?d.bono_retador:d.bono_retado;
+    if(miB>0)duelosAcreditarBono(o,miB,'duelo:'+d.id)});
+  (DUELOS.torneos||[]).forEach(function(t){if(t.estado!=='fin')return;
+    if(t.campeon===yo.login)duelosAcreditarBono(o,15,'torneoElim:'+t.id);
+    else if(t.subcampeon===yo.login)duelosAcreditarBono(o,6,'torneoElim:'+t.id)})}
+function duelosRetar(o,retado,juego,re){var yo=duelosYo();if(!yo)return;
+  duelosPost(API_DUELOS+'/api/piso/duelos',{accion:'retar',tablero:DUELOS_TAB,login:yo.login,codigo:yo.codigo,retado:retado,juego:juego}).then(function(r){
+    if(!r){aviso('⚠ Sin conexión con el servidor de duelos');return}
+    if(r.st===201){var ag=duelosAgentePorLogin(retado);aviso('⚔️ Reto enviado a '+(ag?nom1(ag):retado)+' — juega tu partida hoy');DUELOS.cargaUlt=0;duelosCargar(o);if(re)re()}
+    else if(r.st===409){aviso('⚔️ Ya hay un reto abierto con ese rival en este juego');DUELOS.cargaUlt=0;duelosCargar(o)}
+    else aviso('⚠ '+(r.j&&r.j.error?r.j.error:'No se pudo retar'))})}
+function duelosJugarReto(o,id){var d=null;(DUELOS.lista||[]).forEach(function(x){if(x.id===id)d=x});if(!d)return;
+  var b=document.querySelector('#jgZona [data-jg="'+d.juego+'"]');
+  if(!b||b.disabled){aviso('⚠ Ya jugaste hoy este juego: el reto no da jugada extra');return}
+  DUELOS.jugando={id:d.id,juego:d.juego,semillaNum:parseInt(d.semilla,16),dia:hoyISO(),torneo:false};
+  b.click()}
+function torneoJugarRonda(o,id){var t=null;(DUELOS.torneos||[]).forEach(function(x){if(x.id===id)t=x});if(!t)return;var yo=duelosYo();if(!yo)return;
+  var ronda=(t.rondas||[])[t.rondas.length-1];if(!ronda)return;
+  var p=null;(ronda.parejas||[]).forEach(function(x){if((x.a===yo.login||x.b===yo.login)&&!x.ganador)p=x});
+  if(!p)return;
+  var lado=p.a===yo.login?'A':'B';if(p['puntos'+lado]!=null){aviso('Ya jugaste esta ronda');return}
+  var b=document.querySelector('#jgZona [data-jg="'+t.juego+'"]');
+  if(!b||b.disabled){aviso('⚠ Ya jugaste hoy este juego: la ronda no da jugada extra');return}
+  DUELOS.jugando={id:t.id,juego:t.juego,semillaNum:parseInt(p.semilla,16),dia:hoyISO(),torneo:true};
+  b.click()}
+function torneoInscribir(o,id){var yo=duelosYo();if(!yo)return;
+  duelosPost(API_DUELOS+'/api/piso/torneo',{accion:'inscribir',tablero:DUELOS_TAB,id:id,login:yo.login,codigo:yo.codigo}).then(function(r){
+    if(!r){aviso('⚠ Sin conexión con el servidor');return}
+    if(r.st===201){aviso('🏆 ¡Inscrito en el torneo!'+(r.j&&r.j.empezo?' Ya arrancó — juega tu ronda hoy.':''));DUELOS.cargaUlt=0;duelosCargar(o)}
+    else aviso('⚠ '+(r.j&&r.j.error?r.j.error:'No se pudo inscribir'))})}
+/* Al terminar el juego en solitario: si se jugaba un duelo/torneo (o hay un
+   único reto abierto de ese juego), se envía la jugada al servidor. */
+function duelosAlTerminar(o,clave,p){var yo=duelosYo();if(!yo)return;
+  var jug=DUELOS.jugando;
+  if(jug&&jug.juego===clave&&jug.dia===hoyISO()){DUELOS.jugando=null;duelosEnviarJugada(o,jug,p);return}
+  var ab=(DUELOS.lista||[]).filter(function(d){return d.estado==='abierto'&&d.juego===clave&&((d.retador===yo.login&&!d.jugado_retador)||(d.retado===yo.login&&!d.jugado_retado))});
+  if(ab.length===1)duelosEnviarJugada(o,{id:ab[0].id,juego:clave,torneo:false},p)}
+function duelosEnviarJugada(o,jug,p){var yo=duelosYo();if(!yo)return;
+  var esT=!!jug.torneo;
+  duelosPost(API_DUELOS+(esT?'/api/piso/torneo':'/api/piso/duelos'),{accion:'jugar',id:jug.id,login:yo.login,codigo:yo.codigo,puntos:p}).then(function(r){if(!r)return;
+    if(r.st===410){aviso('⏰ El reto ya venció');DUELOS.cargaUlt=0;duelosCargar(o);return}
+    if(!r.j||r.j.error){if(r.j&&r.j.error)aviso('⚠ '+r.j.error);return}
+    var j=r.j,clave=esT?(j.hecho_clave||('torneoElim:'+jug.id)):('duelo:'+jug.id);
+    if(j.bono>0){var dar=duelosAcreditarBono(o,j.bono,clave);if(dar>0)duelosFinNota((esT?'🏆 Bono de torneo: +':'⚔️ Bono de duelo: +')+dar+' 🪙')}
+    else if(esT&&j.siguienteRonda==null&&j.ganador){duelosFinNota(j.ganador===yo.login?'🏆 ¡Ganaste el torneo!':'El torneo terminó')}
+    else if(!esT&&j.cerrado){duelosFinNota(j.ganador===yo.login?'🏆 ¡Ganaste el duelo!':j.ganador==='empate'?'🤝 Empate en el duelo':'😞 Perdiste el duelo')}
+    DUELOS.cargaUlt=0;duelosCargar(o)})}
+function duelosRefrescarRanking(o){var rk=$('rkBox');if(!rk)return;var re=function(){rk.innerHTML=rankingHtml(o);montarRanking(rk,o,re)};rk.innerHTML=rankingHtml(o);montarRanking(rk,o,re)}
+/* --- E3: avisos de reto relámpago / torneo al abrir el piso --- */
+function avisosPoll(forzar){var ahora=Date.now();if(!forzar&&ahora-DUELOS.avisosUlt<45000)return;DUELOS.avisosUlt=ahora;
+  if(!agentes||!agentes.length)return;var yo=duelosYo(),q='?tablero='+DUELOS_TAB+(yo?'&login='+encodeURIComponent(yo.login):'');
+  duelosGet(API_DUELOS+'/api/piso/avisos'+q).then(function(j){if(j&&j.avisos)avisosPintar(j.avisos)})}
+function avisosPintar(L){var el=$('dueloBanner');if(!el)return;var act=null,prox=null,tor=null;
+  L.forEach(function(a){if(a.tipo==='torneo'&&a.estado==='activo')tor=a;else if(a.tipo==='relampago'&&a.estado==='activo')act=a;else if(a.tipo==='relampago'&&a.estado==='proximo'&&(!prox||a.empieza<prox.empieza))prox=a});
+  var h='';
+  if(act)h='<b>⚡ '+esc(act.titulo||'¡RETO RELÁMPAGO AHORA!')+'</b>'+(act.texto?' '+esc(act.texto):'');
+  else if(prox)h='⚡ Próximo reto relámpago hoy a las '+hhmmCDMX(prox.empieza);
+  if(tor)h+=(h?'<br>':'')+'<b>🏆 '+esc(tor.titulo||'Tu ronda del torneo te espera')+'</b>'+(tor.texto?' '+esc(tor.texto):'');
+  if(!h){el.hidden=true;DUELOS.bannerH='';return}
+  if(DUELOS.bannerH===h){if(DUELOS.bannerCerrado===h)el.hidden=true;return}
+  DUELOS.bannerH=h;DUELOS.bannerCerrado='';
+  el.innerHTML=h+'<button id="dueloBannerX" aria-label="Cerrar aviso">✕</button>';el.hidden=false;
+  var x=$('dueloBannerX');if(x)x.onclick=function(){DUELOS.bannerCerrado=h;el.hidden=true}}
 function juegoDe(o){var a=o.aVivo||o.a,m=avatares(),x=(m[a.login||a.nombre]||{}).juego;return juegoLimpio(x)}
 /* los datos vienen del servidor/localStorage: se limpian para que un valor raro nunca muestre NaN ni rompa el ranking, las ligas o el camino */
 function juegoLimpio(x){var obj=function(v){return !!v&&typeof v==='object'&&!Array.isArray(v)},n=function(v){v=+v;return isFinite(v)&&v>0?v:0},k;
@@ -4040,8 +4215,8 @@ function yaJugo(o,clave){return !!(juegoDe(o).hecho||{})[hoyISO()+':'+clave]}
 function semillaDia(o){return hash(hoyISO()+'|'+((o.aVivo||o.a).login||''))}
 
 /* --- preguntas del quiz (5 al día, distintas por asesor y por día) --- */
-function preguntasQuiz(o){
-  var a=o.aVivo||o.a,Q=[],r=rnd(semillaDia(o)),mez=function(arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr};
+function preguntasQuiz(o,semExt){ /* Pieza 2: semExt = semilla del duelo/torneo (día+pareja): los dos rivales ven las mismas preguntas; sin ella, día+asesor como hoy */
+  var a=o.aVivo||o.a,Q=[],r=rnd(semExt!=null?semExt:semillaDia(o)),mez=function(arr){arr=arr.slice();for(var i=arr.length-1;i>0;i--){var j=Math.floor(r()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}return arr};
   var q=function(t,ok,mal,ex){var u=[];mal.forEach(function(x){if(x!==ok&&u.indexOf(x)<0)u.push(x)});if(u.length<3)return;Q.push({t:t,op:mez([ok].concat(u)),ok:ok,ex:ex})}; /* D7: los 3 distractores distintos entre sí y distintos de la respuesta; si no hay 3, la pregunta no se genera */
   q('¿Cuál es la meta de Nivel de servicio (NS)?','90%',['80%','75%','100%'],'La meta es 90%; arriba de 95% la operación está en verde.');  q('¿En cuántos segundos debe contestarse una llamada para contar "a tiempo"?','20 s',['60 s','45 s','5 s'],'Las llamadas que esperan más de 20 s bajan el NS.');
   q('¿Cuánto dura la comida dentro de meta?','45 min',['60 min','90 min','30 min'],'Pasarte de comida deja la línea con menos gente y la cola crece.');
@@ -4070,14 +4245,16 @@ function juegosHtml(o){var j=juegoDe(o),hoy=(j.dias||{})[hoyISO()]||0;
   return h}
 function montarJuegos(o,c){
   cargarTip().then(function(){},function(){});
+  duelosCargar(o);cierrePedir(function(){cierreAplicar(o)}); /* Pieza 2: duelos/torneo + cierre de ligas */
   var liga=function(){var m=avatares(),L=agentes.filter(function(q){return q.isla===o.isla}).map(function(q){var a=q.aVivo||q.a,x=(m[a.login||a.nombre]||{}).juego;return [q,x&&x.pts||0]}).filter(function(x){return x[1]>0}).sort(function(x,y){return y[1]-x[1]}).slice(0,5);
     $('jgLiga').innerHTML='<h4>🏆 Liga de tu campaña</h4>'+(L.length?L.map(function(x,i){return '<div class="fr"><span class="nm">'+['🥇','🥈','🥉','4.','5.'][i]+' '+((x[0].a.nombre||'').split(' ')[0])+(x[0]===o?' (tú)':'')+'</span><span class="gp">🎮 '+x[1]+'</span></div>'}).join(''):'<p class="sub">Todavía nadie juega en tu campaña. ¡Sé el primero!</p>')};
   liga();
-  var fin=function(clave,p,msg){var n0=nivelDe(juegoDe(o).pts).n,d=juegoSuma(o,clave,p),N1=nivelDe(juegoDe(o).pts);if(N1.n>n0)msg+='<br><span class="pgSube">⬆️ ¡Subiste a Nivel '+N1.n+' · '+N1.nom+' '+N1.ic+'!</span>';$('jgZona').innerHTML='<div class="jgFin"><div style="font-size:2.4rem">'+(p>0?'🎉':'💪')+'</div><b>'+msg+'</b><p>'+(d>0?'+'+d+' puntos':'Sin puntos esta vez')+(d<p?' (llegaste al tope de hoy)':'')+'</p><button class="mini" id="jgOtra">Volver a los juegos</button></div>';
+  var fin=function(clave,p,msg){var n0=nivelDe(juegoDe(o).pts).n,d=juegoSuma(o,clave,p),N1=nivelDe(juegoDe(o).pts);duelosAlTerminar(o,clave,p); /* Pieza 2: si se jugaba un duelo/torneo, se envía la jugada */if(N1.n>n0)msg+='<br><span class="pgSube">⬆️ ¡Subiste a Nivel '+N1.n+' · '+N1.nom+' '+N1.ic+'!</span>';$('jgZona').innerHTML='<div class="jgFin"><div style="font-size:2.4rem">'+(p>0?'🎉':'💪')+'</div><b>'+msg+'</b><p>'+(d>0?'+'+d+' puntos':'Sin puntos esta vez')+(d<p?' (llegaste al tope de hoy)':'')+'</p><button class="mini" id="jgOtra">Volver a los juegos</button></div>';
     $('jgOtra').onclick=function(){fichaVista.tab='juegos';ficha(fichaVista.i)};o.salto=reloj.elapsedTime;if(p>0&&typeof confeti==='function')try{confeti()}catch(e){}};
   var bl=c.querySelector('[data-jgl]');if(bl)bl.onclick=function(){jlAbrir()};
   Array.prototype.forEach.call(c.querySelectorAll('[data-jg]'),function(b){b.onclick=function(){var id=b.getAttribute('data-jg'),Z=$('jgZona');
-    if(id==='quiz'){var Q=preguntasQuiz(o),i=0,bien=0;var paso=function(){if(i>=Q.length)return fin('quiz',bien*5,bien+' de '+Q.length+' correctas');var q=Q[i];
+    var semExt=(DUELOS.jugando&&DUELOS.jugando.juego===id)?DUELOS.jugando.semillaNum:null; /* Pieza 2: semilla del duelo/torneo en curso */
+    if(id==='quiz'){var Q=preguntasQuiz(o,semExt),i=0,bien=0;var paso=function(){if(i>=Q.length)return fin('quiz',bien*5,bien+' de '+Q.length+' correctas');var q=Q[i];
         Z.innerHTML='<div class="jgQ"><small>Pregunta '+(i+1)+' de '+Q.length+'</small><b>'+q.t+'</b>'+q.op.map(function(x,k){return '<button data-op="'+k+'">'+x+'</button>'}).join('')+'<div id="jgEx"></div></div>';
         Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(bb){bb.onclick=function(){var x=q.op[+bb.getAttribute('data-op')],ok=x===q.ok;if(ok)bien++;
           Array.prototype.forEach.call(Z.querySelectorAll('[data-op]'),function(z){z.disabled=true;if(q.op[+z.getAttribute('data-op')]===q.ok)z.className='bien';else if(z===bb)z.className='mal'});
@@ -4088,7 +4265,7 @@ function montarJuegos(o,c){
           var ok=sel.every(function(s,k){return s===PASOS_LLAMADA[k]});intentos++;if(ok)return fin('llamada',intentos===1?10:5,intentos===1?'¡Perfecta al primer intento!':'¡Lo lograste!');
           if(intentos>=2)return fin('llamada',0,'El orden era: '+PASOS_LLAMADA.join(' → '));$('jgEx').innerHTML='<p>❌ Casi. Tip: primero se identifica al cliente y antes de despedirte se resume.</p><button class="mini" id="jgSig">Intentar de nuevo</button>';$('jgSig').onclick=function(){sel=[];pinta()}}})};pinta()}
     if(id==='masmenos'){var tc=tipCamp(o);if(!tc||tc.length<3){Z.innerHTML='<p class="sub">Cargando tipificaciones de tu campaña… vuelve a tocar en un momento.</p>';cargarTip().then(function(){fichaVista.tab='juegos';ficha(fichaVista.i)});return}
-      var r2=rnd(semillaDia(o)+3),k=0,bien2=0,N=5;var ronda=function(){if(k>=N)return fin('masmenos',bien2*2,bien2+' de '+N+' aciertos');var x=tc[Math.floor(r2()*tc.length)],y=tc[Math.floor(r2()*tc.length)];if(x===y||Math.abs(x.tmo-y.tmo)<10){y=tc[(tc.indexOf(x)+1)%tc.length]}
+      var r2=rnd((semExt!=null?semExt:semillaDia(o))+3),k=0,bien2=0,N=5;var ronda=function(){if(k>=N)return fin('masmenos',bien2*2,bien2+' de '+N+' aciertos');var x=tc[Math.floor(r2()*tc.length)],y=tc[Math.floor(r2()*tc.length)];if(x===y||Math.abs(x.tmo-y.tmo)<10){y=tc[(tc.indexOf(x)+1)%tc.length]}
         Z.innerHTML='<div class="jgQ"><small>Ronda '+(k+1)+' de '+N+'</small><b>¿Cuál tarda MÁS en tu campaña?</b><button data-mm="0">'+esc(x.k)+'</button><button data-mm="1">'+esc(y.k)+'</button><div id="jgEx"></div></div>';
         Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(bb){bb.onclick=function(){var el=bb.getAttribute('data-mm')==='0'?x:y,otro=el===x?y:x,ok=el.tmo>=otro.tmo;if(ok)bien2++;
           Array.prototype.forEach.call(Z.querySelectorAll('[data-mm]'),function(z){z.disabled=true});bb.className=ok?'bien':'mal';
@@ -4285,7 +4462,7 @@ function ficha(i){
   if(T==='kardex'){h+=kardexHtml(o)}
   if(T==='tmo'){if(poco){var _tt=TIP&&Object.keys(tipDe(loginsDe(o),rangoPeriodo())).length>0;h+='<div class="sub">⚠ Sin muestra para calificar: lleva <b>'+(a.atendidas||0)+' atendidas</b> en el periodo (mín. 20). '+(_tt?'El diagnóstico por tipificación de tus llamadas sí aparece abajo.':'El diagnóstico por tipificación aparece con 20 o más atendidas.')+'</div>'} /* F-W1 C8: el aviso no contradice la pestaña: si ya hay diagnóstico con sus llamadas tipificadas, lo dice · V-01: si falla la carga, aviso + Reintentar (qbTipError) */h+=TIP?tmoHtml(o):'<div class="sub cargando" id="qbTipCargando"><span class="spin"></span>Cargando tipificaciones…</div>';if(!TIP)cargarTip().then(function(){QB_TIP_ERROR=false;if(fichaVista.tab==='tmo'&&fichaVista.i>=0)ficha(fichaVista.i)}).catch(function(){QB_TIP_ERROR=true;qbTipError()})}
   if(T==='mascota'){h+=window.MASCOTAS?MASCOTAS.fichaHtml(o,ctxMascota(o)):'<div class="sub">🐾 Mascotas no cargadas (falta el módulo).</div>'}
-  if(T==='juegos'){if(RED.ok!==false)h+='<button class="vBtn vivoE" id="bVivo">👥 En vivo con tu equipo <small>Trivia, ahorcado, casos… ¡contra tus compañeros!</small></button>';h+=guiaPj('don_pesos','saluda','Cada juego te enseña algo de la operación y te da 🪙. ¡Hasta '+JUEGO_TOPE+' monedas al día! El <b>Reto real</b> se gana con lo que hiciste en tu turno.')+progresoHtml(o)+juegosHtml(o)+'<div id="rkBox">'+rankingHtml(o)+'</div>'}
+  if(T==='juegos'){if(RED.ok!==false)h+='<button class="vBtn vivoE" id="bVivo">👥 En vivo con tu equipo <small>Trivia, ahorcado, casos… ¡contra tus compañeros!</small></button>';h+=guiaPj('don_pesos','saluda','Cada juego te enseña algo de la operación y te da 🪙. ¡Hasta '+JUEGO_TOPE+' monedas al día! El <b>Reto real</b> se gana con lo que hiciste en tu turno.')+progresoHtml(o)+juegosHtml(o)+'<div id="dueloBox" class="dueloBox"></div><div id="rkBox">'+rankingHtml(o)+'</div>'}
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
   h+='</div><div class="acc" style="margin-top:8px">'+(MODO_ASESOR?'':'<button class="mini" id="bReco">👏 Reconocer</button>')+'<button class="mini" id="bUbica">📍 Ubicar en el piso</button>'+(MODO_ASESOR?'':'<button class="mini" id="bQR">📱 Código / QR</button>')+(MODO_ASESOR?'':'<button class="mini" id="bVerPj">🎨 Ver personaje</button>')+'</div>'+(MODO_ASESOR?'':'<div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>');
   c.innerHTML=h;c.hidden=false;
