@@ -13,6 +13,37 @@
  * - localStorage['piso.monedas.vitalicio.v1']: libro vitalicio por login
  *   (ganado siempre − gastado siempre, respuesta 3 de Jonathan).
  *
+ * POZO DEL EQUIPO (decisión de Jonathan 2026-12-05 21:41 — el regalo del
+ * supervisor se fondea con los puntos del equipo, NO con la wallet del
+ * supervisor, que es 0 por diseño):
+ * - Fuente: cada asesor cede el 30 % de sus monedas del periodo al pozo de
+ *   su campaña al registrarse el periodo (sembrar/registrarPeriodo con
+ *   opts.campana); conserva el 70 % en su wallet vitalicio (para la tienda).
+ * - Ganador del periodo: el asesor con más monedas del periodo en su
+ *   campaña; empate → más atendidas; luego login alfabético (determinista).
+ *   Al liquidarse el pozo, el ganador recibe un bono personal del 20 % del
+ *   pozo acumulado (acreditado a su libro vitalicio) y el 80 % restante
+ *   queda como fondo de regalos para todo el equipo.
+ * - Pago del regalo: regalar() paga desde el fondo de la campaña del
+ *   asesor. Si el fondo no alcanza → {ok:false, error:'fondos'} con el
+ *   saldo del pozo y el faltante. El gasto ya NO se registra en el libro
+ *   del supervisor (su wallet no se toca); la constancia sí queda en
+ *   libro[supervisor].regalos (auditoría) y cada regalo en el libro del pozo.
+ * - Liquidación: una vez por (tablero, campaña, periodo). La primera vez
+ *   que se consulta el pozo con aportes (estadoPozo, llamado al abrir el
+ *   modal de regalo o al pagar un regalo) se acredita el bono del ganador
+ *   y el resto queda como fondo. Un aporte que llega DESPUÉS de liquidar
+ *   va íntegro al fondo (el bono ya se pagó para ese periodo).
+ * - Persistencia: localStorage['piso.pozo-equipo.v1'] (por tablero+campaña+
+ *   periodo). LIMITACIÓN: sin servidor, cada navegador/supervisor ve su
+ *   propio pozo (igual que hoy el libro vitalicio y `regalos[]`, que nunca
+ *   suben al servidor). Un pozo compartido y auditable requeriría un worker
+ *   nuevo (/api/piso/pozo) — fuera de este alcance. La vista siembra el
+ *   pozo registrando a TODOS los asesores de la campaña al abrir el modal,
+ *   así el pozo local refleja la campaña completa en ese navegador.
+ * - Alcance: SOLO Inter (tablero 'inter-atc'). No hay pozo en GMF/TikTok/
+ *   Total Play (sin vista de personaje ni economia.js).
+ *
  * DIVERGENCIA CON EL VIVO (documentada en ECONOMIA.md §3): el vivo calcula el
  * saldo POR PERIODO (saldoDe = monedasDe − gastoPeriodo, comentario «D8 pendiente
  * de Jonathan»). Este módulo implementa el ámbito VITALICIO aprobado por Jonathan
@@ -37,6 +68,10 @@
 
   var AVKEY = 'piso.avatares.v1';
   var LEDGER_KEY = 'piso.monedas.vitalicio.v1';
+  var POZO_KEY = 'piso.pozo-equipo.v1';
+  var POZO_TASA_CEDE = 0.30; // cada asesor cede el 30 % de sus monedas del periodo
+  var POZO_TASA_BONO = 0.20; // el ganador del periodo recibe el 20 % del pozo
+  var TABLERO = 'inter-atc'; // el pozo del equipo es SOLO Inter
   var ENDPOINT = 'https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';
   var PRECIO_CAMP = 80; // desbloqueable de campaña, como en el vivo (PRECIO_CAMP)
   // Constantes del codec del vivo (piso-3d/index.html sha1 0606cafc, L2656 y L2746):
@@ -254,7 +289,10 @@
   // Supuesto documentado: lo gastado en periodos anteriores se presume cubierto
   // por lo ganado en esos periodos (el vivo solo permitía comprar con saldo del
   // periodo en curso, así que cada compra pasada era asequible cuando se hizo).
-  function sembrar(login, periodo, monedasPeriodo) {
+  // opts (pozo del equipo): {campana, tablero, atendidas} — con campana, el
+  // 30 % de monedasPeriodo se cede al pozo de esa campaña (ver cederAlPozo).
+  function sembrar(login, periodo, monedasPeriodo, opts) {
+    opts = opts || {};
     if (!PRECIOS) return { ok: false, error: 'sin_precios', mensaje: 'precios.json no cargado.' };
     if (periodo == null || monedasPeriodo == null || isNaN(+monedasPeriodo)) {
       return { ok: false, error: 'sin_datos', mensaje: 'sembrar necesita periodo y monedas del periodo en curso.' };
@@ -277,14 +315,25 @@
       regalos: [],
       actualizado: ahoraISO(),
     };
-    libro[login].periodos[periodo] = { ganado: +monedasPeriodo, gastado: gastoPeriodo };
+    libro[login].periodos[periodo] = { ganado: +monedasPeriodo, gastado: gastoPeriodo,
+      campana: opts.campana || null, atendidas: opts.atendidas != null ? +opts.atendidas : null };
+    var cedido = 0;
+    if (opts.campana) {
+      cedido = cederAlPozo(opts.tablero || TABLERO, opts.campana, periodo, login, +monedasPeriodo);
+      if (cedido >= 0) libro[login].periodos[periodo].cedePozo = { campana: opts.campana, cedido: cedido, fecha: ahoraISO() };
+    }
     guardarLibro(libro);
-    return { ok: true, saldo: saldoInicial, ganado: ganado, gastado: gastadoTotal, periodo: periodo };
+    return { ok: true, saldo: saldoInicial, ganado: ganado, gastado: gastadoTotal, periodo: periodo, cedidoPozo: cedido };
   }
 
   // Acumula las ganancias de un periodo nuevo. Idempotente: si el periodo ya
   // está registrado, no suma dos veces. Devuelve {ok, registrado:boolean}.
-  function registrarPeriodo(login, periodo, ganadoPeriodo) {
+  // opts (pozo del equipo): {campana, tablero, atendidas} — con campana, el
+  // 30 % del ganado del periodo se cede al pozo de esa campaña. Si el periodo
+  // ya estaba registrado sin cede (libros sembrados antes del pozo), el cede
+  // se aplica ahora, una sola vez (cedePozo marca el periodo como cedido).
+  function registrarPeriodo(login, periodo, ganadoPeriodo, opts) {
+    opts = opts || {};
     if (!PRECIOS) return { ok: false, error: 'sin_precios', mensaje: 'precios.json no cargado.' };
     var libro = leerLibro();
     var e = libro[login];
@@ -294,13 +343,29 @@
     }
     e.periodos = e.periodos || {};
     if (e.periodos[periodo] && e.periodos[periodo].ganado != null) {
-      return { ok: true, registrado: false, saldo: saldoVitalicio(login) };
+      var per = e.periodos[periodo];
+      if (opts.campana && !per.campana) per.campana = opts.campana;
+      if (opts.atendidas != null && per.atendidas == null) per.atendidas = +opts.atendidas;
+      var cedidoYa = 0;
+      if (opts.campana && !per.cedePozo) {
+        cedidoYa = cederAlPozo(opts.tablero || TABLERO, opts.campana, periodo, login, +per.ganado);
+        if (cedidoYa >= 0) per.cedePozo = { campana: opts.campana, cedido: cedidoYa, fecha: ahoraISO() };
+      } else if (per.cedePozo) { cedidoYa = per.cedePozo.cedido; }
+      e.actualizado = ahoraISO();
+      guardarLibro(libro);
+      return { ok: true, registrado: false, saldo: saldoVitalicio(login), cedidoPozo: cedidoYa };
     }
-    e.periodos[periodo] = { ganado: +ganadoPeriodo, gastado: (e.periodos[periodo] || {}).gastado || 0 };
+    e.periodos[periodo] = { ganado: +ganadoPeriodo, gastado: (e.periodos[periodo] || {}).gastado || 0,
+      campana: opts.campana || null, atendidas: opts.atendidas != null ? +opts.atendidas : null };
+    var cedido = 0;
+    if (opts.campana) {
+      cedido = cederAlPozo(opts.tablero || TABLERO, opts.campana, periodo, login, +ganadoPeriodo);
+      if (cedido >= 0) e.periodos[periodo].cedePozo = { campana: opts.campana, cedido: cedido, fecha: ahoraISO() };
+    }
     e.ganado = (e.ganado || 0) + (+ganadoPeriodo);
     e.actualizado = ahoraISO();
     guardarLibro(libro);
-    return { ok: true, registrado: true, saldo: saldoVitalicio(login) };
+    return { ok: true, registrado: true, saldo: saldoVitalicio(login), cedidoPozo: cedido };
   }
 
   function registrarGasto(login, precio, periodo) {
@@ -315,6 +380,129 @@
     e.actualizado = ahoraISO();
     guardarLibro(libro);
     return true;
+  }
+
+  /* ---------------- pozo del equipo ---------------- */
+  // Forma: { [tablero|campana|periodo]: { version:1, tablero, campana, periodo,
+  //   aportes: { [login]: cedido }, totalAportado, liquidado, ganador,
+  //   bonoGanador, fondo, regalos: [{para, id, precio, fecha, por}],
+  //   movimientos: [{tipo:'aporte'|'bono'|'regalo', login/para, monto, fecha}] } }
+  // El fondo solo existe tras la liquidación: fondo = totalAportado − bono −
+  // regalos pagados. Antes de liquidar, fondo es 0 (aún no se puede gastar).
+  function llavePozo(tablero, campana, periodo) { return (tablero || TABLERO) + '|' + campana + '|' + periodo; }
+  function leerPozos() { return leerLS(POZO_KEY); }
+  function guardarPozos(pozos) { return escribirLS(POZO_KEY, pozos); }
+  function resumenPozo(pz, tablero, campana, periodo) {
+    if (!pz) return { tablero: tablero || TABLERO, campana: campana, periodo: periodo,
+      totalAportado: 0, nAportantes: 0, liquidado: false, ganador: null,
+      bonoGanador: 0, fondo: 0, regalos: [] };
+    return { tablero: pz.tablero, campana: pz.campana, periodo: pz.periodo,
+      totalAportado: pz.totalAportado || 0,
+      nAportantes: Object.keys(pz.aportes || {}).length,
+      liquidado: !!pz.liquidado, ganador: pz.ganador || null,
+      bonoGanador: pz.bonoGanador || 0, fondo: pz.fondo || 0,
+      regalos: (pz.regalos || []).slice() };
+  }
+
+  // Cede el 30 % de las monedas del periodo de un asesor al pozo de su
+  // campaña. Idempotente por (login, periodo): si ya cedió, no vuelve a
+  // ceder. Devuelve el monto cedido (0 si no hay nada que ceder, -1 si no
+  // se pudo determinar la campaña). Un aporte que llega DESPUÉS de la
+  // liquidación va íntegro al fondo (el bono del periodo ya se pagó).
+  function cederAlPozo(tablero, campana, periodo, login, ganadoPeriodo) {
+    if (!campana || periodo == null || ganadoPeriodo == null || isNaN(+ganadoPeriodo)) return -1;
+    var pozos = leerPozos();
+    var llave = llavePozo(tablero, campana, periodo);
+    var pz = pozos[llave];
+    if (!pz) {
+      pz = { version: 1, tablero: tablero || TABLERO, campana: campana, periodo: periodo,
+        aportes: {}, totalAportado: 0, liquidado: false, ganador: null,
+        bonoGanador: 0, fondo: 0, regalos: [], movimientos: [] };
+      pozos[llave] = pz;
+    }
+    if (pz.aportes[login] != null) return pz.aportes[login];
+    var cedido = Math.floor((+ganadoPeriodo) * POZO_TASA_CEDE);
+    pz.aportes[login] = cedido;
+    pz.totalAportado += cedido;
+    if (pz.liquidado) pz.fondo += cedido;
+    pz.movimientos.push({ tipo: 'aporte', login: login, monto: cedido, fecha: ahoraISO() });
+    guardarPozos(pozos);
+    return cedido;
+  }
+
+  // Liquidación del pozo, una sola vez por (tablero, campaña, periodo).
+  // Ganador: más monedas del periodo en la campaña (según el libro vitalicio
+  // local); empate → más atendidas; luego login alfabético (determinista).
+  // El ganador recibe el 20 % del pozo acumulado en su libro vitalicio y el
+  // 80 % restante queda como fondo de regalos. Sin aportes o sin ganador en
+  // el libro local, no liquida (error 'sin_aportes' / 'sin_ganador').
+  function liquidarPozo(tablero, campana, periodo) {
+    if (!campana || periodo == null) {
+      return { ok: false, error: 'sin_datos', mensaje: 'liquidarPozo necesita campaña y periodo.' };
+    }
+    var pozos = leerPozos();
+    var pz = pozos[llavePozo(tablero, campana, periodo)];
+    if (!pz || (pz.totalAportado || 0) <= 0) {
+      return { ok: false, error: 'sin_aportes',
+        mensaje: 'El pozo de ' + campana + ' (' + periodo + ') aún no tiene aportes.',
+        pozo: resumenPozo(pz, tablero, campana, periodo) };
+    }
+    if (pz.liquidado) {
+      return { ok: true, liquidado: true, yaEstaba: true, pozo: resumenPozo(pz) };
+    }
+    var libro = leerLibro();
+    var mejor = null;
+    Object.keys(libro).forEach(function (login) {
+      var e = libro[login];
+      if (!e || !e.periodos) return;
+      var per = e.periodos[periodo];
+      if (!per || per.ganado == null || per.campana !== campana) return;
+      var cand = { login: login, ganado: +per.ganado, atendidas: +(per.atendidas || 0) };
+      if (!mejor) { mejor = cand; return; }
+      if (cand.ganado > mejor.ganado) { mejor = cand; return; }
+      if (cand.ganado === mejor.ganado) {
+        if (cand.atendidas > mejor.atendidas) { mejor = cand; return; }
+        if (cand.atendidas === mejor.atendidas && cand.login < mejor.login) mejor = cand;
+      }
+    });
+    if (!mejor) {
+      return { ok: false, error: 'sin_ganador',
+        mensaje: 'No hay asesores de ' + campana + ' con monedas del periodo ' + periodo + ' en este navegador.',
+        pozo: resumenPozo(pz) };
+    }
+    var bono = Math.floor(pz.totalAportado * POZO_TASA_BONO);
+    var fondo = pz.totalAportado - bono;
+    var g = libro[mejor.login];
+    g.ganado = (g.ganado || 0) + bono;
+    g.periodos[periodo].bonoPozo = bono;
+    g.actualizado = ahoraISO();
+    guardarLibro(libro);
+    pz.liquidado = true;
+    pz.ganador = mejor.login;
+    pz.bonoGanador = bono;
+    pz.fondo = fondo;
+    pz.movimientos.push({ tipo: 'bono', login: mejor.login, monto: bono, fecha: ahoraISO(),
+      nota: '20% del pozo de ' + campana + ' (' + periodo + ')' });
+    guardarPozos(pozos);
+    return { ok: true, liquidado: true, yaEstaba: false, pozo: resumenPozo(pz) };
+  }
+
+  // Consulta el pozo de una campaña y periodo. Si tiene aportes y aún no
+  // está liquidado, liquida en este momento (primera consulta con aportes:
+  // acredita el bono del ganador y deja el fondo listo). Devuelve
+  // {ok, pozo:{...}} con el resumen del pozo (ver resumenPozo).
+  function estadoPozo(tablero, campana, periodo) {
+    if (!campana || periodo == null) {
+      return { ok: false, error: 'sin_datos', mensaje: 'estadoPozo necesita campaña y periodo.' };
+    }
+    var pozos = leerPozos();
+    var pz = pozos[llavePozo(tablero, campana, periodo)];
+    if (pz && !pz.liquidado && (pz.totalAportado || 0) > 0) {
+      var liq = liquidarPozo(tablero, campana, periodo);
+      if (liq.ok) return { ok: true, pozo: liq.pozo };
+      return { ok: true, pozo: resumenPozo(pz) };
+    }
+    return { ok: true, pozo: resumenPozo(pz, tablero, campana, periodo) };
   }
 
   /* ---------------- codec AV3 / AV2 ---------------- */
@@ -573,10 +761,12 @@
       // Si la vista pasa el periodo y sus monedas, el libro se siembra o se
       // acumula antes de vender (idempotente). Sin libro y sin esos datos, el
       // saldo es 0 y la compra se rechaza por fondos (fail closed: no se inventa dinero).
+      // Con opts.campana, sembrar/registrarPeriodo ceden el 30 % al pozo del equipo.
       if (opts.periodo && opts.monedasPeriodo != null) {
         var libro = leerLibro();
-        if (!libro[login]) sembrar(login, opts.periodo, opts.monedasPeriodo);
-        else registrarPeriodo(login, opts.periodo, opts.monedasPeriodo);
+        var oPozo = { campana: opts.campana, tablero: opts.tablero, atendidas: opts.atendidas };
+        if (!libro[login]) sembrar(login, opts.periodo, opts.monedasPeriodo, oPozo);
+        else registrarPeriodo(login, opts.periodo, opts.monedasPeriodo, oPozo);
       }
       var av = leerAvatar(login);
       var lista = esLegacy ? av.compras : av.comprasCat;
@@ -615,11 +805,22 @@
   }
 
   // regalar(supervisorLogin, asesorLogin, id, opts)
-  // Respuesta 5 de Jonathan: el regalo se paga de la wallet DEL SUPERVISOR y el
-  // objeto aparece en el inventario DEL ASESOR. El requisito se verifica contra
-  // el asesor (es quien lo va a vestir). El gasto se registra en el libro del
-  // supervisor (con constancia en `regalos`); el libro del asesor NO se toca:
+  // POZO DEL EQUIPO (decisión de Jonathan 2026-12-05 21:41): el regalo se
+  // paga del FONDO DE REGALOS del pozo de la campaña del asesor (el 80 %
+  // del pozo del periodo tras el bono del 20 % al ganador), NO de la wallet
+  // del supervisor (que es 0 por diseño y ya no se toca: ni se siembra su
+  // gasto ni se descuenta nada de su libro). El requisito se verifica
+  // contra el asesor (es quien lo va a vestir). El gasto se registra en el
+  // libro del pozo (regalos + movimientos) y la constancia queda en
+  // `libro[supervisor].regalos` (auditoría); el libro del asesor NO se toca:
   // el asesor no gastó nada.
+  // opts: {origen, verificarRequisito, periodo, monedasPeriodo (del
+  //   supervisor, para su propio cede), campanaSupervisor, atendidasSupervisor,
+  //   campana (del asesor — obligatoria para pagar del pozo), tablero,
+  //   monedasPeriodoAsesor, atendidasAsesor}
+  // Devuelve {ok:true, precio, fondoRestante, pozo, saldoSupervisor,
+  //   saldoAsesor, codigo} o {ok:false, error:'fondos'|'sin_campana'|...,
+  //   faltante, pozo, mensaje}.
   function regalar(supervisorLogin, asesorLogin, id, opts) {
     opts = opts || {};
     if (!PRECIOS) return Promise.resolve({ ok: false, error: 'sin_precios', mensaje: 'precios.json no cargado.' });
@@ -645,15 +846,42 @@
       if (lista.indexOf(id) >= 0) {
         return { ok: false, error: 'ya_lo_tiene', faltante: 0, mensaje: 'El asesor ya lo tiene ✓.' };
       }
+      // El supervisor también cede su 30 % al pozo de SU campaña (si está
+      // en los datos vivos); su wallet no se usa para pagar el regalo.
       if (opts.periodo && opts.monedasPeriodo != null) {
         var libroSup = leerLibro();
-        if (!libroSup[supervisorLogin]) sembrar(supervisorLogin, opts.periodo, opts.monedasPeriodo);
-        else registrarPeriodo(supervisorLogin, opts.periodo, opts.monedasPeriodo);
+        var oSup = { campana: opts.campanaSupervisor, tablero: opts.tablero, atendidas: opts.atendidasSupervisor };
+        if (!libroSup[supervisorLogin]) sembrar(supervisorLogin, opts.periodo, opts.monedasPeriodo, oSup);
+        else registrarPeriodo(supervisorLogin, opts.periodo, opts.monedasPeriodo, oSup);
       }
-      var saldoSup = saldoVitalicio(supervisorLogin);
-      if (saldoSup < precio) {
-        return { ok: false, error: 'fondos', faltante: precio - saldoSup,
-          mensaje: 'Te faltan ' + (precio - saldoSup) + ' 🪙 para regalarlo (se paga de tu wallet).' };
+      // El asesor cede su 30 % al pozo de SU campaña (si aún no lo hizo).
+      if (opts.periodo && opts.monedasPeriodoAsesor != null) {
+        var libroAs = leerLibro();
+        var oAs = { campana: opts.campana, tablero: opts.tablero, atendidas: opts.atendidasAsesor };
+        if (!libroAs[asesorLogin]) sembrar(asesorLogin, opts.periodo, opts.monedasPeriodoAsesor, oAs);
+        else registrarPeriodo(asesorLogin, opts.periodo, opts.monedasPeriodoAsesor, oAs);
+      }
+      // Campaña del asesor: la que pasa la vista, o la registrada en su libro.
+      var campana = opts.campana || null;
+      if (!campana) {
+        var libroA2 = leerLibro();
+        var eA2 = libroA2[asesorLogin];
+        if (eA2 && eA2.periodos && eA2.periodos[opts.periodo]) campana = eA2.periodos[opts.periodo].campana || null;
+      }
+      if (!campana) {
+        return { ok: false, error: 'sin_campana',
+          mensaje: 'No se pudo determinar la campaña de ' + asesorLogin + ' para pagar del Pozo del Equipo.' };
+      }
+      // Liquidación (si es la primera consulta con aportes) y fondo.
+      var est = estadoPozo(opts.tablero || TABLERO, campana, opts.periodo);
+      var pozo = est.pozo;
+      if (!pozo.liquidado) {
+        return { ok: false, error: 'sin_fondo', pozo: pozo,
+          mensaje: 'El Pozo del Equipo de ' + campana + ' (' + (opts.periodo || 'periodo') + ') aún no tiene fondo para regalos (sin aportes o sin liquidar).' };
+      }
+      if (pozo.fondo < precio) {
+        return { ok: false, error: 'fondos', faltante: precio - pozo.fondo, pozo: pozo,
+          mensaje: 'El Pozo del Equipo de ' + campana + ' tiene 🪙 ' + pozo.fondo + '; te faltan ' + (precio - pozo.fondo) + ' 🪙 para regalarlo.' };
       }
       var nuevoAv = clonar(avAsesor);
       if (esLegacy) nuevoAv.compras = nuevoAv.compras.filter(function (v) { return v !== id; }).concat([id]);
@@ -669,15 +897,23 @@
       });
       return confirmar.then(function () {
         guardarAvatar(asesorLogin, avatarAEnviar);
-        registrarGasto(supervisorLogin, precio, opts.periodo);
+        // Pago desde el fondo del pozo (la wallet del supervisor NO se toca).
+        var pozos = leerPozos();
+        var pz = pozos[llavePozo(opts.tablero || TABLERO, campana, opts.periodo)];
+        pz.fondo -= precio;
+        pz.regalos.push({ para: asesorLogin, id: id, precio: precio, fecha: ahoraISO(), por: supervisorLogin });
+        pz.movimientos.push({ tipo: 'regalo', para: asesorLogin, id: id, monto: precio, fecha: ahoraISO(), por: supervisorLogin });
+        guardarPozos(pozos);
+        // Constancia en el libro del supervisor (auditoría; sin gasto).
         var libro = leerLibro();
         var e = libro[supervisorLogin];
         if (e) {
           e.regalos = e.regalos || [];
-          e.regalos.push({ para: asesorLogin, id: id, precio: precio, fecha: ahoraISO() });
+          e.regalos.push({ para: asesorLogin, id: id, precio: precio, fecha: ahoraISO(), pozo: campana });
           guardarLibro(libro);
         }
-        return { ok: true, precio: precio, saldoSupervisor: saldoVitalicio(supervisorLogin),
+        return { ok: true, precio: precio, fondoRestante: pz.fondo, pozo: resumenPozo(pz),
+          saldoSupervisor: saldoVitalicio(supervisorLogin),
           saldoAsesor: saldoVitalicio(asesorLogin), codigo: codigo };
       }, function () {
         return { ok: false, error: 'servidor', mensaje: 'No se pudo confirmar el regalo con el servidor; no se cobró nada. Inténtalo de nuevo.' };
@@ -705,6 +941,8 @@
     desgloseSaldo: desgloseSaldo,
     sembrar: sembrar,
     registrarPeriodo: registrarPeriodo,
+    estadoPozo: estadoPozo,
+    liquidarPozo: liquidarPozo,
     comprar: comprar,
     regalar: regalar,
     codigoAccesoDe: codigoAccesoDe,
@@ -715,6 +953,10 @@
     // Constantes útiles para la vista (no son parte del contrato, son lectura):
     AVKEY: AVKEY,
     LEDGER_KEY: LEDGER_KEY,
+    POZO_KEY: POZO_KEY,
+    POZO_TASA_CEDE: POZO_TASA_CEDE,
+    POZO_TASA_BONO: POZO_TASA_BONO,
+    TABLERO: TABLERO,
     ENDPOINT: ENDPOINT,
   };
   // `precios` como propiedad viva (el contrato la lista): se actualiza al cargar.

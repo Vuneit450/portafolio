@@ -374,7 +374,7 @@ html.tema-navidad .chip.title {
     <label for="giftSupLogin" style="font-size:13px;font-weight:700">Tu login de supervisor</label>
     <input id="giftSupLogin" placeholder="tu login (p. ej. )" autocomplete="off">
     <div class="row">
-      <button type="button" class="primary" id="btnGiftDo">Regalar (se cobra de tu wallet)</button>
+      <button type="button" class="primary" id="btnGiftDo">Regalar (se paga del Pozo del Equipo)</button>
       <button type="button" id="btnGiftCancel">Cancelar</button>
     </div>
   </div>
@@ -1244,15 +1244,43 @@ function monedasPeriodoLocal(login){
   return logrosLocal(a).length*40+Math.floor((a.atendidas||0)/20)+pts;
 }
 /* Siembra/acumula el libro vitalicio del login con sus monedas del periodo
-   en curso (lo que el módulo de economía pide a la vista). Idempotente. */
+   en curso (lo que el módulo de economía pide a la vista). Idempotente.
+   Con la campaña del asesor, la siembra/registro cede el 30 % de sus
+   monedas del periodo al Pozo del Equipo de su campaña. */
 function sembrarLibro(login){
   var e=ECO();if(!e||typeof e.sembrar!=='function')return null;
   var per=VISTA.periodo, mon=monedasPeriodoLocal(login);
+  var a=filaAsesorLocal(login);
+  var o={campana:a?a.campana_dominante:null,tablero:'inter-atc',atendidas:a?a.atendidas:null};
   try{
-    var r=e.sembrar(login,per,mon);
-    if(r&&r.error==='ya_existe'&&typeof e.registrarPeriodo==='function')return e.registrarPeriodo(login,per,mon);
+    var r=e.sembrar(login,per,mon,o);
+    if(r&&r.error==='ya_existe'&&typeof e.registrarPeriodo==='function')return e.registrarPeriodo(login,per,mon,o);
     return r;
   }catch(err){return null}
+}
+/* Siembra el Pozo del Equipo de una campaña: registra a TODOS los asesores
+   de la campaña en los datos vivos (siembra/registro idempotente, cada uno
+   cede su 30 %) y consulta el pozo, lo que liquida el periodo la primera
+   vez (bono del 20 % al ganador, 80 % como fondo de regalos). Devuelve el
+   resumen del pozo o null si el módulo no cargó. */
+function sembrarPozoCampana(campana){
+  var e=ECO();if(!e||typeof e.estadoPozo!=='function'||!campana)return null;
+  var filas=(VISTA.datos&&VISTA.datos.por_asesor)||[];
+  filas.forEach(function(a){
+    if(a.campana_dominante===campana)sembrarLibro(a.login);
+  });
+  try{
+    var r=e.estadoPozo('inter-atc',campana,VISTA.periodo);
+    return r&&r.pozo?r.pozo:null;
+  }catch(err){return null}
+}
+function textoPozo(p){
+  if(!p)return 'Pozo del Equipo: sin datos (módulo de economía sin pozo).';
+  if(!p.totalAportado)return 'Pozo del Equipo: aún sin aportes en este periodo.';
+  var s='Pozo del Equipo · '+p.campana+' ('+p.periodo+'): 🪙 '+p.totalAportado+' aportados por '+p.nAportantes+' asesores (cada uno cede el 30 % de sus monedas del periodo).';
+  if(p.liquidado)s+=' Ganador del periodo: '+(p.ganador||'—')+' (bono 🪙 '+p.bonoGanador+'). Fondo disponible para regalos: 🪙 '+p.fondo+'.';
+  else s+=' Aún sin liquidar.';
+  return s;
 }
 
 /* ==========================================================================
@@ -1895,8 +1923,11 @@ function ejecutarCompra(it){
   VISTA.buyLock[key]=true;
   var buyBtn=$('dBuy');if(buyBtn){buyBtn.disabled=true;buyBtn.textContent='Comprando…'}
   var origen=it.legado?'legado':'catalogo';
+  var filaC=filaAsesorLocal(VISTA.login);
   var opts={origen:origen,confirmado:true,verificarRequisito:verificarRequisitoEco,
-    periodo:VISTA.periodo,monedasPeriodo:VISTA.monedasPeriodo};
+    periodo:VISTA.periodo,monedasPeriodo:VISTA.monedasPeriodo,
+    campana:filaC?filaC.campana_dominante:null,tablero:'inter-atc',
+    atendidas:filaC?filaC.atendidas:null};
   var prom;
   try{prom=e.comprar(VISTA.login,it.id,opts)}catch(err){prom=Promise.resolve({ok:false,error:'excepcion',mensaje:String(err&&err.message||err)})}
   /* comprar() devuelve PROMESA (POST al servidor): no se marca nada como
@@ -2175,18 +2206,25 @@ function abrirQR(){
 }
 function abrirRegalo(it){
   var p=it.legado?legacyDe(it.id).precio:precioDeItem(it);
-  $('giftText').textContent='Regalar «'+it.nom+'» ('+(it.legado?'🪙 '+p:'🪙 '+(p==null?'—':p))+') a '+(VISTA.nombre||VISTA.login)+'. El regalo se paga de TU wallet de supervisor y aparece en el inventario del asesor.';
+  var filaA=filaAsesorLocal(VISTA.login);
+  var campana=filaA?filaA.campana_dominante:(VISTA.asesor&&VISTA.asesor.campana_dominante);
+  $('giftText').textContent='Regalar «'+it.nom+'» ('+(it.legado?'🪙 '+p:'🪙 '+(p==null?'—':p))+') a '+(VISTA.nombre||VISTA.login)+'. El regalo se paga del Pozo del Equipo de su campaña'+(campana?' ('+campana+')':'')+' y aparece en el inventario del asesor.';
   var sup=VISTA.supLogin||'';
   $('giftSupLogin').value=sup;
-  if(sup&&ECO()){
-    sembrarLibro(sup);
-    var sSup=null;try{sSup=ECO().saldoVitalicio(sup)}catch(e){}
-    $('giftBal').textContent=sSup==null?'Tu saldo no se pudo leer (módulo de economía sin desglose).':'Tu saldo vitalicio: 🪙 '+sSup+' (siempre). El regalo se cobra de ahí.';
+  /* El pozo se siembra con TODA la campaña al abrir el modal (cada asesor
+     cede su 30 %); la consulta liquida el periodo la primera vez. */
+  var pozo=campana?sembrarPozoCampana(campana):null;
+  if(!campana){
+    $('giftBal').textContent='No se pudo determinar la campaña de '+(VISTA.nombre||VISTA.login)+' en los datos vivos: el regalo no se puede pagar del pozo.';
+  }else if(pozo){
+    $('giftBal').textContent=textoPozo(pozo)+(sup?'':' Escribe tu login de supervisor para regalar.');
   }else{
-    $('giftBal').textContent='Escribe tu login de supervisor para ver tu saldo.';
-  }  $('giftModal').hidden=false;
+    $('giftBal').textContent='El Pozo del Equipo no se pudo leer (módulo de economía sin pozo).';
+  }
+  $('giftModal').hidden=false;
   $('giftModal').dataset.itemId=it.id;
   $('giftModal').dataset.itemNom=it.nom;
+  $('giftModal').dataset.campana=campana||'';
 }
 function ejecutarRegalo(){
   var sup=($('giftSupLogin').value||'').trim();
@@ -2197,32 +2235,43 @@ function ejecutarRegalo(){
   if(!e){toast('Regalo no disponible: el módulo de economía no cargó.');return}
   var btn=$('btnGiftDo');btn.disabled=true;btn.textContent='Regalando…';
   /* Si el supervisor está en los datos vivos, su libro se siembra/acumula
-     con sus monedas del periodo (igual que el asesor). */
+     con sus monedas del periodo (igual que el asesor) y cede su 30 % al
+     pozo de SU campaña. El regalo NO se cobra de su wallet. */
   sembrarLibro(sup);
   var legado=LEGACY_ACC.indexOf(id)>=0;
+  var filaSup=filaAsesorLocal(sup), filaAs=filaAsesorLocal(VISTA.login);
+  var campana=$('giftModal').dataset.campana||(filaAs?filaAs.campana_dominante:null);
   var opts={origen:legado?'legado':'catalogo',verificarRequisito:verificarRequisitoEco,
-    periodo:VISTA.periodo,monedasPeriodo:monedasPeriodoLocal(sup)};
+    periodo:VISTA.periodo,monedasPeriodo:monedasPeriodoLocal(sup),
+    campanaSupervisor:filaSup?filaSup.campana_dominante:null,
+    atendidasSupervisor:filaSup?filaSup.atendidas:null,
+    campana:campana,tablero:'inter-atc',
+    monedasPeriodoAsesor:monedasPeriodoLocal(VISTA.login),
+    atendidasAsesor:filaAs?filaAs.atendidas:null};
   var prom;
   try{prom=e.regalar(sup,VISTA.login,id,opts)}catch(err){prom=Promise.resolve({ok:false,error:'excepcion',mensaje:String(err&&err.message||err)})}
   /* regalar() devuelve PROMESA (POST al servidor): no se marca nada hasta
-     que se resuelve con ok. El regalo se paga de la wallet del supervisor. */
+     que se resuelve con ok. El regalo se paga del Pozo del Equipo de la
+     campaña del asesor. */
   Promise.resolve(prom).then(function(r){
-    btn.disabled=false;btn.textContent='Regalar (se cobra de tu wallet)';
+    btn.disabled=false;btn.textContent='Regalar (se paga del Pozo del Equipo)';
     if(r&&r.ok){
       sincronizarComprasDesdeLS();
       refrescarOwned();renderGrid();renderDetail();
       $('giftModal').hidden=true;
-      toast('🎁 Regalado: '+nom+' ya está en el inventario de '+(VISTA.nombre||VISTA.login)+' (pagado de tu wallet).');
+      toast('🎁 Regalado: '+nom+' ya está en el inventario de '+(VISTA.nombre||VISTA.login)+' (pagado del Pozo del Equipo'+(campana?' de '+campana:'')+'; fondo restante: 🪙 '+r.fondoRestante+').');
     }else{
       var msg=(r&&r.mensaje)||'No se pudo regalar.';
-      if(r&&r.error==='fondos'&&typeof r.faltante==='number')msg='Te faltan '+r.faltante+' 🪙 en tu wallet de supervisor.';
+      if(r&&r.error==='fondos'&&typeof r.faltante==='number')msg='El Pozo del Equipo'+(campana?' de '+campana:'')+' tiene 🪙 '+((r.pozo&&r.pozo.fondo)||0)+'; te faltan '+r.faltante+' 🪙 para regalarlo.';
+      if(r&&r.error==='sin_fondo')msg='El Pozo del Equipo'+(campana?' de '+campana:'')+' aún no tiene fondo para regalos.';
+      if(r&&r.error==='sin_campana')msg='No se pudo determinar la campaña del asesor: el regalo no se puede pagar del pozo.';
       if(r&&r.error==='ya_lo_tiene')msg='El asesor ya lo tiene ✓ (sin doble cobro).';
       if(r&&r.error==='requisito')msg='Al asesor le falta el requisito: '+(r.req||'');
       if(r&&r.error==='servidor')msg='Sin confirmación del servidor: no se cobró nada. Inténtalo de nuevo.';
       toast(msg);
     }
   },function(err){
-    btn.disabled=false;btn.textContent='Regalar (se cobra de tu wallet)';
+    btn.disabled=false;btn.textContent='Regalar (se paga del Pozo del Equipo)';
     toast('No se pudo regalar: '+String(err&&err.message||err));
   });
 }
@@ -2362,7 +2411,7 @@ function init(){
     $('whoName').textContent='🧍 '+(VISTA.nombre||VISTA.login)+(VISTA.modo==='supervisor'?' · (vista de supervisor: solo lectura)':'');
     if(VISTA.modo==='supervisor'){
       $('supBanner').hidden=false;
-      $('supBanner').innerHTML='👁 <b>Modo supervisor — solo lectura.</b> Ves el personaje y sus looks. No puedes comprar, equipar ni guardar. Puedes <b>enviarle su QR</b> o <b>regalarle</b> un objeto (se cobra de tu wallet).';
+      $('supBanner').innerHTML='👁 <b>Modo supervisor — solo lectura.</b> Ves el personaje y sus looks. No puedes comprar, equipar ni guardar. Puedes <b>enviarle su QR</b> o <b>regalarle</b> un objeto (se paga del Pozo del Equipo de su campaña).';
       $('btnQR').hidden=false;
       ['btnRandom','btnRestore','btnSaveTop','btnSave','btnDiscard','btnResetLook'].forEach(function(id){$(id).hidden=true});
       $('sessionState').textContent='Solo lectura — los cambios están desactivados';
