@@ -1146,6 +1146,15 @@ var API_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json";
 if (window.__TIKTOK_VIVO_URL) API_URL = window.__TIKTOK_VIVO_URL; /* solo pruebas locales */
 var EXAMEN_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen";
 var CHAT_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-chat";
+
+/* Puerta del examen (decisión Jonathan 2026-12-07 15:02, reversible):
+   con false la puerta está APAGADA — las tarjetas .nav-card navegan
+   directo a Tableau sin pedir el 5/5 y el sorteo 1/40 del ciclo no lanza
+   el examen solo. El examen sigue existiendo y se abre por botón
+   («Empezar el examen» en el diálogo y en el chat de Bino) y por
+   ?examen=ya. Para reactivar la puerta y el sorteo, poner true. */
+var PUERTA_EXAMEN_ACTIVA = false;
+
 var ACCIONES_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-acciones?contexto=tiktok";
 var ACCIONES_ESTATICO_URL = "https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-acciones.js";
 /* Fuente del catálogo (observable; el self-test la delata por el conteo):
@@ -3277,7 +3286,7 @@ function programarCiclo(){
 }
 function tickCiclo(){
   if(document.hidden || state.abierto || examenAbierto){ programarCiclo(); return; }
-  if(!examenHechoSesion() && Math.random() < 1 / 40){ lanzarExamen(false); programarCiclo(); return; }
+  if(PUERTA_EXAMEN_ACTIVA && !examenHechoSesion() && Math.random() < 1 / 40){ lanzarExamen(false); programarCiclo(); return; }
   var r = elegirAparicion(CICLO.usadas);
   /* Sin módulo (o sin catálogo) el turno de catálogo no se puede mostrar y no
      se cuenta: se reintenta en el siguiente tick. */
@@ -3676,9 +3685,9 @@ window.__binoDerivados = function(){ return derivadosTikTok(D()); };
    navegación (las 5 vistas + el Piso 3D); los enlaces «Ver en el tablero» dentro del gráfico del
    intento 2 no se tocan. */
 document.querySelectorAll(".nav-card").forEach(function(a){
-  if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero");
+  if(PUERTA_EXAMEN_ACTIVA && !examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero");
   a.addEventListener("click", function(ev){
-    if(examenHechoSesion()) return;
+    if(!PUERTA_EXAMEN_ACTIVA || examenHechoSesion()) return;
     ev.preventDefault();
     lanzarExamen(true);
   });
