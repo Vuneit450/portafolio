@@ -5137,8 +5137,8 @@ function tick(){
      repetición con campaña enfocada, re-formar cuando cambie el conjunto de conectados,
      con throttling (cruzar un múltiplo de 5 min simulados o 30 s reales desde la última
      re-formación) para no re-encuadrar la cámara a cada cambio de estado. */
-  if(enfoque.camp&&enfoque.formar&&ACT.ok&&ACT.modo!=='vivo'&&__ultRefN!=null){
-    var nc=0;agentes.forEach(function(o){if(o.isla===enfoque.camp&&!o.ausente&&esDelJefe(o,MANDO.jefe))nc++}); /* F2: el conjunto formado ya no depende del estado (son todos los del rango): si nc contara solo conectados, diferiría siempre de __ultRefN y re-formaría a cada cruce de throttle */
+  if((enfoque.camp||MANDO.jefe)&&enfoque.formar&&ACT.ok&&ACT.modo!=='vivo'&&__ultRefN!=null){
+    var nc=0;agentes.forEach(function(o){if(!o.ausente&&esDelJefe(o,MANDO.jefe)&&(enfoque.camp?o.isla===enfoque.camp:!!MANDO.jefe))nc++}); /* F2: el conjunto formado ya no depende del estado (son todos los del rango): si nc contara solo conectados, diferiría siempre de __ultRefN y re-formaría a cada cruce de throttle. JEFE (frente 3): el gancho también re-forma el staff del jefe */
     if((nc!==__ultRefN||__ultRefN===0)&&(Math.floor(minuto/5)!==Math.floor(__ultRefMin/5)||Date.now()-__ultRefT>30000))ordenarYFormar(); /* OBS-R3 (2026-12-04): con el piso vacío el letrero congelaba la hora de su creación (nc se queda en 0 y el gancho nunca re-formaba). Si __ultRefN es 0 el letrero está visible: re-formar también al cruzar el throttle para que su hora siga al reloj. Con gente el comportamiento no cambia; con lf vacío encuadrar() retorna sin mover la cámara */
   }
   /* OBS-3 (2026-12-04): lo mismo en Todo (sin campaña enfocada): el gancho
@@ -5438,7 +5438,7 @@ function filaCamp(){return enfoque.camp&&DATA?(DATA.por_cartera||[]).filter(func
 var zonasForma=new THREE.Group();zonasForma.rotation.y=Math.PI/4;scene.add(zonasForma); /* x local = horizontal en pantalla; −z local = hacia atrás */
 function ordenar(camp,met){
   var M=METRICAS[met],orden={A:0,B:1,C:2,D:3,E:4};
-  var l=agentes.filter(function(o){return o.isla===camp&&!o.ausente&&esDelJefe(o,MANDO.jefe)}); /* BOTONES-JEFE (c): la formación también respeta al jefe */
+  var l=agentes.filter(function(o){return (camp==null||o.isla===camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe)}); /* BOTONES-JEFE (c): la formación también respeta al jefe. JEFE (frente 3, orden Jonathan 2026-12-06): camp==null = todo el staff del jefe, sin filtro de campaña */
   l.forEach(function(o){o._v=M.v(o.a,o);o._g=grupoKPI(o,met);o._apoyo=o._g==='D';o._top=o._g==='A';o._chica=o._g==='E'});
   l.sort(function(a,b){
     if(a._g!==b._g)return orden[a._g]-orden[b._g];
@@ -5494,7 +5494,9 @@ function enfocarCampana(camp){
   if(typeof tick==='function')tick(); /* P10: igual que arriba: quien terminó/faltó sale de la formación a su zona en el mismo gesto */
 }
 function ordenarYFormar(){
-  var camp=enfoque.camp,l=ordenar(camp,enfoque.met);enfoque.lista=l;limpiarZonas();
+  var camp=enfoque.camp,l=MANDO.jefe?ordenar(null,enfoque.met):ordenar(camp,enfoque.met);enfoque.lista=l;limpiarZonas(); /* JEFE (frente 3, orden Jonathan 2026-12-06): con jefe elegido el ámbito es su staff completo (sin filtro de campaña; fuera/ausente incluidos, como en F2), formado en cuadrantes por grupo de desempeño */
+  agentes.forEach(function(o){if(o.forma&&l.indexOf(o)<0){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}); /* JEFE: soltar a los formados del ámbito anterior (jefe→jefe, campaña→jefe) — enfocarCampana ya lo hace al cambiar de campaña, pero el cambio de jefe no pasa por ahí */
+  l.forEach(function(o){o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!enfoque.formar})}); /* JEFE: en formación solo se ve la persona (como enfocarCampana); en escritorios se ve todo. Sin esto, con jefe los escritorios seguían visibles bajo la formación */
   var lf=l; /* F2 (2026-12-06, orden Jonathan): se forman TODOS los del rango, no solo los conectados ahora (el panel dice 27 y el piso formaba 15: faltaban 12 fuera/ausente/cumplida en sus escritorios). El tick ya no los des-forma y transicion() ya no toca a los formados; su estado se sigue viendo en el color del marcador. */
   __ultRefN=lf.length;__ultRefMin=minuto;__ultRefT=Date.now(); /* D-04: sello de la última re-formación (lo lee el gancho de tick()) */
   var cont=$('formaEtq');cont.innerHTML='';verDesbloq();
@@ -5555,14 +5557,14 @@ function tituloCaso(s){return String(s||'').toLowerCase().replace(/(^|[ \-])([a-
 function panelRanking(){
   var p=$('rank'),l=enfoque.lista,M=METRICAS[enfoque.met],gs=enfoque.gsel;
   if(enfoque.rankMin){ /* MIN (2026-12-06, orden Jonathan): panel minimizado — solo campaña + conteo, sin desenfocar; tocar la píldora restaura el panel completo; la ✕ sigue desenfocando */
-    p.innerHTML='<div class="minbar" role="button" title="Ver panel"><span aria-hidden="true">▴</span><span class="t">'+tituloCaso(enfoque.camp)+'</span><span class="n">'+l.length+(l.length===1?' asesor':' asesores')+'</span><button class="x" aria-label="Cerrar">✕</button></div>';
+    p.innerHTML='<div class="minbar" role="button" title="Ver panel"><span aria-hidden="true">▴</span><span class="t">'+(MANDO.jefe?'👤 '+MANDO.jefe:tituloCaso(enfoque.camp))+'</span><span class="n">'+l.length+(l.length===1?' asesor':' asesores')+'</span><button class="x" aria-label="Cerrar">✕</button></div>';
     p.classList.add('min');p.hidden=!!(SALA_ABIERTA&&!$('mis').hidden);
     p.querySelector('.minbar').onclick=function(){enfoque.rankMin=false;panelRanking()};
     p.querySelector('.x').onclick=function(ev){ev.stopPropagation();enfocarCampana('')};
     return}
   p.classList.remove('min');
-  var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><button class="min" aria-label="Minimizar panel" title="Minimizar">—</button><h3>'+tituloCaso(enfoque.camp)+'</h3>'+
-    '<div class="sub ctx" style="font-size:.8rem">'+l.length+(l.length===1?' asesor · ':' asesores · ')+PERIODO.etq+(PERIODO.exAsesores&&PERIODO.exAsesores.length?' · '+PERIODO.exAsesores.length+' que atendieron en ese periodo ya no están en el piso (todas las campañas)':'')+'</div>'+(sinDatoTxt()?'<div class="sub ctx" style="font-size:.8rem">'+sinDatoTxt()+'</div>':'')+(!l.length?'<div class="plan">'+(MANDO.jefe?'Ningún asesor de 👤 '+esc(MANDO.jefe)+' en esta campaña. Prueba con «Todo» o con otro jefe.':'Esta campaña no tiene asesores en el periodo elegido. Prueba con otro periodo o con «Todo (sin filtros)».')+'</div>':'')+(PERIODO.exDet&&PERIODO.exDet.length?'<details style="font-size:.8rem;margin:4px 0"><summary>👋 Ver quiénes ya no están ('+PERIODO.exDet.length+') · sus llamadas sí cuentan en los totales</summary>'+PERIODO.exDet.map(function(x){return '<div style="display:flex;justify-content:space-between"><span>'+x[0].split('@')[0].toUpperCase()+'</span><span>'+fmt(x[1])+' atendidas · NS '+n1(x[2])+'%</span></div>'}).join('')+'</details>':'')+
+  var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><button class="min" aria-label="Minimizar panel" title="Minimizar">—</button><h3>'+(MANDO.jefe?'👤 '+MANDO.jefe:tituloCaso(enfoque.camp))+'</h3>'+
+    '<div class="sub ctx" style="font-size:.8rem">'+l.length+(l.length===1?' asesor · ':' asesores · ')+PERIODO.etq+(PERIODO.exAsesores&&PERIODO.exAsesores.length?' · '+PERIODO.exAsesores.length+' que atendieron en ese periodo ya no están en el piso (todas las campañas)':'')+'</div>'+(sinDatoTxt()?'<div class="sub ctx" style="font-size:.8rem">'+sinDatoTxt()+'</div>':'')+(!l.length?'<div class="plan">'+(MANDO.jefe?'Ningún asesor de 👤 '+esc(MANDO.jefe)+' en el periodo elegido. Prueba con otro periodo o con otro jefe.':'Esta campaña no tiene asesores en el periodo elegido. Prueba con otro periodo o con «Todo (sin filtros)».')+'</div>':'')+(PERIODO.exDet&&PERIODO.exDet.length?'<details style="font-size:.8rem;margin:4px 0"><summary>👋 Ver quiénes ya no están ('+PERIODO.exDet.length+') · sus llamadas sí cuentan en los totales</summary>'+PERIODO.exDet.map(function(x){return '<div style="display:flex;justify-content:space-between"><span>'+x[0].split('@')[0].toUpperCase()+'</span><span>'+fmt(x[1])+' atendidas · NS '+n1(x[2])+'%</span></div>'}).join('')+'</details>':'')+
     '<button class="mini" id="bFormar">'+(enfoque.formar?'🪑 Ver en sus lugares (actividad real)':'👥 Agrupar por cuadrantes')+'</button>'+
     '<div class="lab">Agrupar por</div><div class="met">'+Object.keys(METRICAS).map(function(k){return '<span class="metw"><button data-m="'+k+'" class="'+(k===enfoque.met?'on':'')+'"'+tipBtn('met-'+k,METRICAS[k].nom)+'>'+METRICAS[k].nom+'</button></span>'}).join('')+'</div>'+(function(){var t=textoTip('met-'+enfoque.met);return t?'<div class="metdesc">'+esc(t)+'</div>':''})();
   /* cuadrantes como botones grandes: tocar uno filtra la lista */
@@ -5576,7 +5578,7 @@ function panelRanking(){
   p.innerHTML=h;p.hidden=!!(SALA_ABIERTA&&!$("mis").hidden);
   p.querySelector('.x').onclick=function(){enfocarCampana('')};
   p.querySelector('.min').onclick=function(){enfoque.rankMin=true;panelRanking()};
-  $('bFormar').onclick=function(){enfoque.formar=!enfoque.formar;agentes.forEach(function(o){liberar(o);if(o.isla===enfoque.camp){o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!enfoque.formar});if(!enfoque.formar){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});$('formaEtq').innerHTML='';ordenarYFormar()};
+  $('bFormar').onclick=function(){enfoque.formar=!enfoque.formar;agentes.forEach(function(o){liberar(o);if(o.isla===enfoque.camp||(MANDO.jefe&&esDelJefe(o,MANDO.jefe))){ /* JEFE (frente 3): el toggle cubre al staff del jefe, no solo a la campaña enfocada */o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!enfoque.formar});if(!enfoque.formar){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});$('formaEtq').innerHTML='';ordenarYFormar()};
   Array.prototype.forEach.call(p.querySelectorAll('[data-g]'),function(b){b.onclick=function(){enfoque.gsel=enfoque.gsel===b.getAttribute('data-g')?'':b.getAttribute('data-g');panelRanking()}});
   if($('bTodosG'))$('bTodosG').onclick=function(){enfoque.gsel='';panelRanking()};
   Array.prototype.forEach.call(p.querySelectorAll('[data-m]'),function(b){b.onclick=function(){enfoque.met=b.getAttribute('data-m');agentes.forEach(function(o){if(o.forma)o.forma.de=o.p.position.clone()});ordenarYFormar()}});
@@ -5635,7 +5637,9 @@ function aplicarFiltroJefe(){
   if(MANDO.jefe&&enfoque.camp)enfocarCampana(''); /* FILTROS (2026-12-06): con jefe, la campaña se suelta — manda el jefe; enfocarCampana('') limpia el ámbito, esconde el panel de grupos y centra la cámara para ver todo el staff */
   agentes.forEach(function(o){var vis=(!enfoque.camp||MANDO.jefe||o.isla===enfoque.camp)&&!o.ausente; /* P3.11: el staff y el resto quedan visibles; el resto se atenúa en pintarDim() */if(o.g.visible!==vis){o.g.visible=vis;if(!vis){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});
   try{if(MANDO.jefe)localStorage.setItem('piso.camp','*');else localStorage.removeItem('piso.camp')}catch(e){}sincFiltroCampana();pintarAmbito(); /* FILTROS (2026-12-06): con jefe, la campaña guardada se limpia (manda el jefe) y su select se desactiva */
-  if(enfoque.camp)ordenarYFormar();
+  if(MANDO.jefe)ordenarYFormar(); /* JEFE (frente 3): con jefe elegido su staff queda FORMADO en cuadrantes por grupo (analizar, no ubicar); «Ver en sus lugares» lo devuelve a sus escritorios */
+  else if(enfoque.camp)ordenarYFormar();
+  else if(enfoque.lista.length)enfocarCampana(''); /* JEFE: al limpiar el jefe, si había un staff formado, vuelve la vista general (panel escondido, cámara centrada) */
   refrescarAmbito();
   if(typeof tick==='function')tick();
 }
