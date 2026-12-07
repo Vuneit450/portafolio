@@ -2130,6 +2130,16 @@ body.asesor .habla{display:none!important}
 .chip.apoyo{background:#e5534b;border-color:#c23b33;box-shadow:0 4px 0 #9e2c25;color:#fff;cursor:pointer}.chip.apoyo .k{opacity:.9}.chip.apoyo.cero{background:#3fb56b;border-color:#2e8f52;box-shadow:0 4px 0 #23703f}
 .rank .lab{font-size:.7rem;font-weight:700;opacity:.6;text-transform:uppercase;margin-top:12px}
 .rank .sub.ctx{color:#6f6156}
+/* MIN (2026-12-06, orden Jonathan): panel de grupos minimizable sin desenfocar */
+#rank h3{padding-right:64px} /* el título no corre bajo los dos botones del encabezado */
+#rank .min{position:absolute;right:52px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer;color:var(--ink);padding:2px 8px}
+#rank.min{width:auto;max-width:calc(100% - 24px);padding:8px 12px;overflow:visible;max-height:none!important}
+#rank.min .minbar{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;min-height:34px}
+#rank.min .minbar .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rank.min .minbar .n{opacity:.7;font-weight:600;white-space:nowrap}
+#rank.min .minbar .x{position:static;margin:0;font-size:1.1rem;flex:none;padding:2px 6px}
+@media (max-width:700px){#rank.min{left:6px!important;right:auto!important;bottom:calc(var(--barH,46px) + 8px)!important;top:auto!important;max-height:none!important;border-radius:999px;box-shadow:0 4px 0 #d6b386}
+body.conLinea #rank.min{bottom:calc(var(--barH,46px) + 94px)!important}} /* con línea de tiempo, la píldora queda por encima de ella, como el panel completo */
 /* E1: tarjetas A/B/C/D más bajas, sin borde grueso — fondo tenue del color
    del grupo (el tono claro de GRUPOS[].piso) y texto oscuro; el estado activo
    lleva un anillo del color del grupo (el blanco sobre el color sólido no
@@ -5401,7 +5411,7 @@ var METRICAS={
   com:{nom:'Comida',mejor:'bajo',aux:1,v:function(a,o){return auxDe(o).comida[0]},f:function(v){return Math.round(v)+' min/d'}},
   ban:{nom:'Baño',mejor:'bajo',aux:1,v:function(a,o){return auxDe(o).bano[0]},f:function(v){return Math.round(v)+' min/d'}}
 };
-var enfoque={camp:'',met:'gen',lista:[],sel:null,formar:true,gsel:''};
+var enfoque={camp:'',met:'gen',lista:[],sel:null,formar:true,gsel:'',rankMin:false}; /* MIN: panel de grupos minimizado (persiste entre re-renders) */
 /* ámbito: con campaña elegida, TODO (paneles, HUD, misiones, alertas) se limita a ella; con JEFE elegido, manda el jefe: la campaña no intersecta (FILTROS 2026-12-06, orden Jonathan 19:43) — el jefe ve todo su staff, en todas las campañas */
 function AGCamp(){return agentes.filter(function(o){return !o.ausente&&(!enfoque.camp||MANDO.jefe||o.isla===enfoque.camp)})}
 function AG(){return AGCamp().filter(function(o){return esDelJefe(o,MANDO.jefe)})}
@@ -5468,6 +5478,7 @@ function letreroTodoVacio(){
 }
 function enfocarCampana(camp){
   if(MANDO.jefe&&camp)camp=''; /* FILTROS (2026-12-06): con jefe seleccionado manda el jefe — la campaña no intersecta; el select vuelve a Todo */
+  if(camp!==enfoque.camp)enfoque.rankMin=false; /* MIN: al cambiar de campaña el panel vuelve completo */
   NARR=null; /* D-03: recalcular la narrativa al cambiar de campaña */
   if(proy.on)setProy(false);
   enfoque.camp=camp;enfoque.sel=null;pintarAmbito();$('fCampana').value=camp;sincFiltroCampana(); /* B24: el héroe KPI etiqueta su ámbito */$('card').hidden=true;$('mis').hidden=true;$('diag').hidden=true;if(camp)$('coach').hidden=true;
@@ -5541,7 +5552,14 @@ function encuadrar(pts){
 function tituloCaso(s){return String(s||'').toLowerCase().replace(/(^|[ \-])([a-záéíóúñü])/g,function(m,p,c){return p+c.toUpperCase()})}
 function panelRanking(){
   var p=$('rank'),l=enfoque.lista,M=METRICAS[enfoque.met],gs=enfoque.gsel;
-  var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><h3>'+tituloCaso(enfoque.camp)+'</h3>'+
+  if(enfoque.rankMin){ /* MIN (2026-12-06, orden Jonathan): panel minimizado — solo campaña + conteo, sin desenfocar; tocar la píldora restaura el panel completo; la ✕ sigue desenfocando */
+    p.innerHTML='<div class="minbar" role="button" title="Ver panel"><span aria-hidden="true">▴</span><span class="t">'+tituloCaso(enfoque.camp)+'</span><span class="n">'+l.length+(l.length===1?' asesor':' asesores')+'</span><button class="x" aria-label="Cerrar">✕</button></div>';
+    p.classList.add('min');p.hidden=!!(SALA_ABIERTA&&!$('mis').hidden);
+    p.querySelector('.minbar').onclick=function(){enfoque.rankMin=false;panelRanking()};
+    p.querySelector('.x').onclick=function(ev){ev.stopPropagation();enfocarCampana('')};
+    return}
+  p.classList.remove('min');
+  var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><button class="min" aria-label="Minimizar panel" title="Minimizar">—</button><h3>'+tituloCaso(enfoque.camp)+'</h3>'+
     '<div class="sub ctx" style="font-size:.8rem">'+l.length+(l.length===1?' asesor · ':' asesores · ')+PERIODO.etq+(PERIODO.exAsesores&&PERIODO.exAsesores.length?' · '+PERIODO.exAsesores.length+' que atendieron en ese periodo ya no están en el piso (todas las campañas)':'')+'</div>'+(sinDatoTxt()?'<div class="sub ctx" style="font-size:.8rem">'+sinDatoTxt()+'</div>':'')+(!l.length?'<div class="plan">'+(MANDO.jefe?'Ningún asesor de 👤 '+esc(MANDO.jefe)+' en esta campaña. Prueba con «Todo» o con otro jefe.':'Esta campaña no tiene asesores en el periodo elegido. Prueba con otro periodo o con «Todo (sin filtros)».')+'</div>':'')+(PERIODO.exDet&&PERIODO.exDet.length?'<details style="font-size:.8rem;margin:4px 0"><summary>👋 Ver quiénes ya no están ('+PERIODO.exDet.length+') · sus llamadas sí cuentan en los totales</summary>'+PERIODO.exDet.map(function(x){return '<div style="display:flex;justify-content:space-between"><span>'+x[0].split('@')[0].toUpperCase()+'</span><span>'+fmt(x[1])+' atendidas · NS '+n1(x[2])+'%</span></div>'}).join('')+'</details>':'')+
     '<button class="mini" id="bFormar">'+(enfoque.formar?'🪑 Ver en sus lugares (actividad real)':'👥 Agrupar por cuadrantes')+'</button>'+
     '<div class="lab">Agrupar por</div><div class="met">'+Object.keys(METRICAS).map(function(k){return '<span class="metw"><button data-m="'+k+'" class="'+(k===enfoque.met?'on':'')+'"'+tipBtn('met-'+k,METRICAS[k].nom)+'>'+METRICAS[k].nom+'</button></span>'}).join('')+'</div>'+(function(){var t=textoTip('met-'+enfoque.met);return t?'<div class="metdesc">'+esc(t)+'</div>':''})();
@@ -5555,6 +5573,7 @@ function panelRanking(){
   h+='<div class="sub" style="opacity:.7;font-size:.8rem;margin-top:6px">Toca un nombre para ubicarlo en el piso. Alertas: TMO alto en su campaña, transferencias > 30%, NPS negativo (5+ enc.) o FCR < 30% (5+ resp.).</div>';
   p.innerHTML=h;p.hidden=!!(SALA_ABIERTA&&!$("mis").hidden);
   p.querySelector('.x').onclick=function(){enfocarCampana('')};
+  p.querySelector('.min').onclick=function(){enfoque.rankMin=true;panelRanking()};
   $('bFormar').onclick=function(){enfoque.formar=!enfoque.formar;agentes.forEach(function(o){liberar(o);if(o.isla===enfoque.camp){o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!enfoque.formar});if(!enfoque.formar){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});$('formaEtq').innerHTML='';ordenarYFormar()};
   Array.prototype.forEach.call(p.querySelectorAll('[data-g]'),function(b){b.onclick=function(){enfoque.gsel=enfoque.gsel===b.getAttribute('data-g')?'':b.getAttribute('data-g');panelRanking()}});
   if($('bTodosG'))$('bTodosG').onclick=function(){enfoque.gsel='';panelRanking()};
