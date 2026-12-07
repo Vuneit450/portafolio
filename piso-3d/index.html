@@ -2265,6 +2265,7 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
 #panelFiltros #chipFiltros .f{flex:none;padding:4px 0;border-bottom:1px dashed #e8d6bd} /* flex:none: la base 140-240 px de .f es de ancho en fila; en columna sería alto y dejaba huecos */
 #panelFiltros #chipFiltros .f:last-child{border-bottom:0}
 #panelFiltros .f select,#panelFiltros .f input{max-width:none!important;width:100%}
+.chip.filtros .f select:disabled{opacity:.55;cursor:not-allowed} /* FILTROS (2026-12-06): la campaña se ve desactivada con jefe seleccionado */
 #panelFiltros .chip.sello .v{white-space:normal;max-width:none}
 .pf-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .pf-head b{font-size:.95rem}
@@ -3919,7 +3920,7 @@ function aplicarPeriodo(k,silencio){NARR=null; /* D-03 (2026-12-04): la narrativ
   else{var d1,d2;if(k.indexOf('m:')===0){var m=k.slice(2);d1=m+'-01';d2=m+'-31';PERIODO={k:k,etq:MESES[+m.slice(5)-1]+' '+m.slice(0,4),hist:true,d1:d1,d2:d2}}else{var pp=k.split(':');d1=pp[1];d2=pp[2];PERIODO={k:k,etq:fechaCorta(d1)+' – '+fechaCorta(d2),hist:true,d1:d1,d2:d2}}
     A=agregaHist(d1,d2);agentes.forEach(function(o){o.a=filaDeHist(o.aVivo,A.por)});var T=A.tot;if(enfoque.camp){T={at:0,dem:0,tmo:0};AG().forEach(function(o){var a=o.a;T.at+=a.atendidas;T.dem+=a.demoradas;T.tmo+=(a.tmo_seg||0)*a.atendidas})}hudKpis(T.at?100*(1-T.dem/T.at):null,null,T.at,T.at?T.tmo/T.at:null)}
   /* plantilla del periodo: quien no atendió en ese lapso no está en el piso */
-  agentes.forEach(function(o){o.ausente=!(o.a&&o.a.atendidas>0);var v=(!enfoque.camp||o.isla===enfoque.camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe); /* D-02 (2026-12-04): el filtro JEFE también filtra el piso en periodos históricos; antes aplicarPeriodo lo borraba */if(!v)liberar(o);if(o.forma&&!v)o.forma=null;o.g.visible=v});pintarConteosCampana();
+  agentes.forEach(function(o){o.ausente=!(o.a&&o.a.atendidas>0);var v=(!enfoque.camp||MANDO.jefe||o.isla===enfoque.camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe); /* D-02 (2026-12-04): el filtro JEFE también filtra el piso en periodos históricos; antes aplicarPeriodo lo borraba */if(!v)liberar(o);if(o.forma&&!v)o.forma=null;o.g.visible=v});pintarConteosCampana();
   PERIODO.exAsesores=[];if(PERIODO.hist&&HIST){var conocidos={};agentes.forEach(function(o){var a=o.aVivo||o.a;(a.logins||[a.login]).forEach(function(l){conocidos[l]=1})});Object.keys(A.por).forEach(function(l){var x=A.por[l];if(!conocidos[l]&&x.at>0)PERIODO.exAsesores.push(l)});PERIODO.exDet=PERIODO.exAsesores.map(function(l){var x=A.por[l];return [l,x.at,Math.round(1000*(1-x.dem/x.at))/10]}).sort(function(a,b){return b[1]-a[1]})}
   aplicarMedallas();
   poblarJefes(); /* P8: los conteos por jefe cambian con el periodo */
@@ -3984,14 +3985,14 @@ function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.login
    (jefesDelAmbito). Sin jefe atribuible (sin entrada en plantilla o 'Sin definir') → null. */
 function jefeDe(o){var p=plantDe(o);return (p&&p.jefe&&p.jefe!=='Sin definir')?p.jefe:null}
 function esDelJefe(o,j){return !j||!PLANT_OK||jefeDe(o)===j} /* OBS-R1/R2 (2026-12-04): sin plantilla (aún no cargada o fallida) el filtro de jefe no puede excluir a nadie: jefeDe() es null para todos y el filtro escondía el piso entero (gVis 0). Con la plantilla cargada el filtro aplica normal; al resolver, el .then H2 lo re-aplica */
-function jefesDelAmbito(){var m={};agentes.forEach(function(o){if(o.ausente)return;var j=jefeDe(o);if(j)m[j]=(m[j]||0)+1});return Object.keys(m).map(function(j){return {j:j,n:m[j]}}).sort(function(a,b){return b.n-a.n||(a.j<b.j?-1:1)})} /* BOTONES-JEFE (c): siempre los 8 jefes del periodo, con cualquier campaña; los conteos son del piso completo, no de la campaña enfocada */
+function jefesDelAmbito(){var m={};agentes.forEach(function(o){if(o.ausente)return;if(enfoque.camp&&!MANDO.jefe&&o.isla!==enfoque.camp)return;var j=jefeDe(o);if(j)m[j]=(m[j]||0)+1});return Object.keys(m).map(function(j){return {j:j,n:m[j]}}).sort(function(a,b){return b.n-a.n||(a.j<b.j?-1:1)})} /* FILTROS (2026-12-06): la lista depende de la campaña cuando no hay jefe seleccionado (solo jefes con gente en esa campaña; los conteos son de la campaña). Con jefe seleccionado la campaña es '' y la lista trae los 8 del periodo. */
 function filtrarPlanesPorJefe(L,J){if(!J)return L;var out=[];L.forEach(function(x){if(!x.per)return;var p=x.per.filter(function(o){return esDelJefe(o,J)});if(!p.length)return;var c={};for(var k in x)c[k]=x[k];c.per=p;var m=/^(\d+) asesores?/.exec(c.t);if(m)c.t=p.length+(p.length===1?' asesor':' asesores')+c.t.slice(m[0].length);out.push(c)});return out} /* P8: los 2 planes por campaña (NS de campaña) no llevan `per` y se excluyen con jefe elegido; el conteo del título se reescribe al equipo filtrado */
 function poblarJefes(){var s=$('fJefe');if(!s)return;var val=MANDO.jefe||'';s.innerHTML='';var o0=document.createElement('option');o0.value='';o0.textContent='🌐 General';s.appendChild(o0);
   if(!PLANT){var o=document.createElement('option');o.value='';o.disabled=true;o.textContent='Cargando jefes…';s.appendChild(o);s.value='';return}
-  if(!PLANT_OK){var o=document.createElement('option');o.value='';o.disabled=true;o.textContent='Sin plantilla: no se puede filtrar';s.appendChild(o);s.value='';if(val){MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}} /* OBS-R1 (2026-12-04): con la plantilla fallida no queda jefe válido: se limpia el guardado para que ningún filtro posterior lo re-aplique con jefeDe()=null */return}
+  if(!PLANT_OK){var o=document.createElement('option');o.value='';o.disabled=true;o.textContent='Sin plantilla: no se puede filtrar';s.appendChild(o);s.value='';if(val){MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}sincFiltroCampana()} /* OBS-R1 (2026-12-04): con la plantilla fallida no queda jefe válido: se limpia el guardado para que ningún filtro posterior lo re-aplique con jefeDe()=null */return}
   var lista=jefesDelAmbito();lista.forEach(function(x){var op=document.createElement('option');op.value=x.j;op.textContent=x.j+' ('+x.n+')';s.appendChild(op)});
   if(val&&lista.some(function(x){return x.j===val}))s.value=val;
-  else{if(val){MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}}s.value=''}}
+  else{if(val){MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}}s.value='';if(val){sincFiltroCampana();aplicarFiltroJefe()}}}
 /* 🪪 KÁRDEX DE ASISTENCIA: entrada/salida por día (Agent Activity), horario habitual y horas de la semana.
    Jornada: 8 h diarias (incluye comida) × 6 días = 48 h a la semana, 1 día de descanso. El HC solo trae el nombre del
    turno; la hora exacta sale de la salida habitual del asesor (moda de sus últimos 30 días, redondeada a la hora). */
@@ -5348,8 +5349,8 @@ var METRICAS={
   ban:{nom:'Baño',mejor:'bajo',aux:1,v:function(a,o){return auxDe(o).bano[0]},f:function(v){return Math.round(v)+' min/d'}}
 };
 var enfoque={camp:'',met:'gen',lista:[],sel:null,formar:true,gsel:''};
-/* ámbito: con campaña elegida, TODO (paneles, HUD, misiones, alertas) se limita a ella; con jefe elegido, también a su equipo (AND) — BOTONES-JEFE (c) */
-function AGCamp(){return agentes.filter(function(o){return !o.ausente&&(!enfoque.camp||o.isla===enfoque.camp)})}
+/* ámbito: con campaña elegida, TODO (paneles, HUD, misiones, alertas) se limita a ella; con JEFE elegido, manda el jefe: la campaña no intersecta (FILTROS 2026-12-06, orden Jonathan 19:43) — el jefe ve todo su staff, en todas las campañas */
+function AGCamp(){return agentes.filter(function(o){return !o.ausente&&(!enfoque.camp||MANDO.jefe||o.isla===enfoque.camp)})}
 function AG(){return AGCamp().filter(function(o){return esDelJefe(o,MANDO.jefe)})}
 /* F-W2 (ESTORBA 3): los conteos del filtro de campaña salen de los agentes del piso
    EN EL PERIODO (sin los ausentes), no del roster total: en mes, 67 = JSON vivo. */
@@ -5399,10 +5400,11 @@ function letreroTodoVacio(){
   __ultRefN=0;__ultRefMin=minuto;__ultRefT=Date.now();__ultRefAus=c.aus;
 }
 function enfocarCampana(camp){
+  if(MANDO.jefe&&camp)camp=''; /* FILTROS (2026-12-06): con jefe seleccionado manda el jefe — la campaña no intersecta; el select vuelve a Todo */
   NARR=null; /* D-03: recalcular la narrativa al cambiar de campaña */
   if(proy.on)setProy(false);
-  enfoque.camp=camp;enfoque.sel=null;var _ka=$('kAmbito');if(_ka)_ka.textContent=camp||'Todo el piso';$('fCampana').value=camp; /* B24: el héroe KPI etiqueta su ámbito */$('card').hidden=true;$('mis').hidden=true;$('diag').hidden=true;if(camp)$('coach').hidden=true;
-  agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||o.isla===camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe);o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!(camp&&enfoque.formar)}); /* P2-C · A7: la mascota no se esconde en formación */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
+  enfoque.camp=camp;enfoque.sel=null;pintarAmbito();$('fCampana').value=camp;sincFiltroCampana(); /* B24: el héroe KPI etiqueta su ámbito */$('card').hidden=true;$('mis').hidden=true;$('diag').hidden=true;if(camp)$('coach').hidden=true;
+  agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||MANDO.jefe||o.isla===camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe);o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!(camp&&enfoque.formar)}); /* P2-C · A7: la mascota no se esconde en formación */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
   letreros.forEach(function(l){l.visible=!camp||l.userData.isla===camp});spot.visible=false;
   $('formaEtq').innerHTML='';__ultRefN=null; /* OBS-3: el letrero que hubiera (de campaña o de Todo) queda retirado; el gancho D-04 lo repinta si el ámbito sigue vacío (con campaña lo re-sella ordenarYFormar() abajo; en Todo lo pinta el gancho). Sin esto, un __ultRefN===0 heredado de la campaña impedía pintar el letrero de Todo al cambiar de ámbito */limpiarZonas();
   if(!camp){enfoque.lista=[];enfoque.formar=true;verDesbloq();$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;refrescarAmbito();if(typeof tick==='function')tick();return} /* P10: el tick aquí mismo (síncrono): al quitar el filtro cada quien aparece ya en su zona sin esperar al siguiente frame — con el bucle de render saturado el tick tardaba decenas de segundos y los terminados se quedaban visibles en sus escritorios */
@@ -5538,9 +5540,13 @@ function moverFormacion(dt,t){
 }
 $('fCampana').onchange=function(){try{localStorage.setItem('piso.camp',this.value||'*')}catch(e){}enfocarCampana(this.value)};
 /* BOTONES-JEFE (c): filtro por jefe directo — filtra el PISO y el Mando, componiendo con la campaña por AND (sin resetearla) */
+function pintarAmbito(){var _ka=$('kAmbito');if(!_ka)return;if(MANDO.jefe)_ka.textContent='Jefe · '+MANDO.jefe+' ('+AG().length+')';else _ka.textContent=enfoque.camp||'Todo el piso'} /* FILTROS (2026-12-06): con jefe, el héroe KPI etiqueta el staff del jefe; sin jefe, la campaña o «Todo el piso» */
+function sincFiltroCampana(){var fc=$('fCampana');if(!fc)return;fc.disabled=!!MANDO.jefe;if(MANDO.jefe)fc.value='';fc.title=MANDO.jefe?'La campaña no aplica mientras hay un jefe seleccionado: se ve todo su staff':'Enfocar una campaña'} /* FILTROS (2026-12-06): la campaña no aplica con jefe seleccionado */
 function aplicarFiltroJefe(){
   NARR=null; /* D-03: recalcular la narrativa al cambiar de jefe */
-  agentes.forEach(function(o){var vis=(!enfoque.camp||o.isla===enfoque.camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe);if(o.g.visible!==vis){o.g.visible=vis;if(!vis){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});
+  if(MANDO.jefe&&enfoque.camp)enfocarCampana(''); /* FILTROS (2026-12-06): con jefe, la campaña se suelta — manda el jefe; enfocarCampana('') limpia el ámbito, esconde el panel de grupos y centra la cámara para ver todo el staff */
+  agentes.forEach(function(o){var vis=(!enfoque.camp||MANDO.jefe||o.isla===enfoque.camp)&&!o.ausente&&esDelJefe(o,MANDO.jefe);if(o.g.visible!==vis){o.g.visible=vis;if(!vis){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});
+  try{if(MANDO.jefe)localStorage.setItem('piso.camp','*');else localStorage.removeItem('piso.camp')}catch(e){}sincFiltroCampana();pintarAmbito(); /* FILTROS (2026-12-06): con jefe, la campaña guardada se limpia (manda el jefe) y su select se desactiva */
   if(enfoque.camp)ordenarYFormar();
   refrescarAmbito();
   if(typeof tick==='function')tick();
