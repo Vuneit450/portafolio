@@ -5120,13 +5120,13 @@ var __ultRefN=null,__ultRefMin=0,__ultRefT=0,__ultRefAus=-1; /* OBS-3: __ultRefA
    en el mismo frame. Sin jefe no atenúa a nadie. */
 function pintarDim(){var jefe=MANDO.jefe;agentes.forEach(function(o){var dim=!!jefe&&o.g.visible&&!esDelJefe(o,jefe);if(dim===o._dim)return;o._dim=dim;var op=dim?0.28:1;[o.nom,o.med].forEach(function(s){if(s&&s.material){s.material.transparent=true;s.material.opacity=op}});[o.bm,o.caraM,o.pantalla&&o.pantalla.material].forEach(function(m){if(m){m.transparent=true;m.opacity=op}})})}
 function tick(){
-  agentes.forEach(function(o){var prev=o.estado;o.estado=estadoDe(o,minuto);if(o.forma&&(o.estado==='fuera'||o.estado==='ausente'||o.estado==='cumplida')&&!(MODO_ASESOR&&o===agentes[YO])){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=true})} /* P10: quien terminó, faltó o aún no llega no se queda formado en los cuadrantes: sale a su zona (antes la formación bloqueaba transicion y se quedaba parado en la cuadrícula) */if(prev!==o.estado)transicion(o,prev);else if(!o.forma&&!o.walk&&o.g.visible&&!(MODO_ASESOR&&o===agentes[YO])){if(o.estado==='ausente')aSalaAusentes(o,true);else if(o.estado==='cumplida')aSalaAusentes(o,true,'jornada');else if(o.estado==='fuera'&&o.p.visible)o.p.visible=false}o.bm.color.set(ESTADOS[o.estado]);o.pantalla.material.color.set(o.estado==='pausa'?0x334455:0x9fd8ff)});
+  agentes.forEach(function(o){var prev=o.estado;o.estado=estadoDe(o,minuto);/* F2 (2026-12-06): el formado se queda en su cuadrante aunque su estado pase a fuera/ausente/cumplida (son del rango del periodo y el gerente los quiere ver a todos; antes el tick los sacaba y el piso quedaba en 15 de 27). transicion() ya retorna sin tocar a los formados, así que no hay pelea entre sistemas. */if(prev!==o.estado)transicion(o,prev);else if(!o.forma&&!o.walk&&o.g.visible&&!(MODO_ASESOR&&o===agentes[YO])){if(o.estado==='ausente')aSalaAusentes(o,true);else if(o.estado==='cumplida')aSalaAusentes(o,true,'jornada');else if(o.estado==='fuera'&&o.p.visible)o.p.visible=false}o.bm.color.set(ESTADOS[o.estado]);o.pantalla.material.color.set(o.estado==='pausa'?0x334455:0x9fd8ff)});
   /* D-04: la formación A–E era foto fija (solo se re-formaba al cambiar filtros). En
      repetición con campaña enfocada, re-formar cuando cambie el conjunto de conectados,
      con throttling (cruzar un múltiplo de 5 min simulados o 30 s reales desde la última
      re-formación) para no re-encuadrar la cámara a cada cambio de estado. */
   if(enfoque.camp&&enfoque.formar&&ACT.ok&&ACT.modo!=='vivo'&&__ultRefN!=null){
-    var nc=0;agentes.forEach(function(o){if(o.isla===enfoque.camp&&!o.ausente&&esDelJefe(o,MANDO.jefe)&&o.estado!=='fuera'&&o.estado!=='ausente'&&o.estado!=='cumplida')nc++});
+    var nc=0;agentes.forEach(function(o){if(o.isla===enfoque.camp&&!o.ausente&&esDelJefe(o,MANDO.jefe))nc++}); /* F2: el conjunto formado ya no depende del estado (son todos los del rango): si nc contara solo conectados, diferiría siempre de __ultRefN y re-formaría a cada cruce de throttle */
     if((nc!==__ultRefN||__ultRefN===0)&&(Math.floor(minuto/5)!==Math.floor(__ultRefMin/5)||Date.now()-__ultRefT>30000))ordenarYFormar(); /* OBS-R3 (2026-12-04): con el piso vacío el letrero congelaba la hora de su creación (nc se queda en 0 y el gancho nunca re-formaba). Si __ultRefN es 0 el letrero está visible: re-formar también al cruzar el throttle para que su hora siga al reloj. Con gente el comportamiento no cambia; con lf vacío encuadrar() retorna sin mover la cámara */
   }
   /* OBS-3 (2026-12-04): lo mismo en Todo (sin campaña enfocada): el gancho
@@ -5482,7 +5482,7 @@ function enfocarCampana(camp){
 }
 function ordenarYFormar(){
   var camp=enfoque.camp,l=ordenar(camp,enfoque.met);enfoque.lista=l;limpiarZonas();
-  var lf=l.filter(function(o){return o.estado!=='fuera'&&o.estado!=='ausente'&&o.estado!=='cumplida'}); /* P10: quien ya terminó, faltó o se fue NO se forma en los cuadrantes: su sitio es su zona. Sin esto cada refresco (líneas 3655/5598) los volvía a formar y el tick los sacaba, en bucle: siempre había alguno formado con estado terminal. */
+  var lf=l; /* F2 (2026-12-06, orden Jonathan): se forman TODOS los del rango, no solo los conectados ahora (el panel dice 27 y el piso formaba 15: faltaban 12 fuera/ausente/cumplida en sus escritorios). El tick ya no los des-forma y transicion() ya no toca a los formados; su estado se sigue viendo en el color del marcador. */
   __ultRefN=lf.length;__ultRefMin=minuto;__ultRefT=Date.now(); /* D-04: sello de la última re-formación (lo lee el gancho de tick()) */
   var cont=$('formaEtq');cont.innerHTML='';verDesbloq();
   if(!lf.length){ /* D-01: ámbito sin nadie conectado a esta hora — letrero veraz en el piso, no silencio. El div lleva _p (punto 3D) para que moverFormacion() lo posicione; sin _o no lo toca resaltar(). */
