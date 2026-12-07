@@ -1891,7 +1891,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .meter i{display:block;height:100%;background:var(--ok)}
 .bar{position:fixed;z-index:20;left:0;right:0;margin:0 auto;bottom:12px;width:max-content;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
 .bar,.card,.mis,.diag{pointer-events:auto} /* P13: la barra y los paneles siempre reciben el puntero aunque un ancestro lo tenga en none (el .hud sin cerrar los dejaba muertos y el clic caía al canvas) */
-.bar button{font:inherit;font-weight:700;font-size:.92rem;white-space:nowrap;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:6px 12px;box-shadow:0 4px 0 #d6b386;cursor:pointer;color:var(--ink)}
+.bar button{font:inherit;font-weight:700;font-size:.92rem;white-space:nowrap;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:6px 12px;min-height:44px;box-shadow:0 4px 0 #d6b386;cursor:pointer;color:var(--ink)} /* ESTRES 2026-12-07 (B5): táctil ≥44 px (botones en 34/36 px) */
 .bar button:active{transform:translateY(3px);box-shadow:0 1px 0 #d6b386}
 .bar button.on{background:#ffe3c9;border-color:var(--accent)}
 /* P2.5 (2026-12-06): la barra se lee por grupos — Ver (vista, calor) y Equipo
@@ -1905,7 +1905,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .card{position:fixed;right:12px;top:70px;width:min(440px,calc(100% - 24px));background:var(--paper);border:3px solid var(--edge);border-radius:18px;box-shadow:0 6px 0 #d6b386;padding:12px 14px}
 .card[hidden]{display:none}
 .mis,.card{top:var(--hudB,70px)!important;max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 22px)!important}body.asesor .card{top:auto!important;max-height:64vh!important}body.asesor.vest .card{max-height:54vh!important}body.asesor.vest #c{height:46vh!important}
-.card{z-index:12}#rank{z-index:12}#formaEtq,#burbujas{position:relative;z-index:1}
+.card{z-index:12}#rank{z-index:12}#formaEtq,#burbujas{position:relative;z-index:1}#formaEtq{z-index:2} /* AUDITORIA 2026-12-07 (BAJA 13): los encabezados de zona y los nombres pintan por encima de los globos (estaban detrás: #burbujas va después en el DOM) */
 .card{max-height:calc(100% - 70px - var(--barH,46px) - 24px);overflow:auto}
 .card .tags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.card h4{margin:10px 0 2px;font-size:.95rem}
 .card .alerta{background:#ffe9e7;border:2px solid #e5534b;border-radius:10px;padding:4px 8px;font-weight:700;font-size:.85rem;margin:4px 0}
@@ -1945,6 +1945,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.tv .logro,body.tv #coach,body.tv .legend,body.tv #bLeyenda,body.tv #rank,body.tv #mis,body.tv #formaEtq{display:none!important}
 @media (max-width:700px){.proyKpis{flex-direction:column}.proyKpi b{font-size:1.3rem}.proyNom{font-size:1.25rem}}
 .proy[hidden]{display:none}
+/* AUDITORIA 2026-12-07 (ALTA 2): en Modo TV la tarjeta ES la pantalla: ancha (~90vw),
+   abajo (no encima del asesor) y con cifras legibles a 3-4 m (80 px a 1920, nombre 48 px). */
+body.tv .proy{left:50%;top:auto;bottom:40px;transform:translateX(-50%);width:min(90vw,1700px);padding:24px 32px}
+body.tv .proyNom{font-size:clamp(1.6rem,2.5vw,3rem)}
+body.tv .proyNom small{font-size:clamp(1rem,1.3vw,1.5rem)}
+body.tv .proyKpi b{font-size:clamp(1.7rem,4.2vw,5rem)}
+body.tv .proyKpi .pkLab{font-size:clamp(.85rem,1vw,1.1rem)}
+body.tv .proyKpi .pkMed{font-size:clamp(.85rem,1vw,1.1rem)}
+body.tv .proyFrase{font-size:clamp(1rem,1.3vw,1.5rem)}
+body.tv .proyCtl button{font-size:1.1rem;padding:10px 18px;min-height:44px}
 .habla{position:fixed;left:0;top:0;background:#fff;border:3px solid #3b2f2a;border-radius:14px;padding:3px 10px;font-weight:700;font-size:.92rem;line-height:1.15;max-width:210px;transform:translate(-50%,-100%);pointer-events:none;box-shadow:0 3px 0 rgba(0,0,0,.15);animation:pop .25s ease-out}
 .habla:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-7px;border:7px solid transparent;border-top-color:#3b2f2a;border-bottom:0}
 @keyframes pop{from{transform:translate(-50%,-100%) scale(.4);opacity:0}to{transform:translate(-50%,-100%) scale(1);opacity:1}}
@@ -1957,6 +1967,7 @@ body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.t
 @keyframes pop2{from{opacity:0}to{opacity:1}} /* D-02 hermano: antes era translateY(20 px)→transform:none; en .narra (centrada con translateX(-50%)) el «to{transform:none}» anulaba el centrado durante 0,35 s y la tarjeta saltaba 280 px a la derecha y volvía de golpe: el ⏸ se movía bajo el dedo y el clic rápido fallaba 0/4. Ahora solo funde; .coach también se beneficia (su ✕ ya no se mueve 20 px) */
 .chip input[type=date]{font:inherit;font-size:.75rem;border:2px solid var(--edge);border-radius:8px;padding:0 2px;max-width:128px}
 .chip select{font:inherit;font-size:.92rem;font-weight:700;border:2px solid var(--edge);border-radius:10px;background:#fff;color:var(--ink);padding:0 4px}
+.chip select,.chip input{min-height:44px} /* ESTRES 2026-12-07 (B5): táctil ≥44 px en el HUD (selects en 26 px, fBuscar en 22 px, fKpi en 18 px; en móvil ya eran 44 px salvo fKpi) */
 .chip.sello .v{font-size:.85rem;white-space:nowrap}
 .chip.sello.viejo{background:#fff3c4;border-color:#e0a13d}
 .chip.filtros .f{position:relative}
@@ -1980,7 +1991,7 @@ body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.t
    sin scroll a 390 px. La definición del criterio activo va en .metdesc
    (línea gris) y en el hover de cada píldora (data-tip). */
 .rank .met{display:flex;flex-wrap:nowrap;gap:6px;margin:8px 0 4px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
-.rank .met button{flex:none;font:inherit;font-weight:700;font-size:.85rem;border:1px solid #e3d5bd;border-radius:999px;background:#fff;padding:6px 12px;min-height:36px;cursor:pointer;color:var(--ink)}
+.rank .met button{flex:none;font:inherit;font-weight:700;font-size:.85rem;border:1px solid #e3d5bd;border-radius:999px;background:#fff;padding:8px 12px;min-height:44px;cursor:pointer;color:var(--ink)} /* AUDITORIA 2026-12-07 (BAJA 12): táctil 44 px */
 .rank .metdesc{font-size:.78rem;color:#6f6156;line-height:1.35;margin:2px 0 4px}
 .rank .met button.on{background:var(--accent);border-color:#e36d1f;color:#fff}
 .rk{display:flex;align-items:center;gap:8px;border-top:2px dashed #ecd6b6;padding:4px 0;cursor:pointer}
@@ -2021,7 +2032,8 @@ body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.t
 .fl.apoyo .c{border-color:var(--bad);background:#ffe9e7}
 .fl.top .c{border-color:#e0a13d;background:#fff6d8}
 .fl .t{display:inline-block;margin-top:2px;background:var(--bad);color:#fff;border-radius:8px;padding:0 6px;font-size:.75rem}
-.diag{position:fixed;left:50%;top:calc(var(--hudH,66px) + 8px);transform:translateX(-50%);width:min(760px,calc(100% - 24px));max-height:calc(100% - var(--hudH,66px) - var(--barH,70px) - 140px);overflow:auto;background:var(--paper);border:3px solid var(--edge);border-radius:20px;box-shadow:0 7px 0 #d6b386;padding:12px 16px;z-index:5}
+.diag{position:fixed;left:50%;top:calc(var(--hudH,66px) + 8px);transform:translateX(-50%);width:min(760px,calc(100% - 24px));max-height:calc(100% - var(--hudH,66px) - var(--barH,70px) - 24px);overflow:auto;background:var(--paper);border:3px solid var(--edge);border-radius:20px;box-shadow:0 7px 0 #d6b386;padding:12px 16px;z-index:5}
+body:has(#diag:not([hidden])) #linea{display:none!important} /* AUDITORIA 2026-12-07 (ALTA 3): con el Mando abierto la línea de tiempo se oculta (el margen de 140 px era su hueco); el Mando pasa de 1 a 3-4 tarjetas visibles a 1280×800 */
 .diag[hidden]{display:none}
 .diag h3{margin:0;font-size:1.35rem}
 .diag .lvl{display:flex;align-items:center;gap:10px;margin:4px 0 8px;font-weight:700}
@@ -2030,6 +2042,7 @@ body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.t
 .tabs button{font:inherit;font-weight:700;border:3px solid var(--edge);border-radius:12px;background:#fff;padding:3px 10px;cursor:pointer;color:var(--ink)}
 .tabs button.on{background:var(--accent);border-color:#e36d1f;color:#fff}
 .tabs button .ct{display:inline-block;min-width:20px;border-radius:10px;background:var(--bad);color:#fff;font-size:.75rem;margin-left:4px;padding:0 5px}
+.diag .tabs.areas button{padding:3px 8px;font-size:.82rem;white-space:nowrap} /* AUDITORIA 2026-12-07 (ALTA 3): los filtros por área caben en una sola fila (antes 2 filas, 79 px) */
 /* FRENTE 5: pestañas del Mando en 4: Apoyo · Plan · Hoy · Más ▾ */
 .diag .tabs details.mas{position:relative}
 .diag .tabs details.mas summary{list-style:none;font:inherit;font-weight:700;border:3px solid var(--edge);border-radius:12px;background:#fff;padding:3px 10px;cursor:pointer;color:var(--ink)}
@@ -2055,7 +2068,7 @@ body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.t
 .plnMeta{font-size:.78rem;color:#8a7a68;margin:0 0 2px}
 .plnQue{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 4px}
 .plnQue b{display:inline;font-size:.82rem}
-.plnAccChip{background:#fdf3e3;border:1px solid #e8d6bd;border-radius:999px;padding:1px 9px;font-size:.78rem;font-weight:700;color:#5b4a35;white-space:nowrap}
+.plnAccChip{background:#fdf3e3;border:1px solid #e8d6bd;border-radius:999px;padding:1px 9px;font-size:.78rem;font-weight:700;color:#5b4a35;white-space:normal} /* AUDITORIA 2026-12-07 (MEDIA 8): la acción completa se lee en la tarjeta (antes recortada a 32 caracteres); el detalle sigue en «Cómo ›» */
 .plnFila{display:flex;gap:8px;align-items:center;padding:2px 0;border-bottom:1px solid #f0e8dc;font-size:.82rem}
 .plnFila:last-child{border-bottom:0}
 .plnDots{letter-spacing:1px;color:#c4312b;white-space:nowrap;font-size:.8rem}
@@ -2065,6 +2078,8 @@ body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.t
 .plnFila .mini{flex:none;padding:0 6px;font-size:.75rem;margin-top:0;border-width:1px}
 details.plnResto{margin-top:4px}
 details.plnResto summary{cursor:pointer;font-weight:800;color:#1d3b66;font-size:.85rem;padding:2px 0}
+details.plnDet{margin-top:6px}
+details.plnDet>summary{cursor:pointer;font-weight:800;color:#1d3b66;font-size:.85rem;padding:2px 0} /* AUDITORIA 2026-12-07 (ALTA 3): la tarjeta es un resumen (área+prioridad, título, meta/peor, evidencia) y el detalle (Qué hacer, asesores, éxito, responsable) se abre con un toque; así caben ≥3 tarjetas a 1280×800. Todo el contenido de FRENTE 6 sigue ahí, a un toque. */
 details.plnResto .plnScroll{max-height:300px;overflow:auto}
 details.plnComo{margin:2px 0}
 .plnQue details.plnComo{margin:0}
@@ -2076,9 +2091,10 @@ details.plnComo summary{cursor:pointer;font-weight:700;color:#8a7a68;font-size:.
 .pb{height:10px;background:#f1dcc0;border-radius:6px;overflow:hidden;margin-top:4px}.pb i{display:block;height:100%}
 .sem{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .chip.sup{cursor:pointer}
-.logro{position:fixed;z-index:30;left:auto;right:12px;bottom:calc(var(--barH,46px) + 20px);transform:none;background:linear-gradient(90deg,#ff8a3d,#ffbe0b);color:#3b2f2a;font-weight:800;border:3px solid #fff;border-radius:16px;padding:6px 16px;box-shadow:0 6px 0 #c95c14,0 10px 24px rgba(0,0,0,.2);max-width:240px;text-align:center;pointer-events:auto} /* AVISO (2026-12-06, orden Jonathan): el aviso ya no va centrado sobre la línea de tiempo — esquina inferior derecha, junto a la línea, sin tapar sus iconos */
+.logro{position:fixed;z-index:30;left:auto;right:12px;bottom:calc(var(--barH,46px) + 20px);transform:none;background:linear-gradient(90deg,#ff8a3d,#ffbe0b);color:#3b2f2a;font-weight:800;border:3px solid #fff;border-radius:16px;padding:6px 16px;box-shadow:0 6px 0 #c95c14,0 10px 24px rgba(0,0,0,.2);max-width:420px;text-align:center;pointer-events:auto} /* AVISO (2026-12-06, orden Jonathan): el aviso ya no va centrado sobre la línea de tiempo — esquina inferior derecha, junto a la línea, sin tapar sus iconos */ /* AUDITORIA 2026-12-07 (MEDIA 4): 420 px (a 240 px el texto era una columna de una palabra por línea) */
+body:has(#diag:not([hidden])) .logro,body:has(#card:not([hidden])) .logro,body:has(#panelFiltros:not([hidden])) .logro{display:none!important} /* AUDITORIA 2026-12-07 (MEDIA 4): el aviso se oculta mientras haya un panel abierto (ficha, Mando, hoja Filtros); con #rank abierto sigue visible (lo verifica el harness aviso) */
 @media (min-width:701px) and (max-width:1279px){.logro{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--barH,46px) + 155px);max-width:calc(100% - 24px)}} /* a menos de 1280 px la esquina no cabe junto a la línea (760 px): centrado por encima de ella */
-@media (max-width:700px){.logro{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--barH,46px) + 185px);width:calc(100% - 24px);max-width:calc(100% - 24px)}} /* en móvil, centrado por encima de la línea (más alta porque sus controles se parten) y ancho completo para que el texto no lo estire a 260 px de alto; con la píldora minimizada queda por encima de ella */ /* P9-fix H1b: el banner vive dentro de .hud (pointer-events:none) y heredaba none: sus botones ◀ ⏸ ▶ eran incliquables con ratón; sin esto ni el clic de Playwright ni el de un humano llega al botón */
+@media (max-width:700px){.logro{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--barH,46px) + 137px);width:calc(100% - 24px);max-width:calc(100% - 24px);display:flex;align-items:center;gap:6px}.logro .avt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}} /* AUDITORIA 2026-12-07 (MEDIA 4): en móvil una sola línea justo por encima de la línea de tiempo (109 px a 390 px) */ /* en móvil, centrado por encima de la línea (más alta porque sus controles se parten) y ancho completo para que el texto no lo estire a 260 px de alto; con la píldora minimizada queda por encima de ella */ /* P9-fix H1b: el banner vive dentro de .hud (pointer-events:none) y heredaba none: sus botones ◀ ⏸ ▶ eran incliquables con ratón; sin esto ni el clic de Playwright ni el de un humano llega al botón */
 .logro.entra{animation:logroIn .4s cubic-bezier(.2,1.6,.5,1)}.logro.sale{opacity:0;transition:opacity .4s}
 @keyframes logroIn{from{opacity:0}to{opacity:1}} /* D-02: antes la entrada escalaba y movía el banner (scale .6, −30 px) y el botón ⏸ se desplazaba ~80 px bajo el dedo: el clic rápido fallaba. Ahora solo funde; los botones están fijos desde el primer cuadro */
 .logro{display:flex;align-items:center;gap:8px}.logro[hidden]{display:none}
@@ -2225,7 +2241,7 @@ body.asesor .gamer .camBtn{min-height:44px}
 body.asesor #qb-personaje .eBar{position:static!important;box-shadow:none}
 /* B6: el globo del coach no tapa los rótulos del piso (el mismo mensaje ya vive en la hoja como guía) */
 body.asesor .habla{display:none!important}
-.chip.apoyo{background:#e5534b;border-color:#c23b33;box-shadow:0 4px 0 #9e2c25;color:#fff;cursor:pointer}.chip.apoyo .k{opacity:.9}.chip.apoyo.cero{background:#3fb56b;border-color:#2e8f52;box-shadow:0 4px 0 #23703f}
+.chip.apoyo{background:#b3261e;border-color:#8f1d17;box-shadow:0 4px 0 #7a1712;color:#fff;cursor:pointer} /* ESTRES 2026-12-07 (B6): blanco sobre #e5534b era 3,7:1 con texto de 11 px (mínimo 4,5:1); sobre #b3261e es 6,5:1 */.chip.apoyo .k{opacity:.9}.chip.apoyo.cero{background:#1e7a3c;border-color:#14663a;box-shadow:0 4px 0 #0f4d2c} /* B6 (mismo chip en estado cero): blanco sobre #3fb56b era 2,6:1; sobre #1e7a3c es 5,4:1 */
 .rank .lab{font-size:.7rem;font-weight:700;opacity:.6;text-transform:uppercase;margin-top:12px}
 .rank .sub.ctx{color:#6f6156}
 /* MIN (2026-12-06, orden Jonathan): panel de grupos minimizable sin desenfocar */
@@ -2271,7 +2287,7 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
 .lth{display:flex;justify-content:space-between;gap:8px;font-size:.68rem;font-weight:700;opacity:.7}
 .lth #ltReloj{font-weight:800;opacity:1}
 .ltc{display:flex;gap:6px;align-items:center;padding:4px 0 2px}
-.ltc button{font:inherit;font-weight:700;font-size:.8rem;border:2px solid var(--edge);border-radius:10px;background:#fff;padding:2px 10px;cursor:pointer;color:var(--ink)}
+.ltc button{font:inherit;font-weight:700;font-size:.8rem;border:2px solid var(--edge);border-radius:10px;background:#fff;padding:2px 10px;min-height:44px;cursor:pointer;color:var(--ink)} /* ESTRES 2026-12-07 (B5): táctil ≥44 px (ltPausa 30 px, ltVel 26 px en escritorio) */
 .ltc button.on{background:#ffe3c9;border-color:var(--accent)}
 .ltc span{font-size:.8rem;color:#7a6a5a}
 .cargando .spin{display:inline-block;width:13px;height:13px;border:3px solid #e8d6bd;border-top-color:#e36d1f;border-radius:50%;animation:giro .8s linear infinite;vertical-align:-2px;margin-right:4px}
@@ -2308,7 +2324,7 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
 .chip.kpi select{border:0;background:transparent;padding:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;opacity:.8;cursor:pointer;max-width:170px;width:100%;min-width:0}
 .chip.kpi .v small{font-size:.7rem;opacity:.65;margin-left:5px;font-weight:700}
 .chip.filtros{flex:1 1 auto;min-width:0;gap:0;padding:4px 6px}.chip.filtros .f{flex:1 1 0;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:0 9px}.chip.filtros .f+.f{border-left:2px dashed var(--edge)}.chip.filtros .f:nth-child(1){flex:1 1 140px}.chip.filtros .f:nth-child(2){flex:1 1 240px}.chip.filtros .f:nth-child(3){flex:1 1 200px} /* D-01: Jefe directo (el DOM es Periodo/Campaña/Jefe/Buscar/Reloj; la fusión había puesto aquí la base de Buscar) · P4-2 (2026-12-06): 160→200 px para que «🌐 Todos los jefes» no se corte */.chip.filtros .f:nth-child(4){flex:1 1 200px} /* D-01: Buscar (era 172 px, la base de Reloj) */.chip.filtros .f:nth-child(5){flex:1 1 172px} /* D-01: Reloj 160→172 px: «EN VIVO HASTA LAS 12:45» quedaba cortada 5 px a 390 px */.chip.filtros #chipBuscar{overflow:visible}.chip.filtros .f .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip.filtros select{width:100%;min-width:0;max-width:170px}#fCampana{max-width:none}/* N1: el nombre de campaña no se trunca (BRADESCARD ASISTENCIAS (27) cabe) */@media (min-width:701px){#fJefe{max-width:230px}} /* P4-2: el select de Jefe no se corta en «Todos los j…» (los topes de 128/150 px lo truncaban); en móvil (hoja Filtros) sigue max-width:none */.chip.filtros .f .v{font-size:1rem}.filaReloj{display:flex;align-items:center;gap:6px}#rangoBox:not([hidden]){display:flex;flex-direction:column;gap:2px}#rangoBox .flRango{text-align:center;font-size:.7rem;opacity:.7;line-height:1}
+.chip.filtros select{width:100%;min-width:0;max-width:170px}#fCampana{max-width:none}/* N1: el nombre de campaña no se trunca (BRADESCARD ASISTENCIAS (27) cabe) */@media (min-width:701px){#fJefe{max-width:320px}.chip.filtros .f:has(#fJefe){flex:2 1 280px}} /* AUDITORIA 2026-12-07 (BAJA 10): el campo del jefe crece el doble que los demás (su .f de 256 px era el tope, no el max-width); el select llega a 320 px y «Jefe 07 (10)» cabe entero */ /* P4-2: el select de Jefe no se corta en «Todos los j…» (los topes de 128/150 px lo truncaban); en móvil (hoja Filtros) sigue max-width:none */.chip.filtros .f .v{font-size:1rem}.filaReloj{display:flex;align-items:center;gap:6px}#rangoBox:not([hidden]){display:flex;flex-direction:column;gap:2px}#rangoBox .flRango{text-align:center;font-size:.7rem;opacity:.7;line-height:1}
 @media (max-width:1500px){.chip.title .tt{display:none}.chip.filtros select{max-width:128px}#chipSup .meter{display:none}.hud>.chip{padding:4px 9px}.chip.filtros .f{padding:0 7px}.chip.kpi .v small{font-size:.62rem}.chip .v{font-size:1.05rem}} /* M18: la referencia de meta del KPI ya no se oculta ≤1500 px, solo se compacta */
 @media (max-width:1340px){.chip.title{font-size:0}.chip.title::before{content:"☎";font-size:1.2rem}.chip.kpi .meter{width:46px}.chip.kpi select{max-width:150px}.chip.filtros select{max-width:150px}#fCampana{max-width:230px}#chipApoyo .k{font-size:.66rem}.hud>.chip{flex:none}} /* F-W1 C2: a ≤1340 los chips no se encogen (se solapaban y truncaban: «NIVEL DE SERVIC…», «SUPERVISOR HOY 🪙 10» sobre «Nv 3»): conservan su ancho y bajan a segunda fila */
 @media (min-width:701px) and (max-width:1500px){.hud{flex-wrap:wrap}.chip.filtros{flex:1 1 100%;order:5}}
@@ -2358,7 +2374,7 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
   .coach{left:8px;right:8px;max-width:none}
   .mis,.card{top:64px}
   .diag{padding:10px 12px}
-  .tabs{flex-wrap:nowrap;overflow-x:auto}.tabs button{flex:none}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent 99%);mask-image:linear-gradient(90deg,#000 88%,transparent 99%)}.tabs button{flex:none;padding:3px 8px}#diagTabs>button .ct{display:none} /* AUDITORIA 2026-12-07 (MEDIA 6): sin los contadores las 4 pestañas caben a 390 px (los conteos siguen dentro de cada pestaña y en escritorio) */ /* AUDITORIA 2026-12-07 (MEDIA 6): el fundido avisa que hay más pestañas */
 }
 /* P1 · iPhone vista gerente (Claude P1-1..P1-4; orden Jonathan 18:43) */
 #bFiltros{display:none} /* solo móvil: el botón Filtros solo existe en móvil; ⋯ (bMas) también abre «Más» en escritorio desde P2 */
@@ -2386,6 +2402,8 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
 #panelFiltros #chipFiltros .f{flex:none;padding:4px 0;border-bottom:1px dashed #e8d6bd} /* flex:none: la base 140-240 px de .f es de ancho en fila; en columna sería alto y dejaba huecos */
 #panelFiltros #chipFiltros .f:last-child{border-bottom:0}
 #panelFiltros .f select,#panelFiltros .f input{max-width:none!important;width:100%}
+#panelFiltros .f select,#panelFiltros .f input{min-height:44px;font-size:1rem} /* AUDITORIA 2026-12-07 (MEDIA 7): táctil ≥44 px (estaban en 26/18 px) */
+#panelFiltros #chipFiltros{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0} /* AUDITORIA 2026-12-07 (MEDIA 7): sin el óvalo pálido (#eef3fb) detrás de los selects en la hoja */
 .chip.filtros .f select:disabled{opacity:.55;cursor:not-allowed} /* FILTROS (2026-12-06): la campaña se ve desactivada con jefe seleccionado */
 #panelFiltros .chip.sello .v{white-space:normal;max-width:none}
 /* P3.12 (2026-12-06): panel del desglose «sin campaña» */
@@ -2407,7 +2425,7 @@ body.sin-abierto #burbujas .habla{display:none!important} /* P4-1: con el panel 
 #panelFiltros .chip{padding-top:8px;padding-bottom:8px}
 .pf-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .pf-head b{font-size:.95rem}
-.pf-head button{border:0;border-radius:50%;width:34px;height:34px;font-size:1.1rem;cursor:pointer;background:var(--paper);box-shadow:0 0 0 2px var(--edge)}
+.pf-head button{border:0;border-radius:50%;width:44px;height:44px;font-size:1.1rem;cursor:pointer;background:var(--paper);box-shadow:0 0 0 2px var(--edge)} /* ESTRES 2026-12-07 (B5): bFiltrosX 34→44 px */
 #mis .fr small{white-space:normal}details.hechas{margin-top:10px}details.hechas summary{cursor:pointer;font-weight:800;padding:6px;border-radius:10px;background:#eefaf1}.semaf{margin:6px 0 10px}.semt{font-weight:800;font-size:.85rem;margin-bottom:4px}.semt small{font-weight:400;color:#8a7a6a}.semi{display:flex;width:100%;text-align:left;justify-content:space-between;gap:6px;border:0;border-radius:10px;padding:6px 10px;margin:3px 0;font:inherit;font-size:.8rem;cursor:pointer;background:#eefaf1}.semi.reg{background:#fff6e5}.semi.mal{background:#fdecec;font-weight:700}.semi span{opacity:.5}
 .tdias{width:100%;border-collapse:collapse;font-size:.8rem;margin:8px 0}.tdias th{font-size:.7rem;text-align:center;color:#7a6a5c;border-bottom:2px solid var(--edge)}.tdias td{text-align:center;padding:3px 2px;border-bottom:1px dashed #e8d6bd}.tdias td.tl{text-align:left;max-width:180px}.tdias td.mal{color:#e5484d;font-weight:800}.plan{background:#fff6e5;border:2px solid #f2c46d;border-radius:12px;padding:8px 10px;margin:8px 0;font-size:.82rem}.plan.ok{background:#eaf8ee;border-color:#8fd3a5}.plan ol{margin:4px 0 0 18px;padding:0}.kv2{margin:6px 0}.dxTmo{font-size:.8rem;background:#fff6e5;border-radius:8px;padding:4px 8px;margin:4px 0}
 /* P11 · 📅 calendario de comida (Comedor y ficha → ⏱ Auxiliares) */
@@ -2605,11 +2623,11 @@ html.tema-navidad .chip.title {
 <div class="legend" id="legend"><div class="tip">💡 Toca una sala (baño, comedor, capacitación, faltaron hoy, jornada cumplida) para ver su información</div><span style="background:#3fb56b"></span>Disponible<span style="background:#3d8bfd"></span>Llamada<span style="background:#e5534b"></span>Larga<span style="background:#f2b632"></span>Poscierre<span style="background:#a99c90"></span>Pausa<span style="background:#38a3c6"></span>Baño<span style="background:#e36d1f"></span>Comida<span style="background:#7b2cbf"></span>Capacitación<span style="background:#d63384"></span>Emisión<span style="background:#cfc6bb"></span>Fuera de turno<span style="background:#8a8178"></span>Faltó hoy<span style="background:#2a9d8f"></span>Jornada cumplida</div>
 <button id="bLeyenda" title="Mostrar la leyenda de estados">🎨 Leyenda</button>
 <nav class="bar">
-  <button id="bCentrar" class="prim" title="Regresa a ver todo el piso">🗺️</button>
+  <button id="bCentrar" class="prim" title="Regresa a ver todo el piso" aria-label="Regresa a ver todo el piso">🗺️</button>
   <button id="bProy" class="prim" title="Recorre a cada asesor en la TV de la pared (para pantallas del piso)">📺 Modo TV</button>
   <button id="bGamer" class="prim" title="Zona gamer: niveles, XP, ligas y progreso de todos">🕹️ Zona gamer</button>
   <button id="bCopia" class="solo-mas" title="Copiar el enlace de este piso">🔗 Copiar enlace</button>
-  <button id="bMas" type="button" title="Más acciones">⋯</button>
+  <button id="bMas" type="button" title="Más acciones" aria-label="Más acciones">⋯</button>
 </nav>
 <script>
 (function(){
@@ -3590,9 +3608,17 @@ var spot=new THREE.Mesh(new THREE.CircleGeometry(2,32),new THREE.MeshBasicMateri
 function medTV(o){return {ns:pctlCamp(o,'ns')(.5),tmo:pctlCamp(o,'tmo_seg')(.5),at:pctlCamp(o,'atendidas')(.5)}}
 function rankCamp(o,campo,alto){var v=agentes.filter(function(q){return q.isla===o.isla&&(q.a.atendidas||0)>=10&&q.a[campo]!=null}),yo=o.a[campo];if(yo==null)return {r:0,n:v.length};var m=v.filter(function(q){return alto?q.a[campo]>yo:q.a[campo]<yo}).length;return {r:m+1,n:v.length}}
 function colNS(o,med){if(o.a.ns==null||med.ns==null)return '#fff';return o.a.ns>=med.ns?'#7bd389':o.a.ns>=med.ns-5?'#ffd166':'#ff7b72'}
+/* AUDITORIA 2026-12-07 (ALTA 1): en la tarjeta HTML el fondo es crema, así que los
+   colores claros del canvas (contraste 1.4-1.9:1 sobre blanco) no se leen: paleta
+   oscura (verde 5.4:1, ámbar 4.7:1, rojo 6.5:1 sobre blanco). En el canvas (fondo
+   azul oscuro) los claros sí se leen (7.0-8.9:1) y se quedan. */
+function colOscuro(c){return c==='#7bd389'?'#1e7a3c':c==='#ffd166'?'#9a6a00':c==='#ff7b72'?'#b3261e':'#1d3b66'}
+/* AUDITORIA 2026-12-07 (ALTA 2): en Modo TV el NS se pinta contra la meta del 90%
+   (no contra la mediana): 94.9% es verde, no rojo. La mediana sigue en texto. */
+function colNSMeta(o){if(o.a.ns==null)return '#fff';return o.a.ns>=90?'#7bd389':o.a.ns>=80?'#ffd166':'#ff7b72'}
 function colTMO(o,med){if(o.a.tmo_seg==null||med.tmo==null)return '#fff';return o.a.tmo_seg<=med.tmo?'#7bd389':o.a.tmo_seg<=med.tmo*1.2?'#ffd166':'#ff7b72'}
 function colAT(o,med){if(o.a.atendidas==null||med.at==null)return '#fff';return o.a.atendidas>=med.at?'#7bd389':o.a.atendidas>=med.at*.8?'#ffd166':'#ff7b72'}
-function nomTVcorto(o){var n=String(o.a.nombre||o.a.login||'').trim().split(/\s+/);var cap=function(w){w=(w||'').toLowerCase();return w.charAt(0).toUpperCase()+w.slice(1)};return cap(n[0])+(n[1]?' '+n[1].charAt(0).toUpperCase()+'.':'')}
+function nomTVcorto(o){var n=String(o.a.nombre||o.a.login||'').trim().split(/\s+/);var cap=function(w){w=(w||'').toLowerCase();return w.charAt(0).toUpperCase()+w.slice(1)};/* AUDITORIA 2026-12-07 (MEDIA 5): el apellido es el PENÚLTIMO token (el 2.º es otro nombre: «Shadany Itzel Ibarra Lopez» es Shadany Ibarra, no Shadany Itzel); con 2 tokens el 2.º sí es apellido */var ap=n.length>=3?n[n.length-2]:n[1];return cap(n[0])+(ap?' '+ap.charAt(0).toUpperCase()+'.':'')}
 function fraseTV(o){var med=medTV(o),cand=[];
   if(o.a.ns!=null&&med.ns!=null&&o.a.ns<med.ns)cand.push({g:(med.ns-o.a.ns)/med.ns,t:'NS: +'+n1(med.ns-o.a.ns)+' pts para llegar a la mediana'});
   if(o.a.tmo_seg!=null&&med.tmo!=null&&o.a.tmo_seg>med.tmo)cand.push({g:(o.a.tmo_seg-med.tmo)/med.tmo,t:'TMO: −'+mmss(o.a.tmo_seg-med.tmo)+' para llegar a la mediana'});
@@ -3606,7 +3632,7 @@ function tarjetaTV(o){
   g.fillStyle='#ff8a3d';g.fillRect(0,0,W,12);
   g.fillStyle='#fff';g.font='800 64px "Baloo 2"';g.fillText(nomTVcorto(o),36,86);
   g.fillStyle='#9fb3d1';g.font='600 32px "Baloo 2"';g.fillText((a.campana_dominante||'')+' · '+(proy.i+1)+' de '+(proy.lista||agentes).length,36,128);
-  var kp=[['Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'% · #'+rN.r+' de '+rN.n:'sin dato',colNS(o,med)],['TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+' · #'+rT.r+' de '+rT.n:'sin dato',colTMO(o,med)],['Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+' · #'+rA.r+' de '+rA.n:'sin dato',colAT(o,med)]];
+  var kp=[['Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'% · #'+rN.r+' de '+rN.n:'sin dato',colNSMeta(o)],['TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+' · #'+rT.r+' de '+rT.n:'sin dato',colTMO(o,med)],['Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+' · #'+rA.r+' de '+rA.n:'sin dato',colAT(o,med)]];
   kp.forEach(function(k,i){var x=36+i*325;g.fillStyle='#1f3157';g.fillRect(x,150,305,150);g.fillStyle='#9fb3d1';g.font='600 26px "Baloo 2"';g.fillText(k[0],x+16,186);g.fillStyle=k[3];g.font='800 48px "Baloo 2"';g.fillText(k[1],x+16,240);g.fillStyle='#9fb3d1';g.font='600 22px "Baloo 2"';g.fillText(k[2],x+16,278)});
   g.fillStyle='#ffd166';g.font='700 30px "Baloo 2"';var fr='💡 '+fraseTV(o);g.fillText(fr.length>64?fr.slice(0,63).trim()+'…':fr,36,380);
   t.needsUpdate=true;
@@ -3667,14 +3693,14 @@ function tarjetaProyHTML(o){
   return '<div class="proyHead"><span>📺 Proyección</span><span class="proyIdx">'+(proy.i+1)+' / '+(proy.lista||agentes).length+'</span></div>'+
   '<div class="proyNom">'+esc(nomTVcorto(o))+' <small>· '+esc(a.campana_dominante||'')+'</small></div>'+
   '<div class="proyKpis">'+
-  fila('Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'% · #'+rN.r+' de '+rN.n:'sin dato',colNS(o,med))+
-  fila('TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+' · #'+rT.r+' de '+rT.n:'sin dato',colTMO(o,med))+
-  fila('Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+' · #'+rA.r+' de '+rA.n:'sin dato',colAT(o,med))+
+  fila('Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'% · #'+rN.r+' de '+rN.n:'sin dato',colOscuro(colNSMeta(o)))+
+  fila('TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+' · #'+rT.r+' de '+rT.n:'sin dato',colOscuro(colTMO(o,med)))+
+  fila('Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+' · #'+rA.r+' de '+rA.n:'sin dato',colOscuro(colAT(o,med)))+
   '</div><div class="proyFrase">💡 '+esc(fraseTV(o))+'</div>'+
   '<div class="proyCtl"><button data-act="prev" title="Anterior">⏮</button><button data-act="pausa" title="'+(proy.pausa?'Seguir':'Pausar')+'">'+(proy.pausa?'▶':'⏸')+'</button><button data-act="sig" title="Siguiente">⏭</button><button data-act="vel" title="Velocidad">⏩ '+proy.vel+'×</button><button data-act="cerrar" class="cerrar">✕ Detener</button></div>';
 }
 function tarjetaEquipoHTML(camp,eq){
-  var col=eq.ns==null?'#1d3b66':eq.ns>=95?'#3fb56b':eq.ns>=90?'#b7791f':'#c4312b';
+  var col=eq.ns==null?'#1d3b66':eq.ns>=95?'#1e7a3c':eq.ns>=90?'#9a6a00':'#b3261e'; /* AUDITORIA 2026-12-07 (ALTA 1): paleta oscura en la tarjeta HTML (el verde claro #3fb56b daba 2.6:1 sobre blanco) */
   return '<div class="proyHead"><span>📺 Equipo</span><span class="proyIdx">lámina de equipo</span></div>'+
   '<div class="proyNom">'+esc(camp)+'</div>'+
   '<div class="proyKpis"><div class="proyKpi"><span class="pkLab">Nivel de servicio del equipo</span><b style="color:'+col+'">'+(eq.ns!=null?n1(eq.ns)+'%':'—')+'</b><span class="pkMed">meta 90% · verde 95% · '+fmt(eq.at)+' atendidas</span></div></div>'+
@@ -5217,7 +5243,7 @@ function calcNarrativa(){
 }
 function pintarLinea(){
   var bx=$('linea');if(!ACT.ok){bx.hidden=true;document.body.classList.remove('conLinea');return} /* D-03: sin línea, #rank recupera su alto */
-  if(!NARR){NARR=calcNarrativa();narrVisto={};bx.innerHTML='<div class="lt"><i id="ltPos"></i>'+NARR.map(function(e,i){return '<b class="lm '+e.tipo+'" style="left:'+((e.min-420)/960*100)+'%" data-n="'+i+'" title="'+hhmmMin(e.min)+' · '+e.t+'">'+e.ic+'</b>'}).join('')+'</div><div class="lth"><span>07:00</span><span id="ltReloj">🕒 --:--</span><span>23:00</span></div><div class="ltc"><button id="ltPausa" type="button" title="Pausar o reanudar la repetición">⏸ Pausa</button><button id="ltVel" type="button" title="Velocidad de la repetición · en x1 vuelve en vivo">⏩ x1</button><span>'+(NARR.length===1?'1 momento clave':NARR.length+' momentos clave')+' · toca un pico o la línea para ir</span></div>';
+  if(!NARR){NARR=calcNarrativa();narrVisto={};bx.innerHTML='<div class="lt"><i id="ltPos"></i>'+NARR.map(function(e,i){return '<b class="lm '+e.tipo+'" style="left:'+((e.min-420)/960*100)+'%" data-n="'+i+'" title="'+hhmmMin(e.min)+' · '+e.t+'">'+e.ic+'</b>'}).join('')+'</div><div class="lth"><span>07:00</span><span id="ltReloj">🕒 --:--</span><span>23:00</span></div><div class="ltc"><button id="ltPausa" type="button" title="Pausar o reanudar la repetición" aria-label="Pausar o reanudar la repetición">⏸ Pausa</button><button id="ltVel" type="button" title="Velocidad de la repetición · en x1 vuelve en vivo" aria-label="Velocidad de la repetición">⏩ x1</button><span>'+(NARR.length===1?'1 momento clave':NARR.length+' momentos clave')+' · toca un pico o la línea para ir</span></div>';
     $('ltPausa').onclick=togglePausa;$('ltVel').onclick=cicloVel;pintarTiempo(); /* P2.6: los controles de tiempo viven en la línea */
     /* F-W3 B2: los marcadores se apilan en filas (24 px + 4 px de aire) para que ninguno tape a otro y los 10 sean tocables */
     var lt=bx.querySelector('.lt'),an=lt.clientWidth||336,sep=28/an*100,filas=[];
@@ -5677,20 +5703,24 @@ function letreroTodoVacio(){
   var cont=$('formaEtq');cont.innerHTML='';verDesbloq();cont.appendChild(d0);
   __ultRefN=0;__ultRefMin=minuto;__ultRefT=Date.now();__ultRefAus=c.aus;
 }
+/* ESTRES 2026-12-07 (M1): cambiar de campaña con el Modo TV encendido ya no lo apaga
+   sin avisar: el carrusel se re-ambita a la campaña nueva y sigue. Si la campaña no tiene
+   asesores, ahí sí se apaga (con aviso). */
+function reambitarTV(camp){if(!proy.on)return;proy.lista=AG().slice();if(!proy.lista.length){setProy(false);aviso('📺 Sin asesores en '+(camp||'todo el piso')+' para el Modo TV')}else{proy.i=0;proy.t=0;proy.equipo=false;mostrarProy()}}
 function enfocarCampana(camp){
   if(MANDO.jefe&&camp)camp=''; /* FILTROS (2026-12-06): con jefe seleccionado manda el jefe — la campaña no intersecta; el select vuelve a Todo */
   if(camp!==enfoque.camp)enfoque.rankMin=false; /* MIN: al cambiar de campaña el panel vuelve completo */
   NARR=null; /* D-03: recalcular la narrativa al cambiar de campaña */
-  if(proy.on)setProy(false);
   enfoque.camp=camp;enfoque.sel=null;pintarAmbito();$('fCampana').value=camp;sincFiltroCampana(); /* B24: el héroe KPI etiqueta su ámbito */$('card').hidden=true;$('mis').hidden=true;$('diag').hidden=true;if(camp)$('coach').hidden=true;
   agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||MANDO.jefe||o.isla===camp)&&!o.ausente; /* P3.11: sin esDelJefe — fuera del staff se atenúa, no se esconde */o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!(camp&&enfoque.formar)}); /* P2-C · A7: la mascota no se esconde en formación */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
   letreros.forEach(function(l){l.visible=!camp||l.userData.isla===camp});spot.visible=false;
   $('formaEtq').innerHTML='';__ultRefN=null; /* OBS-3: el letrero que hubiera (de campaña o de Todo) queda retirado; el gancho D-04 lo repinta si el ámbito sigue vacío (con campaña lo re-sella ordenarYFormar() abajo; en Todo lo pinta el gancho). Sin esto, un __ultRefN===0 heredado de la campaña impedía pintar el letrero de Todo al cambiar de ámbito */limpiarZonas();
-  if(!camp){enfoque.lista=[];enfoque.formar=true;verDesbloq();$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;refrescarAmbito();if(typeof tick==='function')tick();return} /* P10: el tick aquí mismo (síncrono): al quitar el filtro cada quien aparece ya en su zona sin esperar al siguiente frame — con el bucle de render saturado el tick tardaba decenas de segundos y los terminados se quedaban visibles en sus escritorios */
+  if(!camp){enfoque.lista=[];enfoque.formar=true;verDesbloq();$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;refrescarAmbito();if(typeof tick==='function')tick();reambitarTV(camp);return} /* P10: el tick aquí mismo (síncrono): al quitar el filtro cada quien aparece ya en su zona sin esperar al siguiente frame — con el bucle de render saturado el tick tardaba decenas de segundos y los terminados se quedaban visibles en sus escritorios */
   refrescarAmbito();
   registrar('enfocar',camp);
   ordenarYFormar();
   if(typeof tick==='function')tick(); /* P10: igual que arriba: quien terminó/faltó sale de la formación a su zona en el mismo gesto */
+  reambitarTV(camp);
 }
 function ordenarYFormar(){
   var camp=enfoque.camp,l=MANDO.jefe?ordenar(null,enfoque.met):ordenar(camp,enfoque.met);enfoque.lista=l;limpiarZonas(); /* JEFE (frente 3, orden Jonathan 2026-12-06): con jefe elegido el ámbito es su staff completo (sin filtro de campaña; fuera/ausente incluidos, como en F2), formado en cuadrantes por grupo de desempeño */
@@ -5763,7 +5793,7 @@ function panelRanking(){
     return}
   p.classList.remove('min');
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><button class="min" aria-label="Minimizar panel" title="Minimizar">—</button><h3>'+(MANDO.jefe?'👤 '+MANDO.jefe:tituloCaso(enfoque.camp))+'</h3>'+
-    '<div class="sub ctx" style="font-size:.8rem">'+l.length+(l.length===1?' asesor · ':' asesores · ')+PERIODO.etq+(PERIODO.exAsesores&&PERIODO.exAsesores.length?' · '+PERIODO.exAsesores.length+' que atendieron en ese periodo ya no están en el piso (todas las campañas)':'')+'</div>'+(sinDatoTxt()?'<div class="sub ctx" style="font-size:.8rem">'+sinDatoTxt()+'</div>':'')+(!l.length?'<div class="plan">'+(MANDO.jefe?'Ningún asesor de 👤 '+esc(MANDO.jefe)+' en el periodo elegido. Prueba con otro periodo o con otro jefe.':'Esta campaña no tiene asesores en el periodo elegido. Prueba con otro periodo o con «Todo (sin filtros)».')+'</div>':'')+(PERIODO.exDet&&PERIODO.exDet.length?'<details style="font-size:.8rem;margin:4px 0"><summary>👋 Ver quiénes ya no están ('+PERIODO.exDet.length+') · sus llamadas sí cuentan en los totales</summary>'+PERIODO.exDet.map(function(x){return '<div style="display:flex;justify-content:space-between"><span>'+x[0].split('@')[0].toUpperCase()+'</span><span>'+fmt(x[1])+' atendidas · NS '+n1(x[2])+'%</span></div>'}).join('')+'</details>':'')+
+    '<div class="sub ctx" style="font-size:.8rem">'+l.length+(l.length===1?' asesor · ':' asesores · ')+PERIODO.etq+(PERIODO.exAsesores&&PERIODO.exAsesores.length?' · '+PERIODO.exAsesores.length+' que atendieron en ese periodo ya no están en el piso (todas las campañas)':'')+'</div>'+((!MANDO.jefe&&sinDatoTxt())?'<div class="sub ctx" style="font-size:.8rem">'+sinDatoTxt()+'</div>':'') /* AUDITORIA 2026-12-07 (BAJA 11): la cifra sin atribuir es global; con un jefe elegido no es de su gente y se oculta */+(!l.length?'<div class="plan">'+(MANDO.jefe?'Ningún asesor de 👤 '+esc(MANDO.jefe)+' en el periodo elegido. Prueba con otro periodo o con otro jefe.':'Esta campaña no tiene asesores en el periodo elegido. Prueba con otro periodo o con «Todo (sin filtros)».')+'</div>':'')+(PERIODO.exDet&&PERIODO.exDet.length?'<details style="font-size:.8rem;margin:4px 0"><summary>👋 Ver quiénes ya no están ('+PERIODO.exDet.length+') · sus llamadas sí cuentan en los totales</summary>'+PERIODO.exDet.map(function(x){return '<div style="display:flex;justify-content:space-between"><span>'+x[0].split('@')[0].toUpperCase()+'</span><span>'+fmt(x[1])+' atendidas · NS '+n1(x[2])+'%</span></div>'}).join('')+'</details>':'')+
     '<button class="mini" id="bFormar">'+(enfoque.formar?'🪑 Ver en sus lugares (actividad real)':'👥 Agrupar por cuadrantes')+'</button>'+
     '<div class="lab">Agrupar por</div><div class="met">'+Object.keys(METRICAS).map(function(k){return '<span class="metw"><button data-m="'+k+'" class="'+(k===enfoque.met?'on':'')+'"'+tipBtn('met-'+k,METRICAS[k].nom)+'>'+METRICAS[k].nom+'</button></span>'}).join('')+'</div>'+(function(){var t=textoTip('met-'+enfoque.met);return t?'<div class="metdesc">'+esc(t)+'</div>':''})();
   /* cuadrantes como botones grandes: tocar uno filtra la lista */
@@ -6276,7 +6306,7 @@ function ingresoDelDia(){var D=diaActual();if(D.ingreso)return;D.ingreso=true;va
 var XPM=0;function xp(){var g=guardado(),m=PERIODO.k==='mes'?(XPM=misionesEquipo().filter(function(x){return x.ok}).length):XPM; /* el nivel solo cuenta el mes en curso */return m*100+Object.keys(g).length*25+perfil().xp}
 function pintarNivel(){var x=xp(),nv=Math.min(NIVELES.length-1,Math.floor(x/300)),P=perfil();$('kSup').textContent='Nv '+(nv+1)+' · '+NIVELES[nv];$('mSup').style.width=(nv===NIVELES.length-1?100:(x%300)/3)+'%';$('kMon').textContent='🪙 '+P.monedas+'  🔥 '+(P.racha||0);
   var D=DATA?diaActual():null,pend=D?D.misiones.filter(function(k){return !D.hechas[k]}).length:0;var bd=$('bDiag');if(bd)bd.innerHTML='🧭 Mando'+(pend?'<span class="badge">'+pend+'</span>':''); /* FRENTE 5: bDiag salió de la barra; el Mando se abre desde la tarjeta roja «Necesitan apoyo» */
-  if(nv>(P.nivelVisto||0)){var antes=P.nivelVisto||0;P.nivelVisto=nv;guardarPerfil();if((antes>0||nv>0)&&!MODO_ASESOR)setTimeout(function(){celebrarNivel(nv)},300)}return {x:x,nv:nv}}
+  if(nv>(P.nivelVisto||0)){var antes=P.nivelVisto||0;P.nivelVisto=nv;guardarPerfil();if(antes>0&&!MODO_ASESOR)setTimeout(function(){celebrarNivel(nv)},300) /* ESTRES 2026-12-07 (B4): en contexto nuevo nivelVisto=0 y el equipo ya suma ≥300 XP, así que celebraba «¡Subiste a nivel 2!» al cargar sin haber subido; solo se celebra si ya se había visto un nivel */}return {x:x,nv:nv}}
 function sem(e){return '<span class="sem" style="background:'+(e==='ok'?'#3fb56b':e==='vigilar'?'#f2b632':'#e5534b')+'"></span>'}
 /* ===== 📋 PLANES DE ACCIÓN =====
    Se arman solos con los problemas del periodo y la campaña elegidos. Cada plan dice
@@ -6341,12 +6371,13 @@ function planAccion(){
   var men=G.filter(esMentor),ap=med.filter(function(o){return banderas(o).length});if(men.length&&ap.length)add({id:'mentor',pri:'baja',area:'for',ic:'🤝',t:'Acompañamiento entre pares',ev:'Referentes con buen volumen, 4+ insignias y sin alertas',pm:function(o){return logros(o.a).length+' insignias'},acc:['Asignar a cada referente 1 o 2 asesores con alertas de su misma campaña','30 min por semana de escucha lado a lado','Reconocer al referente en el piso cuando su compañero mejore'],per:men.slice(0,4),kpi:'Menos asesores con alertas el próximo mes',dias:30});
   var rk={alta:0,media:1,baja:2},IMP={'ns-wfm':1,'ns-sup':1,'tmo':2,'trf':3,'nps':4,'fcr':5,'ns-ases':6,'faltas':7,'aux-com':8,'aux-ban':9,'prod':10,'aux-pocos':11,'mentor':12};
   var impDe=function(x){var c=x.id.split('|').pop();for(var k in IMP)if(c.indexOf(k)===0)return IMP[k];return 99};
-  P.sort(function(a,b){return impDe(a)-impDe(b)||rk[a.pri]-rk[b.pri]});return P} /* FRENTE 6: las tarjetas se ordenan por impacto en NS/cliente (TMO, transferencias, NPS primero; después tiempos), y dentro por prioridad */
+  P.sort(function(a,b){return rk[a.pri]-rk[b.pri]||impDe(a)-impDe(b)});return P} /* AUDITORIA 2026-12-07 (ALTA 3): primero prioridad (ALTA antes que MEDIA) y dentro por impacto; antes el impacto mandaba y una MEDIA (COPPEL VIDA en meta) quedaba arriba de las ALTA */
 function planTexto(L){var g=planesG();return L.map(function(x){var s=g[x.id]||{},A=AREAS[x.area];return '['+(s.st||'pendiente').toUpperCase()+'] '+x.t+'\nResponsable: '+A.n+(s.resp?' ('+s.resp+')':'')+' · fecha límite '+(s.fl||fechaMas(x.dias))+(x.per&&x.per.length?'\nAsesores: '+x.per.map(function(o){return (o.a.nombre||o.a.login||'')+(x.pm?' ('+x.pm(o)+')':'')}).join(', '):'')+'\n'+x.acc.map(function(a,i){return '  '+(i+1)+'. '+a}).join('\n')+'\nÉxito: '+x.kpi}).join('\n\n')}
 function planHtml(L0){var L=L0||planAccion(),g=planesG(),fa=MANDO.area||''; /* P8: L0 = planes ya filtrados por jefe */  var cnt={};L.forEach(function(x){cnt[x.area]=(cnt[x.area]||0)+1});
-  var h='<p class="sub">Planes armados con los datos de <b>'+PERIODO.etq+'</b>'+(enfoque.camp?' · '+enfoque.camp:'')+(SELLO_TXT?' · '+SELLO_TXT:(selloCorto()?' · '+selloCorto():''))+'. Asigna responsable y actualiza el estado.</p><div class="tabs" style="margin:6px 0">'+
-    '<button data-parea="" class="'+(fa?'':'on')+'">Todas ('+L.length+')</button>'+Object.keys(AREAS).filter(function(k){return cnt[k]}).map(function(k){return '<button data-parea="'+k+'" class="'+(fa===k?'on':'')+'">'+AREAS[k].ic+' '+AREAS[k].n+' ('+cnt[k]+')</button>'}).join('')+'</div>'+
-    '<div class="acc" style="margin:4px 0 10px"><button class="mini" id="pCopia">📋 Copiar plan'+(fa?' de '+AREAS[fa].n:'')+'</button><a class="mini" id="pWa" target="_blank" style="text-decoration:none">💬 Enviar por WhatsApp</a></div>';
+  var h='<p class="sub" style="margin:2px 0">Planes armados con los datos de <b>'+PERIODO.etq+'</b>'+(enfoque.camp?' · '+enfoque.camp:'')+(SELLO_TXT?' · '+SELLO_TXT:(selloCorto()?' · '+selloCorto():''))+'</p><div class="tabs areas" style="margin:4px 0">'+ /* AUDITORIA 2026-12-07 (ALTA 3): nota a una línea y filtros por área en una fila, para que quepan ≥3 tarjetas */
+    '<button data-parea="" class="'+(fa?'':'on')+'">Todas ('+L.length+')</button>'+Object.keys(AREAS).filter(function(k){return cnt[k]}).map(function(k){return '<button data-parea="'+k+'" class="'+(fa===k?'on':'')+'">'+AREAS[k].ic+' '+(k==='rh'?'RRHH':AREAS[k].n)+' ('+cnt[k]+')</button>'}).join('')+'</div>'+
+    ''; /* AUDITORIA 2026-12-07 (ALTA 3): Copiar/WhatsApp bajan al final del panel (antes ocupaban 28 px arriba de las tarjetas) */
+  var accRow='<div class="acc" style="margin:10px 0 4px"><button class="mini" id="pCopia">📋 Copiar plan'+(fa?' de '+AREAS[fa].n:'')+'</button><a class="mini" id="pWa" target="_blank" style="text-decoration:none">💬 Enviar por WhatsApp</a></div>';
   /* F-W2 (ESTORBA 5): aviso mientras los auxiliares no llegan — sin esto el supervisor
      actúa sobre 5 planes sin saber que faltan los 3 de Supervisor. */
   if(!AUX)h+='<div class="sub">⏳ Cargando datos de auxiliares… los 3 planes de Supervisor (comida, baño y productividad) aparecerán en cuanto lleguen.</div>';
@@ -6363,11 +6394,12 @@ function planHtml(L0){var L=L0||planAccion(),g=planesG(),fa=MANDO.area||''; /* P
       return '<div class="plnFila">'+(dt?'<span class="plnDots">'+'●'.repeat(dt)+'<span class="vacio">'+'○'.repeat(5-dt)+'</span></span>':'')+'<button class="plnNom" data-ficha="'+idx+'">'+esc(nomPersona(o.a.nombre||o.a.login||''))+'</button><span class="plnPm">'+esc(pm)+'</span><button class="mini" data-ficha="'+idx+'">Ficha</button></div>'};
     var metaLine=(x.metaTxt||(x.sev&&per.length))?'<div class="plnMeta">'+(x.metaTxt?esc(x.metaTxt):'')+((x.metaTxt&&x.sev&&per.length&&x.pm)?' · ':'')+((x.sev&&per.length&&x.pm)?'peor: '+esc(x.pm(per[0])):'')+'</div>':'';
     return '<div class="cardq pln '+(x.pri==='alta'?'alta':x.pri==='media'?'media':'ok')+'"><div class="ic">'+x.ic+'</div><div style="flex:1"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="background:'+A.c+';color:#fff;border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:800">'+A.ic+' '+A.n+'</span><span style="font-size:.72rem;font-weight:800;opacity:.7">PRIORIDAD '+x.pri.toUpperCase()+'</span>'+(venc?'<span style="color:#e5534b;font-size:.75rem;font-weight:800">⏰ VENCIDO</span>':'')+'</div><b>'+x.t+'</b>'+metaLine+'<div class="ev" title="'+esc(x.ev).replace(/"/g,'&quot;')+'">'+x.ev+'</div>'+
-      '<div class="plnQue"><b>Qué hacer:</b>'+x.acc.slice(0,3).map(function(a){return '<span class="plnAccChip" title="'+esc(a).replace(/"/g,'&quot;')+'">'+esc(cortoAcc(a))+'</span>'}).join('')+(x.acc.length>3?'<button class="plnAccChip" data-abrir-como="1" title="Ver todos los pasos en Cómo ›">+'+(x.acc.length-3)+' más</button>':'')+'<details class="plnComo"><summary>Cómo ›</summary><ol class="pasos">'+x.acc.map(function(a){return '<li>'+a+'</li>'}).join('')+'</ol></details></div>'+
+      '<details class="plnDet"><summary>▼ Qué hacer'+(per.length?' · 👥 '+per.length+' asesores':'')+' ›</summary>'+
+      '<div class="plnQue"><b>Qué hacer:</b>'+x.acc.slice(0,3).map(function(a){return '<span class="plnAccChip" title="'+esc(a).replace(/"/g,'&quot;')+'">'+esc(a)+'</span>'}).join('')+(x.acc.length>3?'<button class="plnAccChip" data-abrir-como="1" title="Ver todos los pasos en Cómo ›">+'+(x.acc.length-3)+' más</button>':'')+'<details class="plnComo"><summary>Cómo ›</summary><ol class="pasos">'+x.acc.map(function(a){return '<li>'+a+'</li>'}).join('')+'</ol></details></div>'+
       (top.length?'<div class="plnLista">'+top.map(fila).join('')+'</div>':'')+(resto.length?'<details class="plnResto"><summary>Ver los '+resto.length+' restantes ›</summary><div class="plnScroll">'+resto.map(fila).join('')+'</div></details>':'')+
-      '<div class="ev">🎯 Éxito: <b>'+x.kpi+'</b></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;align-items:center">Responsable: <input data-presp="'+x.id+'" value="'+esc(s.resp||'')+'" placeholder="nombre de '+A.n.toLowerCase()+'" style="width:150px"> Fecha límite: <input type="date" data-pfl="'+x.id+'" value="'+fl+'"> <select data-pst="'+x.id+'"><option value="pendiente">⏳ Pendiente</option><option value="curso"'+(s.st==='curso'?' selected':'')+'>🔄 En curso</option><option value="hecho"'+(s.st==='hecho'?' selected':'')+'>✅ Hecho</option></select></div></div></div>'};
+      '<div class="ev">🎯 Éxito: <b>'+x.kpi+'</b></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:.8rem;align-items:center">Responsable: <input data-presp="'+x.id+'" value="'+esc(s.resp||'')+'" placeholder="nombre de '+A.n.toLowerCase()+'" style="width:150px"> Fecha límite: <input type="date" data-pfl="'+x.id+'" value="'+fl+'"> <select data-pst="'+x.id+'"><option value="pendiente">⏳ Pendiente</option><option value="curso"'+(s.st==='curso'?' selected':'')+'>🔄 En curso</option><option value="hecho"'+(s.st==='hecho'?' selected':'')+'>✅ Hecho</option></select></div></details></div></div>'};
   h+=act.map(card).join('');if(!fa&&act.length){var SIN=[['tmo','TMO alto'],['trf','Transferencias'],['nps','NPS negativo'],['fcr','FCR bajo'],['aux-com','Comida'],['aux-ban','Baño'],['faltas','Faltas']];SIN.forEach(function(c){if(!act.some(function(x){return x.id.split('|').pop().indexOf(c[0])===0}))h+='<div class="cardq ok pln"><div class="ic">✓</div><div><b>'+c[1]+': sin casos</b></div></div>'})}if(hechos.length)h+='<details class="hechas"><summary>✅ Terminados ('+hechos.length+')</summary>'+hechos.map(card).join('')+'</details>';
-  return {h:h,L:V}}
+  h+=accRow;return {h:h,L:V}}
 /* ===== W11 — PLAN POR ASESOR CON ANÁLISIS PROFUNDO (estrés nocturno) =====
    Antes, el plan por asesor vivía repartido en 3 pestañas (Metas, Auxiliares,
    TMO) con plantillas fijas y sin priorizar: el mismo texto para todos, sin
@@ -6550,6 +6582,14 @@ function urgenteHtml(o){
   if(x&&x.prod!=null){var stp=x.prod>=55?'ok':x.prod>=40?'reg':'mal';var it2={nom:'Productividad',tab:'aux',st:stp};if(stp==='mal'){it2.valor=Math.round(x.prod)+'%';it2.meta='meta ≥ 55%';it2.dev=55/x.prod;it2.chip='−'+Math.round(55-x.prod)+' pts';}(stp==='mal'?rojos:otros).push(it2);}
   var med=medianaTmoCampana(o);
   if(a.tmo_seg&&med&&(a.atendidas||0)>=MUESTRA_MIN){var ratio=a.tmo_seg/med;var stt=ratio<=1.1?'ok':ratio<=1.3?'reg':'mal';var it3={nom:'TMO',tab:'tmo',st:stt};if(stt==='mal'){it3.valor=mmss(a.tmo_seg);it3.meta='meta '+mmss(med);it3.dev=ratio;it3.chip='▲ '+ratio.toFixed(1)+'×';}(stt==='mal'?rojos:otros).push(it3);}
+  /* AUDITORIA 2026-12-07 (BAJA 14): lo que el plan pone como P1 (NS, NPS, FCR) también
+     debe aparecer en «Lo urgente» (antes solo Aux/TMO; la P1 FCR no salía). Mismos
+     umbrales y muestras mínimas que diagnosticoAsesor; el resto va a «Bien/Atención». */
+  (function(){var g;
+    if(a.ns!=null&&(a.atendidas||0)>=MUESTRA_MIN){g=a.ns<90?'mal':'ok';(g==='mal'?rojos:otros).push(g==='mal'?{nom:'NS',tab:'numeros',st:'mal',valor:n1(a.ns)+'%',meta:'meta ≥ 90%',dev:Math.min(99,90/Math.max(a.ns,1)),chip:'−'+n1(90-a.ns)+' pts'}:{nom:'NS',tab:'numeros',st:'ok'});}
+    if(a.nps!=null&&(a.encuestas||0)>=5){g=a.nps<0?'mal':'ok';(g==='mal'?rojos:otros).push(g==='mal'?{nom:'NPS',tab:'numeros',st:'mal',valor:n1(a.nps),meta:'meta ≥ 0',dev:1+(-a.nps)/15,chip:'−'+n1(-a.nps)+' pts'}:{nom:'NPS',tab:'numeros',st:'ok'});}
+    if(a.fcr!=null&&(a.fcrN||0)>=5){g=a.fcr<30?'mal':'ok';(g==='mal'?rojos:otros).push(g==='mal'?{nom:'FCR',tab:'numeros',st:'mal',valor:n1(a.fcr)+'%',meta:'meta ≥ 30%',dev:a.fcr>0?30/a.fcr:99,chip:'faltan '+fcrFaltan(a)+' seguidas'}:{nom:'FCR',tab:'numeros',st:'ok'});}
+  })();
   rojos.sort(function(p,q){return q.dev-p.dev});
   var top=rojos.slice(0,3);
   var h='<div class="urgT">🚦 Lo urgente · '+PERIODO.etq+'</div>';
@@ -6635,8 +6675,9 @@ function abrirMando(tab){
   var D2=enfoque.camp?D.filter(function(x){return !kR[x.met]}):D;
   var pend=D2.filter(function(x){return !g[x.id]}).length,riesgo=K.lista.filter(function(x){return x.estado!=='ok'}).length;
   var masTab=['kpis','aux','confia','misiones','islas'].indexOf(MANDO.tab)>=0; /* FRENTE 5: el tab activo vive en Más ▾ */
+  var tabCorto=innerWidth<=700; /* AUDITORIA 2026-12-07 (MEDIA 6): en móvil las pestañas usan etiquetas cortas para caber sin deslizar */
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:18px;border:0;background:none;font:inherit;font-size:1.4rem;cursor:pointer">✕</button><h3>🧭 Centro de mando · '+(enfoque.camp||'todo el piso')+(J?' · 👤 '+esc(J):'')+'</h3>'+avisoJefe+    '<div class="lvl">Supervisor nivel '+(L.nv+1)+' · '+NIVELES[L.nv]+'<div class="xp"><i style="width:'+(L.nv===NIVELES.length-1?100:(L.x%300)/3)+'%"></i></div>'+L.x+' XP</div>'+
-    '<div class="tabs" id="diagTabs">'+[['apoyo','🆘 Quién necesita apoyo',apoyo.length],['plan','📋 Plan de acción',planesJ.filter(function(x){return (planesG()[x.id]||{}).st!=='hecho'}).length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+
+    '<div class="tabs" id="diagTabs">'+[['apoyo',tabCorto?'🆘 Apoyo':'🆘 Quién necesita apoyo',apoyo.length],['plan',tabCorto?'📋 Plan':'📋 Plan de acción',planesJ.filter(function(x){return (planesG()[x.id]||{}).st!=='hecho'}).length],['diario','📅 Hoy',(function(){var D=diaActual();return D.misiones.filter(function(k){return !D.hechas[k]}).length})()]].map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+
   '<details class="mas'+(masTab?' on':'')+'"'+(masTab?' open':'')+'><summary>Más ▾</summary><div class="masMenu">'+[['kpis','📉 KPIs y alertas',riesgo+pend],['aux','☕ Auxiliares',auxJ().filter(function(r){return r.x.aux>80}).length],['confia','🤝 En quién confiar',0],['misiones','🎯 Misiones',M.filter(function(x){return !x.ok}).length],['islas','🏆 Islas',0]]/* Jonathan 5 dic: Tienda y Ranking de juegos fuera del Mando de gerentes (el ranking sigue en 🕹️ Zona gamer) */.map(function(t){return '<button data-tab="'+t[0]+'" class="'+(MANDO.tab===t[0]?'on':'')+'">'+t[1]+(t[2]?'<span class="ct">'+t[2]+'</span>':'')+'</button>'}).join('')+'</div></details></div>';  if(MANDO.tab==='diario'){h+=notaNoJefe;
     var Dd=diaActual(),Pp=perfil();
     h+='<div class="cardq ok" style="align-items:center"><div class="ic">🔥</div><div style="flex:1"><b>Racha de '+Pp.racha+' día'+(Pp.racha>1?'s':'')+'</b><div class="ev">Entra cada día para subirla (tienes 1 día de gracia). Bono de entrada: +'+(10+Math.min(20,(Pp.racha-1)*5))+' 🪙</div></div><div style="font-weight:800;font-size:1.2rem">🪙 '+Pp.monedas+'</div></div>';
@@ -6645,7 +6686,7 @@ function abrirMando(tab){
       var G0=GUIA[id];h+='<div class="cardq '+(ok?'ok':'media')+'"'+(ok?' data-hecha="1"':'')+'><div class="ic">'+m.ic+'</div><div style="flex:1"><b>'+(ok?'✅ ':'')+m.t+'</b><div class="ev">'+pr+' / '+m.meta+(ok?' · ¡hecho!':'')+'</div><div class="pb"><i style="width:'+Math.round(pr/m.meta*100)+'%;background:'+(ok?'#3fb56b':'#f2b632')+'"></i></div>'+(!ok&&G0?'<ol class="pasos">'+G0.pasos.map(function(x){return '<li>'+x+'</li>'}).join('')+'</ol><div class="acc"><button data-guia="'+id+'">👉 Llévame</button></div>':'')+'</div></div>'});
     h+='<div class="cardq '+(Dd.cofre?'ok':'')+'"><div class="ic">'+(Dd.cofre?'🎉':'🎁')+'</div><div><b>Cofre del día</b><div class="ev">'+(Dd.cofre?'Abierto: +60 XP, +50 🪙':'Se abre al completar las 3 misiones de hoy')+'</div></div></div>';
   }
-  if(MANDO.tab==='islas'){h+=notaNoJefe+'<p style="margin:0 0 4px;opacity:.8">Cada campaña gana objetos en su isla según su KPI: el 1.º lugar oro, el 2.º plata y el 3.º bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS):'<p>'+(!PLAN_ISLAS?'Sin datos de islas: aún no se armó el plan de islas (no hay PLAN_ISLAS).':'Sin datos de islas: falta el módulo de desbloqueables de campaña (DESBLOQUEABLES_CAMPANA no cargó).')+'</p>') /* B12 */}
+  if(MANDO.tab==='islas'){h+=notaNoJefe+'<p style="margin:0 0 4px;opacity:.8">Cada campaña gana objetos en su isla según su KPI: el 1.º lugar oro, el 2.º plata y el 3.º bronce, más los que gane por umbral.</p>'+(PLAN_ISLAS&&window.DESBLOQUEABLES_CAMPANA?DESBLOQUEABLES_CAMPANA.resumenHtml(PLAN_ISLAS.filter(function(z){return Array.prototype.some.call($('fCampana').options,function(o){return o.value===z.clave})})) /* AUDITORIA 2026-12-07 (BAJA 9): solo las campañas del selector (ISLAS trae también BIMBO, isla sin asesores, que no está en el selector) */:'<p>'+(!PLAN_ISLAS?'Sin datos de islas: aún no se armó el plan de islas (no hay PLAN_ISLAS).':'Sin datos de islas: falta el módulo de desbloqueables de campaña (DESBLOQUEABLES_CAMPANA no cargó).')+'</p>') /* B12 */}
   if(MANDO.tab==='rkj'){h+=notaJefe+'<div class="sub">Quién usa más los minijuegos y quién es el mejor en cada uno este mes. Úsalo para reconocer en junta y armar retos entre campañas.</div>'+ligasSupHtml(J)+'<div id="rkBoxS">'+rankingHtml(null,J)+'</div><button class="mini" id="bVivoM">🎮 Abrir una sala En vivo</button>'}
   if(MANDO.tab==='confia'){h+=notaJefe;
     h+='<p style="margin:0 0 4px;opacity:.8">Mentores: buen volumen, 4+ insignias y sin alertas. Asígnales a quién acompañar de su campaña.</p>';
@@ -6693,7 +6734,7 @@ function abrirMando(tab){
   p.querySelector('.x').onclick=function(){p.hidden=true};
   var rks=$('rkBoxS');if(rks){var reS=function(){rks.innerHTML=rankingHtml(null,J);montarRanking(rks,null,reS)};montarRanking(rks,null,reS)}if($('bVivoM'))$('bVivoM').onclick=function(){vInicio()};if($('bCamS'))$('bCamS').onclick=function(){caminoAbrir(null)};
   Array.prototype.forEach.call(p.querySelectorAll('[data-tab]'),function(b){b.onclick=function(){abrirMando(b.getAttribute('data-tab'))}});
-  Array.prototype.forEach.call(p.querySelectorAll('[data-abrir-como]'),function(b){b.onclick=function(){var c=b.closest('.cardq'),d=c&&c.querySelector('details.plnComo');if(d)d.open=true}});
+  Array.prototype.forEach.call(p.querySelectorAll('[data-abrir-como]'),function(b){b.onclick=function(){var c=b.closest('.cardq'),d=c&&c.querySelector('details.plnComo');if(d)d.open=true;var pd=c&&c.querySelector('details.plnDet');if(pd)pd.open=true}}); /* AUDITORIA 2026-12-07 (ALTA 3): «+N más» abre también el detalle de la tarjeta (si estaba colapsado no se vería el «Cómo ›») */
   Array.prototype.forEach.call(p.querySelectorAll('[data-guia]'),function(b){b.onclick=function(){GUIA[b.getAttribute('data-guia')].ir()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-guiaeq]'),function(b){b.onclick=function(){GUIA_EQ[b.getAttribute('data-guiaeq')].ir()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-decor]'),function(b){b.onclick=function(){var k=b.getAttribute('data-decor');DECOR[k].visible=!DECOR[k].visible;abrirMando()}});
@@ -6716,7 +6757,7 @@ function abrirMando(tab){
   Array.prototype.forEach.call(p.querySelectorAll('[data-fichaplan]'),function(b){b.onclick=function(e){e.preventDefault();p.hidden=true;fichaVista.tab='plan';ficha(+b.getAttribute('data-fichaplan'))}});
   if(MANDO.tab==='apoyo'&&!TIP)cargarTip().then(function(){if(!p.hidden&&MANDO.tab==='apoyo')abrirMando('apoyo')}).catch(function(){});
 }
-function celebrarNivel(nv){$('toast').style.display='';$('toast').textContent='🎉 ¡Subiste a supervisor nivel '+(nv+1)+' · '+NIVELES[nv]+'!';agentes.forEach(function(o){if(o.g.visible&&Math.random()<.5){o.salto=reloj.elapsedTime;emote(o,'🎉',2)}});setTimeout(function(){$('toast').style.display='none'},4000)}
+function celebrarNivel(nv){$('toast').style.display='';$('toast').textContent='🎉 ¡Subiste a supervisor nivel '+(nv+1)+' · '+NIVELES[nv]+'!';agentes.forEach(function(o){if(o.g.visible&&Math.random()<.5){o.salto=reloj.elapsedTime;emote(o,'🎉',2)}});setTimeout(function(){toastEstados()},4000) /* ESTRES 2026-12-07 (B4): al terminar la celebración vuelve el toast de estado; antes lo dejaba oculto y toastEstados ya no lo reponía (display none) */}
 /* P1-1b/c · Hoja «Filtros» (móvil) + «Más ⋯» en la barra */
 var PANEL_CHIPS=['chipFiltros','chipSello','chipSup','chipSinDato','chipNotaSem'];
 function filtrosAbiertos(){return document.body.classList.contains('mostrarFiltros')}
@@ -6726,6 +6767,10 @@ $('bFiltros').onclick=function(){filtrosAbiertos()?cerrarFiltros():abrirFiltros(
 $('bFiltrosX').onclick=function(){cerrarFiltros()};
 document.addEventListener('click',function(e){if(!filtrosAbiertos())return;var p=$('panelFiltros'),b=$('bFiltros');if(p&&!p.contains(e.target)&&b&&e.target!==b&&!b.contains(e.target))cerrarFiltros()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')cerrarFiltros()});
+/* ESTRES 2026-12-07 (B3): Escape no cerraba la Zona gamer (no había handler: solo existían
+   cerrarTip/cerrarFiltros/cerrarSinPanel y limpiar la búsqueda). Cierra la capa superior:
+   vivo, camino o gamer, de una en una. No actúa mientras se escribe en un campo. */
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'))return;var v=$('vivo');if(v&&!v.hidden){vCerrar();return}var c=$('camino');if(c&&!c.hidden){c.hidden=true;return}var g=$('gamer');if(g&&!g.hidden){g.hidden=true;var b=$('dueloBanner');if(b)b.hidden=true}});
 window.addEventListener('resize',function(){if(window.innerWidth>700&&filtrosAbiertos())cerrarFiltros()});
 $('bMas').onclick=function(){var bar=document.querySelector('.bar');if(!bar)return;var open=bar.classList.toggle('mas');this.textContent=open?'✕':'⋯'};
 document.querySelector('.bar').addEventListener('click',function(e){var bar=this;if(!bar.classList.contains('mas'))return;var t=e.target;if(!t||t.id==='bMas')return;if(t.tagName==='BUTTON'){bar.classList.remove('mas');var m=$('bMas');if(m)m.textContent='⋯'}});
@@ -7137,12 +7182,12 @@ var REP_FIN=false; /* repetición de un día pasado parada en las 23:00 (M11): n
 function pintarNombres(){var cerca=zoomObj>=1.8,form=(enfoque.camp||MANDO.jefe)&&enfoque.formar; /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */agentes.forEach(function(o){if(!o.nom)return;var v=!form&&(cerca||o===enfoque.sel);if(v!==o._nomVis){o._nomVis=v;o.nom.visible=v}})}
 function loop(){
   requestAnimationFrame(loop);var dt=Math.min(.05,reloj.getDelta()),t=reloj.elapsedTime;
+  var ahora=performance.now()/1000,dtR=Math.min(1,ahora-(window.__tR||ahora));window.__tR=ahora; /* ESTRES 2026-12-07 (M2): tiempo real (no depende de los fps) — el carrusel TV usa dtR, no el dt recortado a 0,05 s (a 6,75 FPS el carrusel iba a 0,34x) */
   if(!pausa&&agentes.length){acum+=dt*vel;if(acum>=1){if(ACT.ok&&ACT.modo==='vivo'){minuto=hoyCDMX().min}else if(ACT.ok&&ACT.modo==='repe-hoy'){var topeH=Math.min(hoyCDMX().min,ACT.fin?ACT.fin/60:23*60);minuto+=Math.floor(acum);if(minuto>=topeH){ACT.modo='vivo';minuto=hoyCDMX().min;vel=1;pintarTiempo();aviso('🔴 En vivo — el rebobinado llegó al ahora')}}else if(!REP_FIN){var tope=ACT.dia===hoyCDMX().iso?Math.min(hoyCDMX().min,ACT.fin?ACT.fin/60:23*60):23*60;minuto+=Math.floor(acum);if(minuto>=tope){minuto=tope;if(ACT.dia===hoyCDMX().iso){ACT.modo='vivo';minuto=hoyCDMX().min;vel=1;pintarTiempo();aviso('🕒 De vuelta en vivo')}else{REP_FIN=true;vel=1;pintarTiempo();aviso('🏁 Fin del día — toca ⏩ para repetir o vuelve a Hoy')}}}acum%=1;tick()}}
-  if(proy.on&&agentes.length){proy.seg=(proy.seg||0)+dt;if(proy.seg>60&&!proy.reg){proy.reg=1;registrar('proy')}if(!proy.pausa){proy.t+=dt;var dur=(proy.equipo?proy.DUR_EQ:proy.DUR)/(proy.vel||1);if(proy.t>dur){proy.t=0;avanzarProy()}}}
+  if(proy.on&&agentes.length){proy.seg=(proy.seg||0)+dtR;if(proy.seg>60&&!proy.reg){proy.reg=1;registrar('proy')}if(!proy.pausa){proy.t+=dtR;var dur=(proy.equipo?proy.DUR_EQ:proy.DUR)/(proy.vel||1);if(proy.t>dur){proy.t=0;avanzarProy()}}}
   agentes.forEach(function(o){if(o.flecha.visible){o.flecha.position.y=5.3+Math.sin(t*5)*.25;o.flecha.rotation.y=t*2}});
   for(var ai=0;ai<ANIM.length;ai++)ANIM[ai](t);
   if(!isFinite(zoomObj)||zoomObj<=0)zoomObj=1;zoom+=(zoomObj-zoom)*.12;if(!isFinite(zoom)||zoom<=0)zoom=zoomObj;if(!isFinite(foco.x+foco.y+foco.z))foco.set(0,0,0);colocarCam();pintarNombres(); /* P3.10: los nombres solo al acercar */
-  var ahora=performance.now()/1000,dtR=Math.min(1,ahora-(window.__tR||ahora));window.__tR=ahora; /* tiempo real (no depende de los fps) */
   if(enfoque.camp||MANDO.jefe||__ultRefN===0)moverFormacion(dtR,t); /* OBS-3 (2026-12-04): en Todo el letrero vacío también necesita posicionarse: sin campaña moverFormacion() no corría y el div .zh quedaba en su left:0/top:0 del CSS (esquina superior, recortado). __ultRefN===0 ⟺ hay un letrero de piso vacío visible (de campaña o de Todo); con gente no cambia nada. JEFE-REGRESION (2026-12-07): con jefe el ámbito es su staff sin campaña (enfoque.camp=='') y __ultRefN es el nº de staff (>0): sin MANDO.jefe aquí moverFormacion() nunca corría — ordenarYFormar() creaba letreros/etiquetas y fijaba o.forma, pero o.forma.t se quedaba en 0 y los divs quedaban apilados fuera de pantalla. */
   if(agentes.length){actualizarCharlas(dtR);famTick(dtR,t);tipT+=dtR;if(tipT>22){tipT=0;mostrarTip()}}
   agentes.forEach(function(o){
@@ -7194,7 +7239,11 @@ function medirHud(){var h=document.querySelector('.hud');if(h&&getComputedStyle(
 addEventListener('resize',medirHud);setInterval(medirHud,1000);
 /* el globo de consejos se esconde mientras haya un panel abierto que lo tape */
 setInterval(function(){ajustaCoach();ajustaLeyenda()},350);
-function ajustaCoach(){var c=$('coach');if(!c||c.hidden)return;var r=c.getBoundingClientRect(),tapa=['rank','mis','diag','card','linea','proy'].some(function(id){var e=$(id);if(!e||e.hidden)return false;var q=e.getBoundingClientRect();return q.width&&r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top});c.style.visibility=tapa?'hidden':''}
+/* AUDITORIA 2026-12-07 (BAJA 13): los letreros 3D de las islas («LALA · 98%») son
+   sprites sin DOM: se proyectan a pantalla para saber si tapan a Lina. */
+function letrerosPantalla(){var out=[];try{if(typeof THREE==='undefined'||!letreros||!cam)return out;var px=innerWidth/(cam.right-cam.left);letreros.forEach(function(l){if(!l.visible)return;var v=new THREE.Vector3().copy(l.position).project(cam);if(v.z>1)return;var w=8.5*px,h=2.125*px,cx=(v.x+1)/2*innerWidth,cy=(1-v.y)/2*innerHeight;out.push({left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2})})}catch(e){}return out}
+window.__coachLetreros=letrerosPantalla;
+function ajustaCoach(){var c=$('coach');if(!c||c.hidden)return;var r=c.getBoundingClientRect(),tapa=['rank','mis','diag','card','linea','proy'].some(function(id){var e=$(id);if(!e||e.hidden)return false;var q=e.getBoundingClientRect();return q.width&&r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top});if(!tapa){var ch=function(q){return q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top};tapa=letrerosPantalla().some(ch)}c.style.visibility=tapa?'hidden':''}
 setInterval(ajustaCoach,700);
 function ajustaLeyenda(){var L=document.querySelector('.legend'),B=document.querySelector('.bar');if(!L||!B)return;L.style.visibility='';var l=L.getBoundingClientRect(),b=B.getBoundingClientRect();var choca=function(r){return r.width&&l.left<r.right&&l.right>r.left&&l.top<r.bottom&&l.bottom>r.top};if(l.width&&(choca(b)||['rank','mis','diag','linea','card','coach'].some(function(id){var e=$(id);return e&&!e.hidden&&choca(e.getBoundingClientRect())})))L.style.visibility='hidden'}
 addEventListener('resize',ajustaLeyenda);setInterval(ajustaLeyenda,1500);
@@ -7296,7 +7345,11 @@ if($('sinX'))$('sinX').onclick=cerrarSinPanel;
 if($('sinFondo'))$('sinFondo').onclick=cerrarSinPanel;
 document.addEventListener('keydown',function(e){if(e.key==='Escape')cerrarSinPanel()});
 /* B2: el toast inicial no afirma «simulados» antes de saber si hay actividad real. */
-function toastEstados(){var t=$('toast');if(!t||t.style.display==='none'||!DATA)return;t.textContent=(DATA.mes||'')+' · '+DATA.por_asesor.length+' asesores · datos de INTER ATC · '+(ACT.ok?(ACT.modo==='vivo'?'estados en vivo (Agent Activity)':'repetición de '+fechaCorta(ACT.dia)+' (actividad real)'):'estados animados (simulados)')+(selloCorto()?' · '+selloCorto():'')} /* W8: la hora del dato (sello) ahora también vive en el toast, no solo en el chip */
+/* ESTRES 2026-12-07 (B2): el toast decía 68 asesores (por_asesor) mientras la Zona gamer
+   decía 71 (el piso: mes ∪ semana). El piso tiene 71: 68 de mes + 3 solo-semana
+   (Stephanie Cipres, Joany Cruz, Luis Alonso). El conteo del piso es la unión por login. */
+function nAsesores(){if(typeof agentes!=='undefined'&&agentes.length)return agentes.length;if(!DATA)return 0;var v={};(DATA.por_asesor||[]).concat(DATA.por_asesor_semana||[]).forEach(function(a){(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){v[String(l||'').toLowerCase()]=1})});return Object.keys(v).length}
+function toastEstados(){var t=$('toast');if(!t||t.style.display==='none'||!DATA)return;t.textContent=(DATA.mes||'')+' · '+nAsesores()+' asesores · datos de INTER ATC · '+(ACT.ok?(ACT.modo==='vivo'?'estados en vivo (Agent Activity)':'repetición de '+fechaCorta(ACT.dia)+' (actividad real)'):'estados animados (simulados)')+(selloCorto()?' · '+selloCorto():'')} /* W8: la hora del dato (sello) ahora también vive en el toast, no solo en el chip */
 function cargar(){
   fetch(URL,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){d=decPunto(d);
     if(!d||!Array.isArray(d.por_asesor))throw new Error('formato inesperado');
@@ -7313,7 +7366,7 @@ function cargar(){
         var ini=pc==='*'?'':(pc&&ops.indexOf(pc)>=0?pc:'');if(ini)setTimeout(function(){enfocarCampana(ini);saltarPrimeraLlegada() /* D-01: reintento del salto ya con la campaña enfocada (por si la plantilla aún no había cargado al arrancar la repetición) */},400);else refrescarAmbito()}
       var t=$('toast');t.style.display='';
       if(!hay)t.textContent='Aún no hay asesores con datos en '+(d.mes||'este mes')+'. El piso se llenará cuando el extracto traiga llamadas.';
-      else{t.textContent=(d.mes||'')+' · '+d.por_asesor.length+' asesores · datos de INTER ATC · cargando actividad…';setTimeout(function(){t.style.display='none'},6000)} /* B2: el texto de estados lo pone toastEstados() cuando llega la actividad */
+      else{t.textContent=(d.mes||'')+' · '+nAsesores()+' asesores · datos de INTER ATC · cargando actividad…';setTimeout(function(){t.style.display='none'},6000)} /* B2: el texto de estados lo pone toastEstados() cuando llega la actividad */
     }
     clearTimeout(timerCarga);timerCarga=setTimeout(cargar,Math.max(5,+d.cadenciaMinutos||60)*60000);
   }).catch(errorCarga);
