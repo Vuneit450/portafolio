@@ -3051,7 +3051,7 @@ function crearAgente(a,x,z,colorZona){
 
 /* ---------- layout: islas por cartera ---------- */
 var islaDe={},ISLAS=[],PLAN_ISLAS=null,DESB=null;
-function verDesbloq(){if(DESB)DESB.grupos.forEach(function(g){g.visible=!(enfoque.camp&&enfoque.formar)})}
+function verDesbloq(){if(DESB)DESB.grupos.forEach(function(g){g.visible=!((enfoque.camp||MANDO.jefe)&&enfoque.formar)})} /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */
 /* Objetos por isla + confeti cuando una isla SUBE de nivel respecto al último
    corte visto en este navegador (al recargar o al actualizarse los datos). */
 var NIV_KEY='piso.islas.niveles';
@@ -6619,7 +6619,7 @@ addEventListener('pointercancel',function(){arr=null});addEventListener('blur',f
 cv.addEventListener('pointermove',function(e){if(arr)return;v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hit=ray.intersectObjects(clicables).some(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});cv.style.cursor=hit?'pointer':'grab'});
 addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hm=ray.intersectObjects(mascotaGrupos(),true);if(hm[0]){var om=mascotaDe(hm[0].object);if(om){if(window.MASCOTAS)MASCOTAS.celebrar(om,ctxMascota(om));fichaVista.tab='mascota';ficha(agentes.indexOf(om));arr=null;return}}
     var hsS=ray.intersectObjects(SALAS_CLIC);var hs0=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(!hs0.length&&hsS[0]&&(!MODO_ASESOR||hsS[0].object.userData.sala==='gamer')){var sl=hsS[0].object.userData.sala;if(sl==='gamer')gamerAbrir();else panelSala(sl);arr=null;return}
-    var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];ficha(hs[0].object.userData.i);if(enfoque.camp&&enfoque.sel!==o)resaltar(o);o.salto=reloj.elapsedTime}}arr=null});
+    var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];ficha(hs[0].object.userData.i);if((enfoque.camp||MANDO.jefe)&&enfoque.sel!==o)resaltar(o); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */o.salto=reloj.elapsedTime}}arr=null});
 cv.addEventListener('wheel',function(e){e.preventDefault();zoomObj=Math.min(3.5,Math.max(.6,zoomObj*(e.deltaY<0?1.12:1/1.12)))},{passive:false});
 /* P2.6 (2026-12-06): los controles de tiempo viven SOLO en la línea de tiempo
    (⏸/▶ y ⏩ x1 + el reloj en #linea). La barra ya no lleva Pausa ni Rebobinar,
@@ -6759,7 +6759,7 @@ function famElegir(f){if(!MODO_ASESOR&&FAM.filter(function(q){return q!==f&&(q.f
   if(!cand.length)return false;var c=cand[Math.floor(Math.random()*Math.min(cand.length,cand.length))];
   f.obj=c[0];f.msg=c[1];var v=new THREE.Vector3();c[0].p.getWorldPosition(v);var lado=FAM.indexOf(f)%2?1:-1,G=famGrid(),cc=famCel(G,v.x+lado*2.1,v.z+(ATRAS?.3:-.3));if(G.b[cc[1]*G.nx+cc[0]])cc=famCel(G,v.x+lado*.9,v.z+(ATRAS?2.2:-2.2));cc=famLibreCel(G,cc[0],cc[1]);f.dest=famCentro(G,cc[0],cc[1]);f.ruta=famRuta(f.g.position,f.dest);f.fase='camina';return true}
 function famTick(dt,t){if(!agentes.length||proy.on)return;if(!famOn)famCrear();
-  var v=new THREE.Vector3(),ocultar=(MODO_ASESOR&&document.body.classList.contains('vest'))||(!MODO_ASESOR&&!!enfoque.camp&&enfoque.formar);
+  var v=new THREE.Vector3(),ocultar=(MODO_ASESOR&&document.body.classList.contains('vest'))||(!MODO_ASESOR&&(enfoque.camp||MANDO.jefe)&&enfoque.formar); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */
   FAM.forEach(function(f,i){
     f.g.visible=!ocultar;if(ocultar){f.b.style.display=f.et.style.display='none';if(f.fase==='habla'){f.fase='espera';f.t=3;f.off=null}return}
     f.t-=dt;
@@ -7015,7 +7015,7 @@ var REP_FIN=false; /* repetición de un día pasado parada en las 23:00 (M11): n
    el equivalente del cursor: no hay raycast de hover en el piso). En formación
    (.fl) los nombres los llevan las etiquetas HTML y el sprite queda apagado.
    Se cachea en o._nomVis para no tocar la visibilidad a cada frame. */
-function pintarNombres(){var cerca=zoomObj>=1.8,form=enfoque.camp&&enfoque.formar;agentes.forEach(function(o){if(!o.nom)return;var v=!form&&(cerca||o===enfoque.sel);if(v!==o._nomVis){o._nomVis=v;o.nom.visible=v}})}
+function pintarNombres(){var cerca=zoomObj>=1.8,form=(enfoque.camp||MANDO.jefe)&&enfoque.formar; /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */agentes.forEach(function(o){if(!o.nom)return;var v=!form&&(cerca||o===enfoque.sel);if(v!==o._nomVis){o._nomVis=v;o.nom.visible=v}})}
 function loop(){
   requestAnimationFrame(loop);var dt=Math.min(.05,reloj.getDelta()),t=reloj.elapsedTime;
   if(!pausa&&agentes.length){acum+=dt*vel;if(acum>=1){if(ACT.ok&&ACT.modo==='vivo'){minuto=hoyCDMX().min}else if(ACT.ok&&ACT.modo==='repe-hoy'){var topeH=Math.min(hoyCDMX().min,ACT.fin?ACT.fin/60:23*60);minuto+=Math.floor(acum);if(minuto>=topeH){ACT.modo='vivo';minuto=hoyCDMX().min;vel=1;pintarTiempo();aviso('🔴 En vivo — el rebobinado llegó al ahora')}}else if(!REP_FIN){var tope=ACT.dia===hoyCDMX().iso?Math.min(hoyCDMX().min,ACT.fin?ACT.fin/60:23*60):23*60;minuto+=Math.floor(acum);if(minuto>=tope){minuto=tope;if(ACT.dia===hoyCDMX().iso){ACT.modo='vivo';minuto=hoyCDMX().min;vel=1;pintarTiempo();aviso('🕒 De vuelta en vivo')}else{REP_FIN=true;vel=1;pintarTiempo();aviso('🏁 Fin del día — toca ⏩ para repetir o vuelve a Hoy')}}}acum%=1;tick()}}
@@ -7024,7 +7024,7 @@ function loop(){
   for(var ai=0;ai<ANIM.length;ai++)ANIM[ai](t);
   if(!isFinite(zoomObj)||zoomObj<=0)zoomObj=1;zoom+=(zoomObj-zoom)*.12;if(!isFinite(zoom)||zoom<=0)zoom=zoomObj;if(!isFinite(foco.x+foco.y+foco.z))foco.set(0,0,0);colocarCam();pintarNombres(); /* P3.10: los nombres solo al acercar */
   var ahora=performance.now()/1000,dtR=Math.min(1,ahora-(window.__tR||ahora));window.__tR=ahora; /* tiempo real (no depende de los fps) */
-  if(enfoque.camp||__ultRefN===0)moverFormacion(dtR,t); /* OBS-3 (2026-12-04): en Todo el letrero vacío también necesita posicionarse: sin campaña moverFormacion() no corría y el div .zh quedaba en su left:0/top:0 del CSS (esquina superior, recortado). __ultRefN===0 ⟺ hay un letrero de piso vacío visible (de campaña o de Todo); con gente no cambia nada */
+  if(enfoque.camp||MANDO.jefe||__ultRefN===0)moverFormacion(dtR,t); /* OBS-3 (2026-12-04): en Todo el letrero vacío también necesita posicionarse: sin campaña moverFormacion() no corría y el div .zh quedaba en su left:0/top:0 del CSS (esquina superior, recortado). __ultRefN===0 ⟺ hay un letrero de piso vacío visible (de campaña o de Todo); con gente no cambia nada. JEFE-REGRESION (2026-12-07): con jefe el ámbito es su staff sin campaña (enfoque.camp=='') y __ultRefN es el nº de staff (>0): sin MANDO.jefe aquí moverFormacion() nunca corría — ordenarYFormar() creaba letreros/etiquetas y fijaba o.forma, pero o.forma.t se quedaba en 0 y los divs quedaban apilados fuera de pantalla. */
   if(agentes.length){actualizarCharlas(dtR);famTick(dtR,t);tipT+=dtR;if(tipT>22){tipT=0;mostrarTip()}}
   agentes.forEach(function(o){
     var hablando=o.estado==='llamada'||o.estado==='larga', B=o.brazos, k='feliz';
