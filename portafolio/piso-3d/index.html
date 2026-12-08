@@ -1891,15 +1891,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .meter i{display:block;height:100%;background:var(--ok)}
 .bar{position:fixed;z-index:20;left:0;right:0;margin:0 auto;bottom:12px;width:max-content;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
 .bar,.card,.mis,.diag{pointer-events:auto} /* P13: la barra y los paneles siempre reciben el puntero aunque un ancestro lo tenga en none (el .hud sin cerrar los dejaba muertos y el clic caía al canvas) */
-.bar button{font:inherit;font-weight:700;font-size:.92rem;white-space:nowrap;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:6px 12px;min-height:44px;box-shadow:0 4px 0 #d6b386;cursor:pointer;color:var(--ink)}#bCentrar,#bMas{min-width:44px} /* ESTRES 2026-12-07 (B5): táctil ≥44 px (botones en 34/36 px) */
+.bar button{font:inherit;font-weight:700;font-size:.92rem;white-space:nowrap;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:6px 12px;min-height:44px;box-shadow:0 4px 0 #d6b386;cursor:pointer;color:var(--ink)}#bCentrar{min-width:44px} /* ESTRES 2026-12-07 (B5): táctil ≥44 px (botones en 34/36 px) */
 .bar button:active{transform:translateY(3px);box-shadow:0 1px 0 #d6b386}
 .bar button.on{background:#ffe3c9;border-color:var(--accent)}
-/* P2.5 (2026-12-06): la barra se lee por grupos — Ver (vista, calor) y Equipo
-   (mando, top, insignias); el resto va en «Más ⋯» también en escritorio. */
-@media (min-width:701px){
-.bar .solo-mas{display:none}
-.bar.mas .solo-mas{display:flex}
-}
+.vistaSwitch{display:flex;gap:8px}
+.vistaSwitch button[aria-pressed="true"]{background:#ffe3c9;border-color:var(--accent)}
+/* P2.5 (2026-12-06): la barra se lee por grupos — Vista (General/Modo TV),
+   Zona gamer, Copiar enlace y Tema (UI-1203: sin «Más ⋯»; el tema ya es visible). */
 .ftabs .ftsep{flex-basis:100%;font-size:.72rem;font-weight:800;color:#7b5a2e;margin:4px 0 0;border-top:2px dashed #e2cba6;padding-top:4px}.ftabs button.lud{background:#fff4e6}
 @media (min-width:701px) and (max-width:1400px){.bar{gap:6px}.bar button{font-size:.8rem;padding:5px 8px}} /* 1280 (libro Inter, 5 dic): con el botón de tema la barra ya no cabía en una fila */
 .card{position:fixed;right:12px;top:70px;width:min(440px,calc(100% - 24px));background:var(--paper);border:3px solid var(--edge);border-radius:18px;box-shadow:0 6px 0 #d6b386;padding:12px 14px}
@@ -1917,10 +1915,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .card .row{display:flex;justify-content:space-between;border-top:2px dashed #ecd6b6;padding:4px 0;font-weight:600}
 .card .x{position:absolute;right:10px;top:6px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer;color:var(--ink)}
 .tag{display:inline-block;border-radius:10px;padding:0 8px;color:#fff;font-size:.8rem;font-weight:700}
-.toast{position:fixed;left:12px;bottom:70px;background:#3b2f2a;color:#fff;border-radius:12px;padding:6px 12px;font-weight:600;opacity:.92;max-width:calc(100% - 24px)}
+.toast{position:fixed;left:12px;bottom:calc(var(--barH,46px) + 20px + var(--lineaH,105px) + 4px);z-index:31;font-size:.85rem;line-height:1.3;background:#3b2f2a;color:#fff;border-radius:12px;padding:2px 12px;font-weight:600;opacity:.92;max-width:calc(100% - 24px)} /* RONDA 3b (N1): banda de 30 px entre el tope de #linea (barH+20+lineaH) y .logro (+30): el toast compacto (~22 px) cabe con 4 px libres a cada lado; antes faltaban 8 px y tapaba 656 px² de línea */
 .mis{position:fixed;z-index:5;left:12px;top:70px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 70px - var(--barH,70px) - 16px);overflow:auto;background:var(--paper);border:3px solid var(--edge);border-radius:18px;box-shadow:0 6px 0 #d6b386;padding:12px 14px}
 .mis[hidden]{display:none}
 .mis h3{margin:0 0 2px;font-size:1.3rem}
+.mis h4{font-size:14px} /* JERARQUÍA (5b): «Auxiliares totales» un escalón por debajo del párrafo (16 px), no igual */
+.mis .salaCab{font-size:12.5px;color:#6f6156} /* JERARQUÍA (5a): el subtítulo de la sala (Baños y demás) de 16 px a 12.5 px gris */
+/* JERARQUÍA (5c): «Abuso frecuente» como chips, no como lista corrida en MAYÚSCULAS */
+.abusoChips{margin-top:4px}
+.abChip{display:inline-block;background:#fff;border:1px solid #e8d6bd;border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0;font-weight:700;font-size:.82rem}
 .mi{display:flex;gap:10px;align-items:center;border-top:2px dashed #ecd6b6;padding:6px 0}
 .mi .ic{font-size:1.6rem;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#ffe3c9;flex:none}
 .mi b{display:block;line-height:1.1}.mi small{opacity:.75;display:block;line-height:1.15}
@@ -1939,22 +1942,31 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .proyKpi b{display:block;font-size:1.7rem;line-height:1.1}
 .proyKpi .pkMed{display:block;font-size:.8rem;font-weight:700;color:#5b4a35}
 .proyFrase{margin-top:10px;font-weight:700;font-size:1rem;line-height:1.35}
-.proyCtl{display:flex;gap:8px;margin-top:12px}
+.proyCtl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .proyCtl button{font:inherit;font-size:1rem;font-weight:800;border:2px solid var(--edge);border-radius:10px;background:#fff7ec;padding:6px 12px;cursor:pointer;color:var(--ink)}
 .proyCtl button.cerrar{margin-left:auto;background:#b3261e;border-color:#8f1d17;color:#fff}
-body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.tv .logro,body.tv #coach,body.tv .legend,body.tv #bLeyenda,body.tv #rank,body.tv #mis,body.tv #formaEtq{display:none!important}
+body.tv .hud,body.tv nav.bar,body.tv #linea,body.tv .habla,body.tv .narra,body.tv .logro,body.tv #coach,body.tv #rank,body.tv #mis,body.tv #formaEtq{display:none!important}
+body.vistaJefe #c,body.vistaJefe #formaEtq,body.vistaJefe #burbujas{display:none!important} /* JEFE (ronda 3, orden Jonathan 2026-12-07): con jefe directo seleccionado, el fondo del piso (asesores, escritorios, islas con sus rótulos) desaparece y queda solo la vista agrupada; al quitar el jefe el piso vuelve */
 @media (max-width:700px){.proyKpis{flex-direction:column}.proyKpi b{font-size:1.3rem}.proyNom{font-size:1.25rem}}
 .proy[hidden]{display:none}
 /* AUDITORIA 2026-12-07 (ALTA 2): en Modo TV la tarjeta ES la pantalla: ancha (~90vw),
    abajo (no encima del asesor) y con cifras legibles a 3-4 m (80 px a 1920, nombre 48 px). */
-body.tv .proy{left:50%;top:auto;bottom:40px;transform:translateX(-50%);width:min(90vw,1700px);padding:24px 32px}
-body.tv .proyNom{font-size:clamp(1.6rem,2.5vw,3rem)}
+body.tv .proy{left:50%;top:auto;bottom:40px;transform:translateX(-50%);width:min(90vw,1700px);padding:16px 32px}
+body.tv .proyNom{font-size:clamp(1.6rem,2.5vw,3rem);margin:2px 0 8px}
 body.tv .proyNom small{font-size:clamp(1rem,1.3vw,1.5rem)}
-body.tv .proyKpi b{font-size:clamp(1.7rem,4.2vw,5rem)}
+body.tv .proyKpi b{font-size:clamp(1.7rem,3.2vw,3.8rem)}
+body.tv .proyKpi{padding:6px 12px}
 body.tv .proyKpi .pkLab{font-size:clamp(.85rem,1vw,1.1rem)}
 body.tv .proyKpi .pkMed{font-size:clamp(.85rem,1vw,1.1rem)}
 body.tv .proyFrase{font-size:clamp(1rem,1.3vw,1.5rem)}
-body.tv .proyCtl button{font-size:1.1rem;padding:10px 18px;min-height:44px}
+body.tv .proyFrase{margin-top:8px}
+body.tv .proyCtl{margin-top:8px}
+body.tv .proyCtl button{font-size:1.1rem;padding:8px 16px;min-height:44px}
+.proyGrupo{font-size:clamp(.9rem,1.1vw,1.3rem);font-weight:800;color:#fff;border-radius:999px;padding:2px 12px;vertical-align:middle;white-space:nowrap}
+.proyFyD{margin-top:6px;display:grid;gap:4px}
+.proyFyD .pfF,.proyFyD .pfD{font-size:clamp(.85rem,1vw,1.1rem);font-weight:700;line-height:1.3}
+.proyFyD .pfF{color:#1e7a3c}
+.proyFyD .pfD{color:#b3261e}
 .habla{position:fixed;left:0;top:0;background:#fff;border:3px solid #3b2f2a;border-radius:14px;padding:3px 10px;font-weight:700;font-size:.92rem;line-height:1.15;max-width:210px;transform:translate(-50%,-100%);pointer-events:none;box-shadow:0 3px 0 rgba(0,0,0,.15);animation:pop .25s ease-out}
 .habla:after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-7px;border:7px solid transparent;border-top-color:#3b2f2a;border-bottom:0}
 @keyframes pop{from{transform:translate(-50%,-100%) scale(.4);opacity:0}to{transform:translate(-50%,-100%) scale(1);opacity:1}}
@@ -1986,13 +1998,11 @@ body.tv .proyCtl button{font-size:1.1rem;padding:10px 18px;min-height:44px}
 .fr .nm small{display:block;font-weight:500;font-size:.7rem;opacity:.65}
 .fr .gp{flex:none;max-width:52%;text-align:right;font-size:.78rem;font-weight:700;position:relative;padding-bottom:4px}
 .fr .gp .cerca{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;background:#3fb56b}
-/* E1 (2026-12-06, estética): «Agrupar por» en una sola fila con scroll
-   horizontal — 12 píldoras sin muro de filas; el primer nombre queda visible
-   sin scroll a 390 px. La definición del criterio activo va en .metdesc
-   (línea gris) y en el hover de cada píldora (data-tip). */
-.rank .met{display:flex;flex-wrap:nowrap;gap:6px;margin:8px 0 4px;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
-.rank .met button{flex:none;font:inherit;font-weight:700;font-size:.85rem;border:1px solid #e3d5bd;border-radius:999px;background:#fff;padding:8px 12px;min-height:44px;cursor:pointer;color:var(--ink)} /* AUDITORIA 2026-12-07 (BAJA 12): táctil 44 px */
-.rank .metdesc{font-size:.78rem;color:#6f6156;line-height:1.35;margin:2px 0 4px}
+/* UI-1203 (punto 7): «Agrupar por» en rejilla 3×4 sin scroll horizontal — las 12 píldoras se ven a la vez a 1280 y a 390. Sustituye a E1 (2026-12-06), que las ponía en una sola fila con scroll. La definición del criterio activo sigue en .metdesc y en el hover de cada píldora (data-tip). */
+.rank .met{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 4px;overflow:visible} /* SERIE (2026-12-07): rejilla 4×3 en vez de 3×4 (DESVIACIÓN frente a UI-1203, que la verificó 3×4): 3 filas en vez de 4, mismo alto de píldora (44 px); sonda en vivo: las 12 caben sin desbordar (peor caso «Atendidas» con 5,3 px de holgura por lado) */
+.rank .met button{width:100%;min-width:0;white-space:nowrap;font:inherit;font-weight:700;font-size:.8rem;border:1px solid #e3d5bd;border-radius:999px;background:#fff;padding:8px 4px;min-height:44px;cursor:pointer;color:var(--ink)} /* AUDITORIA 2026-12-07 (BAJA 12): táctil 44 px */
+.rank .met .metw{display:block;min-width:0}
+.rank .metdesc{font-size:.78rem;color:#6f6156;line-height:1.35;margin:2px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} /* SERIE (2026-12-07): una sola línea con ellipsis (antes 3 líneas, ~51 px): el texto completo sigue en el hover de la píldora activa (data-tip, misma fuente) */
 .rank .met button.on{background:var(--accent);border-color:#e36d1f;color:#fff}
 .rk{display:flex;align-items:center;gap:8px;border-top:2px dashed #ecd6b6;padding:4px 0;cursor:pointer}
 .rk:hover{background:#fff1de}
@@ -2052,20 +2062,26 @@ body:has(#diag:not([hidden])) #linea{display:none!important} /* AUDITORIA 2026-1
 .diag .tabs .masMenu button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:.85rem;padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--ink)}
 .diag .tabs .masMenu button:hover{background:#fdf3e3}
 .diag .tabs .masMenu button.on{background:var(--accent);color:#fff}
+/* JERARQUÍA (2026-12-07): el menú «Más ▾» abierto es absoluto y tapaba el aviso «El mes lleva…» (lo primero tras las pestañas). Reservar su alto (5 botones ≈ 164 px + aire) empuja el contenido y nada queda tapado. SERIE (2026-12-07): el !important gana al margin en línea de los <p> de cada pestaña (margin:0 0 4px), que anulaba la reserva; reserva 184 px = menú medido 175 px + 4 px de separación + 5 px de aire (con 176 px quedaban 3 px de solape, 630 px²). */
+.diag .tabs:has(details.mas[open]) + *{margin-top:184px!important}
 .cardq{border:3px solid var(--edge);border-radius:14px;padding:8px 10px;margin:6px 0;background:#fff;display:flex;gap:10px;align-items:flex-start}
 .cardq .ic{font-size:1.6rem;flex:none;width:36px;text-align:center}
 .cardq b{display:block;line-height:1.15}.cardq p{margin:2px 0;font-size:.9rem;line-height:1.25}
+/* JERARQUÍA (2026-12-07): en las tarjetas SOS la campaña va por debajo del nombre (12 px/600 gris), no con su mismo peso. En los KPIs del Mando, etiqueta (13 px) y cifra (18 px/800) separadas. */
+.cardq .sosCamp{font-size:12px;font-weight:600;color:#6f6156}
+.diag .kpiLab{font-size:13px;font-weight:600;color:#6f6156}
+.diag .kpiVal{font-size:18px;font-weight:800;line-height:1.15}
 .cardq .ev{font-size:.8rem;opacity:.75}
 .cardq .acc{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .cardq .acc button{font:inherit;font-size:.8rem;font-weight:700;border:2px solid var(--edge);border-radius:10px;background:#fff7ec;padding:0 8px;cursor:pointer;color:var(--ink)}
 .cardq.alta{border-color:#e5534b;background:#fff1ef}.cardq.media{border-color:#f2b632;background:#fffaf0}.cardq.ok{border-color:#3fb56b;background:#f2fbf4}
 .cardq.hecha{opacity:.55}
 /* FRENTE 6 (2026-12-07): tarjetas-lista del Mando: fondo claro + franja lateral de prioridad; filas top 5. */
-.cardq.pln{background:#fffdf7;border-left-width:4px;padding:4px 10px;margin:4px 0}.cardq.pln b{line-height:1.1}.cardq.pln .plnRow{display:flex;gap:8px;align-items:baseline}.cardq.pln .plnRow .ev{flex:1;min-width:0}
+.cardq.pln{background:#fffdf7;border-left-width:4px;padding:4px 10px;margin:4px 0}.cardq.pln b{line-height:1.1}.cardq.pln .plnRow{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap} /* RONDA 3 (N3): la fila meta+evidencia envuelve en vez de desbordar */.cardq.pln .plnRow .ev{flex:1;min-width:0;white-space:normal;overflow:visible;text-overflow:clip} /* RONDA 3b (N3): la evidencia envuelve y se lee completa; la regla .pln .ev (nowrap+ellipsis) la dejaba en una rendija (TMO 2 px a 390) */
 .cardq.pln.alta{border-left-color:#e5534b}
 .cardq.pln.media{border-left-color:#f2b632}
 .cardq.pln.ok{border-left-color:#3fb56b}
-.plnMeta{font-size:.75rem;color:#8a7a68;margin:0;flex:none}
+.plnMeta{font-size:.75rem;color:#8a7a68;margin:0;flex:0 1 auto} /* RONDA 3 (N3): la meta puede encogerse y envolver, antes flex:none la empujaba fuera */
 .plnQue{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 4px}
 .plnQue b{display:inline;font-size:.82rem}
 .plnAccChip{background:#fdf3e3;border:1px solid #e8d6bd;border-radius:999px;padding:1px 9px;font-size:.78rem;font-weight:700;color:#5b4a35;white-space:normal} /* AUDITORIA 2026-12-07 (MEDIA 8): la acción completa se lee en la tarjeta (antes recortada a 32 caracteres); el detalle sigue en «Cómo ›» */
@@ -2095,6 +2111,11 @@ details.plnComo summary{cursor:pointer;font-weight:700;color:#8a7a68;font-size:.
 body:has(#diag:not([hidden])) .logro,body:has(#card:not([hidden])) .logro,body:has(#panelFiltros:not([hidden])) .logro{display:none!important} /* AUDITORIA 2026-12-07 (MEDIA 4): el aviso se oculta mientras haya un panel abierto (ficha, Mando, hoja Filtros); con #rank abierto sigue visible (lo verifica el harness aviso) */
 @media (min-width:701px) and (max-width:1624px){.logro{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--barH,46px) + 20px + var(--lineaH,105px) + 30px);max-width:420px}} /* a menos de 1280 px la esquina no cabe junto a la línea (760 px): centrado por encima de ella */
 @media (max-width:700px){.logro{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--barH,46px) + 20px + var(--lineaH,109px) + 8px);width:calc(100% - 24px);max-width:calc(100% - 24px);display:flex;align-items:center;gap:6px}.logro .avt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}} /* AUDITORIA 2026-12-07 (MEDIA 4): en móvil una sola línea justo por encima de la línea de tiempo (109 px a 390 px) */ /* en móvil, centrado por encima de la línea (más alta porque sus controles se parten) y ancho completo para que el texto no lo estire a 260 px de alto; con la píldora minimizada queda por encima de ella */ /* P9-fix H1b: el banner vive dentro de .hud (pointer-events:none) y heredaba none: sus botones ◀ ⏸ ▶ eran incliquables con ratón; sin esto ni el clic de Playwright ni el de un humano llega al botón */
+@media (max-width:700px){.toast{bottom:calc(var(--barH,46px) + 20px + var(--lineaH,109px) + 8px + 62px + 8px)}} /* RONDA 3 (N1/N2): en móvil el toast va por encima del banner .logro (62 px), no solo de #linea */
+@media (max-width:700px){#diag .notaPlanes{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}} /* RONDA 3 (N4): la nota «Planes armados…» a una línea con ellipsis en móvil */
+@media (max-width:700px){.diag .lvl{font-size:.75rem;gap:4px;margin-left:6px}.diag .lvl .xp{width:32px}} /* RONDA 3 (N4): línea «Supervisor nivel · XP» compacta en móvil */
+@media (max-width:700px){.cardq.pln{padding:2px 10px;margin:2px 0}} /* RONDA 3 (N4): tarjetas del Plan compactas en móvil para que quepa una más */
+@media (max-width:700px){.cardq.pln .plnRow .ev{flex:1 1 100%}} /* RONDA 3c (N3): en móvil la evidencia salta a su propia línea a ancho completo; con flex:1 (basis 0%) se quedaba junto a la meta en una rendija de 2–88 px y 4 tarjetas desbordaban */
 .logro.entra{animation:logroIn .4s cubic-bezier(.2,1.6,.5,1)}.logro.sale{opacity:0;transition:opacity .4s}
 @keyframes logroIn{from{opacity:0}to{opacity:1}} /* D-02: antes la entrada escalaba y movía el banner (scale .6, −30 px) y el botón ⏸ se desplazaba ~80 px bajo el dedo: el clic rápido fallaba. Ahora solo funde; los botones están fijos desde el primer cuadro */
 .logro{display:flex;align-items:center;gap:8px}.logro[hidden]{display:none}
@@ -2123,7 +2144,7 @@ body:has(#diag:not([hidden])) .logro,body:has(#card:not([hidden])) .logro,body:h
 .jgQ b{display:block;margin:4px 0 8px}.jgQ button{display:block;width:100%;text-align:left;margin:5px 0;padding:9px 12px;border-radius:10px;border:2px solid #e8d6b8;background:#fff;font:inherit;cursor:pointer}.jgQ button.bien{background:#d6f5df;border-color:#3fb56b}.jgQ button.mal{background:#ffd9d6;border-color:#e5534b}.jgSel span{display:block;font-size:.82rem;color:#1f9d55;font-weight:700}.jgFin{text-align:center;padding:10px}
 .qr2{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0}.qrcol{flex:1 1 180px;min-width:170px}.qrtit{font-weight:800;font-size:.9rem;margin-bottom:4px}.qmain{font-size:.72rem;color:#1f9d55}.qrimg{display:flex;justify-content:center;margin:6px 0}.cod{font-size:1.6rem;font-weight:800;letter-spacing:.12em;background:#fff;border:3px dashed #e0a13d;border-radius:12px;margin:6px 0;padding:2px}
 .ed{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ed label{display:flex;flex-direction:column;font-size:.75rem;font-weight:700}.ed select{font:inherit;font-size:.85rem;border:2px solid var(--edge);border-radius:8px}
-body.asesor .bar,body.asesor .legend,body.asesor #bLeyenda,body.asesor #chipSup,body.asesor #chipMon,body.asesor .chip select,body.asesor #coach{display:none!important}
+body.asesor .bar,body.asesor #chipSup,body.asesor #chipMon,body.asesor .chip select,body.asesor #coach{display:none!important}
 body.asesor .card{left:auto;right:12px;width:min(380px,calc(100% - 24px))}
 @media (max-width:700px){body.asesor .card{top:auto;bottom:8px;right:8px;left:8px;width:auto;max-height:62%}}
 .ftabs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;padding-bottom:2px;scrollbar-width:none}.ftabs::-webkit-scrollbar{display:none}
@@ -2145,7 +2166,6 @@ body:not(.asesor) .card .masMenu{position:absolute;top:calc(100% + 4px);right:0;
 body:not(.asesor) .card .masMenu button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:.85rem;padding:7px 10px;border-radius:8px;cursor:pointer;color:var(--ink)}
 body:not(.asesor) .card .masMenu button:hover{background:#fdf3e3}
 body:not(.asesor) .card .masMenu button.on{background:var(--accent);color:#fff}
-body:not(.asesor) .card .masMenu .avin{margin:4px 6px 6px}
 .urgT{font-weight:800;font-size:.85rem;margin:6px 0 4px}
 .urgC{display:grid;grid-template-columns:1fr auto;gap:1px 10px;align-items:center;width:100%;text-align:left;background:#fff;border:1px solid #ead9c3;border-radius:12px;padding:8px 10px;margin:6px 0;font:inherit;cursor:pointer}
 .urgC .urgN{font-size:.88rem;font-weight:700}
@@ -2170,13 +2190,12 @@ body:not(.asesor) .card .masMenu .avin{margin:4px 6px 6px}
 .tipT th{font-size:.68rem;text-align:left;color:#8a7a6a;border-bottom:1px solid #ead9c3;padding:2px 4px}
 .tipT td{padding:3px 4px;border-bottom:1px dashed #f0e2cf;text-align:left}
 .tipT td:nth-child(2),.tipT td:nth-child(3){text-align:right;white-space:nowrap}
-body:not(.asesor) #card .acc{position:sticky;bottom:0;display:flex;gap:6px;background:var(--paper);border-top:1px solid #ead9c3;padding:8px 0 2px;margin-top:16px;z-index:5}
-body:not(.asesor) #card{padding-bottom:56px} /* FRENTE 7 (2026-12-07, detalle Claude): el enlace «Ver todas sus cifras ›» quedaba tapado por la barra fija Ubicar/Reconocer (medida 39 px; el enlace solo la libraba por 8 px). El padding-bottom del alto de la barra (+ aire) deja el enlace visible y clicable al bajar al fondo, sin tapar nada más. Solo vista gerente: la vista asesor no tiene barra fija. */
-body:not(.asesor) #card .acc .mini{flex:1}
-body:not(.asesor) #card .masAcc{position:relative;flex:1}
-body:not(.asesor) #card .masAcc summary{list-style:none;font:inherit;font-size:.8rem;font-weight:700;border:2px solid var(--edge);border-radius:10px;background:#fff;padding:2px 8px;cursor:pointer;text-align:center}
-body:not(.asesor) #card .masAcc summary::-webkit-details-marker{display:none}
-body:not(.asesor) #card .masAcc .masMenu{top:auto;bottom:calc(100% + 6px)}
+body:not(.asesor) #card .acc{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:6px;background:var(--paper);border-top:1px solid #ead9c3;padding:8px 0 2px;margin-top:16px;z-index:5}
+body:not(.asesor) #card{padding-bottom:120px} /* FRENTE 7 (2026-12-07, detalle Claude): el enlace «Ver todas sus cifras ›» quedaba tapado por la barra fija Ubicar/Reconocer (medida 39 px; el enlace solo la libraba por 8 px). El padding-bottom del alto de la barra (+ aire) deja el enlace visible y clicable al bajar al fondo, sin tapar nada más. Solo vista gerente: la vista asesor no tiene barra fija. UI-1203 (5): la barra ahora tiene 2 filas (botones 44 px + avatar). */
+body:not(.asesor) #card .acc>.mini{flex:1 1 0;min-width:0;min-height:44px;padding:8px 10px;margin-top:0;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+body:not(.asesor) #card .acc .avin{flex:1 1 100%;display:flex;gap:6px;margin-top:0}
+body:not(.asesor) #card .acc .avin input{flex:1;min-width:0}
+body:not(.asesor) #card .acc .avin .mini{flex:none}
 .mini4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0}.mini4 div{background:#fff;border:2px solid #f1e4d2;border-radius:10px;padding:3px;text-align:center}.mini4 small{display:block;font-size:.66rem;opacity:.7}.mini4 b{font-size:.95rem}
 .meta1{background:#fff3c4;border:2px solid #f2b632;border-radius:10px;padding:5px 8px;font-size:.85rem;margin:4px 0}
 .mt{background:#fff;border:2px solid #f1e4d2;border-radius:12px;padding:6px 8px;margin:6px 0}.mt1{display:flex;justify-content:space-between;gap:6px;font-size:.88rem}.mt1 small{opacity:.65;font-size:.7rem;text-align:right}.mt2{font-size:.78rem;margin-top:2px}.mt3{font-size:.82rem;margin-top:3px;line-height:1.3}
@@ -2242,10 +2261,11 @@ body.asesor #qb-personaje .eBar{position:static!important;box-shadow:none}
 /* B6: el globo del coach no tapa los rótulos del piso (el mismo mensaje ya vive en la hoja como guía) */
 body.asesor .habla{display:none!important}
 .chip.apoyo{background:#b3261e;border-color:#8f1d17;box-shadow:0 4px 0 #7a1712;color:#fff;cursor:pointer} /* ESTRES 2026-12-07 (B6): blanco sobre #e5534b era 3,7:1 con texto de 11 px (mínimo 4,5:1); sobre #b3261e es 6,5:1 */.chip.apoyo .k{opacity:.9}.chip.apoyo.cero{background:#1e7a3c;border-color:#14663a;box-shadow:0 4px 0 #0f4d2c} /* B6 (mismo chip en estado cero): blanco sobre #3fb56b era 2,6:1; sobre #1e7a3c es 5,4:1 */
-.rank .lab{font-size:.7rem;font-weight:700;opacity:.6;text-transform:uppercase;margin-top:12px}
+.rank .lab{font-size:.7rem;font-weight:700;opacity:.6;text-transform:uppercase;margin-top:4px} /* SERIE (2026-12-07): margen 12→4 px para ganar filas visibles */
 .rank .sub.ctx{color:#6f6156}
 /* MIN (2026-12-06, orden Jonathan): panel de grupos minimizable sin desenfocar */
-#rank h3{padding-right:64px} /* el título no corre bajo los dos botones del encabezado */
+#rank h3{padding-right:64px;font-size:1.2rem;margin:0} /* el título no corre bajo los dos botones del encabezado */ /* SERIE (2026-12-07): 1.2rem y sin margen inferior (antes 1.3rem + 2 px) para ganar filas visibles */
+#rank{padding-top:10px;padding-bottom:10px} /* SERIE (2026-12-07): 10 px verticales en vez de 12 (solo #rank; #mis no se toca) para ganar filas visibles */
 #rank .min{position:absolute;right:52px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer;color:var(--ink);padding:2px 8px}
 #rank.min{width:auto;max-width:calc(100% - 24px);padding:8px 12px;overflow:visible;max-height:none!important}
 #rank.min .minbar{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;min-height:34px}
@@ -2258,27 +2278,34 @@ body.conLinea #rank.min{bottom:calc(var(--barH,46px) + 94px)!important}} /* con 
    del grupo (el tono claro de GRUPOS[].piso) y texto oscuro; el estado activo
    lleva un anillo del color del grupo (el blanco sobre el color sólido no
    llegaba a 4.5:1 de contraste). */
-.qd{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 4px}
-.qd .q{font:inherit;border:1px solid;border-radius:12px;padding:2px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.05;color:var(--ink)}
-.qd .q b{font-size:1.05rem}.qd .q span{font-size:1.15rem;font-weight:800}.qd .q small{font-size:.58rem;opacity:.75;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qd{display:flex;gap:6px;margin:4px 0 2px} /* JERARQUÍA (2026-12-07): los 5 grupos como chips de una fila (~32 px) en vez de botones grandes en columna */ /* SERIE (2026-12-07): margen 12→4 px arriba y 4→2 px abajo para ganar filas visibles; los chips siguen en 32 px */
+.qd .q{flex:1;min-width:0;font:inherit;border:1px solid;border-radius:999px;padding:5px 4px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px;line-height:1.1;color:var(--ink);min-height:32px}
+.qd .q b{font-size:.95rem}.qd .q span{font-size:.95rem;font-weight:800}.qd .q small{font-size:.68rem;opacity:.75;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qd .q.vacio{opacity:.35}
 .qd .gA{border-color:#3fb56b;background:#bfe8c9}.qd .gA.on{box-shadow:0 0 0 2px #3fb56b}.qd .gB{border-color:#3d8bfd;background:#c9ddff}.qd .gB.on{box-shadow:0 0 0 2px #3d8bfd}.qd .gC{border-color:#f2b632;background:#ffe6a8}.qd .gC.on{box-shadow:0 0 0 2px #f2b632}.qd .gD{border-color:#e5534b;background:#ffc4bf}.qd .gD.on{box-shadow:0 0 0 2px #e5534b}.qd .gE{border-color:#a99c90;background:#e6ddd2}.qd .gE.on{box-shadow:0 0 0 2px #a99c90}
 .gcrit{border-left:5px solid;background:#fff;border-radius:6px;padding:4px 8px;font-size:.78rem;margin:4px 0}
-/* E1: encabezado de grupo sin banda sólida — punto de color + texto oscuro y
-   conteo en pastilla gris (el blanco sobre el color sólido no llegaba a 4.5:1). */
-.gh2{color:var(--ink);border-radius:8px;padding:2px 8px 2px 0;margin:12px 0 2px;font-size:.82rem;font-weight:700;display:flex;gap:6px;align-items:center}.gh2 .gdot{width:12px;height:12px;border-radius:50%;flex:none}.gh2 span{margin-left:auto;background:#efe6d6;color:#6f6156;border-radius:8px;padding:0 6px}
-.rk2{display:flex;align-items:center;gap:6px;padding:3px 4px;border-bottom:1px solid #f1e4d2;cursor:pointer;border-radius:6px}.rk2:hover{background:#fff1de}.rk2.sel{background:#ffe3c9;outline:2px solid #ff8a3d}
+/* JERARQUÍA (2026-12-07): encabezado de grupo = banda (fondo tenue del color
+   del grupo + borde izquierdo de 4 px), 15 px/700, criterio en 2.ª línea y
+   contador «N asesores» a la derecha. --gcol se fija en línea por grupo.
+   La 1.ª banda lleva .prim (margin-top 8 px): :first-of-type no sirve aquí
+   porque el primer <div> del panel es el .sub de contexto. */
+.gh2{margin:20px -14px 6px;padding:8px 14px;font-size:15px;font-weight:700;color:var(--ink);background:#f7ead2;background:color-mix(in srgb,var(--gcol) 14%,#fff);border-left:4px solid var(--gcol);display:flex;gap:8px;align-items:center}.gh2.prim{margin-top:4px} /* SERIE (2026-12-07): margen 8→4 px antes de la 1.ª banda; la banda misma no se toca */.gh2 .gh2t{flex:1;min-width:0}.gh2 .crit{display:block;font-size:11.5px;font-weight:600;color:#5c4f45}.gh2 .cnt{flex:none;font-size:13px;font-weight:700;background:#fff;color:#6f6156;border-radius:8px;padding:0 6px}
+/* JERARQUÍA (2026-12-07): encabezado de columnas una sola vez. Dice «Cifra»
+   y no «NS»: en C/D la derecha es la métrica de la alerta, no el NS. */
+.rkhead{display:flex;justify-content:space-between;gap:6px;padding:0 4px;margin:0;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6f6156} /* SERIE (2026-12-07): margen 2→0 px para ganar filas visibles */
+.rk2{display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid #f1e4d2;cursor:pointer;border-radius:6px}.rk2:hover{background:#fff1de}.rk2.sel{background:#ffe3c9;outline:2px solid #ff8a3d}
 .rk2 .dot{width:10px;height:10px;border-radius:50%;flex:none}.rk2.gA .dot{background:#3fb56b}.rk2.gB .dot{background:#3d8bfd}.rk2.gC .dot{background:#f2b632}.rk2.gD .dot{background:#e5534b}.rk2.gE .dot{background:#a99c90}
-.rk2 .nm{flex:1;min-width:0;font-weight:600;font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* E1: el motivo del grupo en gris medio; rojo solo en el grupo D (apoyo
-   prioritario), donde el valor sí incumple la meta. */
-.rk2 .nm small{display:block;font-size:.68rem;color:#6f6156;font-weight:600;white-space:normal}.rk2.gD .nm small{color:#b5473f}.rk2 .vl{font-weight:800;font-size:.86rem}
+.rk2 .nm{flex:1;min-width:0;font-weight:600;font-size:13.5px;text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/* E1: el motivo del grupo en gris medio; rojo solo en el grupo D (apoyo
+   prioritario), donde el valor sí incumple la meta. JERARQUÍA: el motivo en
+   gris oscuro en C (#8a5a00) y en rojo solo en D; la sublínea sube a 11.5 px. */
+.rk2 .nm small{display:block;font-size:11.5px;color:#6f6156;font-weight:600;white-space:normal}.rk2.gC .nm small{color:#8a5a00}.rk2.gD .nm small{color:#b5473f}.rk2 .vl{font-weight:700;font-size:13.5px;min-width:56px;text-align:right}
 .edsec{grid-column:1/-1;font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#b7791f;border-bottom:2px solid #f1e4d2;margin-top:6px}
 .rt{background:#fff;border:2px solid #f1e4d2;border-radius:12px;padding:6px 8px;margin:6px 0}.rt1{display:flex;justify-content:space-between;gap:6px;align-items:center}.rt p{margin:4px 0;font-size:.86rem}
 .nueva{background:#fff7ec;border:2px dashed #e0a13d;border-radius:12px;padding:6px 8px;margin:6px 0}.nueva summary{font-weight:800;cursor:pointer}
 .ed input,.ed textarea{font:inherit;font-size:.85rem;border:2px solid var(--edge);border-radius:8px;padding:2px 6px}
 .linea{position:fixed;z-index:4;left:50%;transform:translateX(-50%);bottom:calc(var(--barH,46px) + 20px);width:min(760px,calc(100% - 24px));background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:6px 12px 2px;box-shadow:0 4px 0 #d6b386}.linea[hidden]{display:none}
-/* D-03: cuando la línea de tiempo está visible, el panel #rank se acorta para no taparla (antes la cubría y los 4 marcadores eran incliquables a 390/1024). La línea mide 55 px + 20 px de aire sobre la barra; el panel se recorta 72 px más, así su borde inferior queda ~19 px por encima de la línea en cualquier ancho (la --barH se cancela en ambos lados). */
-body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 94px)!important}
+/* D-03: cuando la línea de tiempo está visible, el panel #rank se acorta para no taparla (antes la cubría y los 4 marcadores eran incliquables a 390/1024). La línea mide 55 px + 20 px de aire sobre la barra; el panel se recorta 72 px más, así su borde inferior queda ~8 px por encima de la línea en cualquier ancho (la --barH se cancela en ambos lados). SERIE (2026-12-07): recorte 94→83 px (aire 19→8 px) para ganar filas visibles sin tapar la línea. */
+body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 83px)!important}
 @media (max-width:700px){body.conLinea #rank{bottom:calc(var(--barH,46px) + 94px)!important}}
 .lt{position:relative;height:26px;background:linear-gradient(90deg,#f1dcc0,#fde9d4);border-radius:8px}
 .lt #ltPos{position:absolute;top:-3px;bottom:-3px;width:3px;background:#3b2f2a;border-radius:2px}
@@ -2316,16 +2343,13 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
 .cpMan{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center}.cpMan>div{background:#fff;border-radius:14px;padding:14px;width:min(640px,92vw);display:flex;flex-direction:column;gap:8px}.cpMan textarea{width:100%;height:240px;font:12px monospace}
 :not(.hud)>.chip{background:#eef3fb;border:1px solid #c9d6ea;border-radius:999px;padding:1px 9px;font-size:.78rem;font-weight:700;color:#1d3b66;text-decoration:none}:not(.hud)>.chip i{font-style:normal;font-weight:600;opacity:.75}
 .rkaux{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:6px}.rkaux th{position:sticky;top:0;background:#f4f6fa;text-align:right;padding:4px 5px;font-weight:800;font-size:.72rem;border-bottom:2px solid #d6dde8}.rkaux th:nth-child(2),.rkaux td:nth-child(2){text-align:left}.rkaux td{text-align:right;padding:3px 5px;border-bottom:1px solid #edf0f5;white-space:nowrap}.rkaux td.n a{font-weight:700;color:#1d3b66;text-decoration:none}.rkaux .bar{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:5px}.rkaux .ex{color:#c4312b;font-weight:800}.rkaux tr.sob td{background:#fff4f3}.rkaux small{opacity:.65}
-.legend{position:fixed;left:12px;bottom:12px;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:4px 10px;font-weight:600;font-size:.85rem;box-shadow:0 4px 0 #d6b386}
-.legend span{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px}
-@media (max-width:1100px){.legend{display:none}.legend.abierta{display:block;bottom:calc(var(--barH,46px) + 58px);max-width:calc(100% - 24px)}#bLeyenda{display:block}} /* M20: en móvil la leyenda se despliega con botón en vez de no existir */
 /* barra superior: indicador con selector y filtros agrupados en una sola tarjeta */
 .hud{gap:8px;align-items:stretch}.hud>.chip{min-height:52px;padding:6px 12px;box-sizing:border-box}
 .chip.kpi select{border:0;background:transparent;padding:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;opacity:.8;cursor:pointer;max-width:170px;width:100%;min-width:0}
 .chip.kpi .v small{font-size:.7rem;opacity:.65;margin-left:5px;font-weight:700}
 .chip.filtros{flex:1 1 auto;min-width:0;gap:0;padding:4px 6px}.chip.filtros .f{flex:1 1 0;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:0 9px}.chip.filtros .f+.f{border-left:2px dashed var(--edge)}.chip.filtros .f:nth-child(1){flex:1 1 140px}.chip.filtros .f:nth-child(2){flex:1 1 240px}.chip.filtros .f:nth-child(3){flex:1 1 200px} /* D-01: Jefe directo (el DOM es Periodo/Campaña/Jefe/Buscar/Reloj; la fusión había puesto aquí la base de Buscar) · P4-2 (2026-12-06): 160→200 px para que «🌐 Todos los jefes» no se corte */.chip.filtros .f:nth-child(4){flex:1 1 200px} /* D-01: Buscar (era 172 px, la base de Reloj) */.chip.filtros .f:nth-child(5){flex:1 1 172px} /* D-01: Reloj 160→172 px: «EN VIVO HASTA LAS 12:45» quedaba cortada 5 px a 390 px */.chip.filtros #chipBuscar{overflow:visible}.chip.filtros .f .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip.filtros select{width:100%;min-width:0;max-width:170px}#fCampana{max-width:none}/* N1: el nombre de campaña no se trunca (BRADESCARD ASISTENCIAS (27) cabe) */@media (min-width:701px){#fJefe{max-width:320px}.chip.filtros .f:has(#fJefe){flex:2 1 280px}} /* AUDITORIA 2026-12-07 (BAJA 10): el campo del jefe crece el doble que los demás (su .f de 256 px era el tope, no el max-width); el select llega a 320 px y «Jefe 07 (10)» cabe entero */ /* P4-2: el select de Jefe no se corta en «Todos los j…» (los topes de 128/150 px lo truncaban); en móvil (hoja Filtros) sigue max-width:none */.chip.filtros .f .v{font-size:1rem}.filaReloj{display:flex;align-items:center;gap:6px}#rangoBox:not([hidden]){display:flex;flex-direction:column;gap:2px}#rangoBox .flRango{text-align:center;font-size:.7rem;opacity:.7;line-height:1}
-@media (max-width:1500px){.chip.title .tt{display:none}.chip.filtros select{max-width:128px}#chipSup .meter{display:none}.hud>.chip{padding:4px 9px}.chip.filtros .f{padding:0 7px}.chip.kpi .v small{font-size:.62rem}.chip .v{font-size:1.05rem}} /* M18: la referencia de meta del KPI ya no se oculta ≤1500 px, solo se compacta */
+@media (max-width:1500px){.chip.title .tt{display:none}.chip.filtros select{max-width:128px}#chipSup .meter{display:none}.hud>.chip{padding:4px 9px}.chip.filtros .f{padding:0 7px}.chip.kpi .v small{font-size:11px}.chip .v{font-size:1.05rem}} /* M18: la referencia de meta del KPI ya no se oculta ≤1500 px, solo se compacta */
 @media (max-width:1340px){.chip.title{font-size:0}.chip.title::before{content:"☎";font-size:1.2rem}.chip.kpi .meter{width:46px}.chip.kpi select{max-width:150px}.chip.filtros select{max-width:150px}#fCampana{max-width:230px}#chipApoyo .k{font-size:.66rem}.hud>.chip{flex:none}} /* F-W1 C2: a ≤1340 los chips no se encogen (se solapaban y truncaban: «NIVEL DE SERVIC…», «SUPERVISOR HOY 🪙 10» sobre «Nv 3»): conservan su ancho y bajan a segunda fila */
 @media (min-width:701px) and (max-width:1500px){.hud{flex-wrap:wrap}.chip.filtros{flex:1 1 100%;order:5}}
 @media (min-width:1501px){ /* BOTONES-JEFE (a): área superior en UNA sola fila a 1920 px: todo compacto, sin quitar información */
@@ -2337,7 +2361,7 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
   .chip.title .tt{display:none}
   .chip.kpi select{max-width:120px}
   .chip.kpi .meter{width:44px}
-  .chip.kpi .v small{font-size:.62rem}
+  .chip.kpi .v small{font-size:11px} /* JERARQUÍA: «meta 90%» de ~10 px a 11 px */
   #kAmbito{font-size:.62rem!important}
   .chip.sello .v{font-size:.78rem}
   .chip.sup .meter{display:none}
@@ -2357,8 +2381,6 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
   .chip.nota{font-size:.75rem;max-width:200px;overflow:hidden}
   .chip.nota span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
-.legend{max-width:360px;line-height:1.5;font-size:.78rem}.legend .tip{font-size:.75rem;opacity:.8}.legend span{margin-left:6px}
-#bLeyenda{display:none;position:fixed;left:12px;bottom:calc(var(--barH,46px) + 12px);z-index:20;font:inherit;font-weight:700;font-size:.85rem;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:4px 10px;box-shadow:0 4px 0 #d6b386;cursor:pointer;color:var(--ink)}
 @media (max-width:700px){
   .chip .meter{display:none}
   .qd .q small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.1} /* B10: a 390 px «Apoyo prioritario» se parte en dos líneas en vez de truncarse */
@@ -2377,7 +2399,7 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
   .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent 99%);mask-image:linear-gradient(90deg,#000 88%,transparent 99%)}.tabs button{flex:none;padding:3px 8px}#diagTabs>button .ct{display:none} /* AUDITORIA 2026-12-07 (MEDIA 6): sin los contadores las 4 pestañas caben a 390 px (los conteos siguen dentro de cada pestaña y en escritorio) */ /* AUDITORIA 2026-12-07 (MEDIA 6): el fundido avisa que hay más pestañas */
 }
 /* P1 · iPhone vista gerente (Claude P1-1..P1-4; orden Jonathan 18:43) */
-#bFiltros{display:none} /* solo móvil: el botón Filtros solo existe en móvil; ⋯ (bMas) también abre «Más» en escritorio desde P2 */
+#bFiltros{display:none} /* solo móvil: el botón Filtros solo existe en móvil */
 #chipApoyo .kc,#bCentrar .kc{display:none} /* etiqueta corta solo en móvil */
 @media (max-width:700px){
   .hud{gap:6px}
@@ -2385,14 +2407,10 @@ body.conLinea #rank{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) -
   .hud>#chipSello,.hud>#chipSup,.hud>#chipSinDato,.hud>#chipNotaSem,.hud>#chipFiltros{display:none} /* P1-1a/b: el resto vive en la hoja «Filtros» */
   #bFiltros{display:flex}
   #chipApoyo .kl{display:none}#chipApoyo .kc{display:inline} /* P1-1a: «🆘 Apoyo» cabe junto a NS */
-  .bar{gap:6px;-webkit-mask-image:none;mask-image:none} /* P1-1c: la fila 4+Más cabe sin deslizar; sin desvanecido */
+  .bar{gap:6px;-webkit-mask-image:none;mask-image:none} /* P1-1c: la fila cabe sin deslizar; sin desvanecido */
   .bar button{padding:5px 6px}
   .bar .badge{display:none} /* P1-1c: el conteo de Mando vive dentro de su panel; en la barra no cabe */
-  .bar button:not(.prim):not(#bMas),.bar select{display:none} /* P1-1c: el resto va en «Más ⋯» */
-  .bar.mas{flex-wrap:wrap;overflow-y:auto;overflow-x:hidden;max-height:38vh}
-  .bar.mas button:not(.prim):not(#bMas){display:flex}
-  .bar.mas select{display:block}
-  #bMas{display:flex}
+  .bar button:not(.prim),.bar select{display:none} /* P1-1c: en móvil solo se ven los botones .prim de la barra */
   .habla:not(.dock){left:50%!important;top:calc(var(--hudB,95px) + 8px)!important;transform:translateX(-50%)!important;animation:none;max-width:min(320px,calc(100% - 16px));font-size:.8rem;z-index:14} /* P1-1d: el globo ya no tapa el centro del piso; arriba, chico */
 }
 #panelFiltros{position:fixed;left:8px;right:8px;top:calc(var(--hudB,95px) + 4px);z-index:45;background:var(--paper);border:3px solid var(--edge);border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.3);padding:10px;max-height:calc(100% - var(--hudB,95px) - var(--barH,47px) - 40px);overflow-y:auto}
@@ -2439,10 +2457,11 @@ body.sin-abierto #burbujas .habla{display:none!important} /* P4-1: con el panel 
 .tienda2{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:6px 0 10px}.tienda2 .obj{background:#fff;border:2px solid #ead7bb;border-radius:12px;padding:6px;text-align:center;font-size:.75rem}.tienda2 .obj .oi{font-size:28px}.tienda2 .obj small{display:block;color:#8a7a6a;font-size:.66rem}.tienda2 .obj.tuyo{border-color:#3fb56b;background:#eefaf1}.tienda2 .obj.no{opacity:.55}.tienda2 .obj button{margin-top:4px}.mon{color:#c98a00}
 .sw{display:flex;flex-wrap:wrap;gap:5px;margin:3px 0 6px}.sw button{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #d6c3a8;cursor:pointer;padding:0}.sw button.on{box-shadow:0 0 0 3px #ff8a3d}
 .qq{display:inline-block;min-width:1.3em;text-align:center;border-radius:6px;color:#fff;font-size:.75rem;padding:0 4px;background:#999}.qq.gA{background:#3fb56b}.qq.gB{background:#3d8bfd}.qq.gC{background:#f2b632}.qq.gD{background:#e5534b}
-.qmini{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 8px}.qmini span{border-radius:8px;padding:4px;font-size:.8rem;text-align:center;color:#fff}.qmini small{display:block;font-size:.62rem;opacity:.9;line-height:1.1}.qmini .gA{background:#3fb56b}.qmini .gB{background:#3d8bfd}.qmini .gC{background:#f2b632}.qmini .gD{background:#e5534b}
+.qmini{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:4px 0 8px}.qmini span{border-radius:8px;padding:4px;font-size:.8rem;text-align:center;color:#fff}.qmini small{display:block;font-size:11px;opacity:.9;line-height:1.1} /* JERARQUÍA (5d): subtextos de las cajas A/B/C/D de ~10 px a 11 px */.qmini .gA{background:#3fb56b}.qmini .gB{background:#3d8bfd}.qmini .gC{background:#f2b632}.qmini .gD{background:#e5534b}
 
 /* celular (vista general): un panel a la vez, a lo ancho, sin encimarse */
 @media (max-width:700px){body:not(.asesor) .mis,body:not(.asesor) .card,body:not(.asesor) .diag{left:6px!important;right:6px!important;width:auto!important;transform:none!important;top:auto!important;bottom:calc(var(--barH,46px) + 14px)!important;max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - 30px)!important;padding:10px 10px;border-radius:16px;z-index:12}
+@media (max-width:700px){body:not(.asesor) .diag{padding:8px 10px}} /* RONDA 3 (N4): 4 px menos de relleno vertical del panel en móvil */
 body:not(.asesor) .ftabs{flex-wrap:wrap;overflow-x:visible}body:not(.asesor) .ftabs button{flex:1 1 auto} /* F-W3 C3: las 8 pestañas se ven sin deslizar */
 body:not(.asesor) .card .x,body:not(.asesor) .mis .x,body:not(.asesor) .diag .x{position:sticky;top:0;float:right;z-index:2;background:var(--paper);border-radius:50%;width:34px;height:34px}}
 .kxH{background:#14324f;color:#fff;border-radius:12px;padding:8px 12px;margin:6px 0}.kxH small{display:block;font-size:.74rem;opacity:.85;margin-top:2px}.kxSem{background:#fff;border:2px solid #f0c27a;border-radius:12px;padding:8px 10px;margin:6px 0}.kxSem small{display:block;font-size:.76rem;margin-top:4px}.kxT{font-weight:800;font-size:.85rem}.kxBar{height:12px;background:#eee2d0;border-radius:6px;overflow:hidden;margin:6px 0}.kxBar u{display:block;height:100%;background:linear-gradient(90deg,#3fb56b,#2a9d8f)}.kxN{display:flex;justify-content:space-between;gap:6px;font-size:.8rem;flex-wrap:wrap}
@@ -2477,6 +2496,11 @@ body:not(.asesor) .card .x,body:not(.asesor) .mis .x,body:not(.asesor) .diag .x{
 .rkJ{margin-top:12px;background:#fffaf0;border:2px solid #f0c27a;border-radius:14px;padding:8px 10px}.rkAmb{display:flex;gap:4px;margin:6px 0}.rkAmb button{flex:1;font:inherit;font-weight:700;font-size:.8rem;border:2px solid var(--edge);border-radius:10px;background:#fff;padding:3px;cursor:pointer}.rkAmb button.on{background:#0B1F3A;color:#fff;border-color:#0B1F3A}
 .camBtn{width:100%;font:inherit;font-weight:800;font-size:.9rem;border:0;border-radius:12px;padding:9px;cursor:pointer;color:#fff;background:linear-gradient(90deg,#00B3B8,#3fb56b);box-shadow:0 3px 0 #1f7a6a}
 .camino.gamer{background:linear-gradient(180deg,#2a1350,#5b2a9a 40%,#fff6e5 40.1%)}.gmCuerpo{max-width:620px;margin:0 auto;padding:10px 12px 30px;display:grid;gap:10px}
+/* JERARQUÍA (6): el estado vacío (0 jugadores) con más presencia visual: icono y título grandes, centrado. El texto y la lógica no cambian. */
+.gamer .gmVacio{padding:22px 18px;text-align:center;flex-direction:column;align-items:center;gap:4px}
+.gamer .gmVacio .ic{font-size:2.6rem;width:auto}
+.gamer .gmVacio b{font-size:1.15rem}
+.gamer .gmVacio p{font-size:.95rem}
 .gmPodio{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:8px;color:#fff;text-align:center}.gmP{display:grid;justify-items:center;gap:2px;padding:8px 4px;border-radius:14px 14px 0 0;background:#ffffff22}.gmP1{min-height:130px;background:#ffbe0b55}.gmP2{min-height:105px}.gmP3{min-height:90px}.gmP i,.gmL i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;border:3px solid #fff;font-size:.8rem}.gmP small{font-size:.72rem;opacity:.9}.gmP span{font-size:1.5rem}
 .gmYo{background:#0B1F3A;color:#fff;border-radius:12px;padding:8px 12px;font-size:.88rem}.gmYo small{opacity:.8}.gmAcc{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gmF{flex-wrap:nowrap!important;overflow-x:auto}.gmF button{flex:none!important;font-size:.76rem!important}
 .gmL{list-style:none;margin:0;padding:0;background:#fff;border-radius:14px;border:2px solid #e9d9bf}.gmL li{display:flex;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px dashed #ead7bb}.gmL li.yo{background:#e6fbfb;outline:2px solid #00B3B8}.gmL li.cero{opacity:.55}.gmL i{width:30px;height:30px;border-width:2px;font-size:.68rem;flex:none}.gmN{flex:1;min-width:0}.gmN b{font-size:.86rem}.gmN small{display:block;font-size:.68rem;color:#7a6a5a}.gmN small.gmC{display:inline;margin-left:4px}.gmL li{padding:5px 8px!important}.gmN .pgBar{display:block;height:7px;margin:3px 0;background:#efe2cf}.gmD{text-align:right;display:grid;font-size:.8rem}.gmD small{font-size:.68rem;color:#7a6a5a;white-space:nowrap}.gmBtn{margin-top:6px;background:linear-gradient(90deg,#7b2cbf,#3a86ff)!important;box-shadow:0 3px 0 #4a1a7a!important}
@@ -2620,14 +2644,10 @@ html.tema-navidad .chip.title {
 <div class="dueloBanner" id="dueloBanner" hidden role="status" aria-live="polite"></div>
 <div class="coach" id="coach" hidden><div class="av"><img id="coachPj" src="personajes/lina_senala.webp" alt="" width="52" height="60"></div><div><b id="coachT">Tip del coach</b><p id="coachTxt"></p></div><button class="x" id="coachX" aria-label="Cerrar tip">✕</button></div>
 <div class="toast" id="toast">Cargando el piso…</div>
-<div class="legend" id="legend"><div class="tip">💡 Toca una sala (baño, comedor, capacitación, faltaron hoy, jornada cumplida) para ver su información</div><span style="background:#3fb56b"></span>Disponible<span style="background:#3d8bfd"></span>Llamada<span style="background:#e5534b"></span>Larga<span style="background:#f2b632"></span>Poscierre<span style="background:#a99c90"></span>Pausa<span style="background:#38a3c6"></span>Baño<span style="background:#e36d1f"></span>Comida<span style="background:#7b2cbf"></span>Capacitación<span style="background:#d63384"></span>Emisión<span style="background:#cfc6bb"></span>Fuera de turno<span style="background:#8a8178"></span>Faltó hoy<span style="background:#2a9d8f"></span>Jornada cumplida</div>
-<button id="bLeyenda" title="Mostrar la leyenda de estados">🎨 Leyenda</button>
 <nav class="bar">
-  <button id="bCentrar" class="prim" title="Regresa a ver todo el piso" aria-label="Regresa a ver todo el piso">🗺️</button>
-  <button id="bProy" class="prim" title="Recorre a cada asesor en la TV de la pared (para pantallas del piso)">📺 Modo TV</button>
+  <div class="vistaSwitch" role="group" aria-label="Vista del piso"><button id="bCentrar" class="prim" title="Vista general: todo el piso" aria-label="Vista general: todo el piso" aria-pressed="true">🗺 General</button><button id="bProy" class="prim" title="Recorre a cada asesor en la TV de la pared (para pantallas del piso)" aria-pressed="false">📺 Modo TV</button></div>
   <button id="bGamer" class="prim" title="Zona gamer: niveles, XP, ligas y progreso de todos">🕹️ Zona gamer</button>
-  <button id="bCopia" class="solo-mas" title="Copiar el enlace de este piso">🔗 Copiar enlace</button>
-  <button id="bMas" type="button" title="Más acciones" aria-label="Más acciones">⋯</button>
+  <button id="bCopia" class="prim" title="Copiar el enlace de este piso">🔗 Copiar enlace</button>
 </nav>
 <script>
 (function(){
@@ -3114,7 +3134,7 @@ function crearAgente(a,x,z,colorZona){
 
 /* ---------- layout: islas por cartera ---------- */
 var islaDe={},ISLAS=[],PLAN_ISLAS=null,DESB=null;
-function verDesbloq(){if(DESB)DESB.grupos.forEach(function(g){g.visible=!((enfoque.camp||MANDO.jefe)&&enfoque.formar)})} /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */
+function verDesbloq(){if(DESB)DESB.grupos.forEach(function(g){g.visible=!((enfoque.camp||MANDO.jefe))})} /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */
 /* Objetos por isla + confeti cuando una isla SUBE de nivel respecto al último
    corte visto en este navegador (al recargar o al actualizarse los datos). */
 var NIV_KEY='piso.islas.niveles';
@@ -3392,7 +3412,7 @@ function gamerAbrir(){var o=MODO_ASESOR&&YO>=0?agentes[YO]:null,c=$('gamer');if(
   if(top.length)h+='<div class="gmPodio">'+[1,0,2].map(function(k){var x=top[k];if(!x)return '<div></div>';return '<div class="gmP gmP'+(k+1)+'"><i style="background:'+camColor(x.o)+'">'+esc(camIni(x.o))+'</i><b>'+esc(nom1(x.o))+'</b><small>'+x.N.ic+' Nv '+x.N.n+' · '+x.xp+' XP</small><span>'+['🥇','🥈','🥉'][k]+'</span></div>'}).join('')+'</div>';
   if(o&&yo>=0){var Y=T[yo];h+='<div class="gmYo">Tú: <b>#'+(yo+1)+'</b> de '+T.length+' · '+Y.N.ic+' Nivel '+Y.N.n+' '+Y.N.nom+' · <b>'+Y.xp+' XP</b> · '+LIGAS[Y.lg][1]+' '+LIGAS[Y.lg][0]+(Y.r>1?' · 🔥 '+Y.r+' días':'')+(Y.N.sig?'<br><small>Te faltan '+(Y.N.hasta-Y.xp)+' XP para '+Y.N.sig+'</small>':'')+'</div>'}
   h+='<div class="gmAcc"><button class="camBtn" data-gmc>🗺️ Camino de niveles</button><button class="camBtn" data-gml>🎲 Jugar: solo, en grupo o contra bots</button>'+(RED.ok===false?'':'<button class="camBtn" data-gmv>👥 Jugar En vivo (en línea)</button>')+'</div>';
-  if(!jug.length&&!o){h+='<div class="cardq"><div class="ic">🎮</div><div><b>Aún nadie juega en este periodo</b><p>Los asesores juegan desde su teléfono: escanean su QR (ficha → 📱 Código / QR) y entran a 🎮 Juegos. Cada juego da XP y 🪙 para su tienda; aquí verás el ranking en cuanto alguien juegue.</p></div></div>';c.innerHTML=h+'</div>';$('gmX').onclick=function(){c.hidden=true;if(!MODO_ASESOR){var b=$('dueloBanner');if(b)b.hidden=true}};c.querySelectorAll('[data-gmc]').forEach(function(b){b.onclick=function(){c.hidden=true;caminoAbrir(o)}});c.querySelectorAll('[data-gml]').forEach(function(b){b.onclick=function(){c.hidden=true;jlAbrir()}});return}
+  if(!jug.length&&!o){h+='<div class="cardq gmVacio"><div class="ic">🎮</div><div><b>Aún nadie juega en este periodo</b><p>Los asesores juegan desde su teléfono: escanean su QR (ficha → 📱 Código / QR) y entran a 🎮 Juegos. Cada juego da XP y 🪙 para su tienda; aquí verás el ranking en cuanto alguien juegue.</p></div></div>';c.innerHTML=h+'</div>';$('gmX').onclick=function(){c.hidden=true;if(!MODO_ASESOR){var b=$('dueloBanner');if(b)b.hidden=true}};c.querySelectorAll('[data-gmc]').forEach(function(b){b.onclick=function(){c.hidden=true;caminoAbrir(o)}});c.querySelectorAll('[data-gml]').forEach(function(b){b.onclick=function(){c.hidden=true;jlAbrir()}});return}
   if(!o)T=jug.length?jug:T;
   h+='<div class="ftabs gmF"><button data-gmf="""" class="'+(GM_UI.camp?'':'on')+'">Todo el piso</button>'+camps.map(function(k){return '<button data-gmf="'+esc(k)+'" class="'+(GM_UI.camp===k?'on':'')+'">'+esc(k)+'</button>'}).join('')+'</div>';
   h+='<div class="ftabs gmF">'+[['xp','⭐ XP total'],['sem','📅 Esta semana'],['liga','🏟️ Liga'],['racha','🔥 Racha']].map(function(x){return '<button data-gmo="'+x[0]+'" class="'+(GM_UI.ord===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>';
@@ -3632,9 +3652,13 @@ function tarjetaTV(o){
   g.fillStyle='#ff8a3d';g.fillRect(0,0,W,12);
   g.fillStyle='#fff';g.font='800 64px "Baloo 2"';g.fillText(nomTVcorto(o),36,86);
   g.fillStyle='#9fb3d1';g.font='600 32px "Baloo 2"';g.fillText((a.campana_dominante||'')+' · '+(proy.i+1)+' de '+(proy.lista||agentes).length,36,128);
-  var kp=[['Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'% · #'+rN.r+' de '+rN.n:'sin dato',colNSMeta(o)],['TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+' · #'+rT.r+' de '+rT.n:'sin dato',colTMO(o,med)],['Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+' · #'+rA.r+' de '+rA.n:'sin dato',colAT(o,med)]];
-  kp.forEach(function(k,i){var x=36+i*325;g.fillStyle='#1f3157';g.fillRect(x,150,305,150);g.fillStyle='#9fb3d1';g.font='600 26px "Baloo 2"';g.fillText(k[0],x+16,186);g.fillStyle=k[3];g.font='800 48px "Baloo 2"';g.fillText(k[1],x+16,240);g.fillStyle='#9fb3d1';g.font='600 22px "Baloo 2"';g.fillText(k[2],x+16,278)});
-  g.fillStyle='#ffd166';g.font='700 30px "Baloo 2"';var fr='💡 '+fraseTV(o);g.fillText(fr.length>64?fr.slice(0,63).trim()+'…':fr,36,380);
+  var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0];
+  g.fillStyle=G.col;var qtxt=G.k+' · '+G.nom;g.font='800 30px "Baloo 2"';var qw=g.measureText(qtxt).width+36;g.fillRect(W-36-qw,40,qw,52);g.fillStyle='#fff';g.fillText(qtxt,W-36-qw+18,76);
+  var kp=[['Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'% · #'+rN.r+' de '+rN.n+' · verde ≥ 90%':'sin dato',colNSMeta(o)],['TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+' · #'+rT.r+' de '+rT.n:'sin dato',colTMO(o,med)],['Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+' · #'+rA.r+' de '+rA.n:'sin dato',colAT(o,med)]];
+  kp.forEach(function(k,i){var x=36+i*325;g.fillStyle='#1f3157';g.fillRect(x,150,305,150);g.fillStyle='#9fb3d1';g.font='600 26px "Baloo 2"';g.fillText(k[0],x+16,186);g.fillStyle=k[3];g.font='800 48px "Baloo 2"';g.fillText(k[1],x+16,240);g.fillStyle='#9fb3d1';var fs=22;g.font='600 '+fs+'px "Baloo 2"';while(g.measureText(k[2]).width>273&&fs>14){fs--;g.font='600 '+fs+'px "Baloo 2"'}g.fillText(k[2],x+16,278)}); /* JERARQUÍA (7): el sub de NS creció con «· verde ≥ 90%» y a 22 px se salía de su caja (305 px) sobre la de TMO: se achica solo lo necesario para caber */
+  g.fillStyle='#ffd166';g.font='700 30px "Baloo 2"';var fr=urgenteTV(o);g.fillText(fr.length>64?fr.slice(0,63).trim()+'…':fr,36,380);
+  var F=grupoDe(o)==='E'?null:tvFyD(o);
+  if(F){g.fillStyle='#fff';g.font='600 26px "Baloo 2"';var fd='💪 '+F.f+'  |  🔧 '+F.d;g.fillText(fd.length>72?fd.slice(0,71).trim()+'…':fd,36,432);}
   t.needsUpdate=true;
 }
 function avanzarProy(){var L=proy.lista||agentes;if(!L.length)return;
@@ -3688,15 +3712,18 @@ function tarjetaEquipoTV(camp,eq){
   t.needsUpdate=true;
 }
 function tarjetaProyHTML(o){
-  var med=medTV(o),a=o.a,rN=rankCamp(o,'ns',true),rT=rankCamp(o,'tmo_seg',false),rA=rankCamp(o,'atendidas',true);
+  var med=medTV(o),a=o.a,G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],rN=rankCamp(o,'ns',true),rT=rankCamp(o,'tmo_seg',false),rA=rankCamp(o,'atendidas',true);
+  var esE=G.k==='E',rk=function(r){return esE?'':' · #'+r.r+' de '+r.n};
   var fila=function(lab,val,sub,col){return '<div class="proyKpi"><span class="pkLab">'+lab+'</span><b style="color:'+col+'">'+val+'</b><span class="pkMed">'+sub+'</span></div>'};
+  var F=esE?null:tvFyD(o);
   return '<div class="proyHead"><span>📺 Proyección</span><span class="proyIdx">'+(proy.i+1)+' / '+(proy.lista||agentes).length+'</span></div>'+
-  '<div class="proyNom">'+esc(nomTVcorto(o))+' <small>· '+esc(a.campana_dominante||'')+'</small></div>'+
+  '<div class="proyNom">'+esc(nomTVcorto(o))+' <small>· '+esc(a.campana_dominante||'')+'</small> <span class="proyGrupo" style="background:'+colOscuro(G.col)+';border:2px solid '+G.col+'">'+G.k+' · '+esc(G.nom)+'</span></div>'+
   '<div class="proyKpis">'+
-  fila('Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'% · #'+rN.r+' de '+rN.n:'sin dato',colOscuro(colNSMeta(o)))+
-  fila('TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+' · #'+rT.r+' de '+rT.n:'sin dato',colOscuro(colTMO(o,med)))+
-  fila('Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+' · #'+rA.r+' de '+rA.n:'sin dato',colOscuro(colAT(o,med)))+
-  '</div><div class="proyFrase">💡 '+esc(fraseTV(o))+'</div>'+
+  fila('Nivel de servicio',a.ns!=null?String(a.ns)+'%':'—',a.ns!=null&&med.ns!=null?'mediana '+n1(med.ns)+'%'+rk(rN)+' · verde ≥ 90% (meta)':'sin dato',colOscuro(colNSMeta(o)))+
+  fila('TMO',mmss(a.tmo_seg),a.tmo_seg!=null&&med.tmo!=null?'mediana '+mmss(med.tmo)+rk(rT):'sin dato',colOscuro(colTMO(o,med)))+
+  fila('Atendidas',fmt(a.atendidas),a.atendidas!=null&&med.at!=null?'mediana '+fmt(Math.round(med.at))+rk(rA):'sin dato',colOscuro(colAT(o,med)))+
+  '</div><div class="proyFrase">'+esc(urgenteTV(o))+'</div>'+
+  (esE?'':'<div class="proyFyD"><div class="pfF">💪 Lo mejor: '+esc(F.f||'—')+'</div><div class="pfD">🔧 A mejorar: '+esc(F.d||'—')+'</div></div>')+
   '<div class="proyCtl"><button data-act="prev" title="Anterior">⏮</button><button data-act="pausa" title="'+(proy.pausa?'Seguir':'Pausar')+'">'+(proy.pausa?'▶':'⏸')+'</button><button data-act="sig" title="Siguiente">⏭</button><button data-act="vel" title="Velocidad">⏩ '+proy.vel+'×</button><button data-act="cerrar" class="cerrar">✕ Detener</button></div>';
 }
 function tarjetaEquipoHTML(camp,eq){
@@ -3716,11 +3743,11 @@ $('proy').addEventListener('click',function(e){var b=e.target.closest?e.target.c
   if(a==='sig'){proy.t=0;avanzarProy();return}});
 function setProy(on){
   proy.on=on;proy.t=0;proy.pausa=false;proy.vel=1;proy.equipo=false;document.body.classList.toggle('tv',on);
-  var b=$('bProy');if(b){b.classList.toggle('on',on);b.textContent=on?'⏹ Detener':'📺 Modo TV'}
+  var b=$('bProy');if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}var g=$('bCentrar');if(g){g.classList.toggle('on',!on);g.setAttribute('aria-pressed',!on?'true':'false')}
   $('proy').hidden=!on;
   if(!on)spot.visible=false;
   letreros.forEach(function(l){l.visible=!on});
-  if(on){TV_PREV={camp:enfoque.camp,f:foco.clone(),z:zoomObj,ficha:fichaVista.i,tab:fichaVista.tab};proy.lista=AG().slice();if(!proy.lista.length)proy.lista=agentes.slice();proy.i=0;$('card').hidden=true;$('mis').hidden=true;cargarHist().catch(function(){});mostrarProy()}else{agentes.forEach(function(o){o.flecha.visible=false});var pv=TV_PREV;TV_PREV=null;if(pv){if(pv.camp!==enfoque.camp)enfocarCampana(pv.camp);foco.copy(pv.f);zoomObj=pv.z;if(pv.ficha>=0){fichaVista.tab=pv.tab||'resumen';ficha(pv.ficha)}}else{foco.set(0,0,0);zoomObj=1}pintarTV()}
+  if(on){TV_PREV={camp:enfoque.camp,f:foco.clone(),z:zoomObj,ficha:fichaVista.i,tab:fichaVista.tab};proy.lista=AG().slice();if(!proy.lista.length)proy.lista=agentes.slice();proy.i=0;$('card').hidden=true;$('mis').hidden=true;cargarHist().catch(function(){});cargarAux().then(function(){if(proy.on)mostrarProy()}).catch(function(){});mostrarProy()}else{agentes.forEach(function(o){o.flecha.visible=false});var pv=TV_PREV;TV_PREV=null;if(pv){if(pv.camp!==enfoque.camp)enfocarCampana(pv.camp);foco.copy(pv.f);zoomObj=pv.z;if(pv.ficha>=0){fichaVista.tab=pv.tab||'resumen';ficha(pv.ficha)}}else{foco.set(0,0,0);zoomObj=1}pintarTV()}
 }
 
 /* ---------- FICHA DEL ASESOR: desglose completo (como la versión anterior) ----------
@@ -4005,7 +4032,7 @@ function horaUsual(){USUAL.__ok=1;return fetch('datos/indice.json',{cache:'no-st
 function etqRango(){if(PERIODO.k==='semana')return PERIODO.etq;var r=rangoPeriodo(),u=ultimoDiaDatos();return PERIODO.etq+' ('+fechaCorta(r[0])+' – '+fechaCorta(r[1])+')'+(u&&u<r[1]?' · datos hasta '+fechaCorta(u):'')} /* M31: en semana la etiqueta ya trae el rango cortado; F-W1 E7: en mes se declara hasta dónde llegan los datos */
 function topAux(campo,n){return AG().map(function(o){var x=auxDe(o),m=campo==='aux'?x.aux:x[campo][0];return {i:agentes.indexOf(o),min:m,veces:campo==='aux'?x.bano[1]+x.comida[1]+x.pausa[1]:x[campo][1],dias:x.dias}}).filter(function(x){return x.min>0}).sort(function(a,b){return b.min-a.min}).slice(0,n||12)}
 function filasAux(L,met){if(!L.length)return '<p class="sub">Sin registros de este tipo en el periodo.</p>';var abu=L.filter(function(x){var k=met==='com'?'comida':met==='ban'?'bano':'aux',D=diasAux(agentes[x.i]);return D.length>=3&&D.filter(function(d){return d[k]>META_AUX[k][0]}).length/D.length>=.5&&D.reduce(function(t,d){return t+d[k]},0)/D.length>META_AUX[k][0]});var mx=L[0].min,C={A:'#3fb56b',B:'#3d8bfd',C:'#f2b632',D:'#e5534b'};
-  return (abu.length?'<div class="plan">🚨 <b>Abuso frecuente</b> (arriba de la meta la mitad de los días o más): '+abu.map(function(x){var o=agentes[x.i];return '<b>'+(o.a.nombre||o.a.login).split(' ').slice(0,2).join(' ')+'</b>'}).join(', ')+'</div>':'')+(met==='com'?'<p class="sub">👆 Toca un asesor para ver su calendario de comida día por día (qué días se pasó y cuánto usó).</p>':'<p class="sub">👆 Toca un asesor para ver sus días y su plan para entrar en meta.</p>')+L.map(function(x){var o=agentes[x.i],g=met?CORTES[met].g(o):'';return '<div class="fr" data-i="'+x.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+x.dias+' día(s) · '+x.veces+(x.veces===1?' vez':' veces')+(function(){var k=met==='com'?'comida':met==='ban'?'bano':'aux',L2=diasAux(o),n=L2.filter(function(d){return d[k]>META_AUX[k][0]}).length;return n?' · <b style="color:#e5484d">⚠ '+n+' de '+L2.length+' días arriba</b>':''})()+(met==='com'?' · ver calendario ›':' · ver días ›')+'</small></span><span class="gp">'+(g&&g!=='E'?'<b class="qq" style="background:'+C[g]+'">'+g+'</b> ':'')+Math.round(x.min)+' min/día<i class="cerca" style="width:'+Math.round(x.min/mx*100)+'%;background:'+(C[g]||'#3d8bfd')+'"></i></span></div>'+(met==='com'?'<div class="calComDet" data-cal="'+x.i+'" hidden></div>':'')}).join('')}
+  return (abu.length?'<div class="plan">🚨 <b>Abuso frecuente</b> (arriba de la meta la mitad de los días o más)<div class="abusoChips">'+abu.map(function(x){var o=agentes[x.i];return '<span class="abChip">'+esc(nombrePanel(o))+'</span>'}).join('')+'</div></div>':'')+(met==='com'?'<p class="sub">👆 Toca un asesor para ver su calendario de comida día por día (qué días se pasó y cuánto usó).</p>':'<p class="sub">👆 Toca un asesor para ver sus días y su plan para entrar en meta.</p>')+L.map(function(x){var o=agentes[x.i],g=met?CORTES[met].g(o):'';return '<div class="fr" data-i="'+x.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · '+x.dias+' día(s) · '+x.veces+(x.veces===1?' vez':' veces')+(function(){var k=met==='com'?'comida':met==='ban'?'bano':'aux',L2=diasAux(o),n=L2.filter(function(d){return d[k]>META_AUX[k][0]}).length;return n?' · <b style="color:#e5484d">⚠ '+n+' de '+L2.length+' días arriba</b>':''})()+(met==='com'?' · ver calendario ›':' · ver días ›')+'</small></span><span class="gp">'+(g&&g!=='E'?'<b class="qq" style="background:'+C[g]+'">'+g+'</b> ':'')+Math.round(x.min)+' min/día<i class="cerca" style="width:'+Math.round(x.min/mx*100)+'%;background:'+(C[g]||'#3d8bfd')+'"></i></span></div>'+(met==='com'?'<div class="calComDet" data-cal="'+x.i+'" hidden></div>':'')}).join('')}
 function repartoQ(met){var c={A:0,B:0,C:0,D:0};AG().forEach(function(o){var g=CORTES[met].g(o);if(c[g]!=null)c[g]++});
   return '<div class="qmini">'+['A','B','C','D'].map(function(k,i){return '<span class="g'+k+'"><b>'+k+'</b> '+c[k]+'<small>'+CORTES[met].c[i]+'</small></span>'}).join('')+'</div>'}
 var REF={bano:20,comida:60,pausa:30}; /* minutos al día: referencias propuestas */
@@ -4013,7 +4040,7 @@ function panelSala(sala){
   var p=$('mis');SALA_ABIERTA=sala;
   if(!AUX){p.innerHTML='<p class="sub">Cargando auxiliares del periodo…</p>';p.hidden=false;cargarAux().then(function(){panelSala(sala)}).catch(function(){AUX={L:{},dias:[]};panelSala(sala)});return}
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button>',amb=enfoque.camp||'todo el piso';
-  var cab='<div class="sub">'+amb+' · '+etqRango()+'<br>Promedio por día trabajado · cambia con el selector de Periodo</div>';
+  var cab='<div class="sub salaCab">'+amb+' · '+etqRango()+'<br>Promedio por día trabajado · cambia con el selector de Periodo</div>';
   if(sala==='bano'){h+='<h3>🚻 Baños y auxiliares</h3>'+cab+'<h4>Auxiliares totales (baño + comida + no disponible)</h4>'+repartoQ('aux')+filasAux(topAux('aux',10),'aux')+
     '<h4>🚻 Baño</h4>'+repartoQ('ban')+filasAux(topAux('bano',8),'ban')+'<h4>⏸ No disponible y otros · ref. '+REF.pausa+' min/día</h4>'+filasAux(topAux('pausa',8))}
   if(sala==='comedor'){h+='<h3>🍔 Comedor</h3>'+cab+'<h4>Quién usa más comida</h4>'+repartoQ('com')+filasAux(topAux('comida',15),'com');
@@ -4303,16 +4330,16 @@ function kardexHtml(o){var K=kardexDe(o),p=plantDe(o),D=K.dias,tol=JORN.tol;
   /* P2-A1 · W7 §3.2: conciliación horas de jornada vs minutos conectado. */
   h+='<div class="sub">Minutos conectado vs horas de jornada: la diferencia es tiempo sin llamada ni auxiliar. <button class="mini" data-irtab="aux">Ver en Auxiliares ›</button></div>';
   return h}
-/* FICHA F4: credencialHtml ya no se usa — la ficha de gerente usa el
-   encabezado compacto (.fHead) y la línea ⚠ de plantillaAviso(); se conserva
-   por si se revierte el rediseño. */
+/* CREDENCIAL (ronda 3, orden Jonathan 2026-12-07): credencialHtml vuelve a usarse
+   en la ficha de gerente (Resumen, antes de plantillaAviso()); FICHA F4 la había
+   quitado en favor del encabezado compacto (.fHead) y la línea ⚠ de plantillaAviso(). */
 function credencialHtml(o){var a=o.aVivo||o.a,p=plantDe(o),G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0],jp=juegoDe(o).pts||0;
   /* M6: la plantilla HC y la campaña dominante en vivo discrepan en 39/67 asesores.
      La ficha muestra la campaña real (dominante por llamadas) y, si la plantilla
      dice otra, lo declara en vez de dejar dos carteras contradiciéndose en silencio. */
   var cartDif=p&&p.cartera&&a.campana_dominante&&String(p.cartera).trim().toUpperCase()!==String(a.campana_dominante).trim().toUpperCase();
   var f=function(k,v){return v&&v!=='Sin definir'&&v!=='No considerar'?'<div><small>'+k+'</small><b>'+esc(v)+'</b></div>':''};
-  return '<div class="cred"><div class="credTop"><div class="credAv">'+((a.nombre||'?').split(' ').map(function(w){return w[0]}).slice(0,2).join(''))+'</div><div><div class="credN">'+esc(a.nombre||a.login)+'</div><div class="credE">'+(p&&p.emp&&p.emp!=='-'?'No. empleado <b>'+esc(p.emp)+'</b>':'Aún no aparece en la plantilla (HC)')+'</div></div></div>'+
+  return '<div class="cred"><div class="credTop"><div class="credAv">'+((a.nombre||'?').split(' ').map(function(w){return w[0]}).slice(0,2).join(''))+'</div><div><div class="credN">'+esc(a.nombre?tituloCaso(a.nombre):'Sin nombre ('+(a.login||'—')+')')+'</div><div class="credE">'+(p&&p.emp&&p.emp!=='-'?'No. empleado <b>'+esc(p.emp)+'</b>':'Aún no aparece en la plantilla (HC)')+'</div></div></div>'+
     '<div class="credG">'+f('Puesto',p&&p.puesto)+f('Turno',p&&p.turno)+f('Campaña',a.campana_dominante||o.isla)+f('Cartera (plantilla)',p&&p.cartera)+f('Jefe directo',p&&p.jefe)+f('Coordinador',p&&p.coord)+f('Usuario',(a.login||'').split('@')[0])+
     '<div><small>Grupo</small><b'+tipBtn('grupo','Grupo general','Tú: '+(G.letra||G.k)+' · '+G.nom+'.')+'>'+(G.letra||G.k)+' · '+G.nom+'</b></div><div><small>Insignias</small><b><button class="mini" data-irtab="insignias"'+tipBtn('conteo-insignias','Insignias',(function(){var gi=grupoKPI(o,'ins');return 'Tú: ★ '+logros(a).length+(gi==='E'?' · sin muestra':gi&&NOM_KPI[gi]?' · '+NOM_KPI[gi]:'')+'.'})())+'>★ '+logros(a).length+' ›</button></b></div><div><small>Puntos de juego</small><b>🎮 '+jp+'</b></div></div></div>'+
     (cartDif?'<div class="sub">⚠ La plantilla (HC) la registra en «'+esc(p.cartera)+'», distinta de su campaña actual <b>'+esc(a.campana_dominante)+'</b> (la de más llamadas en el periodo). La ficha compara contra su campaña actual.</div>':'')}
@@ -4937,7 +4964,7 @@ function fichaHojaB(i){
       med=medianaTmoCampana(o),fs=filaSemana(a),
       fch=DATA&&DATA.actualizadoISO?DATA.actualizadoISO:'',
       sello=fch?('📅 Datos del '+ +fch.slice(8,10)+' '+MESES[+fch.slice(5,7)-1].slice(0,3)+' · '+fch.slice(11,16)+' · '+PERIODO.etq):'';
-    var h='<button class="x qb-x" aria-label="Cerrar">✕</button><h3>'+esc(a.nombre||a.login)+'</h3><div class="sub">'+esc(a.campana_dominante||o.isla||'')+' · <b>'+PERIODO.etq+'</b>'+(G?' · '+(G.letra||G.k)+' · '+esc(G.nom):'')+'</div>'+
+    var h='<button class="x qb-x" aria-label="Cerrar">✕</button><h3>'+esc(nombrePanel(o))+'</h3><div class="sub">'+esc(a.campana_dominante||o.isla||'')+' · <b>'+PERIODO.etq+'</b>'+(G?' · '+(G.letra||G.k)+' · '+esc(G.nom):'')+'</div>'+
       (sello?'<div class="sub qb-sello">'+sello+'</div>':'')+
       (fs&&fs.ns!=null?'<div class="qb-semana">📆 Esta semana: NS <b>'+n1(fs.ns)+'%</b> · TMO <b>'+mmss(fs.tmo_seg)+'</b> · <b>'+fmt(fs.atendidas)+'</b> atendidas</div>':'')+
       '<div class="qb-stick"><div class="qb-hero">'+
@@ -5007,10 +5034,10 @@ function ficha(i){
        Números · Más ▾ (Kárdex, Auxiliares, TMO, Metas, Insignias y Retro en
        Más; Retro no estaba entre las 8 que contó Claude). */
     var ef=estadoFicha(o),masAct=['kardex','aux','tmo','metas','insignias','retro'].indexOf(fichaVista.tab)>=0;
-    h+='<div class="fHead"><h3>'+esc(a.nombre||a.login)+'</h3><div class="fSub">'+esc(nomCorto(a.campana_dominante||o.isla))+' · '+(G.letra||G.k)+' · '+esc(G.nom)+' · ★ '+logros(a).length+' · '+esc((a.login||'').split('@')[0])+'</div><div class="fEstado'+(ef.c==='mal'?' mal':'')+'"><span class="dot" style="background:'+(ACT.ok?ESTADOS[o.estado]:'#9aa0a6')+'"></span>'+esc(ef.t)+'</div></div>'+
+    h+='<div class="fHead"><h3>'+esc(nombrePanel(o))+'</h3><div class="fSub">'+esc(nomCorto(a.campana_dominante||o.isla))+' · '+(G.letra||G.k)+' · '+esc(G.nom)+' · ★ '+logros(a).length+' · '+esc((a.login||'').split('@')[0])+'</div><div class="fEstado'+(ef.c==='mal'?' mal':'')+'"><span class="dot" style="background:'+(ACT.ok?ESTADOS[o.estado]:'#9aa0a6')+'"></span>'+esc(ef.t)+'</div></div>'+
     '<div class="ftabs">'+[['resumen','📋 Resumen'],['plan','📋 Plan'],['numeros','📊 Números']].map(function(t){return '<button data-ft="'+t[0]+'" class="'+(fichaVista.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'<details class="mas'+(masAct?' on':'')+'"><summary>Más ▾</summary><div class="masMenu">'+tabs.filter(function(t){return ['kardex','aux','tmo','metas','insignias','retro'].indexOf(t[0])>=0}).map(function(t){return '<button data-ft="'+t[0]+'" class="'+(fichaVista.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div></details></div>';
   } else {
-    h+='<h3>'+(a.nombre||a.login)+'</h3><div class="sub">'+(a.campana_dominante||o.isla||'')+' · <b'+tipBtn('periodo','Periodo')+'>'+PERIODO.etq+'</b></div>'+
+    h+='<h3>'+esc(nombrePanel(o))+'</h3><div class="sub">'+(a.campana_dominante||o.isla||'')+' · <b'+tipBtn('periodo','Periodo')+'>'+PERIODO.etq+'</b></div>'+
     ((o.aVivo||o.a).soloSemana&&PERIODO.k==='mes'?'<div class="sub">Sin datos de mes — sí tiene semana y actividad del día.</div>':'')+
     (ACT.ok&&o.real?'<div class="ev"'+tipBtn('estado-vivo','Estado en vivo')+'>'+NOM_EST[o.estado]+' desde las '+hhmm(o.real[1])+' · '+Math.round(o.real[2]/60)+' min (Agent Activity)'+(ACT.dia&&ACT.dia!==hoyCDMX().iso?' · '+fechaCorta(ACT.dia)+(ACT.dia===ayerISO()?' (ayer)':' (día anterior)')+(esDiaParcial(ACT.dia)?' · día parcial':''):'')+(vivoAgotado()?' · último estado conocido a las '+hhmm(ACT.fin):'')+'</div>':'')+'<div class="tags"><span class="tag" style="background:'+G.col+'"'+tipBtn('calificacion-letra','Calificación por indicador')+'>'/* F-W1 E13: el estado trae su fecha: sin ella, «desde las 12:42» se leía como si fuera de hoy */+(G.letra||G.k)+' · '+G.nom+'</span><span class="tag" style="background:'+(ACT.ok?ESTADOS[o.estado]:'#9aa0a6')+'">'+(ACT.ok?NOM_EST[o.estado]:'Cargando…')+'</span>' /* F-W1b B3: sin ACT aún no hay estado real (estadoDe inventa uno pseudoaleatorio): se muestra «Cargando…» hasta que llega la actividad */+(mentor?'<span class="tag" style="background:#7b2cbf">🦸 Mentor</span>':'')+'<span class="tag" style="background:#e0a13d">★ '+logros(a).length+'</span></div>'+
     '<div class="ftabs">'+tabs.map(function(t,j){var sep=LUDICO[t[0]]&&!tabs.slice(0,j).some(function(u){return LUDICO[u[0]]});return (sep?'<span class="ftsep">🎮 Mi juego</span>':'')+'<button data-ft="'+t[0]+'" class="'+(fichaVista.tab===t[0]?'on':'')+(LUDICO[t[0]]?' lud':'')+'">'+t[1]+'</button>'}).join('')+'</div>';
@@ -5028,7 +5055,8 @@ function ficha(i){
     if(MODO_ASESOR)h+=guiaPj('lina','saluda','¡Hola, <b>'+esc(nom1(o))+'</b>! Así vas · <b>'+PERIODO.etq+'</b>');
     if(MODO_ASESOR&&PLANT&&esCodigo(o)&&!plantDe(o))h+='<div class="sub">Tu nombre aparece como código ('+esc(a.nombre||a.login)+') porque la plantilla (HC) no trae tu nombre registrado. Pídele a tu supervisor que lo actualice.</div>'; /* F-W1 C4: no se inventa un nombre; se declara que falta el dato */
     if(!PLANT)cargarPlant().then(function(){if(fichaVista.i===i&&fichaVista.tab==='resumen')ficha(i)});
-    if(!MODO_ASESOR){ /* FICHA F4 (A + B): sin tarjeta azul; Lo urgente + línea P1 */
+    if(!MODO_ASESOR){ /* CREDENCIAL (ronda 3, orden Jonathan 2026-12-07): la tarjeta azul vuelve arriba del Resumen, como antes del rediseño F4; Lo urgente + línea P1 quedan debajo */
+      h+=credencialHtml(o);
       h+=plantillaAviso(o);
       h+=urgenteHtml(o);
       h+=p1LineaHtml(o);
@@ -5042,9 +5070,10 @@ function ficha(i){
   }
   if(T==='numeros'){
     if(poco)h+='<div class="sub">⚠ Sin muestra para calificar: lleva <b>'+(a.atendidas||0)+' atendidas</b> en el periodo (mín. 20). Sus cifras se muestran, pero su lugar en campaña y sus insignias aparecen cuando complete 20 atendidas.</div>';
-    h+=kv('Atendidas','<b>'+fmt(a.atendidas)+'</b>',a.atendidas!=null?['atendidas',sufTu(o,'at',fmt(a.atendidas))]:'atendidas')+kv('Demoradas (> 20 s)',fmt(a.demoradas),a.demoradas!=null?['demoradas','Tú: '+fmt(a.demoradas)+'.']:'demoradas')+kv('Nivel de servicio','<b>'+pct(a.ns)+'</b>',a.ns!=null?['ns',sufTu(o,'ns',n1(a.ns)+'%')]:'ns')+kv('% espera > 20 s',pct(a.pct_espera_mayor_20),a.pct_espera_mayor_20!=null?['pct-espera-20','Tú: '+n1(a.pct_espera_mayor_20)+'%.']:'pct-espera-20')+
-     kv('TMO','<b>'+mmss(a.tmo_seg)+'</b> <button class="mini" data-irtab="tmo">Diagnóstico →</button>',a.tmo_seg!=null?['tmo',sufTu(o,'tmo',mmss(a.tmo_seg))]:'tmo')+kv('ASA',a.asa_seg!=null?mmss(a.asa_seg):'<span class="sd">s/d</span>',a.asa_seg!=null?['espera',sufTu(o,'asa',mmss(a.asa_seg))]:'espera')+kv('Espera media',a.espera_media_seg!=null?mmss(a.espera_media_seg):'<span class="sd">s/d</span>')+     kv('NPS',a.nps!=null?'<b>'+(a.nps>0?'+':'')+n1(a.nps)+'</b>':'<span class="sd">s/d</span>',a.nps!=null?['nps',sufTu(o,'nps',(a.nps>0?'+':'')+n1(a.nps))]:'nps')+kv('Encuestas NPS',a.encuestas!=null?fmt(a.encuestas):'<span class="sd">s/d</span>',a.encuestas!=null?['encuestas-nps','Tú: '+fmt(a.encuestas)+' encuestas.']:'encuestas-nps')+
-     kv('Transferidas',a.transferidas!=null?fmt(a.transferidas)+' ('+pct(a.pct_transferencias)+')':'<span class="sd">s/d</span>',a.pct_transferencias!=null?['transferencias',sufTu(o,'trf',n1(a.pct_transferencias)+'%')]:'transferencias')+kv('FCR',a.fcr!=null?pct(a.fcr)+' <small>(n='+fmt(a.fcrN)+')</small>':'<span class="sd">s/d</span>',a.fcr!=null?['fcr',sufTu(o,'fcr',n1(a.fcr)+'%')]:'fcr')+kv('Ocupación',pct(a.ocupacion_pct),'ocupacion');
+    h+='<h4>Volumen</h4>'+kv('Atendidas','<b>'+fmt(a.atendidas)+'</b>',a.atendidas!=null?['atendidas',sufTu(o,'at',fmt(a.atendidas))]:'atendidas')+kv('Demoradas (> 20 s)',fmt(a.demoradas),a.demoradas!=null?['demoradas','Tú: '+fmt(a.demoradas)+'.']:'demoradas')+kv('Nivel de servicio','<b>'+pct(a.ns)+'</b>',a.ns!=null?['ns',sufTu(o,'ns',n1(a.ns)+'%')]:'ns')+kv('% espera > 20 s',pct(a.pct_espera_mayor_20),a.pct_espera_mayor_20!=null?['pct-espera-20','Tú: '+n1(a.pct_espera_mayor_20)+'%.']:'pct-espera-20')+
+     '<h4>Tiempos</h4>'+kv('TMO','<b>'+mmss(a.tmo_seg)+'</b> <button class="mini" data-irtab="tmo">Diagnóstico →</button>',a.tmo_seg!=null?['tmo',sufTu(o,'tmo',mmss(a.tmo_seg))]:'tmo')+kv('ASA',a.asa_seg!=null?mmss(a.asa_seg):'<span class="sd">s/d</span>',a.asa_seg!=null?['espera',sufTu(o,'asa',mmss(a.asa_seg))]:'espera')+kv('Espera media',a.espera_media_seg!=null?mmss(a.espera_media_seg):'<span class="sd">s/d</span>')+kv('Ocupación',pct(a.ocupacion_pct),'ocupacion')+
+     '<h4>Calidad</h4>'+kv('NPS',a.nps!=null?'<b>'+(a.nps>0?'+':'')+n1(a.nps)+'</b>':'<span class="sd">s/d</span>',a.nps!=null?['nps',sufTu(o,'nps',(a.nps>0?'+':'')+n1(a.nps))]:'nps')+kv('Encuestas NPS',a.encuestas!=null?fmt(a.encuestas):'<span class="sd">s/d</span>',a.encuestas!=null?['encuestas-nps','Tú: '+fmt(a.encuestas)+' encuestas.']:'encuestas-nps')+
+     kv('Transferidas',a.transferidas!=null?fmt(a.transferidas)+' ('+pct(a.pct_transferencias)+')':'<span class="sd">s/d</span>',a.pct_transferencias!=null?['transferencias',sufTu(o,'trf',n1(a.pct_transferencias)+'%')]:'transferencias')+kv('FCR',a.fcr!=null?pct(a.fcr)+' <small>(n='+fmt(a.fcrN)+')</small>':'<span class="sd">s/d</span>',a.fcr!=null?['fcr',sufTu(o,'fcr',n1(a.fcr)+'%')]:'fcr');
 
     if(PERIODO.hist)h+='<div class="sub">En periodos pasados el historial trae atendidas, demoradas, NS, TMO y espera; NPS, FCR, transferencias y ocupación solo existen para el mes y la semana en curso.</div>';
     /* P2-A1 · A1/A3/M2: el TMO de arriba es el oficial (todas las llamadas,
@@ -5084,10 +5113,10 @@ function ficha(i){
   if(T==='mascota'){h+=window.MASCOTAS?MASCOTAS.fichaHtml(o,ctxMascota(o)):'<div class="sub">🐾 Mascotas no cargadas (falta el módulo).</div>'}
   if(T==='juegos'){if(RED.ok!==false)h+='<button class="vBtn vivoE" id="bVivo">👥 En vivo con tu equipo <small>Trivia, ahorcado, casos… ¡contra tus compañeros!</small></button>';h+=guiaPj('don_pesos','saluda','Cada juego te enseña algo de la operación y te da 🪙. ¡Hasta '+JUEGO_TOPE+' monedas al día! El <b>Reto real</b> se gana con lo que hiciste en tu turno.')+progresoHtml(o)+juegosHtml(o)+'<div id="dueloBox" class="dueloBox"></div><div id="rkBox">'+rankingHtml(o)+'</div>'}
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
-  h+='</div><div class="acc">'+(MODO_ASESOR?'<button class="mini" id="bUbica">📍 Ubicar en el piso</button>':'<button class="mini" id="bUbica">📍 Ubicar</button><button class="mini" id="bReco">👏 Reconocer</button><details class="masAcc"><summary>⋯</summary><div class="masMenu"><button class="mini" id="bQR">📱 Código / QR</button><button class="mini" id="bVerPj">🎨 Ver personaje</button><div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div></div></details>')+'</div>';
+  h+='</div><div class="acc">'+(MODO_ASESOR?'<button class="mini" id="bUbica">📍 Ubicar en el piso</button>':'<button class="mini" id="bUbica">📍 Ubicar · 👏 Reconocer</button><button class="mini" id="bQR">📱 Código / QR</button><button class="mini" id="bVerPj">🎨 Ver personaje</button><div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div>')+'</div>';
   c.innerHTML=h;c.hidden=false;
   if(MODO_ASESOR){var vs=T==='personaje';if(document.body.classList.contains('vest')!==vs){document.body.classList.toggle('vest',vs);setTimeout(function(){resize();var o3=agentes[YO];if(o3){var wp=new THREE.Vector3();o3.p.getWorldPosition(wp);foco.set(wp.x,1.6,wp.z);zoomObj=vs?ZOOM_VEST:5.5}},50)}}
-  if($('bVerObj'))$('bVerObj').onclick=function(){c.hidden=true;if(enfoque.camp!==o.isla)enfocarCampana(o.isla);setTimeout(function(){if(enfoque.formar&&$('bFormar'))$('bFormar').click();setTimeout(function(){var wp=new THREE.Vector3();o.g.getWorldPosition(wp);foco.set(wp.x,1.2,wp.z);zoomObj=3.2;o.salto=reloj.elapsedTime;emote(o,'🛍️',2.5)},250)},250)};
+  if($('bVerObj'))$('bVerObj').onclick=function(){c.hidden=true;if(enfoque.camp!==o.isla)enfocarCampana(o.isla);setTimeout(function(){setTimeout(function(){var wp=new THREE.Vector3();o.g.getWorldPosition(wp);foco.set(wp.x,1.2,wp.z);zoomObj=3.2;o.salto=reloj.elapsedTime;emote(o,'🛍️',2.5)},250)},250)};
   if(T==='mascota'&&window.MASCOTAS)MASCOTAS.conectarFicha(c,o,ctxMascota(o,{onCambio:function(){marcarMascota(o);ficha(i)}}));
   if(T==='juegos'){montarJuegos(o,$('card'));var cb=$('card').querySelector('[data-camino]');if(cb)cb.onclick=function(){caminoAbrir(o)};var gb=$('card').querySelector('[data-gamer]');if(gb)gb.onclick=function(){gamerAbrir()};var rkc=$('rkBox');if(rkc)montarRanking(rkc,o,function(){rkc.innerHTML=rankingHtml(o);montarRanking(rkc,o,arguments.callee)});if($('bVivo'))$('bVivo').onclick=function(){vInicio()}}
   /* FICHA F4 (B): picar una tarjeta urgente o la línea P1 abre el Plan en ese
@@ -5114,11 +5143,10 @@ function ficha(i){
       var ch=p.querySelector('.plnC .chev');if(ch)ch.textContent=on?'▾':'▸';
     });
   }});
-  if($('bReco'))$('bReco').onclick=function(){var k=o.a.login||o.a.nombre,D=diaActual();if((D.vistos.reconocer||{})[k]){aviso('Ya reconociste hoy a '+(o.a.nombre||'').split(' ')[0]);return}registrar('reconocer',k);o.salto=reloj.elapsedTime;emote(o,'🥰',2.2);aviso('👏 Reconociste a '+(o.a.nombre||o.a.login).split(' ')[0])};
   if($('bQR'))$('bQR').onclick=function(){mostrarQR(o)};
   if($('bVerPj'))$('bVerPj').onclick=function(){window.open(urlVistaSup(o),TGT)};
   if($('bAv'))$('bAv').onclick=function(){var av=leerCodigoAvatar($('inAv').value);if(!av){aviso('⚠ Código de personaje no válido');return}guardarAvatar(o.a.login||o.a.nombre,av);aviso('🎨 Personaje de '+(o.a.nombre||'').split(' ')[0]+' actualizado');setTimeout(function(){location.reload()},900)};
-  $('bUbica').onclick=function(){if(enfoque.camp!==o.isla)enfocarCampana(o.isla);ficha(i);if(enfoque.sel!==o)resaltar(o)};
+  $('bUbica').onclick=function(){if(enfoque.camp!==o.isla)enfocarCampana(o.isla);ficha(i);if(enfoque.sel!==o)resaltar(o);var k=o.a.login||o.a.nombre,D=diaActual();if((D.vistos.reconocer||{})[k]){aviso('Ya reconociste hoy a '+(o.a.nombre||'').split(' ')[0]);return}registrar('reconocer',k);o.salto=reloj.elapsedTime;emote(o,'🥰',2.2);aviso('👏 Reconociste a '+(o.a.nombre||o.a.login).split(' ')[0])};
   if(grupoDe(o)==='D')registrar('fichaD',o.a.login||o.a.nombre);
   if(!MODO_ASESOR)acercarA(o);
 }
@@ -5362,7 +5390,7 @@ function tick(){
      repetición con campaña enfocada, re-formar cuando cambie el conjunto de conectados,
      con throttling (cruzar un múltiplo de 5 min simulados o 30 s reales desde la última
      re-formación) para no re-encuadrar la cámara a cada cambio de estado. */
-  if((enfoque.camp||MANDO.jefe)&&enfoque.formar&&ACT.ok&&ACT.modo!=='vivo'&&__ultRefN!=null){
+  if((enfoque.camp||MANDO.jefe)&&ACT.ok&&ACT.modo!=='vivo'&&__ultRefN!=null){
     var nc=0;agentes.forEach(function(o){if(!o.ausente&&esDelJefe(o,MANDO.jefe)&&(enfoque.camp?o.isla===enfoque.camp:!!MANDO.jefe))nc++}); /* F2: el conjunto formado ya no depende del estado (son todos los del rango): si nc contara solo conectados, diferiría siempre de __ultRefN y re-formaría a cada cruce de throttle. JEFE (frente 3): el gancho también re-forma el staff del jefe */
     if((nc!==__ultRefN||__ultRefN===0)&&(Math.floor(minuto/5)!==Math.floor(__ultRefMin/5)||Date.now()-__ultRefT>30000))ordenarYFormar(); /* OBS-R3 (2026-12-04): con el piso vacío el letrero congelaba la hora de su creación (nc se queda en 0 y el gancho nunca re-formaba). Si __ultRefN es 0 el letrero está visible: re-formar también al cruzar el throttle para que su hora siga al reloj. Con gente el comportamiento no cambia; con lf vacío encuadrar() retorna sin mover la cámara */
   }
@@ -5629,7 +5657,7 @@ var METRICAS={
   ns:{nom:'NS',mejor:'alto',v:function(a){return a.ns},f:function(v){return n1(v)+'%'}},
   at:{nom:'Atendidas',mejor:'alto',v:function(a){return a.atendidas},f:function(v){return fmt(v)}},
   tmo:{nom:'TMO',mejor:'bajo',v:function(a){return a.tmo_seg||null},f:mmss},
-  asa:{nom:'Espera',mejor:'bajo',v:function(a){return a.asa_seg},f:function(v){return fmtMS(v)}},
+  asa:{nom:'Espera',mejor:'bajo',v:function(a){return a.asa_seg},f:mmss}, /* JERARQUÍA: un solo formato de tiempo en el ranking — mmss («10:05») como TMO y como la ASA de la ficha; antes fmtMS («10 min 05 s») */
   nps:{nom:'NPS',mejor:'alto',v:function(a){return (a.encuestas||0)>=5?a.nps:null},f:function(v){return (v>0?'+':'')+n1(v)}},
   fcr:{nom:'FCR',mejor:'alto',v:function(a){return (a.fcrN||0)>=5?a.fcr:null},f:function(v){return n1(v)+'%'}},
   trf:{nom:'Transfer.',mejor:'bajo',v:function(a){return a.pct_transferencias},f:function(v){return n1(v)+'%'}},
@@ -5638,7 +5666,7 @@ var METRICAS={
   com:{nom:'Comida',mejor:'bajo',aux:1,v:function(a,o){return auxDe(o).comida[0]},f:function(v){return Math.round(v)+' min/d'}},
   ban:{nom:'Baño',mejor:'bajo',aux:1,v:function(a,o){return auxDe(o).bano[0]},f:function(v){return Math.round(v)+' min/d'}}
 };
-var enfoque={camp:'',met:'gen',lista:[],sel:null,formar:true,gsel:'',rankMin:false}; /* MIN: panel de grupos minimizado (persiste entre re-renders) */
+var enfoque={camp:'',met:'gen',lista:[],sel:null,gsel:'',rankMin:false}; /* MIN: panel de grupos minimizado (persiste entre re-renders) */
 /* ámbito: con campaña elegida, TODO (paneles, HUD, misiones, alertas) se limita a ella; con JEFE elegido, manda el jefe: la campaña no intersecta (FILTROS 2026-12-06, orden Jonathan 19:43) — el jefe ve todo su staff, en todas las campañas */
 function AGCamp(){return agentes.filter(function(o){return !o.ausente&&(!enfoque.camp||MANDO.jefe||o.isla===enfoque.camp)})}
 function AG(){return AGCamp().filter(function(o){return esDelJefe(o,MANDO.jefe)})}
@@ -5712,20 +5740,23 @@ function enfocarCampana(camp){
   if(camp!==enfoque.camp)enfoque.rankMin=false; /* MIN: al cambiar de campaña el panel vuelve completo */
   NARR=null; /* D-03: recalcular la narrativa al cambiar de campaña */
   enfoque.camp=camp;enfoque.sel=null;pintarAmbito();$('fCampana').value=camp;sincFiltroCampana(); /* B24: el héroe KPI etiqueta su ámbito */$('card').hidden=true;$('mis').hidden=true;$('diag').hidden=true;if(camp)$('coach').hidden=true;
-  agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||MANDO.jefe||o.isla===camp)&&!o.ausente; /* P3.11: sin esDelJefe — fuera del staff se atenúa, no se esconde */o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!(camp&&enfoque.formar)}); /* P2-C · A7: la mascota no se esconde en formación */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
+  agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||MANDO.jefe||o.isla===camp)&&!o.ausente; /* P3.11: sin esDelJefe — fuera del staff se atenúa, no se esconde */o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!camp}); /* P2-C · A7: la mascota no se esconde en formación */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
   letreros.forEach(function(l){l.visible=!camp||l.userData.isla===camp});spot.visible=false;
   $('formaEtq').innerHTML='';__ultRefN=null; /* OBS-3: el letrero que hubiera (de campaña o de Todo) queda retirado; el gancho D-04 lo repinta si el ámbito sigue vacío (con campaña lo re-sella ordenarYFormar() abajo; en Todo lo pinta el gancho). Sin esto, un __ultRefN===0 heredado de la campaña impedía pintar el letrero de Todo al cambiar de ámbito */limpiarZonas();
-  if(!camp){enfoque.lista=[];enfoque.formar=true;verDesbloq();$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;refrescarAmbito();if(typeof tick==='function')tick();reambitarTV(camp);return} /* P10: el tick aquí mismo (síncrono): al quitar el filtro cada quien aparece ya en su zona sin esperar al siguiente frame — con el bucle de render saturado el tick tardaba decenas de segundos y los terminados se quedaban visibles en sus escritorios */
+  if(!camp){enfoque.lista=[];verDesbloq();$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;refrescarAmbito();if(typeof tick==='function')tick();reambitarTV(camp);aplicarVistaJefe();return} /* P10: el tick aquí mismo (síncrono): al quitar el filtro cada quien aparece ya en su zona sin esperar al siguiente frame — con el bucle de render saturado el tick tardaba decenas de segundos y los terminados se quedaban visibles en sus escritorios */
   refrescarAmbito();
   registrar('enfocar',camp);
   ordenarYFormar();
   if(typeof tick==='function')tick(); /* P10: igual que arriba: quien terminó/faltó sale de la formación a su zona en el mismo gesto */
   reambitarTV(camp);
 }
+/* JEFE (ronda 3, orden Jonathan 2026-12-07): con jefe directo seleccionado, el fondo del piso desaparece y queda solo la vista agrupada (#rank); al quitar el jefe el piso vuelve (UI-1203 quitó «Ver en sus lugares»). Se llama al inicio de ordenarYFormar() y en la salida sin campaña de enfocarCampana(), que son los dos caminos que cambian el jefe sin pasar por la otra. */
+function aplicarVistaJefe(){document.body.classList.toggle('vistaJefe',!!MANDO.jefe)}
 function ordenarYFormar(){
+  aplicarVistaJefe();
   var camp=enfoque.camp,l=MANDO.jefe?ordenar(null,enfoque.met):ordenar(camp,enfoque.met);enfoque.lista=l;limpiarZonas(); /* JEFE (frente 3, orden Jonathan 2026-12-06): con jefe elegido el ámbito es su staff completo (sin filtro de campaña; fuera/ausente incluidos, como en F2), formado en cuadrantes por grupo de desempeño */
   agentes.forEach(function(o){if(o.forma&&l.indexOf(o)<0){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}); /* JEFE: soltar a los formados del ámbito anterior (jefe→jefe, campaña→jefe) — enfocarCampana ya lo hace al cambiar de campaña, pero el cambio de jefe no pasa por ahí */
-  l.forEach(function(o){o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!enfoque.formar})}); /* JEFE: en formación solo se ve la persona (como enfocarCampana); en escritorios se ve todo. Sin esto, con jefe los escritorios seguían visibles bajo la formación */
+  l.forEach(function(o){o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=false})}); /* JEFE: en formación solo se ve la persona (como enfocarCampana); en escritorios se ve todo. Sin esto, con jefe los escritorios seguían visibles bajo la formación */
   var lf=l; /* F2 (2026-12-06, orden Jonathan): se forman TODOS los del rango, no solo los conectados ahora (el panel dice 27 y el piso formaba 15: faltaban 12 fuera/ausente/cumplida en sus escritorios). El tick ya no los des-forma y transicion() ya no toca a los formados; su estado se sigue viendo en el color del marcador. */
   __ultRefN=lf.length;__ultRefMin=minuto;__ultRefT=Date.now(); /* D-04: sello de la última re-formación (lo lee el gancho de tick()) */
   var cont=$('formaEtq');cont.innerHTML='';verDesbloq();
@@ -5734,9 +5765,6 @@ function ordenarYFormar(){
     d0.innerHTML='<span class="gl" style="background:#8a8178">🕒</span><span><b>'+(ACT.ok&&ACT.modo!=='vivo'?'Nadie conectado a las '+hhmmMin(minuto):'Nadie conectado en este ámbito')+'</b><small>'+(ACT.ok?(pm0>420?'Primera llegada: '+hhmmMin(pm0)+' · toca la línea para ir':'Sin llegadas en este ámbito hoy'):'')+'</small></span>';
     cont.appendChild(d0);
   }
-  if(!enfoque.formar){ /* solo filtro: cada quien en su escritorio con su actividad real */
-    l.forEach(function(o){if(o.forma){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=true})});
-    encuadrar(l.map(function(o){return o.g.position.clone()}).concat(l.map(function(o){return o.g.position.clone().setY(4)})));panelRanking();return}
   /* zonas en una fila horizontal de pantalla: A | B | C | D | — (solo las que tienen gente) */
   var SX=3.5,SZ=4.8,GAP=2.2,FR=2.6,zonas=[]; /* FR: franja frontal con el letrero de la zona */
   GRUPOS.forEach(function(G){var m=lf.filter(function(o){return o._g===G.k});if(!m.length)return;
@@ -5783,6 +5811,19 @@ function encuadrar(pts){
 /* E1 (2026-12-06, estética): el título del panel en tipo título
    («Bradescard Asistencias», no TODO EN MAYÚSCULAS). */
 function tituloCaso(s){return String(s||'').toLowerCase().replace(/(^|[ \-])([a-záéíóúñü])/g,function(m,p,c){return p+c.toUpperCase()})}
+/* JERARQUÍA (2026-12-07): nombre para el panel — «Nombre Apellido» en tipo
+   título (tituloCaso), no en MAYÚSCULAS; sin nombre registrado, nunca solo
+   el login: «Sin nombre (LOGIN)». Se toman las dos primeras palabras, como
+   hacía el ranking (los datos no marcan dónde empieza el apellido: con dos
+   nombres de pila, las dos primeras palabras son los dos nombres). */
+function nombrePanel(o){var n=o.a.nombre;if(n){var p=String(n).trim().split(/\s+/).slice(0,2);return tituloCaso(p.join(' '))}return 'Sin nombre ('+(o.a.login||'—')+')'}
+/* JERARQUÍA (2026-12-07): primera alerta de un asesor, en el orden en que
+   banderas() las lista (NS → TMO → transferencias → NPS → FCR): la que
+   causa el grupo C/D. Devuelve {k,txt,col}: k es la métrica, txt la métrica
+   corta («NPS -36.2», «TMO 10:23») y col su color de semáforo (ámbar oscuro
+   #8a5a00 o rojo oscuro #b5473f, según su propia calificación CORTES; NS
+   < 90% siempre rojo: está debajo de la meta). null sin alertas. */
+function primeraAlerta(o){var b=banderas(o);if(!b.length)return null;var t=b[0].split(' (')[0],k=/^NS /.test(t)?'ns':/^TMO /.test(t)?'tmo':/^transfiere /.test(t)?'trf':/^NPS /.test(t)?'nps':/^FCR /.test(t)?'fcr':null;if(!k)return null;if(k==='trf')t='Transf. '+t.slice('transfiere '.length);var g=k==='ns'?'D':grupoKPI(o,k),col={C:'#8a5a00',D:'#b5473f'}[g]||'#b5473f';return {k:k,txt:t,col:col}}
 function panelRanking(){
   var p=$('rank'),l=enfoque.lista,M=METRICAS[enfoque.met],gs=enfoque.gsel;
   if(enfoque.rankMin){ /* MIN (2026-12-06, orden Jonathan): panel minimizado — solo campaña + conteo, sin desenfocar; tocar la píldora restaura el panel completo; la ✕ sigue desenfocando */
@@ -5794,20 +5835,24 @@ function panelRanking(){
   p.classList.remove('min');
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><button class="min" aria-label="Minimizar panel" title="Minimizar">—</button><h3>'+(MANDO.jefe?'👤 '+MANDO.jefe:tituloCaso(enfoque.camp))+'</h3>'+
     '<div class="sub ctx" style="font-size:.8rem">'+l.length+(l.length===1?' asesor · ':' asesores · ')+PERIODO.etq+(PERIODO.exAsesores&&PERIODO.exAsesores.length?' · '+PERIODO.exAsesores.length+' que atendieron en ese periodo ya no están en el piso (todas las campañas)':'')+'</div>'+((!MANDO.jefe&&sinDatoTxt())?'<div class="sub ctx" style="font-size:.8rem">'+sinDatoTxt()+'</div>':'') /* AUDITORIA 2026-12-07 (BAJA 11): la cifra sin atribuir es global; con un jefe elegido no es de su gente y se oculta */+(!l.length?'<div class="plan">'+(MANDO.jefe?'Ningún asesor de 👤 '+esc(MANDO.jefe)+' en el periodo elegido. Prueba con otro periodo o con otro jefe.':'Esta campaña no tiene asesores en el periodo elegido. Prueba con otro periodo o con «Todo (sin filtros)».')+'</div>':'')+(PERIODO.exDet&&PERIODO.exDet.length?'<details style="font-size:.8rem;margin:4px 0"><summary>👋 Ver quiénes ya no están ('+PERIODO.exDet.length+') · sus llamadas sí cuentan en los totales</summary>'+PERIODO.exDet.map(function(x){return '<div style="display:flex;justify-content:space-between"><span>'+x[0].split('@')[0].toUpperCase()+'</span><span>'+fmt(x[1])+' atendidas · NS '+n1(x[2])+'%</span></div>'}).join('')+'</details>':'')+
-    '<button class="mini" id="bFormar">'+(enfoque.formar?'🪑 Ver en sus lugares (actividad real)':'👥 Agrupar por cuadrantes')+'</button>'+
     '<div class="lab">Agrupar por</div><div class="met">'+Object.keys(METRICAS).map(function(k){return '<span class="metw"><button data-m="'+k+'" class="'+(k===enfoque.met?'on':'')+'"'+tipBtn('met-'+k,METRICAS[k].nom)+'>'+METRICAS[k].nom+'</button></span>'}).join('')+'</div>'+(function(){var t=textoTip('met-'+enfoque.met);return t?'<div class="metdesc">'+esc(t)+'</div>':''})();
-  /* cuadrantes como botones grandes: tocar uno filtra la lista */
+  /* JERARQUÍA: los grupos como chips de una fila: tocar uno filtra la lista */
   h+='<div class="qd">'+GRUPOS.map(function(G){var n=l.filter(function(o){return o._g===G.k}).length;return '<button data-g="'+G.k+'" class="q g'+G.k+(gs===G.k?' on':'')+(n?'':' vacio')+'" title="'+critDe(G,enfoque.met)+'"><b>'+(G.letra||G.k)+'</b><span>'+n+'</span><small>'+nomDe(G,enfoque.met)+'</small></button>'}).join('')+'</div>';
   if(gs){var Gs=GRUPOS.filter(function(x){return x.k===gs})[0];h+='<div class="gcrit" style="border-color:'+Gs.col+'">'+Gs.ic+' <b>'+nomDe(Gs,enfoque.met)+'</b> · '+(enfoque.met==='gen'?'':M.nom+': ')+critDe(Gs,enfoque.met)+' <button class="mini" id="bTodosG">Ver todos</button></div>'}
+  if(l.length)h+='<div class="rkhead"><span>Asesor · motivo</span><span>Cifra</span></div>'; /* JERARQUÍA: encabezado de columnas una sola vez; «Cifra» y no «NS» porque en C/D la derecha es la métrica de la alerta */
+  var ghPrim=true; /* JERARQUÍA: la 1.ª banda lleva margin-top 8 px (.prim) */
   GRUPOS.forEach(function(G){if(gs&&G.k!==gs)return;var m=l.filter(function(o){return o._g===G.k});if(!m.length)return;
-    if(!gs)h+='<div class="gh2"><i class="gdot" style="background:'+G.col+'"></i><b>'+(G.letra||G.k)+'</b> '+nomDe(G,enfoque.met)+' <span>'+m.length+'</span></div>';
-    m.forEach(function(o,i){var b=(o._g==='C'||o._g==='D')?(enfoque.met==='gen'?banderas(o):[CORTES[enfoque.met]?METRICAS[enfoque.met].nom+' '+(o._v==null?'s/d':M.f(o._v)):'']):[];
-      h+='<div class="rk2 g'+G.k+(enfoque.sel===o?' sel':'')+'" data-i="'+agentes.indexOf(o)+'"><span class="dot"></span><span class="nm">'+(o.a.nombre||o.a.login).split(' ').slice(0,2).join(' ')+(b.length&&b[0]?'<small>'+b.join(' · ')+'</small>':'')+'</span><span class="vl">'+(o._v==null?'—':M.f(o._v))+'</span></div>'})});
+    if(!gs){h+='<div class="gh2'+(ghPrim?' prim':'')+'" style="--gcol:'+G.col+'"><div class="gh2t"><b>'+(G.letra||G.k)+'</b> '+nomDe(G,enfoque.met)+'<span class="crit">'+critDe(G,enfoque.met)+'</span></div><span class="cnt">'+m.length+(m.length===1?' asesor':' asesores')+'</span></div>';ghPrim=false}
+    m.forEach(function(o,i){var al=(o._g==='C'||o._g==='D')&&enfoque.met==='gen'?primeraAlerta(o):null,b,vl,vlCol='';
+      /* JERARQUÍA: en C/D (General) la derecha es LA métrica que causó la alerta, en su color de semáforo; el NS baja a la sublínea junto con el resto de alertas. En otros modos de agrupar, la derecha sigue siendo la métrica elegida. */
+      if(al){var resto=banderas(o).slice(1);b=al.k==='ns'?(resto.length?resto:[]):(o.a.ns!=null?['NS '+n1(o.a.ns)+'%']:[]).concat(resto);vl=al.txt;vlCol=al.col}
+      else if(o._g==='C'||o._g==='D'){b=enfoque.met==='gen'?banderas(o):[CORTES[enfoque.met]?METRICAS[enfoque.met].nom+' '+(o._v==null?'s/d':M.f(o._v)):''];vl=o._v==null?'—':M.f(o._v)}
+      else{b=[];vl=o._v==null?'—':M.f(o._v)}
+      h+='<div class="rk2 g'+G.k+(enfoque.sel===o?' sel':'')+'" data-i="'+agentes.indexOf(o)+'"><span class="dot"></span><span class="nm">'+esc(nombrePanel(o))+(b.length&&b[0]?'<small>'+b.join(' · ')+'</small>':'')+'</span><span class="vl"'+(vlCol?' style="color:'+vlCol+'"':'')+'>'+vl+'</span></div>'})});
   h+='<div class="sub" style="opacity:.7;font-size:.8rem;margin-top:6px">Toca un nombre para ubicarlo en el piso. Alertas: TMO alto en su campaña, transferencias > 30%, NPS negativo (5+ enc.) o FCR < 30% (5+ resp.).</div>';
   p.innerHTML=h;p.hidden=!!(SALA_ABIERTA&&!$("mis").hidden);
   p.querySelector('.x').onclick=function(){enfocarCampana('')};
   p.querySelector('.min').onclick=function(){enfoque.rankMin=true;panelRanking()};
-  $('bFormar').onclick=function(){enfoque.formar=!enfoque.formar;agentes.forEach(function(o){liberar(o);if(o.isla===enfoque.camp||(MANDO.jefe&&esDelJefe(o,MANDO.jefe))){ /* JEFE (frente 3): el toggle cubre al staff del jefe, no solo a la campaña enfocada */o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!enfoque.formar});if(!enfoque.formar){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});$('formaEtq').innerHTML='';ordenarYFormar()};
   Array.prototype.forEach.call(p.querySelectorAll('[data-g]'),function(b){b.onclick=function(){enfoque.gsel=enfoque.gsel===b.getAttribute('data-g')?'':b.getAttribute('data-g');panelRanking()}});
   if($('bTodosG'))$('bTodosG').onclick=function(){enfoque.gsel='';panelRanking()};
   Array.prototype.forEach.call(p.querySelectorAll('[data-m]'),function(b){b.onclick=function(){enfoque.met=b.getAttribute('data-m');agentes.forEach(function(o){if(o.forma)o.forma.de=o.p.position.clone()});ordenarYFormar()}});
@@ -5866,7 +5911,7 @@ function aplicarFiltroJefe(){
   if(MANDO.jefe&&enfoque.camp)enfocarCampana(''); /* FILTROS (2026-12-06): con jefe, la campaña se suelta — manda el jefe; enfocarCampana('') limpia el ámbito, esconde el panel de grupos y centra la cámara para ver todo el staff */
   agentes.forEach(function(o){var vis=(!enfoque.camp||MANDO.jefe||o.isla===enfoque.camp)&&!o.ausente; /* P3.11: el staff y el resto quedan visibles; el resto se atenúa en pintarDim() */if(o.g.visible!==vis){o.g.visible=vis;if(!vis){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});
   try{if(MANDO.jefe)localStorage.setItem('piso.camp','*');else localStorage.removeItem('piso.camp')}catch(e){}sincFiltroCampana();pintarAmbito(); /* FILTROS (2026-12-06): con jefe, la campaña guardada se limpia (manda el jefe) y su select se desactiva */
-  if(MANDO.jefe)ordenarYFormar(); /* JEFE (frente 3): con jefe elegido su staff queda FORMADO en cuadrantes por grupo (analizar, no ubicar); «Ver en sus lugares» lo devuelve a sus escritorios */
+  if(MANDO.jefe)ordenarYFormar(); /* JEFE (frente 3): con jefe elegido su staff queda FORMADO en cuadrantes por grupo (analizar, no ubicar); UI-1203: ya no hay «Ver en sus lugares»; para ver escritorios hay que quitar el jefe */
   else if(enfoque.camp)ordenarYFormar();
   else if(enfoque.lista.length)enfocarCampana(''); /* JEFE: al limpiar el jefe, si había un staff formado, vuelve la vista general (panel escondido, cámara centrada) */
   refrescarAmbito();
@@ -6053,7 +6098,7 @@ var TIPS_FICHA={
   'tmo-poscierre':'Tiempo medio después de colgar para cerrar el caso (notas, tipificación, seguimiento). Es una parte de tu TMO. Si es la más alta, el cierre se puede acortar con plantillas.',
   'tmo-pendiente':'Tiempo medio que queda pendiente por llamada (gestiones que no se cierran en la llamada). Es una parte de tu TMO.',
   'reparto-servicio':'Cuántas llamadas atendiste de cada servicio o producto. Sirve para ver si tu TMO alto viene de un servicio concreto o de todos por igual.',
-  'grupo':'Tu calificación general en el piso. A Referentes: NS ≥ 95%, sin alertas y 3 o más insignias. B En meta: NS ≥ 90% y sin alertas. C Atención: 1 alerta. D Apoyo prioritario: NS menor de 90% o 2 o más alertas. E Sin calificar: menos de 10 atendidas.',
+  'grupo':'Tu calificación general en el piso. A Referentes: NS ≥ 95%, sin alertas y 3 o más insignias. B En meta: NS ≥ 90% y sin alertas. C Atención: 1 alerta. D Apoyo prioritario: NS menor de 90% o 2 o más alertas. E Sin calificar: menos de 20 atendidas.',
   'lugar-ns':'Tu puesto en NS dentro de tu campaña, de mejor a peor. Solo cuentan los compañeros con 10 o más atendidas y con dato.',
   'lugar-tmo':'Tu puesto en TMO dentro de tu campaña; aquí menor es mejor: el #1 es el más rápido.',
   'lugar-atendidas':'Tu puesto en llamadas atendidas dentro de tu campaña; el #1 es el que más atendió.',
@@ -6108,7 +6153,7 @@ var TIPS_KPI={
 /* M19 («Agrupar por» del ranking): textos completos solo donde el nombre
    corto no se entiende solo; el resto reutiliza el texto de su dato */
 var MET_TXT={
-  'met-gen':'Orden general del ranking: de mayor a menor nivel de servicio (NS), el porcentaje de llamadas contestadas en 20 segundos o menos.',
+  'met-gen':'Dentro de cada grupo, de mayor a menor NS. Los grupos se forman por NS y alertas, no solo por NS: el criterio de cada grupo está en su banda.',
   'met-trf':'«Transfer.» es el porcentaje de llamadas transferidas. '+TIPS_FICHA['transferencias'],
   'met-asa':'«Espera» aquí es la espera promedio (ASA). '+TIPS_FICHA['espera']
 };
@@ -6194,7 +6239,7 @@ function irMando(tab,sel,txt){abrirMando(tab);setTimeout(function(){guiar(sel,tx
 var GUIA={
   revisar:{pasos:['Abre la pestaña 📉 KPIs y alertas','Baja a "Alertas por campaña" y lee la tarjeta','Toca 👀 Ver equipo si quieres ver a la gente, y luego ✔ Revisado'],ir:function(){irMando('kpis','[data-rev]','Lee la alerta de arriba y toca ✔ Revisado')}},
   fichaD:{pasos:['En 🆘 Quién necesita apoyo están primero los del grupo D (tarjetas rojas)','Toca Ver ficha','En la ficha, lee la franja roja "A reforzar" y la pestaña 🎯 Metas'],ir:function(){irMando('apoyo','.cardq.alta [data-ficha]','Toca Ver ficha de este asesor (grupo D)')}},
-  reconocer:{pasos:['Abre la ficha de alguien del grupo A (verde)','Lee su pestaña 🏅 Insignias: dile qué hace bien','Toca 👏 Reconocer'],ir:function(){var o=AG().filter(function(x){return grupoDe(x)==='A'})[0]||AG()[0];if(!o)return;ficha(agentes.indexOf(o));setTimeout(function(){guiar('#bReco','Toca 👏 Reconocer para '+(o.a.nombre||'').split(' ')[0])},300)}},
+  reconocer:{pasos:['Abre la ficha de alguien del grupo A (verde)','Lee su pestaña 🏅 Insignias: dile qué hace bien','Toca 📍 Ubicar · 👏 Reconocer'],ir:function(){var o=AG().filter(function(x){return grupoDe(x)==='A'})[0]||AG()[0];if(!o)return;ficha(agentes.indexOf(o));setTimeout(function(){guiar('#bUbica','Toca 📍 Ubicar · 👏 Reconocer para '+(o.a.nombre||'').split(' ')[0])},300)}},
   enfocar:{pasos:['Arriba a la izquierda, en Campaña, elige una','Mira los cuadrantes A·B·C·D y el número de 🆘','Cambia a otra campaña'],ir:function(){guiar('#fCampana','Elige una campaña aquí')}},
   proy:{pasos:['Toca 📺 Modo TV abajo','Déjalo correr 1 minuto: la TV muestra a cada asesor'],ir:function(){guiar('#bProy','Toca Modo TV y espera 1 minuto')}},
   falta:{pasos:['Abre 🎖 Insignias','Toca una insignia para ver quién no la tiene y cuánto le falta'],ir:function(){$('diag').hidden=true;panelMisiones();setTimeout(function(){guiar('#mis [data-abre="sin"]','Toca aquí para ver a quién le falta su primera insignia')},150)}},
@@ -6215,7 +6260,7 @@ var GUIA_EQ={
 var DIARIAS=[
   {id:'revisar',ic:'🔥',t:'Revisa 2 alertas en "📉 KPIs y alertas"',meta:2},
   {id:'fichaD',ic:'🆘',t:'Abre la ficha de 2 asesores del grupo D',meta:2},
-  {id:'reconocer',ic:'👏',t:'Reconoce a 2 asesores (botón 👏 en su ficha)',meta:2},
+  {id:'reconocer',ic:'👏',t:'Reconoce a 2 asesores (botón 📍 Ubicar · 👏 Reconocer en su ficha)',meta:2},
   {id:'enfocar',ic:'🔎',t:'Enfoca 2 campañas distintas',meta:2},
   {id:'proy',ic:'📺',t:'Deja la proyección 1 minuto',meta:1},
   {id:'falta',ic:'🎖',t:'Consulta quién falta para una insignia',meta:1},
@@ -6374,7 +6419,7 @@ function planAccion(){
   P.sort(function(a,b){return rk[a.pri]-rk[b.pri]||impDe(a)-impDe(b)});return P} /* AUDITORIA 2026-12-07 (ALTA 3): primero prioridad (ALTA antes que MEDIA) y dentro por impacto; antes el impacto mandaba y una MEDIA (COPPEL VIDA en meta) quedaba arriba de las ALTA */
 function planTexto(L){var g=planesG();return L.map(function(x){var s=g[x.id]||{},A=AREAS[x.area];return '['+(s.st||'pendiente').toUpperCase()+'] '+x.t+'\nResponsable: '+A.n+(s.resp?' ('+s.resp+')':'')+' · fecha límite '+(s.fl||fechaMas(x.dias))+(x.per&&x.per.length?'\nAsesores: '+x.per.map(function(o){return (o.a.nombre||o.a.login||'')+(x.pm?' ('+x.pm(o)+')':'')}).join(', '):'')+'\n'+x.acc.map(function(a,i){return '  '+(i+1)+'. '+a}).join('\n')+'\nÉxito: '+x.kpi}).join('\n\n')}
 function planHtml(L0){var L=L0||planAccion(),g=planesG(),fa=MANDO.area||''; /* P8: L0 = planes ya filtrados por jefe */  var cnt={};L.forEach(function(x){cnt[x.area]=(cnt[x.area]||0)+1});
-  var h='<p class="sub" style="margin:2px 0">Planes armados con los datos de <b>'+PERIODO.etq+'</b>'+(enfoque.camp?' · '+enfoque.camp:'')+(SELLO_TXT?' · '+SELLO_TXT:(selloCorto()?' · '+selloCorto():''))+'</p><div class="tabs areas" style="margin:2px 0">'+ /* AUDITORIA 2026-12-07 (ALTA 3): nota a una línea y filtros por área en una fila, para que quepan ≥3 tarjetas */
+  var h='<p class="sub notaPlanes" style="margin:2px 0">Planes armados con los datos de <b>'+PERIODO.etq+'</b>'+(enfoque.camp?' · '+enfoque.camp:'')+(SELLO_TXT?' · '+SELLO_TXT:(selloCorto()?' · '+selloCorto():''))+'</p><div class="tabs areas" style="margin:2px 0">'+ /* AUDITORIA 2026-12-07 (ALTA 3): nota a una línea y filtros por área en una fila, para que quepan ≥3 tarjetas */
     '<button data-parea="" class="'+(fa?'':'on')+'">Todas ('+L.length+')</button>'+Object.keys(AREAS).filter(function(k){return cnt[k]}).map(function(k){return '<button data-parea="'+k+'" class="'+(fa===k?'on':'')+'">'+AREAS[k].ic+' '+(k==='rh'?'RRHH':AREAS[k].n)+' ('+cnt[k]+')</button>'}).join('')+'</div>'+
     ''; /* AUDITORIA 2026-12-07 (ALTA 3): Copiar/WhatsApp bajan al final del panel (antes ocupaban 28 px arriba de las tarjetas) */
   var accRow='<div class="acc" style="margin:10px 0 4px"><button class="mini" id="pCopia">📋 Copiar plan'+(fa?' de '+AREAS[fa].n:'')+'</button><a class="mini" id="pWa" target="_blank" style="text-decoration:none">💬 Enviar por WhatsApp</a></div>';
@@ -6393,7 +6438,7 @@ function planHtml(L0){var L=L0||planAccion(),g=planesG(),fa=MANDO.area||''; /* P
     var fila=function(o){var idx=agentes.indexOf(o),pm=x.pm?x.pm(o):'',dt=x.sev?Math.max(1,Math.min(5,Math.round(x.sev(o)*5))):0;
       return '<div class="plnFila">'+(dt?'<span class="plnDots">'+'●'.repeat(dt)+'<span class="vacio">'+'○'.repeat(5-dt)+'</span></span>':'')+'<button class="plnNom" data-ficha="'+idx+'">'+esc(nomPersona(o.a.nombre||o.a.login||''))+'</button><span class="plnPm">'+esc(pm)+'</span><button class="mini" data-ficha="'+idx+'">Ficha</button></div>'};
     var metaLine=(x.metaTxt||(x.sev&&per.length))?'<div class="plnMeta">'+(x.metaTxt?esc(x.metaTxt):'')+((x.metaTxt&&x.sev&&per.length&&x.pm)?' · ':'')+((x.sev&&per.length&&x.pm)?'peor: '+esc(x.pm(per[0])):'')+'</div>':'';
-    return '<div class="cardq pln '+(x.pri==='alta'?'alta':x.pri==='media'?'media':'ok')+'"><div class="ic">'+x.ic+'</div><div style="flex:1"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="background:'+A.c+';color:#fff;border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:800">'+A.ic+' '+A.n+'</span><span style="font-size:.72rem;font-weight:800;opacity:.7">PRIORIDAD '+x.pri.toUpperCase()+'</span>'+(venc?'<span style="color:#e5534b;font-size:.75rem;font-weight:800">⏰ VENCIDO</span>':'')+'</div><b>'+x.t+'</b><div class="plnRow">'+metaLine+'<div class="ev" title="'+esc(x.ev).replace(/"/g,'&quot;')+'">'+x.ev+'</div></div>'+
+    return '<div class="cardq pln '+(x.pri==='alta'?'alta':x.pri==='media'?'media':'ok')+'"><div class="ic">'+x.ic+'</div><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="background:'+A.c+';color:#fff;border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:800">'+A.ic+' '+A.n+'</span><span style="font-size:.72rem;font-weight:800;opacity:.7">PRIORIDAD '+x.pri.toUpperCase()+'</span>'+(venc?'<span style="color:#e5534b;font-size:.75rem;font-weight:800">⏰ VENCIDO</span>':'')+'</div><b>'+x.t+'</b><div class="plnRow">'+metaLine+'<div class="ev" title="'+esc(x.ev).replace(/"/g,'&quot;')+'">'+x.ev+'</div></div>'+
       '<details class="plnDet"><summary>Qué hacer'+(per.length?' · 👥 '+per.length+' asesores':'')+' ›</summary>'+
       '<div class="plnQue"><b>Qué hacer:</b>'+x.acc.slice(0,3).map(function(a){return '<span class="plnAccChip" title="'+esc(a).replace(/"/g,'&quot;')+'">'+esc(a)+'</span>'}).join('')+(x.acc.length>3?'<button class="plnAccChip" data-abrir-como="1" title="Ver todos los pasos en Cómo ›">+'+(x.acc.length-3)+' más</button>':'')+'<details class="plnComo"><summary>Cómo ›</summary><ol class="pasos">'+x.acc.map(function(a){return '<li>'+a+'</li>'}).join('')+'</ol></details></div>'+
       (top.length?'<div class="plnLista">'+top.map(fila).join('')+'</div>':'')+(resto.length?'<details class="plnResto"><summary>Ver los '+resto.length+' restantes ›</summary><div class="plnScroll">'+resto.map(fila).join('')+'</div></details>':'')+
@@ -6569,7 +6614,7 @@ function plantillaAviso(o){
    y umbrales que semaforoHtml), ordenados por desviación (ratio vs meta).
    La puntualidad NO va aquí: es el estado destacado del encabezado.
    Meta de productividad real: 55% (semaforoHtml), no el 85% del ejemplo. */
-function urgenteHtml(o){
+function urgenteDatos(o){
   var a=o.a,x=AUX?auxDe(o):null,L0=AUX&&x&&x.con>=30?diasAux(o):[],L=L0.filter(function(d){return !d.parcial});if(x&&x.con<30)x=null;
   var rojos=[],otros=[];
   [['comida','Comida',45],['bano','Baño',10],['aux','Auxiliares',80]].forEach(function(k){
@@ -6591,13 +6636,57 @@ function urgenteHtml(o){
     if(a.fcr!=null&&(a.fcrN||0)>=5){g=a.fcr<30?'mal':'ok';(g==='mal'?rojos:otros).push(g==='mal'?{nom:'FCR',tab:'numeros',st:'mal',valor:n1(a.fcr)+'%',meta:'meta ≥ 30%',dev:a.fcr>0?30/a.fcr:99,chip:'faltan '+fcrFaltan(a)+' seguidas'}:{nom:'FCR',tab:'numeros',st:'ok'});}
   })();
   rojos.sort(function(p,q){return q.dev-p.dev});
+  return {rojos:rojos,otros:otros};
+}
+function urgenteHtml(o){
+  var D=urgenteDatos(o),rojos=D.rojos,otros=D.otros;
   var top=rojos.slice(0,3);
   var h='<div class="urgT">🚦 Lo urgente · '+PERIODO.etq+'</div>';
+  /* JERARQUÍA: cuando lo rojo es tiempo (Comida/Baño/Auxiliares/Productividad), aclarar que el grupo no lo mide: el grupo (A–E) solo mide NS y alertas (TMO, transferencias, NPS, FCR). */
+  if(top.some(function(it){return ['Comida','Baño','Auxiliares','Productividad'].indexOf(it.nom)>=0}))h+='<div class="sub">El grupo (A–E) solo mide NS y alertas (TMO, transferencias, NPS, FCR). Comida, Baño, Auxiliares y Productividad son tiempo y no cambian el grupo.</div>';
   top.forEach(function(it){h+='<button class="urgC" data-irtab="plan" data-urg="'+it.nom+'"><span class="urgN">'+it.nom+'</span><span class="urgV">'+it.valor+'</span><span class="urgM">'+it.meta+(it.sub?' · '+it.sub:'')+'</span><span class="urgD">'+it.chip+'</span></button>';});
   if(!top.length)h+='<div class="sub">✅ Sin indicadores en rojo en este periodo.</div>';
   var bien=otros.filter(function(i){return i.st==='ok'}).map(function(i){return i.nom}),aten=otros.filter(function(i){return i.st==='reg'}).map(function(i){return i.nom});
   if(bien.length||aten.length){var tab0=(otros.filter(function(i){return i.st==='reg'})[0]||otros[0]||{}).tab||'aux';h+='<button class="urgOk" data-irtab="'+tab0+'">Bien: '+(bien.join(' · ')||'—')+' · Atención: '+(aten.join(' · ')||'—')+'</button>';}
   return '<div class="urg">'+h+'</div>';
+}
+/* TV-PROYECCIÓN (ronda 3): lo más urgente + fortalezas/a mejorar en la tarjeta grande de TV. */
+var NOM_TV={ns:'Nivel de servicio',tmo:'Tiempo por llamada',at:'Llamadas atendidas',asa:'Espera al contestar',nps:'Satisfacción del cliente',fcr:'Resueltos a la primera',trf:'Llamadas transferidas'};
+function chipTV(it){
+  var c=it.chip||'';
+  if(it.nom==='TMO')return c.replace('▲ ','').replace('×','')+' veces la mediana';
+  if(/^faltan /.test(c))return c;
+  if(/pts$/.test(c))return 'faltan '+c.replace('−','').replace(' pts','')+' puntos';
+  if(/min\/día$/.test(c))return 'se pasa por '+c.replace('+','').replace(' min/día','')+' min al día';
+  return c;
+}
+function urgenteTV(o){
+  var G=GRUPOS.filter(function(x){return x.k===grupoDe(o)})[0];
+  if(G.k==='E')return '🌱 Aún sin calificar: lleva '+fmt(o.a.atendidas||0)+' atendidas · faltan '+Math.max(0,MUESTRA_MIN-(o.a.atendidas||0))+' para calificar (mín. '+MUESTRA_MIN+')';
+  var D=urgenteDatos(o),r=D.rojos[0];
+  if(r)return '🎯 Lo más urgente: '+(NOM_TV[{NS:'ns',TMO:'tmo',FCR:'fcr',NPS:'nps',Productividad:'prod',Comida:'com',Baño:'ban',Auxiliares:'aux'}[r.nom]]||r.nom)+' '+r.valor+' · '+r.meta+' · '+chipTV(r);
+  var M=metasDe(o)[0];
+  if(M)return '🎯 Siguiente meta: '+M.t+' · llevas '+M.hoy+' · meta '+M.meta;
+  return fraseTV(o);
+}
+function tvFyD(o){
+  var ks=['ns','at','tmo','asa','nps','fcr'],ord={A:0,B:1,C:2,D:3,E:4};
+  var rk={ns:['ns',true],at:['atendidas',true],tmo:['tmo_seg',false],asa:['asa_seg',false],nps:['nps',true],fcr:['fcr',true]};
+  var it=ks.map(function(k){var g=grupoKPI(o,k),v=METRICAS[k].v(o.a);return {k:k,g:g,v:v}}).filter(function(x){return x.g!=='E'&&x.v!=null});
+  it.forEach(function(x){var R=rankCamp(o,rk[x.k][0],rk[x.k][1]);x.r=R.r;x.n=R.n});
+  var fu=it.filter(function(x){return ord[x.g]<=1}).sort(function(a,b){return ord[a.g]-ord[b.g]||a.r-b.r});
+  var de=it.filter(function(x){return ord[x.g]>=2}).sort(function(a,b){return ord[b.g]-ord[a.g]||b.r-a.r});
+  if(trfAlta(o)){var R2=rankCamp(o,'pct_transferencias',false);de.unshift({k:'trf',g:'D',v:o.a.pct_transferencias,r:R2.r,n:R2.n});}
+  var ref=function(x,bueno){
+    if(x.k==='at'&&bueno&&x.r===1)return ' · 1.º en llamadas';
+    if(x.k==='at'&&bueno&&x.r>1&&x.r<=5)return ' · a '+fmt(Math.round(pctlCamp(o,'atendidas')(1)-x.v))+' del 1.º';
+    if(bueno&&x.r<=x.n/2)return ' · #'+x.r+' de '+x.n;
+    if(!bueno&&x.r>x.n/2)return ' · #'+x.r+' de '+x.n;
+    return ' · '+(x.k==='ns'?'meta 90%':x.k==='nps'?'meta +50':x.k==='fcr'?'meta 70%':x.k==='tmo'?'mediana '+mmss(medianaTmoCampana(o)):x.k==='asa'?'meta ≤ 10 s':(x.k==='at'?'#'+x.r+' de '+x.n:''));
+  };
+  var val=function(x){return x.k==='asa'?mmss(x.v):METRICAS[x.k].f(x.v)};
+  return {f:fu.slice(0,2).map(function(x){return NOM_TV[x.k]+' '+val(x)+ref(x,true)}).join(' · '),
+          d:de.slice(0,2).map(function(x){return NOM_TV[x.k]+' '+val(x)+ref(x,false)}).join(' · ')};
 }
 /* B (meta medible): la P1 del plan en una línea en Resumen; picarla abre el Plan. */
 function p1LineaHtml(o){
@@ -6699,7 +6788,7 @@ function abrirMando(tab){
   if(MANDO.tab==='apoyo'){h+=notaJefe;
     h+='<p style="margin:0 0 4px;opacity:.8">Asesores con 10+ atendidas y al menos una alerta. Rojo: 2 o más.</p>';
     if(!apoyo.length)h+='<div class="cardq ok"><div class="ic">💪</div><div><b>Todo el equipo sin alertas</b></div></div>';
-    var filaApoyo=function(o){var b=banderas(o),a=o.a;return '<div class="cardq '+(b.length>=2?'alta':'media')+'"><div class="ic">'+(b.length>=2?'🆘':'⚠')+'</div><div style="flex:1"><b>'+esc(nomPersona(a.nombre||a.login))+(enfoque.camp?'':' · '+esc(a.campana_dominante||''))+'</b><p>'+b.join(' · ')+'</p>'+(TIP&&b.some(function(x){return x.indexOf('TMO')===0})?(o._tmoDx=null,o._tmoCorto=null,tmoHtml(o),'<p class="dxTmo">'+(o._tmoCorto||'Sin llamadas tipificadas para ubicar dónde sube su TMO')+' · <a href="#" data-fichatab="'+agentes.indexOf(o)+'">ver ›</a></p>'):'')+'</div><div class="acc"><button data-ficha="'+agentes.indexOf(o)+'">Ficha</button> <button data-fichaplan="'+agentes.indexOf(o)+'">📋 Plan</button></div></div>'};
+    var filaApoyo=function(o){var b=banderas(o),a=o.a;return '<div class="cardq '+(b.length>=2?'alta':'media')+'"><div class="ic">'+(b.length>=2?'🆘':'⚠')+'</div><div style="flex:1"><b>'+esc(nomPersona(a.nombre||a.login))+(enfoque.camp?'':' <span class="sosCamp">· '+esc(a.campana_dominante||'')+'</span>')+'</b><p>'+b.join(' · ')+'</p>'+(TIP&&b.some(function(x){return x.indexOf('TMO')===0})?(o._tmoDx=null,o._tmoCorto=null,tmoHtml(o),'<p class="dxTmo">'+(o._tmoCorto||'Sin llamadas tipificadas para ubicar dónde sube su TMO')+' · <a href="#" data-fichatab="'+agentes.indexOf(o)+'">ver ›</a></p>'):'')+'</div><div class="acc"><button data-ficha="'+agentes.indexOf(o)+'">Ficha</button> <button data-fichaplan="'+agentes.indexOf(o)+'">📋 Plan</button></div></div>'};
     h+=apoyo.slice(0,5).map(filaApoyo).join('');
     if(apoyo.length>5)h+='<details class="plnResto"><summary>Ver los '+(apoyo.length-5)+' restantes ›</summary><div class="plnScroll">'+apoyo.slice(5).map(filaApoyo).join('')+'</div></details>';
   }
@@ -6721,7 +6810,7 @@ function abrirMando(tab){
     if(enfoque.camp&&!HIST)cargarHist().then(function(){if(!$('diag').hidden&&MANDO.tab==='kpis')abrirMando('kpis')}).catch(function(){});
     if(K.nota)h+='<p style="margin:0 0 4px;font-weight:700;color:#b7791f">'+K.nota+'</p>';
     if(J)h+=notaJefe+'<p class="sub">Los KPIs de arriba son del ámbito (todo el piso o la campaña elegida), no del equipo del jefe: los datos no traen KPI por jefe.</p>';
-    K.lista.forEach(function(x){h+='<div class="cardq '+(x.estado==='ok'?'ok':x.estado==='vigilar'?'media':'alta')+'"><div class="ic">'+(x.estado==='ok'?'✅':x.estado==='vigilar'?'👀':'🚨')+'</div><div style="flex:1"><b>'+sem(x.estado)+x.nom+': '+x.txt+'</b><div class="ev">'+x.meta+(x.nota?' · '+x.nota:'')+'</div></div></div>'});
+    K.lista.forEach(function(x){h+='<div class="cardq '+(x.estado==='ok'?'ok':x.estado==='vigilar'?'media':'alta')+'"><div class="ic">'+(x.estado==='ok'?'✅':x.estado==='vigilar'?'👀':'🚨')+'</div><div style="flex:1"><div class="kpiLab">'+sem(x.estado)+' '+x.nom+'</div><div class="kpiVal">'+x.txt+'</div><div class="ev">'+x.meta+(x.nota?' · '+x.nota:'')+'</div></div></div>'});
     h+='<h4 style="margin:12px 0 2px">🔥 Alertas por campaña</h4><p class="sub">Marca ✔ Revisado cuando lo atiendas: +25 XP. Las alertas por asesor están en 📋 Plan y 🆘 Apoyo.</p>';
     if(!D.length)h+='<div class="cardq ok"><div class="ic">🎉</div><div><b>Nada urgente con los datos de hoy</b></div></div>';
     if(D.length&&!D2.length)h+='<div class="cardq ok"><div class="ic">👆</div><div><b>Las alertas de esta campaña ya están en los indicadores de arriba</b></div></div>';
@@ -6758,7 +6847,6 @@ function abrirMando(tab){
   if(MANDO.tab==='apoyo'&&!TIP)cargarTip().then(function(){if(!p.hidden&&MANDO.tab==='apoyo')abrirMando('apoyo')}).catch(function(){});
 }
 function celebrarNivel(nv){if(window.__toastHideT)clearTimeout(window.__toastHideT);$('toast').style.display='';$('toast').textContent='🎉 ¡Subiste a supervisor nivel '+(nv+1)+' · '+NIVELES[nv]+'!';window.__celHasta=Date.now()+4000;agentes.forEach(function(o){if(o.g.visible&&Math.random()<.5){o.salto=reloj.elapsedTime;emote(o,'🎉',2)}});setTimeout(function(){window.__celHasta=0;var t=$('toast');if(t)t.style.display='';toastEstados();if(window.__toastHideT)clearTimeout(window.__toastHideT);window.__toastHideT=setTimeout(function(){var t2=$('toast');if(t2)t2.style.display='none'},6000)},4000) /* ESTRES 2026-12-07 (B4): al terminar la celebración vuelve el toast de estado; antes lo dejaba oculto y toastEstados ya no lo reponía (display none) */}
-/* P1-1b/c · Hoja «Filtros» (móvil) + «Más ⋯» en la barra */
 var PANEL_CHIPS=['chipFiltros','chipSello','chipSup','chipSinDato','chipNotaSem'];
 function filtrosAbiertos(){return document.body.classList.contains('mostrarFiltros')}
 function abrirFiltros(){if(!window.matchMedia||!window.matchMedia('(max-width:700px)').matches)return;var p=$('panelFiltros');if(!p||filtrosAbiertos())return;PANEL_CHIPS.forEach(function(id){var el=$(id);if(!el||el.hidden||el._enPanel)return;el._next=el.nextSibling;p.appendChild(el);el._enPanel=true});p.hidden=false;document.body.classList.add('mostrarFiltros')}
@@ -6771,9 +6859,34 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')cerrarFiltro
    cerrarTip/cerrarFiltros/cerrarSinPanel y limpiar la búsqueda). Cierra la capa superior:
    vivo, camino o gamer, de una en una. No actúa mientras se escribe en un campo. */
 document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'))return;var v=$('vivo');if(v&&!v.hidden){vCerrar();return}var c=$('camino');if(c&&!c.hidden){c.hidden=true;return}var g=$('gamer');if(g&&!g.hidden){g.hidden=true;var b=$('dueloBanner');if(b)b.hidden=true}});
+/* UI-1203 (4): picar fuera contrae la vista/panel abierto. A) menús pequeños
+   (Más ▾ del Mando): cualquier clic fuera de ellos los cierra. B) paneles (ficha, Mando, sala/misiones,
+   ranking): solo un toque simple en el piso (canvas #c), sin arrastre y sin
+   que ese mismo gesto haya abierto/cambiado un panel. Fuera quedan: Modo TV
+   (proy.on; se sale con ⏹ Detener) y los overlays a pantalla completa
+   (vivo/camino/gamer, inset:0: no hay «fuera» que picar; ✕/Escape como hoy).
+   Ya tenían su propio clic-fuera y NO se duplican: hoja Filtros (6757),
+   #sinPanel (fondo), tooltips (captura) y #buscarRes (blur). */
+var __fueraSnap=null;
+document.addEventListener('pointerdown',function(e){__fueraSnap={x:e.clientX,y:e.clientY,ficha:fichaVista.i,sala:SALA_ABIERTA,diag:!!($('diag')&&!$('diag').hidden),mis:!!($('mis')&&!$('mis').hidden),rank:!!($('rank')&&!$('rank').hidden)}});
+document.addEventListener('click',function(e){
+  var t=e.target;
+  var enMenu=t.closest&&t.closest('#diag details.mas,nav.bar');
+  if(!enMenu){
+    var d2=document.querySelector('#diag details.mas');if(d2)d2.open=false;
+  }
+  if(proy.on)return;
+  if(!t||t.id!=='c')return;
+  if(!__fueraSnap)return;
+  if(Math.abs(e.clientX-__fueraSnap.x)+Math.abs(e.clientY-__fueraSnap.y)>=6)return;
+  if(__fueraSnap.ficha!==fichaVista.i||__fueraSnap.sala!==SALA_ABIERTA||__fueraSnap.diag!==!!($('diag')&&!$('diag').hidden)||__fueraSnap.mis!==!!($('mis')&&!$('mis').hidden)||__fueraSnap.rank!==!!($('rank')&&!$('rank').hidden))return;
+  var c=$('card'),dg=$('diag'),ms=$('mis'),rk=$('rank');
+  if(c&&!c.hidden){c.hidden=true;fichaVista.i=-1;if(VISTA_PREV){foco.copy(VISTA_PREV.f);zoomObj=VISTA_PREV.z;VISTA_PREV=null}return}
+  if(dg&&!dg.hidden){dg.hidden=true;return}
+  if(ms&&!ms.hidden){ms.hidden=true;if(SALA_ABIERTA){SALA_ABIERTA='';if(enfoque.camp)panelRanking()}return}
+  if(rk&&!rk.hidden){enfoque.rankMin=true;panelRanking();return}
+});
 window.addEventListener('resize',function(){if(window.innerWidth>700&&filtrosAbiertos())cerrarFiltros()});
-$('bMas').onclick=function(){var bar=document.querySelector('.bar');if(!bar)return;var open=bar.classList.toggle('mas');this.textContent=open?'✕':'⋯'};
-document.querySelector('.bar').addEventListener('click',function(e){var bar=this;if(!bar.classList.contains('mas'))return;var t=e.target;if(!t||t.id==='bMas')return;if(t.tagName==='BUTTON'){bar.classList.remove('mas');var m=$('bMas');if(m)m.textContent='⋯'}});
 
 $('chipSup').onclick=function(){abrirMando()};
 $('chipApoyo').onclick=function(){$('mis').hidden=true;abrirMando('apoyo')};
@@ -6802,11 +6915,10 @@ function pintarTiempo(){var bp=$('ltPausa'),bv=$('ltVel'),kr=$('ltReloj');if(bp)
 function togglePausa(){pausa=!pausa;pintarTiempo()}
 function cicloVel(){if(REP_FIN){REP_FIN=false;minuto=7*60;vel=1;if(ACT.ok){ACT.modo='repe';pintarModo()}pintarTiempo();return}vel=vel===1?3:vel===3?8:1;if(ACT.ok){ACT.modo=ACT.modo==='repe-hoy'?'repe-hoy':vel===1&&ACT.dia===hoyCDMX().iso?'vivo':'repe';if(ACT.modo==='repe'&&minuto>hoyCDMX().min-1&&ACT.dia===hoyCDMX().iso)minuto=7*60;pintarModo()}pintarTiempo()}
 $('bCentrar').onclick=function(){if(proy.on)setProy(false);if(enfoque.camp){enfocarCampana('')}foco.copy(CENTRO);zoomObj=1;$('card').hidden=true};
-if($('bLeyenda'))$('bLeyenda').onclick=function(){var l=$('legend');if(l)l.classList.toggle('abierta')}; /* M20: leyenda colapsable en móvil */
 /* FRENTE 5 (2026-12-07): el botón 🔥 Calor y su selector salieron de la barra (el color por NS de las islas ya lo dice). El módulo queda apagado y se borra la preferencia guardada para que no se reencienda solo. */
 (function(){try{localStorage.removeItem('piso.calor.v1')}catch(e){}if(window.MAPA_CALOR&&MAPA_CALOR.apagar)MAPA_CALOR.apagar()})();
 $('bProy').onclick=function(){setProy(!proy.on)};
-$('bCopia').onclick=function(){copiarTexto(location.href,'🔗 Enlace copiado')}; /* FRENTE 5: copiar enlaces vive en ⋯ */
+$('bCopia').onclick=function(){copiarTexto(location.href,'🔗 Enlace copiado')}; /* FRENTE 5: copiar enlaces (UI-1203: botón visible en la barra) */
 
 /* ---------- bucle ---------- */
 var reloj=new THREE.Clock(), acum=0;
@@ -6923,7 +7035,7 @@ function famElegir(f){if(!MODO_ASESOR&&FAM.filter(function(q){return q!==f&&(q.f
   if(!cand.length)return false;var c=cand[Math.floor(Math.random()*Math.min(cand.length,cand.length))];
   f.obj=c[0];f.msg=c[1];var v=new THREE.Vector3();c[0].p.getWorldPosition(v);var lado=FAM.indexOf(f)%2?1:-1,G=famGrid(),cc=famCel(G,v.x+lado*2.1,v.z+(ATRAS?.3:-.3));if(G.b[cc[1]*G.nx+cc[0]])cc=famCel(G,v.x+lado*.9,v.z+(ATRAS?2.2:-2.2));cc=famLibreCel(G,cc[0],cc[1]);f.dest=famCentro(G,cc[0],cc[1]);f.ruta=famRuta(f.g.position,f.dest);f.fase='camina';return true}
 function famTick(dt,t){if(!agentes.length||proy.on)return;if(!famOn)famCrear();
-  var v=new THREE.Vector3(),ocultar=(MODO_ASESOR&&document.body.classList.contains('vest'))||(!MODO_ASESOR&&(enfoque.camp||MANDO.jefe)&&enfoque.formar); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */
+  var v=new THREE.Vector3(),ocultar=(MODO_ASESOR&&document.body.classList.contains('vest'))||(!MODO_ASESOR&&(enfoque.camp||MANDO.jefe)); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */
   FAM.forEach(function(f,i){
     f.g.visible=!ocultar;if(ocultar){f.b.style.display=f.et.style.display='none';if(f.fase==='habla'){f.fase='espera';f.t=3;f.off=null}return}
     f.t-=dt;
@@ -7179,7 +7291,7 @@ var REP_FIN=false; /* repetición de un día pasado parada en las 23:00 (M11): n
    el equivalente del cursor: no hay raycast de hover en el piso). En formación
    (.fl) los nombres los llevan las etiquetas HTML y el sprite queda apagado.
    Se cachea en o._nomVis para no tocar la visibilidad a cada frame. */
-function pintarNombres(){var cerca=zoomObj>=1.8,form=(enfoque.camp||MANDO.jefe)&&enfoque.formar; /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */agentes.forEach(function(o){if(!o.nom)return;var v=!form&&(cerca||o===enfoque.sel);if(v!==o._nomVis){o._nomVis=v;o.nom.visible=v}})}
+function pintarNombres(){var cerca=zoomObj>=1.8,form=(enfoque.camp||MANDO.jefe); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */agentes.forEach(function(o){if(!o.nom)return;var v=!form&&(cerca||o===enfoque.sel);if(v!==o._nomVis){o._nomVis=v;o.nom.visible=v}})}
 function loop(){
   requestAnimationFrame(loop);var dt=Math.min(.05,reloj.getDelta()),t=reloj.elapsedTime;
   var ahora=performance.now()/1000,dtR=Math.min(1,ahora-(window.__tR||ahora));window.__tR=ahora; /* ESTRES 2026-12-07 (M2): tiempo real (no depende de los fps) — el carrusel TV usa dtR, no el dt recortado a 0,05 s (a 6,75 FPS el carrusel iba a 0,34x) */
@@ -7238,15 +7350,13 @@ window.__desbloq=function(re){if(re){var D=DESBLOQUEABLES_CAMPANA;try{var r=D.in
 function medirHud(){var h=document.querySelector('.hud');if(h&&getComputedStyle(h).display!=='none'){var b=0;Array.prototype.forEach.call(h.children,function(c){var r=c.getBoundingClientRect();if(r.height&&r.bottom>b)b=r.bottom});document.documentElement.style.setProperty('--hudH',Math.round(b)+'px')}}
 addEventListener('resize',medirHud);setInterval(medirHud,1000);
 /* el globo de consejos se esconde mientras haya un panel abierto que lo tape */
-setInterval(function(){ajustaCoach();ajustaLeyenda()},350);
+setInterval(ajustaCoach,350);
 /* AUDITORIA 2026-12-07 (BAJA 13): los letreros 3D de las islas («LALA · 98%») son
    sprites sin DOM: se proyectan a pantalla para saber si tapan a Lina. */
 function letrerosPantalla(){var out=[];try{if(typeof THREE==='undefined'||!letreros||!cam)return out;var px=innerWidth/(cam.right-cam.left);letreros.forEach(function(l){if(!l.visible)return;var v=new THREE.Vector3().copy(l.position).project(cam);if(v.z>1)return;var w=8.5*px,h=2.125*px,cx=(v.x+1)/2*innerWidth,cy=(1-v.y)/2*innerHeight;out.push({left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2})})}catch(e){}return out}
 window.__coachLetreros=letrerosPantalla;
 function ajustaCoach(){var c=$('coach');if(!c||c.hidden)return;var r=c.getBoundingClientRect(),tapa=['rank','mis','diag','card','linea','proy'].some(function(id){var e=$(id);if(!e||e.hidden)return false;var q=e.getBoundingClientRect();return q.width&&r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top});if(!tapa){var ch=function(q){return q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top};tapa=letrerosPantalla().some(ch)}c.style.visibility=tapa?'hidden':''}
 setInterval(ajustaCoach,700);
-function ajustaLeyenda(){var L=document.querySelector('.legend'),B=document.querySelector('.bar');if(!L||!B)return;L.style.visibility='';var l=L.getBoundingClientRect(),b=B.getBoundingClientRect();var choca=function(r){return r.width&&l.left<r.right&&l.right>r.left&&l.top<r.bottom&&l.bottom>r.top};if(l.width&&(choca(b)||['rank','mis','diag','linea','card','coach'].some(function(id){var e=$(id);return e&&!e.hidden&&choca(e.getBoundingClientRect())})))L.style.visibility='hidden'}
-addEventListener('resize',ajustaLeyenda);setInterval(ajustaLeyenda,1500);
 window.panelSalaTest=function(s){panelSala(s)};
 window.__t={aud:function(){return {grupoDe:grupoDe,banderas:banderas,logros:logros,mis:misionesEquipo,P:PERIODO,M:MISIONES,ap:aplicarPeriodo,D:DATA,H:HIST,ch:cargarHist,AG:AG}},leer:function(c){return leerCodigoAvatar(c)},av:function(o){return avatarDe2(o,true)},get agentes(){return agentes},ficha:function(i,t){fichaVista.tab=t;ficha(i)},fichaTabs:function(){return [].map.call(document.querySelectorAll('#card [data-ft]'),function(x){return x.getAttribute('data-ft')})},sala:function(x){panelSala(x)},grupo:function(o){return grupoDe(o)},mando:function(t){abrirMando(t)},aviso:aviso,narrar:function(e){narrar(e)},cola:function(){return {aviso:{cola:avisos.length,hist:avisoHist.length,idx:avisoIdx,pausa:avisoPausa,on:avisoOn,base:avisoBase},narra:{cola:narrCola.length,hist:narrHist.length,idx:narrIdx,pausa:narrPausa,on:(narrIdx>=0&&!$('narra').hidden),base:narrBase}}}};
 __t.accion=function(i,t){return accionAsesor(agentes[i],t)};__t.jl=function(){jlAbrir()};__t.vivoRecibe=function(v){recibirVivo(v)};__t.cam=function(){return {p:cam.position.toArray(),z:zoom,zo:zoomObj,f:foco.toArray(),l:cam.left,t:cam.top,esc:ESC}};__t.proySig=function(){proy.t=1e9};__t.proyIr=function(i){proy.i=i;proy.t=0;proy.equipo=false;mostrarProy()};__t.proyEquipo=function(){proy.equipo=true;proy.t=0;mostrarProy()};
@@ -7331,7 +7441,7 @@ function calcSinDato(d){
 }
 function sinDatoTxt(){var s=PERIODO.k==='semana'?SIN_DATO.sem:SIN_DATO.mes;return (PERIODO.k==='mes'||PERIODO.k==='semana')&&s&&s.sin>0?'+'+fmt(s.sin)+' atendidas sin asesor atribuido':''}
 function pintarSinDato(){var c=$('chipSinDato');if(!c||!DATA)return;var s=PERIODO.k==='semana'?SIN_DATO.sem:SIN_DATO.mes;
-  if(PERIODO.hist||!s||s.sin==null||s.sin<=0){c.hidden=true}else{c.hidden=false;$('kSinDato').textContent='+'+fmt(s.sin)+' sin campaña'; /* P3.12: «sin atribuir» no decía nada; el chip dice a qué le falta campaña y al tocarlo se abre el desglose */c.title='Atendidas '+fmt(s.total)+' = '+fmt(s.piso)+' en el piso'+(s.bajas.length?' + '+s.bajas.map(function(b){return fmt(b.at)+' ('+String(b.login||'').split('@')[0]+')'}).join(' + ')+' dados de baja':'')+' + '+fmt(s.sin)+' sin atribuir'+(s.nota?' · Nota del extracto: '+s.nota:'')+' · todo el piso'}
+  if(PERIODO.hist||!s||s.sin==null||s.sin<=0){c.hidden=true}else{c.hidden=false;$('kSinDato').textContent='+'+fmt(s.sin)+' atendidas sin campaña'; /* JERARQUÍA: el chip dice qué cuenta — atendidas sin asesor atribuido (s.sin), no solo «sin campaña» */c.title='Atendidas '+fmt(s.total)+' = '+fmt(s.piso)+' en el piso'+(s.bajas.length?' + '+s.bajas.map(function(b){return fmt(b.at)+' ('+String(b.login||'').split('@')[0]+')'}).join(' + ')+' dados de baja':'')+' + '+fmt(s.sin)+' sin atribuir'+(s.nota?' · Nota del extracto: '+s.nota:'')+' · todo el piso'}
   var n=$('chipNotaSem');if(n){if(PERIODO.k==='semana'&&DATA.semana){n.hidden=false;$('kNotaSem').textContent='Semana '+etqSemana()+' · mezcla nov y dic; no comparable con el mes'}else n.hidden=true}}
 /* P3.12 (2026-12-06): el chip «+N sin campaña» abre el desglose — total, en el
    piso, bajas con nombre y atendidas, y el resto sin atribuir (sin login ni
@@ -7514,7 +7624,7 @@ function crearBoton() {
   var bar = document.querySelector('nav.bar') || document.querySelector('.bar');
   if (!bar || document.getElementById('bTema')) return null;
   var b = document.createElement('button');
-  b.id = 'bTema'; b.type = 'button'; b.className = 'solo-mas'; /* P2.5: el tema vive en «Más» */
+  b.id = 'bTema'; b.type = 'button'; b.className = 'prim'; /* UI-1203: el tema es botón visible en la barra, ya no vive en «Más» */
   b.title = 'Cambia el tema del piso entre General y Navidad';
   b.addEventListener('click', function () { setTema(tema === 'navidad' ? 'general' : 'navidad', true); });
   bar.appendChild(b);
@@ -7522,7 +7632,7 @@ function crearBoton() {
 }
 function pintarBoton() {
   if (!boton) return;
-  boton.textContent = tema === 'navidad' ? '🌿 General' : '🎄 Navidad';
+  boton.textContent = tema === 'navidad' ? '🌿 Quitar Navidad' : '🎄 Navidad';
   boton.classList.toggle('on', tema === 'navidad');
 }
 function crearGuirnalda() {
