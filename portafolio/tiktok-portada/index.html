@@ -476,6 +476,30 @@
     .primero-grid{grid-template-columns:1fr}
     .misiones-grid{grid-template-columns:1fr 1fr}
   }
+  /* ============ TELÉFONO 2026-12-07: pliegue del héroe + Bino sin tapar tarjetas ============
+     Medido a 390 px (base): el título de la nota («El equipo va debajo de la
+     meta») terminaba en y711 y la mediana empezaba en y718, así que el
+     pliegue (844) cortaba el título a la mitad. Tras la primera compactación
+     el título quedó entero pero la mediana (6 líneas) seguía cruzando el
+     pliegue. Segunda vuelta: anillo 132, márgenes del hero recortados y
+     mediana a 13 px; medido: título ~y663–683, mediana ~y714–827, todo el
+     héroe (anillo + nota) entero por encima del pliegue con ~17 px libres. */
+  @media (max-width:640px){
+    .hero-in{padding-top:12px}
+    .sub{margin-top:8px}
+    .desc{margin-top:8px}
+    .chips{margin-top:10px}
+    .ring{width:132px;height:132px}
+    .ring .center .v{font-size:29px}
+    .ring-row{margin-top:2px;gap:18px}
+    .ring-note .d{margin-top:31px;font-size:13px;line-height:1.45}
+    /* Bino: cuando el botón o su bocadillo caen sobre una tarjeta, el JS
+       pone .bino-tapa en #bino-wrap y solo se esconden botón y bocadillo
+       (visibility, para seguir midiendo su rectángulo). El personaje #bino
+       y la clase .bino-oculto del runtime no se tocan. */
+    #bino-wrap.bino-tapa #bino-bubble,
+    #bino-wrap.bino-tapa #bino-bocadillo{visibility:hidden !important;pointer-events:none !important}
+  }
 
 </style>
 <!-- Tema Navidad: módulos en la misma carpeta (Portadas + Bino). -->
@@ -3733,6 +3757,56 @@ if(params.get("selftest") === "1"){
   }
   programarCiclo();
 }
+})();
+</script>
+<script>
+/* ============ TELÉFONO 2026-12-07: Bino no tapa tarjetas ============
+   En ≤640 px el botón flotante de Bino (62×62 abajo a la derecha) cae sobre
+   las tarjetas al desplazar (medido: tapa la tarjeta «Operación» a scrollY
+   600 y una de «Lo primero» a scrollY 1200). Este bloque solo esconde botón
+   + bocadillo (clase propia .bino-tapa en #bino-wrap) mientras su
+   rectángulo toque una tarjeta (.nav-card, .primero-card, .mision). No toca
+   #bino (personaje) ni la clase .bino-oculto del runtime; no se esconde con
+   el chat o el examen abiertos. */
+(function(){
+  "use strict";
+  var MQ = window.matchMedia("(max-width:640px)");
+  var wrap = document.getElementById("bino-wrap");
+  var bubble = document.getElementById("bino-bubble");
+  var boca = document.getElementById("bino-bocadillo");
+  var panel = document.getElementById("bino-panel");
+  var examen = document.getElementById("bino-examen");
+  if(!wrap || !bubble) return;
+  var ticking = false;
+  function abierto(){
+    if(bubble.classList.contains("abierto")) return true;
+    if(panel && !panel.hidden) return true;
+    if(examen && getComputedStyle(examen).display !== "none") return true;
+    return false;
+  }
+  function toca(a, b){ return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }
+  function revisar(){
+    ticking = false;
+    if(!MQ.matches){ wrap.classList.remove("bino-tapa"); return; }
+    if(abierto()){ wrap.classList.remove("bino-tapa"); return; }
+    var r = bubble.getBoundingClientRect();
+    if(boca && !boca.classList.contains("bino-oculto")){
+      var rb = boca.getBoundingClientRect();
+      r = { left: Math.min(r.left, rb.left), top: Math.min(r.top, rb.top),
+            right: Math.max(r.right, rb.right), bottom: Math.max(r.bottom, rb.bottom) };
+    }
+    var cards = document.querySelectorAll(".nav-card,.primero-card,.mision");
+    for(var i = 0; i < cards.length; i++){
+      if(toca(r, cards[i].getBoundingClientRect())){ wrap.classList.add("bino-tapa"); return; }
+    }
+    wrap.classList.remove("bino-tapa");
+  }
+  function pedir(){ if(!ticking){ ticking = true; requestAnimationFrame(revisar); } }
+  window.addEventListener("scroll", pedir, { passive: true });
+  window.addEventListener("resize", pedir);
+  window.addEventListener("load", function(){ setTimeout(revisar, 800); setTimeout(revisar, 2500); });
+  if(document.readyState !== "loading") setTimeout(revisar, 800);
+  else document.addEventListener("DOMContentLoaded", function(){ setTimeout(revisar, 800); });
 })();
 </script>
 </body>
