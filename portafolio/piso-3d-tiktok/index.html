@@ -2267,15 +2267,28 @@ function enfocarCampana(camp){
 }
 function ordenarYFormar(){
   var camp=enfoque.camp,l=MANDO.jefe?ordenar(null,enfoque.met):ordenar(camp,enfoque.met);enfoque.lista=l;limpiarZonas(); /* JEFE: con jefe elegido el ámbito es su staff completo (sin filtro de canal), formado en cuadrantes por grupo de desempeño */
+  /* FILTRO-CUADRANTE (2026-12-07): el grupo tocado en el panel filtra TAMBIÉN
+     el piso, no solo la tabla. Si el grupo ya no tiene gente con el
+     agrupamiento activo (o en el ámbito nuevo tras cambiar de jefe/canal),
+     el filtro se suelta solo y vuelve a «todos» sin dejar el piso vacío. */
+  if(enfoque.gsel&&!l.some(function(o){return o._g===enfoque.gsel}))enfoque.gsel='';
+  var lf=enfoque.gsel?l.filter(function(o){return o._g===enfoque.gsel}):l;
+  if(enfoque.sel&&lf.indexOf(enfoque.sel)<0){enfoque.sel=null;agentes.forEach(function(o){o.flecha.visible=false});if(typeof spot!=='undefined')spot.visible=false} /* el resaltado no sobrevive a un filtro que lo esconde */
   agentes.forEach(function(o){if(o.forma&&l.indexOf(o)<0){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}); /* JEFE: soltar a los formados del ámbito anterior (jefe→jefe, canal→jefe) */
+  /* los fuera del cuadrante se OCULTAN del piso (g.visible=false), no se
+     atenúan: el filtro pide ver SOLO ese grupo y atenuar dejaría 17
+     fantasmas con sus tarjetas. La visibilidad por ámbito (jefe/canal) la
+     siguen mandando enfocarCampana/aplicarFiltroJefe; aquí solo se toca a
+     los del ámbito. Al soltar el filtro todos vuelven a verse. */
+  l.forEach(function(o){var vis=lf.indexOf(o)>=0;if(o.g.visible!==vis){o.g.visible=vis;if(!vis&&o.forma){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});
   l.forEach(function(o){o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=!enfoque.formar})}); /* JEFE: en formación solo se ve la persona (como enfocarCampana); en escritorios se ve todo. Sin esto, con jefe los escritorios seguían visibles bajo la formación */
   var cont=$('formaEtq');cont.innerHTML='';verDesbloq();
   if(!enfoque.formar){ /* solo filtro: cada quien en su escritorio con su actividad real */
     l.forEach(function(o){if(o.forma){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=true})});
-    encuadrar(l.map(function(o){return o.g.position.clone()}).concat(l.map(function(o){return o.g.position.clone().setY(4)})));panelRanking();return}
+    encuadrar(lf.map(function(o){return o.g.position.clone()}).concat(lf.map(function(o){return o.g.position.clone().setY(4)})));panelRanking();return}
   /* zonas en una fila horizontal de pantalla: A | B | C | D | — (solo las que tienen gente) */
   var SX=3.5,SZ=4.8,GAP=2.2,FR=2.6,zonas=[]; /* FR: franja frontal con el letrero de la zona */
-  GRUPOS.forEach(function(G){var m=l.filter(function(o){return o._g===G.k});if(!m.length)return;
+  GRUPOS.forEach(function(G){var m=lf.filter(function(o){return o._g===G.k});if(!m.length)return;
     var cols=Math.min(m.length,Math.max(2,Math.ceil(Math.sqrt(m.length*1.6)))),rows=Math.ceil(m.length/cols);
     zonas.push({G:G,m:m,cols:cols,rows:rows,w:Math.max(6.5,cols*SX+1),d:rows*SZ+FR+.6})});
   var total=zonas.reduce(function(s,z){return s+z.w},0)+GAP*(zonas.length-1),x=-total/2,maxD=Math.max.apply(null,zonas.map(function(z){return z.d}));
@@ -2285,15 +2298,24 @@ function ordenarYFormar(){
     var rug=new THREE.Mesh(new THREE.PlaneGeometry(Z.w,Z.d),new THREE.MeshStandardMaterial({color:Z.G.piso,roughness:1}));rug.rotation.x=-Math.PI/2;rug.position.set(cx,.03,zf-Z.d/2);rug.receiveShadow=true;zonasForma.add(rug);
     var borde=new THREE.Mesh(new THREE.PlaneGeometry(Z.w+.35,Z.d+.35),new THREE.MeshBasicMaterial({color:Z.G.col}));borde.rotation.x=-Math.PI/2;borde.position.set(cx,.025,zf-Z.d/2);zonasForma.add(borde);
     var zh=document.createElement('div');zh.className='zh g'+Z.G.k;zh._p=zonasForma.localToWorld(new THREE.Vector3(cx,0,zf-FR/2));zh.innerHTML='<span class="gl">'+(Z.G.letra||Z.G.k)+'</span><span><b>'+Z.G.ic+' '+nomDe(Z.G,enfoque.met)+' · '+Z.m.length+'</b><small>'+(enfoque.met==='gen'?'':METRICAS[enfoque.met].nom+': ')+critDe(Z.G,enfoque.met)+'</small></span>';cont.appendChild(zh);
+    /* MUCHOS: el letrero de zona (translate -50%,-50%) cuelga de su ancla con
+       su tamaño real medido del DOM — en zonas angostas (C, 2 asesores) el
+       letrero es más ancho que la zona y antes se salía del encuadre. */
+    pts.push({p:zh._p,hx:zh.offsetWidth/2+8,top:zh.offsetHeight/2+6,bot:zh.offsetHeight/2+6});
     Z.m.forEach(function(o,i){
       var c=i%Z.cols,r=Math.floor(i/Z.cols);
       var x0=cx-(Z.cols-1)*SX/2;w.set(x0+c*SX,0,zf-FR-1.2-r*SZ);var wp=zonasForma.localToWorld(w.clone());
       var loc=o.g.worldToLocal(wp.clone());
       o.forma={de:o.p.position.clone(),a:new THREE.Vector3(loc.x,0,loc.z),t:o.forma&&o.forma.t>=1?0:0,i:idx++,G:Z.G.k};
-      pts.push(wp.clone(),wp.clone().setY(3.4));
       var M=METRICAS[enfoque.met],d=document.createElement('div');d.className='fl g'+Z.G.k;d._o=o;
       d.innerHTML='<div class="c"><small>'+displayName(o.a)+'</small><b>'+(o._v==null?'—':M.f(o._v))+'</b></div>';
       cont.appendChild(d);
+      /* MUCHOS: el punto de encuadre es el ancla de la tarjeta (3,05 u sobre
+         el asesor, donde moverFormacion la cuelga con translate(-50%,-100%))
+         con su tamaño real medido del DOM — antes el encuadre solo veía el
+         punto 3D y la tarjeta se cortaba en el borde aunque el punto cabía. */
+      var ancla=o.g.localToWorld(new THREE.Vector3(loc.x,3.05,loc.z));
+      pts.push(wp.clone(),{p:ancla,hx:d.offsetWidth/2+8,top:d.offsetHeight+8,bot:0});
     });
     [[-Z.w/2,0],[Z.w/2,0],[-Z.w/2,-Z.d],[Z.w/2,-Z.d]].forEach(function(q){pts.push(zonasForma.localToWorld(new THREE.Vector3(cx+q[0],0,zf+q[1])))});
     x+=Z.w+GAP;
@@ -2301,17 +2323,51 @@ function ordenarYFormar(){
   encuadrar(pts);
   panelRanking();
 }
-/* encuadre ajustado: proyecta los puntos con la cámara y calcula zoom y centro reales */
+/* encuadre ajustado: proyecta los puntos con la cámara y calcula zoom y centro reales.
+   MUCHOS (2026-12-07): un punto puede llevar la etiqueta HTML que cuelga de él
+   ({p, hx, top, bot} en px medidos del DOM): el ajuste incluye el tamaño real
+   de la tarjeta (.fl) y del letrero de zona (.zh), no solo el punto 3D — antes
+   las tarjetas se cortaban en el borde aunque el punto cabía. El zoom mínimo
+   baja de 0,8 a 0,12: a 390 px la formación de 21 no cabe ni a 0,8 (las
+   etiquetas son DOM y no se achican con el zoom, así que siguen legibles).
+   El zoom manual no se toca: el auto-ajuste solo corre al cargar y al cambiar
+   el conjunto visible; entre medias mandan la rueda y el arrastre. */
 function encuadrar(pts){
   if(!pts.length)return;
   var panel=innerWidth>760?350:0,abajo=70,arriba=70;
+  /* MUCHOS: el margen horizontal era 120 px fijos; en un móvil de 390 px eso
+     es el 31 % del ancho y la formación no cabe ni al zoom mínimo. En móvil
+     el margen baja a 24 px (12 por lado): las tarjetas quedan dentro de la
+     vista con un respiro, sin recortar el área útil. En escritorio sigue 120. */
+  var margenH=innerWidth>760?120:24;
   foco.set(0,0,0);cam.zoom=1;colocarCam();cam.updateMatrixWorld();
-  var inv=cam.matrixWorldInverse,mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9,v=new THREE.Vector3();
-  pts.forEach(function(p){v.copy(p).applyMatrix4(inv);mnx=Math.min(mnx,v.x);mxx=Math.max(mxx,v.x);mny=Math.min(mny,v.y);mxy=Math.max(mxy,v.y)});
-  var anchoU=cam.right-cam.left,altoU=cam.top-cam.bottom,dispW=(innerWidth-panel-120)/innerWidth,dispH=(innerHeight-abajo-arriba)/innerHeight;
-  zoomObj=Math.max(.8,Math.min(4,Math.min(anchoU*dispW/(mxx-mnx),altoU*dispH/(mxy-mny))));
+  var inv=cam.matrixWorldInverse,v=new THREE.Vector3();
+  var anchoU=cam.right-cam.left,altoU=cam.top-cam.bottom,dispW=(innerWidth-panel-margenH)/innerWidth,dispH=(innerHeight-abajo-arriba)/innerHeight;
+  /* caja en coordenadas de cámara; las extensiones en px se convierten a
+     unidades con el zoom vigente y se itera: al alejar, un px vale más. */
+  function caja(zoom){
+    var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+    var kx=anchoU/(zoom*innerWidth),ky=altoU/(zoom*innerHeight);
+    pts.forEach(function(pt){
+      var P=pt.p||pt;v.copy(P).applyMatrix4(inv);
+      var hx=(pt.hx||0)*kx,top=(pt.top||0)*ky,bot=(pt.bot||0)*ky;
+      mnx=Math.min(mnx,v.x-hx);mxx=Math.max(mxx,v.x+hx);
+      mny=Math.min(mny,v.y-bot);mxy=Math.max(mxy,v.y+top);
+    });
+    return {mnx:mnx,mxx:mxx,mny:mny,mxy:mxy};
+  }
+  function ajuste(b){
+    var sw=Math.max(b.mxx-b.mnx,.01),sh=Math.max(b.mxy-b.mny,.01);
+    return Math.max(.12,Math.min(4,Math.min(anchoU*dispW/sw,altoU*dispH/sh)));
+  }
+  var b=caja(1),zoom=ajuste(b),zPrev=0;
+  /* se itera hasta converger: al alejar, cada px vale más unidades, así que
+     la caja crece y el zoom baja un poco más; con 3 pasadas fijas quedaban
+     ~4 px fuera a 390. El cambio por pasada se achica geométricamente. */
+  for(var it=0;it<8&&Math.abs(zoom-zPrev)>.0005;it++){zPrev=zoom;b=caja(zoom);zoom=ajuste(b)}
+  zoomObj=zoom;
   /* centro del contenido, corrido para que quede en el área libre (a la derecha del panel) */
-  var cx=(mnx+mxx)/2-(panel/2)/innerWidth*anchoU/zoomObj,cy=(mny+mxy)/2+((abajo-arriba)/2)/innerHeight*altoU/zoomObj;
+  var cx=(b.mnx+b.mxx)/2-(panel/2)/innerWidth*anchoU/zoomObj,cy=(b.mny+b.mxy)/2+((abajo-arriba)/2)/innerHeight*altoU/zoomObj;
   var der=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),arr=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
   /* mover el foco en el plano de la cámara equivale a moverlo sobre el piso a lo largo de esas direcciones */
   foco.set(0,0,0).addScaledVector(der,cx).addScaledVector(arr,cy);
@@ -2342,8 +2398,8 @@ function panelRanking(){
   p.querySelector('.x').onclick=function(){enfocarCampana('')};
   p.querySelector('#bRankMin').onclick=function(){enfoque.rankMin=true;panelRanking()}; /* MIN */
   $('bFormar').onclick=function(){enfoque.formar=!enfoque.formar;agentes.forEach(function(o){liberar(o);if(o.isla===enfoque.camp||(MANDO.jefe&&esDelJefe(o,MANDO.jefe))){ /* JEFE: el toggle cubre al staff del jefe, no solo al canal enfocado */o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo)ch.visible=!enfoque.formar});if(!enfoque.formar){o.forma=null;o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});$('formaEtq').innerHTML='';ordenarYFormar()};
-  Array.prototype.forEach.call(p.querySelectorAll('[data-g]'),function(b){b.onclick=function(){enfoque.gsel=enfoque.gsel===b.getAttribute('data-g')?'':b.getAttribute('data-g');panelRanking()}});
-  if($('bTodosG'))$('bTodosG').onclick=function(){enfoque.gsel='';panelRanking()};
+  Array.prototype.forEach.call(p.querySelectorAll('[data-g]'),function(b){b.onclick=function(){enfoque.gsel=enfoque.gsel===b.getAttribute('data-g')?'':b.getAttribute('data-g'); /* FILTRO-CUADRANTE: tocar el grupo filtra TAMBIÉN el piso (ordenarYFormar lo oculta y re-encuadra); re-tocar el mismo grupo vuelve a todos */if(enfoque.camp||MANDO.jefe)ordenarYFormar();else panelRanking()}});
+  if($('bTodosG'))$('bTodosG').onclick=function(){enfoque.gsel='';if(enfoque.camp||MANDO.jefe)ordenarYFormar();else panelRanking()};
   Array.prototype.forEach.call(p.querySelectorAll('[data-m]'),function(b){b.onclick=function(){enfoque.met=b.getAttribute('data-m');agentes.forEach(function(o){if(o.forma)o.forma.de=o.p.position.clone()});ordenarYFormar()}});
   Array.prototype.forEach.call(p.querySelectorAll('[data-i]'),function(r){r.onclick=function(){var o=agentes[+r.getAttribute('data-i')];if(enfoque.sel!==o)resaltar(o);ficha(+r.getAttribute('data-i'))}});
 }
@@ -2701,7 +2757,7 @@ cv.addEventListener('pointermove',function(e){if(arr)return;v2.set(e.clientX/inn
 addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hsS=ray.intersectObjects(SALAS_CLIC);var hs0=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(!hs0.length&&hsS[0]&&!MODO_ASESOR){panelSala(hsS[0].object.userData.sala);arr=null;return}
     var hsM=ray.intersectObjects(clicMascotas).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hsM[0]){var oM=agentes[hsM[0].object.userData.i];fichaVista.tab='mascota';ficha(hsM[0].object.userData.i);trucoMascota(oM);if((enfoque.camp||MANDO.jefe)&&enfoque.sel!==oM)resaltar(oM); /* JEFE-REGRESION */oM.salto=reloj.elapsedTime;arr=null;return}
     var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];if(hs[0].object.userData.mascota){fichaVista.tab='mascota';ficha(hs[0].object.userData.i);trucoMascota(o)}else ficha(hs[0].object.userData.i);if((enfoque.camp||MANDO.jefe)&&enfoque.sel!==o)resaltar(o);o.salto=reloj.elapsedTime}}arr=null}); /* JEFE-REGRESION */
-cv.addEventListener('wheel',function(e){e.preventDefault();zoomObj=Math.min(3.5,Math.max(.6,zoomObj*(e.deltaY<0?1.12:1/1.12)))},{passive:false});
+cv.addEventListener('wheel',function(e){e.preventDefault();zoomObj=Math.min(3.5,Math.max(.12,zoomObj*(e.deltaY<0?1.12:1/1.12)))},{passive:false}); /* MUCHOS: el mínimo manual baja a 0,12 como el del auto-ajuste — si no, al alejar con la rueda desde un auto-ajuste de 0,19 el zoom saltaba a 0,6 */
 $('bPausa').onclick=function(){pausa=!pausa;this.textContent=pausa?'▶ Seguir':'⏸ Pausa';this.classList.toggle('on',pausa)};
 $('bVel').onclick=function(){vel=vel===1?3:vel===3?8:1;this.textContent='⏩ x'+vel;if(ACT.ok){ACT.modo=vel===1&&ACT.dia===hoyCDMX().iso?'vivo':'repe';if(ACT.modo==='repe'&&minuto>hoyCDMX().min-1&&ACT.dia===hoyCDMX().iso)minuto=7*60;pintarModo()}};
 $('bCentrar').onclick=function(){if(enfoque.camp){enfocarCampana('')}foco.copy(CENTRO);zoomObj=1;$('card').hidden=true};
