@@ -615,7 +615,7 @@ function semaforoTikTok(cumpl){
 }
 /* J2 (decision Jonathan 2026-12-05 21:41; correccion numeracion 23:59):
    seudonimo - en el piso nunca se muestran el nombre real ni el login
-   del CRM. Desde las 23:58 el publicador emite nombre "Asesor NN"
+   de la persona. Desde las 23:58 el publicador emite nombre "Asesor NN"
    (alfabetico 01-22) y clave login "asesor-NN", y el piso lo respeta:
    si a.nombre ya es "Asesor NN" se usa tal cual. Si no (login nuevo),
    el indice se construye con el roster COMPLETO (DATA.por_asesor +
@@ -1715,9 +1715,9 @@ function urgenteHtml(o){
   M.forEach(function(m,idx){
     var chip=(m.id==='llamadas')?'−'+n1(80-a.cumplimiento)+' pts'
       :(m.id==='conexion')?'−'+fmt(Math.max(1,Math.ceil((a.llamadas||0)*0.04-(a.contestadas||0))))+' contestadas'
-      :(m.id==='efectividad')?'−'+n1(50-a.efectividad_promesas)+' pts'
-      :(m.id==='tasa')?'−'+n1(10-a.tasa_recuperacion)+' pts'
-      :(m.id==='pago_hora')?'−$'+fmt(Math.max(1,Math.round((UMBRAL.pago5||0)-a.pago_hora)))+' /h':'';
+      :(m.id==='efectividad')?'−'+n1(50-a.efectividad)+' pts'
+      :(m.id==='tasa')?'−'+n1(10-a.tasa)+' pts'
+      :(m.id==='pago_hora')?'−$'+fmt(Math.max(1,Math.round((UMBRAL.pago5||0)-a.pagoHora)))+' /h':'';
     h+='<div class="urgC" data-irtab="metas" data-urg="'+idx+'"><span class="urgV">'+esc(m.hoy)+'</span><span class="urgM">'+esc(m.corto)+'<small>Meta: '+esc(m.meta)+'</small></span><span class="urgD">'+chip+'</span></div>';
   });
   var done=MISIONES.filter(function(m){return m.ok(a)}).map(function(m){return m.nom});
@@ -1764,7 +1764,7 @@ function ficha(i){
   if(!MODO_ASESOR){
     var ef=estadoFicha(o);
     h+='<div class="fHead"><h3>'+displayName(a)+'</h3><span class="tag" style="background:#e0a13d">★ '+logros(a).length+'</span></div>'+
-      '<div class="fSub">'+(a.campana_dominante||o.isla||'')+' · G.letra '+G.letra+' · G.nom '+G.nom+' · Código '+a.code+'</div>'+
+      '<div class="fSub">'+(a.campana_dominante||o.isla||'')+' · '+(G.letra||G.k)+' · '+G.nom+' · Código '+a.code+'</div>'+
       '<div class="fEstado"><span class="dot" style="background:'+ef.color+'"></span>'+esc(ef.txt)+'<small>'+esc(ef.sub)+'</small></div>'+
       (function(){var pq=plantDe(o);return pq&&pq.jefe?'<div class="fSub">Jefe directo <b>'+esc(pq.jefe)+'</b>'+(pq.coord?' · Coordinador <b>'+esc(pq.coord)+'</b>':'')+'</div>':''})()+ /* JEFE: la línea va DEBAJO del estado, no entre fSub y fEstado: el check «encabezado compacto ≤90 px» mide fHead→fEstado y la línea no debe inflarlo (medido: Asesor 13 con la línea arriba daba 92 px) */
       (ACT.ok&&o.real?'<div class="ev" style="font-size:12px;color:#6f6156">'+NOM_EST[o.estado]+' desde las '+hhmm(o.real[1])+' · '+Math.round(o.real[2]/60)+' min (Agent Activity)</div>':'')+
@@ -1804,7 +1804,7 @@ function ficha(i){
   if(T==='numeros'){
     if(a.sinDatos){
       h+='<div class="ev" style="margin:6px 0">Sin datos del periodo 1–19 oct 2026: este asesor no tiene filas en el resumen diario del libro. Se muestra igual que los demás: nadie se quita del piso.</div>';
-      /* J2 corrección 2026-12-05: la fila Login exponía el login CRM en las fichas sin datos; se quitó (el resto de la ficha sigue igual). */
+      /* J2 corrección 2026-12-05: la fila Login exponía el login en las fichas sin datos; se quitó (el resto de la ficha sigue igual). */
       h+=kv('Canales',a.canales.join(' · '))+kv('Grupo dominante',a.grupoDominante||'<span class="sd">s/d</span>')+kv('Cohorte',a.cohorte||'<span class="sd">s/d</span>');
     } else {
       h+=kv('Llamadas','<b>'+fmt(a.llamadas)+'</b>')+kv('Contestadas','<b>'+fmt(a.contestadas)+'</b>')+kv('% conexión','<b>'+n1(a.conexion)+' %</b>')+kv('Cumplimiento de meta','<b>'+n1(a.cumplimiento)+' %</b> <small>('+fmt(a.dias)+' días con llamadas)</small>')+
@@ -2375,12 +2375,12 @@ var DATA=null, MANDO={tab:'apoyo',jefe:''};
    Vía A (port de Inter): el jefe NO viene del JSON del libro ni del publicador;
    viene de datos/plantilla.json (plantilla HC), que el piso lee en el cliente.
    Formato: {fuente, campos:[no_empleado,puesto,turno,cartera,jefe_directo,
-   coordinador], P:{login:[...]}}; jefe = índice 4; claves = logins asesor-NN
-   en minúsculas. Sin plantilla (aún no cargada o fallida) el filtro NO excluye
-   a nadie (esDelJefe=true): el piso nunca queda en 0 visibles por falta de dato.
-   La plantilla es REAL (Redshift dev · Padron #2, join por nombre contra
-   el roster del libro; 19/21 logins con jefe_directo = columna
-   'supervisor'; faltan Asesor 14 y Asesor 15). NO inventar supervisores. */
+   coordinador], P:{'asesor-NN':[...]}}; jefe = índice 4; claves = seudónimos
+   asesor-NN en minúsculas (orden alfabético 01–22). Sin plantilla (aún no
+   cargada o fallida) el filtro NO excluye a nadie (esDelJefe=true): el piso
+   nunca queda en 0 visibles por falta de dato. La plantilla es REAL
+   (Redshift dev · Padron #2, join por nombre contra el roster del libro;
+   21/21 del roster, jefe_directo = columna 'supervisor'; Asesor 10 sin jefe. NO inventar supervisores. */
 var PLANT=null,PLANT_OK=false;
 function cargarPlant(){return PLANT?Promise.resolve(PLANT):fetch('datos/plantilla.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){PLANT=j;PLANT_OK=true;return j}).catch(function(){PLANT={P:{}};PLANT_OK=false;return PLANT})} /* PLANT_OK distingue plantilla cargada de fallo de red */
 function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.logins.length?a.logins:[a.login]);for(var i=0;i<L.length;i++){var x=P[(L[i]||'').toLowerCase()];if(x)return {emp:x[0],puesto:x[1],turno:x[2],cartera:x[3],jefe:x[4],coord:x[5]}}return null}
@@ -5319,8 +5319,8 @@ window.TEMA_NAVIDAD = {
    crear/entrar. Premio En vivo (P9): premio_recortado =
    min(premio, 45 - puntos_hoy); el total del día nunca pasa de 45.
    Nombres (P7): el .twb «TIK TOK Comite v23» trae el nombre de 21 de
-   los 22 logins; solo Asesor 10 no tiene nombre en el
-   workspace (ver BUILD.md) y se muestra con su login.
+   los 22 del roster; solo Asesor 10 no tiene nombre en el
+   workspace (ver BUILD.md) y se muestra como Asesor 10.
    Camino de niveles (50 paradas): incluido, sin personajes de Inter
    (sin famImg/guiaPj en TikTok: las paradas de nivel llevan el icono
    del rango y el texto va en plano). */
