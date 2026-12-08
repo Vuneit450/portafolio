@@ -189,7 +189,7 @@ table.gmf-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     <h2 class="gmf-card-title" id="gmf-floor-title">El piso: 38 lugares en 3 zonas Pareto</h2>
     <p class="gmf-card-sub" id="gmf-floor-sub">Toca un lugar: su ficha aparece ahí mismo, junto al lugar. Zona A: los 9 primeros por pagado acumulan el 80,1% del cobro · Zona B: los 9 siguientes llegan al 95,6% · Zona C: los 20 restantes, 4,4%.</p>
     <div class="gmf-floor-wrap">
-      <svg id="gmf-floor" viewBox="0 0 1000 470" role="group" aria-label="Piso isométrico GMF con 38 lugares"></svg>
+      <svg id="gmf-floor" viewBox="0 0 1000 480" role="group" aria-label="Piso isométrico GMF con 38 lugares"></svg>
     </div>
     <div class="gmf-zone-cards" id="gmf-zoneCards"></div>
   </section>
@@ -231,7 +231,7 @@ table.gmf-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 
 <footer class="gmf-footer">
   <p><strong>Notas:</strong> en algunos gestores lo pagado supera lo prometido (Gestor 05, Gestor 34, Gestor 12 y Gestor 15 (+$2)); se muestra tal cual aparece en la tabla, sin interpretar el motivo.</p>
-  <p>Los campos de la pestaña Gestores que aún no se han leído (velocidad de pago, % de parciales, ticket promedio, recuperación del monto, conteos de parciales y vigentes, evolución mensual) aparecen como «sin dato», salvo en las 3 fichas de muestra (Gestor 04, Gestor 10 y Gestor 36), capturadas el 25 nov 2026, 15:29–15:31 CST. No existen a nivel gestor: TMO, tiempo de habla, NPS ni RPC por gestor.</p>
+  <p>Los campos de detalle de la pestaña Gestores (velocidad de pago, % de parciales, ticket promedio, recuperación del monto, parciales, vigentes y evolución mensual) se leen del dato en vivo cuando está disponible; sin dato en vivo aparecen como «sin dato», salvo en las 3 fichas de muestra (Gestor 04, Gestor 10 y Gestor 36), capturadas el 25 nov 2026, 15:29–15:31 CST, que quedan solo como respaldo. No existen a nivel gestor: TMO, tiempo de habla, NPS ni RPC por gestor.</p>
   <p>Percentiles de las fichas de muestra: contra 28 gestores con 10+ promesas (percentil 100 = mejor del equipo). El equipo cumple 70,0% (mediana).</p>
 </footer>
 
@@ -287,11 +287,14 @@ var GESTORES = [
 ["Gestor 33","Gestor 33",2,17967.00,0.00,17967.00,0.0]
 ];
 /* Zonas Pareto por cobro (Análisis): A 9 gestores hasta 80,1% del cobro;
-   B 9 siguientes hasta 95,6%; C 20 restantes. Gini 0,69. */
+   B 9 siguientes hasta 95,6%; C el resto (75 en vivo, 20 en la foto fija).
+   Gini 0,69. La rejilla de C es 11×7 con paso fino (du 2,2 / dv 3,0) para que
+   quepan los 75 de la zona C en vivo y las píldoras de nombre no se
+   solapen; A y B mantienen 3×3 con paso 3,4. */
 var ZONES = [
   {key:"A", name:"Clase Pareto A", n:9,  prefix:"A", u0:2,  v0:2,  cols:3, rows:3, lab:{x:500, y:24}},
   {key:"B", name:"Clase Pareto B", n:9,  prefix:"B", u0:18, v0:2,  cols:3, rows:3, lab:{x:708, y:128}},
-  {key:"C", name:"Clase Pareto C", n:20, prefix:"C", u0:2,  v0:13, cols:5, rows:4, lab:{x:297, y:96}}
+  {key:"C", name:"Clase Pareto C", n:20, prefix:"C", u0:2,  v0:13, cols:11, rows:7, du:2.2, dv:3.0, lab:{x:297, y:96}}
 ];
 /* Fichas de muestra: pestaña Gestores, captura 25 nov 2026, 15:29–15:31 CST,
    filtros Todos los meses / Todos los buckets, todo el histórico.
@@ -430,7 +433,8 @@ function enriquecer(filas, totales){
     return {rank: i + 1, id: row[0], nombre: row[1], promesas: row[2],
       prometido: row[3], pagado: row[4], vencido: row[5], pct: row[6],
       zone: zone, code: zone.prefix + "-" + String(idxInZone + 1).padStart(2, "0"),
-      part: part, acum: acc, sem: semaforo(row[6])};
+      part: part, acum: acc, sem: semaforo(row[6]),
+      detalle: row.detalle || null};
   });
 }
 function byRank(r){ return GEST[r - 1]; }
@@ -459,9 +463,9 @@ function drawPerson(g, shirt, dark){
 }
 
 /* ---------- Piso base ---------- */
-el("polygon", {points: poly([iso(-1,-1), iso(28,-1), iso(28,27), iso(-1,27)]),
+el("polygon", {points: poly([iso(-1,-1), iso(28,-1), iso(28,34), iso(-1,34)]),
   fill:"#e2e8f0", stroke:"#cbd5e1", "stroke-width":1}, svg);
-el("polygon", {points: poly([iso(0,0), iso(27,0), iso(27,26), iso(0,26)]),
+el("polygon", {points: poly([iso(0,0), iso(27,0), iso(27,33), iso(0,33)]),
   fill:"#f1f5f9", stroke:"#cbd5e1", "stroke-width":1}, svg);
 var zoneLayer = el("g", {id:"gmf-zoneLayer"}, svg);
 var stationLayer = el("g", {id:"gmf-stationLayer"}, svg);
@@ -474,9 +478,13 @@ function limpiarCapa(capa){ while(capa.firstChild) capa.removeChild(capa.firstCh
 function dibujarPiso(){
   limpiarCapa(zoneLayer); limpiarCapa(stationLayer); limpiarCapa(labelLayer);
   stations.length = 0;
+  svg.setAttribute("aria-label", "Piso isométrico GMF con " + GEST.length + " lugares");
   ZONES.forEach(function(z){
-  var du = 3.4, dv = 3.4;
-  var u1 = z.u0 + (z.cols - 1) * du, v1 = z.v0 + (z.rows - 1) * dv;
+  var du = z.du || 3.4, dv = z.dv || 3.4;
+  /* La plataforma cubre solo las filas/columnas ocupadas: en la foto fija
+     C dibuja 20 estaciones en 2 filas de 11; en vivo, 75 en 7 filas. */
+  var colsEff = Math.min(z.cols, z.n), rowsEff = Math.min(z.rows, Math.ceil(z.n / z.cols));
+  var u1 = z.u0 + (colsEff - 1) * du, v1 = z.v0 + (rowsEff - 1) * dv;
   var p = [iso(z.u0 - 1.2, z.v0 - 1.2), iso(u1 + 1.6, z.v0 - 1.2),
            iso(u1 + 1.6, v1 + 1.6), iso(z.u0 - 1.2, v1 + 1.6)];
   el("polygon", {points: poly(p), fill:"#ffffff", stroke:"#cbd5e1", "stroke-width":1.2,
@@ -622,11 +630,81 @@ function posicionarPopover(ancla){
 }
 function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
 function sindato(){ return "<span class=\"gmf-sindato\">sin dato</span>"; }
+var MESES_ES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+function fmtMes(m){
+  var p = /^(\d{4})-(\d{2})$/.exec(m || "");
+  if(!p) return m;
+  return MESES_ES[Number(p[2]) - 1] + " " + p[1];
+}
+function pctEquipoMes(mes){
+  var t = window.__gmfTotalesV2;
+  if(!t || !Array.isArray(t.evolucionMensual)) return null;
+  for(var i = 0; i < t.evolucionMensual.length; i++){
+    var e = t.evolucionMensual[i];
+    if(e.mes === mes && e.promesas > 0) return 100 * e.cumplidas / e.promesas;
+  }
+  return null;
+}
+/* Filas <dt>/<dd> del detalle en vivo (campos v2 del JSON, como
+   normalizarGestorJSON del piso J4): cada campo con su valor real, o
+   «sin dato» si ese gestor no lo trae. */
+function detalleVivoDl(g, det){
+  var out = "";
+  var velTxt = sindato();
+  if(det.velocidad){
+    var cum = det.cumplidas !== null ? det.cumplidas : Math.round(g.pct / 100 * g.promesas);
+    var velPct = det.pctCumplidas03 !== null ? det.pctCumplidas03 :
+      (cum > 0 ? 100 * det.velocidad.pago03 / cum : null);
+    if(velPct !== null){
+      velTxt = fmtPct(velPct) + " de las cumplidas paga en ≤3 días (" +
+        fmtInt(det.velocidad.pago03) + " de " + fmtInt(cum) + " cumplidas)" +
+        "<br>Bandas: ≤3 días " + fmtInt(det.velocidad.pago03) +
+        " · 4–7 días " + fmtInt(det.velocidad.pago47) +
+        " · 8–15 días " + fmtInt(det.velocidad.pago815) +
+        " · 16+ días " + fmtInt(det.velocidad.pago16p);
+    }
+  }
+  out += "<dt>Velocidad de pago</dt><dd>" + velTxt + "</dd>";
+  var parcPct = det.pctParciales !== null ? det.pctParciales :
+    (det.parciales !== null && g.promesas > 0 ? 100 * det.parciales / g.promesas : null);
+  out += "<dt>% de parciales</dt><dd>" + (parcPct !== null ?
+    fmtPct(parcPct) + (det.parciales !== null ? " (" + fmtInt(det.parciales) + "/" + fmtInt(g.promesas) + ")" : "") : sindato()) + "</dd>";
+  out += "<dt>Ticket promedio</dt><dd>" + (det.ticketPromedio !== null ? fmtMoney(det.ticketPromedio) : sindato()) + "</dd>";
+  out += "<dt>Recuperación del monto</dt><dd>" + (g.prometido > 0 ? fmtPct(g.pagado / g.prometido * 100) + " de lo prometido" : sindato()) + "</dd>";
+  out += "<dt>Parciales</dt><dd>" + (det.parciales !== null ? fmtInt(det.parciales) : sindato()) + "</dd>";
+  out += "<dt>Vigentes</dt><dd>" + (det.vigentes !== null ?
+    fmtInt(det.vigentes) + (det.pctVigentes !== null ? " (" + fmtPct(det.pctVigentes) + " de las promesas)" : "") : sindato()) + "</dd>";
+  out += "<dt>Promesas rotas</dt><dd>" + (det.incumplidas !== null ? fmtInt(det.incumplidas) + " vencidas sin pago" : sindato()) + "</dd>";
+  out += "<dt>Pagos</dt><dd>" + (det.pagos !== null ? fmtInt(det.pagos) : sindato()) + "</dd>";
+  return out;
+}
+/* Tabla de evolución mensual en vivo: últimos 12 meses con actividad. */
+function mensualVivoHtml(det){
+  var ev = det.evolucionMensual;
+  var h = "<h3>Evolución mensual</h3>";
+  if(!ev || !ev.length) return h + "<p class=\"gmf-ficha-note\">" + sindato() + "</p>";
+  var ult = ev.slice(-12);
+  h += "<div class=\"gmf-table-wrap\"><table class=\"gmf-dinero\"><thead><tr><th>Mes</th><th class=\"num\">Promesas</th><th class=\"num\">% cumplidas</th><th class=\"num\">% equipo</th><th class=\"num\">Pagado</th></tr></thead><tbody>";
+  ult.forEach(function(m){
+    var pc = (m.promesas > 0 && typeof m.cumplidas === "number") ? 100 * m.cumplidas / m.promesas : null;
+    var pe = pctEquipoMes(m.mes);
+    h += "<tr><td>" + esc(fmtMes(m.mes)) + "</td><td class=\"num\">" + fmtInt(m.promesas) + "</td>" +
+      "<td class=\"num\">" + (pc === null ? "—" : fmtPct(pc)) + "</td>" +
+      "<td class=\"num\">" + (pe === null ? "—" : fmtPct(pe)) + "</td>" +
+      "<td class=\"num\">" + fmtMoney(m.pagado) + "</td></tr>";
+  });
+  h += "</tbody></table></div>";
+  if(ev.length > 12) h += "<p class=\"gmf-ficha-note\">Últimos 12 meses con actividad, de " + ev.length + " en el histórico.</p>";
+  return h;
+}
 function openFicha(rank, ancla){
   var g = byRank(rank);
   if(!g) return;
   selectedRank = rank;
-  var f = g.id ? FICHAS[g.id] : null;
+  /* El detalle en vivo (campos v2 del JSON) manda; las 3 fichas de muestra
+     quedan solo como respaldo si el gestor no trae los campos. */
+  var det = g.detalle || null;
+  var f = det ? null : (g.id ? FICHAS[g.id] : null);
   var h = "";
   h += "<h2 class=\"gmf-ficha-name\">" + esc(displayName(g)) + "</h2>";
   h += "<p class=\"gmf-ficha-sub\">Lugar " + g.rank + " de " + GEST.length + " por monto pagado · Zona " + g.zone.key +
@@ -680,6 +758,10 @@ function openFicha(rank, ancla){
     });
     h += "</tbody></table></div>";
     h += "<p class=\"gmf-ficha-note\">" + esc(f.notaSuma) + " Percentiles contra 28 gestores con 10+ promesas (percentil 100 = mejor del equipo).</p>";
+  } else if(det){
+    h += "<h3>Detalle — pestaña Gestores</h3>";
+    h += "<dl class=\"gmf-kv\">" + detalleVivoDl(g, det) + "</dl>";
+    h += mensualVivoHtml(det);
   } else {
     h += "<h3>Detalle — pestaña Gestores</h3>";
     h += "<dl class=\"gmf-kv\">" +
@@ -691,7 +773,7 @@ function openFicha(rank, ancla){
       "<dt>Vigentes</dt><dd>" + sindato() + "</dd>" +
       "<dt>Evolución mensual</dt><dd>" + sindato() + "</dd>" +
       "</dl>";
-    h += "<p class=\"gmf-ficha-note\">Solo se han leído las fichas de muestra de Gestor 04, Gestor 10 y Gestor 36. Los campos de la pestaña Gestores de este gestor aún no se han leído.</p>";
+    h += "<p class=\"gmf-ficha-note\">Este gestor no trae campos de detalle en el dato en vivo ni ficha de muestra: los campos de la pestaña Gestores aún no se han leído para él.</p>";
   }
   fichaBody.innerHTML = h;
   anclaActual = ancla || anclaDeRango(rank);
@@ -706,6 +788,12 @@ function openFicha(rank, ancla){
      gestor llegó al 100 % de cumplidas, la ficha y su lugar celebran. */
   if (window.__fxGmf) window.__fxGmf.animarFicha(g);
   renderList();
+  /* La lista se re-pinta al abrir: la fila ancla queda fuera del DOM; se
+     re-ata a la fila viva para que el popover siga anclado al desplazar. */
+  if(anclaActual && anclaActual.closest && anclaActual.closest("#gmf-tbody")){
+    var viva = document.querySelector('#gmf-tbody tr[data-rank="' + rank + '"]');
+    if(viva) anclaActual = viva;
+  }
 }
 function closeFicha(){
   selectedRank = null;
@@ -786,7 +874,9 @@ function renderList(){
       ev.stopPropagation();
       var rank = Number(tr.getAttribute("data-rank"));
       if(selectedRank === rank && popoverAbierto()){ closeFicha(); }
-      else { openFicha(rank, tr); }
+      /* D4: el popover solo abre si el ancla cabe en la vista; se desplaza
+         la fila a la vista ANTES de abrir, para que abra con un solo clic. */
+      else { tr.scrollIntoView({block: "nearest"}); openFicha(rank, tr); }
     });
   });
 }
@@ -1145,11 +1235,41 @@ window.__gmf = {
     sello.hidden = false;
   }
 
+  /* ---------- Detalle v2 por gestor (espejo de normalizarGestorJSON del
+     piso J4): velocidad por banda, parciales, vigentes, ticket y evolución
+     mensual. Si el gestor no trae ninguno de estos campos, null: la ficha
+     usa la muestra del 25 nov como respaldo, o «sin dato». ---------- */
+  function normalizarDetalle(r){
+    if(!r || typeof r !== "object") return null;
+    function num(x){ return (typeof x === "number" && isFinite(x)) ? x : null; }
+    function entero(x){ var n = num(x); return n === null ? null : Math.round(n); }
+    var vel = null;
+    if(r.velocidad && typeof r.velocidad === "object"){
+      var p03 = entero(r.velocidad.pago03), p47 = entero(r.velocidad.pago47),
+          p815 = entero(r.velocidad.pago815), p16 = entero(r.velocidad.pago16p);
+      if(p03 !== null && p47 !== null && p815 !== null && p16 !== null)
+        vel = {pago03: p03, pago47: p47, pago815: p815, pago16p: p16};
+    }
+    var det = {velocidad: vel, pctCumplidas03: num(r.pctCumplidas03),
+      cumplidas: entero(r.cumplidas),
+      parciales: entero(r.parciales), pctParciales: num(r.pctParciales),
+      vigentes: entero(r.vigentes), pctVigentes: num(r.pctVigentes),
+      incumplidas: entero(r.incumplidas), pagos: entero(r.pagos),
+      ticketPromedio: num(r.ticketPromedio),
+      evolucionMensual: Array.isArray(r.evolucionMensual) ? r.evolucionMensual : null};
+    var hay = vel !== null || det.parciales !== null || det.vigentes !== null ||
+      det.ticketPromedio !== null || det.evolucionMensual !== null || det.pctParciales !== null;
+    return hay ? det : null;
+  }
+
   /* ---------- Aplicar datos vivos ---------- */
   function aplicarVivo(d) {
     var filas = d.gestores.map(function (g) {
-      return [g.id, g.nombre, g.promesas, g.prometido, g.pagado, g.vencido, g.pctCumplidas];
+      var fila = [g.id, g.nombre, g.promesas, g.prometido, g.pagado, g.vencido, g.pctCumplidas];
+      fila.detalle = normalizarDetalle(g);
+      return fila;
     });
+    window.__gmfTotalesV2 = d.totales;
     window.__gmf.aplicarDatos(filas, d.totales);
     var stamp = document.querySelector('.gmf-stamp');
     if (stamp) stamp.textContent = 'Actualizado ' + hhmmDe(d.actualizadoISO);
