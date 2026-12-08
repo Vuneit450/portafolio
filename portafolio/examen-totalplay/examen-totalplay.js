@@ -12,11 +12,15 @@
  *  - 2 intentos por día calendario CDMX. El endpoint /api/bino-examen
  *    ya existe y NO cambia; este módulo no toca el worker ni la red.
  *  - Identidad por Usuario Id (ver resolverIdentidad): los logins son
- *    numéricos y el JSON v1 trae nombre null en los 117 asesores.
- *    HOMÓNIMOS: sin nombres en v1 NO hay homónimos por nombre; la
- *    identidad es por ID y el selector de homónimos por nombre queda
- *    para cuando el catálogo resuelva nombres (v1.1+). Este módulo
- *    NUNCA inventa un nombre para un ID.
+ *    numéricos; el JSON v1 trae nombre en 23 de los 117 asesores.
+ *    HOMÓNIMOS (v1.4.0): la clave visible que escribe el usuario
+ *    (login o nombre) puede coincidir con 2+ asesores: mismo nombre
+ *    en varios logins, o mismo login en varias filas (doble canal /
+ *    varios segmentos). Entonces resolverIdentidad devuelve
+ *    ambigua:true con las opciones (login + nombre + segmento
+ *    dominante + cuentas, nunca un nombre inventado) y la Portada
+ *    muestra el selector para que el usuario elija cuál es.
+ *    Este módulo NUNCA inventa un nombre para un ID.
  *  - TODAS las respuestas correctas se calculan en vivo desde el JSON
  *    que se pasa a ronda()/pool(). Nada hardcodeado: lo que cambia en
  *    los datos, cambia en el examen. No hay pregunta de glosario con
@@ -76,10 +80,12 @@
  *  - preguntasFuera(datos) → [{id, motivo}]
  *  - normalizarIdentidad(login) → clave (el Usuario Id, sin espacios)
  *  - resolverIdentidad(login[, datos]) → {clave, login, nombre,
- *      ambigua, opciones, encontrada} (identidad por ID; ambigua
- *      siempre false en v1 porque no hay nombres)
- *  - homonimos(datos) → [] en v1 (sin nombres no hay homónimos por
- *      nombre; se deriva de los datos y aparecerá solo en v1.1+)
+ *      ambigua, opciones, encontrada} (resuelve por login exacto o
+ *      por nombre normalizado; ambigua:true + opciones cuando la
+ *      clave coincide con 2+ asesores)
+ *  - homonimos(datos) → [{tipo:'nombre', nombre, logins[]} |
+ *      {tipo:'login', login, segmentos[], filas}] (grupos con clave
+ *      compartida; [] si no hay ninguno en los datos)
  *  - REGLAS, PREGUNTAS_FUERA, VERSION
  *
  * Cada pregunta: {id, clave (= id, para la Portada), tipo, texto,
@@ -125,7 +131,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.3.0";
+  var VERSION = "1.4.0";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -326,29 +332,58 @@
   function idAsesor(a) { return String(a.login); }
   function porCuentasDesc(a, b) { return (b.cuentas - a.cuentas) || String(a.login).localeCompare(String(b.login)); }
 
-  /* Identidad por Usuario Id. En v1 todos los nombres son null, así
-     que no hay homónimos por nombre: la clave es el propio ID y la
-     identidad nunca es ambigua. Si el catálogo v1.1+ resuelve
-     nombres, homonimos() los derivará de los datos y
-     resolverIdentidad ganará el selector por nombre; hoy devuelve
-     la identidad por ID sin inventar nada. */
+  /* Identidad por Usuario Id o por nombre. La clave visible que escribe
+     el usuario (login o nombre) puede coincidir con 2+ asesores: mismo
+     nombre en varios logins, o mismo login en varias filas (doble canal
+     / varios segmentos). Entonces la identidad es ambigua y
+     resolverIdentidad devuelve las opciones (login + nombre + segmento
+     dominante + cuentas, nunca un nombre inventado) para que la Portada
+     muestre el selector. En v1 no hay ningún caso real (117 logins
+     distintos, 23 nombres distintos en vivo y en el testbed); el camino
+     existe y se ejercita con datos de prueba. */
   function homonimos(datos) {
     var porNombre = {};
+    var porLogin = {};
     asesoresDe(datos).forEach(function (x) {
-      if (!x.nombre) return;
-      var n = normalizarIdentidad(x.nombre);
-      porNombre[n] = porNombre[n] || { nombre: x.nombre, logins: [] };
-      if (porNombre[n].logins.indexOf(String(x.login)) === -1) porNombre[n].logins.push(String(x.login));
+      if (x.nombre) {
+        var n = normalizarIdentidad(x.nombre);
+        porNombre[n] = porNombre[n] || { nombre: x.nombre, logins: [] };
+        if (porNombre[n].logins.indexOf(String(x.login)) === -1) porNombre[n].logins.push(String(x.login));
+      }
+      var l = normalizarIdentidad(x.login);
+      porLogin[l] = porLogin[l] || { login: String(x.login), segmentos: [], filas: 0 };
+      porLogin[l].filas++;
+      var seg = x.segmento_dominante || null;
+      if (seg && porLogin[l].segmentos.indexOf(seg) === -1) porLogin[l].segmentos.push(seg);
     });
-    return Object.keys(porNombre)
+    var out = Object.keys(porNombre)
       .filter(function (n) { return porNombre[n].logins.length > 1; })
-      .map(function (n) { return { nombre: porNombre[n].nombre, logins: porNombre[n].logins }; });
+      .map(function (n) { return { tipo: "nombre", nombre: porNombre[n].nombre, logins: porNombre[n].logins }; });
+    Object.keys(porLogin).forEach(function (l) {
+      if (porLogin[l].filas > 1) out.push({ tipo: "login", login: porLogin[l].login, segmentos: porLogin[l].segmentos, filas: porLogin[l].filas });
+    });
+    return out;
+  }
+  function opcionIdentidad(x) {
+    return { login: String(x.login), nombre: x.nombre || null, segmento_dominante: x.segmento_dominante || null, cuentas: x.cuentas || 0, contacto_con_titular: (typeof x.contacto_con_titular === "number" ? x.contacto_con_titular : null) };
   }
   function resolverIdentidad(login, datos) {
     if (typeof login === "object" && login !== null && datos === undefined) { datos = login; login = null; }
     var clave = normalizarIdentidad(login);
-    var lista = datos ? asesoresDe(datos).filter(function (x) { return normalizarIdentidad(x.login) === clave; }) : [];
+    var lista = datos ? asesoresDe(datos).filter(function (x) { return normalizarIdentidad(x.login) === clave || (x.nombre && normalizarIdentidad(x.nombre) === clave); }) : [];
     if (!lista.length) return { clave: clave, login: clave, nombre: null, ambigua: false, opciones: [], encontrada: false };
+    if (lista.length > 1) {
+      var esLogin = lista.some(function (x) { return normalizarIdentidad(x.login) === clave; });
+      return {
+        clave: clave,
+        login: esLogin ? clave : null,
+        nombre: esLogin ? null : (lista[0].nombre || null),
+        segmentoDominante: null,
+        ambigua: true,
+        opciones: lista.map(opcionIdentidad),
+        encontrada: true
+      };
+    }
     var persona = lista[0];
     return {
       clave: clave,
