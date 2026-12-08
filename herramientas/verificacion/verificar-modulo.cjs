@@ -2,6 +2,18 @@
 // Solo verificación: sin navegador, sin POST, sin intentos.
 // Uso: node verificar-modulo.cjs
 // Env: VERIF_MODULO (ruta al examen-*.js), VERIF_DATOS (JSON vivo), VERIF_VERSION.
+// Insumos documentados (60/60): módulo 1.1.1
+//   ~/workspace/arreglos-tiktok/stage/portafolio/examen-tiktok/examen-tiktok.js
+// y fixture ANONIMIZADO del sello 2026-12-02T00:54:18-06:00
+//   ~/workspace/arreglos-tiktok/verificacion2/tiktok-vivo-anonimizado.json
+// (mismos números que tiktok-vivo.json; identidades mapeadas a «Asesor NN» /
+// «asesor-NN» por join 1:1 de métricas contra el vivo actual; el top de
+// efectividad es «Asesor 18» bajo la numeración actual — re-derivarlo si se
+// publica la renumeración). Sin PII real en este archivo ni en el fixture.
+// Corrida canónica:
+//   VERIF_MODULO=$HOME/workspace/arreglos-tiktok/stage/portafolio/examen-tiktok/examen-tiktok.js \
+//   VERIF_DATOS=$HOME/workspace/arreglos-tiktok/verificacion2/tiktok-vivo-anonimizado.json \
+//   node verificar-modulo.cjs   # -> MODULO2: 60 PASS, 0 FAIL
 const fs = require('fs');
 const MODULO = process.env.VERIF_MODULO || path.resolve('examen-tiktok.js');
 const M = require(MODULO);
@@ -66,17 +78,23 @@ check('fmtPct1 60,6 %', M.fmtPct1(60.6) === '60,6 %', M.fmtPct1(60.6));
 check('fmtMXN $4.612.942,86', M.fmtMXN(4612942.86) === '$4.612.942,86', M.fmtMXN(4612942.86));
 check('fmtDia 6 oct 2026', M.fmtDia('2026-10-06') === '6 oct 2026', M.fmtDia('2026-10-06'));
 // --- resolverIdentidad (regresión) ---
+// Entradas SOLO con seudónimos: el fixture es dato anonimizado
+// (tiktok-vivo-anonimizado.json, sello 2026-12-02) y el resolver del módulo
+// resuelve por tokens del seudónimo y por login anonimizado. Sin nombres
+// reales ni logins del CRM en este archivo.
+// NOTA: «Asesor 18» refiere a la numeración ACTUAL; si se publica la
+// renumeración, re-derivar el top-efectividad y estos casos.
 function r(n, c) { return M.resolverIdentidad(n, c, datos); }
 let t;
 t = r('Asesor 18'); check('Asesor 18: encontrada+ambigua 2 opciones', t.encontrada && t.ambigua && (t.opciones || t.canales) && (t.opciones || t.canales).length === 2, JSON.stringify(t));
-t = r('Asesor 13'); check('Asesor 13: encontrada, 1 canal, no ambigua', t.encontrada && !t.ambigua && t.nombre && t.nombre.indexOf('Asesor 13') === 0, JSON.stringify(t));
 t = r('Asesor 16'); check('Asesor 16: encontrada+ambigua 2 opciones', t.encontrada && t.ambigua && (t.opciones || t.canales) && (t.opciones || t.canales).length === 2, JSON.stringify(t));
-t = r('Asesor 18', 'PL M1'); check('nombre completo + canal válido: única, clave con canal', t.encontrada && !t.ambigua && t.canal === 'PL M1' && String(t.clave).indexOf('pl m1') >= 0, JSON.stringify(t));
+t = r('Asesor 13'); check('Asesor 13: encontrada, 1 canal, no ambigua', t.encontrada && !t.ambigua && t.nombre && t.nombre.indexOf('Asesor 13') === 0, JSON.stringify(t));
+t = r('Asesor 18', 'PL M1'); check('seudónimo + canal válido: única, clave con canal', t.encontrada && !t.ambigua && t.canal === 'PL M1' && String(t.clave).indexOf('pl m1') >= 0, JSON.stringify(t));
 t = r('Asesor 18', 'BNPL M2'); check('canal inválido: canalValido false, canal null, clave SIN canal', t.canalValido === false && (t.canal === null || t.canal === undefined) && String(t.clave).indexOf('bnpl') < 0, JSON.stringify(t));
-t = r('Asesor'); check('Asesor (1 token, 2 personas): multiPersona, encontrada false', t.encontrada === false && t.multiPersona === true && t.personas && t.personas.length === 2, JSON.stringify(t));
-t = r('Asesor'); check('Asesor (1 token): multiPersona', t.encontrada === false && t.multiPersona === true, JSON.stringify(t));
-t = r('Asesor 16 Asesor 18'); check('Asesor 16 Asesor 18: no encontrada', t.encontrada === false, JSON.stringify(t));
-t = r('Asesor 10'); check('login Asesor 10: encontrada', t.encontrada === true, JSON.stringify(t));
+t = r('Asesor'); check('Asesor (1 token, 19 personas): multiPersona, encontrada false', t.encontrada === false && t.multiPersona === true && t.personas && t.personas.length === 19, JSON.stringify(t));
+t = r('14'); check('14 (1 token numérico): resuelve Asesor 18, encontrada+ambigua', t.encontrada && t.ambigua && t.nombre === 'Asesor 18', JSON.stringify(t));
+t = r('Asesor 99'); check('Asesor 99: no encontrada', t.encontrada === false, JSON.stringify(t));
+t = r('asesor-18'); check('login asesor-18: encontrada', t.encontrada === true, JSON.stringify(t));
 t = r('Persona Inexistente Xyz'); check('inexistente: no encontrada', t.encontrada === false, JSON.stringify(t));
 // --- rondas con el sello vivo (día 2, par) ---
 const r1 = M.generarPreguntas(datos);
