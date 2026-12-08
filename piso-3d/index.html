@@ -5148,11 +5148,11 @@ function ficha(i){
     if(MODO_ASESOR)h+=guiaPj('lina','saluda','¡Hola, <b>'+esc(nom1(o))+'</b>! Así vas · <b>'+PERIODO.etq+'</b>');
     if(MODO_ASESOR&&PLANT&&esCodigo(o)&&!plantDe(o))h+='<div class="sub">Tu nombre aparece como código ('+esc(a.nombre||a.login)+') porque la plantilla (HC) no trae tu nombre registrado. Pídele a tu supervisor que lo actualice.</div>'; /* F-W1 C4: no se inventa un nombre; se declara que falta el dato */
     if(!PLANT)cargarPlant().then(function(){if(fichaVista.i===i&&fichaVista.tab==='resumen')ficha(i)});
-    if(!MODO_ASESOR){ /* CREDENCIAL (ronda 3, orden Jonathan 2026-12-07): la tarjeta azul vuelve arriba del Resumen, como antes del rediseño F4; Lo urgente + línea P1 quedan debajo */
+    if(!MODO_ASESOR){ /* CREDENCIAL (ronda 3, orden Jonathan 2026-12-07): la tarjeta azul vuelve arriba del Resumen, como antes del rediseño F4; Lo urgente + línea P1 quedan debajo */ /* RONDA 3 (e): la línea P1 sube justo tras la credencial — a 390 la credencial (335 px) la empujaba 113 px bajo el fold; la acción principal (P1) se ve sin scroll y Lo urgente sigue debajo */
       h+=credencialHtml(o);
+      h+=p1LineaHtml(o);
       h+=plantillaAviso(o);
       h+=urgenteHtml(o);
-      h+=p1LineaHtml(o);
     } else {
       h+=semaforoHtml(o);
       var me0=metasDe(o)[0];
@@ -5833,7 +5833,7 @@ function enfocarCampana(camp){
   if(camp!==enfoque.camp)enfoque.rankMin=false; /* MIN: al cambiar de campaña el panel vuelve completo */
   NARR=null; /* D-03: recalcular la narrativa al cambiar de campaña */
   enfoque.camp=camp;enfoque.sel=null;pintarAmbito();$('fCampana').value=camp;sincFiltroCampana(); /* B24: el héroe KPI etiqueta su ámbito */$('card').hidden=true;$('mis').hidden=true;$('diag').hidden=true;if(camp)$('coach').hidden=true;
-  agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||MANDO.jefe||o.isla===camp)&&!o.ausente; /* P3.11: sin esDelJefe — fuera del staff se atenúa, no se esconde */o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&!ch.userData.esMascota)ch.visible=!camp}); /* P2-C · A7: la mascota no se esconde en formación */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
+  agentes.forEach(function(o){o.forma=null;liberar(o);o.g.visible=(!camp||MANDO.jefe||o.isla===camp)&&!o.ausente; /* P3.11: sin esDelJefe — fuera del staff se atenúa, no se esconde */o.emo.visible=false;o.risa=-9;o.flecha.visible=false;o.g.children.forEach(function(ch){if(ch!==o.p&&ch!==o.flecha&&ch!==o.emo&&ch!==o.nom&&!ch.userData.esMascota)ch.visible=!camp}); /* P2-C · A7: la mascota no se esconde en formación */ /* RONDA 3 (c) P3.10: el sprite del nombre (o.nom) tampoco se restaura aquí — lo gobierna pintarNombres(); antes, al quitar la campaña, este bucle ponía nom.visible=true para los 70 y la caché _nomVis=false impedía apagarlos */ /* en la formación solo se ve la persona */o.p.position.set(0,.8,.45);o.p.rotation.y=0;if(o.charla)o.charla.t=99});
   letreros.forEach(function(l){l.visible=!camp||l.userData.isla===camp});spot.visible=false;
   $('formaEtq').innerHTML='';__ultRefN=null; /* OBS-3: el letrero que hubiera (de campaña o de Todo) queda retirado; el gancho D-04 lo repinta si el ámbito sigue vacío (con campaña lo re-sella ordenarYFormar() abajo; en Todo lo pinta el gancho). Sin esto, un __ultRefN===0 heredado de la campaña impedía pintar el letrero de Todo al cambiar de ámbito */limpiarZonas();
   if(!camp){enfoque.lista=[];verDesbloq();$('rank').hidden=true;foco.copy(CENTRO);zoomObj=1;refrescarAmbito();if(typeof tick==='function')tick();reambitarTV(camp);aplicarVistaJefe();return} /* P10: el tick aquí mismo (síncrono): al quitar el filtro cada quien aparece ya en su zona sin esperar al siguiente frame — con el bucle de render saturado el tick tardaba decenas de segundos y los terminados se quedaban visibles en sus escritorios */
@@ -5914,10 +5914,14 @@ function nombrePanel(o){var n=o.a.nombre;if(n){var p=String(n).trim().split(/\s+
 /* JERARQUÍA (2026-12-07): primera alerta de un asesor, en el orden en que
    banderas() las lista (NS → TMO → transferencias → NPS → FCR): la que
    causa el grupo C/D. Devuelve {k,txt,col}: k es la métrica, txt la métrica
-   corta («NPS -36.2», «TMO 10:23») y col su color de semáforo (ámbar oscuro
-   #8a5a00 o rojo oscuro #b5473f, según su propia calificación CORTES; NS
-   < 90% siempre rojo: está debajo de la meta). null sin alertas. */
-function primeraAlerta(o){var b=banderas(o);if(!b.length)return null;var t=b[0].split(' (')[0],k=/^NS /.test(t)?'ns':/^TMO /.test(t)?'tmo':/^transfiere /.test(t)?'trf':/^NPS /.test(t)?'nps':/^FCR /.test(t)?'fcr':null;if(!k)return null;if(k==='trf')t='Transf. '+t.slice('transfiere '.length);var g=k==='ns'?'D':grupoKPI(o,k),col={C:'#8a5a00',D:'#b5473f'}[g]||'#b5473f';return {k:k,txt:t,col:col}}
+   corta («NPS -36.2», «TMO 10:23») y col su color de semáforo: el del GRUPO
+   del asesor (ámbar oscuro #8a5a00 en C, rojo oscuro #b5473f en D). RONDA 3
+   (d): antes el color salía de la calificación propia de la métrica
+   (CORTES), y como toda alerta es grado D en su métrica, el ámbar no salía
+   nunca en vivo (22/22 valores C/D en rojo). Con el color del grupo, la
+   fila se lee del color de su banda — C ámbar, D rojo — y NS < 90% sigue
+   en rojo porque NS < 90% siempre es grupo D. null sin alertas. */
+function primeraAlerta(o){var b=banderas(o);if(!b.length)return null;var t=b[0].split(' (')[0],k=/^NS /.test(t)?'ns':/^TMO /.test(t)?'tmo':/^transfiere /.test(t)?'trf':/^NPS /.test(t)?'nps':/^FCR /.test(t)?'fcr':null;if(!k)return null;if(k==='trf')t='Transf. '+t.slice('transfiere '.length);var col={C:'#8a5a00',D:'#b5473f'}[o._g]||'#b5473f';return {k:k,txt:t,col:col}}
 function panelRanking(){
   var p=$('rank'),l=enfoque.lista,M=METRICAS[enfoque.met],gs=enfoque.gsel;
   if(enfoque.rankMin){ /* MIN (2026-12-06, orden Jonathan): panel minimizado — solo campaña + conteo, sin desenfocar; tocar la píldora restaura el panel completo; la ✕ sigue desenfocando */
@@ -6417,7 +6421,7 @@ function guiar(sel,txt,dentro){
    el texto de su dato (W5 §3.6) + «Hoy: … · Meta: …». */
 var TIPS_FICHA={
   'ns':'Porcentaje de llamadas contestadas en 20 segundos o menos. Se calcula: llamadas a tiempo ÷ atendidas. Meta 90%; verde (Fuerte) desde 95%.',
-  'atendidas':'Llamadas que atendiste en el periodo. Se compara contigo mismo contra tu campaña: 25% más alto, arriba de la mediana, arriba del 25% más bajo o 25% más bajo. Con menos de 10 no se te califica.',
+  'atendidas':'Llamadas que atendiste en el periodo. Se compara contigo mismo contra tu campaña: 25% más alto, arriba de la mediana, arriba del 25% más bajo o 25% más bajo. Con menos de 20 no se te califica.',
   'demoradas':'Llamadas que esperaron más de 20 segundos antes de ser contestadas. Cada una baja tu NS.',
   'pct-espera-20':'Porcentaje de tus llamadas atendidas que esperaron más de 20 segundos. Es lo contrario del NS: 100% − NS.',
   'tmo':'Duración media de tus llamadas, en minutos:segundos. Es la suma de conversación + espera en llamada + poscierre + pendiente, dividida entre tus atendidas. Se compara con la mediana de tu campaña: Fuerte hasta 85% de la mediana, Bien hasta la mediana, Mejorable hasta 115%, Débil arriba de 115%.',
@@ -6433,7 +6437,7 @@ var TIPS_FICHA={
   'tmo-pendiente':'Tiempo medio que queda pendiente por llamada (gestiones que no se cierran en la llamada). Es una parte de tu TMO.',
   'reparto-servicio':'Cuántas llamadas atendiste de cada servicio o producto. Sirve para ver si tu TMO alto viene de un servicio concreto o de todos por igual.',
   'grupo':'Tu calificación general en el piso. A Referentes: NS ≥ 95%, sin alertas y 3 o más insignias. B En meta: NS ≥ 90% y sin alertas. C Atención: 1 alerta. D Apoyo prioritario: NS menor de 90% o 2 o más alertas. E Sin calificar: menos de 20 atendidas.',
-  'lugar-ns':'Tu puesto en NS dentro de tu campaña, de mejor a peor. Solo cuentan los compañeros con 10 o más atendidas y con dato.',
+  'lugar-ns':'Tu puesto en NS dentro de tu campaña, de mejor a peor. Solo cuentan los compañeros con 20 o más atendidas y con dato.',
   'lugar-tmo':'Tu puesto en TMO dentro de tu campaña; aquí menor es mejor: el #1 es el más rápido.',
   'lugar-atendidas':'Tu puesto en llamadas atendidas dentro de tu campaña; el #1 es el que más atendió.',
   'lugar-espera':'Tu puesto en espera dentro de tu campaña; aquí menor es mejor: el #1 es el que contesta más rápido.',
@@ -7315,7 +7319,10 @@ addEventListener('pointermove',function(e){if(!arr)return;if(e.buttons===0){arr=
   foco.copy(arr.f).addScaledVector(right,-dx*k).addScaledVector(fwd,dy*k*1.3)});
 addEventListener('pointercancel',function(){arr=null});addEventListener('blur',function(){arr=null}); /* P13: un gesto cancelado o soltar fuera de la ventana no deja el arrastre pegado */
 cv.addEventListener('pointermove',function(e){if(arr)return;v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hit=ray.intersectObjects(clicables).some(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});cv.style.cursor=hit?'pointer':'grab'});
-addEventListener('pointerup',function(e){if(arr&&arr.mov<6){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hm=ray.intersectObjects(mascotaGrupos(),true);if(hm[0]){var om=mascotaDe(hm[0].object);if(om){if(window.MASCOTAS)MASCOTAS.celebrar(om,ctxMascota(om));fichaVista.tab='mascota';ficha(agentes.indexOf(om));arr=null;return}}
+addEventListener('pointerup',function(e){if(arr&&arr.mov<6){ /* RONDA 3 (c) picking: la etiqueta .fl lleva pointer-events:none, así que el clic cae al canvas, pero el rayo pasa por encima de la cabeza y pega en quien esté detrás (base: 0/6 aciertos en la etiqueta). Se resuelve la etiqueta por su rectángulo ANTES del raycast: el clic en un nombre abre la ficha de ESE asesor. El arrastre no se toca (mov>=6 no entra aquí) y fuera de formación no hay .fl. */
+    var fls=document.querySelectorAll('#formaEtq .fl'),flO=null;for(var fi=fls.length-1;fi>=0;fi--){var fd=fls[fi],fr=fd.getBoundingClientRect();if(fd._o&&e.clientX>=fr.left&&e.clientX<=fr.right&&e.clientY>=fr.top&&e.clientY<=fr.bottom){flO=fd._o;break}}
+    if(flO){var iF=agentes.indexOf(flO);ficha(iF);if((enfoque.camp||MANDO.jefe)&&enfoque.sel!==flO)resaltar(flO); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */flO.salto=reloj.elapsedTime;arr=null;return}
+    v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var hm=ray.intersectObjects(mascotaGrupos(),true);if(hm[0]){var om=mascotaDe(hm[0].object);if(om){if(window.MASCOTAS)MASCOTAS.celebrar(om,ctxMascota(om));fichaVista.tab='mascota';ficha(agentes.indexOf(om));arr=null;return}}
     var hsS=ray.intersectObjects(SALAS_CLIC);var hs0=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(!hs0.length&&hsS[0]&&(!MODO_ASESOR||hsS[0].object.userData.sala==='gamer')){var sl=hsS[0].object.userData.sala;if(sl==='gamer')gamerAbrir();else panelSala(sl);arr=null;return}
     var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});if(hs[0]){var o=agentes[hs[0].object.userData.i];ficha(hs[0].object.userData.i);if((enfoque.camp||MANDO.jefe)&&enfoque.sel!==o)resaltar(o); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */o.salto=reloj.elapsedTime}}arr=null});
 cv.addEventListener('wheel',function(e){e.preventDefault();zoomObj=Math.min(3.5,Math.max(.6,zoomObj*(e.deltaY<0?1.12:1/1.12)))},{passive:false});
@@ -7704,8 +7711,12 @@ var REP_FIN=false; /* repetición de un día pasado parada en las 23:00 (M11): n
    solo se enciende al acercar (zoom ≥1,8) o al tocar al asesor (la selección es
    el equivalente del cursor: no hay raycast de hover en el piso). En formación
    (.fl) los nombres los llevan las etiquetas HTML y el sprite queda apagado.
-   Se cachea en o._nomVis para no tocar la visibilidad a cada frame. */
-function pintarNombres(){var cerca=zoomObj>=1.8,form=(enfoque.camp||MANDO.jefe); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */agentes.forEach(function(o){if(!o.nom)return;var v=!form&&(cerca||o===enfoque.sel);if(v!==o._nomVis){o._nomVis=v;o.nom.visible=v}})}
+   RONDA 3 (c) P3.10: la comparación es contra o.nom.visible, no contra una
+   caché aparte (_nomVis): un escritor externo (el bucle de enfocarCampana)
+   podía dejar visible=true con la caché en false y el sprite no se apagaba
+   nunca. Comparando contra el flag real, cualquier desajuste se auto-corrige
+   en el siguiente frame, sin tocar la visibilidad a cada frame. */
+function pintarNombres(){var cerca=zoomObj>=1.8,form=(enfoque.camp||MANDO.jefe); /* JEFE-REGRESION: el ámbito de formación también es el staff del jefe */agentes.forEach(function(o){if(!o.nom)return;var v=!form&&(cerca||o===enfoque.sel);if(v!==o.nom.visible)o.nom.visible=v})}
 function loop(){
   requestAnimationFrame(loop);var dt=Math.min(.05,reloj.getDelta()),t=reloj.elapsedTime;
   var ahora=performance.now()/1000,dtR=Math.min(1,ahora-(window.__tR||ahora));window.__tR=ahora; /* ESTRES 2026-12-07 (M2): tiempo real (no depende de los fps) — el carrusel TV usa dtR, no el dt recortado a 0,05 s (a 6,75 FPS el carrusel iba a 0,34x) */
