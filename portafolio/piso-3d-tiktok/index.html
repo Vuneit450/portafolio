@@ -1513,8 +1513,8 @@ function iniciarAsesor(){
   if(!window.__sinWebGL){foco.set(o.g.position.x,1.6,o.g.position.z);zoomObj=5.5;resize()}
 }
 function leerEditor(){var nv={ropa:+$('eRopa').value,ropa2:+$('eRopa2').value,piel:+$('ePiel').value,pelo:+$('ePelo').value,estilo:+$('eEst').value,acc:$('eAcc').value};SLOTS.forEach(function(sl){var e=$('s_'+sl.k);nv[sl.k]=e?e.value:''});return nv}
-function montarEditor(c){
-  var o=agentes[YO],av=avatarDe2(o),h='<div class="ed">';
+function montarEditor(c,ag){
+  var o=ag||agentes[YO],av=avatarDe2(o),h='<div class="ed">';
   function sel(id,lab,ops,v){return '<label>'+lab+'<select id="'+id+'">'+ops.map(function(x,i){return '<option value="'+i+'"'+(i===v?' selected':'')+'>'+x+'</option>'}).join('')+'</select></label>'}
   h+=sel('eRopa','Ropa',['Naranja','Azul','Verde','Morado','Rosa','Amarillo','Turquesa','Lavanda'],av.ropa)+sel('ePiel','Piel',['Muy clara','Clara','Media','Morena','Oscura'],av.piel)+sel('ePelo','Pelo',['Negro','Castaño','Rubio','Pelirrojo','Azul noche'],av.pelo)+sel('eEst','Peinado',['Corto','Largo','Corto + coleta','Largo + coleta'],av.estilo);
   h+=sel('eRopa2','Color 2',['Naranja','Azul','Verde','Morado','Rosa','Amarillo','Turquesa','Lavanda'],av.ropa2||0);
@@ -1524,12 +1524,20 @@ function montarEditor(c){
   h+='<label>Accesorio<select id="eAcc">'+accs.map(function(k){var x=OBJETOS.filter(function(q){return q.id===k})[0];return '<option value="'+k+'"'+(k===av.acc?' selected':'')+'>'+(x?x.ic+' '+x.nom:'Ninguno')+'</option>'}).join('')+'</select></label></div>';
   h+='<div class="sub">Los accesorios bloqueados se ganan con tus insignias (ver 🎁 Objetos).</div><button class="mini" id="eGuarda">💾 Guardar personaje</button><div id="eCod"></div>';
   c.innerHTML=h;
-  function previa(){var o2=agentes[YO],m=avatares(),k=o2.a.login||o2.a.nombre,prev=m[k];var nv=leerEditor();
+  function previa(){var o2=o,m=avatares(),k=o2.a.login||o2.a.nombre,prev=m[k];var nv=leerEditor();
     AV_PREVIA[k]=nv;ponerObjetos(o2);o2.salto=reloj.elapsedTime}
   Array.prototype.forEach.call(c.querySelectorAll('.ed select'),function(x){x.onchange=previa});
   $('eGuarda').onclick=function(){var nv=leerEditor();guardarAvatar(o.a.login||o.a.nombre,nv);
     $('eCod').innerHTML='<div class="cod">'+codigoAvatarV2(nv)+'</div><div class="sub">¡Guardado en este teléfono! Dale este código a tu supervisor para que tu personaje aparezca así en el tablero del piso.</div>';try{sessionStorage.setItem('piso.cod.tiktok',codigoAvatarV2(nv))}catch(e){}};
   try{var pc=sessionStorage.getItem('piso.cod.tiktok');if(pc){sessionStorage.removeItem('piso.cod.tiktok');$('eCod').innerHTML='<div class="cod">'+pc+'</div><div class="sub">Dale este código a tu supervisor.</div>'}}catch(e){}
+}
+/* «Ver personaje» (vista gerente, menú ⋯): abre la pestaña Personaje de la
+   ficha abierta. En gerente YO=-1, así que la ficha pasa su asesor a
+   montarEditor (el editor guarda con el mismo mecanismo que en vista
+   asesor: guardarAvatar por login). Sin ficha abierta no hace nada. */
+function iniciarPersonaje(){
+  if(fichaVista.i<0)return;
+  fichaVista.tab='personaje';ficha(fichaVista.i);
 }
 function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
 function mostrarQR(o){
@@ -1882,7 +1890,7 @@ function ficha(i){
   }
      '<div class="sub" style="margin-top:6px">Estado simulado; cifras, grupo, puntos e insignias vienen de TikTok.</div>';
   c.innerHTML=h;c.hidden=false;
-  if(T==='personaje')montarEditor($('edCont'));
+  if(T==='personaje')montarEditor($('edCont'),o);
   if(T==='retro')montarRetroSup(o,$('retroCont'));if(T==='acuerdos')montarRetroAsesor(o,$('retroCont'));
   if(T==='mascota'&&window.MASCOTAS){var _mc=ctxMascotas(o);_mc.onCambio=function(){sincronizarClicMascota(o);ficha(i)};window.MASCOTAS.conectarFicha(c,o,_mc)}
   if(T==='juegos'&&window.MINIJUEGOS_TIKTOK){window.MINIJUEGOS_TIKTOK.montarJuegosTab(o,c,function(){fichaVista.tab='juegos';ficha(fichaVista.i)})}
@@ -1893,7 +1901,7 @@ function ficha(i){
   Array.prototype.forEach.call(c.querySelectorAll('[data-irtab]'),function(b){b.onclick=function(){var urg=b.getAttribute('data-urg');if(urg!==null&&urg!=='')fichaVista.planOpen=parseInt(urg,10);fichaVista.tab=b.getAttribute('data-irtab');ficha(i);var tb=$('tabBody');if(tb)c.scrollTop=0}});
   Array.prototype.forEach.call(c.querySelectorAll('[data-pln]'),function(b){b.onclick=function(){var idx=parseInt(b.getAttribute('data-pln'),10);fichaVista.planOpen=(fichaVista.planOpen===idx)?-1:idx;ficha(i)}});
   var bMa=$('bMasAcc');if(bMa)bMa.onclick=function(){var m=$('masAcc');if(!m)return;m.hidden=!m.hidden;bMa.textContent=m.hidden?'⋯':'✕'};
-  var bPe=$('bPersonaje');if(bPe)bPe.onclick=function(){var m=$('masAcc');if(m)m.hidden=true;iniciarPersonaje();var mt=$('tabBody');if(mt)mt.innerHTML='<div class="sub" style="margin-top:8px">El personaje se abre en la ventana de arriba.</div>'};
+  var bPe=$('bPersonaje');if(bPe)bPe.onclick=function(){var m=$('masAcc');if(m)m.hidden=true;iniciarPersonaje()};
   $('bReco').onclick=function(){var k=o.a.login||o.a.nombre,D=diaActual();if((D.vistos.reconocer||{})[k]){aviso('Ya reconociste hoy a '+displayName(o.a));return}registrar('reconocer',k);if(!window.__sinWebGL){o.salto=reloj.elapsedTime;emote(o,'🥰',2.2)}aviso('👏 Reconociste a '+displayName(o.a))};
   if($('bQR'))$('bQR').onclick=function(){mostrarQR(o)};
   if($('bAv'))$('bAv').onclick=function(){var av=leerCodigoAvatar($('inAv').value);if(!av){aviso('⚠ Código de personaje no válido');return}guardarAvatar(o.a.login||o.a.nombre,av);aviso('🎨 Personaje de '+displayName(o.a)+' actualizado');setTimeout(function(){location.reload()},900)};
