@@ -759,6 +759,33 @@
     if(!d || !Array.isArray(d.por_asesor)) return;
     d.por_asesor.forEach(function(a){ var s = aliasAsesor(a); a.nombre = s; a.login = s; });
   }
+  /* Resumen precomputado: el early return de derivados() lo devolvía tal
+     cual, sin anonimizar — un `resumen` futuro (o un SNAP regenerado) con
+     nombres/logins reales se pintaría sin filtro. Se anonimiza igual que
+     por_asesor: cada login/nombre de las listas pasa por aliasAsesor y
+     top5Logins se re-clavea por seudónimo. Idempotente: un seudónimo
+     «Asesor NN» pasa tal cual, así que el SNAP curado no cambia. */
+  function anonResumen(r){
+    if(!r || typeof r !== "object") return r;
+    var LISTAS = ["elegibles", "bajo", "bajoElegibles", "bajoChicos", "chicos",
+      "porLlamadas", "porPago", "porPagoHora", "top5PagoHora", "sinNombre"];
+    LISTAS.forEach(function(k){
+      var lista = r[k];
+      if(!Array.isArray(lista)) return;
+      lista.forEach(function(a){
+        if(!a || typeof a !== "object") return;
+        var s = aliasAsesor(a); a.nombre = s; a.login = s;
+      });
+    });
+    if(r.top5Logins && typeof r.top5Logins === "object"){
+      var nuevo = {};
+      Object.keys(r.top5Logins).forEach(function(k){
+        nuevo[aliasAsesor({login: k})] = r.top5Logins[k];
+      });
+      r.top5Logins = nuevo;
+    }
+    return r;
+  }
   function horaCorta(iso){
     try { var d = new Date(iso);
       return d.toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"numeric",month:"short"}) + " " +
@@ -771,7 +798,7 @@
 
   /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
   function derivados(d){
-    if(d.resumen) return d.resumen; /* R2: foto curada — el resumen precomputado trae todo lo que render() lee de dv; el JSON vivo no trae `resumen`, así que en vivo el cálculo es idéntico. */
+    if(d.resumen) return anonResumen(d.resumen); /* R2: foto curada — el resumen precomputado trae todo lo que render() lee de dv; el JSON vivo no trae `resumen`, así que en vivo el cálculo es idéntico. anonResumen: el resumen pasa por la misma anonimización que por_asesor. */
     var as = d.por_asesor || [], cn = d.por_canal || [];
     var kpi = {};
     (d.kpis || []).forEach(function(k){ kpi[k.id] = k.valor; });
@@ -1310,6 +1337,31 @@ function anonVivo(d){
   if(!d || !Array.isArray(d.por_asesor)) return;
   d.por_asesor.forEach(function(a){ var s = aliasAsesor(a); a.nombre = s; a.login = s; });
 }
+/* anonResumen (igual que en el script de la foto): el `resumen`
+   precomputado pasaba tal cual por el early return de derivadosTikTok();
+   se anonimiza igual que por_asesor (listas por aliasAsesor, top5Logins
+   re-claveado por seudónimo). Idempotente sobre el SNAP curado. */
+function anonResumen(r){
+  if(!r || typeof r !== "object") return r;
+  var LISTAS = ["elegibles", "bajo", "bajoElegibles", "bajoChicos", "chicos",
+    "porLlamadas", "porPago", "porPagoHora", "top5PagoHora", "sinNombre"];
+  LISTAS.forEach(function(k){
+    var lista = r[k];
+    if(!Array.isArray(lista)) return;
+    lista.forEach(function(a){
+      if(!a || typeof a !== "object") return;
+      var s = aliasAsesor(a); a.nombre = s; a.login = s;
+    });
+  });
+  if(r.top5Logins && typeof r.top5Logins === "object"){
+    var nuevo = {};
+    Object.keys(r.top5Logins).forEach(function(k){
+      nuevo[aliasAsesor({login: k})] = r.top5Logins[k];
+    });
+    r.top5Logins = nuevo;
+  }
+  return r;
+}
 var MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 function fmtFecha(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES[d.getMonth()]+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }catch(e){ return String(iso); } }
 function norm(s){ return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
@@ -1320,7 +1372,7 @@ function shuffle(arr){ var a = arr.slice(); for(var i=a.length-1;i>0;i--){ var j
 
 /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
 function derivadosTikTok(d){
-  if(d && d.resumen) return d.resumen; /* R2: igual que derivados() — en modo foto Bino/responder leen el resumen curado, no la unión compacta. */
+  if(d && d.resumen) return anonResumen(d.resumen); /* R2: igual que derivados() — en modo foto Bino/responder leen el resumen curado, no la unión compacta. anonResumen: misma anonimización que por_asesor. */
   var as = (d && d.por_asesor) || [], cn = (d && d.por_canal) || [];
   var kpi = {};
   (d.kpis || []).forEach(function(k){ kpi[k.id] = k.valor; });
@@ -1430,8 +1482,11 @@ function misionesAsesor(a){
       v: a.efectividad_promesas == null ? "sin dato" : (!conMuestra ? "muestra chica (" + (a.dias_con_llamadas || 0) + " días)" : fmtPct1(a.efectividad_promesas))},
     {id: "tasa", n: "Tasa de recuperación ≥ 10 %", ok: conMuestra ? a.tasa_recuperacion >= META_TASA : null,
       v: a.tasa_recuperacion == null ? "sin dato" : (!conMuestra ? "muestra chica (" + (a.dias_con_llamadas || 0) + " días)" : fmtPct1(a.tasa_recuperacion))},
-    {id: "pagoHora", n: "Pago por hora · Top 5", ok: conMuestra ? !!dv.top5Logins[a.login] : null,
-      v: !conMuestra ? "muestra chica (" + (a.dias_con_llamadas || 0) + " días)" : (dv.top5Logins[a.login] ? "en el Top 5 (" + fmtDinero(a.pago_por_hora) + "/h)" : fmtDinero(a.pago_por_hora) + "/h, fuera del Top 5")}
+    {id: "pagoHora", n: "Pago por hora · Top 5", ok: conMuestra ? !!dv.top5Logins[aliasAsesor(a)] : null,
+      v: !conMuestra ? "muestra chica (" + (a.dias_con_llamadas || 0) + " días)" : (dv.top5Logins[aliasAsesor(a)] ? "en el Top 5 (" + fmtDinero(a.pago_por_hora) + "/h)" : fmtDinero(a.pago_por_hora) + "/h, fuera del Top 5")}
+    /* top5Logins se clavea por seudónimo (anonResumen): la búsqueda usa el
+       seudónimo, no el login crudo. aliasAsesor es identidad sobre
+       «Asesor NN», así que en vivo y en foto curada no cambia nada. */
   ];
   var hechas = m.filter(function(x){ return x.ok === true; }).length;
   var conDato = m.filter(function(x){ return x.ok !== null; }).length;
