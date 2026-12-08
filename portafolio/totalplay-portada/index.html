@@ -147,6 +147,11 @@
 
   @media (max-width:1100px){
     .hero-in{flex-direction:column;align-items:flex-start;gap:28px}
+    /* V1.0.4: en columna el ítem flex toma su max-content de ancho (el chip
+       más largo, ~321 px) y desborda el viewport en anchos ≤~353 px (el
+       contenido se recortaba a la derecha; con desplazamiento horizontal el
+       h1 quedaba recortado a la izquierda). Constreñir la copia al contenedor. */
+    .hero-copy{width:100%}
     .hero-art{max-width:520px;flex-basis:auto}
     .hero-pj img{height:100px}
     .nav-grid{grid-template-columns:repeat(3,1fr)}
@@ -156,12 +161,20 @@
     /* W1-A2 (16/27): a 390 la marca + píldora no caben con el subtítulo;
        sin él la barra queda en 2 líneas (marca+píldora / en vivo+versión). */
     .brand small{display:none}
+    /* V1.0.4: la píldora «Cobranza Total Play» duplica la marca («Total Play»)
+       y el h1 del hero; en móvil se oculta para que la barra quede en 2 líneas
+       (marca / en vivo+versión) sin tocarse. */
+    .topbar .pill{display:none}
     /* W1-A2 (27): el botón fijo de Bino (62 px, right:16) tapa el contenido
        del hero que llega hasta el borde derecho; la nota del anillo y la
        ilustración se acortan para que terminen antes de su huella. */
     .ring-note{max-width:calc(100% - 110px)}
     .hero-art{max-width:calc(100% - 110px)}
     .hero-in,.nav-band,.foot-in{padding-left:16px;padding-right:16px}
+    /* V1.0.4: el FAB de Bino (62 px, bottom:16) tapa el pie al final del
+       desplazamiento. El pie deja 96 px libres para que su contenido
+       descanse por encima de la huella del FAB. */
+    .foot-in{padding-bottom:96px}
     .nav-grid{grid-template-columns:1fr 1fr}
     .ring{width:168px;height:168px}
     .ring .center .v{font-size:37px}
@@ -172,7 +185,10 @@
     .hero-in{padding-top:16px;padding-bottom:18px}
     .ring-row{margin-top:12px}
     .chips{gap:8px;margin-top:10px}
-    .chip{padding:7px 12px}
+    /* V1.0.4: el chip largo («Datos ene–jul 2026 · último dato 29 jul 2026»,
+       nowrap, ~321 px) era el max-content que desbordaba .hero-copy en
+       anchos ≤~353 px. En móvil envuelve a 2 líneas dentro del viewport. */
+    .chip{padding:7px 12px;white-space:normal}
     h1{font-size:34px}
   }
   /* ---------- Bino v2 ---------- */
@@ -338,9 +354,19 @@
   #bino-examen{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;
     background:rgba(13,35,64,.94);padding:16px}
   #bino-examen.on{display:flex}
-  #bino-examen .ex-card{background:#fff;border-radius:18px;max-width:560px;width:100%;
+  #bino-examen .ex-card{position:relative;background:#fff;border-radius:18px;max-width:560px;width:100%;
     max-height:calc(100vh - 32px);overflow-y:auto;padding:26px 26px 22px;color:#101828;
     box-shadow:0 24px 60px rgba(0,0,0,.4)}
+  /* V1.0.4: cierre visible del examen en todos los pasos (antes solo el
+     resultado y el bloqueo tenían botón y Escape solo cerraba ahí; en la
+     identificación y las preguntas solo una recarga sacaba). El botón ✕
+     lo inyecta inyectarCerrar() tras cada paso; no gasta intento ni cambia
+     la puerta (los intentos se cuentan solo al resolver). */
+  #bino-examen .ex-card h2{padding-right:44px}
+  #bino-examen .ex-x{position:absolute;top:12px;right:12px;width:36px;height:36px;flex:none;
+    border:1px solid #D0D5DD;background:#fff;border-radius:50%;color:#344054;font-size:16px;
+    line-height:1;cursor:pointer;font-family:inherit}
+  #bino-examen .ex-x:hover{background:#F2F4F7;border-color:#98A2B3}
   #bino-examen h2{margin:0 0 6px;font-size:22px;color:#0D2340}
   #bino-examen .ex-sub{margin:0 0 18px;font-size:14px;line-height:1.5;color:#475467}
   #bino-examen label{display:block;font-size:13px;font-weight:700;color:#14466B;margin-bottom:6px}
@@ -523,10 +549,10 @@
   </div>
   <span class="pill">Cobranza Total Play</span>
   <span class="spacer"></span>
-  <span class="badge-off" id="badge-off">Sin conexión — datos de las <span id="badge-off-hora">01:45</span></span>
+  <span class="badge-off" id="badge-off">Sin conexión — datos de las <span id="badge-off-hora">2 dic · 13:57</span></span>
   <span class="badge-stale" id="badge-stale">DESACTUALIZADO · actualizado <span id="badge-stale-hora">01:45</span></span>
   <span class="live"><span class="dot" id="live-dot"></span> <span id="live-prefix">En vivo</span> · actualizado <b id="actualizado-top">—</b></span>
-  <span class="ver">v1.0</span>
+  <span class="ver">v1.0.4</span>
 </header>
 
 <!-- Hero -->
@@ -585,32 +611,27 @@
 <!-- Navegación -->
 <nav class="nav-band" aria-label="Navegación del libro">
   <div class="nav-in">
-    <div class="nav-title">IR A · LAS 5 VISTAS DEL LIBRO Y EL PISO 3D</div>
+    <div class="nav-title">IR A · LAS VISTAS DEL LIBRO Y EL PISO 3D</div>
     <div class="nav-grid">
       <a class="nav-card" target="_top" rel="noopener"
-         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/Direccin">
+         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Direccin">
         <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#14466B" stroke-width="2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="#14B8D4" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="#14B8D4"/></svg></span>
         <h3>Dirección</h3><p>El panorama: contacto, promesas, pagos y monto por segmento.</p><span class="go">Abrir →</span>
       </a>
       <a class="nav-card" target="_top" rel="noopener"
-         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/Operacin">
+         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Operacin">
         <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 19a8 8 0 1 1 16 0" stroke="#14466B" stroke-width="2" stroke-linecap="round"/><path d="M12 15l4-5" stroke="#14B8D4" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="15" r="2" fill="#14466B"/></svg></span>
         <h3>Operación</h3><p>El día a día: cuentas, contacto y promesas por día y por asesor.</p><span class="go">Abrir →</span>
       </a>
       <a class="nav-card" target="_top" rel="noopener"
-         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/Seguimiento">
+         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Gestores">
         <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="8" cy="8" r="3.4" stroke="#14466B" stroke-width="2"/><circle cx="16.5" cy="9" r="2.8" stroke="#14B8D4" stroke-width="2"/><path d="M2.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14 19c.5-2.6 2-4.2 4-4.2 1.6 0 3 .9 3.6 2.7" stroke="#14466B" stroke-width="2" stroke-linecap="round"/></svg></span>
-        <h3>Seguimiento</h3><p>Contacto y promesas por asesor, con su segmento dominante.</p><span class="go">Abrir →</span>
+        <h3>Gestores</h3><p>El equipo por asesor: contacto, promesas y pagos de cada asesor.</p><span class="go">Abrir →</span>
       </a>
       <a class="nav-card" target="_top" rel="noopener"
-         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/AVANCEDECARTERA">
+         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Anlisis">
         <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 4v16h16" stroke="#14466B" stroke-width="2" stroke-linecap="round"/><rect x="7.5" y="12" width="3.4" height="5" fill="#14B8D4"/><rect x="12.3" y="9" width="3.4" height="8" fill="#14466B"/><rect x="17.1" y="6" width="3.4" height="11" fill="#14B8D4"/></svg></span>
-        <h3>AVANCE DE CARTERA</h3><p>Cuánto de la cartera se gestionó, por segmento de mora.</p><span class="go">Abrir →</span>
-      </a>
-      <a class="nav-card" target="_top" rel="noopener"
-         href="https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/OPERATIVOADHERENCIA">
-        <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" stroke="#14466B" stroke-width="2" stroke-linejoin="round"/><path d="M12 3v9m0 0l8-4.5M12 12L4 7.5" stroke="#14B8D4" stroke-width="2" stroke-linejoin="round"/></svg></span>
-        <h3>OPERATIVO · ADHERENCIA</h3><p>El operativo y la adherencia a la jornada (dato en v1.1).</p><span class="go">Abrir →</span>
+        <h3>Análisis</h3><p>El análisis: tendencias y desglose por segmento y por día.</p><span class="go">Abrir →</span>
       </a>
       <a class="nav-card" target="_top" rel="noopener"
          href="https://vuneit450.github.io/portafolio/portafolio/piso-3d-totalplay/">
@@ -686,7 +707,7 @@
     <span><b>BINATSA</b> · Grupo Gabssa</span>
     <span>Datos en vivo de Tableau · refresco horario</span>
     <span class="spacer"></span>
-    <span>Portada v1.0 · Total Play</span>
+    <span>Portada v1.0.4 · Total Play</span>
   </div>
 </footer>
 <!-- Capa del comité animado (cada 90 s): los actores son clones de .hero-pj -->
@@ -925,7 +946,16 @@
       stale = (Date.now() - Date.parse(d.actualizadoISO)) > (d.maxMinutos || 60) * 60000;
     }
     var dot = el("live-dot"), pre = el("live-prefix");
-    if(vivo && !stale){
+    /* V1.0.4: mientras el vivo está pendiente (fetch en curso) la página
+       dice «Cargando datos…» y NO declara «Sin conexión»: antes pintaba la
+       foto fija con su aviso ANTES de que el fetch resolviera, y en una
+       recarga lenta se veía «Sin conexión — datos de las 2 dic · 13:57»
+       aunque el corte en vivo llegaba después. El aviso de foto fija solo
+       sale tras fallo/timeout real (con un reintento único antes). */
+    if(vivoPendiente){
+      dot.style.background = "#98a2b3"; dot.style.boxShadow = "0 0 0 3px rgba(152,162,179,.18)";
+      pre.textContent = "Cargando datos…";
+    } else if(vivo && !stale){
       dot.style.background = "#12b76a"; dot.style.boxShadow = "0 0 0 3px rgba(18,183,106,.18)";
       pre.textContent = "En vivo";
     } else if(vivo && stale){
@@ -935,8 +965,8 @@
       dot.style.background = "#f79009"; dot.style.boxShadow = "0 0 0 3px rgba(247,144,9,.18)";
       pre.textContent = "Foto fija";
     }
-    el("badge-off").classList.toggle("on", !vivo);
-    el("badge-stale").classList.toggle("on", vivo && stale);
+    el("badge-off").classList.toggle("on", !vivoPendiente && !vivo);
+    el("badge-stale").classList.toggle("on", !vivoPendiente && vivo && stale);
     if(!vivo && d.actualizadoISO) setTxt("badge-off-hora", horaCorta(d.actualizadoISO)); /* P1.4: mismo formato que el sello vivo */
     if(vivo && stale && d.actualizadoISO) setTxt("badge-stale-hora", horaCorta(d.actualizadoISO)); /* P1.4: mismo formato que el sello vivo */
 
@@ -1016,19 +1046,31 @@
     window.__totalplayVivo.actualizadoISO = iso || null;
     if(resolverListo) resolverListo(window.__totalplayVivo);
   }
+  /* V1.0.4: vivoPendiente = el fetch aún no resuelve. Mientras tanto render()
+     pinta «Cargando datos…» (ver arriba) y la foto fija NO declara «Sin
+     conexión» hasta que el vivo falla de verdad. Un reintento único 1,5 s
+     después cubre el fallo transitorio de una recarga. */
+  var vivoPendiente = true;
   render(SNAP, false);
-  var ctrl = new AbortController();
-  var to = setTimeout(function(){ ctrl.abort(); }, 8000);
-  fetch(API, {signal: ctrl.signal, cache: "no-store"})
-    .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(function(j){
-      clearTimeout(to);
-      var err = validar(j);
-      if(err){ terminar("foto-fija", null); return; }
-      try{ render(j, true); }catch(e){ terminar("foto-fija", null); return; }
-      terminar("vivo", j.actualizadoISO);
-    })
-    .catch(function(){ clearTimeout(to); terminar("foto-fija", null); /* se queda la foto fija con su aviso */ });
+  function cargarVivo(reintento){
+    var ctrl = new AbortController();
+    var to = setTimeout(function(){ ctrl.abort(); }, 8000);
+    fetch(API, {signal: ctrl.signal, cache: "no-store"})
+      .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(j){
+        clearTimeout(to);
+        var err = validar(j);
+        if(err){ vivoPendiente = false; render(SNAP, false); terminar("foto-fija", null); return; }
+        try{ vivoPendiente = false; render(j, true); }catch(e){ vivoPendiente = false; render(SNAP, false); terminar("foto-fija", null); return; }
+        terminar("vivo", j.actualizadoISO);
+      })
+      .catch(function(){
+        clearTimeout(to);
+        if(!reintento){ setTimeout(function(){ cargarVivo(true); }, 1500); return; }
+        vivoPendiente = false; render(SNAP, false); terminar("foto-fija", null); /* se queda la foto fija con su aviso */
+      });
+  }
+  cargarVivo(false);
 })();
 </script>
 
@@ -1493,7 +1535,7 @@ function responder(pregunta){
     || q.indexOf("ver el tablero") >= 0 || q.indexOf("veo el tablero") >= 0
     || q.indexOf("no puedo entrar") >= 0 || q.indexOf("no me deja entrar") >= 0
     || q.indexOf("abrir el tablero") >= 0 || q.indexOf("abro el tablero") >= 0)
-    return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 5 tarjetas de vista</b> (Dirección, Operación, Seguimiento, AVANCE DE CARTERA u OPERATIVO · ADHERENCIA) y te pide tu login. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
+    return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 4 tarjetas de vista</b> (Dirección, Operación, Gestores o Análisis) y te pide tu login. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
 
   /* Asesor por login va primero: "contacto de Asesor 71" habla de Asesor 71 */
   var ase = buscarAsesor(q);
@@ -1515,8 +1557,8 @@ function responder(pregunta){
     return "El <b>piso Total Play</b> (3D, con los 117 asesores por ID) ya está en vivo: ábrelo desde la tarjeta <b>Piso 3D</b> y toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien por su ID y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % contacto más bajo).";
   if(q.indexOf("adherencia") >= 0)
     return "La <b>adherencia</b> es <b>sin dato</b> porque el JSON ya la trae con <b>0 jornadas</b> en el periodo (extras.adherencia: 0 de 117 asesores con jornada registrada, fuente Asesores Total Play). Por eso la misión de adherencia no puntúa hoy y el máximo es <b>3 de 4 puntos</b>.\n" + stamp();
-  if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("seguimiento") >= 0 || q.indexOf("avance") >= 0 || q.indexOf("cartera") >= 0 || q.indexOf("operativo") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0)
-    return "El libro tiene <b>5 vistas</b>:\n• <b>Dirección:</b> el panorama (contacto, promesas, pagos y monto por segmento).\n• <b>Operación:</b> el detalle operativo del día (cuentas, contacto y promesas por día y por asesor).\n• <b>Seguimiento:</b> contacto y promesas por asesor, con su segmento dominante.\n• <b>AVANCE DE CARTERA:</b> cuánto de la cartera se gestionó, por segmento de mora.\n• <b>OPERATIVO · ADHERENCIA:</b> el operativo y la adherencia a la jornada (el dato ya viene en el JSON, con 0 jornadas en el periodo).\nLa <b>Guía de uso</b> es la ayuda del libro (glosario y reglas), no una vista más. ¿De cuál quieres saber más?";
+  if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("gestores") >= 0 || q.indexOf("analisis") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0)
+    return "El libro tiene <b>4 vistas</b> más el piso:\n• <b>Dirección:</b> el panorama (contacto, promesas, pagos y monto por segmento).\n• <b>Operación:</b> el detalle operativo del día (cuentas, contacto y promesas por día y por asesor).\n• <b>Gestores:</b> el equipo por asesor (contacto, promesas y pagos de cada asesor).\n• <b>Análisis:</b> tendencias y desglose por segmento y por día.\n• <b>Piso 3D:</b> los 117 asesores en su lugar. ¿De cuál quieres saber más?";
   if(q.indexOf("actualizado") >= 0 || q.indexOf("cuando") >= 0 || q.indexOf("corte") >= 0 || q.indexOf("fecha") >= 0 || q.indexOf("datos de") >= 0 || q.indexOf("antiguedad") >= 0 || q.indexOf("viejo") >= 0)
     return "Los datos son del <b>2 ene–29 jul 2026</b> (188 días), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El último dato es del <b>29 jul 2026</b>: los datos tienen ~4 meses de antigüedad. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
 
@@ -1777,11 +1819,10 @@ function poolExamen(){
    asesor: ese gráfico vive en Tableau. */
 var EX_CIRC = 502.65; /* 2*pi*80, igual que CIRC del hero (otro IIFE) */
 var VISTAS_TABLERO = {
-  direccion: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/Direccin",
-  operacion: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/Operacin",
-  seguimiento: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/Seguimiento",
-  avance: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/AVANCEDECARTERA",
-  adherencia: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/TotalPlay/OPERATIVOADHERENCIA"
+  direccion: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Direccin",
+  operacion: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Operacin",
+  gestores: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Gestores",
+  analisis: "https://us-east-1.online.tableau.com/#/site/grupogabssa/views/COBRANZATOTALPLAY/Anlisis"
 };
 /* Etiqueta «dónde vive» + enlace secundario a la vista Tableau (vistaKey
    es una clave de VISTAS_TABLERO; sin ella solo va la etiqueta). */
@@ -2065,12 +2106,12 @@ function graficoPregunta(p){
   /* «Dónde vive» en el tablero, por tipo de pregunta del módulo real. */
   var DONDE_TIPO = {
     totales: ["direccion", "Este total vive en <b>Dirección</b> del tablero; aquí se anima con los mismos datos."],
-    segmento: ["avance", "El comparativo por segmento vive en <b>AVANCE DE CARTERA</b> del tablero; aquí se anima con los mismos datos."],
-    asesor: ["seguimiento", "El detalle por asesor vive en <b>Seguimiento</b> del tablero; aquí se anima con los mismos datos."],
+    segmento: ["analisis", "El comparativo por segmento vive en <b>Análisis</b> del tablero; aquí se anima con los mismos datos."],
+    asesor: ["gestores", "El detalle por asesor vive en <b>Gestores</b> del tablero; aquí se anima con los mismos datos."],
     recuperacion: ["direccion", "El monto recuperado vive en <b>Dirección</b> del tablero; aquí se anima con los mismos datos."],
     misiones: ["seguimiento", "Las misiones se ven en la ficha de cada asesor en el <b>Piso Total Play</b>."],
     contacto: ["operacion", "El contacto por día vive en <b>Operación</b> del tablero; aquí se anima con los mismos datos."],
-    promesas: ["seguimiento", "Las promesas se siguen en <b>Seguimiento</b> del tablero; aquí se animan con los mismos datos."],
+    promesas: ["gestores", "Las promesas se siguen en <b>Gestores</b> del tablero; aquí se animan con los mismos datos."],
     periodo: ["operacion", "La tendencia por día vive en <b>Operación</b> del tablero; aquí se anima con los mismos datos."],
     glosario: ["direccion", "La meta de contacto vive en <b>Dirección</b> del tablero."]
   };
@@ -2315,16 +2356,26 @@ function lanzarExamen(forzado){
     document.removeEventListener("keydown", teclaExamen);
     programarCiclo();
   }
-  /* Esc cierra solo cuando la pantalla actual tiene botón de cierre
-     (resultado o bloqueo); durante las preguntas y la identificación no hay
-     salida: el examen debe contestarse o llegar a un resultado. Tab queda
-     atrapado dentro de #ex-card. */
-  function examenPuedeCerrar(){
-    return !!($("ex-cerrar") || $("ex-mas-tarde") || $("ex-cerrar-bloqueado"));
+  /* V1.0.4: cierre visible en TODOS los pasos. Antes solo el resultado y el
+     bloqueo tenían botón de cierre y Escape solo cerraba ahí; en la
+     identificación y las preguntas solo una recarga sacaba del diálogo.
+     El ✕ se inyecta tras cada paso (el CSS vive en #bino-examen .ex-x).
+     Cerrar NO gasta intento (se cuentan solo al resolver) ni cambia la
+     puerta: el tablero sigue bloqueado hasta aprobar 5/5. */
+  function inyectarCerrar(){
+    var b = document.createElement("button");
+    b.type = "button"; b.id = "ex-x"; b.className = "ex-x";
+    b.setAttribute("aria-label", "Cerrar examen");
+    b.textContent = "✕";
+    b.addEventListener("click", function(){ cerrarExamen(); });
+    card.appendChild(b);
   }
+  /* V1.0.4: Escape cierra el examen en CUALQUIER paso (antes solo cuando
+     la pantalla tenía botón de cierre; durante las preguntas y la
+     identificación no había salida). Tab queda atrapado dentro de #ex-card. */
   function teclaExamen(ev){
     if(!overlay.classList.contains("on")) return;
-    if(ev.key === "Escape" && examenPuedeCerrar()){ ev.preventDefault(); cerrarExamen(); return; }
+    if(ev.key === "Escape"){ ev.preventDefault(); cerrarExamen(); return; }
     if(ev.key !== "Tab") return;
     var f = Array.prototype.filter.call(card.querySelectorAll("button, input, select, [tabindex]"), function(el){ return !el.disabled; });
     if(!f.length) return;
@@ -2339,6 +2390,7 @@ function lanzarExamen(forzado){
       "<h2>El examen aún no está listo</h2>" +
       "<p class='ex-sub'>El banco de preguntas del examen Total Play (examen-totalplay.js) no cargó en esta página. El tablero sigue bloqueado hasta que el módulo esté publicado junto a la Portada. Si ves esto en producción, avisa al equipo: falta el archivo examen-totalplay/examen-totalplay.js.</p>" +
       "<button class='ex-btn' type='button' id='ex-cerrar-bloqueado'>Cerrar</button>";
+    inyectarCerrar();
     $("ex-cerrar-bloqueado").addEventListener("click", function(){ cerrarExamen(); });
     $("ex-cerrar-bloqueado").focus();
   }
@@ -2352,6 +2404,7 @@ function lanzarExamen(forzado){
       "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Asesor 15 o Asesor 15' autocomplete='off'>" +
       "<div class='ex-err' id='ex-err'>Escribe tu login para empezar.</div>" +
       "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>";
+    inyectarCerrar();
     var input = $("ex-nombre");
     input.focus();
     var empezar = function(){
@@ -2381,6 +2434,7 @@ function lanzarExamen(forzado){
       "<p class='ex-sub'>Te encontré en el tablero con el login " + esc(a.login) + " (" + fmtInt(a.cuentas) + " cuentas, " + fmtPct1(a.contacto_con_titular) + " de contacto). Confirma que eres tú para empezar con tus intentos.</p>" +
       "<button class='ex-btn' type='button' id='ex-si-soy'>Sí, soy yo</button>" +
       "<button class='ex-btn sec' type='button' id='ex-no-soy'>No soy yo</button>";
+    inyectarCerrar();
     var si = $("ex-si-soy");
     if(si) si.focus();
     $("ex-si-soy").addEventListener("click", function(){ arrancarConIdentidad(identidadDeAsesor(a)); });
@@ -2395,6 +2449,7 @@ function lanzarExamen(forzado){
     });
     html += "<button class='ex-btn sec' type='button' id='ex-ninguno'>No soy ninguno: usar mi nombre</button>";
     card.innerHTML = html;
+    inyectarCerrar();
     var primeraHom = card.querySelector(".ex-op");
     if(primeraHom) primeraHom.focus();
     card.querySelectorAll(".ex-op").forEach(function(b){
@@ -2412,6 +2467,7 @@ function lanzarExamen(forzado){
       "<p class='ex-preg'>" + esc(nombre) + "</p>" +
       "<button class='ex-btn' type='button' id='ex-empezar-2'>Empezar el examen</button>" +
       "<button class='ex-btn sec' type='button' id='ex-volver-nombre'>Cambiar el nombre</button>";
+    inyectarCerrar();
     $("ex-empezar-2").addEventListener("click", function(){
       arrancarConIdentidad(identidadDeNombre(nombre));
     });
@@ -2482,6 +2538,7 @@ function lanzarExamen(forzado){
       "<h2>Ya usaste tus 2 intentos de hoy, vuelve mañana.</h2>" +
       "<p class='ex-sub'>" + esc(mensaje || "Mañana tienes 2 intentos nuevos.") + "</p>" +
       "<button class='ex-btn' type='button' id='ex-cerrar-bloqueado'>Cerrar</button>";
+    inyectarCerrar();
     $("ex-cerrar-bloqueado").addEventListener("click", function(){ cerrarExamen(); });
     $("ex-cerrar-bloqueado").focus();
   }
@@ -2498,6 +2555,7 @@ function lanzarExamen(forzado){
       html += "<button class='ex-op' type='button' data-i='" + i + "'>" + esc(op) + "</button>";
     });
     card.innerHTML = html;
+    inyectarCerrar();
     var primeraOp = card.querySelector(".ex-op");
     if(primeraOp) primeraOp.focus();
     var btnGraf = $("ex-ver-grafico");
@@ -2599,6 +2657,7 @@ function lanzarExamen(forzado){
             "<button class='ex-btn sec' type='button' id='ex-mas-tarde'>Lo intento más tarde hoy</button>"
           : "<button class='ex-btn' type='button' id='ex-cerrar-bloqueado'>Cerrar</button>"));
     card.innerHTML = html;
+    inyectarCerrar();
     /* La ronda terminó (aprobada o no): ya no está en curso. La ronda y las
        usadas quedan guardadas para la siguiente (no se reinician cada día). */
     guardarProgreso(identidadClave, {intento: intento, ronda: ronda, usadas: Object.keys(usadas), enCurso: false});
@@ -3499,7 +3558,7 @@ function runSelfTest(){
       ["qué hay que mejorar", "Asesor 71"],
       ["cómo uso el piso", "Piso Total Play"],
       ["monto recuperado", "90.631"],
-      ["hazme el examen", "5 tarjetas"],
+      ["hazme el examen", "4 tarjetas de vista"],
       ["qué pasa", "No tengo ese dato"],
       ["asdfghjkl", "No tengo ese dato"]
     ];
@@ -3563,7 +3622,7 @@ function runSelfTest(){
     })());
     check("bienvenida: comité de 4 personajes (1 webp + 3 SVG)", document.querySelectorAll(".hero-pj").length === 4 &&
       document.querySelectorAll(".hero-pj img").length === 1 && document.querySelectorAll(".hero-pj svg").length === 3);
-    check("bienvenida: 6 tarjetas (5 vistas + piso 3D)", document.querySelectorAll(".nav-grid .nav-card").length === 6);
+    check("bienvenida: 5 tarjetas (4 vistas + piso 3D)", document.querySelectorAll(".nav-grid .nav-card").length === 5);
     check("bienvenida: Lo primero con 4 tarjetas", document.querySelectorAll(".primero-grid .primero-card").length === 4);
     check("bienvenida: 4 misiones (adherencia sin dato)", document.querySelectorAll(".misiones-grid .mision").length === 4 &&
       !!document.querySelector("#m-adherencia.sindato"));
