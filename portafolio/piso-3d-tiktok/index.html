@@ -509,6 +509,33 @@ html.tema-navidad .chip.title {
 .mjPremio.no{opacity:.75}
 .mjNota{font-size:.78rem;opacity:.75;margin:4px 0}
 .mjSaldo{font-weight:800}
+
+/* ============ TELÉFONO 2026-12-07 ============
+   - Coach: de banda de ancho completo (tapaba el piso) a tarjeta compacta
+     abajo a la derecha (~230 px). Se conservan la × y el autocierre de 12 s.
+   - HUD: a 360 px el contenido era 344 px en 336 px de ancho y la fila se
+     cortaba; con menos padding y gap cabe sin deslizar.
+   - hudHint: el aviso «Desliza →» se ponía SOBRE los KPIs (y quedaba atorado
+     tras cargar la fuente); baja debajo de la fila, sobre el fondo de la escena. */
+@media (max-width:700px){
+  .coach{left:auto;right:8px;max-width:230px;padding:8px 10px;font-size:.8rem}
+  .hud{gap:4px}
+  .chip{padding:3px 7px}
+  #hudHint{top:64px;right:12px}
+}
+@media (max-width:520px){
+  .hud .chip .amb{font-size:.6rem}
+  /* Con jefe seleccionado el ámbito («Jefe · Jefe 01»)
+     ensanchaba el chip a 290 px y la fila se cortaba sin que el aviso
+     apareciera; se acota con elipsis para que el desborde sea pequeño. */
+  .hud .chip .amb{display:inline-block;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+  /* Segundo pase: en teléfono el globo (.habla) va anclado arriba
+     (translateX(-50%)), pero la animación pop usaba el transform de
+     escritorio (translate(-50%,-100%)) y durante 0,25 s el globo subía
+     ~45 px y su primera línea quedaba oculta tras los KPIs. En teléfono
+     la animación usa el transform anclado. */
+  @keyframes pop{from{transform:translateX(-50%) scale(.4);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+}
 </style>
 </head>
 <body>
@@ -779,6 +806,10 @@ function textoLetrero(k){
   var n=agentes.filter(function(o){return o.isla===k&&!o.ausente}).length;
   var pc=(DATA&&DATA.por_canal||[]).find(function(c){return c.canal===k});
   var val=(pc&&pc.cumplimiento_meta!=null)?' · '+n1(pc.cumplimiento_meta)+'%':'';
+  /* TELÉFONO 2026-12-07: en angosto la etiqueta larga («· 16 asesores») se
+     salía del lienzo por los lados; sin el conteo cabe. El conteo sigue en
+     la ficha y en el panel de cada canal. */
+  if(window.innerWidth<520)return k+val;
   return k+(n?val+' · '+n+' asesor'+(n===1?'':'es'):' · sin asesores');
 }
 function pintarLetrerosPeriodo(){
@@ -1155,7 +1186,13 @@ function construir(data){
       var tap=new THREE.Mesh(new THREE.PlaneGeometry(isla.w,isla.d),mat(col.getHex(),{rough:1}));tap.rotation.x=-Math.PI/2;tap.position.set(cx,.02,cz);tap.receiveShadow=true;mundo.add(tap);
       var borde=new THREE.Mesh(new THREE.PlaneGeometry(isla.w+.5,isla.d+.5),mat(col.clone().multiplyScalar(.75).getHex()));borde.rotation.x=-Math.PI/2;borde.position.set(cx,.01,cz);mundo.add(borde);
       var pc=(data.por_canal||[]).filter(function(c){return c.canal===isla.k})[0];
-      var et=etiqueta(isla.k+(pc&&pc.cumplimiento_meta!=null?' · '+n1(pc.cumplimiento_meta)+'%':''),isla.color,7);et.position.set(cx,4.9,cz-isla.d/2+.4);et.userData.isla=isla.k;letreros.push(et);mundo.add(et);
+      /* TELÉFONO 2026-12-07: en angosto la etiqueta de la isla lateral
+         (BNPL M2) se salía por el borde izquierdo; la pastilla se achica
+         (5 en vez de 7) y su centro se acerca 1 u al centro del cuarto. */
+      var angosto=window.innerWidth<520;
+      var et=etiqueta(isla.k+(pc&&pc.cumplimiento_meta!=null?' · '+n1(pc.cumplimiento_meta)+'%':''),isla.color,angosto?5:7);
+      var lx=angosto?cx+(cx<0?1:cx>0?-1:0):cx;
+      et.position.set(lx,4.9,cz-isla.d/2+.4);et.userData.isla=isla.k;letreros.push(et);mundo.add(et);
       grupos[isla.k].forEach(function(a,i){var c=i%isla.cols,r=Math.floor(i/isla.cols);islaDe[agentes.length]=isla.k;crearAgente(a,cx-isla.w/2+1.6+1.6+c*3.2-1.6+.0,cz-isla.d/2+2.6+r*3.8,col.clone().multiplyScalar(.8).getHex())});
       x+=isla.w+1.5;
     });
@@ -2111,6 +2148,8 @@ function armarTips(d){
   for(var i=TIPS.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=TIPS[i];TIPS[i]=TIPS[j];TIPS[j]=x}
 }
 function mostrarTip(){if(!TIPS.length||proy.on||enfoque.camp||(ACT.ok&&ACT.modo==='repe'))return;var t=TIPS[tipI%TIPS.length];tipI++;$('coachT').textContent='Tip del coach · '+t[0];$('coachTxt').textContent=t[1];var c=$('coach');c.hidden=true;void c.offsetWidth;c.hidden=false;clearTimeout(window.__tipT);window.__tipT=setTimeout(function(){c.hidden=true},12000);$('toast').style.display='none'}
+/* TELÉFONO 2026-12-07 (segundo pase): la × del tip no tenía listener — el botón existía en el HTML pero nunca cerraba el tip. Ahora lo cierra y cancela el autocierre. */
+(function(){var x=document.getElementById('coachX');if(x)x.onclick=function(){var c=document.getElementById('coach');if(c)c.hidden=true;clearTimeout(window.__tipT)}})();
 window.__tips=function(){return TIPS};
 /* ---------- ENFOQUE POR CANAL: GRUPOS A·B·C·D en el piso ----------
    Los cortes del simulador de Inter (NS, TMO, ASA, NPS, FCR,
@@ -5289,7 +5328,11 @@ window.TEMA_NAVIDAD = {
 </script>
 <script>
 /* F-W5: indicador de desplazamiento del HUD y la barra en móvil (E08) */
-(function(){function hint(bar,el){if(!bar||!el)return;function up(){var over=bar.scrollWidth>bar.clientWidth+4;var fin=bar.scrollLeft+bar.clientWidth>=bar.scrollWidth-4;el.style.display=(over&&!fin)?'block':'none'}bar.addEventListener('scroll',up,{passive:true});addEventListener('resize',up);up()}hint(document.querySelector('.hud'),document.getElementById('hudHint'));hint(document.querySelector('.bar'),document.getElementById('barHint'))})();
+(function(){function hint(bar,el){if(!bar||!el)return;function up(){var over=bar.scrollWidth>bar.clientWidth+4;var fin=bar.scrollLeft+bar.clientWidth>=bar.scrollWidth-4;el.style.display=(over&&!fin)?'block':'none'}bar.addEventListener('scroll',up,{passive:true});addEventListener('resize',up);/* TELÉFONO 2026-12-07: el aviso quedaba atorado visible cuando la fila se
+   encogía al cargar la fuente (el ancho inicial desbordaba y up() ya no
+   volvía a correr); se re-verifica con las fuentes listas y a 1,5 s. El
+   observador cubre los cambios de contenido (p. ej. elegir un jefe, que
+   ensancha el chip de cumplimiento): sin él el aviso no aparecía. */if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){up()});setTimeout(up,1500);if(window.MutationObserver)new MutationObserver(function(){up()}).observe(bar,{childList:true,subtree:true,characterData:true});up()}hint(document.querySelector('.hud'),document.getElementById('hudHint'));hint(document.querySelector('.bar'),document.getElementById('barHint'))})();
 </script>
 <script>
 /* MASCOTAS/NAVIDAD — minijuegos-tiktok.js v1.0.0 (73587 B, sha1 c39cd455) — incrustado por build.py; fuente en staging, no editar aquí */
