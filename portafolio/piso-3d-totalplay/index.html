@@ -2689,7 +2689,16 @@ function loop(){
   if(renderer)renderer.render(scene,cam);
 }
 
-resize();loop();
+resize();
+/* F4 (2026-12-08): NO arrancar el bucle de render durante el parseo. El
+   primer renderer.render() compila los programas de shaders de todos los
+   materiales (perfil CDP commit→DCL: 71,3 % del CPU en WebGLProgram `Jr`
+   de three.min.js r128; DCL a 56–62 s en arnés, y nunca en 376 s+ con la
+   máquina saturada en el estrés). La escena ya está construida por
+   aplicarFotoFija() antes de DCL; el bucle arranca tras DCL, así el
+   documento llega a complete sin esperar la compilación de shaders. */
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){loop()});
+else loop();
 /* gancho de diagnóstico para pruebas (y para saltar el reloj de la repetición) */
 window.__reloj=function(m){if(ACT.modo==="vivo")return;minuto=m;tick()};
 window.__desbloq=function(re){if(re){var D=DESBLOQUEABLES_CAMPANA;try{var r=D.instanciar(PLAN_ISLAS,ISLAS,{THREE:THREE,mundo:mundo,ANIM:ANIM,catalogo:window.CATALOGO_DESBLOQUEABLES||[]});return {ok:Object.keys(r.porIsla),g:r.grupos.length}}catch(e){return 'ERR '+e.message+' '+e.stack.split('\n')[1]}}return {islas:ISLAS.map(function(i){return i.k+'@'+Math.round(i.cx)}),plan:PLAN_ISLAS?PLAN_ISLAS.map(function(z){return z.clave+':'+z.nivel+':'+(z.objetos||z.ids||[]).length}):null}};
