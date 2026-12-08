@@ -11,13 +11,13 @@
  *  - 2 intentos por día calendario CDMX. El endpoint /api/bino-examen
  *    ya existe y NO cambia; este módulo no toca el worker ni la red.
  *  - Identidad: la Portada pide el nombre al inicio, como en INTER.
- *    HOMÓNIMOS: Asesor 18 y Asesor 16
- *    están en 2 canales cada una (BNPL M1 y PL M1). La identidad se
- *    resuelve por NOMBRE + CANAL (ver resolverIdentidad): si el nombre
- *    coincide con una persona de 2 canales, la Portada muestra un
- *    selector de canal; el discriminador es el canal, no la cartera.
- *    Las preguntas usan el nombre completo del asesor (TikTok sí tiene
- *    nombres; solo Asesor 10 viene sin nombre, con 0 llamadas,
+ *    HOMÓNIMOS: Asesor 16 y Asesor 18 están en 2 canales cada uno
+ *    (BNPL M1 y PL M1). La identidad se resuelve por SEUDÓNIMO + CANAL
+ *    (ver resolverIdentidad): si el seudónimo coincide con una persona
+ *    de 2 canales, la Portada muestra un selector de canal; el
+ *    discriminador es el canal, no la cartera.
+ *    Las preguntas usan el seudónimo del asesor (el JSON trae seudónimos
+ *    «Asesor NN»; el asesor sin llamadas es Asesor 10, con 0 llamadas,
  *    y la guarda lo excluye de todo ranking).
  *  - TODAS las respuestas correctas se calculan en vivo desde el JSON
  *    que se pasa a generarPreguntas(). Nada hardcodeado: lo que cambia
@@ -46,14 +46,15 @@
  *    efectividad_promesas, pago_por_hora, dias_con_llamadas,
  *    cumplimiento_meta, estado_meta}
  *  - serie_diaria[] {fecha, llamadas} (para días con/sin llamadas)
- *  Semáforo del libro (Estado_Meta): cumplimiento ≥20 % «Cerca o en
- *  meta», si no «Bajo meta (menos de 20 %)» — esa es la clasificación
+ *  Semáforo del libro (Estado_Meta): cumplimiento ≥80 % «Cerca o en
+ *  meta», si no «Bajo meta (menos de 80 %)» — esa es la clasificación
  *  del publicador (D8). DECISIÓN DE JONATHAN
- *  2026-12-02 (misión «Meta de llamadas» al 20 %) + 2026-12-04
- *  (decisión #4: el examen aplica la regla 20 %): el examen YA NO
- *  lee estado_meta del JSON en ningún lado; calcula «en meta» como
- *  cumplimiento_meta ≥ REGLAS.metaCerca (20 %) en Q1 y en Q5, en vivo
- *  y en foto, con la misma guarda ≥10 días (ver mision-cerca-meta).
+ *  2026-12-07 (semáforo 80 %; antes 20 % por decisión 2026-12-02)
+ *  + 2026-12-04 (decisión #4: el examen aplica la regla del semáforo):
+ *  el examen YA NO lee estado_meta del JSON en ningún lado; calcula
+ *  «en meta» como cumplimiento_meta ≥ REGLAS.metaCerca (80 %) en Q1
+ *  y en Q5, en vivo y en foto, con la misma guarda ≥10 días
+ *  (ver mision-cerca-meta).
  *  Meta diaria: 4.000
  *  llamadas por asesor (M_MetaDay / K_MLl_v). Guarda de volumen:
  *  días_con_llamadas ≥10 (ver REGLAS.guardaDias y el comentario
@@ -75,7 +76,7 @@
  *  - normalizarIdentidad(nombre) → clave sin acentos/minúsculas
  *  - resolverIdentidad(nombre[, canal], datosTikTok) → {clave, nombre,
  *      canal, ambigua, opciones} (discriminador = canal; resuelve por
- *      login exacto o por tokens del nombre —"Asesor 18" basta—;
+ *      seudónimo exacto o por tokens del seudónimo —"Asesor 13" basta—;
  *      si los tokens casan con 2 personas, ambigua entre personas con
  *      encontrada:false y `personas` para el selector)
  *  - homonimos(datosTikTok) → [{nombre, canales[]}]
@@ -132,7 +133,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
 
-  var VERSION = "1.3.2";
+  var VERSION = "1.3.3";
   var REGLAS = {
     preguntasPorRonda: 5,
     paraAprobar: 5,
@@ -142,31 +143,35 @@
     /* GUARDA DE VOLUMEN — días con llamadas ≥10.
        El periodo trae 16 días con llamadas (1–19 oct 2026). El corte 10
        (≈62 % de los 16 días) separa a los 13 asesores con presencia
-       estable de los 6 de muestra chica: Asesor 17 6 días, Asesor 08 5, Asesor 09 5, Asesor 11 3, Asesor 07 y Asesor 10 0. Sin la guarda, los
-       rankings los ganarían muestras de 3 días: Asesor 07 tendría la
-       conexión más alta (5,8 %) y Asesor 11 el pago por hora más
-       alto ($5.925,68). Con la guarda, el top de conexión es Asesor 21 (4,4 %) y el top de pago por hora es Asesor 01
-       ($3.156,01). La guarda NO cambia el conteo de «Cerca o en meta»
-       al 20 % (los 13 con guarda están ≥20 %; el mínimo es 55,4 %);
-       al 70 % de estado_meta los 7 sí estaban entre los 13 con guarda.
-       «Bajo meta» al 20 %: 0 con guarda, 2 sin ella (Asesor 07 2,6 %
-       y Asesor 10 0,0 %). Mismo criterio que las
+       estable de los 6 de muestra chica: Asesor 17 (6 días), Asesor 08
+       (5), Asesor 09 (5), Asesor 11 (3), Asesor 07 (3, BNPL M2) y
+       Asesor 10 (0). Sin la guarda, los rankings los ganarían muestras
+       de 3 días: Asesor 07 tendría la conexión más alta (5,8 %) y
+       Asesor 11 el pago por hora más alto ($5.925,68). Con la guarda,
+       el top de conexión es Asesor 21 (4,4 %) y el top de pago por
+       hora es Asesor 01 ($3.156,01). La guarda NO cambia el conteo de
+       «Cerca o en meta» al 80 % (de los 13 con guarda, 2 están ≥80 %;
+       el mínimo es 55,4 %); al 70 % de estado_meta los 7 sí estaban
+       entre los 13 con guarda. «Bajo meta» al 80 %: 11 con guarda, 17
+       sin ella (los 2 más bajos son Asesor 07 2,6 % y Asesor 10 0,0 %).
+       Mismo criterio que las
        misiones del piso TikTok. */
     guardaDias: 10,
     metaDiaria: 4000,
-    /* UMBRAL DE MISIÓN «Cerca o en meta» — DECISIÓN DE JONATHAN 2026-12-02:
-       20 % (antes 70 % en Portada, 100 % en Piso). Se aplica a la pregunta
-       mision-cerca-meta y a la meta del anillo de cumplimiento-equipo, que
-       se calculan desde cumplimiento_meta, NO desde estado_meta del JSON
-       (el publicador clasifica estado_meta al 20 %, D8). Con el JSON
-       vivo 2026-12-02T00:54:18-06:00 da 13/13 con la guarda ≥10 días.
+    /* UMBRAL DE MISIÓN «Cerca o en meta» — DECISIÓN DE JONATHAN 2026-12-07
+       (semáforo 80 %; antes 20 % por decisión 2026-12-02, antes 70 % en
+       Portada, 100 % en Piso). Se aplica a la pregunta mision-cerca-meta
+       y a la meta del anillo de cumplimiento-equipo, que se calculan
+       desde cumplimiento_meta, NO desde estado_meta del JSON (el
+       publicador clasifica estado_meta al 80 %, D8). Con el JSON vivo
+       2026-12-02T00:54:18-06:00 da 2/13 con la guarda ≥10 días.
        v1.3.1 (2026-12-04, decisión #4): el conteo de «Cerca o en meta»
        de cumplimiento-equipo también se unificó a esta regla (antes en
-       vivo contaba estado_meta: 7; ahora 17 de 19 sin guarda).
+       vivo contaba estado_meta: 7; ahora 2 de 19 sin guarda).
        v1.3.2 (2026-12-04, decisión #12): cumplimiento-equipo (Q1)
-       cuenta con la guarda ≥10 días, como mision-cerca-meta: 13/13
-       (antes 17 de 19). La foto manda 13/13 (decisión #13). */
-    metaCerca: 20,
+       cuenta con la guarda ≥10 días, como mision-cerca-meta: 2/13
+       (antes 13 de 13 al 20 %). La foto manda 2/13 (decisión #13). */
+    metaCerca: 80,
     semaforoCerca: 2000,
     endpointExamen: "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen",
     endpointDatos: "https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json"
@@ -213,16 +218,17 @@
     montoCanalTopTxt: "$4.057.139,54", montoCanal2Txt: "$555.603,32",
     montoCanal3: 200, montoCanal3Txt: "$200,00",
     montoPromesasTxt: "$722.808,13",
-    /* 5. Misión «Cerca o en meta» ≥20 % con guarda ≥10 días: 13/13
-       (decisión #13, 2026-12-04: la foto manda 13/13, su
+    /* 5. Misión «Cerca o en meta» ≥80 % con guarda ≥10 días: 2/13
+       (decisión #13, 2026-12-04: la foto manda 2/13, su
        resumen.misiones.llamadas). por_asesor de la foto R2 trae 14
        filas y solo 12 con guarda: Asesor 18 (15 días, 70,8 %)
        no viene en por_asesor de la foto pero sí cuenta en el
-       resumen (13 elegibles). Sin guarda, los «Bajo meta» son 2
-       de 19 (resumen.sem). cercaMetaTotal es el denominador con
-       guarda (13); asesoresTotal sigue siendo 14 (filas de la
-       foto, para la media 59,5 % y el distractor). */
-    cercaMeta: 13, cercaMetaTotal: 13, bajoGuarda: 0, bajoSinGuarda: 2, asesoresTotal: 14, equipoTotal: 19
+       resumen (13 elegibles). Sin guarda, los «Bajo meta» al 80 % son
+       17 de 19 (solo Asesor 13 y Asesor 22 llegan al 80 %).
+       cercaMetaTotal es el denominador con guarda (13); asesoresTotal
+       sigue siendo 14 (filas de la foto, para la media 59,5 % y el
+       distractor). */
+    cercaMeta: 2, cercaMetaTotal: 13, bajoGuarda: 11, bajoSinGuarda: 17, asesoresTotal: 14, equipoTotal: 19
   };
 
   /* Preguntas que NO se pueden hacer con el JSON v1 (sin dato).
@@ -366,7 +372,8 @@
   function nombreAsesor(a) { return a.nombre || a.login || "sin nombre"; }
   function porLlamadasDesc(a, b) { return (b.llamadas - a.llamadas) || String(a.login || "").localeCompare(String(b.login || "")); }
 
-  /* Homónimos: asesores con 2 canales en el JSON (hoy Asesor 18 y Asesor 16, BNPL M1 y PL M1). Se
+  /* Homónimos: asesores con 2 canales en el JSON (hoy Asesor 16
+     y Asesor 18, BNPL M1 y PL M1). Se
      derivan de los datos, no de una lista fija: si mañana un tercer
      asesor trabaja en 2 canales, aparece solo. */
   function homonimos(datos) {
@@ -376,11 +383,11 @@
   }
   /* Identidad por nombre + canal. Espejo del resolver de la Portada
      (verificado en vivo): login exacto primero; si no, coincidencia por
-     TOKENS del nombre — todos los tokens escritos deben ser tokens del
-     nombre del asesor (sin acentos, minúsculas). Así "Asesor 18",
-     "Asesor 13" o "Asesor 16" resuelven sin escribir el nombre
-     completo. Un solo token que sea compartido ("Asesor", "Asesor")
-     casa con 2 personas: eso es ambigüedad entre PERSONAS, no entre
+     TOKENS del seudónimo — todos los tokens escritos deben ser tokens
+     del seudónimo del asesor (sin acentos, minúsculas). Así «Asesor 13»
+     o «Asesor 18» resuelven sin escribir nada más. Un solo token
+     «Asesor» casa con todas las personas: eso es ambigüedad entre
+     PERSONAS, no entre
      canales, y se devuelve ambigua con encontrada:false y las personas
      en `personas` para que la Portada muestre su selector (el de canal
      solo aplica cuando la persona es única y tiene 2 canales).
@@ -573,12 +580,12 @@
         return {
           texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
           correctaTexto: F.cumplimientoEquipoTxt,
-          distractores: [F.cumplimientoSinGuardaTxt, F.efectividadTxt, "20,0 %"],
-          explicacion: F.cumplimientoEquipoTxt + " es el KPI del tablero (media de los 19 asesores en vivo). La media de los " + F.asesoresTotal + " asesores de la foto es " + F.mediaFotoTxt + " (" + F.cumplimientoSinGuardaTxt + " sin el asesor sin llamadas): la respuesta es el KPI que muestra el tablero. La meta es 20 % para estar «Cerca o en meta»; hoy hay " + F.cercaMeta + " de " + F.cercaMetaTotal + " asesores en ese estado.",
+          distractores: [F.cumplimientoSinGuardaTxt, F.efectividadTxt, "80,0 %"],
+          explicacion: F.cumplimientoEquipoTxt + " es el KPI del tablero (media de los 19 asesores en vivo). La media de los " + F.asesoresTotal + " asesores de la foto es " + F.mediaFotoTxt + " (" + F.cumplimientoSinGuardaTxt + " sin el asesor sin llamadas): la respuesta es el KPI que muestra el tablero. La meta es " + REGLAS.metaCerca + " % para estar «Cerca o en meta»; hoy hay " + F.cercaMeta + " de " + F.cercaMetaTotal + " asesores en ese estado.",
           grafico: { tipo: "anillo", titulo: "Cumplimiento de meta de llamadas del equipo", valor: F.cumplimientoEquipo, meta: REGLAS.metaCerca, metaTexto: "Meta: ≥" + REGLAS.metaCerca + " % «Cerca o en meta»", efecto: "anillo-progreso", soloIntento2: true,
             filas: [
               { etiqueta: "Cumplimiento del equipo", valor: F.cumplimientoEquipo, texto: F.cumplimientoEquipoTxt },
-              { etiqueta: "Meta «Cerca o en meta»", valor: REGLAS.metaCerca, texto: "20,0 %" },
+              { etiqueta: "Meta «Cerca o en meta»", valor: REGLAS.metaCerca, texto: fmtPct1(REGLAS.metaCerca) },
               { etiqueta: "Asesores «Cerca o en meta»", valor: F.cercaMeta, texto: F.cercaMeta + " de " + F.cercaMetaTotal }
             ] },
           fuente: F.etiqueta + " · kpis.cumplimiento_meta"
@@ -633,16 +640,16 @@
 
       add("mision-cerca-meta-foto", "misiones", 80, function () {
         return {
-          texto: "Con 10 días o más con llamadas, ¿cuántos asesores están «Cerca o en meta» (20 % o más de cumplimiento)?",
+          texto: "Con 10 días o más con llamadas, ¿cuántos asesores están «Cerca o en meta» (80 % o más de cumplimiento)?",
           correctaTexto: String(F.cercaMeta),
           distractores: [String(F.bajoSinGuarda), String(F.bajoGuarda), String(F.asesoresTotal)],
-          explicacion: "De los 13 asesores con 10 días o más con llamadas, " + F.cercaMeta + " están «Cerca o en meta» (≥20 % de cumplimiento) y " + F.bajoGuarda + " «Bajo meta». Sin la guarda de 10 días, los «Bajo meta» serían " + F.bajoSinGuarda + " de " + F.equipoTotal + ".",
-          grafico: { tipo: "barras", titulo: "Misión «Cerca o en meta» ≥20 % (solo asesores con ≥10 días con llamadas)", efecto: "meta-pulso", soloIntento2: true,
+          explicacion: "De los 13 asesores con 10 días o más con llamadas, " + F.cercaMeta + " están «Cerca o en meta» (≥80 % de cumplimiento) y " + F.bajoGuarda + " «Bajo meta». Sin la guarda de 10 días, los «Bajo meta» serían " + F.bajoSinGuarda + " de " + F.equipoTotal + ".",
+          grafico: { tipo: "barras", titulo: "Misión «Cerca o en meta» ≥80 % (solo asesores con ≥10 días con llamadas)", efecto: "meta-pulso", soloIntento2: true,
             filas: [
               { etiqueta: "Cerca o en meta", valor: F.cercaMeta, texto: String(F.cercaMeta) },
               { etiqueta: "Bajo meta", valor: F.bajoGuarda, texto: String(F.bajoGuarda), riesgo: true }
             ] },
-          fuente: F.etiqueta + " · por_asesor[].cumplimiento_meta ≥20 % con guarda ≥10 días con llamadas"
+          fuente: F.etiqueta + " · por_asesor[].cumplimiento_meta ≥80 % con guarda ≥10 días con llamadas"
         };
       });
     }
@@ -653,22 +660,23 @@
       var sinGuarda = null;
       var conDatos = a.filter(function (x) { return x.llamadas > 0; });
       if (conDatos.length) sinGuarda = conDatos.reduce(function (s, x) { return s + (x.cumplimiento_meta || 0); }, 0) / conDatos.length;
-      /* REGLA 20 % UNIFICADA (decisión #4, 2026-12-04) + DENOMINADOR
-         13/13 (decisión #12, 2026-12-04): «Cerca o en meta» se cuenta
-         SIEMPRE desde cumplimiento_meta ≥ REGLAS.metaCerca (20 %),
+      /* REGLA 80 % UNIFICADA (decisión #4, 2026-12-04; corte 80 % desde
+         2026-12-07, semáforo 80 % decisión Jonathan) + DENOMINADOR
+         2/13 (decisión #12, 2026-12-04): «Cerca o en meta» se cuenta
+         SIEMPRE desde cumplimiento_meta ≥ REGLAS.metaCerca (80 %),
          en vivo y en foto, con la guarda ≥10 días, el mismo criterio
          de mision-cerca-meta (Q5). Antes Q1 contaba sin guarda: 17 de
-         19 (los 2 por debajo del 20 % son Asesor 10 0 % y Asesor 07
-         2,6 %, ambos sin guarda); ahora son 13 de 13, igual que Q5
-         y que la foto (13/13, decisión #13: la foto manda). Antes de
-         la decisión #4 en vivo se contaba estado_meta del JSON
-         (clasificado al 70 % por el publicador: 7). El resumen
-         precomputado NO sirve aquí para el conteo sin guarda:
-         resumen.sem.enMeta (17) es sin guarda; resumen.misiones.
-         llamadas.pasan (13) sí es con guarda y coincide con el 13
+         19 al 20 % viejo (los 2 por debajo son Asesor 10 0 % y
+         Asesor 07 2,6 %, ambos sin guarda); con guarda y corte 80 %
+         son 2 de 13, igual que Q5 y que la foto (2/13, decisión #13:
+         la foto manda). Antes de la decisión #4 en vivo se contaba
+         estado_meta del JSON (clasificado al 70 % por el publicador: 7).
+         El resumen precomputado NO sirve aquí para el conteo sin guarda:
+         resumen.sem.enMeta (2) es sin guarda al 80 %; resumen.misiones.
+         llamadas.pasan (2) sí es con guarda y coincide con el 2
          del banco. En foto el estado_meta ni siquiera se conserva
          (solo 2/14 filas lo traen), así que contar estado_meta
-         diría «1» en vez de 13. */
+         diría «1» en vez de 2. */
       var cerca = g.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length;
       return {
         texto: "¿Cuál es el % de cumplimiento de la meta de llamadas del equipo?",
@@ -735,12 +743,13 @@
 
     add("mision-cerca-meta", "misiones", 80, function () {
       if (g.length < 4) return null;
-      /* Umbral 20 % (REGLAS.metaCerca, decisión Jonathan 2026-12-02):
-         se calcula desde cumplimiento_meta, NO desde estado_meta del
-         JSON (el publicador clasifica estado_meta al 20 %: 17 «Cerca o en
-         meta» sin guarda; al 20 % son 13/13 con la guarda). Con el JSON vivo
-         2026-12-02T00:54:18-06:00: cumplen 13, bajo 0 con guarda, 2
-         sin guarda (Asesor 07 2,6 % y Asesor 10 0,0 %). */
+      /* Umbral 80 % (REGLAS.metaCerca, semáforo 80 % decisión Jonathan
+         2026-12-07): se calcula desde cumplimiento_meta, NO desde
+         estado_meta del JSON (el publicador clasifica estado_meta al
+         80 %: 2 «Cerca o en meta» sin guarda; al 80 % son 2/13 con la
+         guarda). Con el JSON vivo 2026-12-02T00:54:18-06:00: cumplen 2,
+         bajo 11 con guarda, 17 sin guarda (Asesor 07 2,6 % y Asesor 10
+         0,0 % son los 2 más bajos). */
       var cumplen = g.filter(function (x) { return (x.cumplimiento_meta || 0) >= REGLAS.metaCerca; }).length;
       var bajoGuarda = g.length - cumplen;
       var bajoSinGuarda = a.filter(function (x) { return (x.cumplimiento_meta || 0) < REGLAS.metaCerca; }).length;
@@ -754,7 +763,7 @@
             { etiqueta: "Cerca o en meta", valor: cumplen, texto: String(cumplen) },
             { etiqueta: "Bajo meta", valor: bajoGuarda, texto: String(bajoGuarda), riesgo: true }
           ] },
-        fuente: "por_asesor[].cumplimiento_meta ≥" + REGLAS.metaCerca + " % con guarda ≥10 días con llamadas (tiktok.json; el examen no lee estado_meta, que el publicador clasifica al 20 %)"
+        fuente: "por_asesor[].cumplimiento_meta ≥" + REGLAS.metaCerca + " % con guarda ≥10 días con llamadas (tiktok.json; el examen no lee estado_meta, que el publicador clasifica al 80 %)"
       };
     });
 
