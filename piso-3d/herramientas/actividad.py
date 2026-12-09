@@ -2,9 +2,12 @@
 """Genera datos/actividad-AAAA-MM-DD.json: la línea de tiempo REAL de cada asesor en
 un día (hora de Ciudad de México), desde Agent Activity (inter_agent_activity).
 
-Cada registro: [login, inicio_seg_del_dia, duracion_seg, estado]
+Cada registro: [fnv8(login), inicio_seg_del_dia, duracion_seg, estado]
   estado: llamada | libre | bano | comida | cap | trabajo | pausa
   (SUPERVISION se omite: es del supervisor, no del asesor)
+  El login NUNCA se guarda: se emite su seudónimo fnv8 = FNV-1a 32-bit del
+  prefijo del login en minúsculas (parte antes de @), en hex minúsculas con
+  ceros a 8 — el mismo esquema que plantilla.json y que el JSON vivo de INTER ATC.
 
 Uso: TABLEAU_* en el entorno →  python3 actividad.py 2026-12-01 datos/actividad-2026-12-01.json
 """
@@ -14,6 +17,17 @@ DS = '0fdea3b6-16ed-42df-8888-38e5d9213db5'   # Agent Activity (embebida en el l
 OFFSET = -6                                    # start_time viene en UTC; CDMX = UTC-6
 MOTIVO = {'Bano': 'bano', 'Comida': 'comida', 'Capacitacion': 'cap', 'Coaching supervisor': 'cap', 'Coaching calidad': 'cap',
           'Clima y Cultura': 'cap', 'Emision': 'trabajo', 'WhatsApp - Correo': 'trabajo', 'Llamada de Seguimiento': 'trabajo'}
+
+def fnv8(login):
+    """Seudónimo estable del login: FNV-1a 32-bit del prefijo en minúsculas
+    (parte antes de @), en hex minúsculas con ceros a 8. Mismo esquema que
+    plantilla.json y que el JSON vivo de INTER ATC; el login nunca se guarda."""
+    p = (login or '').lower().split('@', 1)[0]
+    h = 2166136261
+    for c in p:
+        h = (h ^ ord(c)) & 0xFFFFFFFF
+        h = (h * 16777619) & 0xFFFFFFFF
+    return format(h, '08x')
 
 def post(url, body, token=None):
     h = {'Content-Type': 'application/json', 'Accept': 'application/json'}
@@ -47,12 +61,14 @@ def main(dia, salida):
     piso = {l.lower() for a in viva.get('por_asesor', []) + viva.get('por_asesor_semana', []) for l in (a.get('logins') or [a.get('login')]) if l}
     out = []
     for r in filas:
-        if (r.get('login_id') or '').lower() not in piso: continue
+        lg = (r.get('login_id') or '').lower()
+        # el JSON vivo trae el login crudo o ya el seudónimo fnv8: aceptar ambas
+        if lg not in piso and fnv8(lg) not in piso: continue
         e = estado(r['activity'], r.get('detail') or '')
-        if not e or not r.get('login_id'): continue
+        if not e or not lg: continue
         t = dt.datetime.fromisoformat(r['start_time']) - d0
         seg = int(t.total_seconds())
-        if 0 <= seg < 86400: out.append([r['login_id'].lower(), seg, int(float(r['duration'] or 0)), e])
+        if 0 <= seg < 86400: out.append([fnv8(lg), seg, int(float(r['duration'] or 0)), e])
     out.sort(key=lambda x: (x[0], x[1]))
     # Llamadas por franja de 30 min (hora CDMX) con las fórmulas de TABLERO INTER:
     # recibidas = atendidas + abandonadas; demoradas = atendidas con espera > 20 s.
@@ -69,9 +85,9 @@ def main(dia, salida):
     except Exception as e:
         print('franjas: sin datos', e); franjas = []
     json.dump({'fuente': 'Agent Activity (inter_agent_activity)', 'dia': dia, 'zona': 'America/Mexico_City (UTC-6)',
-               'campos': ['login', 'inicio_seg', 'duracion_seg', 'estado'], 'registros': out,
+               'campos': ['seudonimo', 'inicio_seg', 'duracion_seg', 'estado'], 'registros': out,
                'franjas_campos': ['franja_30min', 'recibidas', 'atendidas', 'demoradas'], 'franjas': franjas}, open(salida, 'w'), separators=(',', ':'))
-    print(f'{len(out)} registros · {len({x[0] for x in out})} logins · {dia}')
+    print(f'{len(out)} registros · {len({x[0] for x in out})} seudónimos · {dia}')
 
 if __name__ == '__main__':
     main(sys.argv[1], sys.argv[2])

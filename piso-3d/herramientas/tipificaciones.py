@@ -3,13 +3,17 @@
 (Agent Disposition Name) desde Call_Detail, para explicar en la ficha DÓNDE se eleva el
 TMO de cada asesor (una tipificación específica o pocas llamadas atípicas).
 
-  T[login][dia][tipificacion] = [llamadas, tmo_total_seg, tmo_max_seg, atipicas_>20min]
+  T[fnv8][dia][tipificacion] = [llamadas, tmo_total_seg, tmo_max_seg, atipicas_>20min]
+
+  fnv8 = FNV-1a 32-bit del prefijo del login en minúsculas (parte antes de @),
+  en hex minúsculas con ceros a 8 — el mismo esquema que plantilla.json y que
+  el JSON vivo de INTER ATC. El login NUNCA se guarda como clave.
 
 Uso: TABLEAU_* en el entorno →  python3 tipificaciones.py datos/tipificaciones.json [desde AAAA-MM-DD]
 """
 import json, os, sys, urllib.request, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
-from actividad import post
+from actividad import post, fnv8
 
 DS = '6d610b03-4fdb-40c9-9355-f056fe9106ec'   # Call_Detail (inter_call_detail_encuestan)
 
@@ -36,12 +40,13 @@ def main(salida, desde=None):
     T, dias = {}, set()
     for r in filas:
         lg = (r.get('Callee Login Id') or '').lower()
-        if lg not in piso or not r.get('dia'): continue
+        # el JSON vivo trae el login crudo o ya el seudónimo fnv8: aceptar ambas
+        if (lg not in piso and fnv8(lg) not in piso) or not r.get('dia'): continue
         try: d = dt.datetime.strptime(r['dia'], '%b %d %Y %I:%M%p').date().isoformat()
         except ValueError: d = r['dia'][:10]
         if d < desde: continue
         dias.add(d); tp = (r.get('Agent Disposition Name') or '').strip() or 'Sin tipificar'
-        v = T.setdefault(lg, {}).setdefault(d, {}).setdefault(tp, [0, 0, 0, 0])
+        v = T.setdefault(fnv8(lg), {}).setdefault(d, {}).setdefault(tp, [0, 0, 0, 0])
         v[0] += int(r['n'] or 0); v[1] += round(float(r['tot'] or 0)); v[2] = max(v[2], round(float(r['mx'] or 0))); v[3] += int(r['at'] or 0)
     json.dump({'fuente': 'Call_Detail (inter_call_detail_encuestan)', 'zona': 'America/Mexico_City (UTC-6)',
                'campos': ['llamadas', 'tmo_total_seg', 'tmo_max_seg', 'atipicas_mas_20min'], 'dias': sorted(dias), 'T': T},
