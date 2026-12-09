@@ -2611,9 +2611,13 @@ function guardarProgreso(clave, rec){
     localStorage.setItem(PROGRESO_KEY, JSON.stringify(m));
   }catch(e){}
 }
-function lanzarExamen(forzado){
+function lanzarExamen(forzado, destino){
   if(examenAbierto) return;
   if(!forzado && examenHechoSesion()) return;
+  /* Posponer (decisión Jonathan 2026-12-08): la hoja que abrió el examen
+     por la puerta queda pendiente; «Ahora no» navega ahí sin hacer el
+     examen y sin consumir intento. Sin destino solo se cierra. */
+  var destinoPendiente = destino || null;
   examenAbierto = true;
   reenviarColaExamenes(); /* H9: al abrir el examen se reintentan los pendientes */
   examenFetchPromise = null;
@@ -2674,6 +2678,24 @@ function lanzarExamen(forzado){
     var x = $("ex-cerrar-x");
     if(x) x.addEventListener("click", function(){ cerrarExamen(); });
   }
+  /* Posponer: botón visible en los pasos de identidad. Cierra el examen
+     SIN consumir intento y SIN marcarlo hecho, y navega a la hoja que
+     abrió el examen (destinoPendiente); sin destino solo cierra. El examen
+     queda pendiente: la puerta lo volverá a pedir al picar otra tarjeta
+     y Bino sigue siendo entrada para hacerlo después. */
+  function botonPosponer(){
+    return "<button class='ex-btn sec' type='button' id='ex-posponer'>Ahora no, hacerlo después</button>";
+  }
+  function cablearPosponer(){
+    var b = $("ex-posponer");
+    if(b) b.addEventListener("click", function(){ posponerExamen(); });
+  }
+  function posponerExamen(){
+    var d = destinoPendiente;
+    destinoPendiente = null;
+    cerrarExamen();
+    if(d){ try{ window.open(d, "_top"); }catch(e){ window.location.href = d; } }
+  }
   function pasoSinModulo(){
     card.innerHTML =
       "<h2>El examen aún no está listo</h2>" +
@@ -2689,12 +2711,14 @@ function lanzarExamen(forzado){
       "<p class='ex-sub'>5 preguntas sobre el tablero y sus datos. Es individual y toma 2 minutos. " +
       "Hay que sacar 5/5. Tienes 2 intentos por día: el primero es en frío, el segundo ya te deja ver el gráfico. " +
       "Primero dime tu nombre completo o tu ID de gestor: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo. " +
-      "Puedes salir con la ×, con Esc o picando fuera del cuadro: el tablero seguirá bloqueado hasta que apruebes 5/5.</p>" +
+      "Puedes salir con la ×, con Esc o picando fuera del cuadro, o picar «Ahora no» para ir a la hoja y hacer el examen después: el tablero seguirá bloqueado hasta que apruebes 5/5.</p>" +
       "<label for='ex-nombre'>Tu nombre completo o tu ID</label>" +
       "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Gestor 01 o tu ID de gestor' autocomplete='off'>" +
       "<div class='ex-err' id='ex-err'>Escribe tu nombre o tu ID para empezar.</div>" +
-      "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>";
+      "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>" +
+      botonPosponer();
     cablearCerrarX();
+    cablearPosponer();
     var input = $("ex-nombre");
     input.focus();
     var empezar = function(){
@@ -2724,8 +2748,10 @@ function lanzarExamen(forzado){
       "<h2>¿Eres " + quien + "?</h2>" +
       "<p class='ex-sub'>Te encontré en el tablero (" + fmtInt(g.promesas) + " promesas, " + fmtPct1(g.pctCumplidas) + " cumplidas). Confirma que eres tú para empezar con tus intentos.</p>" +
       "<button class='ex-btn' type='button' id='ex-si-soy'>Sí, soy yo</button>" +
-      "<button class='ex-btn sec' type='button' id='ex-no-soy'>No soy yo</button>";
+      "<button class='ex-btn sec' type='button' id='ex-no-soy'>No soy yo</button>" +
+      botonPosponer();
     cablearCerrarX();
+    cablearPosponer();
     var si = $("ex-si-soy");
     if(si) si.focus();
     $("ex-si-soy").addEventListener("click", function(){ arrancarConIdentidad(identidadDeGestor(g)); });
@@ -2739,8 +2765,10 @@ function lanzarExamen(forzado){
       html += "<button class='ex-op' type='button' data-i='" + i + "'><b>" + esc(nombreGestor(g)) + "</b> · " + fmtInt(g.promesas) + " promesas, " + fmtPct1(g.pctCumplidas) + " cumplidas</button>";
     });
     html += "<button class='ex-btn sec' type='button' id='ex-ninguno'>No soy ninguno: usar mi nombre</button>";
+    html += botonPosponer();
     card.innerHTML = html;
     cablearCerrarX();
+    cablearPosponer();
     var primeraHom = card.querySelector(".ex-op");
     if(primeraHom) primeraHom.focus();
     card.querySelectorAll(".ex-op").forEach(function(b){
@@ -2759,8 +2787,10 @@ function lanzarExamen(forzado){
       "<p class='ex-sub'>No te encontré en el tablero con ese nombre o ID. Se usará tu nombre tal como lo escribiste:</p>" +
       "<p class='ex-preg'>" + esc(nombre) + "</p>" +
       "<button class='ex-btn' type='button' id='ex-empezar-2'>Empezar el examen</button>" +
-      "<button class='ex-btn sec' type='button' id='ex-volver-nombre'>Cambiar el nombre</button>";
+      "<button class='ex-btn sec' type='button' id='ex-volver-nombre'>Cambiar el nombre</button>" +
+      botonPosponer();
     cablearCerrarX();
+    cablearPosponer();
     $("ex-empezar-2").addEventListener("click", function(){
       arrancarConIdentidad(identidadDeNombre(nombre));
     });
@@ -4029,11 +4059,11 @@ window.__binoDerivados = function(){ return derivadosGMF(D()); };
    navegación; los enlaces «Ver en el tablero» dentro del gráfico del
    intento 2 no se tocan. */
 document.querySelectorAll(".nav-card").forEach(function(a){
-  if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero");
+  if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero (o «Ahora no» para ir y hacerlo después)");
   a.addEventListener("click", function(ev){
     if(examenHechoSesion()) return;
     ev.preventDefault();
-    lanzarExamen(true);
+    lanzarExamen(true, a.getAttribute("href"));
   });
 });
 
