@@ -1,5 +1,5 @@
 """Prueba sintética del publicador TikTok editado (renumeración
-2026-12-08): reproduce la forma del vivo nuevo (COBRANZA TIK TOK,
+2026-12-09): reproduce la forma del vivo nuevo (COBRANZA TIK TOK,
 libro 4cebc0db-fc50-4f70-a43f-44bd7c13772f, 19 asesores, 1 día por
 asesor, cumplimiento = valor vivo) y verifica:
 - estado_meta al 80 %: 2 cerca / 17 bajo
@@ -10,14 +10,14 @@ asesor, cumplimiento = valor vivo) y verifica:
 Este test solo agrega (pub.agregar, sin seudónimos): la clave del
 asesor sin días pasa tal cual viene del vivo. Era vieja (fixture o
 vivo pre-publicación): «asesor-18». Era nueva (vivo publicado con la
-renumeración): «asesor-10». El test acepta ambas y fija que no sea
+renumeración): «asesor-10». Era nueva (2026-12-09): «asesor-09». El test acepta ambas y fija que no sea
 ninguna otra (la renumeración queda fijada por la semilla).
 Fixture: endpoint público de tiktok.json (sin secretos ni PAT); si no
 hay red, copia fijada en
 ~/workspace/tiktok-tests-actualizar/tiktok-vivo-fixture.json
 (2026-12-08, actualizadoISO 2026-12-08T09:29:14-06:00).
 """
-import importlib.util, json, os, sys, urllib.request
+import importlib.util, json, os, re, sys, urllib.request
 spec = importlib.util.spec_from_file_location(
     "pub", os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         "publicador-tiktok.py"))
@@ -26,6 +26,25 @@ spec.loader.exec_module(pub)
 
 ENDPOINT_VIVO = "https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json"
 FIXTURE_VIVO = "/home/hatch/workspace/tiktok-tests-actualizar/tiktok-vivo-fixture.json"
+
+TWB_VIEJO = "/home/hatch/workspace/modelo-inter-x3/tiktok-datos/TIK TOK Comite v23.twb"
+MAP_LOGIN_NUEVO = "/home/hatch/workspace/tiktok-renumeracion/maps/login-a-nuevo.json"
+
+def cargar_prohibidos():
+    """Logins y nombres reales del roster (43 valores), derivados en
+    tiempo de ejecución del .twb viejo ([Calc_Asesor]) + el login 22.º
+    del mapa login-a-nuevo.json. Solo se usan para verificar que lo
+    emitido no los contiene; nunca se imprimen (solo el conteo)."""
+    t = open(TWB_VIEJO, encoding="utf-8", errors="ignore").read()
+    m = re.search(r"name='\[Calc_Asesor\]'[^>]*>.*?<calculation[^>]*formula='(.*?)' />", t, re.S)
+    pares = re.findall(r"WHEN &apos;([^&]+)&apos; THEN &apos;([^&]+)&apos;", m.group(1))
+    vals = {v for par in pares for v in par}
+    mapa = json.load(open(MAP_LOGIN_NUEVO, encoding="utf-8"))
+    for lg in mapa:
+        if lg not in {p[0] for p in pares}:
+            vals.add(lg)
+    assert len(vals) == 43, len(vals)
+    return sorted(vals)
 
 def cargar_vivo():
     try:
@@ -67,9 +86,15 @@ print("asesor sin días:", osc["login"], osc["cumplimiento_meta"], osc["estado_m
       "dias:", osc["dias_con_llamadas"], "(esperado", cero_in, "0.0 Bajo meta (menos de 80%) 0)")
 print("mediana por_asesor (no se toca en el publicador):",
       sorted(a["cumplimiento_meta"] for a in por_asesor)[9])
-ok = (cump_eq == 63.9 and estados.get("Cerca o en meta (80% o más)") == 2
+prohibidos = cargar_prohibidos()
+texto_salida = json.dumps({"por_asesor": por_asesor,
+                           "por_asesor_semana": por_asesor_semana}, ensure_ascii=False)
+filtrados = [r for r in prohibidos if r and r in texto_salida]
+print("sin PII en la salida (0 de %d valores reales): %s"
+      % (len(prohibidos), "OK" if not filtrados else "FALLO %d" % len(filtrados)))
+ok = (not filtrados and cump_eq == 63.9 and estados.get("Cerca o en meta (80% o más)") == 2
       and estados.get("Bajo meta (menos de 80%)") == 17
-      and osc["login"] == cero_in and cero_in in ("asesor-18", "asesor-10")
+      and osc["login"] == cero_in and cero_in in ("asesor-18", "asesor-10", "asesor-09")
       and osc["cumplimiento_meta"] == 0.0 and osc["estado_meta"] == "Bajo meta (menos de 80%)"
       and osc["dias_con_llamadas"] == 0 and len(por_asesor) == 19)
 print("RESULTADO:", "APTO" if ok else "FALLO")
