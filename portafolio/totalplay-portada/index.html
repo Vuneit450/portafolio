@@ -840,12 +840,26 @@
      scripts y en cada llamada. Criterio de orden: logins distintos del
      resumen, numérico ascendente (no depende del orden de las listas).
      El mapa NO se persiste: se recalcula en runtime desde el resumen;
-     en vivo (sin `resumen`) aliasAsesorTP deja el login tal cual. */
+     en vivo (sin `resumen`) el mapa se construye desde por_asesor en
+     vivo, mismo criterio (saneamiento 2026-12-09); solo se guarda si
+     el dato ya cargó, si no se reintenta en la siguiente llamada. */
   function aliasAsesorTP(a){
     var login = String((a && a.login != null ? a.login : a) || "");
     if(/^Asesor \d+$/.test(login)) return login; /* ya anonimizado */
     var mapa = aliasAsesorTP.__mapa;
-    if(!mapa || !mapa[login]) return login; /* sin resumen anonimizado aún (vivo): sin cambio */
+    if(!mapa || !Object.keys(mapa).length){
+      /* anonResumen deja __mapa = {} vacío en foto (el resumen solo
+         trae seudónimos): sin el cheque de vacío el build vivo nunca
+         correría y el login saldría crudo. */
+      /* Vivo: construir el mapa desde por_asesor en vivo (D()). */
+      mapa = {};
+      var todos = {}, lista = [];
+      try { var dd = (typeof D === "function") ? D() : null; lista = (dd && dd.por_asesor) || []; } catch(e){ lista = []; }
+      lista.forEach(function(x){ if(x && typeof x.login === "string" && !/^Asesor \d+$/.test(x.login)) todos[x.login] = true; });
+      Object.keys(todos).sort(function(a,b){ return (+a - +b) || (a < b ? -1 : a > b ? 1 : 0); }).forEach(function(l, i){ mapa[l] = "Asesor " + (i + 1); });
+      if(Object.keys(mapa).length) aliasAsesorTP.__mapa = mapa;
+    }
+    if(!mapa[login]) return login; /* login fuera del dato vivo: sin cambio */
     return mapa[login];
   }
   function anonResumen(r){
@@ -881,6 +895,26 @@
   function derivados(d){
     if(d.resumen) return anonResumen(d.resumen); /* R2: foto curada — los derivados ya vienen precomputados en `resumen`, anonimizados (lote derivados). El JSON vivo no trae `resumen`, así que en vivo el cálculo es el de siempre. */
     var as = d.por_asesor || [], sg = d.por_segmento || [], serie = d.serie_diaria || [];
+    /* Vivo: anonimizar por_asesor como anonResumen (mismo criterio).
+       Con JSON viejo los logins crudos saldrían en derivados; con el
+       JSON saneado ya vienen como «Asesor NN» y esto es no-op. El
+       nombre se anula (no se pone el seudónimo) para que sinNombre
+       siga contando 117, como en foto.
+       El mapa se construye desde ESTE `as`, no desde D(): el render
+       vivo recibe el JSON directo y state.data aún puede ser la foto;
+       además anonResumen ya dejó __mapa = {} vacío, que bloquearía
+       el build perezoso del alias si solo se mirara !mapa. */
+    if(!aliasAsesorTP.__mapa || !Object.keys(aliasAsesorTP.__mapa).length){
+      var todosVivo = {}, mapaVivo = {};
+      as.forEach(function(x){ if(x && typeof x.login === "string" && !/^Asesor \d+$/.test(x.login)) todosVivo[x.login] = true; });
+      Object.keys(todosVivo).sort(function(a,b){ return (+a - +b) || (a < b ? -1 : a > b ? 1 : 0); }).forEach(function(l, i){ mapaVivo[l] = "Asesor " + (i + 1); });
+      if(Object.keys(mapaVivo).length) aliasAsesorTP.__mapa = mapaVivo;
+    }
+    as.forEach(function(x){
+      if(!x || typeof x !== "object") return;
+      x.login = aliasAsesorTP(x);
+      if(x.nombre != null) x.nombre = null;
+    });
     var kpi = {};
     (d.kpis || []).forEach(function(k){ kpi[k.id] = k.valor; });
     var monto = as.reduce(function(a,x){ return a + (x.monto_recuperado || 0); }, 0);
@@ -1412,12 +1446,27 @@ function shuffle(arr){ var a = arr.slice(); for(var i=a.length-1;i>0;i--){ var j
 /* ---------- anonimización del resumen (lote derivados) ----------
    Idéntica a la del script 1 (como aliasAsesor en TikTok): mismo criterio
    de orden (logins distintos del resumen, numérico ascendente), así que
-   derivados() y derivadosTotalPlay() asignan los mismos seudónimos. */
+   derivados() y derivadosTotalPlay() asignan los mismos seudónimos.
+   En vivo (sin `resumen`) el mapa se construye desde por_asesor en vivo,
+   mismo criterio (saneamiento 2026-12-09); solo se guarda si el dato ya
+   cargó, si no se reintenta en la siguiente llamada. */
 function aliasAsesorTP(a){
   var login = String((a && a.login != null ? a.login : a) || "");
   if(/^Asesor \d+$/.test(login)) return login; /* ya anonimizado */
   var mapa = aliasAsesorTP.__mapa;
-  if(!mapa || !mapa[login]) return login; /* sin resumen anonimizado aún (vivo): sin cambio */
+  if(!mapa || !Object.keys(mapa).length){
+    /* anonResumen deja __mapa = {} vacío en foto (el resumen solo
+       trae seudónimos): sin el cheque de vacío el build vivo nunca
+       correría y el login saldría crudo. */
+    /* Vivo: construir el mapa desde por_asesor en vivo (D()). */
+    mapa = {};
+    var todos = {}, lista = [];
+    try { var dd = (typeof D === "function") ? D() : null; lista = (dd && dd.por_asesor) || []; } catch(e){ lista = []; }
+    lista.forEach(function(x){ if(x && typeof x.login === "string" && !/^Asesor \d+$/.test(x.login)) todos[x.login] = true; });
+    Object.keys(todos).sort(function(a,b){ return (+a - +b) || (a < b ? -1 : a > b ? 1 : 0); }).forEach(function(l, i){ mapa[l] = "Asesor " + (i + 1); });
+    if(Object.keys(mapa).length) aliasAsesorTP.__mapa = mapa;
+  }
+  if(!mapa[login]) return login; /* login fuera del dato vivo: sin cambio */
   return mapa[login];
 }
 function anonResumen(r){
@@ -1453,6 +1502,26 @@ function anonResumen(r){
 function derivadosTotalPlay(d){
   if(d && d.resumen) return anonResumen(d.resumen); /* R2: igual que derivados() — en foto se usa el resumen curado, anonimizado (lote derivados); en vivo no hay `resumen` y el cálculo es el de siempre. */
   var as = (d && d.por_asesor) || [], sg = (d && d.por_segmento) || [], serie = (d && d.serie_diaria) || [];
+  /* Vivo: anonimizar por_asesor como anonResumen (mismo criterio).
+     Con JSON viejo los logins crudos saldrían en derivados; con el
+     JSON saneado ya vienen como «Asesor NN» y esto es no-op. El
+     nombre se anula (no se pone el seudónimo) para que sinNombre
+     siga contando 117, como en foto.
+     El mapa se construye desde ESTE `as`, no desde D(): el render
+     vivo recibe el JSON directo y state.data aún puede ser la foto;
+     además anonResumen ya dejó __mapa = {} vacío, que bloquearía
+     el build perezoso del alias si solo se mirara !mapa. */
+  if(!aliasAsesorTP.__mapa || !Object.keys(aliasAsesorTP.__mapa).length){
+    var todosVivo = {}, mapaVivo = {};
+    as.forEach(function(x){ if(x && typeof x.login === "string" && !/^Asesor \d+$/.test(x.login)) todosVivo[x.login] = true; });
+    Object.keys(todosVivo).sort(function(a,b){ return (+a - +b) || (a < b ? -1 : a > b ? 1 : 0); }).forEach(function(l, i){ mapaVivo[l] = "Asesor " + (i + 1); });
+    if(Object.keys(mapaVivo).length) aliasAsesorTP.__mapa = mapaVivo;
+  }
+  as.forEach(function(x){
+    if(!x || typeof x !== "object") return;
+    x.login = aliasAsesorTP(x);
+    if(x.nombre != null) x.nombre = null;
+  });
   var kpi = {};
   (d.kpis || []).forEach(function(k){ kpi[k.id] = k.valor; });
   var monto = as.reduce(function(a,x){ return a + (x.monto_recuperado || 0); }, 0);
