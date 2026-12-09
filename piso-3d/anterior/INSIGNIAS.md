@@ -49,7 +49,7 @@ semanal en la publicación 2026-11-30 22:46). 1º oro, 2º plata, 3º bronce.
 - **Guardas de actividad mínima** (que un asesor de 1 llamada no gane
   todo): `atendidas ≥ 20` en todas las categorías, como el modo Apoyo.
   - FCR: además `fcrN ≥ 3`. Con 1–2 casos el FCR solo puede ser 0/50/100:
-    puro azar. Con `fcrN ≥ 3` el lunes solo hay 2 con base (Asesor 73 66,7 % y Asesor 08 50 %): el bronce
+    puro azar. Con `fcrN ≥ 3` el lunes solo hay 2 con base (un asesor con 66,7 % y otro con 50 %): el bronce
     queda **vacante** hasta que un tercer asesor llegue a 3 casos. No es
     un error: es la guarda funcionando.
   - NPS: además `encuestas ≥ 5`, el piso de validez del propio JSON (con
@@ -79,7 +79,7 @@ semanal en la publicación 2026-11-30 22:46). 1º oro, 2º plata, 3º bronce.
 se ven los medallones: identificar al asesor sin picarlo.)
 
 - **Regla del primer nombre**: primera palabra de `por_asesor[].nombre`
-  (`KAREN` de «Asesor 61», `JUAN` de «Asesor NN»). Sin desambiguación: hay varias KAREN y sus placas
+   Sin desambiguación: hay varios asesores con el mismo primer nombre y sus placas
   dicen lo mismo; la ficha y el buscador ya desambiguan. **Sin nombre
   no hay placa** (`primerNombre` devuelve null).
 - **3D**: píldora blanca con texto oscuro en negrita (Archivo,
@@ -126,7 +126,7 @@ se ven los medallones: identificar al asesor sin picarlo.)
   3D escritorio y móvil (390 px) 18/18, sin-datos y fixture con un
   asesor sin nombre (sin placa) 5/5, 0 errores de consola; 78/78 placas
   con el nombre correcto contra el JSON en vivo 2026-11-30 22:46
-  (KAREN ×2, JUAN ×4 en esa publicación); medallones 36 y estrellas 9
+  (un primer nombre ×2, otro ×4 en esa publicación); medallones 36 y estrellas 9
   intactos; borde derecho máximo de placa 3,09 (tope 3,2). La 2D con
   placa se verificó aparte y FALLÓ solo el chequeo de cajas (17
   solapes con el vecino de la fila de abajo, ver arriba); por eso no
@@ -140,13 +140,13 @@ se ven los medallones: identificar al asesor sin picarlo.)
 0 cambios en `por_asesor` y `por_asesor_semana`; solo se movió el sello.)
 
 - Insignias: **36** (0 Oro, 2 Plata, 34 Bronce). Máximo: 5 puntos —
-  Asesor 81 (CREDIAUTO) y Asesor 52
+  el asesor (CREDIAUTO) y el asesor
   (BRADESCARD ASISTENCIAS), Plata.
 - Medallas: **20** (3 por categoría, salvo FCR con 2 por la guarda
   `fcrN ≥ 3`). 9 asesores con al menos una medalla.
-- Más medallas: **Asesor 08, 6** (🥇 NS, 🥇 Más atendidas,
+- Más medallas: **el asesor, 6** (🥇 NS, 🥇 Más atendidas,
   🥈 TMO, 🥈 ASA, 🥈 FCR, 🥉 Más encuestas) + insignia Bronce (4 puntos).
-  Asesor 73 tiene 4 (🥇 FCR, 🥇 Más encuestas, 🥈 Más
+  el asesor tiene 4 (🥇 FCR, 🥇 Más encuestas, 🥈 Más
   atendidas, 🥉 TMO).
 - Esperados calculados de forma independiente en
   `esperado-insignias.py` → `esperado-insignias.json`; la verificación
