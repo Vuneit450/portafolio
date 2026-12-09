@@ -8,8 +8,9 @@
 //   ~/workspace/arreglos-tiktok/verificacion2/tiktok-vivo-anonimizado.json
 // (mismos números que tiktok-vivo.json; identidades mapeadas a «Asesor NN» /
 // «asesor-NN» por join 1:1 de métricas contra el vivo actual; el top de
-// efectividad es «Asesor 18» bajo la numeración actual — re-derivarlo si se
-// publica la renumeración). Sin PII real en este archivo ni en el fixture.
+// efectividad es «Asesor 18» (ex-14) bajo la numeración NUEVA, publicada el
+// 8 dic 2026 — re-derivado contra el JSON vivo fresco (sello 2026-12-08T12:27:30-06:00):
+// 79,0 %, 154 promesas, canales BNPL M1 + PL M1. Sin PII real en este archivo ni en el fixture.
 // Corrida canónica:
 //   VERIF_MODULO=$HOME/workspace/arreglos-tiktok/stage/portafolio/examen-tiktok/examen-tiktok.js \
 //   VERIF_DATOS=$HOME/workspace/arreglos-tiktok/verificacion2/tiktok-vivo-anonimizado.json \
@@ -82,8 +83,9 @@ check('fmtDia 6 oct 2026', M.fmtDia('2026-10-06') === '6 oct 2026', M.fmtDia('20
 // (tiktok-vivo-anonimizado.json, sello 2026-12-02) y el resolver del módulo
 // resuelve por tokens del seudónimo y por login anonimizado. Sin nombres
 // reales ni logins del CRM en este archivo.
-// NOTA: «Asesor 18» refiere a la numeración ACTUAL; si se publica la
-// renumeración, re-derivar el top-efectividad y estos casos.
+// NOTA: «Asesor 18» (ex-14), «Asesor 16» (ex-01) y «Asesor 13» (ex-04) refieren a
+// la numeración NUEVA (renumeración publicada 8 dic 2026); casos re-derivados
+// contra el JSON vivo fresco (sello 2026-12-08T12:27:30-06:00).
 function r(n, c) { return M.resolverIdentidad(n, c, datos); }
 let t;
 t = r('Asesor 18'); check('Asesor 18: encontrada+ambigua 2 opciones', t.encontrada && t.ambigua && (t.opciones || t.canales) && (t.opciones || t.canales).length === 2, JSON.stringify(t));
@@ -92,7 +94,7 @@ t = r('Asesor 13'); check('Asesor 13: encontrada, 1 canal, no ambigua', t.encont
 t = r('Asesor 18', 'PL M1'); check('seudónimo + canal válido: única, clave con canal', t.encontrada && !t.ambigua && t.canal === 'PL M1' && String(t.clave).indexOf('pl m1') >= 0, JSON.stringify(t));
 t = r('Asesor 18', 'BNPL M2'); check('canal inválido: canalValido false, canal null, clave SIN canal', t.canalValido === false && (t.canal === null || t.canal === undefined) && String(t.clave).indexOf('bnpl') < 0, JSON.stringify(t));
 t = r('Asesor'); check('Asesor (1 token, 19 personas): multiPersona, encontrada false', t.encontrada === false && t.multiPersona === true && t.personas && t.personas.length === 19, JSON.stringify(t));
-t = r('14'); check('14 (1 token numérico): resuelve Asesor 18, encontrada+ambigua', t.encontrada && t.ambigua && t.nombre === 'Asesor 18', JSON.stringify(t));
+t = r('13'); check('13 (1 token numérico): resuelve Asesor 18, encontrada+ambigua', t.encontrada && t.ambigua && t.nombre === 'Asesor 18', JSON.stringify(t));
 t = r('Asesor 99'); check('Asesor 99: no encontrada', t.encontrada === false, JSON.stringify(t));
 t = r('asesor-18'); check('login asesor-18: encontrada', t.encontrada === true, JSON.stringify(t));
 t = r('Persona Inexistente Xyz'); check('inexistente: no encontrada', t.encontrada === false, JSON.stringify(t));
