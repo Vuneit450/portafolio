@@ -8777,6 +8777,256 @@ window.__pisoAPI={THREE:THREE,scene:scene,mundo:mundo,agentes:agentes,ANIM:ANIM,
 window.__pisoAPI.letreros=letreros; /* P4-4: verificación del texto del letrero en el harness (el literal de arriba es el contrato del tema, no se toca) */
 /* W11 (estrés nocturno): gancho de pruebas — expone el generador de planes y la ficha para verificación automatizada. No cambia ningún comportamiento; mismo patrón que window.__festejar («para probar»). */
 window.__W11={planAccion:planAccion,capSemana:capSemana,planCap:planCap,panelSala:panelSala,rangoPeriodo:rangoPeriodo,META_CAP_SEMANA:META_CAP_SEMANA,ficha:ficha,abrirMando:abrirMando,banderas:banderas,grupoDe:grupoDe,logros:logros,subirHtml:subirHtml,planAsesor:planAsesor,diagnosticoAsesor:diagnosticoAsesor,tmoExceso:tmoExceso,histResumen:histResumen,fcrFaltan:fcrFaltan,cargarTip:cargarTip,cargarAux:cargarAux,cargarHist:cargarHist,hoyCDMX:hoyCDMX,mmss:mmss,n1:n1,codigoAcceso:codigoAcceso,plantDe:plantDe,esDelJefe:esDelJefe,mostrarQR:mostrarQR,get MANDO(){return MANDO},verFicha:function(i,t){TAB_EXPL=1;fichaVista.tab=t||'resumen';ficha(i)},get DATA(){return DATA},get AUX(){return AUX},get TIP(){return TIP},get HIST(){return HIST},get agentes(){return agentes},get PERIODO(){return PERIODO}};
+/* ============ MODO PARTICIPANTE (2026-12-09) ============
+   Entrar al piso con un avatar y caminar entre los asesores, o recorrerlo
+   con el teclado SIN avatar (el avatar es opcional, CORRECCION-OPCIONAL).
+   - Botón «🚶 Participar» en la barra, junto a Tarjetas/Ver varios.
+   - Con avatar: flechas/WASD mueven el avatar (relativo a la pantalla);
+     arrastre o toque en el piso = caminar hacia ahí; D-pad táctil en móvil.
+   - Sin avatar: flechas/WASD mueven la SELECCIÓN entre asesores (el más
+     cercano en esa dirección en pantalla); Enter abre la ficha.
+   - Al pasar junto a un asesor (en ambas formas) se muestra su mini-ficha
+     (panel pequeño abajo a la izquierda, nunca tapa el centro del piso);
+     «Ver ficha ›» abre la ficha completa, igual que tocarlo en el piso.
+   - Salir (botón o Esc) restaura cámara y vista. El modo es opcional y
+     no cambia el piso por defecto. Todo el código vive en este bloque y
+     usa las mismas variables del piso (foco, zoomObj, agentes, ISLAS,
+     ficha, grupoDe); la única salida es window.__PART (gancho de pruebas,
+     mismo patrón que window.__W11). */
+(function(){
+var PART={on:false,conAvatar:true,pos:null,ry:0,keys:{},selO:null,prev:null,target:null,t:0,raf:0,moviendo:false,_dt:.016,_last:0,_focoT:null,_miniT:0};
+var RV=new THREE.Vector3(1,0,-1).normalize(),FW=new THREE.Vector3(-1,0,-1).normalize(); /* mismos vectores del arrastre de cámara: derecha=(1,0,-1), arriba=(-1,0,-1) */
+var VEL=7,RADIO_MINI=4.5;
+function partEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+/* ---------- CSS (inyectado por JS; no se toca el <style> del piso) ---------- */
+var _css=document.createElement('style');_css.textContent=[
+'#bParticipar.on{background:#ffe3c9;border-color:#ff8a3d}',
+'#bParticipar{width:auto;padding:0 12px}', /* REBASE 2026-12-09: el dock WARM GLASS fija .bar button{width:44px}; sin esto el texto «🚶 Participar» (59 px) se desborda del botón de 44 px (medido scrollWidth 59>42 a 1280 y 66>42 a 390) */
+'#partPanel{position:fixed;top:8px;right:8px;z-index:60;background:rgba(255,255,255,.96);border:2px solid #ff8a3d;border-radius:12px;padding:8px 10px;max-width:230px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:.85rem;line-height:1.35}',
+'#partPanel b{display:block;font-size:.95rem;margin-bottom:2px}',
+'#partPanel .row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}',
+'#partPanel button{cursor:pointer;border-radius:8px;border:1px solid #ccc;background:#fff;padding:4px 8px;font-size:.85rem}',
+'#partPanel button.on{background:#ff8a3d;color:#fff;border-color:#d96a1e}',
+'#partPanel .hint{opacity:.75;font-size:.78rem;margin-top:6px}',
+'#partMini{position:fixed;left:8px;bottom:calc(var(--barH,64px) + 8px);z-index:60;background:rgba(255,255,255,.97);border:2px solid #3d8bfd;border-radius:12px;padding:8px 12px;min-width:190px;max-width:260px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:.9rem;line-height:1.4}',
+'#partMini b{font-size:1rem}',
+'#partMini .q{font-weight:700}',
+'#partMini button{cursor:pointer;margin-top:6px;border-radius:8px;border:1px solid #3d8bfd;background:#3d8bfd;color:#fff;padding:5px 10px;font-size:.88rem}',
+'#partPad{position:fixed;right:10px;bottom:calc(var(--barH,64px) + 12px);z-index:60;display:none;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}',
+'#partPad button{font-size:1.4rem;border-radius:12px;border:2px solid #ff8a3d;background:rgba(255,255,255,.9);cursor:pointer;touch-action:none;min-height:52px}',
+'#partPad button:active{background:#ff8a3d;color:#fff}',
+'@media (max-width:700px){#partPanel{max-width:180px;font-size:.8rem}#partMini{min-width:160px;max-width:200px}}' /* 2º PASE (BAJA): la mini (216 px) invadía 8 px del D-pad a 390 px; con 200 px queda 8 px libre (8+200=208 < 216) */
+].join('\n');document.head.appendChild(_css);
+/* ---------- UI ---------- */
+var bPart=document.createElement('button');bPart.id='bParticipar';bPart.className='prim';bPart.type='button';bPart.title='Entrar al piso con un avatar y caminar entre los asesores';bPart.textContent='🚶 Participar';
+var _bv=$('bVarios');if(_bv&&_bv.parentNode)_bv.parentNode.insertBefore(bPart,_bv.nextSibling);
+var panel=document.createElement('div');panel.id='partPanel';panel.hidden=true;
+panel.innerHTML='<b>🚶 Participando</b><div class="row"><button type="button" id="partAvBtn" class="on" title="Mostrar u ocultar tu avatar">👤 Avatar: sí</button><button type="button" id="partSalir">✕ Salir</button></div><div class="hint">Flechas/WASD: moverse · Enter: abrir la ficha · Esc: salir</div>';
+document.body.appendChild(panel);
+var mini=document.createElement('div');mini.id='partMini';mini.hidden=true;document.body.appendChild(mini);
+var pad=document.createElement('div');pad.id='partPad';
+pad.innerHTML='<span></span><button type="button" data-k="up" aria-label="Arriba">▲</button><span></span><button type="button" data-k="left" aria-label="Izquierda">◀</button><span></span><button type="button" data-k="right" aria-label="Derecha">▶</button><span></span><button type="button" data-k="down" aria-label="Abajo">▼</button><span></span>';
+document.body.appendChild(pad);
+function partActualizarPad(){pad.style.display=(PART.on&&PART.conAvatar&&(window.matchMedia('(pointer:coarse)').matches||innerWidth<700))?'grid':'none'}
+/* ---------- avatar 3D (persona sin escritorio, reutiliza las piezas del piso) ---------- */
+var avatarG=null,avatarP=null,avatarBrazos=null;
+function partCrearAvatar(){
+  if(avatarG)return avatarG;
+  var g=new THREE.Group();
+  var p=new THREE.Group();p.position.set(0,.8,.45);g.add(p);
+  var cuerpo=new THREE.Mesh(geoCuerpo,matC(ROPA[0]));cuerpo.position.y=.6;cuerpo.castShadow=true;p.add(cuerpo);
+  var cab=new THREE.Group();cab.position.y=1.65;p.add(cab);
+  var c=new THREE.Mesh(geoCab,matC(PIEL[0]));c.castShadow=true;cab.add(c);
+  var caraM=new THREE.MeshBasicMaterial({map:texCara('feliz'),transparent:true,depthWrite:false});
+  var cara=new THREE.Mesh(geoCara,caraM);cara.position.set(0,-.06,-.64);cara.rotation.y=Math.PI;cab.add(cara);
+  cab.add(new THREE.Mesh(geoPelo(PELO[0],false,false,false),MAT_VC));
+  var gb=geoBrazoC(ROPA[0],PIEL[0]);
+  avatarBrazos=[-1,1].map(function(sx){var b=new THREE.Group();b.position.set(.5*sx,1.02,0);b.add(new THREE.Mesh(gb,MAT_VC));p.add(b);return b});
+  var nom=etiqueta('TÚ','rgba(255,138,61,.95)',3.0);nom.position.set(0,4.1,.45);g.add(nom);
+  var anillo=new THREE.Mesh(new THREE.RingGeometry(.9,1.15,32),new THREE.MeshBasicMaterial({color:0xff8a3d,transparent:true,opacity:.85,side:THREE.DoubleSide}));
+  anillo.rotation.x=-Math.PI/2;anillo.position.y=.04;g.add(anillo);
+  g.visible=false;mundo.add(g);avatarG=g;avatarP=p;
+  return g;
+}
+/* ---------- colisión: islas como rectángulos, asesores como postes, muros del cuarto ---------- */
+function partChoca(x,z){
+  var m=.95;
+  if(Math.abs(x)>ROOM.w/2-1||Math.abs(z)>ROOM.d/2-1)return true;
+  for(var i=0;i<ISLAS.length;i++){var s=ISLAS[i];if(Math.abs(x-s.cx)<s.w/2+m&&Math.abs(z-s.cz)<s.d/2+m)return true}
+  for(var j=0;j<agentes.length;j++){var o=agentes[j];if(!o.g.visible||!o.p.visible)continue;var dx=x-o.g.position.x,dz=z-o.g.position.z;if(dx*dx+dz*dz<1.1*1.1)return true}
+  return false;
+}
+function partIntenta(nx,nz){ /* mueve por ejes: desliza por los bordes en vez de quedarse pegado */
+  var ok=false;
+  if(!partChoca(nx,PART.pos.z)){PART.pos.x=nx;ok=true}
+  if(!partChoca(PART.pos.x,nz)){PART.pos.z=nz;ok=true}
+  return ok;
+}
+function partSitioLibre(){
+  var cands=[[0,0],[0,ROOM.d/2-6],[-ROOM.w/2+3,0],[ROOM.w/2-3,0],[0,-ROOM.d/2+6.5],[0,ROOM.d/2-3]];
+  for(var i=0;i<cands.length;i++)if(!partChoca(cands[i][0],cands[i][1]))return cands[i];
+  return [0,ROOM.d/2-6];
+}
+/* ---------- selección (modo sin avatar) ---------- */
+function partCandidatos(){return agentes.filter(function(o){return o.g.visible&&o.p.visible&&!o.ausente})}
+function partElegir(dir){
+  var cands=partCandidatos();if(!cands.length)return;
+  var bx=PART.selO?PART.selO.g.position.x:foco.x,bz=PART.selO?PART.selO.g.position.z:foco.z;
+  var best=null,bestScore=1e9;
+  cands.forEach(function(o){if(PART.selO&&o===PART.selO)return;var dx=o.g.position.x-bx,dz=o.g.position.z-bz;var along=dx*dir.x+dz*dir.z;if(along<1)return;var px=dx-dir.x*along,pz=dz-dir.z*along,perp=Math.hypot(px,pz);var score=along+perp*2;if(score<bestScore){bestScore=score;best=o}});
+  if(best)partSel(best);
+}
+function partSel(o){
+  if(PART.selO&&PART.selO.flecha)PART.selO.flecha.visible=false;
+  PART.selO=o||null;
+  if(o&&o.flecha){o.flecha.visible=true;o.salto=reloj.elapsedTime}
+  if(!PART.conAvatar&&o)PART._focoT={x:o.g.position.x,z:o.g.position.z};
+  partMini(true);
+}
+/* ---------- mini-ficha ---------- */
+function partCercano(){var best=null,bd=RADIO_MINI;for(var i=0;i<agentes.length;i++){var o=agentes[i];if(!o.g.visible||!o.p.visible)continue;var d=Math.hypot(o.g.position.x-PART.pos.x,o.g.position.z-PART.pos.z);if(d<bd){bd=d;best=o}}return best}
+function partMini(force){
+  if(!PART.on)return;
+  if(!$('card').hidden){mini.hidden=true;return} /* la ficha completa ya está abierta */
+  var o=PART.conAvatar?partCercano():PART.selO;
+  if(!o){mini.hidden=true;return}
+  var i=agentes.indexOf(o),G=null;
+  GRUPOS.forEach(function(x){if(x.k===grupoDe(o))G=x});
+  var nom=o.a.nombre||o.a.login||'Asesor',ns=o.a.ns==null?'—':o.a.ns+'%';
+  mini.innerHTML='<b>'+partEsc(nom)+'</b> · <span class="q">'+(G?G.k+' · '+partEsc(G.nom):'')+'</span><br>NS '+ns+' · '+(o.a.atendidas||0)+' atendidas<br><button type="button" id="partVerFicha">Ver ficha ›</button>';
+  mini.hidden=false;
+  var b=$('partVerFicha');if(b)b.onclick=function(){mini.hidden=true;TAB_EXPL=1;fichaVista.tab='tarjeta';ficha(i)};
+}
+/* ---------- modales abiertos (mientras hay uno, el avatar no camina) ---------- */
+function partEnModal(){
+  if(proy.on)return true;
+  var ids=['card','galeria','vistaVarios','diag','mis','rank','glosario','gamer'];
+  for(var i=0;i<ids.length;i++){var el=$(ids[i]);if(el&&!el.hidden)return true}
+  return false;
+}
+/* ---------- bucle propio (rAF aparte; el loop del piso sigue intacto) ---------- */
+function partDirTeclas(){
+  var dx=0,dz=0,k=PART.keys;
+  if(k.left)dx-=1;if(k.right)dx+=1;if(k.up)dz+=1;if(k.down)dz-=1;
+  if(!dx&&!dz)return null;
+  var v=new THREE.Vector3().addScaledVector(RV,dx).addScaledVector(FW,dz);
+  if(v.lengthSq()>0)v.normalize();
+  return v;
+}
+function partTick(){
+  if(!PART.on)return;
+  var dt=Math.min(.1,PART._dt||.016);
+  if(partEnModal()){PART.moviendo=false;mini.hidden=true;return} /* con un modal abierto el avatar no camina y la mini-ficha se esconde */
+  if(PART.conAvatar){
+    var dir=partDirTeclas();
+    if(dir){PART.target=null;PART.moviendo=true;partIntenta(PART.pos.x+dir.x*VEL*dt,PART.pos.z+dir.z*VEL*dt);PART.ry=Math.atan2(-dir.x,-dir.z)}
+    else if(PART.target){var dx=PART.target.x-PART.pos.x,dz=PART.target.z-PART.pos.z,d=Math.hypot(dx,dz);if(d<.3){PART.target=null;PART.moviendo=false}else{var s=Math.min(1,VEL*dt/d);PART.moviendo=partIntenta(PART.pos.x+dx*s,PART.pos.z+dz*s);if(PART.moviendo)PART.ry=Math.atan2(-dx,-dz);if(!PART.moviendo)PART.target=null}}
+    else PART.moviendo=false;
+    avatarG.position.set(PART.pos.x,0,PART.pos.z);
+    avatarG.rotation.y=PART.ry||0;
+    var bob=PART.moviendo?Math.abs(Math.sin(PART.t*10))*.12:Math.sin(PART.t*2)*.04;
+    avatarP.position.y=.8+bob;
+    if(avatarBrazos){var sw=PART.moviendo?Math.sin(PART.t*10)*.55:0;avatarBrazos[0].rotation.x=sw;avatarBrazos[1].rotation.x=-sw}
+    PART._focoT={x:PART.pos.x,z:PART.pos.z};
+  }
+  if(PART._focoT){var f=1-Math.exp(-dt*4);foco.x+=(PART._focoT.x-foco.x)*f;foco.z+=(PART._focoT.z-foco.z)*f;if(Math.abs(PART._focoT.x-foco.x)<.05&&Math.abs(PART._focoT.z-foco.z)<.05&&!PART.conAvatar)PART._focoT=null}
+  PART._miniT=(PART._miniT||0)+dt;if(PART._miniT>.25){PART._miniT=0;partMini()}
+}
+function partLoop(){if(!PART.on)return;var now=performance.now();PART._dt=Math.min(.12,Math.max(.001,(now-PART._last)/1000));PART._last=now;PART.t+=PART._dt;partTick();PART.raf=requestAnimationFrame(partLoop)}
+/* ---------- entrar / salir ---------- */
+function partEntrar(){
+  if(PART.on)return;
+  if(!agentes.length){aviso('⏳ El piso todavía está cargando…');return}
+  if(proy.on)setProy(false);
+  if(!$('galeria').hidden)cerrarGaleria();if(!$('vistaVarios').hidden)cerrarVarios();if(!$('card').hidden)$('card').hidden=true;
+  if(MODO_SENCILLO)cambiarModo();
+  PART.prev={f:foco.clone(),z:zoomObj};
+  PART.on=true;PART.conAvatar=true;PART.target=null;PART.keys={};
+  var s=partSitioLibre();PART.pos=new THREE.Vector3(s[0],0,s[1]);
+  partCrearAvatar();avatarG.visible=true;avatarG.position.set(PART.pos.x,0,PART.pos.z);
+  PART._focoT={x:PART.pos.x,z:PART.pos.z};
+  zoomObj=2.2;bPart.classList.add('on');bPart.textContent='🚶 Participando';
+  panel.hidden=false;mini.hidden=true;partActualizarPad();
+  partSel(null);
+  addEventListener('keydown',partKeyDown);addEventListener('keyup',partKeyUp);
+  PART._last=performance.now();PART.t=0;PART.raf=requestAnimationFrame(partLoop);
+  aviso('🚶 Modo participante: flechas/WASD para moverte · Enter abre la ficha');
+}
+function partSalir(){
+  if(!PART.on)return;
+  PART.on=false;cancelAnimationFrame(PART.raf);
+  removeEventListener('keydown',partKeyDown);removeEventListener('keyup',partKeyUp);
+  if(avatarG)avatarG.visible=false;
+  if(PART.selO&&PART.selO.flecha)PART.selO.flecha.visible=false;PART.selO=null;
+  panel.hidden=true;mini.hidden=true;pad.style.display='none';
+  if(PART.prev){foco.copy(PART.prev.f);zoomObj=PART.prev.z}
+  bPart.classList.remove('on');bPart.textContent='🚶 Participar';
+}
+/* ---------- teclado ---------- */
+var PART_MAP={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',W:'up',s:'down',S:'down',a:'left',A:'left',d:'right',D:'right'};
+function partKeyDown(e){
+  if(!PART.on)return;
+  var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'))return;
+  var k=e.key;
+  if(k==='Escape'){partSalir();return}
+  if(partEnModal())return;
+  if(PART_MAP[k]){e.preventDefault();PART.keys[PART_MAP[k]]=true;
+    if(!PART.conAvatar&&!e.repeat){var dir=(k==='ArrowUp'||k==='w'||k==='W')?FW:(k==='ArrowDown'||k==='s'||k==='S')?new THREE.Vector3(-FW.x,0,-FW.z):(k==='ArrowLeft'||k==='a'||k==='A')?new THREE.Vector3(-RV.x,0,-RV.z):RV;partElegir(dir)}
+  }
+  else if(k==='Enter'&&!PART.conAvatar&&PART.selO){e.preventDefault();mini.hidden=true;TAB_EXPL=1;fichaVista.tab='tarjeta';ficha(agentes.indexOf(PART.selO))}
+}
+function partKeyUp(e){if(PART_MAP[e.key])PART.keys[PART_MAP[e.key]]=false}
+/* ---------- puntero: arrastre y toque para caminar (solo con avatar) ---------- */
+var _plano=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function partPuntoSuelo(e){v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);var pt=new THREE.Vector3();return ray.ray.intersectPlane(_plano,pt)?pt:null}
+var _dragPart=false,_dragMov=0,_dragX=0,_dragY=0;
+cv.addEventListener('pointerdown',function(e){if(!PART.on)return;if(!PART.conAvatar){PART._focoT=null;return}if(e.target!==cv)return;_dragPart=true;_dragMov=0;_dragX=e.clientX;_dragY=e.clientY});
+cv.addEventListener('pointermove',function(e){
+  if(!PART.on||!PART.conAvatar||!_dragPart)return;
+  if(e.buttons===0){_dragPart=false;return}
+  var dx=e.clientX-_dragX,dy=e.clientY-_dragY;_dragMov=Math.abs(dx)+Math.abs(dy);
+  if(_dragMov<6)return;
+  e.stopPropagation(); /* el arrastre mueve al avatar, no panea la cámara */
+  if(typeof arr!=='undefined'&&arr)arr.mov=Math.max(arr.mov||0,_dragMov); /* que el pointerup del piso lo vea como arrastre, no como clic */
+  var pt=partPuntoSuelo(e);if(pt)PART.target={x:pt.x,z:pt.z};
+});
+cv.addEventListener('pointerup',function(e){
+  if(!PART.on||!PART.conAvatar||!_dragPart)return;_dragPart=false;
+  if(_dragMov>=6)return; /* fue arrastre: el pointerup del piso no abre ficha */
+  var pt=partPuntoSuelo(e);if(!pt)return;
+  /* si el toque pegó en un asesor (proxy 3D o etiqueta .fl), que lo abra el piso; si no, caminar hacia ahí */
+  var fls=document.querySelectorAll('.fl');for(var q=0;q<fls.length;q++){var r=fls[q].getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)return}
+  v2.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(v2,cam);
+  var hs=ray.intersectObjects(clicables).filter(function(x){var o=agentes[x.object.userData.i];return o&&o.g.visible&&o.p.visible});
+  if(!hs.length)PART.target={x:pt.x,z:pt.z};
+});
+/* ---------- panel y D-pad ---------- */
+$('partAvBtn').onclick=function(){
+  PART.conAvatar=!PART.conAvatar;
+  var b=$('partAvBtn');b.textContent=PART.conAvatar?'👤 Avatar: sí':'👤 Avatar: no';b.classList.toggle('on',PART.conAvatar);
+  if(avatarG)avatarG.visible=PART.conAvatar;
+  if(PART.conAvatar){
+    var p=PART.selO?PART.selO.g.position:null;PART.pos=new THREE.Vector3(p?p.x:foco.x,0,p?p.z:foco.z);
+    if(partChoca(PART.pos.x,PART.pos.z)){var s=partSitioLibre();PART.pos.set(s[0],0,s[1])}
+    avatarG.position.set(PART.pos.x,0,PART.pos.z);PART.target=null;PART._focoT={x:PART.pos.x,z:PART.pos.z};
+    partSel(null);
+  }else{
+    var best=null,bd=1e9;for(var i=0;i<agentes.length;i++){var o=agentes[i];if(!o.g.visible||!o.p.visible)continue;var d=Math.hypot(o.g.position.x-PART.pos.x,o.g.position.z-PART.pos.z);if(d<bd){bd=d;best=o}}
+    partSel(best);
+  }
+  partActualizarPad();
+};
+$('partSalir').onclick=partSalir;
+bPart.onclick=function(){PART.on?partSalir():partEntrar()};
+pad.querySelectorAll('button').forEach(function(b){
+  var k=b.getAttribute('data-k');
+  b.addEventListener('pointerdown',function(e){e.preventDefault();PART.keys[k]=true});
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){b.addEventListener(ev,function(){PART.keys[k]=false})});
+});
+addEventListener('resize',partActualizarPad);
+/* gancho de pruebas (mismo patrón que window.__W11) */
+window.__PART={get on(){return PART.on},get conAvatar(){return PART.conAvatar},get pos(){return PART.pos?{x:+PART.pos.x.toFixed(2),z:+PART.pos.z.toFixed(2)}:null},get sel(){return PART.selO?agentes.indexOf(PART.selO):-1},get target(){return PART.target},get mini(){return mini.hidden?null:mini.textContent},entrar:partEntrar,salir:partSalir};
+})();
 cargar();
 })();
 /* celular: solo un panel abierto; al cerrar la ficha regresa la lista de donde vino */
