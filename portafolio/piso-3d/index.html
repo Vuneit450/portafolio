@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piso de Operación</title>
+<!-- W4-04: favicon inline (SVG data URI, sin archivos nuevos): el navegador
+     pedía /favicon.ico y daba 404 en consola. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230D2340'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%2314B8D4' stroke-width='4'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffffff' stroke-width='4' stroke-dasharray='14 43' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1890,7 +1893,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#bfe6f
 .meter{width:70px;height:10px;background:#f1dcc0;border-radius:6px;overflow:hidden}
 .meter i{display:block;height:100%;background:var(--ok)}
 .bar{position:fixed;z-index:20;left:0;right:0;margin:0 auto;bottom:12px;width:max-content;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
-.bar,.card,.mis,.diag{pointer-events:auto} /* P13: la barra y los paneles siempre reciben el puntero aunque un ancestro lo tenga en none (el .hud sin cerrar los dejaba muertos y el clic caía al canvas) */
+.bar,.card,.mis,.diag,#sinPanel{pointer-events:auto} /* P13: la barra y los paneles siempre reciben el puntero aunque un ancestro lo tenga en none (el .hud sin cerrar los dejaba muertos y el clic caía al canvas) — ESTRES 2026-12-09 H1: #sinPanel también (el +51 heredaba none de .hud y su ✕ no cerraba) */
 .bar button{font:inherit;font-weight:700;font-size:.92rem;white-space:nowrap;background:var(--paper);border:3px solid var(--edge);border-radius:14px;padding:6px 12px;min-height:44px;box-shadow:0 4px 0 #d6b386;cursor:pointer;color:var(--ink)}#bCentrar{min-width:44px} /* ESTRES 2026-12-07 (B5): táctil ≥44 px (botones en 34/36 px) */
 .bar button:active{transform:translateY(3px);box-shadow:0 1px 0 #d6b386}
 .bar button.on{background:#ffe3c9;border-color:var(--accent)}
@@ -3065,9 +3068,10 @@ html:not(.sencillo) .bar #bModo::before{background-image:url("data:image/svg+xml
   <div class="f"><div class="k" id="kModo">Reloj</div><select id="fDia" aria-label="Día de actividad" hidden></select></div></div>
 <div class="chip nota" id="chipSinDato" hidden><span id="kSinDato"></span></div>
 <div id="sinFondo" hidden></div>
-<div id="sinPanel" hidden role="dialog" aria-label="Atendidas sin campaña"><div class="sin-head"><b id="sinTitulo">Sin campaña</b><button id="sinX" type="button" aria-label="Cerrar">✕</button></div><div id="sinCuerpo"></div></div>
 <div class="chip nota" id="chipNotaSem" hidden title="La semana mezcla noviembre y diciembre; NPS y TMO de semana no son comparables con los del mes."><span id="kNotaSem"></span></div>
 </div>
+<!-- ESTRES 2026-12-09 H1: #sinPanel fuera de .hud (hijo directo de body): dentro heredaba pointer-events:none y a 390 la hoja #sencillo lo tapaba pese a su z-index 59. -->
+<div id="sinPanel" hidden role="dialog" aria-label="Atendidas sin campaña"><div class="sin-head"><b id="sinTitulo">Sin campaña</b><button id="sinX" type="button" aria-label="Cerrar">✕</button></div><div id="sinCuerpo"></div></div>
 <div id="panelFiltros" hidden><div class="pf-head"><b>🔍 Filtros y datos</b><button id="bFiltrosX" type="button" aria-label="Cerrar filtros">✕</button></div></div>
 <!-- MODO SENCILLO / PRIMER USO (2026-12-08): hoja fija a la izquierda; se
      rellena por JS (pintarSencillo). Solo visible en modo sencillo. -->
@@ -3714,6 +3718,8 @@ function construir(data){
   (function(){var vistos={},u=[];lista.forEach(function(a){var ls=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(l){return String(l||'').toLowerCase()});if(ls.some(function(l){return vistos[l]}))return;ls.forEach(function(l){vistos[l]=1});u.push(a)});lista=u})();
   var _vistos={};lista.forEach(function(a){(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){_vistos[String(l||'').toLowerCase()]=1})});
   (data.por_asesor_semana||[]).forEach(function(a){var _ls=a.logins&&a.logins.length?a.logins:[a.login];if(_ls.some(function(l){return _vistos[String(l||'').toLowerCase()]}))return;_ls.forEach(function(l){_vistos[String(l||'').toLowerCase()]=1});lista.push({login:a.login,logins:_ls.slice(),nombre:a.nombre,campana_dominante:a.campana_dominante,soloSemana:true,atendidas:null,demoradas:null,ns:null,asa_seg:null,espera_media_seg:null,tmo_seg:null,nps:null,encuestas:null,pct_transferencias:null,fcr:null,fcrN:0})});
+  /* ESTRES 2026-12-09 (B1): orden estable por login — el publicador emite por_asesor sin orden fijo y agentes[] heredaba ese orden: el mismo índice cambiaba de asesor entre publicaciones (y la página recarga sola cuando cambia la firma). Con la lista ordenada por login, agentes[i] es el mismo asesor en cada carga. */
+  lista.sort(function(a,b){var x=String(((a.logins&&a.logins[0])||a.login||a.nombre||'')).toLowerCase(),y=String(((b.logins&&b.logins[0])||b.login||b.nombre||'')).toLowerCase();return x<y?-1:x>y?1:0});
   var grupos={};lista.forEach(function(a){var k=a.campana_dominante||'OTRA';(grupos[k]=grupos[k]||[]).push(a)});
   var claves=Object.keys(grupos).sort(function(a,b){return grupos[b].length-grupos[a].length});
   if(!claves.length){ROOM.w=30;ROOM.d=24;construirCuarto();ESC=ROOM.w*.62;resize();return false} /* sin asesores: cuarto vacío, sin NaN */
@@ -4252,7 +4258,7 @@ function pintarGaleria(){var g=$('galeria');if(!g)return;
   var camps=[];agentes.forEach(function(o){if(o.isla&&camps.indexOf(o.isla)<0)camps.push(o.isla)});camps.sort();
   var totIns=lista.reduce(function(s,o){return s+logros(o.a).length},0);
   var jefesGal={};lista.forEach(function(o){var j=jefeDe(o);if(j)jefesGal[j]=(jefesGal[j]||0)+1});
-  var jefesGalArr=Object.keys(jefesGal).map(function(j){return {j:j,n:jefesGal[j]}}).sort(function(a,b){return b.n-a.n||(a.j<b.j?-1:1)});
+  var jefesGalArr=Object.keys(jefesGal).map(function(j){return {j:j,n:jefesGal[j]}}).sort(function(a,b){var na=parseInt((a.j.match(/\d+/)||['0'])[0],10),nb=parseInt((b.j.match(/\d+/)||['0'])[0],10);return na-nb||(a.j<b.j?-1:1)}); /* ESTRES 2026-12-09: #pkJefe en orden numérico 01–08 (antes por conteo desc); «Sin jefe» se añade después y queda al final */
   var sinJGal=0;lista.forEach(function(o){if(!jefeDe(o))sinJGal++});
   var gruposGal={};GRUPOS.forEach(function(G){gruposGal[G.k]=0});lista.forEach(function(o){gruposGal[grupoDe(o)]++});
   var h='<button class="x" aria-label="Cerrar galería">✕</button><h3>🎴 Tarjetas Pokémon · <span id="pkCount">'+lista.length+' de '+lista.length+' asesores</span></h3>'+
