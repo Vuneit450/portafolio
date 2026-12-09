@@ -603,22 +603,22 @@
     <div class="primero-grid">
       <div class="primero-card rojo" id="lp-vencido">
         <h3>Peor vencido en $</h3>
-        <p><b>Ricardo 53251</b> — $3.598.760,81 vencidos sin pago (23,1 % de su prometido).</p>
+        <p><b>Gestor 02</b> — $3.598.760,81 vencidos sin pago (23,1 % de su prometido).</p>
         <span class="tag">VENCIDO DEL EQUIPO: $22.137.872,27</span>
       </div>
       <div class="primero-card rojo" id="lp-rojo">
         <h3>Gestores en rojo</h3>
-        <p><b>2 con muestra:</b> Iliana 50511 (56,6 %) e Irving 58928 (50,0 %). <b>3 con muestra chica:</b> 56919 (50,0 %), Claudia 59142 (50,0 %) y Paloma 58402 (0,0 %).</p>
+        <p><b>2 con muestra:</b> Gestor 18 (56,6 %) e Gestor 26 (50,0 %). <b>3 con muestra chica:</b> Gestor 32 (50,0 %), Gestor 36 (50,0 %) y Gestor 38 (0,0 %).</p>
         <span class="tag muestra">MUESTRA CHICA: MENOS DE 20 PROMESAS</span>
       </div>
       <div class="primero-card" id="lp-top2">
         <h3>Top 2 concentra el pagado</h3>
-        <p><b>Martha 43460</b> ($11.915.505,65) y <b>Ricardo 53251</b> ($11.096.273,62) suman el <b>26,5 %</b> de lo pagado.</p>
+        <p><b>Gestor 01</b> ($11.915.505,65) y <b>Gestor 02</b> ($11.096.273,62) suman el <b>26,5 %</b> de lo pagado.</p>
         <span class="tag">TOP 9: 79,7 % DEL PAGADO</span>
       </div>
       <div class="primero-card" id="lp-sinnombre">
         <h3>Gestores sin nombre</h3>
-        <p><b>17 de 38</b> solo tienen ID de empleado. Se muestran por ID; nunca se inventa un nombre.</p>
+        <p><b>17 de 38</b> no tienen nombre en el catálogo. Se muestran por seudónimo; nunca se inventa un nombre.</p>
         <span class="tag">1 SIN ID NI NOMBRE (1 PROMESA)</span>
       </div>
     </div>
@@ -727,12 +727,102 @@
     return (v < 0 ? "-$" : "$") + ent + "," + (dec < 10 ? "0" : "") + dec; }
   function fmtPct1(n){ if(n == null || isNaN(n)) return "sin dato"; return Number(n).toFixed(1).replace(".", ",") + " %"; }
   function fmtPct1c(n){ if(n == null || isNaN(n)) return "sin dato"; return Number(n).toFixed(1).replace(".", ","); }
-  function nombreGestor(g){ return g.nombre ? g.nombre : "Gestor " + (g.id != null ? g.id : "sin ID"); }
-  function nombreCorto(g){
-    if(!g.nombre) return g.id != null ? "Gestor " + g.id : "sin ID";
-    var p = String(g.nombre).trim().split(/\s+/);
-    return p.length ? p[0].charAt(0) + p[0].slice(1).toLowerCase() : g.nombre;
+  /* Anonimización (espejo TikTok aliasAsesor/anonResumen): en la Portada
+     nunca se pinta el nombre real ni el ID de empleado; solo el seudónimo
+     «Gestor NN». El NN es el puesto en porPagado (pagado desc, desempate
+     por id asc, sin id al final): el mismo en foto y en vivo y en los dos
+     scripts, porque porPagado se calcula igual en ambos caminos. Un gestor
+     fuera del roster (id nuevo en vivo) toma el siguiente número (39, 40…)
+     sin mover los ya asignados. Un «Gestor NN» ya anonimizado pasa tal cual
+     (idempotente: el SNAP curado no cambia). Sin id ni nombre, «Gestor ??». */
+  var __aliasRoster = null, __aliasSig = 39, __aliasExtra = {};
+  function __aliasOrdenar(lista){
+    return (lista || []).slice().sort(function(a, b){
+      var pa = (a && a.pagado) || 0, pb = (b && b.pagado) || 0;
+      if(pb !== pa) return pb - pa;
+      var ia = (a && a.id != null) ? String(a.id) : null, ib = (b && b.id != null) ? String(b.id) : null;
+      if(ia == null && ib == null) return 0;
+      if(ia == null) return 1;
+      if(ib == null) return -1;
+      return ia < ib ? -1 : (ia > ib ? 1 : 0);
+    });
   }
+  function __aliasClave(g){
+    if(!g || typeof g !== "object") return null;
+    if(g.id != null) return "id:" + String(g.id);
+    if(g.nombre) return "nombre:" + String(g.nombre).toLowerCase();
+    return "__sinid__";
+  }
+  function aliasSemilla(lista){
+    if(__aliasRoster || !lista || !lista.length) return;
+    var roster = {};
+    __aliasOrdenar(lista).forEach(function(g, i){
+      var c = __aliasClave(g);
+      if(c && !roster[c]) roster[c] = "Gestor " + String(i + 1).padStart(2, "0");
+    });
+    __aliasRoster = roster;
+  }
+  function aliasGestor(g){
+    if(!g || typeof g !== "object") return "Gestor ??";
+    if(typeof g.nombre === "string" && /^Gestor \d{2}$/.test(g.nombre)) return g.nombre;
+    if(typeof g.id === "string" && /^Gestor \d{2}$/.test(g.id)) return g.id;
+    var c = __aliasClave(g);
+    if(c && __aliasRoster && __aliasRoster[c]) return __aliasRoster[c];
+    if(!__aliasRoster){
+      /* Sin semilla aún: se siembra desde los gestores en memoria, mismo
+         orden porPagado (solo existe D() en el segundo script). */
+      try{
+        if(typeof D === "function" && D() && Array.isArray(D().gestores)) aliasSemilla(D().gestores);
+      }catch(e){}
+      if(c && __aliasRoster && __aliasRoster[c]) return __aliasRoster[c];
+    }
+    if(!c) return "Gestor ??";
+    if(!__aliasExtra[c]) __aliasExtra[c] = "Gestor " + String(__aliasSig++).padStart(2, "0");
+    return __aliasExtra[c];
+  }
+  function anonResumen(r){
+    if(!r || typeof r !== "object") return r;
+    aliasSemilla(r.porPagado);
+    var LISTAS = ["elegibles", "chicos", "rojo", "rojoElegibles", "rojoChicos",
+      "top2", "porPagado", "sinNombre", "sinId"];
+    LISTAS.forEach(function(k){
+      var lista = r[k];
+      if(!Array.isArray(lista)) return;
+      lista.forEach(function(g){
+        if(!g || typeof g !== "object") return;
+        var s = aliasGestor(g); g.nombre = s; g.id = s;
+      });
+    });
+    if(r.peorVencido && typeof r.peorVencido === "object"){
+      var s2 = aliasGestor(r.peorVencido); r.peorVencido.nombre = s2; r.peorVencido.id = s2;
+    }
+    return r;
+  }
+  function anonCopia(g){
+    if(!g || typeof g !== "object") return g;
+    var s = aliasGestor(g), c = {};
+    for(var k in g) c[k] = g[k];
+    c.nombre = s; c.id = s;
+    return c;
+  }
+  function anonDerivados(r){
+    /* Camino calculado (vivo, sin resumen): mismo anonimizado que
+       anonResumen, pero sobre COPIAS — los objetos de d.gestores no se
+       tocan (la búsqueda y el examen resuelven por nombre/ID crudo en
+       memoria). Se siembra antes desde el porPagado calculado. */
+    if(!r || typeof r !== "object") return r;
+    var LISTAS = ["elegibles", "chicos", "rojo", "rojoElegibles", "rojoChicos",
+      "top2", "porPagado", "sinNombre", "sinId"];
+    LISTAS.forEach(function(k){
+      var lista = r[k];
+      if(!Array.isArray(lista)) return;
+      r[k] = lista.map(function(g){ return anonCopia(g); });
+    });
+    if(r.peorVencido && typeof r.peorVencido === "object") r.peorVencido = anonCopia(r.peorVencido);
+    return r;
+  }
+  function nombreGestor(g){ return aliasGestor(g); }
+  function nombreCorto(g){ return aliasGestor(g); }
   function horaCorta(iso){
     try { var d = new Date(iso);
       return d.toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"numeric",month:"short"}) + " " +
@@ -748,7 +838,7 @@
     /* W10: mismo arreglo que derivadosGMF — el ponderado (70,0 %) es el KPI; la media simple (69,5 %) queda como dato secundario. */
     var t0 = (d && d.totales) || {};
     var pond = (t0.cumplidas != null && t0.promesas) ? 100 * t0.cumplidas / t0.promesas : (typeof t0.pctCumplidas === 'number' ? t0.pctCumplidas : null);
-    if (d.resumen) { if (d.resumen.ponderado == null && pond != null) d.resumen.ponderado = pond; return d.resumen; } /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes */
+    if (d.resumen) { if (d.resumen.ponderado == null && pond != null) d.resumen.ponderado = pond; return anonResumen(d.resumen); } /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes. anonResumen: el resumen pasa por la misma anonimización que el resto de la Portada. */
     var gs = d.gestores || [], t = d.totales || {};
     var pcts = gs.map(function(g){ return g.pctCumplidas; }).sort(function(a,b){ return a-b; });
     var media = pcts.length ? pcts.reduce(function(a,b){ return a+b; }, 0) / pcts.length : null;
@@ -781,12 +871,13 @@
       parciales: {pasan: conPar.filter(function(g){ return parcialesGestor(g) <= PARC_MEDIANA; }).length, total: conPar.length, sinDato: elegibles.length - conPar.length, umbral: "≤ 8,65 %"},
       vencido: {pasan: pasan(function(g){ return g.prometido > 0 && g.vencido / g.prometido <= 0.20; }), total: elegibles.length, umbral: "≤ 20 %"}
     };
-    return {media: media, mediana: mediana, ponderado: pond, recuperacion: recuperacion, vencidoPct: vencidoPct,
+    aliasSemilla(porPagado);
+    return anonDerivados({media: media, mediana: mediana, ponderado: pond, recuperacion: recuperacion, vencidoPct: vencidoPct,
       elegibles: elegibles, chicos: chicos, sem: sem, rojo: rojo,
       rojoElegibles: rojo.filter(function(g){ return g.promesas >= GUARDA; }),
       rojoChicos: rojo.filter(function(g){ return g.promesas < GUARDA; }),
       top2: top2, top2Share: top2Share, top9Share: top9Share, peorVencido: peorVencido,
-      sinNombre: sinNombre, sinId: sinId, misiones: mis, porPagado: porPagado};
+      sinNombre: sinNombre, sinId: sinId, misiones: mis, porPagado: porPagado});
   }
 
   /* ---------- validación (contrato gmf.json, mismo que piso-gmf) ---------- */
@@ -905,29 +996,29 @@
     /* Lo primero */
     var pv = dv.peorVencido;
     if(pv){
-      setHtml("lp-vencido", "<h3>Peor vencido en $</h3><p><b>" + nombreCorto(pv) + " " + (pv.id != null ? pv.id : "") +
+      setHtml("lp-vencido", "<h3>Peor vencido en $</h3><p><b>" + nombreCorto(pv) +
         "</b> — " + fmtDinero(pv.vencido) + " vencidos sin pago (" +
         fmtPct1(pv.prometido ? pv.vencido / pv.prometido * 100 : null) + " de su prometido).</p>" +
         "<span class='tag'>VENCIDO DEL EQUIPO: " + fmtDinero(t.vencido) + "</span>");
     }
     var rj = dv.rojoElegibles.map(function(g){
-      return nombreCorto(g) + " " + (g.id != null ? g.id : "") + " (" + fmtPct1c(g.pctCumplidas) + " %)";
+      return nombreCorto(g) + " (" + fmtPct1c(g.pctCumplidas) + " %)";
     }).join(", ");
     var rc = dv.rojoChicos.map(function(g){
-      return (g.nombre ? nombreCorto(g) : (g.id != null ? g.id : "sin ID")) + " " + (g.id != null ? g.id : "") +
+      return nombreCorto(g) +
         " (" + fmtPct1c(g.pctCumplidas) + " %)";
     }).join(", ");
     setHtml("lp-rojo", "<h3>Gestores en rojo</h3><p><b>" + dv.rojoElegibles.length + " con muestra:</b> " +
       (rj || "ninguno") + ". <b>" + dv.rojoChicos.length + " con muestra chica:</b> " + (rc || "ninguno") + ".</p>" +
       "<span class='tag muestra'>MUESTRA CHICA: MENOS DE 20 PROMESAS</span>");
     if(dv.top2.length === 2){
-      setHtml("lp-top2", "<h3>Top 2 concentra el pagado</h3><p><b>" + nombreCorto(dv.top2[0]) + " " + dv.top2[0].id +
-        "</b> (" + fmtDinero(dv.top2[0].pagado) + ") y <b>" + nombreCorto(dv.top2[1]) + " " + dv.top2[1].id +
+      setHtml("lp-top2", "<h3>Top 2 concentra el pagado</h3><p><b>" + nombreCorto(dv.top2[0]) +
+        "</b> (" + fmtDinero(dv.top2[0].pagado) + ") y <b>" + nombreCorto(dv.top2[1]) +
         "</b> (" + fmtDinero(dv.top2[1].pagado) + ") suman el <b>" + fmtPct1(dv.top2Share) + "</b> de lo pagado.</p>" +
         "<span class='tag'>TOP 9: " + fmtPct1(dv.top9Share) + " DEL PAGADO</span>");
     }
     setHtml("lp-sinnombre", "<h3>Gestores sin nombre</h3><p><b>" + dv.sinNombre.length + " de " +
-      nGest + "</b> solo tienen ID de empleado. Se muestran por ID; nunca se inventa un nombre.</p>" +
+      nGest + "</b> no tienen nombre en el catálogo. Se muestran por seudónimo; nunca se inventa un nombre.</p>" +
       "<span class='tag'>" + (dv.sinId.length ? "1 SIN ID NI NOMBRE (1 PROMESA)" : "TODOS TIENEN ID") + "</span>");
 
     /* Misiones (M3): la fila en riesgo es la que tiene 0 gestores que la
@@ -1250,12 +1341,102 @@ function fmtDinero(n){ if(n==null||isNaN(n)) return "sin dato"; var v = Number(n
   return (v < 0 ? "-$" : "$") + ent + "," + (dec < 10 ? "0" : "") + dec; }
 function fmtPct1(v){ if(v==null||isNaN(v)) return "sin dato"; return Number(v).toFixed(1).replace(".", ",") + " %"; }
 function fmtPct1c(v){ if(v==null||isNaN(v)) return "sin dato"; return Number(v).toFixed(1).replace(".", ","); }
-function nombreGestor(g){ return g.nombre ? g.nombre : "Gestor " + (g.id != null ? g.id : "sin ID"); }
-function nombreCorto(g){
-  if(!g.nombre) return g.id != null ? "Gestor " + g.id : "sin ID";
-  var p = String(g.nombre).trim().split(/\s+/);
-  return p.length ? p[0].charAt(0) + p[0].slice(1).toLowerCase() : g.nombre;
+/* Anonimización (espejo TikTok aliasAsesor/anonResumen): en la Portada
+   nunca se pinta el nombre real ni el ID de empleado; solo el seudónimo
+   «Gestor NN». El NN es el puesto en porPagado (pagado desc, desempate
+   por id asc, sin id al final): el mismo en foto y en vivo y en los dos
+   scripts, porque porPagado se calcula igual en ambos caminos. Un gestor
+   fuera del roster (id nuevo en vivo) toma el siguiente número (39, 40…)
+   sin mover los ya asignados. Un «Gestor NN» ya anonimizado pasa tal cual
+   (idempotente: el SNAP curado no cambia). Sin id ni nombre, «Gestor ??». */
+var __aliasRoster = null, __aliasSig = 39, __aliasExtra = {};
+function __aliasOrdenar(lista){
+  return (lista || []).slice().sort(function(a, b){
+    var pa = (a && a.pagado) || 0, pb = (b && b.pagado) || 0;
+    if(pb !== pa) return pb - pa;
+    var ia = (a && a.id != null) ? String(a.id) : null, ib = (b && b.id != null) ? String(b.id) : null;
+    if(ia == null && ib == null) return 0;
+    if(ia == null) return 1;
+    if(ib == null) return -1;
+    return ia < ib ? -1 : (ia > ib ? 1 : 0);
+  });
 }
+function __aliasClave(g){
+  if(!g || typeof g !== "object") return null;
+  if(g.id != null) return "id:" + String(g.id);
+  if(g.nombre) return "nombre:" + String(g.nombre).toLowerCase();
+  return "__sinid__";
+}
+function aliasSemilla(lista){
+  if(__aliasRoster || !lista || !lista.length) return;
+  var roster = {};
+  __aliasOrdenar(lista).forEach(function(g, i){
+    var c = __aliasClave(g);
+    if(c && !roster[c]) roster[c] = "Gestor " + String(i + 1).padStart(2, "0");
+  });
+  __aliasRoster = roster;
+}
+function aliasGestor(g){
+  if(!g || typeof g !== "object") return "Gestor ??";
+  if(typeof g.nombre === "string" && /^Gestor \d{2}$/.test(g.nombre)) return g.nombre;
+  if(typeof g.id === "string" && /^Gestor \d{2}$/.test(g.id)) return g.id;
+  var c = __aliasClave(g);
+  if(c && __aliasRoster && __aliasRoster[c]) return __aliasRoster[c];
+  if(!__aliasRoster){
+    /* Sin semilla aún: se siembra desde los gestores en memoria, mismo
+       orden porPagado (solo existe D() en el segundo script). */
+    try{
+      if(typeof D === "function" && D() && Array.isArray(D().gestores)) aliasSemilla(D().gestores);
+    }catch(e){}
+    if(c && __aliasRoster && __aliasRoster[c]) return __aliasRoster[c];
+  }
+  if(!c) return "Gestor ??";
+  if(!__aliasExtra[c]) __aliasExtra[c] = "Gestor " + String(__aliasSig++).padStart(2, "0");
+  return __aliasExtra[c];
+}
+function anonResumen(r){
+  if(!r || typeof r !== "object") return r;
+  aliasSemilla(r.porPagado);
+  var LISTAS = ["elegibles", "chicos", "rojo", "rojoElegibles", "rojoChicos",
+    "top2", "porPagado", "sinNombre", "sinId"];
+  LISTAS.forEach(function(k){
+    var lista = r[k];
+    if(!Array.isArray(lista)) return;
+    lista.forEach(function(g){
+      if(!g || typeof g !== "object") return;
+      var s = aliasGestor(g); g.nombre = s; g.id = s;
+    });
+  });
+  if(r.peorVencido && typeof r.peorVencido === "object"){
+    var s2 = aliasGestor(r.peorVencido); r.peorVencido.nombre = s2; r.peorVencido.id = s2;
+  }
+  return r;
+}
+function anonCopia(g){
+  if(!g || typeof g !== "object") return g;
+  var s = aliasGestor(g), c = {};
+  for(var k in g) c[k] = g[k];
+  c.nombre = s; c.id = s;
+  return c;
+}
+function anonDerivados(r){
+  /* Camino calculado (vivo, sin resumen): mismo anonimizado que
+     anonResumen, pero sobre COPIAS — los objetos de d.gestores no se
+     tocan (la búsqueda y el examen resuelven por nombre/ID crudo en
+     memoria). Se siembra antes desde el porPagado calculado. */
+  if(!r || typeof r !== "object") return r;
+  var LISTAS = ["elegibles", "chicos", "rojo", "rojoElegibles", "rojoChicos",
+    "top2", "porPagado", "sinNombre", "sinId"];
+  LISTAS.forEach(function(k){
+    var lista = r[k];
+    if(!Array.isArray(lista)) return;
+    r[k] = lista.map(function(g){ return anonCopia(g); });
+  });
+  if(r.peorVencido && typeof r.peorVencido === "object") r.peorVencido = anonCopia(r.peorVencido);
+  return r;
+}
+function nombreGestor(g){ return aliasGestor(g); }
+function nombreCorto(g){ return aliasGestor(g); }
 function primerNombre(nombre){ var p = String(nombre||"").trim().split(/\s+/); return p.length ? p[0] : nombre; }
 var MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 function fmtFecha(iso){ try{ var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES[d.getMonth()]+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }catch(e){ return String(iso); } }
@@ -1271,7 +1452,7 @@ function derivadosGMF(d){
   /* W10: el anillo héroe pintaba la media simple (69,5 %); el KPI es el ponderado (70,0 % = cumplidas/promesas). Se calcula en los dos caminos (foto y vivo) y se adjunta al resumen curado, que no lo trae. */
   var t0 = (d && d.totales) || {};
   var pond = (t0.cumplidas != null && t0.promesas) ? 100 * t0.cumplidas / t0.promesas : (typeof t0.pctCumplidas === 'number' ? t0.pctCumplidas : null);
-  if (d.resumen) { if (d.resumen.ponderado == null && pond != null) d.resumen.ponderado = pond; return d.resumen; } /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes */
+  if (d.resumen) { if (d.resumen.ponderado == null && pond != null) d.resumen.ponderado = pond; return anonResumen(d.resumen); } /* R2: la foto trae el resumen curado; el vivo no trae `resumen` y calcula igual que antes. anonResumen: el resumen pasa por la misma anonimización que el resto de la Portada. */
   var gs = (d && d.gestores) || [], t = (d && d.totales) || {};
   var pcts = gs.map(function(g){ return g.pctCumplidas; }).sort(function(a,b){ return a-b; });
   var media = pcts.length ? pcts.reduce(function(a,b){ return a+b; }, 0) / pcts.length : null;
@@ -1300,12 +1481,13 @@ function derivadosGMF(d){
     parciales: {pasan: conPar.filter(function(g){ return parcialesGestor(g) <= 8.65; }).length, total: conPar.length, sinDato: elegibles.length - conPar.length},
     vencido: {pasan: pasan(function(g){ return g.prometido > 0 && g.vencido / g.prometido <= 0.20; }), total: elegibles.length}
   };
-  return {media: media, mediana: mediana, ponderado: pond, recuperacion: recuperacion, vencidoPct: vencidoPct,
+  aliasSemilla(porPagado);
+  return anonDerivados({media: media, mediana: mediana, ponderado: pond, recuperacion: recuperacion, vencidoPct: vencidoPct,
     elegibles: elegibles, rojo: rojo,
     rojoElegibles: rojo.filter(function(g){ return g.promesas >= GUARDA_PROMESAS; }),
     rojoChicos: rojo.filter(function(g){ return g.promesas < GUARDA_PROMESAS; }),
     top2: top2, top2Share: top2Share, top9Share: top9Share, peorVencido: peorVencido,
-    sinNombre: sinNombre, misiones: mis, porPagado: porPagado};
+    sinNombre: sinNombre, misiones: mis, porPagado: porPagado});
 }
 /* Semáforo de cumplidas: verde ≥80 %, amarillo 60–79 %, rojo <60 %. */
 function semaforo(g){ return g.pctCumplidas >= 80 ? "verde" : g.pctCumplidas >= 60 ? "amarillo" : "rojo"; }
@@ -1383,9 +1565,15 @@ function buscarGestor(q){
   if(!lista.length) return [];
   var nq = norm(q);
   if(!nq) return [];
-  /* Por ID exacto (solo dígitos): 43460, 53251… */
+  /* Por ID exacto (solo dígitos). */
   if(/^\d+$/.test(nq)){
     return lista.filter(function(g){ return String(g.id) === nq; });
+  }
+  /* Por seudónimo («Gestor NN»): se resuelve por el alias, no por el nombre. */
+  var mAlias = /^gestor\s*(\d{1,2})$/.exec(nq);
+  if(mAlias){
+    var want = "Gestor " + mAlias[1].padStart(2, "0");
+    return lista.filter(function(g){ return aliasGestor(g) === want; });
   }
   return lista.filter(function(a){
     var nom = norm(a.nombre || "");
@@ -1407,7 +1595,7 @@ function fichaGestor(g){
   var m = misionesGestor(g);
   var vel = velocidadGestor(g), par = parcialesGestor(g);
   var l = [];
-  l.push("<b>" + esc(nombreGestor(g)) + "</b>" + (g.id != null ? " · ID " + esc(String(g.id)) : " · sin ID"));
+  l.push("<b>" + esc(nombreGestor(g)) + "</b>");
   l.push("Promesas: <b>" + fmtInt(g.promesas) + "</b> · Cumplidas: <b>" + fmtPct1(g.pctCumplidas) + "</b> (" + semaforo(g) + ")" +
     (g.promesas < GUARDA_PROMESAS ? " · muestra chica" : ""));
   l.push("Prometido: " + fmtDinero(g.prometido) + " · Pagado: <b>" + fmtDinero(g.pagado) + "</b> · Vencido: " + fmtDinero(g.vencido));
@@ -1455,11 +1643,11 @@ function loPrimero(){
   var dv = derivadosGMF(D());
   var lineas = [];
   var pv = dv.peorVencido;
-  if(pv) lineas.push("Peor vencido: <b>" + esc(nombreCorto(pv)) + " " + (pv.id != null ? pv.id : "") + "</b> — <b>" + fmtDinero(pv.vencido) + "</b> sin pago (" + fmtPct1(pv.prometido ? pv.vencido / pv.prometido * 100 : null) + " de su prometido).");
+  if(pv) lineas.push("Peor vencido: <b>" + esc(nombreCorto(pv)) + "</b> — <b>" + fmtDinero(pv.vencido) + "</b> sin pago (" + fmtPct1(pv.prometido ? pv.vencido / pv.prometido * 100 : null) + " de su prometido).");
   if(dv.rojoElegibles.length) lineas.push("En rojo con muestra: " + dv.rojoElegibles.map(function(g){ return "<b>" + esc(nombreCorto(g)) + "</b> " + fmtPct1(g.pctCumplidas); }).join(", ") + ".");
-  if(dv.rojoChicos.length) lineas.push("En rojo con muestra chica: " + dv.rojoChicos.map(function(g){ return "<b>" + esc(g.nombre ? nombreCorto(g) : (g.id != null ? g.id : "sin ID")) + "</b> " + fmtPct1(g.pctCumplidas); }).join(", ") + ".");
+  if(dv.rojoChicos.length) lineas.push("En rojo con muestra chica: " + dv.rojoChicos.map(function(g){ return "<b>" + esc(nombreCorto(g)) + "</b> " + fmtPct1(g.pctCumplidas); }).join(", ") + ".");
   if(dv.top2.length === 2) lineas.push("Top 2 concentra el pagado: <b>" + esc(nombreCorto(dv.top2[0])) + "</b> y <b>" + esc(nombreCorto(dv.top2[1])) + "</b> suman el <b>" + fmtPct1(dv.top2Share) + "</b> de lo pagado.");
-  lineas.push(dv.sinNombre.length + " gestores sin nombre (solo ID); nunca se inventa un nombre.");
+  lineas.push(dv.sinNombre.length + " gestores sin nombre en el catálogo; nunca se inventa un nombre.");
   if(!lineas.length) lineas.push("Por ahora nada que destacar.");
   lineas.push(stamp());
   return lineas.join("\n");
@@ -1494,7 +1682,7 @@ function responder(pregunta){
   if(q.indexOf("quien eres") >= 0 || q.indexOf("que eres") >= 0 || q === "bino" || q.indexOf("tu nombre") >= 0)
     return "Soy <b>Bino</b>, el asistente del proyecto GMF. Respondo con los datos del tablero (en vivo cuando hay conexión; si no, con la última foto). Si no sé algo, te digo dónde verlo.";
   if(q.indexOf("que puedes") >= 0 || q.indexOf("que sabes") >= 0 || q.indexOf("ayuda") >= 0 || q === "ayuda" || q.indexOf("que haces") >= 0)
-    return "Puedo contarte:\n• El <b>cumplimiento</b> de promesas del equipo\n• Lo <b>pagado</b>, lo <b>prometido</b> y lo <b>vencido</b>\n• Cada <b>gestor</b> por nombre o por ID (ej. Martha, 43460)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso GMF</b> y qué hay en cada vista\n• Cómo es el <b>examen</b> con Bino (5 preguntas, 5/5 para entrar)\n• Qué significa cada indicador (promesa cumplida, semáforo, Pareto)";
+    return "Puedo contarte:\n• El <b>cumplimiento</b> de promesas del equipo\n• Lo <b>pagado</b>, lo <b>prometido</b> y lo <b>vencido</b>\n• Cada <b>gestor</b> por seudónimo o por ID (ej. Gestor 01)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso GMF</b> y qué hay en cada vista\n• Cómo es el <b>examen</b> con Bino (5 preguntas, 5/5 para entrar)\n• Qué significa cada indicador (promesa cumplida, semáforo, Pareto)";
   if(q.indexOf("gracias") >= 0) return "De nada. Aquí estoy para lo que necesites del tablero.";
   if(q.indexOf("adios") >= 0 || q.indexOf("hasta luego") >= 0 || q.indexOf("chao") >= 0) return "Nos vemos. Si te surge una duda del tablero, aquí estoy.";
   /* El examen es formal (modal con identidad): el chat NUNCA examina, ni
@@ -1507,12 +1695,12 @@ function responder(pregunta){
     || q.indexOf("abrir el tablero") >= 0 || q.indexOf("abro el tablero") >= 0)
     return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 5 tarjetas de vista</b> (Dirección, Operación, Gestores, Análisis o Piso GMF) y te pide tu nombre o tu ID. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
 
-  /* Gestor por ID o por nombre va primero: "cumplimiento de Martha" habla de Martha */
+  /* Gestor por ID o por seudónimo va primero: "cumplimiento de Gestor 01" habla de Gestor 01 */
   var gest = buscarGestor(q);
   if(gest && gest.length === 1) return fichaGestor(gest[0]);
   if(gest && gest.length > 1){
     var l = ["Encontré " + gest.length + " gestores con ese nombre:"];
-    gest.slice(0, 5).forEach(function(g, i){ l.push((i + 1) + ". <b>" + esc(nombreGestor(g)) + "</b> — ID " + (g.id != null ? g.id : "sin ID") + ", " + fmtPct1(g.pctCumplidas) + " cumplidas (" + fmtInt(g.promesas) + " promesas)"); });
+    gest.slice(0, 5).forEach(function(g, i){ l.push((i + 1) + ". <b>" + esc(nombreGestor(g)) + "</b> — " + fmtPct1(g.pctCumplidas) + " cumplidas (" + fmtInt(g.promesas) + " promesas)"); });
     l.push("Escríbeme el nombre completo o el ID para ver su ficha.");
     return l.join("\n");
   }
@@ -1543,19 +1731,19 @@ function responder(pregunta){
     var semG = {verde: 0, amarillo: 0, rojo: 0};
     (dv.elegibles || []).forEach(function(g){ semG[semaforo(g)]++; });
     /* n1: la lista de verdes se calcula del JSON vivo. Ya no es verdad que
-       «los 5 en verde tienen 3 promesas o menos»: 56208 (Isaac) tiene 47
+       «los 5 en verde tienen 3 promesas o menos»: el único verde con muestra tiene 47
        promesas y 80,9 %, y es el único verde con muestra (20+). */
     var verdes = (d.gestores || []).filter(function(g){ return semaforo(g) === "verde"; })
       .sort(function(a, b){ return (b.promesas || 0) - (a.promesas || 0); })
-      .map(function(g){ return esc(nombreCorto(g)) + " " + (g.id != null ? g.id : "") + " (" + fmtPct1(g.pctCumplidas) + ", " + fmtInt(g.promesas) + " promesas)"; }).join(", ");
+      .map(function(g){ return esc(nombreCorto(g)) + " (" + fmtPct1(g.pctCumplidas) + ", " + fmtInt(g.promesas) + " promesas)"; }).join(", ");
     return "Semáforo de cumplidas (meta 80 %): <b>" + sem.verde + " en verde</b> (≥ 80 %), <b>" + sem.amarillo + " en amarillo</b> (60–79 %) y <b>" + sem.rojo + " en rojo</b> (&lt; 60 %). Con la guarda de 20+ promesas: " + semG.verde + " en verde, " + semG.amarillo + " en amarillo y " + semG.rojo + " en rojo. En verde: " + verdes + ".\n" + stamp();
   }
   if(q.indexOf("pagado") >= 0 || q.indexOf("recuper") >= 0 || q.indexOf("prometido") >= 0 || q.indexOf("monto") >= 0 || q.indexOf("dinero") >= 0 || q.indexOf("cobro") >= 0)
     return "<b>Pagado: " + fmtDinero(t.pagado) + "</b> de <b>" + fmtDinero(t.prometido) + "</b> prometido (" + fmtPct1(dv.recuperacion) + " de recuperación). " +
-      fmtInt(t.promesas) + " promesas en total. El top 2 (Martha y Ricardo) concentra el " + fmtPct1(dv.top2Share) + " de lo pagado.\n" + stamp();
+      fmtInt(t.promesas) + " promesas en total. El top 2 (" + esc(nombreCorto(dv.top2[0])) + " y " + esc(nombreCorto(dv.top2[1])) + ") concentra el " + fmtPct1(dv.top2Share) + " de lo pagado.\n" + stamp();
   if(q.indexOf("vencido") >= 0 || q.indexOf("vencida") >= 0)
     return "<b>Vencido sin pago: " + fmtDinero(t.vencido) + "</b> (" + fmtPct1(dv.vencidoPct) + " de lo prometido). El peor es <b>" +
-      esc(nombreCorto(dv.peorVencido)) + " " + (dv.peorVencido.id != null ? dv.peorVencido.id : "") + "</b>: " + fmtDinero(dv.peorVencido.vencido) + ".\n" + stamp();
+      esc(nombreCorto(dv.peorVencido)) + "</b>: " + fmtDinero(dv.peorVencido.vencido) + ".\n" + stamp();
   if(q.indexOf("velocidad") >= 0 || q.indexOf("rapido") >= 0 || q.indexOf("3 dias") >= 0 || q.indexOf("tres dias") >= 0){
     var mv = dv.misiones.velocidad;
     var conVel = (dv.elegibles || []).map(function(g){ return {g: g, v: velocidadGestor(g)}; }).filter(function(x){ return x.v != null; })
@@ -1581,8 +1769,8 @@ function responder(pregunta){
     return txtPar + "\n" + stamp();
   }
   if(q.indexOf("sin nombre") >= 0 || q.indexOf("anonimo") >= 0 || q.indexOf("no tiene nombre") >= 0){
-    var ids = dv.sinNombre.slice(0, 8).map(function(g){ return g.id != null ? g.id : "sin ID"; });
-    return "<b>" + dv.sinNombre.length + " de " + (d.gestores||[]).length + " gestores no tienen nombre</b> en el catálogo: solo su ID de empleado. Se muestran por ID; nunca se inventa un nombre. Ej.: " + ids.join(", ") + ".\n" + stamp();
+    var ej = dv.sinNombre.slice(0, 8).map(function(g){ return aliasGestor(g); });
+    return "<b>" + dv.sinNombre.length + " de " + (d.gestores||[]).length + " gestores no tienen nombre</b> en el catálogo. Se muestran por seudónimo; nunca se inventa un nombre. Ej.: " + ej.join(", ") + ".\n" + stamp();
   }
   if(q.indexOf("pareto") >= 0 || q.indexOf("concentra") >= 0){
     /* M1: el top 9 también se calcula en vivo (antes fijo 79,7 %). */
@@ -1599,7 +1787,7 @@ function responder(pregunta){
   if(q.indexOf("promesa") >= 0)
     return "Una <b>promesa</b> es un compromiso de pago registrado en GMF_Convenios. Está <b>cumplida</b> si se pagó al menos el 90 % de lo prometido. En total hay <b>" + fmtInt(t.promesas) + " promesas</b>: " + fmtDinero(t.prometido) + " prometido, " + fmtDinero(t.pagado) + " pagado y " + fmtDinero(t.vencido) + " vencido.\n" + stamp();
   if(q.indexOf("gestor") >= 0 || q.indexOf("gestores") >= 0)
-    return "Hay <b>" + fmtInt((d.gestores||[]).length) + " gestores</b>, " + dv.sinNombre.length + " sin nombre (solo ID). Escríbeme un nombre o un ID (ej. Martha, 43460) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
+    return "Hay <b>" + fmtInt((d.gestores||[]).length) + " gestores</b>, " + dv.sinNombre.length + " sin nombre (se muestran por seudónimo). Escríbeme un seudónimo o un ID (ej. Gestor 01) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
 
   return "No tengo ese dato en el tablero. Puedo contarte del <b>cumplimiento</b>, lo <b>pagado</b>, lo <b>vencido</b>, los <b>gestores</b>, las <b>misiones</b> o el <b>piso GMF</b>. Prueba con una de esas.";
 }
@@ -2091,7 +2279,7 @@ function graficoPregunta(p){
       f.map(function(x){ return {et: x.etiqueta, v: x.valor, txt: x.texto, riesgo: x.riesgo ? 1 : 0}; }),
       0, max, formato) + dondeHtml("Este desglose vive en el tablero; aquí se anima con los mismos datos.", "gestores") + pie();
   }
-  function etGestor(g){ return g.nombre ? nombreCorto(g) + " " + (g.id != null ? g.id : "") : "Gestor " + (g.id != null ? g.id : "sin ID"); }
+  function etGestor(g){ return nombreCorto(g); }
   var eleg = dv.elegibles;
   switch(vista){
     case "semaforo": {
@@ -2176,10 +2364,10 @@ function graficoPregunta(p){
     case "sin-nombre": {
       var h = "<div class='ex-gtit'>Gestores sin nombre · " + dv.sinNombre.length + " de " + gs.length + "</div>";
       dv.sinNombre.slice(0, 10).forEach(function(g){
-        h += "<div class='ex-gfila'><span class='ex-get'>Gestor " + esc(g.id != null ? String(g.id) : "sin ID") + "</span><b>" + fmtPct1(g.pctCumplidas) + "</b></div>";
+        h += "<div class='ex-gfila'><span class='ex-get'>" + esc(aliasGestor(g)) + "</span><b>" + fmtPct1(g.pctCumplidas) + "</b></div>";
       });
       if(dv.sinNombre.length > 10) h += "<div class='ex-gfuente'>…y " + (dv.sinNombre.length - 10) + " más.</div>";
-      return h + dondeHtml("Se muestran por ID; nunca se inventa un nombre.", "gestores") + pie();
+      return h + dondeHtml("Se muestran por seudónimo; nunca se inventa un nombre.", "gestores") + pie();
     }
     case "global": {
       if(p.clave === "total-recuperacion" || p.clave === "total-brecha"){
@@ -2310,6 +2498,12 @@ function resolverIdentidad(nombreEscrito){
   if(!toks.length) return [];
   var lista = D().gestores || [];
   if(/^\d+$/.test(nq)) return lista.filter(function(g){ return String(g.id) === nq; });
+  /* Por seudónimo («Gestor NN»): se resuelve por el alias, no por el nombre. */
+  var mAlias = /^gestor\s*(\d{1,2})$/.exec(nq);
+  if(mAlias){
+    var want = "Gestor " + mAlias[1].padStart(2, "0");
+    return lista.filter(function(g){ return aliasGestor(g) === want; });
+  }
   return lista.filter(function(g){
     var tn = tokensNombre(g.nombre || "");
     return toks.every(function(t){ return tn.indexOf(t) >= 0; });
@@ -2488,7 +2682,7 @@ function lanzarExamen(forzado){
       "Primero dime tu nombre completo o tu ID de gestor: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo. " +
       "Puedes salir con la ×, con Esc o picando fuera del cuadro: el tablero seguirá bloqueado hasta que apruebes 5/5.</p>" +
       "<label for='ex-nombre'>Tu nombre completo o tu ID</label>" +
-      "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Martha Yolanda Garcia Beltran o 43460' autocomplete='off'>" +
+      "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Gestor 01 o tu ID de gestor' autocomplete='off'>" +
       "<div class='ex-err' id='ex-err'>Escribe tu nombre o tu ID para empezar.</div>" +
       "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>";
     cablearCerrarX();
@@ -2515,11 +2709,11 @@ function lanzarExamen(forzado){
      examen a su ID. Sin confirmación, un homónimo no dado de alta
      quedaba atado al ID del gestor y consumía sus intentos. */
   function pasoConfirmar(g){
-    var quien = g.nombre ? esc(g.nombre) : ("Gestor " + esc(g.id != null ? String(g.id) : "sin ID"));
+    var quien = esc(aliasGestor(g));
     card.innerHTML =
       botonCerrarX() +
       "<h2>¿Eres " + quien + "?</h2>" +
-      "<p class='ex-sub'>Te encontré en el tablero" + (g.id != null ? " con el ID " + esc(String(g.id)) : "") + ". Confirma que eres tú para empezar con tus intentos.</p>" +
+      "<p class='ex-sub'>Te encontré en el tablero (" + fmtInt(g.promesas) + " promesas, " + fmtPct1(g.pctCumplidas) + " cumplidas). Confirma que eres tú para empezar con tus intentos.</p>" +
       "<button class='ex-btn' type='button' id='ex-si-soy'>Sí, soy yo</button>" +
       "<button class='ex-btn sec' type='button' id='ex-no-soy'>No soy yo</button>";
     cablearCerrarX();
@@ -2528,12 +2722,12 @@ function lanzarExamen(forzado){
     $("ex-si-soy").addEventListener("click", function(){ arrancarConIdentidad(identidadDeGestor(g)); });
     $("ex-no-soy").addEventListener("click", function(){ pasoSinCoincidencia(); });
   }
-  /* Varios gestores con ese nombre: el usuario elige cuál es, por nombre + ID. */
+  /* Varios gestores con ese nombre: el usuario elige cuál es, por seudónimo + cifras. */
   function pasoSelector(matches){
     var html = botonCerrarX() + "<h2>¿Cuál eres tú?</h2>" +
       "<p class='ex-sub'>Hay varias personas con ese nombre. Toca la que eres tú:</p>";
     matches.forEach(function(g, i){
-      html += "<button class='ex-op' type='button' data-i='" + i + "'><b>" + esc(nombreGestor(g)) + "</b> · ID " + esc(g.id != null ? String(g.id) : "sin ID") + "</button>";
+      html += "<button class='ex-op' type='button' data-i='" + i + "'><b>" + esc(nombreGestor(g)) + "</b> · " + fmtInt(g.promesas) + " promesas, " + fmtPct1(g.pctCumplidas) + " cumplidas</button>";
     });
     html += "<button class='ex-btn sec' type='button' id='ex-ninguno'>No soy ninguno: usar mi nombre</button>";
     card.innerHTML = html;
@@ -2928,14 +3122,12 @@ function __binoRegistrarAdaptadorGMF(){
     14: [["datos", function(D){if(esFoto(D)) return null; return pct(D, topShare(D, 9)); }]],
     15: [["datos", function(D){if(esFoto(D)) return null; var n = 0, gs = gestores(D); for(var i = 0; i < gs.length; i++) if(!gs[i].nombre) n++; return entero(D, n); }]],
     16: [["datos", function(D){ var t = totales(D); if(!t.prometido || t.pagado == null) return null; return pct(D, t.pagado / t.prometido * 100); }]],
-    17: [["datos", function(D){if(esFoto(D)) return null; var t = porPagado(D); if(!t.length || !t[0].nombre) return null; return D.fmt.primerNombre(t[0].nombre); }]],
+    17: [["datos", function(D){if(esFoto(D)) return null; var t = porPagado(D); if(!t.length) return null; return aliasGestor(t[0]); }]],
     18: [["datos", function(D){if(esFoto(D)) return null; return entero(D, rojoN(D)); }]],
     20: [["datos", function(D){ if(esFoto(D)) return null;
       var t = porPagado(D).slice(0, 2);
       if(t.length < 2) return null;
-      var nombres = t.map(function(g){ return g.nombre || (g.id ? "ID " + g.id : null); });
-      if(nombres[0] == null || nombres[1] == null) return null;
-      return nombres.join("; ");
+      return t.map(function(g){ return aliasGestor(g); }).join("; ");
     }]]
   };
   for(var n in T) R[n] = T[n];
@@ -3044,7 +3236,7 @@ function calcularAlertas(){
   if(dv.misiones.cumplimiento.pasan === 0) out.push({id:"sin-verde", target:"m-cumplimiento",
     texto:"¡Ojo! Nadie con muestra llega al 80 % de cumplidas: la mediana es " + fmtPct1(dv.mediana) + "."});
   if(dv.sinNombre.length) out.push({id:"sin-nombre", target:"lp-sinnombre",
-    texto:"¡Ojo! " + dv.sinNombre.length + " gestores no tienen nombre: solo su ID."});
+    texto:"¡Ojo! " + dv.sinNombre.length + " gestores no tienen nombre: se muestran por seudónimo."});
   return out;
 }
 
@@ -3057,7 +3249,7 @@ function anclasVivas(){
     if(v) a.push({tipo:"metrica", id:m.id, etiqueta:m.k, valor:v});
   });
   topGestores(8).forEach(function(x){
-    a.push({tipo:"gestor", id:"gest:" + (x.id != null ? x.id : "sin-id"), etiqueta: nombreCorto(x),
+    a.push({tipo:"gestor", id:"gest:" + aliasGestor(x).replace(" ", "-"), etiqueta: nombreCorto(x),
       valor: fmtPct1(x.pctCumplidas) + " · " + fmtDinero(x.pagado) + " pagado"});
   });
   return a;
@@ -3628,17 +3820,23 @@ function runSelfTest(){
        self-test no se vuelva a pudrir con cada publicación. */
     function peorApoyo(){
       var c = candidatosApoyo();
-      return c.lista.length ? primerNombre(c.lista[0].nombre || "") : "";
+      return c.lista.length ? aliasGestor(c.lista[0]) : "";
     }
+    /* Sin literales de identidad: las consultas de la prueba se derivan del
+       dato vigente (top por pagado) y lo esperado es el seudónimo. */
+    var _gTop = (D().gestores || []).slice().sort(function(a, b){ return (b.pagado || 0) - (a.pagado || 0); });
+    var _gTop1 = _gTop[0] || null;
+    var _qTop1 = (_gTop1 && _gTop1.nombre) ? _gTop1.nombre.split(" ")[0] : "";
     var pruebas = [
       ["hola", "Bino"],
       ["cómo va el cumplimiento", function(){ var dv = derivadosGMF(D()); return fmtPct1c(dv.ponderado != null ? dv.ponderado : dv.media); }],
       ["quién necesita apoyo", peorApoyo],
-      ["43460", "MARTHA"],
-      ["ricardo", "RICARDO"],
+      [_gTop1 ? String(_gTop1.id) : "", function(){ return aliasGestor(_gTop1); }],
+      ["gestor 01", "Gestor 01"],
+      [_qTop1, function(){ return aliasGestor(_gTop1); }],
       ["qué es una promesa cumplida", "90"],
       ["qué misiones hay", "5 misiones"],
-      ["qué hay que mejorar", "Ricardo"],
+      ["qué hay que mejorar", function(){ var dv = derivadosGMF(D()); return dv.peorVencido ? aliasGestor(dv.peorVencido) : "?"; }],
       ["cómo uso el piso", "Piso GMF"],
       ["vencido", function(){ return fmtDinero(D().totales.vencido); }],
       ["hazme el examen", "5 tarjetas"],

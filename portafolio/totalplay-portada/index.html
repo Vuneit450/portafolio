@@ -706,8 +706,8 @@
     <div class="primero-grid">
       <div class="primero-card" id="lp-top">
         <h3>Top por monto</h3>
-        <p><b>57459</b> — $5.554,00 recuperados, el que más cobró (7 pagos, 7.912 cuentas, 16,0 % de contacto). Segundo: <b>57780</b> con $4.394,00.</p>
-        <span class="tag">TOP POR CONTACTO (CON MUESTRA): 56136 · 43,8 %</span>
+        <p><b>Asesor 71</b> — $5.554,00 recuperados, el que más cobró (7 pagos, 7.912 cuentas, 16,0 % de contacto). Segundo: <b>Asesor 89</b> con $4.394,00.</p>
+        <span class="tag">TOP POR CONTACTO (CON MUESTRA): Asesor 56 · 43,8 %</span>
       </div>
       <div class="primero-card rojo" id="lp-contacto">
         <h3>Contacto 29,7 % vs meta 90 %</h3>
@@ -737,17 +737,17 @@
       <div class="mision" id="m-contacto">
         <div class="mk">Contacto ≥ 20 %</div>
         <div class="mv">19 <small>/ 106</small></div>
-        <div class="ms"><b>56136 · 43,8 %</b> es el mejor · equipo 29,7 %</div>
+        <div class="ms"><b>Asesor 56 · 43,8 %</b> es el mejor · equipo 29,7 %</div>
       </div>
       <div class="mision" id="m-promesa">
         <div class="mk">Promesa ≥ 40 % de los contactados</div>
         <div class="mv">25 <small>/ 106</small></div>
-        <div class="ms"><b>55677 · 100,0 %</b> de sus contactados · equipo 33,8 %</div>
+        <div class="ms"><b>Asesor 46 · 100,0 %</b> de sus contactados · equipo 33,8 %</div>
       </div>
       <div class="mision" id="m-pago">
         <div class="mk">Pago ≥ 1 pago confirmado</div>
         <div class="mv">56 <small>/ 106</small></div>
-        <div class="ms"><b>57459 · 7 pagos</b> lidera · 61 asesores sin ningún pago</div>
+        <div class="ms"><b>Asesor 71 · 7 pagos</b> lidera · 61 asesores sin ningún pago</div>
       </div>
       <div class="mision sindato" id="m-adherencia">
         <div class="mk">Adherencia</div>
@@ -833,9 +833,53 @@
   function fechaCorta(iso){ try{ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso)); if(m) return (+m[3])+" "+MESES_C[(+m[2])-1]+" "+m[1]; var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
   function hhmmDe(iso){ var m = /T(\d{2}):(\d{2})/.exec(iso || ""); return m ? m[1] + ":" + m[2] : iso; }
 
+  /* ---------- anonimización del resumen (lote derivados) ----------
+     TP no tiene aliasAsesor: los 117 asesores vienen sin nombre y el
+     `resumen` trae sus logins crudos. aliasAsesorTP asigna «Asesor NN»
+     determinista y estable: mismo login → mismo seudónimo en ambos
+     scripts y en cada llamada. Criterio de orden: logins distintos del
+     resumen, numérico ascendente (no depende del orden de las listas).
+     El mapa NO se persiste: se recalcula en runtime desde el resumen;
+     en vivo (sin `resumen`) aliasAsesorTP deja el login tal cual. */
+  function aliasAsesorTP(a){
+    var login = String((a && a.login != null ? a.login : a) || "");
+    if(/^Asesor \d+$/.test(login)) return login; /* ya anonimizado */
+    var mapa = aliasAsesorTP.__mapa;
+    if(!mapa || !mapa[login]) return login; /* sin resumen anonimizado aún (vivo): sin cambio */
+    return mapa[login];
+  }
+  function anonResumen(r){
+    if(!r || typeof r !== "object") return r;
+    if(!aliasAsesorTP.__mapa){
+      var mapa = aliasAsesorTP.__mapa = {}, todos = {};
+      ["elegibles","chicos","sinPago","sinNombre","conMax"].forEach(function(k){
+        (r[k] || []).forEach(function(v){ if(typeof v === "string" && !/^Asesor \d+$/.test(v)) todos[v] = true; });
+      });
+      ["porMonto","porContacto","porPromesaPct"].forEach(function(k){
+        (r[k] || []).forEach(function(x){ if(x && typeof x.login === "string" && !/^Asesor \d+$/.test(x.login)) todos[x.login] = true; });
+      });
+      Object.keys(todos).sort(function(a,b){ return (+a - +b) || (a < b ? -1 : a > b ? 1 : 0); }).forEach(function(login, i){
+        mapa[login] = "Asesor " + (i + 1);
+      });
+    }
+    ["elegibles","chicos","sinPago","sinNombre","conMax"].forEach(function(k){
+      var lista = r[k];
+      if(!Array.isArray(lista)) return;
+      for(var i = 0; i < lista.length; i++) if(typeof lista[i] === "string") lista[i] = aliasAsesorTP({login: lista[i]});
+    });
+    ["porMonto","porContacto","porPromesaPct"].forEach(function(k){
+      (r[k] || []).forEach(function(x){
+        if(!x || typeof x !== "object") return;
+        x.login = aliasAsesorTP(x);
+        if(x.nombre != null) x.nombre = aliasAsesorTP(x);
+      });
+    });
+    return r;
+  }
+
   /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
   function derivados(d){
-    if(d.resumen) return d.resumen; /* R2: foto curada — los derivados ya vienen precomputados en `resumen`. El JSON vivo no trae `resumen`, así que en vivo el cálculo es el de siempre. */
+    if(d.resumen) return anonResumen(d.resumen); /* R2: foto curada — los derivados ya vienen precomputados en `resumen`, anonimizados (lote derivados). El JSON vivo no trae `resumen`, así que en vivo el cálculo es el de siempre. */
     var as = d.por_asesor || [], sg = d.por_segmento || [], serie = d.serie_diaria || [];
     var kpi = {};
     (d.kpis || []).forEach(function(k){ kpi[k.id] = k.valor; });
@@ -1365,9 +1409,49 @@ function D(){ return state.data; }
 function stamp(){ return "Datos al " + fmtFecha(D().actualizadoISO) + (state.live ? " (en vivo)" : " (foto del 2 dic)"); }
 function shuffle(arr){ var a = arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
 
+/* ---------- anonimización del resumen (lote derivados) ----------
+   Idéntica a la del script 1 (como aliasAsesor en TikTok): mismo criterio
+   de orden (logins distintos del resumen, numérico ascendente), así que
+   derivados() y derivadosTotalPlay() asignan los mismos seudónimos. */
+function aliasAsesorTP(a){
+  var login = String((a && a.login != null ? a.login : a) || "");
+  if(/^Asesor \d+$/.test(login)) return login; /* ya anonimizado */
+  var mapa = aliasAsesorTP.__mapa;
+  if(!mapa || !mapa[login]) return login; /* sin resumen anonimizado aún (vivo): sin cambio */
+  return mapa[login];
+}
+function anonResumen(r){
+  if(!r || typeof r !== "object") return r;
+  if(!aliasAsesorTP.__mapa){
+    var mapa = aliasAsesorTP.__mapa = {}, todos = {};
+    ["elegibles","chicos","sinPago","sinNombre","conMax"].forEach(function(k){
+      (r[k] || []).forEach(function(v){ if(typeof v === "string" && !/^Asesor \d+$/.test(v)) todos[v] = true; });
+    });
+    ["porMonto","porContacto","porPromesaPct"].forEach(function(k){
+      (r[k] || []).forEach(function(x){ if(x && typeof x.login === "string" && !/^Asesor \d+$/.test(x.login)) todos[x.login] = true; });
+    });
+    Object.keys(todos).sort(function(a,b){ return (+a - +b) || (a < b ? -1 : a > b ? 1 : 0); }).forEach(function(login, i){
+      mapa[login] = "Asesor " + (i + 1);
+    });
+  }
+  ["elegibles","chicos","sinPago","sinNombre","conMax"].forEach(function(k){
+    var lista = r[k];
+    if(!Array.isArray(lista)) return;
+    for(var i = 0; i < lista.length; i++) if(typeof lista[i] === "string") lista[i] = aliasAsesorTP({login: lista[i]});
+  });
+  ["porMonto","porContacto","porPromesaPct"].forEach(function(k){
+    (r[k] || []).forEach(function(x){
+      if(!x || typeof x !== "object") return;
+      x.login = aliasAsesorTP(x);
+      if(x.nombre != null) x.nombre = aliasAsesorTP(x);
+    });
+  });
+  return r;
+}
+
 /* ---------- derivados (mismos cálculos en foto y en vivo) ---------- */
 function derivadosTotalPlay(d){
-  if(d && d.resumen) return d.resumen; /* R2: igual que derivados() — en foto se usa el resumen curado; en vivo no hay `resumen` y el cálculo es el de siempre. */
+  if(d && d.resumen) return anonResumen(d.resumen); /* R2: igual que derivados() — en foto se usa el resumen curado, anonimizado (lote derivados); en vivo no hay `resumen` y el cálculo es el de siempre. */
   var as = (d && d.por_asesor) || [], sg = (d && d.por_segmento) || [], serie = (d && d.serie_diaria) || [];
   var kpi = {};
   (d.kpis || []).forEach(function(k){ kpi[k.id] = k.valor; });
@@ -1565,7 +1649,7 @@ function cumplimientoMisiones(){
   l.push(linea("Promesa ≥ 40 % de los contactados", m.promesa, "equipo " + fmtPct1(dv.kpi.contacto ? dv.kpi.promesas / dv.kpi.contacto * 100 : 0)));
   l.push(linea("Pago ≥ 1 pago confirmado", m.pago, dv.sinPago.length + " asesores sin ningún pago"));
   l.push(linea("Adherencia", m.adherencia, "el JSON ya la trae: 0 jornadas en el periodo (0 de 117 asesores)"));
-  l.push("1 punto por misión cumplida, 3 máximo por asesor hoy (solo 55683 llega a 3). Se ven en la ficha de cada asesor y en el Piso Total Play.");
+  l.push("1 punto por misión cumplida, 3 máximo por asesor hoy" + (dv.conMax && dv.conMax.length === 1 ? " (solo " + esc(dv.conMax[0]) + " llega a 3)" : "") + ". Se ven en la ficha de cada asesor y en el Piso Total Play."); /* lote derivados: conMax ya viene anonimizado en foto («Asesor NN»); en vivo es el login, como antes */
   l.push(stamp());
   return l.join("\n");
 }
@@ -2464,7 +2548,7 @@ function lanzarExamen(forzado){
       "Hay que sacar 5/5. Tienes 2 intentos por día: el primero es en frío, el segundo ya te deja ver el gráfico. " +
       "Primero dime tu login de asesor (tu Usuario Id) o tu nombre: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo. Si varias personas comparten ese nombre, eliges cuál eres tú.</p>" +
       "<label for='ex-nombre'>Tu login de asesor (Usuario Id) o tu nombre</label>" +
-      "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Asesor 15 o Asesor 15' autocomplete='off'>" +
+      "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Asesor 15' autocomplete='off'>" +
       "<div class='ex-err' id='ex-err'>Escribe tu login para empezar.</div>" +
       "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>";
     inyectarCerrar();
@@ -3951,7 +4035,7 @@ function runSelfTest(){
       ["56136", "56136"],
       ["qué es TP_C21", "cuentas con contacto"],
       ["qué misiones hay", "4 misiones"],
-      ["qué hay que mejorar", "57459"],
+      ["qué hay que mejorar", function(){ return derivadosTotalPlay(D()).porMonto[0].login; }], /* lote derivados: el top por monto ya viene anonimizado en foto */
       ["cómo uso el piso", "Piso Total Play"],
       ["monto recuperado", "90.631"],
       ["hazme el examen", "4 tarjetas de vista"],
@@ -3978,7 +4062,8 @@ function runSelfTest(){
       var dv = derivadosTotalPlay(D());
       return dv.misiones.contacto.pasan === 19 && dv.misiones.promesa.pasan === 25 &&
         dv.misiones.pago.pasan === 56 && dv.misiones.contacto.total === 106 &&
-        dv.maxPuntos === 3 && dv.conMax.length === 1 && dv.conMax[0] === "55683";
+        dv.maxPuntos === 3 && dv.conMax.length === 1 &&
+        (dv.conMax[0] === "55683" || dv.conMax[0] === aliasAsesorTP({login: "55683"})); /* lote derivados: en foto conMax trae el seudónimo; en vivo, el login */
     })());
     check("datos: anillo es el KPI TP_C21 29,7 (no una media)", (function(){
       var dv = derivadosTotalPlay(D());
