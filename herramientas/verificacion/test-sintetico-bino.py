@@ -1,5 +1,5 @@
 """Prueba sintética del publicador TikTok con seudónimo (J2 real),
-corte Bino al 80%, renumeración 2026-12-08 (orden aleatorio con semilla fija).
+corte Bino al 80%, renumeración 2026-12-09 (orden aleatorio con semilla fija).
 
 Reproduce la forma del vivo nuevo (COBRANZA TIK TOK, libro
 4cebc0db-fc50-4f70-a43f-44bd7c13772f, 19 asesores, 1 día por asesor,
@@ -7,17 +7,18 @@ cumplimiento = valor vivo) y verifica:
 - el JSON emitido NO trae ni un solo login CRM ni nombre real
   (ni en por_asesor, ni en por_asesor_semana, ni en
   extras.agentes_sin_datos, ni en ningún otro campo). La lista de
-  valores prohibidos se lee en tiempo de ejecución del propio
-  publicador (ROSTER_RESPALDO) y nunca se imprime: este archivo
+  valores prohibidos se derivan en tiempo de ejecución del .twb
+  viejo ([Calc_Asesor]) + el login 22.º del mapa y nunca se imprimen:
+  este archivo
   solo trae seudónimos asesor-NN.
 - la numeración es la PERMUTACIÓN CON SEMILLA FIJA sobre TODO el
   roster vivo (22 claves asesor-NN): el mapeo esperado se calcula
   aquí de forma independiente (random.Random(semilla) sobre la unión
   ordenada) y debe coincidir con el que emite el publicador. La
   permutación NO es la identidad (nadie conserva su número viejo) y
-  es biyectiva sobre 01-22. Los 3 sin filas son 02, 08 y 21 (antes
-  06, 10 y 11). El asesor sin entrada en la plantilla es asesor-10
-  (antes asesor-18): NO está en el roster (sin jefe en Padron) pero
+  es biyectiva sobre 01-22. Los 3 sin filas son 05, 11 y 16 (antes
+  02, 08 y 21). El asesor sin entrada en la plantilla es asesor-09
+  (antes asesor-10): NO está en el roster (sin jefe en Padron) pero
   SÍ tiene datos en el vivo: el publicador lo incluye por la unión
   (caso sin ELSE) con cumplimiento 0.0.
 - cada asesor conserva sus métricas (llamadas, cumplimiento) bajo su
@@ -64,6 +65,25 @@ ENDPOINT_VIVO = "https://biblioteca.jesusjonathan171.workers.dev/api/tiktok.json
 FIXTURE_VIVO = "/home/hatch/workspace/tiktok-tests-actualizar/tiktok-vivo-fixture.json"
 PLANTILLA = os.path.join(BASE, "plantilla.json")
 
+TWB_VIEJO = "/home/hatch/workspace/modelo-inter-x3/tiktok-datos/TIK TOK Comite v23.twb"
+MAP_LOGIN_NUEVO = "/home/hatch/workspace/tiktok-renumeracion/maps/login-a-nuevo.json"
+
+def cargar_prohibidos():
+    """Logins y nombres reales del roster (43 valores), derivados en
+    tiempo de ejecución del .twb viejo ([Calc_Asesor]) + el login 22.º
+    del mapa login-a-nuevo.json. Solo se usan para verificar que lo
+    emitido no los contiene; nunca se imprimen (solo el conteo)."""
+    t = open(TWB_VIEJO, encoding="utf-8", errors="ignore").read()
+    m = re.search(r"name='\[Calc_Asesor\]'[^>]*>.*?<calculation[^>]*formula='(.*?)' />", t, re.S)
+    pares = re.findall(r"WHEN &apos;([^&]+)&apos; THEN &apos;([^&]+)&apos;", m.group(1))
+    vals = {v for par in pares for v in par}
+    mapa = json.load(open(MAP_LOGIN_NUEVO, encoding="utf-8"))
+    for lg in mapa:
+        if lg not in {p[0] for p in pares}:
+            vals.add(lg)
+    assert len(vals) == 43, len(vals)
+    return sorted(vals)
+
 def cargar_vivo():
     try:
         req = urllib.request.Request(ENDPOINT_VIVO, headers={
@@ -76,7 +96,7 @@ def cargar_vivo():
         return json.load(open(FIXTURE_VIVO))
 
 def cargar_roster():
-    """Roster del lote: 21 entradas asesor-NN (01-22 sin asesor-10)."""
+    """Roster del lote: 21 entradas asesor-NN (01-22 sin asesor-09)."""
     return dict(json.load(open(PLANTILLA))["P"])
 
 def permutacion_esperada(universo):
@@ -115,8 +135,7 @@ def t(nombre, cond, extra=""):
 
 # Valores prohibidos: logins y nombres reales del roster del publicador.
 # Se leen en tiempo de ejecución y NUNCA se imprimen (solo el conteo).
-prohibidos = [v for v in list(pub.ROSTER_RESPALDO.keys())
-              + list(pub.ROSTER_RESPALDO.values()) if v]
+prohibidos = cargar_prohibidos()
 
 # 1. Ningún login CRM ni nombre real en todo el JSON emitido
 texto = json.dumps(datos, ensure_ascii=False)
@@ -150,13 +169,13 @@ t("3 sin datos en el roster", len(sin) == 3, sin)
 t("agentes_sin_datos = permutación de los 3 sin datos",
   datos["extras"]["agentes_sin_datos"] == [esperado[lg][0] for lg in sin],
   datos["extras"]["agentes_sin_datos"])
-t("roster del lote tiene 21 entradas (01-22 sin asesor-10)",
-  len(roster) == 21 and "asesor-10" not in roster
-  and sorted(set("asesor-%02d" % i for i in range(1, 23)) - set(roster)) == ["asesor-10"],
+t("roster del lote tiene 21 entradas (01-22 sin asesor-09)",
+  len(roster) == 21 and "asesor-09" not in roster
+  and sorted(set("asesor-%02d" % i for i in range(1, 23)) - set(roster)) == ["asesor-09"],
   len(roster))
 cero_in = [a for a in vivo["por_asesor"] if a["dias_con_llamadas"] == 0]
-t("asesor-10 ausente del roster pero con datos (caso sin ELSE)",
-  "asesor-10" not in roster and len(cero_in) == 1
+t("asesor-09 ausente del roster pero con datos (caso sin ELSE)",
+  "asesor-09" not in roster and len(cero_in) == 1
   and any(a["login"] == esperado[cero_in[0]["login"]][0] for a in datos["por_asesor"]))
 
 # 3. Métricas intactas bajo el seudónimo + KPIs sin cambio
