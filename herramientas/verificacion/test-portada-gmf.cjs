@@ -6,7 +6,7 @@
 const fs = require('fs');
 const { launch, shutdown, newTarget, CDP, sleep } = require('./cdp-driver.cjs');
 
-const PORTADA = process.env.VERIF_PORTADA || 'https://vuneit450.github.io/portafolio/portafolio/gmf-portada/';
+const PORTADA = process.env.VERIF_PORTADA || 'https://vuneit450.github.io/portafolio/gmf-portada/';
 const d = JSON.parse(fs.readFileSync(process.env.VERIF_DATOS || 'gmf.json', 'utf8'));
 const g = d.gestores, t = d.totales;
 
