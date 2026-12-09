@@ -720,23 +720,23 @@ var SNAPSHOT = {
   asesores: 78,
   semana: { inicio: "2026-11-30", fin: "2026-12-06", etiqueta: "30 nov – 6 dic", asesores: 61, suma: 670 },
   apoyo: [
-    { nombre: "Asesor 71", ns: 19.0 }, { nombre: "Asesor 29", ns: 26.0 },
-    { nombre: "Lesly", ns: 26.7 }, { nombre: "Asesor 101", ns: 63.9 },
-    { nombre: "Asesor 98", ns: 72.7 }
+    { nombre: "Asesor 16", ns: 19.0 }, { nombre: "Asesor 47", ns: 26.0 },
+    { nombre: "Asesor 48", ns: 26.7 }, { nombre: "Asesor 30", ns: 63.9 },
+    { nombre: "Asesor 71", ns: 72.7 }
   ],
   mejores: [
-    { nombre: "Brisa", atendidas: 206, ns: 100.0 }, { nombre: "Jared", atendidas: 172, ns: 100.0 },
-    { nombre: "Asesor 102", atendidas: 61, ns: 100.0 }, { nombre: "Asesor 99", atendidas: 59, ns: 100.0 },
-    { nombre: "Salvador", atendidas: 53, ns: 100.0 }
+    { nombre: "Asesor 13", atendidas: 206, ns: 100.0 }, { nombre: "Asesor 34", atendidas: 172, ns: 100.0 },
+    { nombre: "Asesor 31", atendidas: 61, ns: 100.0 }, { nombre: "Asesor 05", atendidas: 59, ns: 100.0 },
+    { nombre: "Asesor 82", atendidas: 53, ns: 100.0 }
   ],
-  karen: { nombre: "Asesor 61", campana: "BRADESCARD ASISTENCIAS", atendidas: 564, demoradas: 43, ns: 92.4, tmo_seg: 385, asa_seg: 11, nps: -18.2, encuestas: 137, fcr: 37.4, fcrN: 115, ocupacion_pct: 41.0 },
-  stephanie: { nombre: "Asesor 75", campana: "CREDIAUTO", atendidas: 4, ns: 100.0 }
+  ejemplo_1: { nombre: "Asesor 42", campana: "BRADESCARD ASISTENCIAS", atendidas: 564, demoradas: 43, ns: 92.4, tmo_seg: 385, asa_seg: 11, nps: -18.2, encuestas: 137, fcr: 37.4, fcrN: 115, ocupacion_pct: 41.0 },
+  ejemplo_2: { nombre: "Asesor 83", campana: "CREDIAUTO", atendidas: 4, ns: 100.0 }
 };
 /* Alertas de respaldo (evaluación de misiones del 30 nov): solo se usan si el JSON
    en vivo no trae la fila. Nunca son cifras inventadas. */
 var ALERTAS_RESPALDO = {
   tmo_crediauto: 707, fcr_bradescard: 27.5, encuestas_coppel: 0,
-  asa_laura: 96, ns_laura: 26.0, asa_cristobal: 91, ns_cristobal: 19.0,
+  asa_apoyo_2: 96, ns_apoyo_2: 26.0, asa_apoyo_1: 91, ns_apoyo_1: 19.0,
   ns_bradescard: 89.8
 };
 
@@ -774,7 +774,7 @@ function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").rep
 function D(){ return state.data; }
 function stamp(){ return "Datos al " + fmtFecha(D().actualizadoISO) + (state.live ? " (en vivo)" : " (foto del 30 nov)"); }
 function shuffle(arr){ var a = arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
-function primerNombre(nombre){ var p = String(nombre||"").trim().split(/\s+/); return p.length ? p[0] : nombre; }
+function primerNombre(nombre){ var n = String(nombre||"").trim(); if(/^Asesor \d+$/.test(n)) return n; /* SANEAMIENTO (2026-12-08): el seudónimo «Asesor NN» va entero, no solo «Asesor» */ var p = n.split(/\s+/); return p.length ? p[0] : nombre; }
 
 /* ---------- datos en vivo ---------- */
 function adaptar(j){
@@ -837,7 +837,7 @@ function misionesAsesor(a){
 
 /* ---------- búsquedas ---------- */
 /* Palabras que no identifican a nadie (W1-A4): sin ellas, "qué es el ns" caía
-   en buscarAsesor porque "que" aparece en ENRIQUE, VAZQUEZ... (3 asesores) y
+   en buscarAsesor porque "que" aparece dentro de apellidos de varios asesores (3) y
    el chat devolvía la lista de asesores en vez de la definición del NS. */
 var STOPWORDS = ["que","como","cual","cuales","cuando","donde","quien","quienes","para","con","por","los","las","del","una","unos","unas","este","esta","estos","estas","eso","esa","esos","son","hay","mas","cada","sobre","entre","hasta","desde","sin","sus","mis","tus"];
 function buscarAsesor(q){
@@ -845,8 +845,8 @@ function buscarAsesor(q){
   if(!lista.length){
     var nq = norm(q);
     var atajos = [];
-    if("Asesor 61".indexOf(nq) >= 0 || nq.indexOf("karen") >= 0) atajos.push(SNAPSHOT.karen);
-    if("Asesor 75".indexOf(nq) >= 0 || nq.indexOf("stephanie") >= 0) atajos.push(SNAPSHOT.stephanie);
+    if("asesor 42".indexOf(nq) >= 0 || nq.indexOf("asesor 42") >= 0) atajos.push(SNAPSHOT.ejemplo_1);
+    if("asesor 83".indexOf(nq) >= 0 || nq.indexOf("asesor 83") >= 0) atajos.push(SNAPSHOT.ejemplo_2);
     return atajos;
   }
   var nq2 = norm(q);
@@ -885,7 +885,7 @@ function carteraDatos(nombre){
 function topAsesores(n){
   var lista = (D().por_asesor || []).slice().sort(function(a,b){ return (b.atendidas||0)-(a.atendidas||0); });
   if(lista.length) return lista.slice(0, n);
-  return [SNAPSHOT.karen, SNAPSHOT.stephanie].slice(0, n);
+  return [SNAPSHOT.ejemplo_1, SNAPSHOT.ejemplo_2].slice(0, n);
 }
 
 /* ---------- respuestas ---------- */
@@ -949,7 +949,7 @@ function listaMejores(){
 
 /* «Qué hay que mejorar» y «qué misiones hay» en vivo con el guard NS ≥20
    (2026-12-01): antes traían las cifras fijas de la EVALUACIÓN del 30 nov
-   (TMO CREDIAUTO 16/17, FCR BRADESCARD 3/29, Laura/Cristóbal ASA 96/91 s,
+   (TMO CREDIAUTO 16/17, FCR BRADESCARD 3/29, ASA 96/91 s de los dos con NS más bajo,
    cumplimiento 71,9% mensual / 46,9% semanal). En modo foto se sigue
    sirviendo ese texto del 30 nov (es la foto); en vivo se calcula. */
 function loPrimero(){
@@ -1038,7 +1038,7 @@ function responder(pregunta){
   if(q.indexOf("quien eres") >= 0 || q.indexOf("que eres") >= 0 || q === "bino" || q.indexOf("tu nombre") >= 0)
     return "Soy <b>Bino</b>, el asistente del proyecto INTER ATC. Respondo con los datos del tablero (en vivo cuando hay conexión; si no, con la última foto). Si no sé algo, te digo dónde verlo.";
   if(q.indexOf("que puedes") >= 0 || q.indexOf("que sabes") >= 0 || q.indexOf("ayuda") >= 0 || q === "ayuda" || q.indexOf("que haces") >= 0)
-    return "Puedo contarte:\n• El <b>NS</b> y las llamadas del mes\n• Cada <b>cartera</b> (Asistencias, Coppel, Crediauto, Bradescard…)\n• Cada <b>asesor</b> por nombre (ej. Karen, Stephanie)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso 3D</b> y qué hay en cada vista\n• Cómo es el <b>examen</b> con Bino (5 preguntas, 5/5 para entrar)\n• Qué significa cada indicador (NS, TMO, ASA, NPS, FCR)";
+    return "Puedo contarte:\n• El <b>NS</b> y las llamadas del mes\n• Cada <b>cartera</b> (Asistencias, Coppel, Crediauto, Bradescard…)\n• Cada <b>asesor</b> por nombre (ej. Asesor 42, Asesor 83)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso 3D</b> y qué hay en cada vista\n• Cómo es el <b>examen</b> con Bino (5 preguntas, 5/5 para entrar)\n• Qué significa cada indicador (NS, TMO, ASA, NPS, FCR)";
   if(q.indexOf("gracias") >= 0) return "De nada. Aquí estoy para lo que necesites del tablero.";
   if(q.indexOf("adios") >= 0 || q.indexOf("hasta luego") >= 0 || q.indexOf("chao") >= 0) return "Nos vemos. Si te surge una duda del tablero, aquí estoy.";
   /* El examen es formal (modal con identidad): el chat NUNCA examina, ni
@@ -1053,7 +1053,7 @@ function responder(pregunta){
     || q.indexOf("abrir el tablero") >= 0 || q.indexOf("abro el tablero") >= 0)
     return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 5 tarjetas de vista</b> (Dirección, Operación, Asesores, Análisis o Piso 3D) y te pide tu nombre. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
 
-  /* nombres de asesor y de cartera van primero: "NS de Karen" habla de Karen */
+  /* nombres de asesor y de cartera van primero: "NS de Asesor 42" habla de Asesor 42 */
   var ases = buscarAsesor(q);
   if(ases && ases.length === 1) return fichaAsesor(ases[0]);
   if(ases && ases.length > 1){
@@ -1086,7 +1086,7 @@ function responder(pregunta){
 
   if(q.indexOf("mejorar") >= 0 || q.indexOf("acciones") >= 0 || q.indexOf("que hacer") >= 0 || q.indexOf("como mejorar") >= 0 || q.indexOf("que falta") >= 0){
     /* Foto: el texto del 30 nov es correcto para la foto. En vivo: cálculo. */
-    if(!state.live) return "<b>Lo primero para operación:</b>\n1. <b>Bajar el TMO de CREDIAUTO</b> (16 de 17 asesores fallan; TMO de campaña 11 min 47 s).\n2. <b>FCR de BRADESCARD</b> (solo 3 de 29 pasan, 10.3%).\n3. <b>Encuestas en COPPEL VIDA</b> (0 en todo noviembre; 11 asesores sin FCR ni NPS).\n4. <b>Laura (ASA 1 min 36 s, NS 26%) y Cristóbal (ASA 1 min 31 s, NS 19%)</b>: entre los dos suman 165 de las 1,402 demoradas.\nEvaluación del 30 nov.";
+    if(!state.live) return "<b>Lo primero para operación:</b>\n1. <b>Bajar el TMO de CREDIAUTO</b> (16 de 17 asesores fallan; TMO de campaña 11 min 47 s).\n2. <b>FCR de BRADESCARD</b> (solo 3 de 29 pasan, 10.3%).\n3. <b>Encuestas en COPPEL VIDA</b> (0 en todo noviembre; 11 asesores sin FCR ni NPS).\n4. <b>Asesor 47 (ASA 1 min 36 s, NS 26%) y Asesor 16 (ASA 1 min 31 s, NS 19%)</b>: entre los dos suman 165 de las 1,402 demoradas.\nEvaluación del 30 nov.";
     return "<b>Lo primero para operación (en vivo):</b>\n" + loPrimero();
   }
   if(q.indexOf("apoyo") >= 0 || q.indexOf("necesita") >= 0 || q.indexOf("peor") >= 0 || q.indexOf("peores") >= 0 || q.indexOf("rezag") >= 0 || q.indexOf("atrasad") >= 0 || q.indexOf("critic") >= 0 || q.indexOf("ayudar") >= 0) return listaApoyo();
@@ -1150,7 +1150,7 @@ function responder(pregunta){
   if(q.indexOf("cartera") >= 0 || q.indexOf("campana") >= 0)
     return "Las carteras del tablero son: <b>Asistencias, Coppel Vida, Crediauto, Bradescard (Asistencias y Seguros), Empleados, Liverpool, Liverpool GMM, Lala, Jac, Suzuki, Moderna y Bimbo</b>. Escríbeme una por nombre y te doy sus números.";
   if(q.indexOf("asesor") >= 0)
-    return "Hay <b>" + fmtInt(d.asesores || 78) + " asesores</b> con llamadas en " + MES_TXT + ". Escríbeme un nombre (ej. Karen, Stephanie) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
+    return "Hay <b>" + fmtInt(d.asesores || 78) + " asesores</b> con llamadas en " + MES_TXT + ". Escríbeme un nombre (ej. Asesor 42, Asesor 83) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
 
   return "No tengo ese dato en el tablero. Puedo contarte del <b>NS</b>, las <b>llamadas</b>, las <b>carteras</b>, los <b>asesores</b>, las <b>misiones</b> o el <b>piso 3D</b>. Prueba con una de esas.";
 }
@@ -1535,9 +1535,9 @@ function candidatasExamen(){
       [fmtPct1(50), fmtPct1(e.fcr != null ? e.fcr : 59.6), fmtPct1(ALERTAS_RESPALDO.fcr_bradescard + 20)]);
     q(85, "encuestas-0-foto:COPEL VIDA", "global", "¿Qué cartera lleva 0 encuestas en " + mesNombre + "?",
       "COPPEL VIDA", ["BRADESCARD ASISTENCIAS", "CREDIAUTO", "LIVERPOOL"]);
-    q(80, "asa-foto:Laura", "apoyo", "¿Cuánto tarda Laura en contestar (ASA)?",
-      ALERTAS_RESPALDO.asa_laura + " s",
-      [(e.asa_seg != null ? e.asa_seg : 11) + " s", ALERTAS_RESPALDO.asa_cristobal + " s", "20 s"]);
+    q(80, "asa-foto:apoyo-2", "apoyo", "¿Cuánto tarda Asesor 47 en contestar (ASA)?",
+      ALERTAS_RESPALDO.asa_apoyo_2 + " s",
+      [(e.asa_seg != null ? e.asa_seg : 11) + " s", ALERTAS_RESPALDO.asa_apoyo_1 + " s", "20 s"]);
   }
   /* Globales (relleno, menor peso) — mismos pesos y valores que siempre */
   q(50, "ns-global", "global", "¿Cuál es el NS de " + mesNombre + "?", fmtPct1(ns),
@@ -1960,12 +1960,12 @@ function graficoPregunta(p){
       var tituloAp = "NS más bajo por asesor · " + mesNombre + (candAp.chica ? " (muestra chica)" : candAp.foto ? " (foto del 30 nov)" : "");
       var hAp = "";
       if(p.clave && p.clave.indexOf("asa-foto") === 0){
-        /* La pregunta es el ASA de Laura: la lista de NS no la responde;
+        /* La pregunta es el ASA del segundo asesor de apoyo: la lista de NS no la responde;
            va la tarjeta con su ASA de respaldo. */
-        var laura = null;
-        (SNAPSHOT.apoyo || []).forEach(function(a){ if(a.ns === ALERTAS_RESPALDO.ns_laura) laura = a; });
+        var asesorAsa = null;
+        (SNAPSHOT.apoyo || []).forEach(function(a){ if(a.ns === ALERTAS_RESPALDO.ns_apoyo_2) asesorAsa = a; });
         hAp += "<div class='ex-gtit'>ASA · " + esc(mesNombre) + " (foto del 30 nov)</div>" +
-          tarjetaHtml("ASA · " + (laura ? laura.nombre : "Laura"), ALERTAS_RESPALDO.asa_laura + " s", "espera media para contestar · foto del 30 nov");
+          tarjetaHtml("ASA · " + (asesorAsa ? asesorAsa.nombre : "Asesor"), ALERTAS_RESPALDO.asa_apoyo_2 + " s", "espera media para contestar · foto del 30 nov");
       }
       hAp += barras(tituloAp,
         listaAp.map(function(a){ return {et: a.nombre, v: a.ns, txt: fmtPct1(a.ns)}; }), 0, 100, "pct1");
@@ -2211,7 +2211,7 @@ function lanzarExamen(forzado){
       "Hay que sacar 5/5. Tienes 2 intentos por día: el primero es en frío, el segundo ya te deja ver el gráfico. " +
       "Primero dime tu nombre completo: los objetos web de Tableau no me pasan quién eres, así que te lo pregunto yo.</p>" +
       "<label for='ex-nombre'>Tu nombre completo</label>" +
-      "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Asesor 61' autocomplete='off'>" +
+      "<input type='text' id='ex-nombre' maxlength='80' placeholder='Ej. Asesor 42' autocomplete='off'>" +
       "<div class='ex-err' id='ex-err'>Escribe tu nombre para empezar.</div>" +
       "<button class='ex-btn' type='button' id='ex-empezar'>Empezar el examen</button>";
     var input = $("ex-nombre");
@@ -2636,11 +2636,8 @@ function calcularAlertas(){
   function asesoresDe(campana){
     return pa.filter(function(a){ return norm(a.campana_dominante || "") === norm(campana); });
   }
-  function asesorPorNombre(frag){
-    var n = norm(frag);
-    for(var i=0;i<pa.length;i++) if(norm(pa[i].nombre||"").indexOf(n) >= 0) return pa[i];
-    return null;
-  }
+  /* Búsqueda por nombre real retirada: la búsqueda por nombre se sustituyó
+     por los dos asesores de apoyo (ver bloque ASA abajo). */
   var cr = cart("CREDIAUTO");
   var tmoCr = tmoDe(cr); if(tmoCr == null && !state.live) tmoCr = ALERTAS_RESPALDO.tmo_crediauto;
   if(tmoCr != null && tmoCr > 600){
@@ -2661,18 +2658,22 @@ function calcularAlertas(){
   var encCv = cv ? cv.encuestas : null; if(encCv == null && !state.live) encCv = ALERTAS_RESPALDO.encuestas_coppel;
   if(encCv === 0) out.push({id:"enc-coppel", target:"m-encuestas",
     texto:"¡Ojo! COPPEL VIDA lleva 0 encuestas en todo el mes. Sin encuesta no hay FCR ni NPS."});
-  var la = asesorPorNombre("Asesor 29");
-  var asaLa = la ? la.asa_seg : null; if(asaLa == null && !state.live) asaLa = ALERTAS_RESPALDO.asa_laura;
-  var nsLa = la ? la.ns : null; if(nsLa == null && !state.live) nsLa = ALERTAS_RESPALDO.ns_laura;
-  if(asaLa != null && asaLa > 20) out.push({id:"asa-laura", target:"m-asa",
-    texto:"¡Ojo! Laura tarda " + asaLa + " s en contestar (NS " + fmtPct1(nsLa) + "). Acompáñala esta semana."});
-  var cr2 = asesorPorNombre("Asesor 71");
-  var asaCr = cr2 ? cr2.asa_seg : null; if(asaCr == null && !state.live) asaCr = ALERTAS_RESPALDO.asa_cristobal;
-  var nsCr = cr2 ? cr2.ns : null; if(nsCr == null && !state.live) nsCr = ALERTAS_RESPALDO.ns_cristobal;
+  /* Los dos con NS más bajo (candidatosApoyo): en la foto son los dos de la
+     evaluación del 30 nov; en vivo, los dos que más apoyo necesitan ahora.
+     En foto no traen asa_seg ni demoradas y se usa el respaldo. */
+  var apoyoTop2 = (typeof candidatosApoyo === "function") ? candidatosApoyo().lista.slice(0, 2) : [];
+  var la = apoyoTop2.length > 1 ? apoyoTop2[1] : null;
+  var asaLa = la ? la.asa_seg : null; if(asaLa == null && !state.live) asaLa = ALERTAS_RESPALDO.asa_apoyo_2;
+  var nsLa = la ? la.ns : null; if(nsLa == null && !state.live) nsLa = ALERTAS_RESPALDO.ns_apoyo_2;
+  if(asaLa != null && asaLa > 20) out.push({id:"asa-apoyo-2", target:"m-asa",
+    texto:"¡Ojo! " + (la ? la.nombre : "Asesor") + " tarda " + asaLa + " s en contestar (NS " + fmtPct1(nsLa) + "). Acompáñale esta semana."});
+  var cr2 = apoyoTop2.length > 0 ? apoyoTop2[0] : null;
+  var asaCr = cr2 ? cr2.asa_seg : null; if(asaCr == null && !state.live) asaCr = ALERTAS_RESPALDO.asa_apoyo_1;
+  var nsCr = cr2 ? cr2.ns : null; if(nsCr == null && !state.live) nsCr = ALERTAS_RESPALDO.ns_apoyo_1;
   if(asaCr != null && asaCr > 20){
     var demSuma = (la && la.demoradas != null && cr2 && cr2.demoradas != null) ? (la.demoradas + cr2.demoradas) : null;
-    out.push({id:"asa-cristobal", target:"m-asa",
-      texto:"¡Ojo! Cristóbal tarda " + asaCr + " s en contestar (NS " + fmtPct1(nsCr) + "). " + (demSuma != null ? "Entre los dos suman " + fmtInt(demSuma) + " demoradas." : "Entre los dos suman 165 demoradas.")});
+    out.push({id:"asa-apoyo-1", target:"m-asa",
+      texto:"¡Ojo! " + (cr2 ? cr2.nombre : "Asesor") + " tarda " + asaCr + " s en contestar (NS " + fmtPct1(nsCr) + "). " + (demSuma != null ? "Entre los dos suman " + fmtInt(demSuma) + " demoradas." : "Entre los dos suman 165 demoradas.")});
   }
   var nsBa = ba ? ba.ns : null; if(nsBa == null && !state.live) nsBa = ALERTAS_RESPALDO.ns_bradescard;
   if(nsBa != null && nsBa < 90){
@@ -3268,20 +3269,20 @@ function runSelfTest(){
        vigente (vivo o foto) en el momento del check, para que el self-test no
        se vuelva a pudrir con cada publicación. La comparación es sin
        acentos/mayúsculas porque el vivo trae los nombres en mayúsculas
-       ("SAMUEL...") y la foto en título ("Cristóbal..."). "qué es el ns"
+       y la foto trae seudónimos en título ("Asesor NN"...). "qué es el ns"
        sigue esperando "demoradas": la definición no es un dato; su fallo era
        de enrutado (buscarAsesor tragaba "que") y se arregló con STOPWORDS. */
     function peorApoyo(){
       /* La misma cascada que listaApoyo (2026-12-01): con 20+, sin guard
          con «muestra chica», o la foto del 30 nov. */
       var c = candidatosApoyo();
-      return c.lista.length ? primerNombre(c.lista[0].nombre) : "";
+      return c.lista.length ? c.lista[0].nombre : "";
     }
     var pruebas = [
       ["hola", "Bino"],
       ["cómo va el ns", function(){ return fmtPct1(D().kpis.ns).replace("%", ""); }],
       ["quién necesita apoyo", peorApoyo],
-      ["karen", "Asesor 61"],
+      ["asesor 42", function(){ return state.live ? "Hay" : "Asesor 42"; }],
       ["qué es el ns", "demoradas"],
       ["bradescard", "BRADESCARD"],
       ["qué misiones hay", "7 misiones"],
