@@ -3,15 +3,19 @@
 estado de Agent Activity, para que las salas (baño, comedor, capacitación) y los
 cuadrantes de auxiliares respondan al PERIODO elegido, no solo al día cargado.
 
-  L[login][dia] = [bano_min, bano_n, comida_min, comida_n, pausa_min, pausa_n,
+  L[fnv8][dia] = [bano_min, bano_n, comida_min, comida_n, pausa_min, pausa_n,
                    cap_min, cap_n, llamada_min, libre_min, trabajo_min]
-  H[login][dia] = [entrada_min, salida_min]   (minuto del día; para el kárdex)
+  H[fnv8][dia] = [entrada_min, salida_min]   (minuto del día; para el kárdex)
+
+  fnv8 = FNV-1a 32-bit del prefijo del login en minúsculas (parte antes de @),
+  en hex minúsculas con ceros a 8 — el mismo esquema que plantilla.json y que
+  el JSON vivo de INTER ATC. El login NUNCA se guarda como clave.
 
 Uso: TABLEAU_* en el entorno →  python3 auxiliares.py datos/auxiliares.json
 """
 import json, os, sys, urllib.request, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
-from actividad import post, estado, DS
+from actividad import post, estado, DS, fnv8
 
 def main(salida):
     srv = os.environ['TABLEAU_SERVER'].rstrip('/');  srv = srv if srv.startswith('http') else 'https://' + srv
@@ -30,13 +34,14 @@ def main(salida):
     L, dias = {}, set()
     for r in filas:
         lg = (r.get('login_id') or '').lower()
-        if lg not in piso: continue
+        # el JSON vivo trae el login crudo o ya el seudónimo fnv8: aceptar ambas
+        if lg not in piso and fnv8(lg) not in piso: continue
         e = estado(r['activity'], r.get('detail') or '')
         if not e: continue
         try: d = dt.datetime.strptime(r['dia'], '%b %d %Y %I:%M%p').date().isoformat()
         except ValueError: d = r['dia'][:10]
         dias.add(d)
-        v = L.setdefault(lg, {}).setdefault(d, [0] * 11)
+        v = L.setdefault(fnv8(lg), {}).setdefault(d, [0] * 11)
         m = float(r['seg'] or 0) / 60
         if e in POS: v[POS[e]] += m; v[POS[e] + 1] += int(r['n'] or 0)
         elif e == 'llamada': v[8] += m
@@ -52,10 +57,10 @@ def main(salida):
     H = {}
     for r in post(srv + '/api/v1/vizql-data-service/query-datasource', q2, tok).get('data', []):
         lg = (r.get('login_id') or '').lower()
-        if lg not in piso or r.get('ini') is None: continue
+        if (lg not in piso and fnv8(lg) not in piso) or r.get('ini') is None: continue
         try: d = dt.datetime.strptime(r['dia'], '%b %d %Y %I:%M%p').date().isoformat()
         except ValueError: d = r['dia'][:10]
-        H.setdefault(lg, {})[d] = [int(r['ini']), int(round(min(float(r['fin']), 1440)))]
+        H.setdefault(fnv8(lg), {})[d] = [int(r['ini']), int(round(min(float(r['fin']), 1440)))]
     for lg in L:
         for d in L[lg]: L[lg][d] = [round(x, 1) if i not in (1, 3, 5, 7) else x for i, x in enumerate(L[lg][d])]
     json.dump({'fuente': 'Agent Activity (inter_agent_activity)', 'zona': 'America/Mexico_City (UTC-6)',
