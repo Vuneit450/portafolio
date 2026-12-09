@@ -7,7 +7,7 @@ const { launch, shutdown, newTarget, CDP, sleep } = require('./cdp-driver.cjs');
   await cdp.openPromise;
   await cdp.enableCollectors();
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 960, height: 600, deviceScaleFactor: 1, mobile: false });
-  await cdp.nav(process.env.VERIF_PISO_URL || 'https://vuneit450.github.io/portafolio/portafolio/piso-3d-gmf/');
+  await cdp.nav(process.env.VERIF_PISO_URL || 'https://vuneit450.github.io/portafolio/piso-3d-gmf/');
   for (let i = 0; i < 12; i++) {
     await sleep(5000);
     let s;

@@ -6,7 +6,7 @@
 const fs = require('fs');
 const { launch, shutdown, newTarget, CDP, sleep } = require('./cdp-driver.cjs');
 
-const PISO = process.env.VERIF_PISO_URL || 'https://vuneit450.github.io/portafolio/portafolio/piso-3d-gmf/';
+const PISO = process.env.VERIF_PISO_URL || 'https://vuneit450.github.io/portafolio/piso-3d-gmf/';
 const d = JSON.parse(fs.readFileSync(process.env.VERIF_DATOS || 'gmf.json', 'utf8'));
 const g = d.gestores, t = d.totales;
 

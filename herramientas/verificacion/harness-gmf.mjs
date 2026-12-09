@@ -145,7 +145,7 @@ for (const vp of [{ w: 1440, h: 900, name: '1440' }, { w: 390, h: 844, name: '39
   page.on('console', (m) => { if (m.type() === 'error') S.errores.push('console-error: ' + m.text().slice(0, 300)); });
   page.on('requestfailed', (r) => S.fallosRed.push(r.url().slice(0, 140) + ' :: ' + (r.failure() || {}).errorText));
   page.on('response', (r) => { if (r.status() >= 400) S.fallosRed.push(r.status() + ' ' + r.url().slice(0, 140)); });
-  await page.goto('https://vuneit450.github.io/portafolio/portafolio/gmf-portada/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto('https://vuneit450.github.io/portafolio/gmf-portada/', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.__gmfVivo && window.__gmfVivo.estado !== 'pendiente', { timeout: 30000 });
   await sleep(3000);
   const estado = await page.evaluate(() => ({ vivo: window.__gmfVivo, portada: window.__gmfPortada ? { vivo: window.__gmfPortada.vivo, stale: window.__gmfPortada.stale } : null }));
@@ -287,7 +287,7 @@ for (const vp of [{ w: 1440, h: 900, name: '1440' }, { w: 390, h: 844, name: '39
   page.on('console', (m) => { if (m.type() === 'error') S.errores.push('console-error: ' + m.text().slice(0, 300)); });
   page.on('requestfailed', (r) => S.fallosRed.push(r.url().slice(0, 140) + ' :: ' + (r.failure() || {}).errorText));
   page.on('response', (r) => { if (r.status() >= 400) S.fallosRed.push(r.status() + ' ' + r.url().slice(0, 140)); });
-  await page.goto('https://vuneit450.github.io/portafolio/portafolio/piso-3d-gmf/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto('https://vuneit450.github.io/portafolio/piso-3d-gmf/', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.__gmfVivo && window.__gmfVivo.estado !== 'pendiente', { timeout: 30000 });
   await sleep(3000);
   const estado = await page.evaluate(() => ({ vivo: window.__gmfVivo, modo: window.__modoEscena ? window.__modoEscena() : 'sin-hook' }));
