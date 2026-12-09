@@ -2,19 +2,19 @@
 // Solo verificación: sin navegador, sin POST, sin intentos.
 // Uso: node verificar-modulo.cjs
 // Env: VERIF_MODULO (ruta al examen-*.js), VERIF_DATOS (JSON vivo), VERIF_VERSION.
-// Insumos documentados (60/60): módulo 1.1.1
+// Insumos documentados (59/59): módulo 1.3.3
 //   ~/workspace/arreglos-tiktok/stage/portafolio/examen-tiktok/examen-tiktok.js
 // y fixture ANONIMIZADO del sello 2026-12-02T00:54:18-06:00
 //   ~/workspace/arreglos-tiktok/verificacion2/tiktok-vivo-anonimizado.json
 // (mismos números que tiktok-vivo.json; identidades mapeadas a «Asesor NN» /
 // «asesor-NN» por join 1:1 de métricas contra el vivo actual; el top de
-// efectividad es «Asesor 18» (ex-14) bajo la numeración NUEVA, publicada el
-// 8 dic 2026 — re-derivado contra el JSON vivo fresco (sello 2026-12-08T12:27:30-06:00):
+// efectividad es «Asesor 01» (ex-14) bajo la numeración NUEVA, publicada el
+// 9 dic 2026 — re-derivado contra el JSON vivo fresco (sello 2026-12-09T08:41:32-06:00):
 // 79,0 %, 154 promesas, canales BNPL M1 + PL M1. Sin PII real en este archivo ni en el fixture.
 // Corrida canónica:
 //   VERIF_MODULO=$HOME/workspace/arreglos-tiktok/stage/portafolio/examen-tiktok/examen-tiktok.js \
 //   VERIF_DATOS=$HOME/workspace/arreglos-tiktok/verificacion2/tiktok-vivo-anonimizado.json \
-//   node verificar-modulo.cjs   # -> MODULO2: 60 PASS, 0 FAIL
+//   node verificar-modulo.cjs   # -> MODULO2: 59 PASS, 0 FAIL
 const fs = require('fs');
 const MODULO = process.env.VERIF_MODULO || path.resolve('examen-tiktok.js');
 const M = require(MODULO);
@@ -35,8 +35,8 @@ check('efectos: anillo-progreso 2, escalonado 5, resorte-barra 3, meta-pulso 2, 
   JSON.stringify(ef));
 check('cero alias viejos (resorte/meta/serie como efecto)',
   !pool.some(p => ['resorte', 'meta', 'serie', 'serie-diaria'].includes(p.grafico && p.grafico.efecto)));
-check('VERSION ' + (process.env.VERIF_VERSION || '1.1.1'), M.VERSION === (process.env.VERIF_VERSION || '1.1.1'), M.VERSION);
-check('metaCerca 20', M.REGLAS.metaCerca === 20, M.REGLAS.metaCerca);
+check('VERSION ' + (process.env.VERIF_VERSION || '1.3.3'), M.VERSION === (process.env.VERIF_VERSION || '1.3.3'), M.VERSION);
+check('metaCerca 80', M.REGLAS.metaCerca === 80, M.REGLAS.metaCerca);
 // --- serie ---
 const serie = pool.find(p => p.id === 'serie-diaria-top');
 check('pregunta serie-diaria-top existe', !!serie);
@@ -83,37 +83,37 @@ check('fmtDia 6 oct 2026', M.fmtDia('2026-10-06') === '6 oct 2026', M.fmtDia('20
 // (tiktok-vivo-anonimizado.json, sello 2026-12-02) y el resolver del módulo
 // resuelve por tokens del seudónimo y por login anonimizado. Sin nombres
 // reales ni logins del CRM en este archivo.
-// NOTA: «Asesor 18» (ex-14), «Asesor 16» (ex-01) y «Asesor 13» (ex-04) refieren a
-// la numeración NUEVA (renumeración publicada 8 dic 2026); casos re-derivados
-// contra el JSON vivo fresco (sello 2026-12-08T12:27:30-06:00).
+// NOTA: «Asesor 01» (ex-14), «Asesor 04» (ex-01) y «Asesor 14» (ex-04) refieren a
+// la numeración NUEVA (renumeración publicada 9 dic 2026); casos re-derivados
+// contra el JSON vivo fresco (sello 2026-12-09T08:41:32-06:00).
 function r(n, c) { return M.resolverIdentidad(n, c, datos); }
 let t;
-t = r('Asesor 18'); check('Asesor 18: encontrada+ambigua 2 opciones', t.encontrada && t.ambigua && (t.opciones || t.canales) && (t.opciones || t.canales).length === 2, JSON.stringify(t));
-t = r('Asesor 16'); check('Asesor 16: encontrada+ambigua 2 opciones', t.encontrada && t.ambigua && (t.opciones || t.canales) && (t.opciones || t.canales).length === 2, JSON.stringify(t));
-t = r('Asesor 13'); check('Asesor 13: encontrada, 1 canal, no ambigua', t.encontrada && !t.ambigua && t.nombre && t.nombre.indexOf('Asesor 13') === 0, JSON.stringify(t));
-t = r('Asesor 18', 'PL M1'); check('seudónimo + canal válido: única, clave con canal', t.encontrada && !t.ambigua && t.canal === 'PL M1' && String(t.clave).indexOf('pl m1') >= 0, JSON.stringify(t));
-t = r('Asesor 18', 'BNPL M2'); check('canal inválido: canalValido false, canal null, clave SIN canal', t.canalValido === false && (t.canal === null || t.canal === undefined) && String(t.clave).indexOf('bnpl') < 0, JSON.stringify(t));
+t = r('Asesor 01'); check('Asesor 01: encontrada+ambigua 2 opciones', t.encontrada && t.ambigua && (t.opciones || t.canales) && (t.opciones || t.canales).length === 2, JSON.stringify(t));
+t = r('Asesor 04'); check('Asesor 04: encontrada+ambigua 2 opciones', t.encontrada && t.ambigua && (t.opciones || t.canales) && (t.opciones || t.canales).length === 2, JSON.stringify(t));
+t = r('Asesor 14'); check('Asesor 14: encontrada, 1 canal, no ambigua', t.encontrada && !t.ambigua && t.nombre && t.nombre.indexOf('Asesor 14') === 0, JSON.stringify(t));
+t = r('Asesor 01', 'PL M1'); check('seudónimo + canal válido: única, clave con canal', t.encontrada && !t.ambigua && t.canal === 'PL M1' && String(t.clave).indexOf('pl m1') >= 0, JSON.stringify(t));
+t = r('Asesor 01', 'BNPL M2'); check('canal inválido: canalValido false, canal null, clave SIN canal', t.canalValido === false && (t.canal === null || t.canal === undefined) && String(t.clave).indexOf('bnpl') < 0, JSON.stringify(t));
 t = r('Asesor'); check('Asesor (1 token, 19 personas): multiPersona, encontrada false', t.encontrada === false && t.multiPersona === true && t.personas && t.personas.length === 19, JSON.stringify(t));
-t = r('13'); check('13 (1 token numérico): resuelve Asesor 18, encontrada+ambigua', t.encontrada && t.ambigua && t.nombre === 'Asesor 18', JSON.stringify(t));
+t = r('03'); check('03 (1 token numérico): resuelve Asesor 01, encontrada+ambigua', t.encontrada && t.ambigua && t.nombre === 'Asesor 01', JSON.stringify(t));
 t = r('Asesor 99'); check('Asesor 99: no encontrada', t.encontrada === false, JSON.stringify(t));
-t = r('asesor-18'); check('login asesor-18: encontrada', t.encontrada === true, JSON.stringify(t));
+t = r('asesor-01'); check('login asesor-01: encontrada', t.encontrada === true, JSON.stringify(t));
 t = r('Persona Inexistente Xyz'); check('inexistente: no encontrada', t.encontrada === false, JSON.stringify(t));
-// --- rondas con el sello vivo (día 2, par) ---
+// --- rondas con el sello vivo (día 9, impar) ---
 const r1 = M.generarPreguntas(datos);
 check('ronda 1: 5 preguntas', r1.length === 5, r1.length);
 check('ronda 1: las 5 primarias en orden', JSON.stringify(r1.map(p => p.id)) === JSON.stringify(['cumplimiento-equipo', 'canal-mas-llamadas', 'asesor-top-llamadas', 'monto-recuperado', 'mision-cerca-meta']),
   JSON.stringify(r1.map(p => p.id)));
 const claves1 = {}; r1.forEach(p => { claves1[p.clave] = true; });
 const r2 = M.generarPreguntas(datos, claves1);
-console.log('R2 sello vivo (día 2, par):', JSON.stringify(r2.map(p => p.id)), 'efectos:', JSON.stringify(r2.map(p => p.grafico && p.grafico.efecto)));
+console.log('R2 sello vivo (día 9, impar):', JSON.stringify(r2.map(p => p.id)), 'efectos:', JSON.stringify(r2.map(p => p.grafico && p.grafico.efecto)));
 check('ronda 2 sello vivo: 5 nuevas sin repetir', r2.length === 5 && r2.every(p => !claves1[p.clave]), JSON.stringify(r2.map(p => p.id)));
 check('ronda 2 sello vivo: incluye serie-diaria-top', r2.some(p => p.id === 'serie-diaria-top'), JSON.stringify(r2.map(p => p.id)));
 check('ronda 2 sello vivo: incluye asesor-top-efectividad (resorte-barra)', r2.some(p => p.id === 'asesor-top-efectividad'), JSON.stringify(r2.map(p => p.id)));
 check('ronda 2 sello vivo: los 5 efectos presentes', ['anillo-progreso', 'escalonado', 'resorte-barra', 'meta-pulso', 'acumulado-periodo'].every(e => r2.some(p => p.grafico && p.grafico.efecto === e)),
   JSON.stringify(r2.map(p => p.grafico && p.grafico.efecto)));
 check('ronda 2 sello vivo: todas con gráfico soloIntento2', r2.every(p => p.grafico && p.grafico.soloIntento2 === true));
-check('ronda 2 sello vivo: día par → efectividad-promesas presente, bnpl-m2 fuera',
-  r2.some(p => p.id === 'efectividad-promesas') && !r2.some(p => p.id === 'bnpl-m2-casi-muerto'), JSON.stringify(r2.map(p => p.id)));
+check('ronda 2 sello vivo: día impar → bnpl-m2 presente, efectividad-promesas fuera',
+  !r2.some(p => p.id === 'efectividad-promesas') && r2.some(p => p.id === 'bnpl-m2-casi-muerto'), JSON.stringify(r2.map(p => p.id)));
 check('ronda 2 sello vivo: dias-con-llamadas fuera (por diseño)', !r2.some(p => p.id === 'dias-con-llamadas'), JSON.stringify(r2.map(p => p.id)));
 // --- simulación por días de sello 1..28 ---
 let serieN = 0, ateN = 0, fx5N = 0, dclN = 0, epN = 0, bnplN = 0, r1ok = 0, r2ok = 0;
@@ -144,8 +144,8 @@ check('simulación 28 días: bnpl-m2 14/28 (días impares)', bnplN === 14, 'bnpl
 check('simulación 28 días: R1 intacta 28/28', r1ok === 28, 'r1=' + r1ok);
 check('simulación 28 días: R2 válida 28/28', r2ok === 28, 'r2=' + r2ok);
 // --- correctas R1+R2 (sello vivo) verificadas ---
-const esperadas = { 'cumplimiento-equipo': '60,6 %', 'canal-mas-llamadas': '513.880', 'monto-recuperado': '$4.612.942,86', 'mision-cerca-meta': '13',
-  'porcentaje-conexion': '3,2 %', 'efectividad-promesas': '44,8 %', 'meta-diaria': '4.000', 'asesor-top-efectividad': 'Asesor 18', 'serie-diaria-top': '6 oct 2026' };
+const esperadas = { 'cumplimiento-equipo': '63,9 %', 'canal-mas-llamadas': '513.880', 'monto-recuperado': '$4.612.942,86', 'mision-cerca-meta': '2',
+  'porcentaje-conexion': '3,2 %', 'efectividad-promesas': '44,8 %', 'meta-diaria': '4.000', 'asesor-top-efectividad': 'Asesor 01', 'serie-diaria-top': '6 oct 2026' };
 [...r1, ...r2].forEach(p => {
   const esp = esperadas[p.id];
   if (esp) check('correcta ' + p.id + ' = ' + esp, p.opciones[p.correcta] === esp, JSON.stringify(p.opciones[p.correcta]));
