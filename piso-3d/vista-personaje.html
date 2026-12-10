@@ -946,7 +946,7 @@ function legacyDe(id){for(var i=0;i<OBJETOS.length;i++)if(OBJETOS[i].id===id)ret
 var LEGACY_ACC=['audif','gorra','lentes','capa','corona'];
 </script>
 <script>
-/* --- VIVO L2807-2830 + L2859-2860: codec AV3-/AV2- y codigoAcceso (literales) --- */
+/* --- VIVO L2807-2830 + L2859-2860: codec AV3-/AV2- (literales) --- */
 function codCompras(c){c=c||[];var m=0;OBJETOS.forEach(function(x,i){if(c.indexOf(x.id)>=0)m|=1<<i});var cat=window.CATALOGO_DESBLOQUEABLES||[],ci=c.filter(function(id){return id.indexOf('c:')===0}).map(function(id){return cat.findIndex(function(q){return q.id===id.slice(2)})}).filter(function(i){return i>=0});
   return (m||ci.length)?'-'+m.toString(36)+(ci.length?'.'+ci.map(function(i){return i.toString(36)}).join('.'):''):''}
 function leerCompras(sfx){if(!sfx)return [];var p=sfx.split('.'),m=parseInt(p[0],36)||0,out=[],cat=window.CATALOGO_DESBLOQUEABLES||[];OBJETOS.forEach(function(x,i){if(m&(1<<i))out.push(x.id)});p.slice(1).forEach(function(t){var q=cat[parseInt(t,36)];if(q)out.push('c:'+q.id)});return out}
@@ -963,7 +963,28 @@ function leerCodigoAvatar(c){c=(c||'').trim();var sx=/^(AV3-[0-9a-z]{6,})-([0-9a
   if(m2){var v=m2[1].split('').map(function(x){return parseInt(x,36)});if(v[0]>=ROPA.length||v[1]>=ROPA.length||v[2]>=PIEL.length||v[3]>=PELO.length||v[4]>3||v[5]>=ACCS.length)return null;
     var av={ropa:v[0],ropa2:v[1],piel:v[2],pelo:v[3],estilo:v[4],acc:ACCS[v[5]]},ok=true;CAMPOS.forEach(function(f,i){var n=v[6+i];if(n>CAT[f[0]].length)ok=false;av[f[0]]=n?CAT[f[0]][n-1].id:''});return ok?av:null}
   return null}
-function codigoAcceso(a){var h=hash('inter-atc|v2|'+(a.login||a.nombre));return (h>>>0).toString(36).toUpperCase().padStart(6,'0').slice(-6)} /* ROTACIÓN DE SAL (2026-12-08, credenciales): 'inter-atc|v2|' — misma sal que el piso (sin ella, los enlaces ?asesor= del piso no resolverían aquí y el guardado de avatar daría 403 tras el despliegue pareado del worker). */
+/* CREDENCIAL DEL SERVIDOR (2026-12-08): ya NO hay código derivado en esta
+   página. El secreto lo emite y guarda el worker (conector/src/credenciales.js
+   en biblioteca); esta vista lo recibe por ?asesor=<secreto> y lo presenta
+   tal cual, sin derivarlo. Los códigos derivados viejos (v1 y v2) ya no valen. */
+function esSecretoPJ(s){var t=String(s||'').trim();return /^[A-Z0-9]{4}(-[A-Z0-9]{4}){4}$/i.test(t)||/^[A-Z0-9]{20}$/i.test(t)}
+function resolverSecretoPJ(sec){return fetch(API_CRED+'?tablero=inter-atc&secreto='+encodeURIComponent(sec),{cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j.login})})}
+/* B1/B2 (segundo pase): el secreto NO se queda en la URL ni en el DOM.
+   - Traspaso desde el piso: el enlace «Editar personaje ›» no lleva el
+     secreto en el href; lo deja en sessionStorage ('piso.secretoPersonaje')
+     al hacer click. Aquí se lee UNA vez y se borra enseguida (queda solo
+     en memoria, en VISTA.secreto).
+   - Entrada directa (?asesor=<secreto>): se lee a memoria y se borra de
+     la barra con replaceState (se conservan los demás parámetros).
+   - Si el asesor recarga después, el secreto ya no está en la URL ni en
+     memoria: se muestra «Enlace no válido» (aviso fijo) en vez de la demo
+     silenciosa. La marca 'piso.sesionPersonaje' lo detecta; la marca
+     'piso.sesionAsesor' (copia del piso al abrir en pestaña nueva) cubre
+     el caso de abrir el personaje sin click (menú contextual). */
+function leerSecretoTraspaso(){try{var s=sessionStorage.getItem('piso.secretoPersonaje')||'';if(s)sessionStorage.removeItem('piso.secretoPersonaje');return s}catch(e){return ''}}
+function limpiarSecretoURLPJ(){try{var s=location.search;if(s.indexOf('asesor=')<0)return;var partes=s.replace(/^\?/,'').split('&').filter(function(p){return p.split('=')[0]!=='asesor'});history.replaceState(null,'',location.pathname+(partes.length?'?'+partes.join('&'):'')+location.hash)}catch(e){}}
+function marcarSesionPersonaje(){try{sessionStorage.setItem('piso.sesionPersonaje','1')}catch(e){}}
+function sesionPersonajePerdida(){try{if(sessionStorage.getItem('piso.sesionPersonaje')!=='1'&&sessionStorage.getItem('piso.sesionAsesor')!=='1')return false;sessionStorage.removeItem('piso.sesionPersonaje');sessionStorage.removeItem('piso.sesionAsesor');return true}catch(e){return false}}
 
 /* --- VIVO L2752-2758: avatarBase + avatarDe2 ---
    ADAPTADO: avatarDe2 del vivo usa logros(o.a)/MISIONES/esMentor para el
@@ -1286,11 +1307,13 @@ function textoPozo(p){
 /* ==========================================================================
    VISTA — estado, economía, escena 3D, panel
    ========================================================================== */
-var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';
+var API_BASE_PJ=(/[?&]api=local/.test(location.search))?(function(){try{return localStorage.getItem('piso.apiLocal')||''}catch(e){return ''}})():'';
+var API_AV=(API_BASE_PJ||'https://biblioteca.jesusjonathan171.workers.dev')+'/api/piso/avatares';
+var API_CRED=(API_BASE_PJ||'https://biblioteca.jesusjonathan171.workers.dev')+'/api/piso/credencial';
 var API_JSON='https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json';
 var PISO_URL='https://vuneit450.github.io/portafolio/piso-3d/';
 var VISTA={
-  login:'', nombre:'', modo:'asesor', supLogin:'',
+  login:'', nombre:'', modo:'asesor', supLogin:'', secreto:'', /* secreto del servidor (?asesor=); vacío = demo o supervisor */
   asesor:null, /* fila de por_asesor */
   datos:null, /* inter-atc.json vivo */
   periodo:'mes', monedasPeriodo:0,
@@ -1419,7 +1442,6 @@ function resolverAsesor(codOrLogin, data){
   for(var i=0;i<data.por_asesor.length;i++){
     var a=data.por_asesor[i];
     if(a.login===q)return a;
-    if(codigoAcceso(a)===q.toUpperCase())return a;
   }
   return null;
 }
@@ -1445,10 +1467,12 @@ function codigoParaGuardar(av){
   return codigoAvatar(av);
 }
 function guardarAvatar(login,av,cb){
-  /* Igual que el vivo (L2734): local + POST al servidor; cb(ok). */
+  /* Igual que el vivo (L2734): local + POST al servidor; cb(ok). El POST
+     lleva el SECRETO del servidor (VISTA.secreto); sin él (demo o vista
+     de supervisor) solo queda en este navegador. El login ya es el fnv8. */
   guardarAvatarLocal(login,av);
-  if(!/@/.test(login||'')){cb&&cb(false);return}
-  try{fetch(API_AV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:login,codigo:codigoAcceso({login:login}),avatar:av})}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}
+  if(!VISTA.secreto){cb&&cb(false);return}
+  try{fetch(API_AV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:login,secreto:VISTA.secreto,avatar:av})}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}
 }
 
 /* ---------- escena 3D ---------- */
@@ -2196,13 +2220,16 @@ function renderAll(){
 
 /* ---------- supervisor ---------- */
 function urlAsesorVista(){
-  return location.origin+location.pathname+'?asesor='+codigoAcceso({login:VISTA.login});
+  return location.origin+location.pathname+(VISTA.secreto?'?asesor='+VISTA.secreto:'');
 }
 function abrirQR(){
-  $('qrLink').textContent=urlAsesorVista();
-  var box=$('qrBox');box.innerHTML='';
-  try{new QRCode(box,{text:urlAsesorVista(),width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){box.textContent='(No se pudo dibujar el QR; usa el enlace)'}
-  $('qrModal').hidden=false;
+  var link=$('qrLink'),box=$('qrBox');
+  function pintar(u){link.textContent=u;box.innerHTML='';try{new QRCode(box,{text:u,width:180,height:180,correctLevel:QRCode.CorrectLevel.M})}catch(e){box.textContent='(No se pudo dibujar el QR; usa el enlace)'}$('qrModal').hidden=false}
+  if(VISTA.secreto){pintar(urlAsesorVista());return}
+  var k='';try{k=localStorage.getItem('piso.llave')||''}catch(e){}
+  if(!k){link.textContent='Falta la llave de supervisor: guárdala en el piso (ficha → 📱 Código / QR) y vuelve a intentarlo.';box.innerHTML='';$('qrModal').hidden=false;return}
+  link.textContent='Obteniendo el acceso seguro del servidor…';box.innerHTML='';$('qrModal').hidden=false;
+  fetch(API_CRED+'?tablero=inter-atc&login='+encodeURIComponent(VISTA.login),{headers:{'x-piso-llave':k},cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})}).then(function(j){VISTA.secreto=j.secreto;pintar(urlAsesorVista())}).catch(function(e){link.textContent='⚠ '+e.message});
 }
 function abrirRegalo(it){
   var p=it.legado?legacyDe(it.id).precio:precioDeItem(it);
@@ -2363,17 +2390,36 @@ function conectarEventos(){
 }
 
 /* ---------- inicio ---------- */
-function mostrarAviso(html){var n=$('notice');n.innerHTML=html;n.hidden=false}
+/* B6 (segundo pase): aviso FIJO. Los avisos de validez del enlace («No se
+   encontró», «ya no corresponde», sesión perdida al recargar) no los pisan
+   los avisos posteriores (bienvenida / economía ausente): mostrarAviso
+   ignora los avisos normales mientras haya uno fijo. Al ocultar el aviso
+   a mano (doble toque) se libera el fijo. */
+var AVISO_FIJO=false;
+function mostrarAviso(html,fijo){var n=$('notice');if(AVISO_FIJO&&!fijo)return;n.innerHTML=html;n.hidden=false;if(fijo)AVISO_FIJO=true}
 function init(){
   var q=params();
-  var codOrLogin=q.asesor||q.personaje||'';
+  /* B1/B2: el secreto puede venir por traspaso desde el piso (sin pasar por
+     la URL) o por ?asesor= (entrada directa). En ambos casos queda solo en
+     memoria: el traspaso se consume aquí y la URL se limpia abajo. */
+  var codOrLogin=q.asesor||q.personaje||leerSecretoTraspaso()||'';
   VISTA.modo=(q.modo==='supervisor')?'supervisor':'asesor';
   VISTA.supLogin=q.supervisor||q.sup||'';
   if(!codOrLogin){
-    /* Sin asesor en la URL: demo local con login de ejemplo (sin datos reales). */
-    VISTA.login='';VISTA.nombre='Asesor Demo';
-    mostrarAviso('⚠️ <b>DEMO local:</b> abre con <code>?asesor=&lt;login&gt;</code> o <code>?asesor=&lt;código&gt;</code> para ver a un asesor real. Sin guardar en servidor: todo queda en este navegador.');
+    if(sesionPersonajePerdida()){
+      /* Sesión de asesor perdida al recargar (o personaje abierto sin el
+         traspaso): el secreto ya no está en la URL; mensaje claro, no demo. */
+      VISTA.login='';VISTA.nombre='';
+      mostrarAviso('⚠️ <b>Enlace no válido:</b> este enlace ya no corresponde a ningún asesor activo este mes (o el servidor no lo verificó). Pídele a tu supervisor un QR nuevo.',true);
+    }else{
+      /* Sin asesor en la URL: demo local con login de ejemplo (sin datos reales). */
+      VISTA.login='';VISTA.nombre='Asesor Demo';
+      mostrarAviso('⚠️ <b>DEMO local:</b> abre con <code>?asesor=&lt;login&gt;</code> o <code>?asesor=&lt;secreto&gt;</code> para ver a un asesor real. Sin guardar en servidor: todo queda en este navegador.');
+    }
   }
+  /* Si el ?asesor= trae el secreto, se resuelve en el worker antes de cargar. */
+  var promesaLogin=Promise.resolve(null);
+  if(codOrLogin&&esSecretoPJ(codOrLogin)){marcarSesionPersonaje();limpiarSecretoURLPJ();promesaLogin=resolverSecretoPJ(codOrLogin).catch(function(){return null})}
   conectarEventos();
   init3D();
   ponerVista(); /* etiqueta inicial «Vista: Frente · 0°» */
@@ -2381,7 +2427,7 @@ function init(){
   var ft=$('featToggle');if(ft)ft.onclick=function(){var f=document.querySelector('.feat');if(f)f.classList.toggle('open')};
   /* El aviso se descarta al tocarlo (en móvil ocupa 2 líneas). Un toque
      expande el texto; dos toques lo ocultan (doble toque en 350 ms). */
-  var nt=$('notice');if(nt){nt.style.cursor='pointer';nt.title='Toca para ver el mensaje completo; tócalo otra vez para ocultar';nt.onclick=function(){if(nt.classList.contains('full')){nt.hidden=true}else{nt.classList.add('full')}}};
+  var nt=$('notice');if(nt){nt.style.cursor='pointer';nt.title='Toca para ver el mensaje completo; tócalo otra vez para ocultar';nt.onclick=function(){if(nt.classList.contains('full')){nt.hidden=true;AVISO_FIJO=false}else{nt.classList.add('full')}}};
   /* El catálogo llega por <script defer>: al DOMContentLoaded ya está registrado. */
   reconstruirCAT();
   var totalSlots=SLOTS.filter(function(sl){return (CAT[sl.k]||[]).length>0}).length;
@@ -2390,16 +2436,22 @@ function init(){
   var temaGuardado=null;try{temaGuardado=localStorage.getItem('piso.tema.v1')}catch(e){}
   aplicarTemaNavidad(temaGuardado!=='general');
   cargarLooks();
-  Promise.all([cargarDatos(),cargarAvatarNube(),ecoListo(),cargarLogo()]).then(function(res){
-    var data=res[0],nube=res[1],ecoOk=res[2];
+  Promise.all([cargarDatos(),cargarAvatarNube(),ecoListo(),cargarLogo(),promesaLogin]).then(function(res){
+    var data=res[0],nube=res[1],ecoOk=res[2],loginPorSecreto=res[4];
     if(codOrLogin){
       var a=resolverAsesor(codOrLogin,data);
-      if(a){VISTA.asesor=a;VISTA.login=a.login;VISTA.nombre=a.nombre||a.login}
+      if(!a&&loginPorSecreto)a=(data&&data.por_asesor||[]).filter(function(x){return String(x.login||'').toLowerCase()===String(loginPorSecreto||'').toLowerCase()})[0]||null;
+      if(a){VISTA.asesor=a;VISTA.login=a.login;VISTA.nombre=a.nombre||a.login;if(esSecretoPJ(codOrLogin))VISTA.secreto=codOrLogin.toUpperCase()}
+      else if(esSecretoPJ(codOrLogin)){
+        /* Secreto no válido o asesor fuera del mes: sin login, sin guardado. */
+        VISTA.login='';VISTA.nombre='';
+        mostrarAviso('⚠️ Este enlace ya no corresponde a ningún asesor activo este mes (o el servidor no lo verificó). Pídele a tu supervisor un QR nuevo.',true);
+      }
       else{
-        /* código/login no resuelto en el JSON (o JSON sin cargar): se usa tal cual */
-        VISTA.login=/@/.test(codOrLogin)?codOrLogin:codOrLogin;
+        /* login no resuelto en el JSON (o JSON sin cargar): se usa tal cual */
+        VISTA.login=codOrLogin;
         VISTA.nombre=VISTA.login;
-        mostrarAviso('⚠️ No se encontró al asesor «'+esc(codOrLogin)+'» en los datos vivos (o no cargaron). Se muestra con su login; el guardado local sigue funcionando.');
+        mostrarAviso('⚠️ No se encontró al asesor «'+esc(codOrLogin)+'» en los datos vivos (o no cargaron). Se muestra con su login; el guardado local sigue funcionando.',true);
       }
     }
     /* D-03: cargarLooks() en init() corre con VISTA.login aún '' (se resuelve
