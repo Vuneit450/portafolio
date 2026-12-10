@@ -46,7 +46,7 @@
 <script src="/portafolio/piso-3d/catalogo2/zapatos.js"></script>
 <script src="/portafolio/piso-3d/desbloqueables/objetos.js"></script>
 <script src="/portafolio/piso-3d/desbloqueables/sistema.js"></script>
-<script src="../../galeria-lifefx/anim.js"></script>
+<script src="/portafolio/galeria-lifefx/anim.js"></script>
 <style>
 /* PISO SIMULADOR DE GESTIÓN — TOTAL PLAY (2026-12-02).
    Port del simulador de INTER ATC (portafolio/piso-3d, base 8294c2b7, rebase v2.1) a las
@@ -2806,7 +2806,7 @@ var reintento=15,timerCarga=null,escenaLista=false;
 /* Los textos del JSON se pintan en paneles como HTML: se neutralizan < > " & para
    que un nombre nunca pueda inyectar marcado ni romper un atributo. */
 function limpiar(x){if(typeof x==='string')return x.replace(/&/g,'＆').replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”');if(Array.isArray(x))return x.map(limpiar);if(x&&typeof x==='object'){var o={};for(var k in x)o[k]=limpiar(x[k]);return o}return x}
-function firmar(d){return (d.por_asesor||[]).map(function(a){return a.login||a.nombre}).sort().join('|')+'#'+(d.mes||'')}
+/* firmar() eliminado 2026-12-10 (lote bucle-recarga): comparaba los logins de la foto (numericos) con los del vivo («Asesor NN»); con el alias nunca coincidia y su unico uso era el reload que causaba el bucle. */
 /* P1.4 (port Inter): un solo formato de sello — fecha + hora, ⚠ si está
    viejo; la edad vive en el title. */
 function selloTxt(iso){var m=/T(\d{2}):(\d{2})/.exec(iso||'');return fechaCorta((iso||'').slice(0,10))+' · '+(m?m[1]+':'+m[2]:iso)} /* FIX sello NaN: fechaCorta espera fecha sola «2026-12-06»; el ISO completo daba «NaN dic» */
@@ -2887,7 +2887,7 @@ function cargarVivo(){
     var error=validar(datos);
     if(error){programarReintento('vivo no válido ('+error+')');return}
     if(!escenaLista){if(!aplicarAsesores(datos.por_asesor,ROSTER_SIN_DATOS,datos)){programarReintento('sin asesores');return}}
-    else{if(firmar(datos)!==firmar(DATA)){location.reload();return}actualizarEnSitio(datos)}
+    else{actualizarEnSitio(datos)} /* Sin reload 2026-12-10 (lote bucle-recarga): el vivo trae logins «Asesor NN» y la foto logins numericos, asi que la comparacion de firmas nunca coincidia y cada fetch recargaba la pagina en bucle; el reload no podia converger porque la foto embebida es estatica. actualizarEnSitio aplica el vivo en sitio (misma ruta que la primera carga). */
     var sd=$('sin-datos');if(sd)sd.classList.remove('on');
     mostrarSello(datos.actualizadoISO,0.001); /* TP: periodo cerrado (ene-jul 2026): el sello nunca dice «en vivo»; maxMin~0 fuerza DESACTUALIZADO aunque el JSON sea de hoy (v1: honesto, periodo cerrado; antes dependia de la hora de la prueba). */
     terminar('vivo',datos.actualizadoISO);
