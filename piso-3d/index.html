@@ -3132,6 +3132,29 @@ html:not(.sencillo) .bar #bModo::before{background-image:url("data:image/svg+xml
 <script>
 (function(){
 var MODO_ASESOR=/[?&]asesor=/.test(location.search),YO=-1;
+/* CREDENCIAL DEL SERVIDOR (2026-12-08): el secreto del asesor en esta sesión
+   (viene del ?asesor= de la URL; nunca se deriva ni se muestra en la galería
+   ni en la ficha). SECRETO_CACHE guarda los secretos que el supervisor pidió
+   al worker con su llave. */
+var SECRETO_ASESOR='',SECRETO_CACHE={};
+function esSecreto(s){var t=String(s||'').trim();return /^[A-Z0-9]{4}(-[A-Z0-9]{4}){4}$/i.test(t)||/^[A-Z0-9]{20}$/i.test(t)}
+function leerSecretoURL(){var m=/[?&]asesor=([A-Za-z0-9-]+)/.exec(location.search);return m?m[1].toUpperCase():''}
+function resolverSecreto(sec){return fetch(API_CRED+'?tablero=inter-atc&secreto='+encodeURIComponent(sec),{cache:'no-store'}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j.login})})}
+/* B1/B2 (segundo pase, ronda de arreglo): el secreto NO se queda en la URL
+   ni en el DOM. Al entrar, se lee a memoria (SECRETO_ASESOR) y se borra de
+   la barra con replaceState (se conservan los demás parámetros, p. ej.
+   api=local o enTableau=1). Si el asesor recarga después, el secreto ya no
+   está en la URL ni en memoria: se le muestra «Enlace no válido» (ver
+   sesionAsesorPerdida, llamada en el arranque) en vez de entrar en
+   silencio a la vista general.
+   NOTA: no se usa `new URL(...)`: esta página define su propia `var URL`
+   (el feed JSON vivo) que oculta al constructor global — con `new URL`
+   daba «URL is not a constructor», el replaceState no corría y la URL
+   seguía con el secreto (cazado en Chromium). Se manipula location.search
+   como texto. */
+function limpiarSecretoURL(){try{var s=location.search;if(s.indexOf('asesor=')<0)return;var partes=s.replace(/^\?/,'').split('&').filter(function(p){return p.split('=')[0]!=='asesor'});history.replaceState(null,'',location.pathname+(partes.length?'?'+partes.join('&'):'')+location.hash)}catch(e){}}
+function marcarSesionAsesor(){try{sessionStorage.setItem('piso.sesionAsesor','1')}catch(e){}}
+function sesionAsesorPerdida(){try{if(sessionStorage.getItem('piso.sesionAsesor')!=='1')return false;sessionStorage.removeItem('piso.sesionAsesor');return true}catch(e){return false}}
 /* MODO SENCILLO / PRIMER USO (2026-12-08, propuesta PRUEBA-USUARIO-NUEVO):
    por defecto LA PRIMERA VEZ (sin llave piso.modo = sencillo). El cambio
    persiste en piso.modo ('sencillo'|'completo'). El modo completo/juego
@@ -3515,10 +3538,16 @@ var _pelo={};function geoPelo(color,largo,cola,dia){var k=[color,largo,cola,dia]
    aplica en la ficha; se guarda en ESTE navegador (sin servidor). */
 var AVKEY='piso.avatares.v1';function avatares(){try{return JSON.parse(localStorage.getItem(AVKEY)||'{}')}catch(e){return {}}}
 function guardarAvatar(login,av,cb){var m=avatares();if(av&&!av.juego&&m[login]&&m[login].juego)av.juego=m[login].juego; /* no perder los puntos de juego al guardar el personaje */m[login]=av;try{localStorage.setItem(AVKEY,JSON.stringify(m))}catch(e){}
-  /* un solo personaje para todos: también se guarda en el servidor */
-  if(!/@/.test(login||'')){cb&&cb(false);return}
-  try{fetch(API_AV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:login,codigo:codigoAcceso({login:login}),avatar:av})}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}}
-var API_AV='https://biblioteca.jesusjonathan171.workers.dev/api/piso/avatares';setTimeout(function(){try{cargarPlant().then(function(){poblarJefes();if(!$('diag').hidden)abrirMando();if(MANDO.jefe)aplicarFiltroJefe() /* H2 (2026-12-04): al resolver la plantilla se re-aplica el filtro de jefe guardado. Sin esto, si el foco del boot (+400 ms) corría antes de que cargara la plantilla, esDelJefe() era falso para todos, el piso quedaba en 0 visibles y nada lo restauraba al llegar la plantilla (poblarJefes solo repuebla el select). Reproducido en el VM lento: arranque con un jefe daba gVis 0; en el vivo con timing real no muerde (gVis 1), pero con red lenta sí. aplicarFiltroJefe es idempotente y no hay ciclo: refrescarAmbito→poblarJefes no vuelve a llamar a cargarPlant().then */})}catch(e){}},0); /* P8: al resolver la plantilla se puebla el filtro de jefe y se repinta el Mando si está abierto */
+  /* un solo personaje para todos: también se guarda en el servidor, con el
+     SECRETO del servidor (asesor) o la llave de supervisor. Sin secreto ni
+     llave, solo queda en este navegador. El login ya es el fnv8 (sin '@'):
+     el guard anterior (!/@/) bloqueaba el POST tras el saneamiento. */
+  var sec=SECRETO_ASESOR||'',k=llaveSup(),h={'content-type':'application/json'},body={login:login,avatar:av};
+  if(sec)body.secreto=sec;else if(k)h['x-piso-llave']=k;else{cb&&cb(false);return}
+  try{fetch(API_AV,{method:'POST',headers:h,body:JSON.stringify(body)}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}}
+var API_BASE_PISO=(/[?&]api=local/.test(location.search)&&apiLocalBase())?apiLocalBase():'https://biblioteca.jesusjonathan171.workers.dev'; /* ?api=local + localStorage piso.apiLocal: mismo patrón que API_DUELOS/API_SALA (desarrollo/e2e) */
+var API_AV=API_BASE_PISO+'/api/piso/avatares';
+var API_CRED=API_BASE_PISO+'/api/piso/credencial';setTimeout(function(){try{cargarPlant().then(function(){poblarJefes();if(!$('diag').hidden)abrirMando();if(MANDO.jefe)aplicarFiltroJefe() /* H2 (2026-12-04): al resolver la plantilla se re-aplica el filtro de jefe guardado. Sin esto, si el foco del boot (+400 ms) corría antes de que cargara la plantilla, esDelJefe() era falso para todos, el piso quedaba en 0 visibles y nada lo restauraba al llegar la plantilla (poblarJefes solo repuebla el select). Reproducido en el VM lento: arranque con jefe Fany daba gVis 0; en el vivo con timing real no muerde (gVis 1), pero con red lenta sí. aplicarFiltroJefe es idempotente y no hay ciclo: refrescarAmbito→poblarJefes no vuelve a llamar a cargarPlant().then */})}catch(e){}},0); /* P8: al resolver la plantilla se puebla el filtro de jefe y se repinta el Mando si está abierto */
 /* al abrir: el servidor manda. Si trae cambios y el piso ya se armó, se recarga una sola vez. */
 var AV_NUBE=(function(){try{return fetch(API_AV,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(!j||!j.avatares)return;var loc=avatares(),nv={},k;for(k in loc)if(!/@/.test(k))nv[k]=loc[k];for(k in j.avatares){var v=j.avatares[k];if(!k||!v||typeof v!=='object'||Array.isArray(v))continue; /* un registro dañado no tumba a los demás */delete v.t;nv[k]=v}
@@ -3632,8 +3661,15 @@ function leerCodigoAvatar(c){c=(c||'').trim();var sx=/^(AV3-[0-9a-z]{6,})-([0-9a
     var av={ropa:v[0],ropa2:v[1],piel:v[2],pelo:v[3],estilo:v[4],acc:ACCS[v[5]]},ok=true;CAMPOS.forEach(function(f,i){var n=v[6+i];if(n>CAT[f[0]].length)ok=false;av[f[0]]=n?CAT[f[0]][n-1].id:''});return ok?av:null}
   return _leerV1(c)}
 function _leerV1(c){var m=/^AV-([0-9a-z])([0-9a-z])([0-9a-z])([0-9a-z])([0-9a-z])$/i.exec((c||'').trim());if(!m)return null;var v=m.slice(1).map(function(x){return parseInt(x,36)});if(v[0]>=ROPA.length||v[1]>=PIEL.length||v[2]>=PELO.length||v[3]>3||v[4]>=ACCS.length)return null;return {ropa:v[0],piel:v[1],pelo:v[2],estilo:v[3],acc:ACCS[v[4]]}}
-/* ROTACIÓN DE SAL (2026-12-08, credenciales): 'inter-atc|v2|' — los códigos de acceso expuestos con la sal v1 dejan de funcionar. El worker valida con la misma sal: el despliegue pareado del worker es aparte (sin él, avatar/retro/duelos/minijuegos devuelven 403). La entrada del asesor sigue por su QR/enlace, que lleva el código nuevo. RIESGO RESIDUAL: el código se deriva en esta página pública a partir del login visible — quien lea el fuente puede calcularlo; la corrección de fondo sería una credencial del lado del servidor (decisión aparte, no implementada). */
-function codigoAcceso(a){var h=hash('inter-atc|v2|'+(a.login||a.nombre));return (h>>>0).toString(36).toUpperCase().padStart(6,'0').slice(-6)}
+/* CREDENCIAL DEL SERVIDOR (2026-12-08): ya NO hay código derivado en esta
+   página. Antes, el código se calculaba con un hash FNV-1a de la sal v2
+   más el login (6 caracteres base36) y cualquiera que leyera el
+   fuente lo reproducía para cualquier asesor. Ahora el worker emite y
+   guarda un secreto aleatorio por asesor (conector/src/credenciales.js en
+   biblioteca): el asesor entra por su QR/enlace con el secreto
+   (?asesor=<secreto>) y la página lo presenta tal cual, sin derivarlo; el
+   supervisor lo pide al worker con su llave (secretoDe). Los códigos
+   derivados viejos (v1 y v2) ya no valen. */
 /* N.º DE TARJETA (2026-12-08, credenciales; SANEAMIENTO: el NN ahora lo emite el publicador en el nombre «Asesor NN», 01–96 sobre todos los logins; con datos viejos se calcula la posición por login ordenado como antes). Identificador público, no credencial; cambia si cambia el roster. */
 function pkNum(o){var a=o.a||o,nn=numSeudonimo(a.nombre);if(nn)return nn;var l=String(o.a?o.a.login:o.login||'').toLowerCase(),ord=agentes.map(function(q){return String(q.a.login||'').toLowerCase()}).sort(),i=ord.indexOf(l);return i<0?'—':('0'+(i+1)).slice(-2)}
 /* FNV-1a 8-hex (claves saneadas de plantilla.json y del mapa de anterior: el login en minúsculas hasheado; la tabla nombre→seudónimo no vive en el repo). */
@@ -4174,7 +4210,7 @@ function insigniasHtmlViejo(a){return '<div class="ins">'+MISIONES.map(function(
      Usuario, puesto, turno, campaña, cartera, jefe, coordinador, grupo, insignias,
      puntos) — CON No. empleado y Usuario por decisión de Jonathan 2026-12-09 15:23
      (revoca la exclusión de la adenda solo para la tarjeta). El código de
-     acceso (codigoAcceso, 6 caracteres, sal v2) ya NO se muestra en la
+     acceso (el secreto del servidor) ya NO se muestra en la
      tarjeta: ni en el frente ni en el reverso; el asesor lo recibe por su
      QR/enlace.
    - Debilidad/Resistencia del mockup: «A reforzar» (insignia más
@@ -4493,29 +4529,39 @@ function desglose(o){
    y el editor de su personaje. El código lo da el supervisor (QR). Nota: es
    una vista de conveniencia, no un control de acceso: los datos del JSON son
    los mismos que ya consume el tablero. */
+function asesorNoEncontrado(motivo){
+  var c=$('card');c.innerHTML='<h3>🔒 Enlace no válido</h3><p>Este enlace no corresponde a ningún asesor activo este mes.</p>'+(motivo==='sesion'?'<p>Recargaste la página después de entrar: el enlace se borró de la dirección por seguridad y ya no se puede recuperar desde aquí.</p>':'')+'<p class="sub">Revisa que esté bien escrito o pídele a tu supervisor que te vuelva a mostrar tu QR (botón 📱 Código / QR en tu ficha).</p><p><button class="mini" onclick="try{sessionStorage.removeItem(\'piso.sesionAsesor\')}catch(e){}location.href=location.pathname">🏠 Volver al piso</button> <button class="mini" onclick="var c2=prompt(\'Escribe tu código de asesor:\');if(c2)location.search=\'?asesor=\'+encodeURIComponent(c2.trim().toUpperCase())">🔁 Escribir otro código</button></p>';c.hidden=false;$('c').style.visibility='hidden'; /* F-W1b B1: salida (antes no había botón ni enlace: callejón sin salida). El secreto presentado NO se muestra en la página. */
+}
 function iniciarAsesor(){
   document.body.classList.add('asesor');
-  var cod=(/[?&]asesor=([A-Z0-9]+)/i.exec(location.search)||[])[1]||'';
-  YO=agentes.findIndex(function(o){return codigoAcceso(o.a)===cod.toUpperCase()});
-  if(YO<0){var c=$('card');c.innerHTML='<h3>🔒 Código no encontrado</h3><p>El código <b>'+esc(cod||'(vacío)')+'</b> no corresponde a ningún asesor activo este mes.</p><p class="sub">Revisa que esté bien escrito o pídele a tu supervisor que te vuelva a mostrar tu QR (botón 📱 Código / QR en tu ficha).</p><p><button class="mini" onclick="location.href=location.pathname">🏠 Volver al piso</button> <button class="mini" onclick="var c2=prompt(\'Escribe tu código de asesor:\');if(c2)location.search=\'?asesor=\'+encodeURIComponent(c2.trim().toUpperCase())">🔁 Escribir otro código</button></p>';c.hidden=false;$('c').style.visibility='hidden';return} /* F-W1b B1: salida (antes no había botón ni enlace: callejón sin salida) */
-  var o=agentes[YO];fichaVista.tab='tarjeta';ficha(YO);o.flecha.visible=true;window.__esAsesor=1; /* ÍTEM 3 (2026-12-08): la vista propia del asesor abre en su tarjeta Pokémon (antes en Resumen). */
-  /* encuadre: su personaje en la franja de arriba (el lienzo ocupa 36% de la altura) */
-  var wp0=new THREE.Vector3();o.p.getWorldPosition(wp0);foco.set(wp0.x,1.6,wp0.z);zoomObj=5.5;resize();
+  var sec=leerSecretoURL();
+  if(!sec||!esSecreto(sec)){asesorNoEncontrado();return}
+  SECRETO_ASESOR=sec;marcarSesionAsesor();limpiarSecretoURL(); /* B1/B2: el secreto queda solo en memoria */
+  var c=$('card');c.innerHTML='<h3>🔒 Verificando tu acceso…</h3><p class="sub">Comprobando tu enlace con el servidor.</p>';c.hidden=false;$('c').style.visibility='hidden';
+  resolverSecreto(sec).then(function(login){
+    var lg=String(login||'').toLowerCase();
+    YO=agentes.findIndex(function(o){var a=o.aVivo||o.a;return String(a.login||'').toLowerCase()===lg});
+    if(YO<0){asesorNoEncontrado();return}
+    var o=agentes[YO];fichaVista.tab='tarjeta';ficha(YO);o.flecha.visible=true;window.__esAsesor=1; /* ÍTEM 3 (2026-12-08): la vista propia del asesor abre en su tarjeta Pokémon (antes en Resumen). */
+    /* encuadre: su personaje en la franja de arriba (el lienzo ocupa 36% de la altura) */
+    var wp0=new THREE.Vector3();o.p.getWorldPosition(wp0);foco.set(wp0.x,1.6,wp0.z);zoomObj=5.5;resize();
+  }).catch(function(){asesorNoEncontrado()});
 }
 var VEST={compras:[]},ZOOM_VEST=12;
-function urlAsesor(o){return location.origin+location.pathname+'?asesor='+codigoAcceso(o.a)}
+function secretoPara(o){var a=(o&&o.aVivo)||(o&&o.a)||{},lg=claveLogin(a.login||'');if(MODO_ASESOR&&YO>=0&&agentes[YO]===o)return SECRETO_ASESOR;return SECRETO_CACHE[lg]||''}
+function urlAsesor(o,sec){var s=sec||secretoPara(o);return location.origin+location.pathname+(s?'?asesor='+s:'')}
 /* QR del asesor: DOS variantes (Jonathan 5 dic, decisión #6). TABLERO (principal, la que usará): la ficha del asesor en el piso. PÚBLICA: su personaje (vista-personaje.html). Las dos usan la base pública fija (github.io), NO location.origin: así el QR escaneado desde Tableau abre la página pública en el teléfono (antes, dentro de Tableau, no se dibujaba QR porque habría sido la URL de la extensión). */
 var URL_PUBLICA_TABLERO='https://vuneit450.github.io/portafolio/piso-3d/';
-function urlQRTablero(o){return URL_PUBLICA_TABLERO+'?asesor='+codigoAcceso(o.a)}
-function urlQRPagina(o){return URL_PUBLICA_TABLERO+'vista-personaje.html?asesor='+codigoAcceso(o.a)}
+function urlQRTablero(o,sec){var s=sec||secretoPara(o);return URL_PUBLICA_TABLERO+(s?'?asesor='+s:'')}
+function urlQRPagina(o,sec){var s=sec||secretoPara(o);return URL_PUBLICA_TABLERO+'vista-personaje.html'+(s?'?asesor='+s:'')}
 /* Vista dedicada del personaje (misma carpeta que el piso). */
 /* Jonathan 5 dic (híbrido): dentro de Tableau la vista del asesor abre en el mismo marco,
    empaquetada (sin depender de internet); el QR/enlace público queda para el teléfono, fuera de Tableau. */
 var EN_TABLEAU=/[?&]enTableau=1/.test(location.search);
 var TGT=EN_TABLEAU?'_self':'_blank';
-function urlVistaPersonaje(o){
-  return location.origin+location.pathname.replace(/[^/]*$/,'vista-personaje.html')
-    +'?asesor='+codigoAcceso(o.a)+(EN_TABLEAU?'&enTableau=1':'');
+function urlVistaPersonaje(o,sec){
+  var s=sec||secretoPara(o),q=[];if(s)q.push('asesor='+s);if(EN_TABLEAU)q.push('enTableau=1');
+  return location.origin+location.pathname.replace(/[^/]*$/,'vista-personaje.html')+(q.length?'?'+q.join('&'):'');
 }
 function urlVistaSup(o){
   return location.origin+location.pathname.replace(/[^/]*$/,'vista-personaje.html')
@@ -4527,12 +4573,45 @@ function nombrePrendaActual(o){
   var x=((CAT&&CAT.prenda)||[]).filter(function(q){return q.id===id})[0];
   return x?x.nom:null;
 }
+/* B1 (segundo pase): el enlace «Editar personaje ›» NO lleva el secreto en
+   el href, y abre EN LA MISMA PESTAÑA (sin target=_blank). El secreto viaja
+   en memoria: al hacer click se guarda en sessionStorage
+   ('piso.secretoPersonaje') y la vista-personaje lo lee de ahí y lo borra
+   enseguida; el href solo lleva la página (y enTableau/api=local si
+   venían). La misma pestaña es necesaria: el sessionStorage NO se copia a
+   una pestaña nueva en el Chromium disponible para verificar (probado:
+   _blank abre la demo, sin traspaso), así que con target=_blank el enlace
+   no funcionaría. Con click central o menú contextual (pestaña nueva sin
+   traspaso) la vista-personaje abre la demo local: hay que abrirlo con un
+   click normal. Al volver con Atrás, el piso se restaura de la caché del
+   navegador con el secreto en memoria; si recarga, ve el mensaje de
+   sesión perdida. */
+function urlVistaPersonajeSinSecreto(){var q=[];if(EN_TABLEAU)q.push('enTableau=1');if(/[?&]api=local/.test(location.search))q.push('api=local');return location.origin+location.pathname.replace(/[^/]*$/,'vista-personaje.html')+(q.length?'?'+q.join('&'):'')}
+function traspasarSecretoPersonaje(){if(!MODO_ASESOR||!SECRETO_ASESOR)return;try{sessionStorage.setItem('piso.secretoPersonaje',SECRETO_ASESOR)}catch(e){}}
+document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[data-pj]'):null;if(a)traspasarSecretoPersonaje()});
+document.addEventListener('auxclick',function(e){var a=e.target&&e.target.closest?e.target.closest('a[data-pj]'):null;if(a)traspasarSecretoPersonaje()});
 function tarjetaEditarPersonaje(o){
   var pr=nombrePrendaActual(o)||'Uniforme blanco BINATSA';
-  return '<div class="edsec">🎨 Mi personaje</div><div class="sub">🧍 <b>'+esc(pr)+'</b> · 🪙 '+fmt(saldoDe(o))+' siempre</div><a class="mini" href="'+urlVistaPersonaje(o)+'" target="'+TGT+'" rel="noopener">🎨 Editar personaje ›</a>';
+  return '<div class="edsec">🎨 Mi personaje</div><div class="sub">🧍 <b>'+esc(pr)+'</b> · 🪙 '+fmt(saldoDe(o))+' siempre</div><a class="mini" data-pj="1" href="'+urlVistaPersonajeSinSecreto()+'">🎨 Editar personaje ›</a>';
+}
+function secretoDe(o){
+  var a=(o&&o.aVivo)||(o&&o.a)||{},login=claveLogin(a.login||'');
+  if(!login)return Promise.reject(new Error('Sin login'));
+  if(SECRETO_CACHE[login])return Promise.resolve(SECRETO_CACHE[login]);
+  var k=llaveSup();
+  if(!k)return Promise.reject(new Error('Falta la llave de supervisor'));
+  return fetch(API_CRED+'?tablero=inter-atc&login='+encodeURIComponent(login),{headers:{'x-piso-llave':k},cache:'no-store'}).then(function(r){return r.json().then(function(j){if(r.status===401){try{localStorage.removeItem('piso.llave')}catch(e){}throw new Error('La llave de supervisor no es válida')}if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j})}).then(function(j){SECRETO_CACHE[login]=j.secreto;return j.secreto});
 }
 function mostrarQR(o){
-  var b=$('qrbox'),pq=plantDe(o),uT=urlQRTablero(o),uP=urlQRPagina(o);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">'+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o uno de los dos QR al asesor: el del tablero abre su ficha en el piso; el de la página pública abre su personaje.</div><div class="qr2"><div class="qrcol"><div class="qrtit">📋 Tablero <span class="qmain">· la que se usa</span></div><div class="qrimg" id="qrTab"></div><div class="sub" style="word-break:break-all">'+uT+'</div><button class="mini" id="bCopiaTab">Copiar enlace tablero</button></div><div class="qrcol"><div class="qrtit">🎨 Página pública</div><div class="qrimg" id="qrPub"></div><div class="sub" style="word-break:break-all">'+uP+'</div><button class="mini" id="bCopiaPub">Copiar enlace público</button></div></div><div class="cod">'+codigoAcceso(o.a)+'</div><a class="mini" style="display:inline-block;text-decoration:none" href="'+urlVistaPersonaje(o)+'" target="'+TGT+'" rel="noopener">👁 Ver como '+esc(nom1(o))+'</a> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlAsesor(o)+(EN_TABLEAU?'&enTableau=1':'')+'" target="'+TGT+'" rel="noopener">Ver en el piso</a> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlVistaSup(o)+'" target="'+TGT+'" rel="noopener">Ver como supervisor</a>';
+  var b=$('qrbox');b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3><p class="sub">Obteniendo su acceso seguro del servidor…</p>';b.hidden=false;b.querySelector('.x').onclick=function(){b.hidden=true};
+  secretoDe(o).then(function(sec){pintarQR(o,sec)}).catch(function(e){
+    b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3><p class="alerta">⚠ '+esc(e.message)+'</p>'+(llaveSup()?'':'<p class="sub">Escribe la llave de supervisor para mostrar el QR del asesor (se guarda en este navegador).</p><div class="avin"><input id="inLlave" type="password" placeholder="Llave de supervisor" aria-label="Llave de supervisor"><button class="mini" id="bLlave">Mostrar QR</button></div>');
+    b.querySelector('.x').onclick=function(){b.hidden=true};
+    var bl=$('bLlave');if(bl)bl.onclick=function(){var v=($('inLlave')||{}).value||'';if(!v){aviso('⚠ Escribe la llave');return}try{localStorage.setItem('piso.llave',v)}catch(err){}mostrarQR(o)};
+  });
+}
+function pintarQR(o,sec){
+  var b=$('qrbox'),pq=plantDe(o),uT=urlQRTablero(o,sec),uP=urlQRPagina(o,sec);b.innerHTML='<button class="x" aria-label="Cerrar">✕</button><h3>📱 '+(o.a.nombre||o.a.login)+'</h3>'+(pq?'<div class="sub">'+esc(pq.puesto)+' · '+esc(pq.turno)+'</div>':'')+'<div class="sub">Dale este código o uno de los dos QR al asesor: el del tablero abre su ficha en el piso; el de la página pública abre su personaje.</div><div class="qr2"><div class="qrcol"><div class="qrtit">📋 Tablero <span class="qmain">· la que se usa</span></div><div class="qrimg" id="qrTab"></div><div class="sub" style="word-break:break-all">'+uT+'</div><button class="mini" id="bCopiaTab">Copiar enlace tablero</button></div><div class="qrcol"><div class="qrtit">🎨 Página pública</div><div class="qrimg" id="qrPub"></div><div class="sub" style="word-break:break-all">'+uP+'</div><button class="mini" id="bCopiaPub">Copiar enlace público</button></div></div><div class="cod">'+sec+'</div><a class="mini" style="display:inline-block;text-decoration:none" href="'+urlVistaPersonaje(o,sec)+'" target="'+TGT+'" rel="noopener">👁 Ver como '+esc(nom1(o))+'</a> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlAsesor(o,sec)+(EN_TABLEAU?'&enTableau=1':'')+'" target="'+TGT+'" rel="noopener">Ver en el piso</a> <a class="mini" style="display:inline-block;text-decoration:none" href="'+urlVistaSup(o)+'" target="'+TGT+'" rel="noopener">Ver como supervisor</a>';
   b.hidden=false;b.querySelector('.x').onclick=function(){b.hidden=true};
   try{new QRCode($('qrTab'),{text:uT,width:160,height:160,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrTab').textContent='(No se pudo dibujar el QR; usa el código)'}
   try{new QRCode($('qrPub'),{text:uP,width:160,height:160,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qrPub').textContent='(No se pudo dibujar el QR; usa el código)'}
@@ -4837,7 +4916,7 @@ function panelSala(sala){
   }).catch(function(e){var rr=$('retroResumen');if(rr)rr.innerHTML='<p class="sub">⚠ No se pudieron cargar las retroalimentaciones: '+esc(e&&e.message?e.message:'sin acceso al servidor')+'</p>'}); /* F-W3 E6: error visible en vez de borrar la sección */
 }
 /* ---------- RETROALIMENTACIÓN: servidor del worker biblioteca ---------- */
-var API_PISO='https://biblioteca.jesusjonathan171.workers.dev/api/piso/retro',RETRO=null;
+var API_PISO=API_BASE_PISO+'/api/piso/retro',RETRO=null;
 function llaveSup(){var k='';try{k=localStorage.getItem('piso.llave')||''}catch(e){}return k}
 /* RED.ok: el servidor de acuerdos/salas responde (en la red de la oficina está bloqueado) */
 var RED={ok:null,sup:null};function probarSup(){var k=llaveSup();if(!k){RED.sup=false;redCambio();return} /* W8 + F-W2 (COSM 10) + F-W3 E6: sin llave no se pide retro: el servidor responde 401 en cada carga y ensucia la consola */try{fetch(API_PISO,{headers:k?{'x-piso-llave':k}:{},cache:'no-store'}).then(function(r){RED.sup=r.ok;redCambio()}).catch(function(){RED.sup=false;redCambio()})}catch(e){RED.sup=false}}
@@ -4885,11 +4964,11 @@ function montarRetroSup(o,cont){
   }).catch(function(e){cont.innerHTML='<p class="alerta">⚠ '+esc(e.message)+'</p>'});
 }
 function montarRetroAsesor(o,cont){
-  var a=o.aVivo||o.a,login=(a.login||'').toLowerCase(),cod=codigoAcceso(a);
+  var a=o.aVivo||o.a,login=(a.login||'').toLowerCase(),cod=SECRETO_ASESOR;
   cont.innerHTML='<p class="sub">Cargando tus acuerdos…</p>';
-  apiPiso(API_PISO+'?login='+encodeURIComponent(login)+'&codigo='+cod).then(function(j){var L=j.retro||[];
+  apiPiso(API_PISO+'?login='+encodeURIComponent(login)+'&secreto='+encodeURIComponent(cod)).then(function(j){var L=j.retro||[];
     cont.innerHTML=(L.length?'<div class="sub">Acuerdos con tu supervisor. Acepta los pendientes para comprometerte.</div>'+L.map(function(r){return tarjetaRetro(r,false)}).join(''):'<p class="sub">Aún no tienes retroalimentaciones registradas.</p>');
-    Array.prototype.forEach.call(cont.querySelectorAll('[data-acepta]'),function(bt){bt.onclick=function(){var id=bt.getAttribute('data-acepta');apiPiso(API_PISO+'/'+id+'/aceptar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({codigo:cod,comentario:($('com'+id)||{}).value||''})}).then(function(){aviso('🤝 Acuerdo aceptado');montarRetroAsesor(o,cont)}).catch(function(e){aviso('⚠ '+e.message)})}});
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-acepta]'),function(bt){bt.onclick=function(){var id=bt.getAttribute('data-acepta');apiPiso(API_PISO+'/'+id+'/aceptar',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({secreto:cod,comentario:($('com'+id)||{}).value||''})}).then(function(){aviso('🤝 Acuerdo aceptado');montarRetroAsesor(o,cont)}).catch(function(e){aviso('⚠ '+e.message)})}});
   }).catch(function(e){cont.innerHTML='<p class="alerta">⚠ '+esc(e.message)+'</p>'});
 }
 function acercarA(o){
@@ -5417,7 +5496,7 @@ var DUELOS_TAB='inter-atc';
 var DUELOS={lista:null,duelosOk:false,torneos:null,torneoOk:false,cargaUlt:0,cierre:null,cierreSem:null,cierreVisto:null,cierreIntento:0,cierreVuelo:false,jugando:null,avisosUlt:0,avisosVistos:{},bannerH:'',bannerCerrado:''};
 var DUELO_JUEGOS={quiz:1,masmenos:1}; /* juegos en solitario que admiten duelo (JG_MAX quiz 25, masmenos 10) */
 var DUELO_NOM={quiz:'🧠 Quiz',masmenos:'📊 ¿Más o menos?'};
-function duelosYo(){if(!MODO_ASESOR||YO<0||!agentes[YO])return null;var a=agentes[YO].aVivo||agentes[YO].a;return {login:(a.login||'').toLowerCase(),codigo:codigoAcceso(a),o:agentes[YO]}}
+function duelosYo(){if(!MODO_ASESOR||YO<0||!agentes[YO])return null;var a=agentes[YO].aVivo||agentes[YO].a;return {login:(a.login||'').toLowerCase(),secreto:SECRETO_ASESOR,o:agentes[YO]}}
 function duelosGet(url,op){return fetch(url,op||{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
 function duelosPost(url,body){var op={method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)};try{var c=new AbortController();op.signal=c.signal;setTimeout(function(){try{c.abort()}catch(e){}},15000)}catch(e){} /* A4-1: tope 15 s (el proxy de la oficina tarda ~9 s, W8): si el worker no responde, el POST resuelve a null y el botón avisa en vez de quedarse sin respuesta */
 return fetch(url,op).then(function(r){return r.json().then(function(j){return {st:r.status,j:j}}).catch(function(){return {st:r.status,j:{}}})}).catch(function(){return null})}
@@ -5434,7 +5513,7 @@ function duelosFinNota(msg){var p=document.querySelector('#jgZona .jgFin p');if(
 function cierrePedir(cb){var ahora=Date.now();
   if(DUELOS.cierreVuelo||ahora-DUELOS.cierreIntento<300000)return; /* 1 intento cada 5 min */
   var yo=duelosYo(),url=API_DUELOS+'/api/piso/ligas/cierre?tablero='+DUELOS_TAB,k=llaveSup(),op={cache:'no-store'};
-  if(yo)url+='&login='+encodeURIComponent(yo.login)+'&codigo='+yo.codigo;
+  if(yo)url+='&login='+encodeURIComponent(yo.login)+'&secreto='+encodeURIComponent(yo.secreto);
   else if(k)op.headers={'x-piso-llave':k};
   else return; /* sin login ni llave no se puede consultar (401) */
   DUELOS.cierreIntento=ahora;DUELOS.cierreVuelo=true;
@@ -5508,7 +5587,7 @@ function duelosAcreditarCerrados(o,yo){
     if(t.campeon===yo.login)duelosAcreditarBono(o,15,'torneoElim:'+t.id);
     else if(t.subcampeon===yo.login)duelosAcreditarBono(o,6,'torneoElim:'+t.id)})}
 function duelosRetar(o,retado,juego,re){var yo=duelosYo();if(!yo)return;
-  duelosPost(API_DUELOS+'/api/piso/duelos',{accion:'retar',tablero:DUELOS_TAB,login:yo.login,codigo:yo.codigo,retado:retado,juego:juego}).then(function(r){
+  duelosPost(API_DUELOS+'/api/piso/duelos',{accion:'retar',tablero:DUELOS_TAB,login:yo.login,secreto:yo.secreto,retado:retado,juego:juego}).then(function(r){
     if(!r){aviso('⚠ Sin conexión con el servidor de duelos');return}
     if(r.st===201){var ag=duelosAgentePorLogin(retado);aviso('⚔️ Reto enviado a '+(ag?nom1(ag):retado)+' — juega tu partida hoy');DUELOS.cargaUlt=0;duelosCargar(o);if(re)re()}
     else if(r.st===409){aviso('⚔️ Ya hay un reto abierto con ese rival en este juego');DUELOS.cargaUlt=0;duelosCargar(o)}
@@ -5528,7 +5607,7 @@ function torneoJugarRonda(o,id){var t=null;(DUELOS.torneos||[]).forEach(function
   DUELOS.jugando={id:t.id,juego:t.juego,semillaNum:parseInt(p.semilla,16),dia:hoyISO(),torneo:true};
   b.click()}
 function torneoInscribir(o,id){var yo=duelosYo();if(!yo)return;
-  duelosPost(API_DUELOS+'/api/piso/torneo',{accion:'inscribir',tablero:DUELOS_TAB,id:id,login:yo.login,codigo:yo.codigo}).then(function(r){
+  duelosPost(API_DUELOS+'/api/piso/torneo',{accion:'inscribir',tablero:DUELOS_TAB,id:id,login:yo.login,secreto:yo.secreto}).then(function(r){
     if(!r){aviso('⚠ Sin conexión con el servidor');return}
     if(r.st===201){aviso('🏆 ¡Inscrito en el torneo!'+(r.j&&r.j.empezo?' Ya arrancó — juega tu ronda hoy.':''));DUELOS.cargaUlt=0;duelosCargar(o)}
     else aviso('⚠ '+(r.j&&r.j.error?r.j.error:'No se pudo inscribir'))})}
@@ -5541,7 +5620,7 @@ function duelosAlTerminar(o,clave,p){var yo=duelosYo();if(!yo)return;
   if(ab.length===1)duelosEnviarJugada(o,{id:ab[0].id,juego:clave,torneo:false},p)}
 function duelosEnviarJugada(o,jug,p){var yo=duelosYo();if(!yo)return;
   var esT=!!jug.torneo;
-  duelosPost(API_DUELOS+(esT?'/api/piso/torneo':'/api/piso/duelos'),{accion:'jugar',id:jug.id,login:yo.login,codigo:yo.codigo,puntos:p}).then(function(r){if(!r){aviso('⚠ Sin conexión con el servidor de duelos — tu jugada no quedó registrada, intenta más tarde');return} /* A4-1: antes se tragaba el fallo en silencio */
+  duelosPost(API_DUELOS+(esT?'/api/piso/torneo':'/api/piso/duelos'),{accion:'jugar',id:jug.id,login:yo.login,secreto:yo.secreto,puntos:p}).then(function(r){if(!r){aviso('⚠ Sin conexión con el servidor de duelos — tu jugada no quedó registrada, intenta más tarde');return} /* A4-1: antes se tragaba el fallo en silencio */
     if(r.st===410){aviso('⏰ El reto ya venció');DUELOS.cargaUlt=0;duelosCargar(o);return}
     if(!r.j||r.j.error){if(r.j&&r.j.error)aviso('⚠ '+r.j.error);return}
     var j=r.j,clave=esT?(j.hecho_clave||('torneoElim:'+jug.id)):('duelo:'+jug.id);
@@ -8264,9 +8343,9 @@ function genVivo(k,n){var out=[];
   else out=vMez(tri().slice(0,3).concat(cas().slice(0,2),ahor().slice(0,2),ord().slice(0,1),qui().slice(0,2))).slice(0,n);
   out=out.filter(function(x){return !!x}); /* D7: filtra preguntas sin 3 distractores distintos */
   return {P:out.map(function(x){return x.p}),C:out.map(function(x){return x.c})}}
-function yoVivo(){if(MODO_ASESOR&&YO>=0){var o=agentes[YO],a=o.a,av=avatarDe2(o,true);return {login:a.login,codigo:codigoAcceso(a),nombre:(a.nombre||a.login).split(' ').slice(0,2).join(' '),campana:o.isla,av:{ropa:av.ropa,piel:av.piel,pelo:av.pelo},o:o}}
+function yoVivo(){if(MODO_ASESOR&&YO>=0){var o=agentes[YO],a=o.a,av=avatarDe2(o,true);return {login:a.login,secreto:SECRETO_ASESOR,nombre:(a.nombre||a.login).split(' ').slice(0,2).join(' '),campana:o.isla,av:{ropa:av.ropa,piel:av.piel,pelo:av.pelo},o:o}}
   return {login:'supervisor',nombre:'Supervisor',sup:true}}
-function vApi(b){var y=yoVivo(),h={'content-type':'application/json'};b.login=y.login;b.codigo=y.codigo;if(y.sup){var k=llaveSup()||'-';if(!k)return Promise.reject(new Error('Necesitas la llave de supervisor para crear salas'));h['x-piso-llave']=k}
+function vApi(b){var y=yoVivo(),h={'content-type':'application/json'};b.login=y.login;b.secreto=y.secreto;if(y.sup){var k=llaveSup()||'-';if(!k)return Promise.reject(new Error('Necesitas la llave de supervisor para crear salas'));h['x-piso-llave']=k}
   return fetch(API_SALA,{method:'POST',headers:h,body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Error '+r.status);return j})})}
 function vGet(){var y=yoVivo();return fetch(API_SALA+'?sala='+VIVO.sala+'&login='+encodeURIComponent(y.login)+'&_='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()})}
 function vCaja(){var c=$('vivo');if(!c){c=document.createElement('section');c.id='vivo';c.className='vivo';c.setAttribute('aria-label','Juego en vivo');document.body.appendChild(c)}c.hidden=false;return c}
@@ -8770,7 +8849,7 @@ function cargar(){
     reintento=15;var primera=!DATA;
     if(!primera){if(firmar(d)!==firmar(DATA)){location.reload();return}actualizarEnSitio(d)}
     else{
-      DATA=d;setTimeout(poblarPeriodos,0);cargarAux().then(function(){agentes.forEach(function(o){if(o.estado==='ausente'&&sinAA(o)){liberar(o);o.estado=null}});if(typeof tick==='function')tick();if(enfoque.camp&&METRICAS[enfoque.met].aux)ordenarYFormar();if(!$('diag').hidden&&(MANDO.tab==='plan'||MANDO.tab==='aux'))abrirMando(MANDO.tab)}).catch(function(){});(function(){var h=hoyCDMX().iso,ay=new Date(Date.parse(h)-864e5).toISOString().slice(0,10);indiceAct().then(function(ix){if(ix.actividad&&ix.actividad.indexOf(h)<0)throw 0;return cargarActividad(h)}).then(function(){minuto=hoyCDMX().min;ACT.modo='vivo';agentes.forEach(function(o){o.estado=null;liberar(o)});tick();if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados() /* F-W1b B3: al llegar ACT la ficha abierta se re-renderiza (antes el chip «Cargando…» quedaba fijo: tick() no re-renderiza la ficha) */}).catch(function(){aviso('⚠ Hoy aún no hay actividad: repitiendo ayer ('+fechaCorta(ay)+')');return cargarActividad(ay).then(function(){ACT.modo='repe';minuto=7*60;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();saltarPrimeraLlegada(); /* D-01: no arrancar a las 07:00 en vacío */if(enfoque.camp)ordenarYFormar(); /* OBS-1 (2026-12-04): re-formar tras cargar ACT: el enfocarCampana del boot (+400 ms) corre antes de que llegue la actividad y pinta el letrero con ACT.ok falso (texto genérico); si el ámbito no tiene llegadas el salto devuelve false y el gancho D-04 solo re-forma si cambia el nº de conectados, así que nada lo re-renderizaba. Con ACT ya cargada el letrero sale completo («Nadie conectado a las 07:00 · Sin llegadas en este ámbito hoy») */if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados()}) /* F-W1b B3: idem en la rama repetición (hoy sin publicar) */}).catch(function(){toastEstados()})})();var hay=construir(d)!==false;aplicarMedallas();acreditarMascotas(); /* F-W1 E4: aplicarMedallas (→calcUmbrales) ANTES de acreditar: UMBRAL.vol ya no es Infinity y Maratonista cuenta desde la primera carga */if(window.MAPA_CALOR)MAPA_CALOR.crear({THREE:THREE,mundo:mundo,ROOM:ROOM,ANIM:ANIM,agentes:agentes});hud(d);aplicarMedallas();armarTips(d);tick();aplicarDecor();diaActual();pintarNivel();if(MODO_ASESOR){iniciarAsesor();}else{if(!MODO_SENCILLO)setTimeout(ingresoDelDia,2500); /* MODO SENCILLO: sin globo de racha al abrir */
+      DATA=d;setTimeout(poblarPeriodos,0);cargarAux().then(function(){agentes.forEach(function(o){if(o.estado==='ausente'&&sinAA(o)){liberar(o);o.estado=null}});if(typeof tick==='function')tick();if(enfoque.camp&&METRICAS[enfoque.met].aux)ordenarYFormar();if(!$('diag').hidden&&(MANDO.tab==='plan'||MANDO.tab==='aux'))abrirMando(MANDO.tab)}).catch(function(){});(function(){var h=hoyCDMX().iso,ay=new Date(Date.parse(h)-864e5).toISOString().slice(0,10);indiceAct().then(function(ix){if(ix.actividad&&ix.actividad.indexOf(h)<0)throw 0;return cargarActividad(h)}).then(function(){minuto=hoyCDMX().min;ACT.modo='vivo';agentes.forEach(function(o){o.estado=null;liberar(o)});tick();if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados() /* F-W1b B3: al llegar ACT la ficha abierta se re-renderiza (antes el chip «Cargando…» quedaba fijo: tick() no re-renderiza la ficha) */}).catch(function(){aviso('⚠ Hoy aún no hay actividad: repitiendo ayer ('+fechaCorta(ay)+')');return cargarActividad(ay).then(function(){ACT.modo='repe';minuto=7*60;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();saltarPrimeraLlegada(); /* D-01: no arrancar a las 07:00 en vacío */if(enfoque.camp)ordenarYFormar(); /* OBS-1 (2026-12-04): re-formar tras cargar ACT: el enfocarCampana del boot (+400 ms) corre antes de que llegue la actividad y pinta el letrero con ACT.ok falso (texto genérico); si el ámbito no tiene llegadas el salto devuelve false y el gancho D-04 solo re-forma si cambia el nº de conectados, así que nada lo re-renderizaba. Con ACT ya cargada el letrero sale completo («Nadie conectado a las 07:00 · Sin llegadas en este ámbito hoy») */if(!$('card').hidden&&fichaVista.i>=0)ficha(fichaVista.i);poblarDias();toastEstados()}) /* F-W1b B3: idem en la rama repetición (hoy sin publicar) */}).catch(function(){toastEstados()})})();var hay=construir(d)!==false;aplicarMedallas();acreditarMascotas(); /* F-W1 E4: aplicarMedallas (→calcUmbrales) ANTES de acreditar: UMBRAL.vol ya no es Infinity y Maratonista cuenta desde la primera carga */if(window.MAPA_CALOR)MAPA_CALOR.crear({THREE:THREE,mundo:mundo,ROOM:ROOM,ANIM:ANIM,agentes:agentes});hud(d);aplicarMedallas();armarTips(d);tick();aplicarDecor();diaActual();pintarNivel();if(MODO_ASESOR){iniciarAsesor();}else if(sesionAsesorPerdida()){asesorNoEncontrado('sesion'); /* B2: recarga tras el replaceState: el secreto ya no está en la URL; mensaje claro, no entrada silenciosa a la vista general */}else{if(!MODO_SENCILLO)setTimeout(ingresoDelDia,2500); /* MODO SENCILLO: sin globo de racha al abrir */
         /* F-W2 (COSM 11) + F-W3 E7+E1: por defecto se abre en Todo (global, KPI 97,8%, sin ranking auto-abierto); solo se respeta la última           campaña elegida guardada. Antes abría en la campaña más grande. */
         var pj;try{pj=localStorage.getItem('piso.jefe')||''}catch(e){pj=''}if(pj)MANDO.jefe=pj; /* P8: se valida en poblarJefes() cuando cargue la plantilla */        var pc;try{pc=localStorage.getItem('piso.camp')}catch(e){}var ops=[].slice.call($('fCampana').options).map(function(o){return o.value});
         var ini=pc==='*'?'':(pc&&ops.indexOf(pc)>=0?pc:'');if(ini)setTimeout(function(){enfocarCampana(ini);saltarPrimeraLlegada() /* D-01: reintento del salto ya con la campaña enfocada (por si la plantilla aún no había cargado al arrancar la repetición) */},400);else refrescarAmbito()}
@@ -8784,7 +8863,7 @@ function cargar(){
 window.__pisoAPI={THREE:THREE,scene:scene,mundo:mundo,agentes:agentes,ANIM:ANIM,ROOM:ROOM,AW:AW,ISLAS:ISLAS,ponerObjetos:ponerObjetos,avatarDe2:avatarDe2,matC:matC,etiqueta:etiqueta,get DATA(){return DATA},get HIST(){return HIST},get TIP(){return TIP},get AUX(){return AUX}};
 window.__pisoAPI.letreros=letreros; /* P4-4: verificación del texto del letrero en el harness (el literal de arriba es el contrato del tema, no se toca) */
 /* W11 (estrés nocturno): gancho de pruebas — expone el generador de planes y la ficha para verificación automatizada. No cambia ningún comportamiento; mismo patrón que window.__festejar («para probar»). */
-window.__W11={planAccion:planAccion,capSemana:capSemana,planCap:planCap,panelSala:panelSala,rangoPeriodo:rangoPeriodo,META_CAP_SEMANA:META_CAP_SEMANA,ficha:ficha,abrirMando:abrirMando,banderas:banderas,grupoDe:grupoDe,logros:logros,subirHtml:subirHtml,planAsesor:planAsesor,diagnosticoAsesor:diagnosticoAsesor,tmoExceso:tmoExceso,histResumen:histResumen,fcrFaltan:fcrFaltan,cargarTip:cargarTip,cargarAux:cargarAux,cargarHist:cargarHist,hoyCDMX:hoyCDMX,mmss:mmss,n1:n1,codigoAcceso:codigoAcceso,plantDe:plantDe,esDelJefe:esDelJefe,mostrarQR:mostrarQR,get MANDO(){return MANDO},verFicha:function(i,t){TAB_EXPL=1;fichaVista.tab=t||'resumen';ficha(i)},get DATA(){return DATA},get AUX(){return AUX},get TIP(){return TIP},get HIST(){return HIST},get agentes(){return agentes},get PERIODO(){return PERIODO}};
+window.__W11={planAccion:planAccion,capSemana:capSemana,planCap:planCap,panelSala:panelSala,rangoPeriodo:rangoPeriodo,META_CAP_SEMANA:META_CAP_SEMANA,ficha:ficha,abrirMando:abrirMando,banderas:banderas,grupoDe:grupoDe,logros:logros,subirHtml:subirHtml,planAsesor:planAsesor,diagnosticoAsesor:diagnosticoAsesor,tmoExceso:tmoExceso,histResumen:histResumen,fcrFaltan:fcrFaltan,cargarTip:cargarTip,cargarAux:cargarAux,cargarHist:cargarHist,hoyCDMX:hoyCDMX,mmss:mmss,n1:n1,secretoDe:secretoDe,plantDe:plantDe,esDelJefe:esDelJefe,mostrarQR:mostrarQR,get MANDO(){return MANDO},verFicha:function(i,t){TAB_EXPL=1;fichaVista.tab=t||'resumen';ficha(i)},get DATA(){return DATA},get AUX(){return AUX},get TIP(){return TIP},get HIST(){return HIST},get agentes(){return agentes},get PERIODO(){return PERIODO}};
 /* ============ MODO PARTICIPANTE (2026-12-09) ============
    Entrar al piso con un avatar y caminar entre los asesores, o recorrerlo
    con el teclado SIN avatar (el avatar es opcional, CORRECCION-OPCIONAL).
