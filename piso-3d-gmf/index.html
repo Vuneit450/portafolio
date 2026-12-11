@@ -5029,8 +5029,6 @@ var minuto=9*60, vel=1, pausa=false, zoomObj=1;
    ese día, se usa la simulación anterior y se avisa. */
 var ACT={dia:null,por:{},fin:0,ok:false,modo:'vivo'};
 function hoyCDMX(){var d=new Date(Date.now()-6*3600e3);return {iso:d.toISOString().slice(0,10),min:d.getUTCHours()*60+d.getUTCMinutes()+d.getUTCSeconds()/60}}
-function cargarActividad(dia){return fetch('datos/actividad-'+dia+'.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){ACT_FRANJAS=j.franjas||[];NARR=null;
-  var por={},fin=0;j.registros.forEach(function(x){(por[x[0]]=por[x[0]]||[]).push(x);fin=Math.max(fin,x[1]+x[2])});ACT={dia:dia,por:por,fin:fin,ok:true,modo:ACT.modo};return ACT})}
 function estadoReal(o,seg){
   var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return (x||'').toLowerCase()}),best=null,last=null,first=null;
   L.forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(first===null||r[1]<first)first=r[1];if(r[1]<=seg){if(!last||r[1]>last[1])last=r;if(seg<r[1]+r[2]&&(!best||r[1]>best[1]))best=r}})});
@@ -5040,8 +5038,6 @@ function estadoReal(o,seg){
   return e==='llamada'&&r[2]>600?'larga':e;
 }
 function estadoDe(o,t){if(ACT.ok)return estadoReal(o,t*60);var r=rnd(o.seed+Math.floor(t/7)*7919)();return r<.08?'larga':r<.55?'llamada':r<.68?'poscierre':r<.82?'pausa':'libre'}
-function poblarDias(){fetch('datos/indice.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(ix){var s=$('fDia'),h=hoyCDMX().iso;s.innerHTML=ix.actividad.slice().reverse().map(function(d){return '<option value="'+d+'">'+(d===h?'Hoy (en vivo)':fechaCorta(d))+'</option>'}).join('');s.value=ACT.dia||'';s.hidden=false;
-  s.onchange=function(){var d=s.value;cargarActividad(d).then(function(){ACT.modo=d===hoyCDMX().iso&&vel===1?'vivo':'repe';minuto=ACT.modo==='vivo'?hoyCDMX().min:7*60;agentes.forEach(function(o){o.estado=null;liberar(o)});tick();aviso('🕒 '+(ACT.modo==='vivo'?'En vivo':'Repitiendo el '+fechaCorta(d)+' desde las 07:00'))})}}).catch(function(){})}
 function pintarModo(){var h=hoyCDMX();if(ACT.modo==='vivo')minuto=h.min;tick()}
 function pintarTV(){
   if(proy.on)return;
