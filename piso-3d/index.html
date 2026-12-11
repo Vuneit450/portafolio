@@ -3045,15 +3045,20 @@ body.asesor #bGaleria{display:none!important}
   .chip.filtros select,.chip.filtros input{min-height:30px}
   .chip.filtros .f:last-child .v{font-size:.85rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;min-height:30px}
 }
-/* Hoja Filtros a 390: los 5 campos en una sola fila con desplazamiento
-   horizontal (antes columna de 5 filas de 66 px: ~315 px de alto). Los
-   controles siguen en 44 px (táctil, AUDITORIA MEDIA 7) y el valor de Reloj
-   también (44 px). El desplegable de buscar pasa a fixed como en el HUD: con
-   overflow-x:auto en el chip, el absoluto quedaría recortado por la caja. */
+/* Hoja Filtros a 390 (ALTA 2026-12-11): los 5 campos ENVUELVEN dentro del
+   ancho de la hoja (antes una sola fila nowrap con scroll horizontal:
+   Buscar caía en x=523, fuera de pantalla a 390 px, intocable sin deslizar).
+   Periodo/Campaña, Jefe/Buscar y Reloj a ancho completo; Buscar más ancho
+   que Jefe. Los controles siguen en 44 px (táctil, AUDITORIA MEDIA 7) y el
+   valor de Reloj también (44 px). El desplegable de buscar sigue fixed como
+   en el HUD para no quedar recortado por el overflow-y de la hoja. */
 @media (max-width:700px){
-  #panelFiltros #chipFiltros{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;gap:0;scrollbar-width:none}
-  #panelFiltros #chipFiltros::-webkit-scrollbar{display:none}
-  #panelFiltros #chipFiltros .f{flex:1 1 168px;min-width:168px;padding:0 6px;border-bottom:0}
+  #panelFiltros #chipFiltros{flex-direction:row;flex-wrap:wrap;overflow-x:visible;gap:8px 0}
+  #panelFiltros #chipFiltros .f{flex:1 1 42%;min-width:0;padding:0 6px;border-bottom:0;border-left:0}
+  #panelFiltros #chipFiltros .f:nth-child(1){flex-basis:38%}
+  #panelFiltros #chipFiltros .f:nth-child(2){flex-basis:58%}
+  #panelFiltros #chipFiltros .f:nth-child(3){flex-basis:42%}
+  #panelFiltros #chipFiltros #chipBuscar{flex-basis:54%}
   #panelFiltros #chipFiltros .f:last-child .v{font-size:1rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;min-height:44px}
   #panelFiltros .buscarRes{position:fixed;left:12px;right:12px;top:calc(var(--hudB,95px) + 4px);min-width:0;max-width:none;max-height:55vh}
 }
@@ -6716,7 +6721,7 @@ function pintarBuscar(){
   if(!inp.value||sinAcento(inp.value).trim().length<2){box.hidden=true;box.innerHTML='';return}
   if(!res.length){var hayFuera=MANDO.jefe?agentes.some(function(o){var a=o.aVivo||o.a;return [a.nombre,a.login,a.campana_dominante].some(function(x){return sinAcento(x).toLowerCase().indexOf(sinAcento(inp.value).toLowerCase().trim())>=0})}):false;box.innerHTML='<div class="sin">'+(hayFuera?'Sin coincidencias en el equipo de '+esc(jefeNombre(MANDO.jefe)):'Sin coincidencias en el piso')+'</div>';box.hidden=false;return} /* D6: si el término existe fuera del equipo filtrado, se dice en qué equipo se buscó */
   box.innerHTML=res.map(function(o){var a=o.aVivo||o.a;return '<button data-i="'+agentes.indexOf(o)+'">'+esc(a.nombre||a.login)+'<small>'+esc(a.campana_dominante||o.isla||'')+' · '+esc(a.login||'')+'</small></button>'}).join('');
-  Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){b.onclick=function(){var o=agentes[+b.getAttribute('data-i')];box.hidden=true;inp.value='';if(!o)return;if(o.isla&&enfoque.camp&&o.isla!==enfoque.camp)enfocarCampana('');acercarA(o);if(enfoque.sel!==o)resaltar(o);ficha(agentes.indexOf(o))}}); /* D6 (2026-12-08, rev. 2): al clicar una sugerencia el piso RESALTA al asesor (círculo de luz + flecha + etiqueta grande, resto atenuado; la fila del panel queda .sel y se desplaza a la vista) — antes solo se acercaba la cámara y se abría la ficha, sin marca visible en el piso. Mismo patrón que la fila del panel y «Ubicar». */
+  Array.prototype.forEach.call(box.querySelectorAll('button'),function(b){b.onclick=function(){var o=agentes[+b.getAttribute('data-i')];box.hidden=true;inp.value='';if(typeof cerrarFiltros==='function')cerrarFiltros();if(!o)return;if(o.isla&&enfoque.camp&&o.isla!==enfoque.camp)enfocarCampana('');acercarA(o);if(enfoque.sel!==o)resaltar(o);ficha(agentes.indexOf(o))}}); /* D6 (2026-12-08, rev. 2): al clicar una sugerencia el piso RESALTA al asesor (círculo de luz + flecha + etiqueta grande, resto atenuado; la fila del panel queda .sel y se desplaza a la vista) — antes solo se acercaba la cámara y se abría la ficha, sin marca visible en el piso. Mismo patrón que la fila del panel y «Ubicar». ALTA 2026-12-11: al elegir, la hoja Filtros se cierra para que la ficha no quede bajo ella en móvil (en escritorio cerrarFiltros no hace nada). */
   box.hidden=false;
 }
 (function(){var inp=$('fBuscar');if(!inp)return;inp.addEventListener('input',pintarBuscar);inp.addEventListener('keydown',function(e){if(e.key==='Escape'){inp.value='';$('buscarRes').hidden=true;inp.blur()}else if(e.key==='Enter'){var b=$('buscarRes').querySelector('button');if(b)b.click()}});inp.addEventListener('blur',function(){setTimeout(function(){var box=$('buscarRes');if(box)box.hidden=true},200)});inp.addEventListener('focus',function(){if(inp.value)pintarBuscar()})})();
@@ -8031,6 +8036,17 @@ $('bCentrar').onclick=function(){if(proy.on)setProy(false);if(enfoque.camp){enfo
 /* FRENTE 5 (2026-12-07): el botón 🔥 Calor y su selector salieron de la barra (el color por NS de las islas ya lo dice). El módulo queda apagado y se borra la preferencia guardada para que no se reencienda solo. */
 (function(){try{localStorage.removeItem('piso.calor.v1')}catch(e){}if(window.MAPA_CALOR&&MAPA_CALOR.apagar)MAPA_CALOR.apagar()})();
 $('bProy').onclick=function(){setProy(!proy.on)};
+/* MODO TV POR URL (ALTA 2026-12-11): con la barra inferior retirada ya no hay
+   botón visible para entrar a la proyección; ?tv=1 la activa al cargar (para
+   la TV de la pared / kiosco) sin re-agregar barra ni botón. ?tv=0 (o sin
+   parámetro) no activa nada. Esc apaga la proyección (y deja la URL en
+   ?tv=0 para que recargar no la reencienda); si Esc llega antes de que
+   carguen los asesores, cancela la activación pendiente. En vista asesor
+   (?asesor=) no se activa: la TV es del supervisor. */
+var TV_URL=/[?&]tv=1(?=&|$)/.test(location.search)&&!MODO_ASESOR;
+function tvUrlApagar(){try{var s=location.search.replace(/([?&])tv=1(?=&|$)/,'$1tv=0');history.replaceState(null,'',location.pathname+s+location.hash)}catch(e){}}
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'))return;var v=$('vivo'),c=$('camino'),g=$('gamer');if((v&&!v.hidden)||(c&&!c.hidden)||(g&&!g.hidden))return;if(proy.on){setProy(false);tvUrlApagar()}else if(TV_URL){TV_URL=false;tvUrlApagar()}});
+if(TV_URL)(function esperaTV(){if(!TV_URL||proy.on)return;if(!agentes.length)return setTimeout(esperaTV,500);setProy(true)})();
 $('bGaleria').onclick=function(){abrirGaleria()}; /* TARJETAS POKÉMON (2026-12-08) */
 
 
