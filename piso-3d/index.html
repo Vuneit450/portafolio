@@ -3223,7 +3223,7 @@ body.tv .pk-pill small{font-size:.85rem}
   <div class="chip kpi" id="chipKpi" data-tip="kpi-sel"><div><div class="k"><select id="fKpi" aria-label="Indicador que se muestra"><option value="ns">Nivel de servicio</option><option value="at">Atendidas</option><option value="rec">Recibidas</option><option value="tmo">TMO</option><option value="ab">Abandono &gt; 5 s</option><option value="asa">Espera promedio</option><option value="nps">NPS</option><option value="fcr">FCR</option></select></div><div class="v"><span id="kKpi">—</span><small id="kKpiSub"></small></div><div class="amb" id="kAmbito" style="font-size:.68rem;opacity:.65">Todo el piso</div></div><div class="meter"><i id="mKpi" style="width:0"></i></div></div>
     <span hidden><span id="kNs"></span><i id="mNs"></i><span id="kAt"></span><span id="kRec"></span><span id="kTmo"></span></span><!-- F-W1b B1 + F-W3 B1: un solo chipKpi; el duplicado sin cerrar dejaba .hud abierto y se tragaba #card (en modo asesor .hud es display:none y la ficha entera era invisible) -->
   <button class="chip hudBtn" id="bFiltros" type="button" title="Filtros y datos del piso"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Filtros</button>
-  <div class="chip filtros" id="chipFiltros"><div class="f"><div class="k">Periodo</div><select id="fPer" aria-label="Periodo"><option value="mes">Mes en curso</option><option value="semana">Semana en curso</option></select><span id="rangoBox" hidden><input type="date" id="fDesde" aria-label="Desde"><span class="flRango">↓</span><input type="date" id="fHasta" aria-label="Hasta"></span></div>
+  <div class="chip filtros" id="chipFiltros"><div class="f"><div class="k">Periodo</div><select id="fPer" aria-label="Periodo"><option value="mes">Mes en curso (UTC)</option><option value="semana">Semana en curso</option></select><span id="rangoBox" hidden><input type="date" id="fDesde" aria-label="Desde"><span class="flRango">↓</span><input type="date" id="fHasta" aria-label="Hasta"></span></div>
   <div class="f"><div class="k">Campaña dominante</div><select id="fCampana" aria-label="Campaña dominante (se combina con el jefe)"><option value="">🌐 Todo</option></select></div>
   <div class="f"><div class="k">Jefe directo</div><select id="fJefe" aria-label="Filtrar por jefe directo"><option value="">🌐 Todos los jefes</option></select></div>
   <div class="f" id="chipBuscar"><div class="k">Buscar</div><input type="search" id="fBuscar" placeholder="Buscar asesor (Asesor NN o número)…" autocomplete="off" aria-label="Buscar asesor (Asesor NN o número)"><div id="buscarRes" class="buscarRes" hidden></div></div>
@@ -3680,7 +3680,7 @@ function guardarAvatar(login,av,cb){var m=avatares();if(av&&!av.juego&&m[login]&
   try{fetch(API_AV,{method:'POST',headers:h,body:JSON.stringify(body)}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}}
 var API_BASE_PISO=(/[?&]api=local/.test(location.search)&&apiLocalBase())?apiLocalBase():'https://biblioteca.jesusjonathan171.workers.dev'; /* ?api=local + localStorage piso.apiLocal: mismo patrón que API_DUELOS/API_SALA (desarrollo/e2e) */
 var API_AV=API_BASE_PISO+'/api/piso/avatares';
-var API_CRED=API_BASE_PISO+'/api/piso/credencial';setTimeout(function(){try{cargarPlant().then(function(){poblarJefes();if(!$('diag').hidden)abrirMando();if(MANDO.jefe)aplicarFiltroJefe() /* H2 (2026-12-04): al resolver la plantilla se re-aplica el filtro de jefe guardado. Sin esto, si el foco del boot (+400 ms) corría antes de que cargara la plantilla, esDelJefe() era falso para todos, el piso quedaba en 0 visibles y nada lo restauraba al llegar la plantilla (poblarJefes solo repuebla el select). Reproducido en el VM lento: arranque con jefe Fany daba gVis 0; en el vivo con timing real no muerde (gVis 1), pero con red lenta sí. aplicarFiltroJefe es idempotente y no hay ciclo: refrescarAmbito→poblarJefes no vuelve a llamar a cargarPlant().then */})}catch(e){}},0); /* P8: al resolver la plantilla se puebla el filtro de jefe y se repinta el Mando si está abierto */
+var API_CRED=API_BASE_PISO+'/api/piso/credencial';setTimeout(function(){try{cargarPlant().then(function(){poblarJefes();if(typeof pintarMejorasPro==='function')pintarMejorasPro();if(!$('diag').hidden)abrirMando();if(MANDO.jefe)aplicarFiltroJefe() /* H2 (2026-12-04): al resolver la plantilla se re-aplica el filtro de jefe guardado. Sin esto, si el foco del boot (+400 ms) corría antes de que cargara la plantilla, esDelJefe() era falso para todos, el piso quedaba en 0 visibles y nada lo restauraba al llegar la plantilla (poblarJefes solo repuebla el select). Reproducido en el VM lento: arranque con jefe Fany daba gVis 0; en el vivo con timing real no muerde (gVis 1), pero con red lenta sí. aplicarFiltroJefe es idempotente y no hay ciclo: refrescarAmbito→poblarJefes no vuelve a llamar a cargarPlant().then */})}catch(e){}},0); /* P8: al resolver la plantilla se puebla el filtro de jefe y se repinta el Mando si está abierto */
 /* al abrir: el servidor manda. Si trae cambios y el piso ya se armó, se recarga una sola vez. */
 var AV_NUBE=(function(){try{return fetch(API_AV,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(!j||!j.avatares)return;var loc=avatares(),nv={},k;for(k in loc)if(!/@/.test(k))nv[k]=loc[k];for(k in j.avatares){var v=j.avatares[k];if(!k||!v||typeof v!=='object'||Array.isArray(v))continue; /* un registro dañado no tumba a los demás */delete v.t;nv[k]=v}
@@ -4008,25 +4008,49 @@ function hud(d){
   $('mNs').style.width=Math.min(100,k.ns||0)+'%';$('mNs').style.background=k.ns>=95?'#3fb56b':k.ns>=90?'#f2b632':'#e5534b';
   $('kRec').textContent=fmt(k.recibidas);$('kAt').textContent=fmt(k.atendidas);$('kTmo').textContent=mmss(k.tmo);
   var ex=d.extras||{};KPIV={ns:k.ns,rec:k.recibidas,at:k.atendidas,tmo:k.tmo,ab:k.abandono,asa:ex.asa_segundos,nps:k.nps,fcr:ex.fcr};if(typeof pintarKPI==='function')pintarKPI();pintarSello();pintarNotaSem(); /* M30/B20 */if(typeof pintarHoy==='function')pintarHoy(); /* HOY */
+  if(MANDO.jefe&&agentes.length)hudDesdeAsesores(); /* 1A1: el HUD sigue el filtro de jefe también al cargar */
 }
 /* ---------- SELLO DE DATOS (A5/M12) + VIVO AGOTADO (A6) ---------- */
 var SELLO_TXT='';
+/* 1A1 (2026-12-12): actualizadoISO es la hora de PUBLICACIÓN, no el corte de
+   datos. El corte real solo se muestra si el JSON trae un campo explícito de
+   corte (corteISO/maxStartTimeISO/ultimaLlamadaISO o extras.*); extras.fuentes
+   NO cuenta (repite el sello). Sin campo: «publicado HH:MM · corte no
+   informado», sin fingir corte. */
+function corteDatos(){
+  if(!DATA)return null;
+  var ex=DATA.extras||{};
+  var c=DATA.corteDatosISO||DATA.corteISO||DATA.corte||DATA.maxStartTimeISO||DATA.maxStartTime||DATA.ultimaLlamadaISO
+      ||ex.corteDatosISO||ex.corteISO||ex.corte||ex.maxStartTimeISO||ex.maxStartTime||ex.ultimaLlamadaISO
+      ||(ex.fuentes&&(ex.fuentes.corteISO||ex.fuentes.corte))||null;
+  if(!c||typeof c!=='string'||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(c))return null;
+  return {iso:c,fecha:fechaCorta(c.slice(0,10)),hora:c.slice(11,16)};
+}
 function selloInfo(){
   if(!DATA||!DATA.actualizadoISO)return null;
   var iso=DATA.actualizadoISO,dt=new Date(iso);
   if(isNaN(dt))return null;
   var maxMin=+(DATA.maxMinutos||DATA.cadenciaMinutos||60);
   var edadMin=Math.max(0,(Date.now()-dt.getTime())/60000);
-  return {iso:iso,fecha:fechaCorta(iso.slice(0,10)),hora:iso.slice(11,16),maxMin:maxMin,edadMin:edadMin,viejo:edadMin>maxMin};
+  return {iso:iso,fecha:fechaCorta(iso.slice(0,10)),hora:iso.slice(11,16),maxMin:maxMin,edadMin:edadMin,viejo:edadMin>maxMin,corte:corteDatos()};
 }
-function selloCorto(){var s=selloInfo();return s?('datos '+s.hora):''}
+function selloCorto(){var s=selloInfo();return s?(s.corte?('corte '+s.corte.fecha+' '+s.corte.hora+' · publicado '+s.hora):('publicado '+s.hora+' · corte no informado')):''}
+/* 1A1: el mes por asesor va en UTC, alineado al dashboard INTER ATC (la
+   extensión corta el mes sin convertir); el KPI de equipo sigue en hora
+   local. Se rotula donde viven las cifras por asesor. */
+function mesAsesorTxt(){
+  var m=DATA&&DATA.mes;
+  if(!m||!/^\d{4}-\d{2}$/.test(m))return 'mes en curso (UTC, alineado al dashboard)';
+  var N=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  return N[+m.slice(5,7)-1]+' '+m.slice(0,4)+' UTC (alineado al dashboard)';
+}
 /* SELLO DE DATOS (A5/M12): la tarjeta «Datos» del HUD se retiró 2026-12-10 (lote
    botones-barra): pintarSello ya no pinta ningún chip, solo mantiene SELLO_TXT
    (lo usan los planes y el toast) a partir de selloInfo(). */
 function pintarSello(){
   var s=selloInfo();
   if(!s){SELLO_TXT='';return}
-  SELLO_TXT='Datos del '+s.fecha+', '+s.hora;
+  SELLO_TXT=s.corte?('Corte de datos '+s.corte.fecha+', '+s.corte.hora+' · publicado '+s.fecha+', '+s.hora):('Publicado el '+s.fecha+', '+s.hora+' · corte de datos no informado');
 }
 function vivoAgotado(){return !!(ACT.ok&&ACT.modo==='vivo'&&ACT.fin&&minuto>ACT.fin/60)}
 /* ---------- SALTO DIRECTO A HORA (M10) ---------- */
@@ -4439,14 +4463,14 @@ function pkMedalla(m,ok,title){return '<span class="pk-medal'+(ok?'':' pk-locked
 function tipTopDe(o){if(!TIP)return null;var t=tipDe(loginsDe(o),rangoPeriodo()),best=null;
   Object.keys(t).forEach(function(k){if(k&&k!=='null'&&(!best||t[k].n>best.n))best={k:k,n:t[k].n}});
   return best}
-function pkPillsHtml(o){var a=o.a,tt=tipTopDe(o),muestra=(a.atendidas||0)>=20;
+function pkPillsHtml(o){var a=o.a,tt=tipTopDe(o),muestra=(a.atendidas||0)>=MUESTRA_MIN; /* 1A1 verificado: la píldora NS no califica con <20 atendidas («s/muestra») */
   var pill=function(lab,val,ancha){return '<div class="pk-pill'+(ancha?' ancha':'')+'"><small>'+lab+'</small><b>'+val+'</b></div>'};
   /* productividad primero: atendidas, NS (guarda >=20), TMO, tipificación, ASA, FCR/NPS */
   return '<div class="pk-pills">'+
     pill('Atendidas',a.atendidas!=null?fmt(a.atendidas):'s/d')+
     pill('NS',muestra&&a.ns!=null?n1(a.ns)+'%':'s/muestra')+
     pill('TMO',a.tmo_seg!=null?mmss(a.tmo_seg):'s/d')+
-    pill('Tipificación más alta',tt?esc(tt.k)+' · '+fmt(tt.n):(TIP?'s/d':'cargando…'),true)+
+    pill('Tipificación más alta · no limitada al alcance',tt?esc(tt.k)+' · '+fmt(tt.n):(TIP?'s/d':'cargando…'),true)+ /* 1A1: el conteo de tipificaciones no se limita a las 12 campañas ni a atendidas; puede superar las atendidas */
     pill('ASA',a.asa_seg!=null?mmss(a.asa_seg):'s/d')+
     (a.fcr!=null?pill('FCR',n1(a.fcr)+'%'):pill('NPS',a.nps!=null?((a.nps>0?'+':'')+n1(a.nps)):'s/d'))+
   '</div>'}
@@ -4463,7 +4487,7 @@ function tarjetaPokemonHtml(o,opts){opts=opts||{};var a=o.a,G=GRUPOS.filter(func
   var p=plantDe(o),sello=null;try{sello=selloInfo()}catch(e){sello=null}
   var f=function(k,v){return v&&v!=='Sin definir'&&v!=='No considerar'?'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>':''};
   var cartDif=p&&p.cartera&&a.campana_dominante&&String(p.cartera).trim().toUpperCase()!==String(a.campana_dominante).trim().toUpperCase();
-  var cred=f('No. empleado',(p&&p.emp&&p.emp!=='-')?p.emp:'')+f('Usuario',(a.login||'').split('@')[0])+f('Puesto',p&&p.puesto)+f('Turno',p&&p.turno)+f('Campaña',a.campana_dominante||o.isla)+(cartDif?f('Cartera (plantilla)',p.cartera):'')+'<div><dt>Jefe directo</dt><dd>'+esc(p&&p.jefe&&p.jefe!=='Sin definir'?p.jefe:'Sin jefe')+'</dd></div><div><dt>Coordinador</dt><dd>'+esc(p&&p.coord&&p.coord!=='Sin definir'&&p.coord!=='No considerar'?p.coord:'Sin asignar')+'</dd></div>'+ /* GNP-INTER 6: jefe y coordinador visibles una vez en la credencial, también cuando no hay asignado */f('Nivel',N.n+' · '+N.nom)+f('Datos',sello?sello.fecha+' · '+sello.hora:''); /* GNP-INTER 2+6: credencial ÚNICA en el dorso (coordinador una vez); sin Grupo/Insignias/Puntos duplicados. No. empleado/Usuario se quedan por decisión 2026-12-09; el código de acceso no va en la tarjeta. */
+  var cred=f('No. empleado',(p&&p.emp&&p.emp!=='-')?p.emp:'')+f('Usuario',(a.login||'').split('@')[0])+f('Puesto',p&&p.puesto)+f('Turno',p&&p.turno)+f('Campaña',a.campana_dominante||o.isla)+(cartDif?f('Cartera (plantilla)',p.cartera):'')+'<div><dt>Jefe directo</dt><dd>'+esc(p&&p.jefe&&p.jefe!=='Sin definir'?p.jefe:(PLANT_OK?(p?'Sin jefe (sin definir en plantilla)':'Sin jefe (no aparece en plantilla)'):'Sin jefe'))+'</dd></div><div><dt>Coordinador</dt><dd>'+esc(p&&p.coord&&p.coord!=='Sin definir'&&p.coord!=='No considerar'?p.coord:'Sin asignar')+'</dd></div>'+ /* GNP-INTER 6: jefe y coordinador visibles una vez en la credencial, también cuando no hay asignado */f('Nivel',N.n+' · '+N.nom)+f('Datos',sello?(sello.corte?'corte '+sello.corte.fecha+' · '+sello.corte.hora+' · publicado '+sello.hora:'publicado '+sello.fecha+' · '+sello.hora+' · corte no informado'):''); /* GNP-INTER 2+6: credencial ÚNICA en el dorso (coordinador una vez); sin Grupo/Insignias/Puntos duplicados. No. empleado/Usuario se quedan por decisión 2026-12-09; el código de acceso no va en la tarjeta. */
   var xpTxt=N.hasta==null?'Nivel máximo':('Faltan '+fmt(N.hasta-N.xp)+' XP para el Nv. '+(N.n+1));
   var xpVal=N.hasta==null?(fmt(N.xp)+' XP'):(fmt(N.xp)+' / '+fmt(N.hasta)+' XP');
   var xpPct=N.hasta==null?100:Math.round(N.pr*100);
@@ -4473,7 +4497,7 @@ function tarjetaPokemonHtml(o,opts){opts=opts||{};var a=o.a,G=GRUPOS.filter(func
   return '<div class="pk-wrap" data-name="'+esc(String(a.nombre||a.login||'').toLowerCase())+'" data-camp="'+esc(o.isla||'')+'" data-grupo="'+grupoDe(o)+'" data-jefe="'+esc(jefeDe(o)||JEFE_SIN)+'">'+
   '<div class="pk-flip">'+
   '<article class="pk-face pk-front pk-type-'+tipo.k+'" aria-label="Tarjeta de '+esc(nombrePanel(o))+'"><div class="pk-inner">'+
-  '<div class="pk-head"><span class="pk-stage">'+esc(PERIODO.etq)+'</span><div class="pk-name">'+esc(nombrePanel(o))+'<small>'+esc(nomCorto(a.campana_dominante||o.isla))+'</small></div><div class="pk-hp"><span>PS</span> <b>'+(ps==null?'—':ps)+'</b><span class="pk-type-ic" title="Tipo '+tipo.nom+'">'+tipo.ic+'</span></div></div>'+
+  '<div class="pk-head"><span class="pk-stage">'+esc(PERIODO.k==='mes'&&DATA&&DATA.mes?MESES[+DATA.mes.slice(5,7)-1]+' UTC':PERIODO.etq)+'</span><div class="pk-name">'+esc(nombrePanel(o))+'<small>'+esc(nomCorto(a.campana_dominante||o.isla))+'</small></div><div class="pk-hp"><span>PS</span> <b>'+(ps==null?'—':ps)+'</b><span class="pk-type-ic" title="Tipo '+tipo.nom+'">'+tipo.ic+'</span></div></div>'+
   '<div class="pk-art" style="background:'+G.col+'">'+personajeHtml(o,ini)+'<span class="pk-rarity" aria-label="Rareza '+rar+' de 3">'+stars+'</span><span class="pk-num">'+esc(esSeudonimo(a.nombre)?a.nombre:'Asesor '+pkNum(o)+' · '+nom1(o))+'</span></div>'+
   pkPillsHtml(o)+ /* GNP-INTER 2: frente = píldoras; fuera ataques/stats/insignias/foot que repetían NS/TMO/FCR/ASA/grupo/a reforzar (grupo y a reforzar viven en Resumen, insignias en Más) */
   '</div>'+ /* ÍTEM 2 (2026-12-08): los botones salen de .pk-inner — con el contenido largo quedaban bajo el pliegue y se cortaban; ahora .pk-front es columna (área con scroll + botones fijos abajo, como el reverso). */
@@ -4509,7 +4533,7 @@ function pintarGaleria(){var g=$('galeria');if(!g)return;
   var sinJGal=0;lista.forEach(function(o){if(!jefeDe(o))sinJGal++});
   var gruposGal={};GRUPOS.forEach(function(G){gruposGal[G.k]=0});lista.forEach(function(o){gruposGal[grupoDe(o)]++});
   var h='<button class="x" aria-label="Cerrar galería">✕</button><h3>🎴 Tarjetas Pokémon · <span id="pkCount">'+lista.length+' de '+lista.length+' asesores</span></h3>'+
-  '<div class="sub">Solo asesores con atendidas en '+PERIODO.etq+' ('+lista.length+'). Cada tarjeta trae sus cifras del periodo; «Ver credencial» la voltea y «Ver ficha ›» abre su ficha.</div>'+
+  '<div class="sub">Solo asesores con atendidas en '+PERIODO.etq+' ('+lista.length+'). Cada tarjeta trae sus cifras del periodo; «Ver credencial» la voltea y «Ver ficha ›» abre su ficha.'+(sinJGal?' <b>'+sinJGal+' sin jefe atribuible</b> (no aparecen en la plantilla o traen jefe «Sin definir»); se ven con el filtro «Sin jefe».':'')+(PERIODO.k==='mes'?' Cifras por asesor: <b>'+mesAsesorTxt()+'</b>.':'')+'</div>'+
   '<div class="pk-tools"><input id="pkQ" type="search" placeholder="Buscar asesor (Asesor NN o número)…" aria-label="Buscar asesor (Asesor NN o número)" value="'+esc(GAL_Q)+'"><select id="pkCamp" aria-label="Filtrar por campaña"><option value="">Todas las campañas</option>'+camps.map(function(c){return '<option value="'+esc(c)+'"'+(c===GAL_CAMP?' selected':'')+'>'+esc(nomCorto(c))+' ('+campN[c]+')</option>'}).join('')+'</select><select id="pkJefe" aria-label="Filtrar por jefe directo"><option value="">Todos los jefes</option>'+jefesGalArr.map(function(x){return '<option value="'+esc(x.j)+'"'+(x.j===GAL_JEFE?' selected':'')+'>'+esc(x.j)+' ('+x.n+')</option>'}).join('')+(sinJGal?'<option value="'+JEFE_SIN+'"'+(GAL_JEFE===JEFE_SIN?' selected':'')+'>Sin jefe ('+sinJGal+')</option>':'')+'</select><select id="pkGrupo" aria-label="Filtrar por cuadrante"><option value="">Todos los cuadrantes</option>'+GRUPOS.map(function(G){return '<option value="'+G.k+'"'+(G.k===GAL_GRUPO?' selected':'')+'>'+G.k+' · '+esc(G.nom)+' ('+gruposGal[G.k]+')</option>'}).join('')+'</select><span class="pk-tot">★ '+totIns+' insignias en total</span><button class="mini" id="pkVolver" type="button">← Volver al piso</button></div>'+
   '<div class="pk-grid">'+(lista.length?lista.map(function(o){return tarjetaPokemonHtml(o,{galeria:true})}).join(''):'<p class="pk-vacio">Aún no hay asesores cargados.</p>')+'<p class="pk-vacio" id="pkVacio" hidden>Nadie coincide con estos filtros.<br><button class="mini" id="pkLimpiar" type="button">Limpiar filtros</button></p></div>';
   g.innerHTML=h;pkConectar(g);
@@ -4968,7 +4992,7 @@ function tmoHtml(o){var r=rangoPeriodo(),mi=tipDe(loginsDe(o),r),camp=(o.aVivo||
      familia explica ≥50%, el diagnóstico es de proceso, no «general». */
   var famE={};filas.forEach(function(f){if(f.ex>0)famE[famTip(f.k)]=(famE[famTip(f.k)]||0)+f.ex});
   var topFam=null;Object.keys(famE).forEach(function(k){if(!topFam||famE[k]>topFam.ex)topFam={fam:k,ex:famE[k]}});
-  var h='<div class="sub">'+etqRango()+' · '+N+' llamadas tipificadas · comparado con '+esc(camp||'su campaña')+'</div>';
+  var h='<div class="sub">'+etqRango()+' · '+N+' llamadas tipificadas · comparado con '+esc(camp||'su campaña')+'. Tipificaciones <b>sin limitar a las 12 campañas del alcance ni a atendidas</b>: el conteo puede superar las atendidas del KPI.</div>'; /* 1A1: universo declarado */
   /* P2-A1 · A1: cada cifra con su universo rotulado. «Su TMO» y «TMO de su
      campaña» aquí son SOLO llamadas tipificadas (Call Detail); el TMO oficial
      (todas las llamadas, inter-atc) vive en 📊 Números y es otra cifra. */
@@ -5183,6 +5207,7 @@ function aplicarPeriodo(k,silencio){NARR=null; /* D-03 (2026-12-04): la narrativ
     A=agregaHist(d1,d2);agentes.forEach(function(o){o.a=filaDeHist(o.aVivo,A.por)});var T=A.tot;if(enfoque.camp){T={at:0,dem:0,tmo:0};AG().forEach(function(o){var a=o.a;T.at+=a.atendidas;T.dem+=a.demoradas;T.tmo+=(a.tmo_seg||0)*a.atendidas})}hudKpis(T.at?100*(1-T.dem/T.at):null,null,T.at,T.at?T.tmo/T.at:null)}
   /* plantilla del periodo: quien no atendió en ese lapso no está en el piso */
   agentes.forEach(function(o){o.ausente=!(o.a&&o.a.atendidas>0);var v=visibleEnAmbito(o); /* ÍTEM 6: con jefe, el resto se OCULTA (como el filtro de campaña); D-02 se mantiene: el filtro JEFE también filtra el piso en periodos históricos. */if(!v)liberar(o);if(o.forma&&!v)o.forma=null;o.g.visible=v});pintarConteosCampana();pintarLetrerosPeriodo();pintarLetrerosAmbito(); /* P4-4 + GNP-INTER: letreros solo con visibles del periodo */
+  if(MANDO.jefe)hudDesdeAsesores(); /* 1A1: con jefe, el HUD se recalcula de sus asesores (campaña∩jefe) en cualquier periodo, no del equipo */
   PERIODO.exAsesores=[];if(PERIODO.hist&&HIST){var conocidos={};agentes.forEach(function(o){var a=o.aVivo||o.a;clavesHist(a).forEach(function(l){conocidos[l]=1})});Object.keys(A.por).forEach(function(l){var x=A.por[l];if(!conocidos[l]&&x.at>0)PERIODO.exAsesores.push(l)});PERIODO.exDet=PERIODO.exAsesores.map(function(l){var x=A.por[l];return [l,x.at,Math.round(1000*(1-x.dem/x.at))/10]}).sort(function(a,b){return b[1]-a[1]})}
   aplicarMedallas();
   poblarJefes(); /* P8: los conteos por jefe cambian con el periodo */
@@ -5193,11 +5218,24 @@ function aplicarPeriodo(k,silencio){NARR=null; /* D-03 (2026-12-04): la narrativ
   pintarApoyo(); /* HOY (#7): total + críticos, rojo solo con críticos */
   if(salaAb)panelSala(salaAb);
   if(typeof tick==='function')tick(); /* OBS-2 (2026-12-04): tick síncrono al final del cambio de periodo, igual que en aplicarFiltroJefe/enfocarCampana: sin esto la ventana momentos=None duraba hasta el siguiente tick del bucle (~69 s en headless). tick() → pintarLinea() recalcula NARR en el acto */
-  aviso('📅 Viendo: '+PERIODO.etq);
+  aviso('📅 Viendo: '+PERIODO.etq+(PERIODO.k==='mes'?' · asesores: '+mesAsesorTxt():''));
+}
+/* 1A1 (2026-12-12) HUD sigue filtro jefe: con jefe elegido (o «Sin jefe») el
+   HUD se suma de los asesores visibles (campaña∩jefe, guarda atendidas>0 del
+   periodo): NS=1−Σdemoradas/Σatendidas, TMO y ASA ponderados por atendidas,
+   FCR ponderado por respuestas. Recibidas, abandono y NPS no existen por
+   asesor en el JSON: van «—» (s/d), nunca el total del equipo disfrazado. */
+function hudDesdeAsesores(){
+  var at=0,dem=0,tmo=0,asa=0,asaN=0,fcr=0,fcrN=0;
+  AG().forEach(function(o){var a=o.a||{},x=a.atendidas||0;at+=x;dem+=a.demoradas||0;
+    if(a.tmo_seg!=null)tmo+=a.tmo_seg*x;
+    if(a.asa_seg!=null){asa+=a.asa_seg*x;asaN+=x}
+    if(a.fcr!=null&&(a.fcrN||0)>0){fcr+=a.fcr*a.fcrN;fcrN+=a.fcrN}});
+  hudKpis(at?100*(1-dem/at):null,null,at,at?tmo/at:null,{ab:null,asa:asaN?asa/asaN:null,nps:null,fcr:fcrN?fcr/fcrN:null});
 }
 function refrescarAmbito(){
   if(!DATA)return;var fc=filaCamp();
-  if(PERIODO.k==='mes'){if(fc)hudKpis(fc.ns,fc.recibidas,fc.atendidas,fc.tmo_segundos,{ab:fc.abandono_gt5,asa:fc.asa_segundos,nps:fc.nps,fcr:fc.fcr});else hud(DATA)}
+  if(PERIODO.k==='mes'){if(MANDO.jefe)hudDesdeAsesores();else if(fc)hudKpis(fc.ns,fc.recibidas,fc.atendidas,fc.tmo_segundos,{ab:fc.abandono_gt5,asa:fc.asa_segundos,nps:fc.nps,fcr:fc.fcr});else hud(DATA)} /* 1A1: HUD sigue filtro jefe */
   else aplicarPeriodo(PERIODO.k.indexOf('r:')===0?'rango':PERIODO.k,true);
   pintarApoyo(); /* HOY (#7): total + críticos, rojo solo con críticos */
   poblarJefes();pintarConteosCampana();pintarLetrerosAmbito();pintarAmbito(); /* GNP-INTER: conteos y letreros del ámbito AND */
@@ -5788,7 +5826,7 @@ function preguntasQuiz(o,semExt){ /* Pieza 2: semExt = semilla del duelo/torneo 
   q('Si varios compañeros salen al baño a la vez en hora pico, ¿qué pasa?','Sube la espera y baja el NS',['Nada, el sistema lo compensa','Sube el NPS','Baja el TMO'],'Escalonar auxiliares es la forma más fácil de cuidar el NS.');
   q('¿Qué ayuda más a bajar el TMO sin afectar al cliente?','Resumir y confirmar antes de cerrar',['Hablar más rápido','Transferir la llamada','Poner al cliente en espera'],'El control de la llamada (sondeo corto, resumen y cierre) baja el TMO y sube el FCR.');
   q('¿Qué significa FCR?','Resolver en la primera llamada',['Llamadas fuera de horario','Tiempo de espera','Encuestas contestadas'],'Si el cliente no tiene que volver a llamar, baja la carga de todos.');
-  q('Un cliente detractor en la encuesta NPS es el que califica…','0 a 6',['9 o 10','7 u 8','solo 0'],'Promotores 9–10, pasivos 7–8, detractores 0–6.');
+  q('En BIMBO, un cliente detractor en la encuesta NPS es el que califica…','0 a 6',['9 o 10','7 u 8','solo 0'],'En BIMBO: promotores 9–10, detractores 0–6. La escala cambia por cartera: BRADESCARD califica 1–5 y el resto 0–10 con detractor 0–5.');
   if(a.ns!=null){var ns=Math.round(a.ns);q('¿Cuál es TU NS en '+PERIODO.etq+'?',ns+'%',[Math.max(50,ns-9)+'%',Math.min(100,ns+7)===ns?ns-4+'%':Math.min(100,ns+7)+'%',Math.max(40,ns-17)+'%'],'Lo ves siempre en tu ficha, pestaña Números.')}
   if(a.tmo_seg){var t=a.tmo_seg;q('¿Cuál es TU TMO en '+PERIODO.etq+'?',mmss(t),[mmss(Math.round(t*1.35)),mmss(Math.round(t*.7)),mmss(Math.round(t*1.7))],'TMO = tiempo promedio de cada llamada (hablado + espera + poscierre).')}
   var mc=masCercana(a);if(mc)q('¿Qué insignia tienes más cerca de ganar?',mc.m.ic+' '+mc.m.nom,mez(MISIONES.filter(function(m){return m.id!==mc.m.id&&!m.ok(a)})).slice(0,3).map(function(m){return m.ic+' '+m.nom}),'Te falta: '+mc.f[0]+'.'); /* F-W1 C5: los distractores no incluyen insignias ya ganadas */
@@ -5915,8 +5953,8 @@ function fichaHojaB(i){
       j=juegoDe(o),N=nivelDe(j.pts||0),saldo=saldoDe(o),
       nsCol=a.ns==null?'#8a7a68':a.ns>=90?'#1f9d55':a.ns>=80?'#b7791f':'#c0392b',
       med=medianaTmoCampana(o),fs=filaSemana(a),
-      fch=DATA&&DATA.actualizadoISO?DATA.actualizadoISO:'',
-      sello=fch?('📅 Datos del '+ +fch.slice(8,10)+' '+MESES[+fch.slice(5,7)-1].slice(0,3)+' · '+fch.slice(11,16)+' · '+PERIODO.etq):'';
+      si=selloInfo(),
+      sello=si?('📅 '+(si.corte?'Corte de datos '+si.corte.fecha+' · '+si.corte.hora+' · publicado '+si.hora:'Publicado '+si.fecha+' · '+si.hora+' · corte no informado')+' · '+PERIODO.etq+(PERIODO.k==='mes'?' · asesores: '+mesAsesorTxt():'')):'';
     var h='<button class="x qb-x" aria-label="Cerrar">✕</button><h3>'+esc(nombrePanel(o))+'</h3><div class="sub">'+esc(a.campana_dominante||o.isla||'')+' · <b>'+PERIODO.etq+'</b>'+(G?' · '+(G.letra||G.k)+' · '+esc(G.nom):'')+'</div>'+
       (sello?'<div class="sub qb-sello">'+sello+'</div>':'')+
       (fs&&fs.ns!=null?'<div class="qb-semana">📆 Esta semana: NS <b>'+n1(fs.ns)+'%</b> · TMO <b>'+mmss(fs.tmo_seg)+'</b> · <b>'+fmt(fs.atendidas)+'</b> atendidas</div>':'')+
@@ -6541,7 +6579,7 @@ function armarTips(d){
   var bajo=(d.por_cartera||[]).filter(function(c){return c.fcr!=null&&c.fcrN>=20}).sort(function(a,b){return a.fcr-b.fcr})[0];
   if(bajo)TIPS.push(['Reto para '+bajo.cartera,'Su FCR va en '+n1(bajo.fcr)+'% con '+bajo.fcrN+' respuestas. Confirmen que el cliente quedó resuelto antes de colgar.']);
   if(d.semana)TIPS.push(['NPS de la semana','Semana '+etqSemana()+': NPS '+d.semana.nps+' con '+d.semana.encuestas+' encuestas. Un cierre amable cuenta mucho.']); /* M31 */
-  TIPS.push(['¿Cómo se mide el NPS?','En ATC, un 8, 9 o 10 es promotor y de 0 a 5 detractor (en Bimbo: 9–10 y 0–6). En BRADES la escala es de 1 a 5: 4–5 promotor.']);
+  TIPS.push(['¿Cómo se mide el NPS?','La escala depende de la cartera: en BRADESCARD es de 1 a 5 (promotor 4–5, detractor 2 o menos); en BIMBO de 0 a 10 (promotor 9–10, detractor 0–6); en el resto de 0 a 10 (promotor 8–10, detractor 0–5).']);
   if(ex.abandonadas!=null)TIPS.push(['Abandono','Este mes van '+ex.abandonadas+' abandonadas'+(ex.abandonadas_le5s===ex.abandonadas?', todas antes de 5 s (esas no cuentan contra nosotros)':'')+'. Meta: abandono >5 s en 5% o menos.']);
   if(ex.asa_segundos!=null)TIPS.push(['Espera del cliente','El cliente espera en promedio '+fmtMS(ex.asa_segundos)+' para que le contestemos. Verde es 20 s o menos: ¡vamos sobrados!']);
   if(pc.length){var mejor=pc.slice().sort(function(a,b){return b.ns-a.ns})[0],peor=pc.slice().sort(function(a,b){return a.ns-b.ns})[0];
@@ -6891,7 +6929,7 @@ $('fCampana').onchange=function(){try{localStorage.setItem('piso.camp',this.valu
 /* BOTONES-JEFE (c): filtro por jefe directo — filtra el PISO y el Mando, componiendo con la campaña por AND (sin resetearla) */
 function pintarAmbito(){var _ka=$('kAmbito');if(!_ka)return;_ka.textContent=ambitoTxt()+' ('+AG().length+')'} /* GNP-INTER: ámbito combinado con conteo de visibles */ /* FILTROS (2026-12-06): con jefe, el héroe KPI etiqueta el staff del jefe; sin jefe, la campaña o «Todo el piso» */
 function sincFiltroCampana(){var fc=$('fCampana');if(!fc)return;fc.disabled=false;fc.value=enfoque.camp||'';fc.title='Campaña (se combina con el jefe: se ve la intersección)'} /* GNP-INTER: nunca se deshabilita ni se limpia por el jefe */ /* FILTROS (2026-12-06): la campaña no aplica con jefe seleccionado */
-function quitarFiltroJefe(){if(!MANDO.jefe)return;MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}var s=$('fJefe');if(s)s.value='';sincFiltroCampana();pintarAmbito();if(typeof sincJefeH==='function')sincJefeH();} /* D10 NUEVO (2026-12-08): el jefe solo se quita AL CAMBIAR de campaña (fCampana, [data-ver]) — el cierre del panel (✕) ya NO lo llama: cierra y el jefe se queda. */
+function quitarFiltroJefe(){if(!MANDO.jefe)return;MANDO.jefe='';try{localStorage.removeItem('piso.jefe')}catch(e){}var s=$('fJefe');if(s)s.value='';sincFiltroCampana();pintarAmbito();refrescarAmbito();if(typeof sincJefeH==='function')sincJefeH();} /* 1A1: al quitar el jefe el HUD vuelve al equipo */ /* D10 NUEVO (2026-12-08): el jefe solo se quita AL CAMBIAR de campaña (fCampana, [data-ver]) — el cierre del panel (✕) ya NO lo llama: cierra y el jefe se queda. */
 function aplicarFiltroJefe(){
   NARR=null; /* D-03: recalcular la narrativa al cambiar de jefe */
   agentes.forEach(function(o){var vis=visibleEnAmbito(o);if(o.g.visible!==vis){o.g.visible=vis;if(!vis){o.forma=null;liberar(o);o.p.position.set(0,.8,.45);o.p.rotation.y=0}}});
@@ -7315,11 +7353,11 @@ var TIPS_FICHA={
   'pct-espera-20':'Porcentaje de tus llamadas atendidas que esperaron más de 20 segundos. Es lo contrario del NS: 100% − NS.',
   'tmo':'Duración media de tus llamadas, en minutos:segundos. Es la suma de conversación + espera en llamada + poscierre + pendiente, dividida entre tus atendidas. Se compara con la mediana de tu campaña: Fuerte hasta 85% de la mediana, Bien hasta la mediana, Mejorable hasta 115%, Débil arriba de 115%.',
   'espera':'Tiempo medio que el cliente espera antes de que le contesten, en segundos. Se calcula: espera total ÷ atendidas. Fuerte 10 s o menos; verde hasta 20 s; Mejorable hasta 30 s; Débil más de 30 s.',
-  'nps':'Qué tan contentos quedan tus clientes, de −100 a +100. Se calcula: % de promotores (califican 9–10) menos % de detractores (califican 0–6). Solo vale con 5 encuestas o más. Fuerte 50 o más; Bien 30–50; Mejorable 0–30; Débil negativo.',
+  'nps':'Qué tan contentos quedan tus clientes, de −100 a +100: % de promotores menos % de detractores. La escala depende de la cartera: BRADESCARD (Asistencias y Seguros) califica de 1 a 5, promotor 4–5 y detractor 2 o menos; BIMBO califica de 0 a 10, promotor 9–10 y detractor 0–6; el resto califica de 0 a 10, promotor 8–10 y detractor 0–5. Solo vale con 5 encuestas o más por asesor (10 o más por cartera). Fuerte 50 o más; Bien 30–50; Mejorable 0–30; Débil negativo.', /* 1A1: la escala 9–10/0–6 solo es BIMBO */
   'encuestas-nps':'Cuántas encuestas de satisfacción contestaron tus clientes en el periodo. El NPS solo se califica con 5 o más; con menos, sale «sin muestra».',
   'transferencias':'Porcentaje de tus llamadas que pasaste a otra persona o área. Se calcula: transferidas ÷ atendidas. Fuerte 5% o menos; Bien 5–15%; Mejorable 15–30%; Débil más de 30%.',
   'fcr':'Porcentaje de clientes cuyo problema se resolvió en la primera llamada, sin tener que volver a llamar. Solo vale con 5 respuestas o más. Fuerte 70% o más; Bien 50–70%; Mejorable 30–50%; Débil menos de 30%.',
-  'ocupacion':'Porcentaje de tu tiempo conectado en el que estuviste ocupado atendiendo. (Fórmula y umbrales por confirmar: el dato viene del JSON y su cálculo no está en el código del piso.)',
+  'ocupacion':'Ocupación = tiempo en llamada (entrante y saliente) ÷ (tiempo en llamada + tiempo Disponible/READY), de Agent Activity, igual que en el dashboard. No es el % de tu tiempo conectado: auxiliares y «No disponible» quedan fuera del denominador. No tiene meta oficial en el dashboard; el semáforo de productividad 55/40 es otra métrica.', /* 1A1: fórmula CALL/(CALL+READY) */
   'tmo-conversacion':'Tiempo medio hablando con el cliente dentro de la llamada. Es una parte de tu TMO: conversación + espera en llamada + poscierre + pendiente. Si esta parte es la más alta, el tema es el guion y el sondeo, no la rapidez.',
   'tmo-espera-llamada':'Tiempo medio que el cliente queda en espera mientras tú consultas o gestionas durante la llamada. Es una parte de tu TMO. Si es la más alta, revisa qué consultas te hacen esperar.',
   'tmo-poscierre':'Tiempo medio después de colgar para cerrar el caso (notas, tipificación, seguimiento). Es una parte de tu TMO. Si es la más alta, el cierre se puede acortar con plantillas.',
@@ -7333,10 +7371,10 @@ var TIPS_FICHA={
   'conteo-insignias':'Cuántas insignias ganaste de 6. Fuerte 4 o más; Bien 3; Mejorable 1–2; Débil ninguna.',
   'a-reforzar':'Los puntos que te bajan la calificación general. Cada alerta es un indicador fuera de meta: NS menor de 90%, TMO alto en tu campaña, transferencias altas, NPS negativo o FCR menor de 30%. Con 1 alerta eres C; con 2 o más, D. Toca cada alerta para ver su explicación.',
   'calificacion-letra':'Cómo se lee cada indicador. A Fuerte (verde), B Bien (azul), C Mejorable (amarillo), D Débil (rojo). La letra y el color dicen lo mismo; el tooltip de cada dato dice su umbral exacto.',
-  'tmo-tip-su-tmo':'Tu TMO medio solo en llamadas tipificadas de este periodo: tiempo total ÷ llamadas tipificadas. No es el mismo número que tu TMO general de la ficha: ese cuenta todas tus llamadas; este solo las que tienen tipificación.',
+  'tmo-tip-su-tmo':'Tu TMO medio solo en llamadas tipificadas de este periodo: tiempo total ÷ llamadas tipificadas. No es el mismo número que tu TMO general de la ficha: ese cuenta todas tus llamadas; este solo las que tienen tipificación. Ojo: las tipificaciones no están limitadas a las 12 campañas del alcance ni a atendidas, así que su conteo puede superar tus atendidas.',
   'tmo-tip-campana':'El TMO medio de tus compañeros de campaña (sin contar tus llamadas), en las mismas tipificaciones y periodo. Es la referencia contra la que se te compara.',
   'tmo-tip-largas':'Cuántas de tus llamadas tipificadas duraron más de 20 minutos, y qué porcentaje son. Una o dos llamadas muy largas pueden subir mucho tu TMO aunque el resto vaya bien.',
-  'col-tipificacion':'El motivo o tipo de la llamada (por ejemplo, aclaración, robo de tarjeta). Cada fila es un motivo distinto.',
+  'col-tipificacion':'El motivo o tipo de la llamada (por ejemplo, aclaración, robo de tarjeta). Cada fila es un motivo distinto. El conteo no está limitado a las 12 campañas del alcance ni a atendidas.',
   'col-llamadas':'Cuántas llamadas tuyas tuvieron esa tipificación en el periodo.',
   'col-su-tmo':'Tu TMO medio en llamadas de esa tipificación. En rojo cuando supera en más de 15% el TMO de tu campaña en esa misma tipificación.',
   'col-campana':'El TMO medio de tu campaña en esa misma tipificación. Donde la campaña no tiene llamadas de ese tipo, la columna dice «s/d» (sin dato): no se sustituye por el TMO general.',
@@ -7402,8 +7440,21 @@ function extraIns(m,a,f,ok){
   if(ok){if(m.id==='ns')return 'La ganaste: tu NS es '+n1(a.ns)+'%.';if(m.id==='asa')return 'La ganaste: tu espera es '+a.asa_seg+' s.';return '¡Ganada!'}
   return f[0]||'';
 }
+/* 1A1: tooltip NPS por cartera — con campaña enfocada dice SU escala; sin
+   enfoque, las tres escalas (TIPS_FICHA.nps). */
+function escalaNps(cartera){
+  var c=String(cartera||'').toUpperCase();
+  if(c.indexOf('BRADESCARD')===0)return 'escala 1–5: promotor 4–5, detractor 2 o menos';
+  if(c==='BIMBO')return 'escala 0–10: promotor 9–10, detractor 0–6';
+  return 'escala 0–10: promotor 8–10, detractor 0–5';
+}
+function npsTipTxt(){
+  if(enfoque.camp)return 'NPS de '+enfoque.camp+': '+escalaNps(enfoque.camp)+'. Se calcula % de promotores menos % de detractores, de −100 a +100; solo vale con 10 encuestas o más por cartera (5 por asesor). La escala cambia por cartera: BRADESCARD 1–5, BIMBO 0–10 con detractor 0–6, el resto 0–10 con detractor 0–5.';
+  return TIPS_FICHA['nps'];
+}
 function textoTip(id,extra){
-  if(id==='kpi-sel')return TIPS_KPI[KPISEL]||null;
+  if(id==='kpi-sel')return KPISEL==='nps'?npsTipTxt():(TIPS_KPI[KPISEL]||null);
+  if(id==='nps'||id==='meta-nps')return npsTipTxt()+(extra?' '+extra:'');
   /* periodo: las fechas de W5 (1–3 dic 2026) son del encargo; el rango
      vivo evita que el texto se quede viejo en otros periodos */
   if(id==='periodo')return 'Los números de esta ficha son de '+etqRango()+'. Cambia el periodo para ver semana o meses pasados; en periodos pasados solo hay atendidas, demoradas, NS, TMO y espera.';
@@ -8403,7 +8454,7 @@ var BANCO_CC=[
   ['Una llamada cuenta "a tiempo" si se contesta en…','20 s o menos',['60 s','45 s','2 min'],'Las que esperan más de 20 s bajan el NS.'],
   ['¿Qué significa TMO?','Tiempo medio de operación de la llamada',['Tiempo mínimo obligatorio','Total de minutos ocupado','Tasa de marcación'],'TMO = hablado + espera + poscierre.'],
   ['¿Qué significa FCR?','Resolver en la primera llamada',['Llamadas fuera de horario','Encuestas contestadas','Tiempo en fila'],'Si el cliente no vuelve a llamar, baja la carga de todos.'],
-  ['En la encuesta NPS, un detractor califica…','0 a 6',['9 o 10','7 u 8','solo 0'],'Promotores 9–10, pasivos 7–8, detractores 0–6.'],
+  ['En BIMBO, en la encuesta NPS un detractor califica…','0 a 6',['9 o 10','7 u 8','solo 0'],'En BIMBO: promotores 9–10, detractores 0–6. La escala cambia por cartera: BRADESCARD 1–5; el resto 0–10, detractor 0–5.'],
   ['¿Qué es el abandono?','Cliente que cuelga antes de ser atendido',['Asesor que deja su lugar','Llamada transferida','Llamada sin encuesta'],'Sube cuando hay pocas personas en Disponible.'],
   ['Comida dentro de meta:','45 min',['60 min','30 min','90 min'],'Pasarte deja la línea corta y crece la cola.'],
   ['Baño dentro de meta (total del día):','10 min',['30 min','20 min','5 min'],'Escalonar los auxiliares cuida el NS.'],
@@ -8836,8 +8887,20 @@ function pintarMejorasPro(){
   if(dentro==null)dentro=(DATA.por_cartera||[]).reduce(function(a,c){return a+(c.atendidas||0)},0);
   var nCamp=(DATA.por_cartera||[]).length;
   var desc=DATA.extras&&DATA.extras.descartadas;
-  elA.innerHTML='<b>Alcance del mes:</b> dentro <b>'+fmt(dentro)+' atendidas</b> en '+nCamp+' campañas del piso'+
-    (desc&&desc.atendidas!=null?' · fuera <b>'+fmt(desc.atendidas)+' atendidas</b> de otros '+(desc.servicios_distintos||'—')+' servicios, que no entran en estos KPI.':' · sin dato de servicios fuera del alcance en el JSON.');
+  /* 1A1: dentro como % del universo comparable, calculado del JSON en cada
+     refresco (dentro ÷ (dentro+fuera)); «fuera» ya excluye salientes y el
+     escenario puente, igual que el KPI (verificado contra la fuente). */
+  var pctDentro=(desc&&desc.atendidas!=null&&(dentro+desc.atendidas)>0)?dentro/(dentro+desc.atendidas)*100:null;
+  var sinJefeTxt='';
+  if(typeof PLANT_OK!=='undefined'&&PLANT_OK&&typeof agentes!=='undefined'&&agentes.length){
+    var mesL=agentes.filter(function(o){var a=o.aVivo||o.a;return a&&(a.atendidas||0)>0});
+    var sinPlant=mesL.filter(function(o){return !plantDe(o)}).length;
+    var sinDef=mesL.filter(function(o){var p=plantDe(o);return p&&(!p.jefe||p.jefe==='Sin definir')}).length;
+    if(sinPlant||sinDef)sinJefeTxt=' <b>Sin jefe:</b> '+(sinPlant?sinPlant+' de '+mesL.length+' asesores del mes no aparecen en la plantilla (HC)':'')+(sinPlant&&sinDef?' y ':'')+(sinDef?sinDef+' traen jefe «Sin definir»':'')+'; se ven con el filtro «Sin jefe».';
+  }
+  elA.innerHTML='<b>Alcance del mes'+(MANDO.jefe?' (equipo completo; el HUD sigue tu filtro de jefe)':'')+':</b> dentro <b>'+fmt(dentro)+' atendidas</b>'+(pctDentro!=null?' (<b>'+pct1(pctDentro)+'</b> del universo comparable)':'')+' en '+nCamp+' campañas del piso'+
+    (desc&&desc.atendidas!=null?' · fuera <b>'+fmt(desc.atendidas)+' atendidas</b> de otros '+(desc.servicios_distintos||'—')+' servicios, que no entran en estos KPI. El universo comparable ya excluye salientes y el escenario puente (bridge): «fuera» no es todo lo demás de la central.':' · sin dato de servicios fuera del alcance en el JSON.')+
+    sinJefeTxt+' Cifras por asesor: <b>'+mesAsesorTxt()+'</b>; el KPI de equipo va en hora local.';
   /* 2. Peor franja de 30 min del último día con actividad (guarda ≥10 atendidas) */
   var cad=DATA.cadenciaMinutos||60,fr=(typeof ACT_FRANJAS!=='undefined'?ACT_FRANJAS:[])||[];
   var diaAct=(typeof ACT!=='undefined'&&ACT.ok)?ACT.dia:null;
@@ -8860,16 +8923,16 @@ function pintarMejorasPro(){
     var b50=occ.filter(function(x){return x<50}).length,b20=occ.filter(function(x){return x<20}).length;
     elO.innerHTML='<b>Ocupación:</b> mediana <b>'+pct1(med)+'</b> · '+b50+' de '+occ.length+' asesores bajo 50% ('+pct1(b50/occ.length*100)+') · '+b20+' bajo 20% ('+pct1(b20/occ.length*100)+'). '+
       (med<50?'Lectura: ocupación baja con NS alto sugiere sobredotación o demanda baja en varias franjas; revisar por franja antes de mover dotación. ':'Lectura: ocupación en rango; vigilar las franjas pico antes de mover dotación. ')+
-      'El semáforo de productividad (55/40) está descalibrado contra la operación real: no decidir solo con él.';
+      'Fórmula: llamada ÷ (llamada + Disponible), sin auxiliares en el denominador. El semáforo de productividad (55/40) está descalibrado contra la operación real: no decidir solo con él.';
   }else elO.innerHTML='<b>Ocupación:</b> sin dato en el JSON de este periodo.';
 }
 function pintarHoy(){
   if(!DATA)return;var p=$('hoy');if(!p||p.hidden)return;
   var h=hoyCDMX(),s=selloInfo(),diaMes=DATA.actualizadoISO?+DATA.actualizadoISO.slice(8,10):+h.iso.slice(8,10);
   $('hoyTitulo').textContent='Piso ATC · Hoy '+fechaCorta(h.iso);
-  $('hoyFecha').textContent='Hoy '+fechaCorta(h.iso)+' · actualizado '+(s?s.hora:'—')+(s&&s.viejo?' ⚠':'')+' · KPIs del mes 1–'+diaMes+' dic'+(ACT.ok&&ACT.dia&&ACT.dia!==h.iso?' · actividad del '+fechaCorta(ACT.dia):'');
+  $('hoyFecha').textContent='Hoy '+fechaCorta(h.iso)+' · '+(s?(s.corte?'corte '+s.corte.fecha+' '+s.corte.hora+' · publicado '+s.hora:'publicado '+s.hora+' · corte no informado'):'—')+(s&&s.viejo?' ⚠':'')+' · KPIs del mes 1–'+diaMes+' dic'+(ACT.ok&&ACT.dia&&ACT.dia!==h.iso?' · actividad del '+fechaCorta(ACT.dia):''); /* 1A1: publicado ≠ corte */
   /* --- barra de 6 KPIs (top 10 #1): semáforo + meta + flecha vs ayer --- */
-  var ay=(PERIODO.k==='mes'&&!enfoque.camp)?hoySerieAyer():null;
+  var ay=(PERIODO.k==='mes'&&!enfoque.camp&&!MANDO.jefe)?hoySerieAyer():null; /* 1A1: con jefe el HUD es de su equipo; el delta vs ayer del equipo completo no aplica */
   var k=KPIV;
   function cel(nom,clave,val,meta,sem,ayerVal,mejorArriba,fmtF){var d=ay&&ayerVal!=null?hoyDelta(ayerVal.hoy,ayerVal.ayer,mejorArriba,fmtF,fechaCorta(ay.ayer.dia)):null;
     return '<div class="hoyKpi sem-'+(sem==='#3fb56b'?'verde':sem==='#f2b632'?'ambar':sem==='#e5534b'?'rojo':'azul')+'"'+(TIPS_KPI[clave==='ab'?'ab':clave]?tipBtn(clave==='ab'?'ab':clave,nom):'')+'><div class="kl"><span class="dot" style="background:'+sem+'"></span>'+nom+'</div><div class="kv">'+val+'</div><div class="km">'+meta+(d?' · <span class="flecha" style="color:'+d.col+'">'+d.txt+'</span>':(ay?' · <span class="flecha">sin dato diario</span>':''))+'</div></div>'}
