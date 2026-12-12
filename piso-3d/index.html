@@ -3214,6 +3214,13 @@ body.tv .pk-pill small{font-size:.85rem}
   body:not(:has(#hoy.hoy-min)) #linea{display:none!important} /* con la hoja Hoy expandida la línea de tiempo tapaba los KPI; al contraerla reaparece */
   img,svg,canvas{max-width:100%}
 }
+
+/* CLAUDE OBS 2026-12-12: solapes hoy/toast/linea/logro/rank y hueco nav 1920 */
+#hoy{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - var(--lineaH,105px) - 96px)}
+.logro{z-index:11}
+body:has(#hoy:not([hidden]):not(.hoy-min)) .toast,body:has(#hoy:not([hidden]):not(.hoy-min)) .logro{display:none!important}
+@media (min-width:1625px){.bar{bottom:8px}}
+@media (max-width:700px){#hoy{max-height:calc(100% - var(--hudB,70px) - var(--barH,46px) - var(--lineaH,109px) - 96px)}}
 </style>
 </head>
 <body>
@@ -8210,7 +8217,8 @@ $('bFiltrosX').onclick=function(){cerrarFiltros()};
 document.addEventListener('click',function(e){if(!filtrosAbiertos())return;var p=$('panelFiltros'),b=$('bFiltros');if(p&&!p.contains(e.target)&&b&&e.target!==b&&!b.contains(e.target))cerrarFiltros()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')cerrarFiltros()});
 /* MEJORAS PRO: Esc cierra la ficha (si no hay capa superior: tip, vivo/camino/gamer o Modo TV) */
-document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'))return;if(typeof TIP_ABIERTO!=='undefined'&&TIP_ABIERTO)return;var v=$('vivo'),c=$('camino'),g=$('gamer');if((v&&!v.hidden)||(c&&!c.hidden)||(g&&!g.hidden))return;if(typeof proy!=='undefined'&&proy.on)return;var card=$('card');if(card&&!card.hidden){card.hidden=true;if(typeof fichaVista!=='undefined')fichaVista.i=-1}});
+var __focoPrevio=null;document.addEventListener('pointerdown',function(e){var b=e.target&&e.target.closest?e.target.closest('button,a,[tabindex],select,input'):null;if(b)__focoPrevio=b},true);document.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target&&e.target!==document.body)__focoPrevio=e.target},true);function devolverFoco(){try{if(__focoPrevio&&document.contains(__focoPrevio)&&__focoPrevio.focus)__focoPrevio.focus()}catch(e){}}
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='SELECT'||t.tagName==='TEXTAREA'))return;if(typeof TIP_ABIERTO!=='undefined'&&TIP_ABIERTO)return;var v=$('vivo'),c=$('camino'),g=$('gamer');if((v&&!v.hidden)||(c&&!c.hidden)||(g&&!g.hidden))return;if(typeof proy!=='undefined'&&proy.on)return;var qb=$('qrbox');if(qb&&!qb.hidden){cerrarQR();devolverFoco();return}var ga=$('galeria');if(ga&&!ga.hidden){cerrarGaleria();devolverFoco();return}var card=$('card');if(card&&!card.hidden){card.hidden=true;if(typeof fichaVista!=='undefined')fichaVista.i=-1;devolverFoco()}});
 /* ESTRES 2026-12-07 (B3): Escape no cerraba la Zona gamer (no había handler: solo existían
    cerrarTip/cerrarFiltros y limpiar la búsqueda). Cierra la capa superior:
    vivo, camino o gamer, de una en una. No actúa mientras se escribe en un campo. */
@@ -8879,6 +8887,7 @@ function hoyDelta(ahora,antes,mejorArriba,fmtF,diaTxt){if(ahora==null||antes==nu
    con lectura de decisión. Todo sale del JSON vivo y de las franjas de la
    actividad; sin dato se dice, no se inventa. */
 function pct1(x){return n1(x).replace('.',',')+'%'}
+function prodDescalTxt(){var ps=[];try{if(typeof AUX==='undefined'||!AUX){cargarAux().then(function(){if(!window.__prodRepintado){window.__prodRepintado=1;pintarMejorasPro()}}).catch(function(){})}else{(typeof agentes!=='undefined'?agentes:[]).filter(visibleEnRango).forEach(function(o){var x=auxDe(o);if(x&&x.prod!=null&&x.dias>=2&&x.con>=60)ps.push(x.prod)})}}catch(e){}if(!ps.length)return 'El semáforo de productividad (55/40) se calcula con auxiliares del periodo (≥2 días y ≥60 min conectado/día).';ps.sort(function(a,b){return a-b});var med=ps.length%2?ps[(ps.length-1)/2]:(ps[ps.length/2-1]+ps[ps.length/2])/2,bien=ps.filter(function(x){return x>=55}).length,reg=ps.filter(function(x){return x>=40&&x<55}).length,baja=ps.length-bien-reg;return 'Productividad (llamada ÷ conectado, otra métrica): mediana <b>'+pct1(med)+'</b> · '+bien+' de '+ps.length+' en bien (≥55%) · '+reg+' en regular (40–54%) · '+baja+' en baja (&lt;40%). '+(med<40?'La mediana cae en «baja»: el semáforo 55/40 está descalibrado contra la operación real; no decidir solo con él.':med<55?'La mediana cae en «regular»: el 55% queda por encima de la operación típica; no decidir solo con él.':'La mediana alcanza «bien» (≥55%): el semáforo sí refleja la operación típica.')}
 function pintarMejorasPro(){
   if(!DATA)return;
   var elA=$('hoyAlcance'),elF=$('hoyFranja'),elO=$('hoyOcupacion');if(!elA)return;
@@ -8901,20 +8910,21 @@ function pintarMejorasPro(){
   elA.innerHTML='<b>Alcance del mes'+(MANDO.jefe?' (equipo completo; el HUD sigue tu filtro de jefe)':'')+':</b> dentro <b>'+fmt(dentro)+' atendidas</b>'+(pctDentro!=null?' (<b>'+pct1(pctDentro)+'</b> del universo comparable)':'')+' en '+nCamp+' campañas del piso'+
     (desc&&desc.atendidas!=null?' · fuera <b>'+fmt(desc.atendidas)+' atendidas</b> de otros '+(desc.servicios_distintos||'—')+' servicios, que no entran en estos KPI. El universo comparable ya excluye salientes y el escenario puente (bridge): «fuera» no es todo lo demás de la central.':' · sin dato de servicios fuera del alcance en el JSON.')+
     sinJefeTxt+' Cifras por asesor: <b>'+mesAsesorTxt()+'</b>; el KPI de equipo va en hora local.';
-  /* 2. Peor franja de 30 min del último día con actividad (guarda ≥10 atendidas) */
+  /* 2. Peor franja de 30 min del último día con actividad (guarda MUESTRA_MIN atendidas, unificada) */
   var cad=DATA.cadenciaMinutos||60,fr=(typeof ACT_FRANJAS!=='undefined'?ACT_FRANJAS:[])||[];
   var diaAct=(typeof ACT!=='undefined'&&ACT.ok)?ACT.dia:null;
-  var utiles=fr.filter(function(f){return f&&f[2]>=10});
+  var utiles=fr.filter(function(f){return f&&f[2]>=MUESTRA_MIN});
   if(utiles.length&&diaAct){
     var peor=utiles.slice().sort(function(a,b){return (a[2]-a[3])/a[2]-(b[2]-b[3])/b[2]})[0];
     var nsPeor=(peor[2]-peor[3])/peor[2]*100;
     var serie=(DATA.serie_diaria_equipo||[]).filter(function(d){return d.dia===diaAct})[0];
     var esHoy=diaAct===hoyCDMX().iso;
-    elF.innerHTML='<b>Peor franja '+(esHoy?'de hoy (parcial)':'del '+fechaCorta(diaAct))+':</b> '+hhmmMin(peor[0]*30)+' NS <b>'+pct1(nsPeor)+'</b> ('+fmt(peor[3])+' demoradas de '+fmt(peor[2])+' atendidas; franjas con ≥10 atendidas)'+
+    elF.innerHTML='<b>Peor franja '+(esHoy?'de hoy (parcial)':'del '+fechaCorta(diaAct))+':</b> '+hhmmMin(peor[0]*30)+' NS <b>'+pct1(nsPeor)+'</b> ('+fmt(peor[3])+' demoradas de '+fmt(peor[2])+' atendidas; franjas con ≥'+MUESTRA_MIN+' atendidas)'+
       (serie&&serie.ns!=null?' vs NS del día '+pct1(serie.ns):'')+
       '. '+(esHoy?'Actividad de hoy':'Actividad de '+(diaAct===ayerISO()?'ayer':fechaCorta(diaAct)))+'; refresco cada '+cad+' min: el intradía de hoy no se ve en vivo.';
   }else{
-    elF.innerHTML='<b>Franjas de 30 min:</b> sin franjas del último día con actividad todavía. Refresco cada '+cad+' min: el intradía de hoy no se ve en vivo.';
+    var mxF=fr.reduce(function(a,f){return Math.max(a,(f&&f[2])||0)},0);
+    elF.innerHTML='<b>Franjas de 30 min:</b> '+(fr.length&&diaAct?'ninguna franja alcanzó la guarda de ≥'+MUESTRA_MIN+' atendidas (máx. '+fmt(mxF)+' en una franja); no se declara peor franja con muestra corta.':'sin franjas del último día con actividad todavía.')+' Refresco cada '+cad+' min: el intradía de hoy no se ve en vivo.';
   }
   /* 3. Ocupación con lectura de decisión (sin proponer recorte) */
   var occ=(DATA.por_asesor||[]).map(function(a){return a.ocupacion_pct}).filter(function(x){return x!=null}).sort(function(a,b){return a-b});
@@ -8923,7 +8933,7 @@ function pintarMejorasPro(){
     var b50=occ.filter(function(x){return x<50}).length,b20=occ.filter(function(x){return x<20}).length;
     elO.innerHTML='<b>Ocupación:</b> mediana <b>'+pct1(med)+'</b> · '+b50+' de '+occ.length+' asesores bajo 50% ('+pct1(b50/occ.length*100)+') · '+b20+' bajo 20% ('+pct1(b20/occ.length*100)+'). '+
       (med<50?'Lectura: ocupación baja con NS alto sugiere sobredotación o demanda baja en varias franjas; revisar por franja antes de mover dotación. ':'Lectura: ocupación en rango; vigilar las franjas pico antes de mover dotación. ')+
-      'Fórmula: llamada ÷ (llamada + Disponible), sin auxiliares en el denominador. El semáforo de productividad (55/40) está descalibrado contra la operación real: no decidir solo con él.';
+      'Fórmula: llamada ÷ (llamada + Disponible), sin auxiliares en el denominador. '+prodDescalTxt();
   }else elO.innerHTML='<b>Ocupación:</b> sin dato en el JSON de este periodo.';
 }
 function pintarHoy(){
@@ -8977,7 +8987,7 @@ function pintarHoyCamp(){
   var semMap={};(otra||[]).forEach(function(c){semMap[c.cartera]=c});
   w.innerHTML='<table class="hoyTabla"><thead><tr><th>#</th><th>Campaña</th><th>NS</th><th>Aband.</th><th>TMO</th><th>NPS</th><th>FCR</th><th>Atend.</th><th>NS '+etqOtro+'</th></tr></thead><tbody>'+
     rows.map(function(c,i){var sm=semMap[c.cartera],d=sm&&c.ns!=null&&sm.ns!=null?c.ns-sm.ns:null;
-      return '<tr class="'+(i===0?'peor':'')+'"><td><span class="hoyRank">'+(i+1)+'</span></td><td><b>'+esc(nomCorto(c.cartera))+'</b></td><td>'+(c.ns!=null?'<span class="hoyNs '+(c.ns>=95?'verde':c.ns>=90?'ambar':'rojo')+'">'+n1(c.ns)+'%</span>':'<span class="sd">s/d</span>')+'</td><td>'+(c.abandono_gt5!=null?n1(c.abandono_gt5)+'%':'<span class="sd">s/d</span>')+'</td><td>'+(c.tmo_segundos!=null?mmss(c.tmo_segundos):'<span class="sd">s/d</span>')+'</td><td>'+(c.nps!=null?esc(String(c.nps)):'<span class="sd">s/d</span>')+'</td><td>'+(c.fcr!=null?n1(c.fcr)+'%':'<span class="sd">s/d</span>')+'</td><td>'+fmt(c.atendidas||0)+'</td><td>'+(d==null?'<span class="sd">—</span>':'<span style="color:'+(d>=0?'#1f8a4c':'#c4312b')+';font-weight:800">'+(d>=0?'+':'')+n1(d)+'</span>')+'</td></tr>'}).join('')+
+      return '<tr class="'+(i===0?'peor':'')+'"><td><span class="hoyRank">'+(i+1)+'</span></td><td><b>'+esc(nomCorto(c.cartera))+'</b></td><td>'+(c.ns!=null?'<span class="hoyNs '+(c.ns>=95?'verde':c.ns>=90?'ambar':'rojo')+'">'+n1(c.ns)+'%</span>':'<span class="sd">s/d</span>')+'</td><td>'+(c.abandono_gt5!=null?n1(c.abandono_gt5)+'%':'<span class="sd">s/d</span>')+'</td><td>'+(c.tmo_segundos!=null?mmss(c.tmo_segundos):'<span class="sd">s/d</span>')+'</td><td>'+(c.nps!=null?esc(String(c.nps)):'<span class="sd">s/d</span>')+'</td><td>'+(c.fcr!=null?n1(c.fcr)+'%':'<span class="sd">s/d</span>')+'</td><td>'+fmt(c.atendidas||0)+'</td><td>'+(d==null?'<span class="sd">—</span>':'<span style="color:'+(d>=0?'#146c2e':'#a11f16')+';font-weight:800">'+(d>=0?'+':'')+n1(d)+'</span>')+'</td></tr>'}).join('')+
     '</tbody></table><p class="sub">Ordenadas de peor a mejor por el indicador elegido. NS '+etqOtro+': diferencia contra la '+etqOtro+' (verde = mejor que la '+etqOtro+').</p>';
 }
 /* --- contadores de estado en vivo (top 10 #2) + asistencia (top 10 #10) --- */
