@@ -3895,6 +3895,21 @@ function pkNum(o){var a=o.a||o,nn=numSeudonimo(a.nombre);if(nn)return nn;var l=S
 function fnv8(s){return ('0000000'+hash(String(s||'')).toString(16)).slice(-8)}
 /* DATOS/ SANEADOS (2026-12-08, auditoría Inter): claveLogin normaliza un login a su seudónimo fnv8, idempotente: si ya es hash 8-hex lo deja, si es login real (con o sin @) lo hashea por el prefijo. Así los joins contra datos/ (claves hash) funcionan tanto con el JSON vivo nuevo (logins hash) como con el viejo (logins reales) o con actividad recibida por postMessage. Seguro para este roster: ningún prefijo es 8-hex. */
 function claveLogin(l){var k=String(l||'').toLowerCase().split('@')[0];return /^[0-9a-f]{8}$/.test(k)?k:fnv8(k)}
+/* PASADA 9: datos/ emite claves 'asesor-NN' (el fnv8 era reversible por
+   diccionario y ya no vive en el repo). El piso sigue uniendo por fnv8 del
+   vivo, así que al cargar cada archivo de datos se traducen las claves
+   asesor-NN -> fnv8 SOLO en memoria, con el mapa nombre 'Asesor NN' + login
+   del propio JSON vivo. Credencial/avatar no cambian (login del vivo). */
+var MAPA_NN_FNV=null;
+function mapaNNFnv(){if(MAPA_NN_FNV)return MAPA_NN_FNV;if(typeof DATA==='undefined'||!DATA)return{};var m={};
+  function scan(x){if(!x||typeof x!=='object')return;
+    if(x.nombre&&x.login){var mm=String(x.nombre).match(/^Asesor (\d+)/);
+      if(mm)m['asesor-'+String(+mm[1]).padStart(2,'0')]=claveLogin(x.login)}
+    for(var k in x)scan(x[k])}
+  scan(DATA);if(Object.keys(m).length)MAPA_NN_FNV=m;return m}
+function rekeyNN(obj){if(!obj||typeof obj!=='object')return obj;var m=mapaNNFnv(),out={},k;
+  for(k in obj)out[m[k]||k]=obj[k];return out}
+
 /* SANEAMIENTO (2026-12-08): el JSON vivo emite el seudónimo «Asesor NN» (NN = posición
    en la lista de todos los logins ordenados, 01–96) y el login como hash FNV-1a 8-hex.
    esSeudonimo() detecta ese nombre para mostrarlo entero en todos lados; con datos
@@ -4832,7 +4847,7 @@ var fichaVista={i:-1,tab:'tarjeta',planOpen:0},VISTA_PREV=null,TAB_EXPL=0; /* TA
 /* ---------- PANEL DE SALA (datos de Agent Activity del día y retro del servidor) ---------- */
 /* ---------- AUXILIARES POR PERIODO (datos/auxiliares.json: minutos por día y asesor) ---------- */
 var AUX=null,AUX_P=null,SALA_ABIERTA='';
-function cargarAux(){if(AUX)return Promise.resolve(AUX);if(AUX_P)return AUX_P;return AUX_P=fetch('datos/auxiliares.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){AUX=j;agentes.forEach(function(o){o._aux=null});return j}).catch(function(e){AUX_P=null;throw e})}
+function cargarAux(){if(AUX)return Promise.resolve(AUX);if(AUX_P)return AUX_P;return AUX_P=fetch('datos/auxiliares.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.L=rekeyNN(j.L);j.H=rekeyNN(j.H);AUX=j;agentes.forEach(function(o){o._aux=null});return j}).catch(function(e){AUX_P=null;throw e})}
 /* M31: último día con datos = fecha de actualizadoISO (el extracto llega al 3 dic; la semana promete hasta el 6). */
 function ultimoDiaDatos(){return DATA&&DATA.actualizadoISO?DATA.actualizadoISO.slice(0,10):null}
 function etqSemana(){if(!DATA||!DATA.semana)return 'semana';var f=ultimoDiaDatos()||DATA.semana.fin;return fechaCorta(DATA.semana.inicio)+' – '+fechaCorta(f)}
@@ -4950,7 +4965,7 @@ function auxTabHtml(o){if(!AUX)return '<div class="sub">Cargando auxiliares…</
   return h}
 /* ===== 🔎 TMO por tipificación: ¿dónde se eleva? ===== */
 var TIP=null;
-function cargarTip(){return TIP?Promise.resolve(TIP):fetch('datos/tipificaciones.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){TIP=j;return j})}
+function cargarTip(){return TIP?Promise.resolve(TIP):fetch('datos/tipificaciones.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.T=rekeyNN(j.T);TIP=j;return j})}
 /* V-01 (integración QR final): si tipificaciones.json falla, la sección TMO no se
    queda en "Cargando tipificaciones…" para siempre. qbTipError pinta el error con
    botón de reintento; el reintento vuelve a pedir el archivo y, si carga, reconstruye
@@ -5055,7 +5070,7 @@ function contextoFaltas(x,o){var f=x.fal||[],sem={},rach=1,mx=f.length?1:0;f.for
 var USUAL={};
 function horaUsual(){USUAL.__ok=1;return fetch('datos/indice.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(ix){var ds=ix.actividad.filter(function(d){return d<(ACT.dia||hoyCDMX().iso)}).slice(-5);
   return Promise.all(ds.map(function(d){return fetch('datos/actividad-'+d+'.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null})}))}).then(function(js){var por={};
-  js.forEach(function(j){if(!j)return;var f={};j.registros.forEach(function(x){var k=claveLogin(x[0]);if(f[k]==null||x[1]<f[k])f[k]=x[1]});Object.keys(f).forEach(function(l){(por[l]=por[l]||[]).push(f[l])})});
+  js.forEach(function(j){if(!j)return;var f={};j.registros.forEach(function(x){var k=mapaNNFnv()[x[0]]||claveLogin(x[0]);if(f[k]==null||x[1]<f[k])f[k]=x[1]});Object.keys(f).forEach(function(l){(por[l]=por[l]||[]).push(f[l])})});
   AG().forEach(function(o){var v=[];loginsDe(o).forEach(function(l){v=v.concat(por[claveLogin(l)]||[])});if(!v.length)return;v.sort(function(a,b){return a-b});var m=Math.round(percentil(v,.5)/60); /* D6: mediana por interpolación lineal */USUAL[o.a.login]=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')})}).catch(function(){})}
 function etqRango(){if(PERIODO.k==='semana')return PERIODO.etq;var r=rangoPeriodo(),u=ultimoDiaDatos();return PERIODO.etq+' ('+fechaCorta(r[0])+' – '+fechaCorta(r[1])+')'+(u&&u<r[1]?' · datos hasta '+fechaCorta(u):'')} /* M31: en semana la etiqueta ya trae el rango cortado; F-W1 E7: en mes se declara hasta dónde llegan los datos */
 function topAux(campo,n){return AG().map(function(o){var x=auxDe(o),m=campo==='aux'?x.aux:x[campo][0];return {i:agentes.indexOf(o),min:m,veces:campo==='aux'?x.bano[1]+x.comida[1]+x.pausa[1]:x[campo][1],dias:x.dias}}).filter(function(x){return x.min>0}).sort(function(a,b){return b.min-a.min}).slice(0,n||12)}
@@ -5292,8 +5307,8 @@ function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+Strin
 function kv(l,v,tip){var b='';if(tip){var id=typeof tip==='string'?tip:tip[0],ex=typeof tip==='string'?null:tip[1];b=tipBtn(id,l,ex)}return '<div class="row"><span'+b+'>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+'%'}
 /* ===== 🪪 CREDENCIAL (datos generales NO sensibles, de la plantilla HC) ===== */
-var PLANT=null,PLANT_OK=false;function cargarPlant(){return PLANT?Promise.resolve(PLANT):fetch('datos/plantilla.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){PLANT=j;PLANT_OK=true;return j}).catch(function(){PLANT={P:{}};PLANT_OK=false;return PLANT})} /* P8: PLANT_OK distingue plantilla cargada de fallo de red */
-function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.logins.length?a.logins:[a.login]);for(var i=0;i<L.length;i++){var k=(L[i]||'').toLowerCase().split('@')[0],x=P[/^[0-9a-f]{8}$/.test(k)?k:fnv8(k)];if(x)return {emp:x[0],puesto:x[1],turno:x[2],cartera:x[3],jefe:x[4],coord:x[5]}}return null} /* SANEAMIENTO (2026-12-08): las claves de plantilla.json ya no son correos sino el FNV-1a 8-hex del prefijo del login (la parte antes de @, fnv8); jefe/coordinador llegan como seudónimos («Jefe NN», «Coordinador NN»). */
+var PLANT=null,PLANT_OK=false;function cargarPlant(){return PLANT?Promise.resolve(PLANT):fetch('datos/plantilla.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.P=rekeyNN(j.P);PLANT=j;PLANT_OK=true;return j}).catch(function(){PLANT={P:{}};PLANT_OK=false;return PLANT})} /* P8: PLANT_OK distingue plantilla cargada de fallo de red */
+function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.logins.length?a.logins:[a.login]);for(var i=0;i<L.length;i++){var k=(L[i]||'').toLowerCase().split('@')[0],x=P[/^[0-9a-f]{8}$/.test(k)?k:fnv8(k)];if(x)return {emp:x[0],puesto:x[1],turno:x[2],cartera:x[3],jefe:x[4],coord:x[5]}}var nn=numSeudonimo(a.nombre),y=nn?P['asesor-'+String(+nn).padStart(2,'0')]:null;return y?{emp:y[0],puesto:y[1],turno:y[2],cartera:y[3],jefe:y[4],coord:y[5]}:null} /* SANEAMIENTO (2026-12-08): las claves de plantilla.json ya no son correos sino el FNV-1a 8-hex del prefijo del login (la parte antes de @, fnv8); jefe/coordinador llegan como seudónimos («Jefe NN», «Coordinador NN»). */
 /* P8 — FILTRO POR JEFE DIRECTO: el jefe sale de datos/plantilla.json
    (plantDe().jefe, índice 4). BOTONES-JEFE (c): filtra el PISO y el Mando, componiendo
    con la campaña por AND (AG() lo aplica); la lista siempre trae los 8 jefes
@@ -6179,7 +6194,7 @@ window.__VIVO=window.__VIVO||{};
 var INDICE_ACT=null;
 function indiceAct(){if(INDICE_ACT)return Promise.resolve(INDICE_ACT);return fetch('datos/indice.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){INDICE_ACT=j;return j}).catch(function(){INDICE_ACT={actividad:null};return INDICE_ACT})}
 function cargarActividad(dia){var v=window.__VIVO['actividad-'+dia];return (v?Promise.resolve(v):fetch('datos/actividad-'+dia+'.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})).then(function(j){if(!j.registros||!j.registros.length)throw 0; /* BOTONES-JEFE (b): día vacío = como si el archivo no existiera: el arranque cae a la repetición de ayer */ACT_FRANJAS=j.franjas||[];NARR=null;
-  var por={},fin=0;j.registros.forEach(function(x){x[0]=claveLogin(x[0]);(por[x[0]]=por[x[0]]||[]).push(x);fin=Math.max(fin,x[1]+x[2])});ACT={dia:dia,por:por,fin:fin,ok:true,modo:ACT.modo};return ACT})}
+  var por={},fin=0;j.registros.forEach(function(x){x[0]=mapaNNFnv()[x[0]]||claveLogin(x[0]);(por[x[0]]=por[x[0]]||[]).push(x);fin=Math.max(fin,x[1]+x[2])});ACT={dia:dia,por:por,fin:fin,ok:true,modo:ACT.modo};return ACT})}
 function estadoReal(o,seg){
   o.tardia=false; /* P10: salida descubierta tarde (el feed ya no crece) → sin caminata */
   var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return claveLogin(x)}),best=null,last=null,first=null;

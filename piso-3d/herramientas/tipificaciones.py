@@ -3,7 +3,7 @@
 (Agent Disposition Name) desde Call_Detail, para explicar en la ficha DÓNDE se eleva el
 TMO de cada asesor (una tipificación específica o pocas llamadas atípicas).
 
-  T[fnv8][dia][tipificacion] = [llamadas, tmo_total_seg, tmo_max_seg, atipicas_>20min]
+  T[asesor-NN][dia][tipificacion] = [llamadas, tmo_total_seg, tmo_max_seg, atipicas_>20min]
 
   fnv8 = FNV-1a 32-bit del prefijo del login en minúsculas (parte antes de @),
   en hex minúsculas con ceros a 8 — el mismo esquema que plantilla.json y que
@@ -13,7 +13,7 @@ Uso: TABLEAU_* en el entorno →  python3 tipificaciones.py datos/tipificaciones
 """
 import json, os, sys, urllib.request, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
-from actividad import post, fnv8
+from actividad import post, fnv8, mapa_nn, clave_nn
 
 DS = '6d610b03-4fdb-40c9-9355-f056fe9106ec'   # Call_Detail (inter_call_detail_encuestan)
 
@@ -37,6 +37,7 @@ def main(salida, desde=None):
     filas = post(srv + '/api/v1/vizql-data-service/query-datasource', q, tok).get('data', [])
     viva = json.load(urllib.request.urlopen(urllib.request.Request('https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json', headers={'User-Agent': 'Mozilla/5.0 (piso-3d)'}), timeout=60))
     piso = {l.lower() for a in viva.get('por_asesor', []) + viva.get('por_asesor_semana', []) for l in (a.get('logins') or [a.get('login')]) if l}
+    mapa = mapa_nn(viva)
     T, dias = {}, set()
     for r in filas:
         lg = (r.get('Callee Login Id') or '').lower()
@@ -46,7 +47,9 @@ def main(salida, desde=None):
         except ValueError: d = r['dia'][:10]
         if d < desde: continue
         dias.add(d); tp = (r.get('Agent Disposition Name') or '').strip() or 'Sin tipificar'
-        v = T.setdefault(fnv8(lg), {}).setdefault(d, {}).setdefault(tp, [0, 0, 0, 0])
+        nn = clave_nn(lg, mapa)
+        if not nn: continue
+        v = T.setdefault(nn, {}).setdefault(d, {}).setdefault(tp, [0, 0, 0, 0])
         v[0] += int(r['n'] or 0); v[1] += round(float(r['tot'] or 0)); v[2] = max(v[2], round(float(r['mx'] or 0))); v[3] += int(r['at'] or 0)
     json.dump({'fuente': 'Call_Detail (inter_call_detail_encuestan)', 'zona': 'America/Mexico_City (UTC-6)',
                'campos': ['llamadas', 'tmo_total_seg', 'tmo_max_seg', 'atipicas_mas_20min'], 'dias': sorted(dias), 'T': T},

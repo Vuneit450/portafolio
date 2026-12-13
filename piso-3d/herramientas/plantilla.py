@@ -2,7 +2,7 @@
 """Genera datos/plantilla.json: datos generales de cada asesor del piso,
 tomados de la plantilla (HC, embebida en el libro TABLERO INTER).
 
-  P[fnv8(login)] = [no_empleado, puesto, turno, cartera, jefe_directo, coordinador]
+  P[asesor-NN] = [no_empleado, puesto, turno, cartera, jefe_directo, coordinador]
 
   fnv8 = FNV-1a 32-bit del prefijo del login en minúsculas (parte antes de @),
   en hex minúsculas con ceros a 8 — el mismo esquema que el JSON vivo de INTER ATC.
@@ -56,7 +56,7 @@ Uso: TABLEAU_* en el entorno →  python3 plantilla.py datos/plantilla.json
 """
 import hashlib, json, os, sys, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
-from actividad import post, fnv8
+from actividad import post, fnv8, mapa_nn, clave_nn
 
 HC = '3222f9cb-5883-40c2-8d2c-5e0a3835ad26'   # HC (venta.hc_tablero), embebida en TABLERO INTER
 CAMPOS = ['no. empleado', 'puesto', 'turno', 'cartera', 'jefe directo', 'coordinador']
@@ -125,12 +125,14 @@ def main(salida):
     viva = json.load(urllib.request.urlopen(urllib.request.Request('https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json',
                      headers={'User-Agent': 'Mozilla/5.0 (piso-3d)'}), timeout=60))
     piso = {l.lower() for a in viva.get('por_asesor', []) + viva.get('por_asesor_semana', []) for l in (a.get('logins') or [a.get('login')]) if l}
+    mapa = mapa_nn(viva)
     crudo = {}
     for r in filas:
         lg = (r.get('login') or '').lower()
         # el JSON vivo trae el login crudo o ya el seudónimo fnv8: aceptar ambas
         if lg in piso or fnv8(lg) in piso:
-            crudo[fnv8(lg)] = [(r.get(c) or '').strip() for c in CAMPOS]
+            nn = clave_nn(lg, mapa)
+            if nn: crudo[nn] = [(r.get(c) or '').strip() for c in CAMPOS]
     # Mapeo estable: se lee el almacén junto a la salida y solo se crean NN nuevos.
     ruta_mapeo = os.path.join(os.path.dirname(os.path.abspath(salida)), MAPEO_ARCHIVO)
     mapeo = cargar_mapeo(ruta_mapeo)

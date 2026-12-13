@@ -2,7 +2,7 @@
 """Genera datos/actividad-AAAA-MM-DD.json: la línea de tiempo REAL de cada asesor en
 un día (hora de Ciudad de México), desde Agent Activity (inter_agent_activity).
 
-Cada registro: [fnv8(login), inicio_seg_del_dia, duracion_seg, estado]
+Cada registro: [asesor-NN, inicio_seg_del_dia, duracion_seg, estado]
   estado: llamada | libre | bano | comida | cap | trabajo | pausa
   (SUPERVISION se omite: es del supervisor, no del asesor)
   El login NUNCA se guarda: se emite su seudónimo fnv8 = FNV-1a 32-bit del
@@ -28,6 +28,30 @@ def fnv8(login):
         h = (h ^ ord(c)) & 0xFFFFFFFF
         h = (h * 16777619) & 0xFFFFFFFF
     return format(h, '08x')
+
+def mapa_nn(viva):
+    """Mapa fnv8/login -> 'asesor-NN' desde el JSON vivo (nombre 'Asesor NN'
+    + login fnv8). Pasada 9: los datos/ ya no emiten fnv8 (reversible por
+    diccionario); el fnv8 solo se usa internamente para cruzar. Si el vivo
+    no trae ningún 'Asesor NN' cruzable, se falla SIN escribir."""
+    import re as _re
+    m = {}
+    for a in viva.get('por_asesor', []) + viva.get('por_asesor_semana', []):
+        mm = _re.match(r'Asesor (\d+)', str(a.get('nombre') or ''))
+        if not mm:
+            continue
+        nn = 'asesor-' + mm.group(1).zfill(2)
+        for l in (a.get('logins') or [a.get('login')]):
+            if l:
+                m[l.lower()] = nn
+                m[fnv8(l)] = nn
+    if not m:
+        raise SystemExit('mapa_nn: el JSON vivo no trae Asesor NN cruzable; no se escribe')
+    return m
+
+def clave_nn(login, mapa):
+    lg = (login or '').lower()
+    return mapa.get(lg) or mapa.get(fnv8(lg))
 
 def post(url, body, token=None):
     h = {'Content-Type': 'application/json', 'Accept': 'application/json'}
@@ -59,6 +83,7 @@ def main(dia, salida):
     # solo los asesores del piso (los del JSON en vivo de INTER ATC)
     viva = json.load(urllib.request.urlopen(urllib.request.Request('https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json', headers={'User-Agent': 'Mozilla/5.0 (piso-3d)'}), timeout=60))
     piso = {l.lower() for a in viva.get('por_asesor', []) + viva.get('por_asesor_semana', []) for l in (a.get('logins') or [a.get('login')]) if l}
+    mapa = mapa_nn(viva)
     out = []
     for r in filas:
         lg = (r.get('login_id') or '').lower()
@@ -68,7 +93,8 @@ def main(dia, salida):
         if not e or not lg: continue
         t = dt.datetime.fromisoformat(r['start_time']) - d0
         seg = int(t.total_seconds())
-        if 0 <= seg < 86400: out.append([fnv8(lg), seg, int(float(r['duration'] or 0)), e])
+        nn = clave_nn(lg, mapa)
+        if nn and 0 <= seg < 86400: out.append([nn, seg, int(float(r['duration'] or 0)), e])
     out.sort(key=lambda x: (x[0], x[1]))
     # Llamadas por franja de 30 min (hora CDMX) con las fórmulas de TABLERO INTER:
     # recibidas = atendidas + abandonadas; demoradas = atendidas con espera > 20 s.
