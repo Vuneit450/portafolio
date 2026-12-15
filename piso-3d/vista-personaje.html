@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es-MX">
 <head>
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mi personaje — Piso 3D Inter</title>
@@ -1220,7 +1221,7 @@ function esMentorLocal(a,filas){
 var REQ_JUEGO={'jugar 5 días en el mes':1,'ganar una sala En vivo':1,'top 3 del piso en un juego':1,'llegar a Nivel 4 (Asesor)':1,'subir a Liga Oro o más':1,'#1 en puntos de juego de tu campaña':1};
 function filaAsesorLocal(login){
   var filas=(typeof VISTA!=='undefined'&&VISTA.datos&&VISTA.datos.por_asesor)||[];
-  for(var i=0;i<filas.length;i++)if(filas[i].login===login)return filas[i];
+  for(var i=0;i<filas.length;i++)if((filas[i].id||filas[i].login)===login)return filas[i];
   return null;
 }
 function evaluarRequisito(login,id,req){
@@ -1288,7 +1289,7 @@ function sembrarPozoCampana(campana){
   var e=ECO();if(!e||typeof e.estadoPozo!=='function'||!campana)return null;
   var filas=(VISTA.datos&&VISTA.datos.por_asesor)||[];
   filas.forEach(function(a){
-    if(a.campana_dominante===campana)sembrarLibro(a.login);
+    if(a.campana_dominante===campana)sembrarLibro(a.id||a.login);
   });
   try{
     var r=e.estadoPozo('inter-atc',campana,VISTA.periodo);
@@ -1441,7 +1442,7 @@ function resolverAsesor(codOrLogin, data){
   if(!q)return null;
   for(var i=0;i<data.por_asesor.length;i++){
     var a=data.por_asesor[i];
-    if(a.login===q)return a;
+    if((a.id||a.login)===q)return a;
   }
   return null;
 }
@@ -1469,7 +1470,7 @@ function codigoParaGuardar(av){
 function guardarAvatar(login,av,cb){
   /* Igual que el vivo (L2734): local + POST al servidor; cb(ok). El POST
      lleva el SECRETO del servidor (VISTA.secreto); sin él (demo o vista
-     de supervisor) solo queda en este navegador. El login ya es el fnv8. */
+     de supervisor) solo queda en este navegador. La clave ya es el asesor-NN. */
   guardarAvatarLocal(login,av);
   if(!VISTA.secreto){cb&&cb(false);return}
   try{fetch(API_AV,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:login,secreto:VISTA.secreto,avatar:av})}).then(function(r){cb&&cb(r.ok)}).catch(function(){cb&&cb(false)})}catch(e){cb&&cb(false)}
@@ -2440,8 +2441,8 @@ function init(){
     var data=res[0],nube=res[1],ecoOk=res[2],loginPorSecreto=res[4];
     if(codOrLogin){
       var a=resolverAsesor(codOrLogin,data);
-      if(!a&&loginPorSecreto)a=(data&&data.por_asesor||[]).filter(function(x){return String(x.login||'').toLowerCase()===String(loginPorSecreto||'').toLowerCase()})[0]||null;
-      if(a){VISTA.asesor=a;VISTA.login=a.login;VISTA.nombre=a.nombre||a.login;if(esSecretoPJ(codOrLogin))VISTA.secreto=codOrLogin.toUpperCase()}
+      if(!a&&loginPorSecreto)a=(data&&data.por_asesor||[]).filter(function(x){return String(x.id||x.login||'').toLowerCase()===String(loginPorSecreto||'').toLowerCase()})[0]||null;
+      if(a){VISTA.asesor=a;VISTA.login=a.id||a.login; /* Pasada 10: clave asesor-NN */VISTA.nombre=a.nombre||a.login;if(esSecretoPJ(codOrLogin))VISTA.secreto=codOrLogin.toUpperCase()}
       else if(esSecretoPJ(codOrLogin)){
         /* Secreto no válido o asesor fuera del mes: sin login, sin guardado. */
         VISTA.login='';VISTA.nombre='';
