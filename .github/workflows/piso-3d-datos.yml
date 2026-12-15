@@ -1,5 +1,6 @@
 # Actualiza los datos del Piso 3D (INTER ATC) cada hora desde Tableau Cloud.
-# Secretos requeridos: TABLEAU_SERVER, TABLEAU_SITE, TABLEAU_PAT_NAME, TABLEAU_PAT_SECRET
+# Secretos requeridos: TABLEAU_SERVER, TABLEAU_SITE, TABLEAU_PAT_NAME, TABLEAU_PAT_SECRET,
+# NN_SECRETO, NN_R2_API_TOKEN, NN_R2_ACCOUNT_ID; registro en R2 privado pasada10-registro-nn (Pasada 10 ruta 2)
 name: Piso 3D · datos
 on:
   schedule:
@@ -7,7 +8,12 @@ on:
   workflow_dispatch: {}
 permissions:
   contents: write
-concurrency: piso-3d-datos
+# Pasada 10 ruta 2: serializa el bot (registro inter/jefe/coordinador
+# en R2 privado); nunca cancelar a medias. Bot sigue DESACTIVADO
+# a nivel Actions hasta 2 corridas limpias + APTO de Claude.
+concurrency:
+  group: pasada10-registro-inter
+  cancel-in-progress: false
 jobs:
   datos:
     runs-on: ubuntu-latest
@@ -21,6 +27,12 @@ jobs:
           TABLEAU_SITE: ${{ secrets.TABLEAU_SITE || vars.TABLEAU_SITE }}
           TABLEAU_PAT_NAME: ${{ secrets.TABLEAU_PAT_NAME || vars.TABLEAU_PAT_NAME }}
           TABLEAU_PAT_SECRET: ${{ secrets.TABLEAU_PAT_SECRET || vars.TABLEAU_PAT_SECRET }}
+          NN_SECRETO: ${{ secrets.NN_SECRETO }}
+          NN_R2_API_TOKEN: ${{ secrets.NN_R2_API_TOKEN }}
+          NN_R2_ACCOUNT_ID: ${{ secrets.NN_R2_ACCOUNT_ID }}
+          NN_R2_BUCKET: pasada10-registro-nn
+          NN_PERMITIR_ALTAS: '1'
+          NN_ESCRITOR: portafolio  # unico escritor de registro-inter/-jefe/-coordinador
         working-directory: piso-3d
         run: |
           HOY=$(TZ=America/Mexico_City date +%F); AYER=$(TZ=America/Mexico_City date -d yesterday +%F)
@@ -29,13 +41,39 @@ jobs:
           python3 herramientas/historico.py 2026-08-01 "$HOY" datos/historico.json
           python3 herramientas/auxiliares.py datos/auxiliares.json
           python3 herramientas/tipificaciones.py datos/tipificaciones.json
-          python3 herramientas/plantilla.py datos/plantilla.json || echo "plantilla: sin cambios"
+          python3 herramientas/plantilla.py datos/plantilla.json
           # Segunda copia del piso (portafolio/piso-3d): misma plantilla seudonimizada.
-          # El mapeo de huellas solo vive junto a la salida raíz (datos/plantilla-mapeo.json).
+          # Pasada 10: sin plantilla-mapeo.json público; jefe/coordinador
+          # salen de registro privado en R2 (ruta 2).
           cp datos/plantilla.json ../portafolio/piso-3d/datos/plantilla.json
           ls datos/actividad-*.json | sed -E 's#.*actividad-(.*)\.json#\1#' | sort | tail -30 | python3 -c "import sys,json;print(json.dumps({'actividad':[l.strip() for l in sys.stdin]}))" > datos/indice.json
+      - name: Guardia Pasada 10 (sin respaldos servibles + JSON público)
+        run: |
+          if find piso-3d/datos portafolio/piso-3d/datos \( -name '*.pre-nn' -o -name 'registro-*.json' -o -name '*mapa-migracion*.json' -o -name 'plantilla-mapeo.json' \) -print | grep .; then
+            echo 'ERROR: respaldo servible en datos/'; exit 1
+          fi
+          python3 - <<'PY'
+          import glob, json, sys
+          sys.path.insert(0, 'piso-3d/herramientas')
+          from registro_nn import exigir_publicable
+          for ruta in sorted(glob.glob('piso-3d/datos/*.json')
+                             + ['portafolio/piso-3d/datos/plantilla.json']):
+              with open(ruta, encoding='utf-8') as f:
+                  datos = json.load(f)
+              exigir_publicable(datos, etiquetas_permitidas=(
+                  [
+                      'Agent Activity (inter_agent_activity)',
+                      'Call_Detail (inter_call_detail_encuestan)',
+                      'TABLERO INTER \u00b7 CALL_SOLO_SERVICE_NAME',
+                      'HC (plantilla) \u00b7 TABLERO INTER',
+                      'America/Mexico_City (UTC-6)']))
+          print('guardia JSON público OK')
+          PY
       - name: Publicar
         run: |
           git config user.name "piso-3d-bot"; git config user.email "actions@users.noreply.github.com"
           git add piso-3d/datos portafolio/piso-3d/datos/plantilla.json
+          if git diff --cached --name-only | grep -E '\.pre-nn$|registro-[^/]*\.json$|mapa-migracion|plantilla-mapeo'; then
+            echo 'ERROR: respaldo servible en el commit'; exit 1
+          fi
           git diff --cached --quiet || (git commit -m "Piso 3D: datos $(TZ=America/Mexico_City date '+%F %H:%M')" && git push)
