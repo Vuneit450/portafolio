@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es-MX">
 <head>
+<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piso de Operación</title>
@@ -3818,7 +3819,7 @@ var AVKEY='piso.avatares.v1';function avatares(){try{return JSON.parse(localStor
 function guardarAvatar(login,av,cb){var m=avatares();if(av&&!av.juego&&m[login]&&m[login].juego)av.juego=m[login].juego; /* no perder los puntos de juego al guardar el personaje */m[login]=av;try{localStorage.setItem(AVKEY,JSON.stringify(m))}catch(e){}
   /* un solo personaje para todos: también se guarda en el servidor, con el
      SECRETO del servidor (asesor) o la llave de supervisor. Sin secreto ni
-     llave, solo queda en este navegador. El login ya es el fnv8 (sin '@'):
+     llave, solo queda en este navegador. La clave ya es el asesor-NN (sin '@'):
      el guard anterior (!/@/) bloqueaba el POST tras el saneamiento. */
   var sec=SECRETO_ASESOR||'',k=llaveSup(),h={'content-type':'application/json'},body={login:login,avatar:av};
   if(sec)body.secreto=sec;else if(k)h['x-piso-llave']=k;else{cb&&cb(false);return}
@@ -4011,40 +4012,24 @@ function leerCodigoAvatar(c){c=(c||'').trim();var sx=/^(AV3-[0-9a-z]{6,})-([0-9a
     var av={ropa:v[0],ropa2:v[1],piel:v[2],pelo:v[3],estilo:v[4],acc:ACCS[v[5]]},ok=true;CAMPOS.forEach(function(f,i){var n=v[6+i];if(n>CAT[f[0]].length)ok=false;av[f[0]]=n?CAT[f[0]][n-1].id:''});return ok?av:null}
   return _leerV1(c)}
 function _leerV1(c){var m=/^AV-([0-9a-z])([0-9a-z])([0-9a-z])([0-9a-z])([0-9a-z])$/i.exec((c||'').trim());if(!m)return null;var v=m.slice(1).map(function(x){return parseInt(x,36)});if(v[0]>=ROPA.length||v[1]>=PIEL.length||v[2]>=PELO.length||v[3]>3||v[4]>=ACCS.length)return null;return {ropa:v[0],piel:v[1],pelo:v[2],estilo:v[3],acc:ACCS[v[4]]}}
-/* CREDENCIAL DEL SERVIDOR (2026-12-08): ya NO hay código derivado en esta
-   página. Antes, el código se calculaba con un hash FNV-1a de la sal v2
-   más el login (6 caracteres base36) y cualquiera que leyera el
-   fuente lo reproducía para cualquier asesor. Ahora el worker emite y
-   guarda un secreto aleatorio por asesor (conector/src/credenciales.js en
-   biblioteca): el asesor entra por su QR/enlace con el secreto
-   (?asesor=<secreto>) y la página lo presenta tal cual, sin derivarlo; el
-   supervisor lo pide al worker con su llave (secretoDe). Los códigos
-   derivados viejos (v1 y v2) ya no valen. */
-/* N.º DE TARJETA (2026-12-08, credenciales; SANEAMIENTO: el NN ahora lo emite el publicador en el nombre «Asesor NN», 01–96 sobre todos los logins; con datos viejos se calcula la posición por login ordenado como antes). Identificador público, no credencial; cambia si cambia el roster. */
-function pkNum(o){var a=o.a||o,nn=numSeudonimo(a.nombre);if(nn)return nn;var l=String(o.a?o.a.login:o.login||'').toLowerCase(),ord=agentes.map(function(q){return String(q.a.login||'').toLowerCase()}).sort(),i=ord.indexOf(l);return i<0?'—':('0'+(i+1)).slice(-2)}
-/* FNV-1a 8-hex (claves saneadas de plantilla.json y del mapa de anterior: el login en minúsculas hasheado; la tabla nombre→seudónimo no vive en el repo). */
-function fnv8(s){return ('0000000'+hash(String(s||'')).toString(16)).slice(-8)}
-/* DATOS/ SANEADOS (2026-12-08, auditoría Inter): claveLogin normaliza un login a su seudónimo fnv8, idempotente: si ya es hash 8-hex lo deja, si es login real (con o sin @) lo hashea por el prefijo. Así los joins contra datos/ (claves hash) funcionan tanto con el JSON vivo nuevo (logins hash) como con el viejo (logins reales) o con actividad recibida por postMessage. Seguro para este roster: ningún prefijo es 8-hex. */
-function claveLogin(l){var k=String(l||'').toLowerCase().split('@')[0];return /^[0-9a-f]{8}$/.test(k)?k:fnv8(k)}
-/* PASADA 9: datos/ emite claves 'asesor-NN' (el fnv8 era reversible por
-   diccionario y ya no vive en el repo). El piso sigue uniendo por fnv8 del
-   vivo, así que al cargar cada archivo de datos se traducen las claves
-   asesor-NN -> fnv8 SOLO en memoria, con el mapa nombre 'Asesor NN' + login
-   del propio JSON vivo. Credencial/avatar no cambian (login del vivo). */
-var MAPA_NN_FNV=null;
-function mapaNNFnv(){if(MAPA_NN_FNV)return MAPA_NN_FNV;if(typeof DATA==='undefined'||!DATA)return{};var m={};
-  function scan(x){if(!x||typeof x!=='object')return;
-    if(x.nombre&&x.login){var mm=String(x.nombre).match(/^Asesor (\d+)/);
-      if(mm)m['asesor-'+String(+mm[1]).padStart(2,'0')]=claveLogin(x.login)}
-    for(var k in x)scan(x[k])}
-  scan(DATA);if(Object.keys(m).length)MAPA_NN_FNV=m;return m}
-function rekeyNN(obj){if(!obj||typeof obj!=='object')return obj;var m=mapaNNFnv(),out={},k;
-  for(k in obj)out[m[k]||k]=obj[k];return out}
+/* CREDENCIAL DEL SERVIDOR: el worker emite y guarda un secreto
+   aleatorio por asesor (conector/src/credenciales.js en
+   biblioteca, clave asesor-NN desde Pasada 10): el asesor entra
+   por su QR/enlace con el secreto (?asesor=<secreto>) y la
+   página lo presenta tal cual; el supervisor lo pide al worker
+   con su llave (secretoDe). */
+/* N.º DE TARJETA: el NN del nombre «Asesor NN» del vivo (registro congelado Pasada 10). Identificador público, no credencial. */
+function pkNum(o){var a=o.a||o,nn=numSeudonimo(a.nombre);return nn||'—'}
+/* PASADA 10: el vivo emite id 'asesor-NN' + nombre 'Asesor NN' (NN del
+   registro congelado, sin login ni hash del login) y datos/ ya emite
+   claves 'asesor-NN': el piso une DIRECTO por asesor-NN, sin traducir.
+   normalizarNN() deja a.login/a.logins internos = id, para que el resto
+   del piso (avatar, credencial, duelos, salas, retro: claves del worker
+   migradas a asesor-NN) siga usando una sola clave por asesor. */
+function claveAsesor(a){if(!a)return '';if(a.id)return String(a.id);var nn=numSeudonimo(a.nombre);return nn?'asesor-'+String(+nn).padStart(2,'0'):''}
+function normalizarNN(d){if(!d||typeof d!=='object')return d;['por_asesor','por_asesor_semana'].forEach(function(k){(d[k]||[]).forEach(function(a){var c=claveAsesor(a);if(c){a.login=c;a.logins=[c]}})});if(d.serie_diaria_asesor)(d.serie_diaria_asesor.asesores||[]).forEach(function(a){var c=claveAsesor(a);if(c){a.login=c;a.logins=[c]}});return d}
 
-/* SANEAMIENTO (2026-12-08): el JSON vivo emite el seudónimo «Asesor NN» (NN = posición
-   en la lista de todos los logins ordenados, 01–96) y el login como hash FNV-1a 8-hex.
-   esSeudonimo() detecta ese nombre para mostrarlo entero en todos lados; con datos
-   viejos (nombre real) se mantiene el comportamiento anterior (fallback). */
+/* El vivo emite «Asesor NN»; esSeudonimo() lo detecta para mostrarlo entero. */
 function esSeudonimo(n){return /^Asesor \d+$/.test(String(n||'').trim())}
 function numSeudonimo(n){var m=/^Asesor (\d+)$/.exec(String(n||'').trim());return m?m[1]:null}
 function nomRank(o){var a=o.aVivo||o.a;if(esSeudonimo(a.nombre))return nom1(o);return nom1(o)+' '+((a.nombre||'').split(' ')[1]||'').charAt(0)+'.'}
@@ -4112,14 +4097,14 @@ function pasillos(P,ancho,z0,z1){var prof=z1-z0;
   P.forEach(function(q){var L=q[0]==='h'?q[3]-q[2]:q[3]-q[2],m=new THREE.MeshBasicMaterial({map:td.clone(),transparent:true});m.map.repeat.set(L/4,1);m.map.needsUpdate=true;
     var l=new THREE.Mesh(new THREE.PlaneGeometry(L,.35),m);l.rotation.x=-Math.PI/2;if(q[0]==='h')l.position.set((q[2]+q[3])/2,.012,q[1]);else{l.rotation.z=Math.PI/2;l.position.set(q[1],.012,(q[2]+q[3])/2)}mundo.add(l)})}
 function construir(data){
-  /* M13: agentes desde la unión mes ∪ semana (por login); los que solo están en semana
+  /* M13: agentes desde la unión mes ∪ semana (por asesor-NN); los que solo están en semana
      entran con fila de mes sintética (sin dato de mes) para que su semana y su actividad del día sí se vean. */
   var lista=(data.por_asesor||[]).slice();
-  /* D8 (2026-12-08): deduplicar por login (cualquiera de sus logins): si el publicador emite el mismo login dos veces, antes se pintaban 2 figuras y 2 filas en el panel y los conteos por jefe/grupo se inflaban. Gana la primera fila. */
+  /* D8 (2026-12-08): deduplicar por asesor-NN: si el publicador emite el mismo id dos veces, antes se pintaban 2 figuras y 2 filas en el panel y los conteos por jefe/grupo se inflaban. Gana la primera fila. */
   (function(){var vistos={},u=[];lista.forEach(function(a){var ls=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(l){return String(l||'').toLowerCase()});if(ls.some(function(l){return vistos[l]}))return;ls.forEach(function(l){vistos[l]=1});u.push(a)});lista=u})();
   var _vistos={};lista.forEach(function(a){(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){_vistos[String(l||'').toLowerCase()]=1})});
   (data.por_asesor_semana||[]).forEach(function(a){var _ls=a.logins&&a.logins.length?a.logins:[a.login];if(_ls.some(function(l){return _vistos[String(l||'').toLowerCase()]}))return;_ls.forEach(function(l){_vistos[String(l||'').toLowerCase()]=1});lista.push({login:a.login,logins:_ls.slice(),nombre:a.nombre,campana_dominante:a.campana_dominante,soloSemana:true,atendidas:null,demoradas:null,ns:null,asa_seg:null,espera_media_seg:null,tmo_seg:null,nps:null,encuestas:null,pct_transferencias:null,fcr:null,fcrN:0})});
-  /* ESTRES 2026-12-09 (B1): orden estable por login — el publicador emite por_asesor sin orden fijo y agentes[] heredaba ese orden: el mismo índice cambiaba de asesor entre publicaciones (y la página recarga sola cuando cambia la firma). Con la lista ordenada por login, agentes[i] es el mismo asesor en cada carga. */
+  /* ESTRES 2026-12-09 (B1): orden estable por asesor-NN — el publicador emite por_asesor sin orden fijo y agentes[] heredaba ese orden: el mismo índice cambiaba de asesor entre publicaciones (y la página recarga sola cuando cambia la firma). Con la lista ordenada por login, agentes[i] es el mismo asesor en cada carga. */
   lista.sort(function(a,b){var x=String(((a.logins&&a.logins[0])||a.login||a.nombre||'')).toLowerCase(),y=String(((b.logins&&b.logins[0])||b.login||b.nombre||'')).toLowerCase();return x<y?-1:x>y?1:0});
   var grupos={};lista.forEach(function(a){var k=a.campana_dominante||'OTRA';(grupos[k]=grupos[k]||[]).push(a)});
   var claves=Object.keys(grupos).sort(function(a,b){return grupos[b].length-grupos[a].length});
@@ -4902,7 +4887,7 @@ function iniciarAsesor(){
   }).catch(function(){asesorNoEncontrado()});
 }
 var VEST={compras:[]},ZOOM_VEST=12;
-function secretoPara(o){var a=(o&&o.aVivo)||(o&&o.a)||{},lg=claveLogin(a.login||'');if(MODO_ASESOR&&YO>=0&&agentes[YO]===o)return SECRETO_ASESOR;return SECRETO_CACHE[lg]||''}
+function secretoPara(o){var a=(o&&o.aVivo)||(o&&o.a)||{},lg=a.login||'';if(MODO_ASESOR&&YO>=0&&agentes[YO]===o)return SECRETO_ASESOR;return SECRETO_CACHE[lg]||''}
 function urlAsesor(o,sec){var s=sec||secretoPara(o);return location.origin+location.pathname+(s?'?asesor='+s:'')}
 /* QR del asesor: DOS variantes (Jonathan 5 dic, decisión #6). TABLERO (principal, la que usará): la ficha del asesor en el piso. PÚBLICA: su personaje (vista-personaje.html). Las dos usan la base pública fija (github.io), NO location.origin: así el QR escaneado desde Tableau abre la página pública en el teléfono (antes, dentro de Tableau, no se dibujaba QR porque habría sido la URL de la extensión). */
 var URL_PUBLICA_TABLERO='https://vuneit450.github.io/portafolio/piso-3d/';
@@ -4949,7 +4934,7 @@ function tarjetaEditarPersonaje(o){
   return '<div class="edsec">🎨 Mi personaje</div><div class="sub">🧍 <b>'+esc(pr)+'</b> · 🪙 '+fmt(saldoDe(o))+' siempre</div><a class="mini" data-pj="1" href="'+urlVistaPersonajeSinSecreto()+'">🎨 Editar personaje ›</a>';
 }
 function secretoDe(o){
-  var a=(o&&o.aVivo)||(o&&o.a)||{},login=claveLogin(a.login||'');
+  var a=(o&&o.aVivo)||(o&&o.a)||{},login=a.login||'';
   if(!login)return Promise.reject(new Error('Sin login'));
   if(SECRETO_CACHE[login])return Promise.resolve(SECRETO_CACHE[login]);
   var k=llaveSup();
@@ -4978,7 +4963,7 @@ var fichaVista={i:-1,tab:'tarjeta',planOpen:0},VISTA_PREV=null,TAB_EXPL=0; /* TA
 /* ---------- PANEL DE SALA (datos de Agent Activity del día y retro del servidor) ---------- */
 /* ---------- AUXILIARES POR PERIODO (datos/auxiliares.json: minutos por día y asesor) ---------- */
 var AUX=null,AUX_P=null,SALA_ABIERTA='';
-function cargarAux(){if(AUX)return Promise.resolve(AUX);if(AUX_P)return AUX_P;return AUX_P=fetch('datos/auxiliares.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.L=rekeyNN(j.L);j.H=rekeyNN(j.H);AUX=j;agentes.forEach(function(o){o._aux=null});return j}).catch(function(e){AUX_P=null;throw e})}
+function cargarAux(){if(AUX)return Promise.resolve(AUX);if(AUX_P)return AUX_P;return AUX_P=fetch('datos/auxiliares.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.L=j.L;j.H=j.H;AUX=j;agentes.forEach(function(o){o._aux=null});return j}).catch(function(e){AUX_P=null;throw e})}
 /* M31: último día con datos = fecha de actualizadoISO (el extracto llega al 3 dic; la semana promete hasta el 6). */
 function ultimoDiaDatos(){return DATA&&DATA.actualizadoISO?DATA.actualizadoISO.slice(0,10):null}
 function etqSemana(){if(!DATA||!DATA.semana)return 'semana';var f=ultimoDiaDatos()||DATA.semana.fin;return fechaCorta(DATA.semana.inicio)+' – '+fechaCorta(f)}
@@ -4995,14 +4980,14 @@ function rangoPeriodo(){var h=hoyCDMX().iso;
 function esDiaParcial(d){if(PERIODO.hist)return false;if(d===hoyCDMX().iso)return true;var u=ultimoDiaDatos();if(u&&d===u){var t=(DATA&&DATA.actualizadoISO||'').slice(11,16);return !!t&&t<'20:00'}return false}
 /* promedio POR DÍA TRABAJADO dentro del periodo: así un mes y una semana son comparables */
 function auxDe(o){var r=rangoPeriodo(),k=r.join('|');if(o._aux&&o._aux.k===k)return o._aux;
-  var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return claveLogin(x)}),dias={},t=[0,0,0,0,0,0,0,0,0,0,0];
+  var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return x}),dias={},t=[0,0,0,0,0,0,0,0,0,0,0];
   if(AUX)L.forEach(function(l){var D=AUX.L[l]||{};Object.keys(D).forEach(function(d){if(d<r[0]||d>r[1]||esDiaParcial(d))return;var v=D[d];dias[d]=1;for(var x=0;x<11;x++)t[x]+=v[x]})});
   var n=Object.keys(dias).length,f=function(m){return n?m/n:null},con=t[0]+t[2]+t[4]+t[6]+t[8]+t[9]+t[10];
   o._aux={k:k,dias:n,bano:[f(t[0]),t[1]],comida:[f(t[2]),t[3]],pausa:[f(t[4]),t[5]],cap:[f(t[6]),t[7]],llamada:[f(t[8]),0],aux:n?(t[0]+t[2]+t[4])/n:null,con:f(con),prod:con>0?t[8]/con*100:null};return o._aux}
 /* ===== ⏱ desglose diario de auxiliares + plan para entrar en meta ===== */
 var META_AUX={comida:[45,'Comida',2,'com'],bano:[10,'Baño',0,'ban'],aux:[80,'Auxiliares totales',-1,'aux']};
 function diasAux(o){var r=rangoPeriodo(),a=o.aVivo||o.a,out={};if(!AUX)return [];
-  (a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){var D=AUX.L[claveLogin(l)]||{};Object.keys(D).forEach(function(d){if(d<r[0]||d>r[1])return;var v=D[d],t=out[d]||(out[d]=[0,0,0,0,0,0,0,0]);t[0]+=v[2];t[1]+=v[3];t[2]+=v[0];t[3]+=v[1];t[4]+=v[0]+v[2]+v[4];t[5]+=v[4];t[6]+=v[6];t[7]+=v[7]})}); /* F-W1 E12: t[5] = pausa (No disponible) por día · CAP (2026-12-08): t[6] = capacitación min/día, t[7] = veces (mismo orden que auxDe: cap:[t[6],t[7]]). */
+  (a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){var D=AUX.L[l]||{};Object.keys(D).forEach(function(d){if(d<r[0]||d>r[1])return;var v=D[d],t=out[d]||(out[d]=[0,0,0,0,0,0,0,0]);t[0]+=v[2];t[1]+=v[3];t[2]+=v[0];t[3]+=v[1];t[4]+=v[0]+v[2]+v[4];t[5]+=v[4];t[6]+=v[6];t[7]+=v[7]})}); /* F-W1 E12: t[5] = pausa (No disponible) por día · CAP (2026-12-08): t[6] = capacitación min/día, t[7] = veces (mismo orden que auxDe: cap:[t[6],t[7]]). */
   return Object.keys(out).sort().reverse().map(function(d){var t=out[d];return {d:d,comida:t[0],cN:t[1],bano:t[2],bN:t[3],aux:t[4],pausa:t[5],cap:t[6],capN:t[7],parcial:esDiaParcial(d)}})}
 var DSEM=['dom','lun','mar','mié','jue','vie','sáb'];
 function fechaDia(d){var x=new Date(d+'T12:00:00');return DSEM[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1)}
@@ -5096,7 +5081,7 @@ function auxTabHtml(o){if(!AUX)return '<div class="sub">Cargando auxiliares…</
   return h}
 /* ===== 🔎 TMO por tipificación: ¿dónde se eleva? ===== */
 var TIP=null;
-function cargarTip(){return TIP?Promise.resolve(TIP):fetch('datos/tipificaciones.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.T=rekeyNN(j.T);TIP=j;return j})}
+function cargarTip(){return TIP?Promise.resolve(TIP):fetch('datos/tipificaciones.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.T=j.T;TIP=j;return j})}
 /* V-01 (integración QR final): si tipificaciones.json falla, la sección TMO no se
    queda en "Cargando tipificaciones…" para siempre. qbTipError pinta el error con
    botón de reintento; el reintento vuelve a pedir el archivo y, si carga, reconstruye
@@ -5104,7 +5089,7 @@ function cargarTip(){return TIP?Promise.resolve(TIP):fetch('datos/tipificaciones
    pintarlo también cuando la cosecha B termina después del fallo. */
 var QB_TIP_ERROR=false;
 function qbTipError(){var d=document.getElementById('qbTipCargando');if(!d)return;d.innerHTML='⚠ No se pudieron cargar las tipificaciones. <button class="mini" id="qbTipReintento" type="button">Reintentar</button>';var b=document.getElementById('qbTipReintento');if(b)b.onclick=function(){var dd=document.getElementById('qbTipCargando');if(dd)dd.textContent='Cargando tipificaciones…';cargarTip().then(function(){QB_TIP_ERROR=false;if(fichaVista.i>=0)ficha(fichaVista.i)}).catch(function(){QB_TIP_ERROR=true;qbTipError()})}}
-function tipDe(logins,r){var t={};logins.forEach(function(l){var D=TIP.T[claveLogin(l)]||{};Object.keys(D).forEach(function(d){if(d<r[0]||d>r[1])return;var X=D[d];Object.keys(X).forEach(function(k){var v=X[k],q=t[k]||(t[k]={n:0,tot:0,at:0,atS:0});q.n+=v[0];q.tot+=v[1];if(v[3]>0){q.at+=v[3];q.atS+=v[2]}})})});return t}
+function tipDe(logins,r){var t={};logins.forEach(function(l){var D=TIP.T[l]||{};Object.keys(D).forEach(function(d){if(d<r[0]||d>r[1])return;var X=D[d];Object.keys(X).forEach(function(k){var v=X[k],q=t[k]||(t[k]={n:0,tot:0,at:0,atS:0});q.n+=v[0];q.tot+=v[1];if(v[3]>0){q.at+=v[3];q.atS+=v[2]}})})});return t}
 function loginsDe(o){var a=o.aVivo||o.a;return a.logins&&a.logins.length?a.logins:[a.login]}
 /* ===== MÓDULO W6 — TMO de campaña por tipificación (DATO, no render) =====
    tmoCampanaPorTip(k, base) separa OBTENER el TMO de campaña por tipificación
@@ -5133,7 +5118,7 @@ function tmoHtml(o){var r=rangoPeriodo(),mi=tipDe(loginsDe(o),r),camp=(o.aVivo||
   /* P2-A1 · M33: la pestaña nunca queda vacía sin explicación. Si el asesor
      no tiene entrada en TIP (p. ej. un asesor sin entrada en tipificaciones) se dice explícito;
      si tiene entrada pero 0 llamadas tipificadas en el periodo, también. */
-  if(!N){var tieneTIP=loginsDe(o).some(function(l){return TIP.T[claveLogin(l)]});
+  if(!N){var tieneTIP=loginsDe(o).some(function(l){return TIP.T[l]});
     /* F-W1 E2: el TMO oficial se ve AQUÍ (antes solo se remitía a 📊 Números, pestaña que el asesor no tenía). */
     return '<div class="sub">'+(tieneTIP?'Sin llamadas con tipificación en '+etqRango()+'.':'Sin datos de tipificación para este asesor: no aparece en tipificaciones.json en '+etqRango()+'.')+'</div>'
     +(aT.tmo_seg!=null?'<div class="kv2">'+kv('Su TMO oficial (todas las llamadas, inter-atc)','<b>'+mmss(aT.tmo_seg)+'</b>','tmo-oficial')+kv('Atendidas',fmt(aT.atendidas),'tmo-oficial-at')+'</div>':'')
@@ -5178,7 +5163,7 @@ function tmoHtml(o){var r=rangoPeriodo(),mi=tipDe(loginsDe(o),r),camp=(o.aVivo||
   return h}
 /* días de operación del ámbito: días en que se conectó al menos el 30% del equipo */
 function faltasPeriodo(){var r=rangoPeriodo(),G=AG(),cuenta={},por=[];if(!AUX)return {dias:0,L:[]};
-  G.forEach(function(o){var a=o.aVivo||o.a,ds={};(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){Object.keys(AUX.L[claveLogin(l)]||{}).forEach(function(d){if(d>=r[0]&&d<=r[1])ds[d]=1})});por.push([o,ds]);Object.keys(ds).forEach(function(d){cuenta[d]=(cuenta[d]||0)+1})});
+  G.forEach(function(o){var a=o.aVivo||o.a,ds={};(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){Object.keys(AUX.L[l]||{}).forEach(function(d){if(d>=r[0]&&d<=r[1])ds[d]=1})});por.push([o,ds]);Object.keys(ds).forEach(function(d){cuenta[d]=(cuenta[d]||0)+1})});
   var op=Object.keys(cuenta).filter(function(d){return cuenta[d]>=Math.max(1,G.length*.3)}).sort();
   /* días festivos o de operación corta (ej. 16 nov): si vino menos del 75% de lo normal para ese día de la semana, no cuenta como falta */
   var pw={};op.forEach(function(d){var w=new Date(d+'T12:00:00').getDay();(pw[w]=pw[w]||[]).push(cuenta[d])});
@@ -5201,8 +5186,8 @@ function contextoFaltas(x,o){var f=x.fal||[],sem={},rach=1,mx=f.length?1:0;f.for
 var USUAL={};
 function horaUsual(){USUAL.__ok=1;return fetch('datos/indice.json',{cache:'no-store'}).then(function(r){return r.json()}).then(function(ix){var ds=ix.actividad.filter(function(d){return d<(ACT.dia||hoyCDMX().iso)}).slice(-5);
   return Promise.all(ds.map(function(d){return fetch('datos/actividad-'+d+'.json').then(function(r){return r.ok?r.json():null}).catch(function(){return null})}))}).then(function(js){var por={};
-  js.forEach(function(j){if(!j)return;var f={};j.registros.forEach(function(x){var k=mapaNNFnv()[x[0]]||claveLogin(x[0]);if(f[k]==null||x[1]<f[k])f[k]=x[1]});Object.keys(f).forEach(function(l){(por[l]=por[l]||[]).push(f[l])})});
-  AG().forEach(function(o){var v=[];loginsDe(o).forEach(function(l){v=v.concat(por[claveLogin(l)]||[])});if(!v.length)return;v.sort(function(a,b){return a-b});var m=Math.round(percentil(v,.5)/60); /* D6: mediana por interpolación lineal */USUAL[o.a.login]=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')})}).catch(function(){})}
+  js.forEach(function(j){if(!j)return;var f={};j.registros.forEach(function(x){var k=x[0];if(f[k]==null||x[1]<f[k])f[k]=x[1]});Object.keys(f).forEach(function(l){(por[l]=por[l]||[]).push(f[l])})});
+  AG().forEach(function(o){var v=[];loginsDe(o).forEach(function(l){v=v.concat(por[l]||[])});if(!v.length)return;v.sort(function(a,b){return a-b});var m=Math.round(percentil(v,.5)/60); /* D6: mediana por interpolación lineal */USUAL[o.a.login]=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')})}).catch(function(){})}
 function etqRango(){if(PERIODO.k==='semana')return PERIODO.etq;var r=rangoPeriodo(),u=ultimoDiaDatos();return PERIODO.etq+' ('+fechaCorta(r[0])+' – '+fechaCorta(r[1])+')'+(u&&u<r[1]?' · datos hasta '+fechaCorta(u):'')} /* M31: en semana la etiqueta ya trae el rango cortado; F-W1 E7: en mes se declara hasta dónde llegan los datos */
 function topAux(campo,n){return AG().map(function(o){var x=auxDe(o),m=campo==='aux'?x.aux:x[campo][0];return {i:agentes.indexOf(o),min:m,veces:campo==='aux'?x.bano[1]+x.comida[1]+x.pausa[1]:x[campo][1],dias:x.dias}}).filter(function(x){return x.min>0}).sort(function(a,b){return b.min-a.min}).slice(0,n||12)}
 function filasAux(L,met){if(!L.length)return '<p class="sub">Sin registros de este tipo en el periodo.</p>';var abu=L.filter(function(x){var k=met==='com'?'comida':met==='ban'?'bano':'aux',D=diasAux(agentes[x.i]);return D.length>=3&&D.filter(function(d){return d[k]>META_AUX[k][0]}).length/D.length>=.5&&D.reduce(function(t,d){return t+d[k]},0)/D.length>META_AUX[k][0]});var mx=L[0].min,C={A:'#3fb56b',B:'#3d8bfd',C:'#f2b632',D:'#e5534b'};
@@ -5220,7 +5205,7 @@ function panelSala(sala){
   if(sala==='comedor'){h+='<h3>🍔 Comedor</h3>'+cab+'<h4>Quién usa más comida</h4>'+repartoQ('com')+filasAux(topAux('comida',15),'com');
     var L=AG().map(auxDe).filter(function(x){return x.comida[0]>0});if(L.length)h+='<div class="sub">'+L.length+' asesores con comida registrada · promedio '+Math.round(L.reduce(function(s,x){return s+x.comida[0]},0)/L.length)+' min/día</div>'}
   if(sala==='entrada'){var seg=minuto*60,hm=function(x){x=Math.round(x/60);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')},fuer=[],porE=[],aun=[],sinD=[],dentro=0;
-    AG().forEach(function(o){var a=o.aVivo||o.a,f=null,u=null;loginsDe(o).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){if(f===null||r[1]<f)f=r[1];if(r[1]<=seg)u=Math.max(u||0,Math.min(seg,r[1]+r[2]))})});
+    AG().forEach(function(o){var a=o.aVivo||o.a,f=null,u=null;loginsDe(o).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(f===null||r[1]<f)f=r[1];if(r[1]<=seg)u=Math.max(u||0,Math.min(seg,r[1]+r[2]))})});
       if(f===null){if(o.estado==='ausente')return;if(sinAA(o)){sinD.push(o);return}aun.push(o);return} /* P10: sin registro ni historial de auxiliares no se sabe si vino: se lista aparte, no se esconde */
       if(seg<f){porE.push([o,f]);return}
       if(o.estado==='fuera'||o.estado==='ausente'||o.estado==='cumplida')fuer.push([o,u]);else dentro++});
@@ -5237,7 +5222,7 @@ function panelSala(sala){
     var F=faltasPeriodo();if(F.L.length)h+='<h4>🔝 Quién más falta · '+etqRango()+'</h4>'+F.L.slice(0,5).map(function(x){var o=agentes[x.i];return '<div class="plan" data-i="'+x.i+'" style="cursor:pointer"><b>'+(o.a.nombre||o.a.login)+'</b> · '+x.faltas+' de '+x.posibles+' días sin conexión ('+Math.round(x.faltas/Math.max(1,x.posibles)*100)+'%)<br>'+contextoFaltas(x,o)+'</div>'}).join('');h+='<h4>Días sin conexión en el periodo</h4><div class="sub">'+etqRango()+' · días con operación: '+F.dias+'. Cuenta desde el primer día que el asesor aparece (no castiga ingresos recientes). Incluye descansos programados: confírmalo con el rol de turnos.</div>'+
       (F.L.length?F.L.slice(0,15).map(function(x){var o=agentes[x.i];return '<div class="fr" data-i="'+x.i+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+' · se conectó '+x.trab+' de '+x.posibles+' días · '+x.descanso+' de descanso</small></span><span class="gp">'+x.faltas+' falta(s)<i class="cerca" style="width:'+Math.round(x.faltas/Math.max(1,F.L[0].faltas)*100)+'%;background:#8a8178"></i></span></div>'}).join(''):'<p class="sub">Sin días sin conexión en el periodo.</p>')}
   if(sala==='jornada'){var segJ=minuto*60,hmJ=function(x){x=Math.round(x/60);return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')},LJ=[];
-    AG().forEach(function(o){if(o.estado!=='cumplida')return;var f=null,u=null;loginsDe(o).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){if(f===null||r[1]<f)f=r[1];if(r[1]<=segJ)u=Math.max(u||0,Math.min(segJ,r[1]+r[2]))})});LJ.push([o,f,u])});
+    AG().forEach(function(o){if(o.estado!=='cumplida')return;var f=null,u=null;loginsDe(o).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(f===null||r[1]<f)f=r[1];if(r[1]<=segJ)u=Math.max(u||0,Math.min(segJ,r[1]+r[2]))})});LJ.push([o,f,u])});
     LJ.sort(function(a,b){return (b[2]||0)-(a[2]||0)});
     h+='<h3>✅ Jornada cumplida</h3><div class="sub">'+amb+' · '+(ACT.ok?(ACT.modo==='vivo'?'hoy':fechaCorta(ACT.dia))+' · '+hmJ(segJ)+(vivoAgotado()?' · datos hasta las '+hhmm(ACT.fin):''):'sin actividad cargada')+'<br>Asesores que ya terminaron su turno: se conectaron, trabajaron al menos 4 h y su último registro terminó hace más de 20 min (Agent Activity).</div>';
     h+='<h4>Ya terminaron ('+LJ.length+')</h4>'+(LJ.length?LJ.map(function(x){var o=x[0],hrs=x[1]!=null&&x[2]!=null?((x[2]-x[1])/3600).toFixed(1)+' h':'';return '<div class="fr" data-i="'+agentes.indexOf(o)+'"><span class="nm">'+(o.a.nombre||o.a.login)+'<small>'+(o.isla||'')+(x[1]!=null?' · entró '+hmJ(x[1]):'')+(x[2]!=null?' · salió '+hmJ(x[2]):'')+'</small></span><span class="gp">✅ '+hrs+'</span></div>'}).join(''):'<p class="sub">Nadie ha terminado su jornada todavía.</p>')}
@@ -5335,14 +5320,10 @@ function acercarA(o){
    trae atendidas, demoradas, TMO y espera, así que permite cualquier rango de fechas. */
 var PERIODO={k:'mes',etq:'mes en curso',hist:false},HIST=null;
 var MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-/* HISTÓRICO SEUDÓNIMO (2026-12-11): formato nuevo h.seudonimos=["asesor-NN",…]
-   (NN del nombre «Asesor NN» del vivo; quien ya no está, "asesor-xNN") y viejo
-   h.logins=[fnv8,…] durante la transición. clavesHist(av) da las claves del
-   asesor en el formato cargado: nuevo → derivada de su nombre; viejo → sus
-   logins normalizados con claveLogin (fnv8). */
+/* HISTÓRICO: h.seudonimos=["asesor-NN",…] (NN del registro; quien ya no está, "asesor-xNN"). clavesHist(av) da la clave del asesor. */
 function claveHistDe(av){var nn=av?numSeudonimo(av.nombre):null;return nn?'asesor-'+String(+nn).padStart(2,'0'):null}
-function clavesHist(av){if(HIST&&HIST.seudonimos){var c=claveHistDe(av);return c?[c]:[]}return ((av.logins&&av.logins.length)?av.logins:[av.login]).map(function(l){return claveLogin(l)})}
-function cargarHist(){return HIST?Promise.resolve(HIST):fetch('datos/historico.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(h){h.claves=h.seudonimos||h.logins||[];var bi=h.claves.map(function(l,i){return esBaja(l)?i:-1}).filter(function(i){return i>=0});if(bi.length)h.filas=h.filas.filter(function(f){return bi.indexOf(f[1])<0});HIST=h;return h})}
+function clavesHist(av){var c=claveHistDe(av);return c?[c]:[]}
+function cargarHist(){return HIST?Promise.resolve(HIST):fetch('datos/historico.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(h){h.claves=h.seudonimos||[];var bi=h.claves.map(function(l,i){return esBaja(l)?i:-1}).filter(function(i){return i>=0});if(bi.length)h.filas=h.filas.filter(function(f){return bi.indexOf(f[1])<0});HIST=h;return h})}
 function poblarPeriodos(){cargarHist().then(function(h){var sel=$('fPer'),ms={};h.dias.forEach(function(d){ms[d.slice(0,7)]=1});
   Object.keys(ms).sort().reverse().forEach(function(m){var op=document.createElement('option');op.value='m:'+m;op.textContent=MESES[+m.slice(5)-1]+' '+m.slice(0,4)+(m===((DATA&&DATA.mes)||'')?' (histórico)':'');sel.appendChild(op)}); /* 5 dic: el mes en curso se rotula (histórico) — es la misma cifra que «Mes en curso» por la vía viva, distinta por la vía histórica */
   var op=document.createElement('option');op.value='rango';op.textContent='Rango de fechas…';sel.appendChild(op);
@@ -5354,7 +5335,7 @@ function agregaHist(d1,d2){
 }
 function filaDeHist(av,por){var x={at:0,dem:0,tmo:0,esp:0};clavesHist(av).forEach(function(L){var y=por[L];if(y){x.at+=y.at;x.dem+=y.dem;x.tmo+=y.tmo;x.esp+=y.esp}});
   var ns=x.at?Math.round(1000*(1-x.dem/x.at))/10:null;
-  return {login:av.login,logins:av.logins,nombre:av.nombre,campana_dominante:av.campana_dominante,atendidas:x.at,demoradas:x.dem,ns:ns,pct_espera_mayor_20:ns==null?null:Math.round((100-ns)*10)/10,tmo_seg:x.at?Math.round(x.tmo/x.at):null,asa_seg:x.at?Math.round(x.esp/x.at):null,espera_media_seg:x.at?Math.round(x.esp/x.at):null,nps:null,encuestas:null,transferidas:null,pct_transferencias:null,fcr:null,fcrN:0,ocupacion_pct:null,tmo_componentes_seg:null,reparto_por_servicio:null}}
+  return {id:av.id,login:av.login,logins:av.logins,nombre:av.nombre,campana_dominante:av.campana_dominante,atendidas:x.at,demoradas:x.dem,ns:ns,pct_espera_mayor_20:ns==null?null:Math.round((100-ns)*10)/10,tmo_seg:x.at?Math.round(x.tmo/x.at):null,asa_seg:x.at?Math.round(x.esp/x.at):null,espera_media_seg:x.at?Math.round(x.esp/x.at):null,nps:null,encuestas:null,transferidas:null,pct_transferencias:null,fcr:null,fcrN:0,ocupacion_pct:null,tmo_componentes_seg:null,reparto_por_servicio:null}}
 function fechaCorta(d){return +d.slice(8)+' '+MESES[+d.slice(5,7)-1].slice(0,3)}
 function aplicarPeriodo(k,silencio){NARR=null; /* D-03 (2026-12-04): la narrativa se recalcula al cambiar el ámbito; antes quedaba cacheada con el ámbito del primer tick y dejaba «0 momentos clave» */
   var A=null;
@@ -5438,8 +5419,8 @@ function hhmm(seg){return String(Math.floor(seg/3600)).padStart(2,'0')+':'+Strin
 function kv(l,v,tip){var b='';if(tip){var id=typeof tip==='string'?tip:tip[0],ex=typeof tip==='string'?null:tip[1];b=tipBtn(id,l,ex)}return '<div class="row"><span'+b+'>'+l+'</span><span>'+v+'</span></div>'}
 function pct(v){return v==null?'<span class="sd">s/d</span>':n1(v)+'%'}
 /* ===== 🪪 CREDENCIAL (datos generales NO sensibles, de la plantilla HC) ===== */
-var PLANT=null,PLANT_OK=false;function cargarPlant(){return PLANT?Promise.resolve(PLANT):fetch('datos/plantilla.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.P=rekeyNN(j.P);PLANT=j;PLANT_OK=true;return j}).catch(function(){PLANT={P:{}};PLANT_OK=false;return PLANT})} /* P8: PLANT_OK distingue plantilla cargada de fallo de red */
-function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},L=(a.logins&&a.logins.length?a.logins:[a.login]);for(var i=0;i<L.length;i++){var k=(L[i]||'').toLowerCase().split('@')[0],x=P[/^[0-9a-f]{8}$/.test(k)?k:fnv8(k)];if(x)return {emp:x[0],puesto:x[1],turno:x[2],cartera:x[3],jefe:x[4],coord:x[5]}}var nn=numSeudonimo(a.nombre),y=nn?P['asesor-'+String(+nn).padStart(2,'0')]:null;return y?{emp:y[0],puesto:y[1],turno:y[2],cartera:y[3],jefe:y[4],coord:y[5]}:null} /* SANEAMIENTO (2026-12-08): las claves de plantilla.json ya no son correos sino el FNV-1a 8-hex del prefijo del login (la parte antes de @, fnv8); jefe/coordinador llegan como seudónimos («Jefe NN», «Coordinador NN»). */
+var PLANT=null,PLANT_OK=false;function cargarPlant(){return PLANT?Promise.resolve(PLANT):fetch('datos/plantilla.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){j.P=j.P;PLANT=j;PLANT_OK=true;return j}).catch(function(){PLANT={P:{}};PLANT_OK=false;return PLANT})} /* P8: PLANT_OK distingue plantilla cargada de fallo de red */
+function plantDe(o){var a=o.aVivo||o.a,P=PLANT&&PLANT.P||{},x=P[claveAsesor(a)];return x?{emp:x[0],puesto:x[1],turno:x[2],cartera:x[3],jefe:x[4],coord:x[5]}:null}
 /* P8 — FILTRO POR JEFE DIRECTO: el jefe sale de datos/plantilla.json
    (plantDe().jefe, índice 4). BOTONES-JEFE (c): filtra el PISO y el Mando, componiendo
    con la campaña por AND (AG() lo aplica); la lista siempre trae los 8 jefes
@@ -5466,7 +5447,7 @@ function poblarJefes(){var s=$('fJefe');if(!s)return;var val=MANDO.jefe||'';s.in
 var JORN={h:8,dias:6,tol:10};
 function hm(m){m=Math.round(m);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')}
 function hDur(m){var s=m<0?'-':'';m=Math.abs(Math.round(m));return s+Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0')+' min':'')}
-function entradasDe(o){var a=o.aVivo||o.a,out={},H=AUX&&AUX.H||{};(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){l=claveLogin(l);var D=H[l]||{};Object.keys(D).forEach(function(d){var v=D[d],t=out[d];out[d]=t?[Math.min(t[0],v[0]),Math.max(t[1],v[1])]:[v[0],v[1]]});
+function entradasDe(o){var a=o.aVivo||o.a,out={},H=AUX&&AUX.H||{};(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){l=l;var D=H[l]||{};Object.keys(D).forEach(function(d){var v=D[d],t=out[d];out[d]=t?[Math.min(t[0],v[0]),Math.max(t[1],v[1])]:[v[0],v[1]]});
    var R=ACT&&ACT.ok&&ACT.dia===hoyCDMX().iso&&ACT.por[l];if(R&&R.length){var i=1e9,f=0;R.forEach(function(x){i=Math.min(i,x[1]);f=Math.max(f,x[1]+x[2])});var t2=out[ACT.dia];out[ACT.dia]=[Math.min(t2?t2[0]:1e9,i/60),Math.max(t2?t2[1]:0,f/60),1]}});return out}
 function horarioDe(o){var E=entradasDe(o),ds=Object.keys(E).sort().slice(-30),c={};ds.forEach(function(d){var h=Math.round(E[d][1]/60);if(E[d][1]-E[d][0]>=300)c[h]=(c[h]||0)+1});
   var k=Object.keys(c).sort(function(a,b){return c[b]-c[a]})[0];if(!k)return null;var fin=+k*60;return {ini:fin-JORN.h*60,fin:fin}}
@@ -5474,7 +5455,7 @@ function lunesDe(d){var x=new Date(d+'T12:00:00'),w=(x.getDay()+6)%7;x.setDate(x
 function domDe(lun){var x=new Date(lun+'T12:00:00');x.setDate(x.getDate()+6);return x.toISOString().slice(0,10)}
 /* Corte de datos de hoy (Agent Activity): último fin de registro del asesor, HH:MM (D4). */
 function corteAct(o){if(!ACT||!ACT.ok||ACT.dia!==hoyCDMX().iso)return null;var a=o.aVivo||o.a,fin=0;
- (a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){fin=Math.max(fin,r[1]+r[2])})});
+ (a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){fin=Math.max(fin,r[1]+r[2])})});
  return fin?hm(fin/60):null}
 /* Horario de sábado (mediana de entradas/salidas de sus sábados con ≥4 h, últimos 70 días).
    El horario habitual único (moda de salida) esconde que el sábado es 9:00–15:00 (M34). */
@@ -5503,7 +5484,7 @@ function kardexDe(o){var E=entradasDe(o),hr=horarioDe(o),sab=horarioSab(o),r=ran
 /* F-W1 E9: asesor con llamadas atendidas pero sin registro de conexión
    (Agent Activity) ni de tipificación: el kárdex marca 0 h y parece que «no
    trabajó nada». Se avisa en Kárdex y en TMO, y se le manda con su supervisor. */
-function faltaRegistroConexion(o){var a=o.aVivo||o.a;if(!((a.atendidas||0)>0))return null;if(!sinAA(o))return null;var L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return claveLogin(x)});var enTip=TIP?L.some(function(l){return TIP.T[l]}):null;return {tip:enTip}}
+function faltaRegistroConexion(o){var a=o.aVivo||o.a;if(!((a.atendidas||0)>0))return null;if(!sinAA(o))return null;var L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return x});var enTip=TIP?L.some(function(l){return TIP.T[l]}):null;return {tip:enTip}}
 function avisoSinRegistro(o){var f=faltaRegistroConexion(o);if(!f)return '';var a=o.aVivo||o.a,yo=MODO_ASESOR;return '<div class="plan">⚠ '+(yo?'Tienes':'Este asesor tiene')+' <b>'+fmt(a.atendidas)+' llamadas atendidas</b> en el periodo, pero no hay registro de conexión (Agent Activity)'+(f.tip===false?' ni de tipificación':'')+'. Por eso el kárdex marca 0 h. '+(yo?'Revisa tu login con tu supervisor.':'Revisa su login con su supervisor.')+'</div>'}
 function kardexHtml(o){var K=kardexDe(o),p=plantDe(o),D=K.dias,tol=JORN.tol;
   if(!AUX||!AUX.H)return '<p class="sub">Cargando asistencia…</p>';
@@ -5621,7 +5602,7 @@ function tipificacionesDe(o) {
   var a = (o && (o.aVivo || o.a)) || null;
   if (!a || typeof TIP === 'undefined' || !TIP || !TIP.T) return null;
   var logins = (a.logins && a.logins.length ? a.logins : [a.login])
-    .map(function (l) { return claveLogin(l); });
+    .map(function (l) { return l; });
   var porTip = {};
   logins.forEach(function (l) {
     var D = TIP.T[l] || {};
@@ -5654,7 +5635,7 @@ function auxiliaresDe(o) {
   var a = (o && (o.aVivo || o.a)) || null;
   if (!a || typeof AUX === 'undefined' || !AUX || !AUX.L) return null;
   var logins = (a.logins && a.logins.length ? a.logins : [a.login])
-    .map(function (l) { return claveLogin(l); });
+    .map(function (l) { return l; });
   var porDia = {};
   logins.forEach(function (l) {
     var D = AUX.L[l] || {};
@@ -6327,10 +6308,10 @@ window.__VIVO=window.__VIVO||{};
 var INDICE_ACT=null;
 function indiceAct(){if(INDICE_ACT)return Promise.resolve(INDICE_ACT);return fetch('datos/indice.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){INDICE_ACT=j;return j}).catch(function(){INDICE_ACT={actividad:null};return INDICE_ACT})}
 function cargarActividad(dia){var v=window.__VIVO['actividad-'+dia];return (v?Promise.resolve(v):fetch('datos/actividad-'+dia+'.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})).then(function(j){if(!j.registros||!j.registros.length)throw 0; /* BOTONES-JEFE (b): día vacío = como si el archivo no existiera: el arranque cae a la repetición de ayer */ACT_FRANJAS=j.franjas||[];NARR=null;
-  var por={},fin=0;j.registros.forEach(function(x){x[0]=mapaNNFnv()[x[0]]||claveLogin(x[0]);(por[x[0]]=por[x[0]]||[]).push(x);fin=Math.max(fin,x[1]+x[2])});ACT={dia:dia,por:por,fin:fin,ok:true,modo:ACT.modo};return ACT})}
+  var por={},fin=0;j.registros.forEach(function(x){(por[x[0]]=por[x[0]]||[]).push(x);fin=Math.max(fin,x[1]+x[2])});ACT={dia:dia,por:por,fin:fin,ok:true,modo:ACT.modo};return ACT})}
 function estadoReal(o,seg){
   o.tardia=false; /* P10: salida descubierta tarde (el feed ya no crece) → sin caminata */
-  var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return claveLogin(x)}),best=null,last=null,first=null;
+  var a=o.aVivo||o.a,L=(a.logins&&a.logins.length?a.logins:[a.login]).map(function(x){return x}),best=null,last=null,first=null;
   L.forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(first===null||r[1]<first)first=r[1];if(r[1]<=seg){if(!last||r[1]>last[1])last=r;if(seg<r[1]+r[2]&&(!best||r[1]>best[1]))best=r}})});
   if(first===null)return diaCerrado(seg)?'ausente':'fuera'; /* F-W3 E9: sin ningún registro de conexión en el día no es "libre": en un día cerrado faltó; hoy antes de las 12:00 aún no llega */
   if(seg<first)return 'fuera';
@@ -6339,7 +6320,7 @@ function estadoReal(o,seg){
   return e==='llamada'&&r[2]>600?'larga':e;
 }
 /* sin ningún registro: en un día pasado no asistió; hoy, después de las 12:00 se marca como sin conexión */
-function sinAA(o){if(!AUX)return false;var a=o.aVivo||o.a;return !(a.logins&&a.logins.length?a.logins:[a.login]).some(function(l){return AUX.L[claveLogin(l)]})}
+function sinAA(o){if(!AUX)return false;var a=o.aVivo||o.a;return !(a.logins&&a.logins.length?a.logins:[a.login]).some(function(l){return AUX.L[l]})}
 function diaCerrado(seg){return ACT.modo!=='vivo'||seg>=12*3600}
 function estadoDe(o,t){if(ACT.ok)return estadoReal(o,t*60);var r=rnd(o.seed+Math.floor(t/7)*7919)();return r<.08?'larga':r<.55?'llamada':r<.68?'poscierre':r<.82?'pausa':'libre'}
 function poblarDias(){fetch('datos/indice.json',{cache:'no-store'}).then(function(r){return r.json()}).catch(function(){return {actividad:[]}}).then(function(ix){Object.keys(window.__VIVO).forEach(function(k){var d=k.slice(10);if(ix.actividad.indexOf(d)<0)ix.actividad.push(d)});ix.actividad.sort();var s=$('fDia'),h=hoyCDMX().iso;s.innerHTML=ix.actividad.slice().reverse().map(function(d){return '<option value="'+d+'">'+(d===h?'Hoy (en vivo)':fechaCorta(d))+'</option>'}).join('');s.value=ACT.dia||'';s.hidden=false;
@@ -6418,12 +6399,12 @@ function calcNarrativa(){
   picos.forEach(function(m){var c=M[m],pc=Math.round(aux(c)/c.n*100),mayor=c.bano>=c.comida&&c.bano>=c.pausa?['bano',c.bano,'en el baño']:c.comida>=c.pausa?['comedor',c.comida,'comiendo']:['bano',c.pausa,'no disponibles'];
     ev.push({min:m,tipo:'aux',ic:'🚻',t:pc+'% del equipo en auxiliares a las '+hhmmMin(m),p:mayor[1]+' '+mayor[2]+': '+c.quien.bano.concat(c.quien.comida,c.quien.pausa).slice(0,8).map(function(o){return nom1(o)}).join(', ')+'. Coincidir tantas pausas deja la cola sin quién conteste: escalónalas.',sala:mayor[0],quien:c.quien.bano.concat(c.quien.comida,c.quien.pausa).slice(0,8)})});
   /* 3) baños largos (> 20 min seguidos) */
-  AG().forEach(function(o){var a=o.aVivo||o.a;(a.logins||[a.login]).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){if(r[3]==='bano'&&r[2]>=20*60)ev.push({min:r[1]/60,tipo:'aux',ic:'⏱️',t:nom1(o)+' estuvo '+Math.round(r[2]/60)+' min en el baño',p:'De '+hhmm(r[1])+' a '+hhmm(r[1]+r[2])+'. La referencia propuesta es 20 min al día.',sala:'bano',quien:[o]})})})});
+  AG().forEach(function(o){var a=o.aVivo||o.a;(a.logins||[a.login]).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(r[3]==='bano'&&r[2]>=20*60)ev.push({min:r[1]/60,tipo:'aux',ic:'⏱️',t:nom1(o)+' estuvo '+Math.round(r[2]/60)+' min en el baño',p:'De '+hhmm(r[1])+' a '+hhmm(r[1]+r[2])+'. La referencia propuesta es 20 min al día.',sala:'bano',quien:[o]})})})});
   /* 4) lo bueno: la franja más cargada sin demoras */
   var top=ACT_FRANJAS.filter(function(f){return f[2]>=10&&f[3]===0}).sort(function(a,b){return b[1]-a[1]})[0];
-  if(top){var cT=M[top[0]*30]||M[top[0]*30+15],cuenta=AG().map(function(o){var n=0;loginsDe(o).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){if(r[3]==='llamada'&&r[1]>=top[0]*1800&&r[1]<top[0]*1800+1800)n++})});return [o,n]}).filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]}).slice(0,6);ev.push({min:top[0]*30+10,tipo:'bien',ic:'🏆',t:'Hora pico bien atendida '+hhmmMin(top[0]*30),p:top[1]+' llamadas en 30 min y ninguna esperó más de 20 s.'+(cT?' Había '+cT.llamada+' en llamada y '+cT.libre+' disponibles.':'')+(cuenta.length?' La sostuvieron: '+cuenta.map(function(x){return nom1(x[0])+' ('+x[1]+')'}).join(', ')+'. Reconócelos.':''),sala:null,quien:cuenta.map(function(x){return x[0]})})}
+  if(top){var cT=M[top[0]*30]||M[top[0]*30+15],cuenta=AG().map(function(o){var n=0;loginsDe(o).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(r[3]==='llamada'&&r[1]>=top[0]*1800&&r[1]<top[0]*1800+1800)n++})});return [o,n]}).filter(function(x){return x[1]>0}).sort(function(a,b){return b[1]-a[1]}).slice(0,6);ev.push({min:top[0]*30+10,tipo:'bien',ic:'🏆',t:'Hora pico bien atendida '+hhmmMin(top[0]*30),p:top[1]+' llamadas en 30 min y ninguna esperó más de 20 s.'+(cT?' Había '+cT.llamada+' en llamada y '+cT.libre+' disponibles.':'')+(cuenta.length?' La sostuvieron: '+cuenta.map(function(x){return nom1(x[0])+' ('+x[1]+')'}).join(', ')+'. Reconócelos.':''),sala:null,quien:cuenta.map(function(x){return x[0]})})}
   /* 5) llamadas muy largas (> 25 min): candidatas a revisar con grabación */
-  AG().forEach(function(o){var a=o.aVivo||o.a;loginsDe(o).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){if(r[3]==='llamada'&&r[2]>=25*60)ev.push({min:r[1]/60,tipo:'aux',ic:'📞',t:nom1(o)+' en una llamada de '+Math.round(r[2]/60)+' min',p:'De '+hhmm(r[1])+' a '+hhmm(r[1]+r[2])+'. Revisa la grabación: ¿caso complejo o falta de control de la llamada? En su ficha, pestaña 🔎 TMO, ves si es su patrón o un caso atípico.',sala:null,quien:[o]})})})});
+  AG().forEach(function(o){var a=o.aVivo||o.a;loginsDe(o).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(r[3]==='llamada'&&r[2]>=25*60)ev.push({min:r[1]/60,tipo:'aux',ic:'📞',t:nom1(o)+' en una llamada de '+Math.round(r[2]/60)+' min',p:'De '+hhmm(r[1])+' a '+hhmm(r[1]+r[2])+'. Revisa la grabación: ¿caso complejo o falta de control de la llamada? En su ficha, pestaña 🔎 TMO, ves si es su patrón o un caso atípico.',sala:null,quien:[o]})})})});
   ev.sort(function(a,b){return a.min-b.min});
   /* sin saturar: máx. 10 eventos, separados al menos 20 min (los ⚠ tienen prioridad) */
   var out=[];ev.sort(function(a,b){return (a.tipo==='mal'?0:1)-(b.tipo==='mal'?0:1)}).forEach(function(e){if(out.length<10&&!out.some(function(x){return Math.abs(x.min-e.min)<20}))out.push(e)});
@@ -7935,9 +7916,9 @@ function tmoExceso(o){
 /* Resumen del mes anterior (HIST/datos/historico.json: atendidas, demoradas,
    TMO por día y asesor). Sirve para la tendencia nov→dic por asesor. */
 function histResumen(o,mesPref){
-  if(!HIST||!HIST.filas||!HIST.dias||!(HIST.seudonimos||HIST.logins))return null;
+  if(!HIST||!HIST.filas||!HIST.dias||!HIST.seudonimos)return null;
   var a=o.aVivo||o.a,L=clavesHist(a),li={};
-  (HIST.seudonimos||HIST.logins).forEach(function(l,i){if(L.indexOf(HIST.seudonimos?l:claveLogin(l))>=0)li[i]=1});
+  (HIST.seudonimos||[]).forEach(function(l,i){if(L.indexOf(l)>=0)li[i]=1});
   var at=0,dem=0,tmo=0,ds={};
   HIST.filas.forEach(function(f){if(!li[f[1]])return;var d=HIST.dias[f[0]];if(!d||d.indexOf(mesPref)!==0)return;at+=f[2];dem+=f[3];tmo+=f[4];ds[d]=1});
   if(!at)return null;
@@ -9436,8 +9417,8 @@ function pintarHoyCamp(){
     '</tbody></table><p class="sub">Ordenadas de peor a mejor por el indicador elegido. NS '+etqOtro+': diferencia contra la '+etqOtro+' (verde = mejor que la '+etqOtro+').</p>';
 }
 /* --- contadores de estado en vivo (top 10 #2) + asistencia (top 10 #10) --- */
-function hoyPrimerRegistro(o){if(!ACT.ok)return null;var a=o.aVivo||o.a,first=null;(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){if(first===null||r[1]<first)first=r[1]})});return first}
-function hoyAcumAux(o,tipo){if(!ACT.ok)return 0;var a=o.aVivo||o.a,tot=0,ahora=minuto*60;(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){(ACT.por[claveLogin(l)]||[]).forEach(function(r){if(r[3]===tipo&&r[1]<=ahora)tot+=Math.min(r[2],ahora-r[1])})});return Math.round(tot/60)}
+function hoyPrimerRegistro(o){if(!ACT.ok)return null;var a=o.aVivo||o.a,first=null;(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(first===null||r[1]<first)first=r[1]})});return first}
+function hoyAcumAux(o,tipo){if(!ACT.ok)return 0;var a=o.aVivo||o.a,tot=0,ahora=minuto*60;(a.logins&&a.logins.length?a.logins:[a.login]).forEach(function(l){(ACT.por[l]||[]).forEach(function(r){if(r[3]===tipo&&r[1]<=ahora)tot+=Math.min(r[2],ahora-r[1])})});return Math.round(tot/60)}
 function pintarHoyEstados(){
   if(!DATA)return;var p=$('hoy');if(!p||p.hidden)return;
   var L=AG(),sig=L.length+'|'+(ACT.ok?ACT.dia:'-')+'|'+(ACT.ok?L.map(function(o){return o.estado}).join(','):'')+'|'+MANDO.jefe;
@@ -9520,7 +9501,7 @@ hoyDelegar();
 function cargar(){
   fetch(URL,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){d=decPunto(d);
     if(!d||!Array.isArray(d.por_asesor))throw new Error('formato inesperado');
-    d=limpiar(d);
+    d=normalizarNN(limpiar(d)); /* Pasada 10: unir por asesor-NN */
     window.__errCarga=0; /* W8: llegó dato, se limpia el estado de error */
     calcSinDato(d); /* M30/B20: sobre el JSON crudo, antes de filtrar bajas */
     d=sinBajas(d);
