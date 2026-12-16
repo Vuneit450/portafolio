@@ -41,7 +41,7 @@
  *  - por_canal[] {canal, asesores, llamadas, contestadas, conexion,
  *    monto_recuperado, promesas, monto_promesas, efectividad_promesas,
  *    dias_con_llamadas, cumplimiento_meta}
- *  - por_asesor[] {login, nombre|null, canales[], llamadas, contestadas,
+ *  - por_asesor[] {id, nombre|null, canales[], llamadas, contestadas,
  *    conexion, monto_recuperado, promesas, monto_promesas,
  *    efectividad_promesas, pago_por_hora, dias_con_llamadas,
  *    cumplimiento_meta, estado_meta}
@@ -319,6 +319,7 @@
   /* ---------- cálculos desde el JSON (nada hardcodeado) ---------- */
   function asesoresDe(datos) {
     var a = (datos && datos.por_asesor) || [];
+    a.forEach(function (x) { if (x && !x.login && x.id) x.login = x.id; });
     return a.filter(function (x) { return x && typeof x.llamadas === "number"; });
   }
   function canalesDe(datos) {

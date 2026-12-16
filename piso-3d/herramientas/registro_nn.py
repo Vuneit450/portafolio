@@ -911,10 +911,10 @@ def validar_json_publico(datos, permitir_login_nn=False,
             errores.append("campo de correo en %s" % ruta_segura(ruta))
             return True
         if conj & TOK_LOGIN or unida in ("username", "userid"):
-            exacto = ks in ("login", "logins")
-            if not (exacto and permitir_login_nn and v is not None
-                    and all(es_nn(h) for h in hojas(v)) and list(hojas(v))):
-                errores.append("campo de login en %s" % ruta_segura(ruta))
+            # Pasada 10 bajos: el campo login ya no se publica ni con
+            # valor seudonimo; la clave es id=asesor-NNN. El parametro
+            # permitir_login_nn queda ignorado por compatibilidad.
+            errores.append("campo de login en %s" % ruta_segura(ruta))
             return True
         if conj & TOK_IDENTIDAD:
             # nn/seudonimo solo como NN canónico; el resto, nunca.

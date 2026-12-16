@@ -52,7 +52,7 @@
  *    contacto, promesas, monto_recuperado, conversion_promesa_pago)
  *  - por_segmento[] {segmento, cuentas, contacto, promesas, pagos,
  *    monto_recuperado, contacto_con_titular}
- *  - por_asesor[] {login, nombre|null, segmento_dominante, cuentas,
+ *  - por_asesor[] {id, nombre|null, segmento_dominante, cuentas,
  *    contacto, promesas, pagos, monto_recuperado,
  *    contacto_con_titular} (orden por monto desc)
  *  - serie_diaria[] {fecha, cuentas, contacto, promesas, pagos,
@@ -301,6 +301,7 @@
   /* ---------- cálculos desde el JSON (nada hardcodeado) ---------- */
   function asesoresDe(datos) {
     var a = (datos && datos.por_asesor) || [];
+    a.forEach(function (x) { if (x && !x.login) x.login = x.nombre || x.id; });
     return a.filter(function (x) { return x && typeof x.cuentas === "number"; });
   }
   function segmentosDe(datos) {
