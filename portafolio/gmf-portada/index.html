@@ -764,8 +764,9 @@
   }
   function aliasGestor(g){
     if(!g || typeof g !== "object") return "Gestor ??";
-    if(typeof g.nombre === "string" && /^Gestor \d{2}$/.test(g.nombre)) return g.nombre;
-    if(typeof g.id === "string" && /^Gestor \d{2}$/.test(g.id)) return g.id;
+    if(typeof g.nombre === "string" && /^Gestor \d{2,3}$/.test(g.nombre)) return g.nombre;
+    if(typeof g.id === "string" && /^Gestor \d{2,3}$/.test(g.id)) return g.id;
+    if(typeof g.id === "string" && /^gestor-(\d{3})$/.test(g.id)) return "Gestor " + g.id.slice(7);
     var c = __aliasClave(g);
     if(c && __aliasRoster && __aliasRoster[c]) return __aliasRoster[c];
     if(!__aliasRoster){
@@ -790,7 +791,7 @@
       if(!Array.isArray(lista)) return;
       lista.forEach(function(g){
         if(!g || typeof g !== "object") return;
-        var s = aliasGestor(g); g.nombre = s; g.id = s;
+        var s = aliasGestor(g); g.nombre = s; g.id = "gestor-" + s.replace(/^Gestor /, "").padStart(3, "0");
       });
     });
     if(r.peorVencido && typeof r.peorVencido === "object"){
@@ -802,7 +803,7 @@
     if(!g || typeof g !== "object") return g;
     var s = aliasGestor(g), c = {};
     for(var k in g) c[k] = g[k];
-    c.nombre = s; c.id = s;
+    c.nombre = s; c.id = "gestor-" + s.replace(/^Gestor /, "").padStart(3, "0");
     return c;
   }
   function anonDerivados(r){
@@ -1378,8 +1379,9 @@ function aliasSemilla(lista){
 }
 function aliasGestor(g){
   if(!g || typeof g !== "object") return "Gestor ??";
-  if(typeof g.nombre === "string" && /^Gestor \d{2}$/.test(g.nombre)) return g.nombre;
-  if(typeof g.id === "string" && /^Gestor \d{2}$/.test(g.id)) return g.id;
+  if(typeof g.nombre === "string" && /^Gestor \d{2,3}$/.test(g.nombre)) return g.nombre;
+  if(typeof g.id === "string" && /^Gestor \d{2,3}$/.test(g.id)) return g.id;
+  if(typeof g.id === "string" && /^gestor-(\d{3})$/.test(g.id)) return "Gestor " + g.id.slice(7);
   var c = __aliasClave(g);
   if(c && __aliasRoster && __aliasRoster[c]) return __aliasRoster[c];
   if(!__aliasRoster){
@@ -1404,7 +1406,7 @@ function anonResumen(r){
     if(!Array.isArray(lista)) return;
     lista.forEach(function(g){
       if(!g || typeof g !== "object") return;
-      var s = aliasGestor(g); g.nombre = s; g.id = s;
+      var s = aliasGestor(g); g.nombre = s; g.id = "gestor-" + s.replace(/^Gestor /, "").padStart(3, "0");
     });
   });
   if(r.peorVencido && typeof r.peorVencido === "object"){
@@ -1416,7 +1418,7 @@ function anonCopia(g){
   if(!g || typeof g !== "object") return g;
   var s = aliasGestor(g), c = {};
   for(var k in g) c[k] = g[k];
-  c.nombre = s; c.id = s;
+  c.nombre = s; c.id = "gestor-" + s.replace(/^Gestor /, "").padStart(3, "0");
   return c;
 }
 function anonDerivados(r){
@@ -1570,7 +1572,7 @@ function buscarGestor(q){
     return lista.filter(function(g){ return String(g.id) === nq; });
   }
   /* Por seudónimo («Gestor NN»): se resuelve por el alias, no por el nombre. */
-  var mAlias = /^gestor\s*(\d{1,2})$/.exec(nq);
+  var mAlias = /^gestor[\s-]*(\d{1,3})$/.exec(nq);
   if(mAlias){
     var want = "Gestor " + mAlias[1].padStart(2, "0");
     return lista.filter(function(g){ return aliasGestor(g) === want; });
@@ -1582,7 +1584,7 @@ function buscarGestor(q){
        alias se resuelve en la rama de arriba; aquí no se casa contra el
        texto del alias, o «gestor» a secas casaría con los 38. En vivo los
        nombres son reales y este guarda nunca se dispara. */
-    if(/^gestor \d{2}$/.test(nom)) return false;
+    if(/^gestor \d{2,3}$/.test(nom)) return false;
     if(nom.indexOf(nq) >= 0) return true;
     var partes = nom.split(" ");
     if(partes.indexOf(nq) >= 0) return true;
@@ -2504,7 +2506,7 @@ function resolverIdentidad(nombreEscrito){
   var lista = D().gestores || [];
   if(/^\d+$/.test(nq)) return lista.filter(function(g){ return String(g.id) === nq; });
   /* Por seudónimo («Gestor NN»): se resuelve por el alias, no por el nombre. */
-  var mAlias = /^gestor\s*(\d{1,2})$/.exec(nq);
+  var mAlias = /^gestor[\s-]*(\d{1,3})$/.exec(nq);
   if(mAlias){
     var want = "Gestor " + mAlias[1].padStart(2, "0");
     return lista.filter(function(g){ return aliasGestor(g) === want; });
@@ -2513,7 +2515,7 @@ function resolverIdentidad(nombreEscrito){
     /* Igual que en buscarGestor: con el SNAP curado el nombre ya es el
        seudónimo; los tokens no se casan contra su texto (el alias se
        resolvió en la rama de arriba). En vivo los nombres son reales. */
-    if(/^gestor \d{2}$/.test(norm(g.nombre || ""))) return false;
+    if(/^gestor \d{2,3}$/.test(norm(g.nombre || ""))) return false;
     var tn = tokensNombre(g.nombre || "");
     return toks.every(function(t){ return tn.indexOf(t) >= 0; });
   });
