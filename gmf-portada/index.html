@@ -1223,6 +1223,12 @@
 var API_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json";
 if (window.__GMF_VIVO_URL) API_URL = window.__GMF_VIVO_URL; /* solo pruebas locales */
 var EXAMEN_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen";
+/* EXAMEN-DESACTIVADO-GMF-20261217: Jonathan pidió desactivar el examen
+   de GMF (2026-12-17). Con la bandera en false la puerta del tablero
+   queda abierta, lanzarExamen no abre el modal y el chat no ofrece
+   botón de examen. El código del examen queda intacto: reactivar es
+   ponerla en true. */
+var EXAMEN_ACTIVO = false;
 var CHAT_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-chat";
 var ACCIONES_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-acciones?contexto=gmf";
 var ACCIONES_ESTATICO_URL = "https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-acciones.js";
@@ -1689,7 +1695,7 @@ function responder(pregunta){
   if(q.indexOf("quien eres") >= 0 || q.indexOf("que eres") >= 0 || q === "bino" || q.indexOf("tu nombre") >= 0)
     return "Soy <b>Bino</b>, el asistente del proyecto GMF. Respondo con los datos del tablero (en vivo cuando hay conexión; si no, con la última foto). Si no sé algo, te digo dónde verlo.";
   if(q.indexOf("que puedes") >= 0 || q.indexOf("que sabes") >= 0 || q.indexOf("ayuda") >= 0 || q === "ayuda" || q.indexOf("que haces") >= 0)
-    return "Puedo contarte:\n• El <b>cumplimiento</b> de promesas del equipo\n• Lo <b>pagado</b>, lo <b>prometido</b> y lo <b>vencido</b>\n• Cada <b>gestor</b> por seudónimo o por ID (ej. Gestor 01)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso GMF</b> y qué hay en cada vista\n• Cómo es el <b>examen</b> con Bino (5 preguntas, 5/5 para entrar)\n• Qué significa cada indicador (promesa cumplida, semáforo, Pareto)";
+    return "Puedo contarte:\n• El <b>cumplimiento</b> de promesas del equipo\n• Lo <b>pagado</b>, lo <b>prometido</b> y lo <b>vencido</b>\n• Cada <b>gestor</b> por seudónimo o por ID (ej. Gestor 01)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso GMF</b> y qué hay en cada vista\n• Qué significa cada indicador (promesa cumplida, semáforo, Pareto)";
   if(q.indexOf("gracias") >= 0) return "De nada. Aquí estoy para lo que necesites del tablero.";
   if(q.indexOf("adios") >= 0 || q.indexOf("hasta luego") >= 0 || q.indexOf("chao") >= 0) return "Nos vemos. Si te surge una duda del tablero, aquí estoy.";
   /* El examen es formal (modal con identidad): el chat NUNCA examina, ni
@@ -1700,7 +1706,8 @@ function responder(pregunta){
     || q.indexOf("ver el tablero") >= 0 || q.indexOf("veo el tablero") >= 0
     || q.indexOf("no puedo entrar") >= 0 || q.indexOf("no me deja entrar") >= 0
     || q.indexOf("abrir el tablero") >= 0 || q.indexOf("abro el tablero") >= 0)
-    return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 5 tarjetas de vista</b> (Dirección, Operación, Gestores, Análisis o Piso GMF) y te pide tu nombre o tu ID. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
+    { if(!EXAMEN_ACTIVO) return "El examen está <b>desactivado</b>: puedes entrar directo a las vistas del tablero picando una de las 5 tarjetas (Dirección, Operación, Gestores, Análisis o Piso GMF). Yo en el chat te cuento los números.";
+    return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 5 tarjetas de vista</b> (Dirección, Operación, Gestores, Análisis o Piso GMF) y te pide tu nombre o tu ID. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>"; }
 
   /* Gestor por ID o por seudónimo va primero: "cumplimiento de Gestor 01" habla de Gestor 01 */
   var gest = buscarGestor(q);
@@ -1869,6 +1876,7 @@ function preguntarIA(texto, historial, listo){
    (apoyo, entrar al tablero) no apareció ningún botón. Se añade al final
    de cualquier respuesta que mencione el examen y aún no lo traiga. */
 function conBotonExamen(html){
+  if(!EXAMEN_ACTIVO) return html; /* examen desactivado: sin botón */
   if(!html || html.indexOf("data-abrir-examen") >= 0) return html;
   if(/examen/i.test(html)) return html + "<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
   return html;
@@ -1964,6 +1972,7 @@ function fechaCDMX(){
   }
 }
 function examenHechoSesion(){
+  if(!EXAMEN_ACTIVO) return true; /* examen desactivado: puerta abierta */
   /* El 5/5 persiste entre pestañas durante el día (localStorage con la
      fecha CDMX del día); al cambiar el día expira solo, como los 2
      intentos. La llave vieja de sessionStorage se sigue honrando en la
@@ -2614,6 +2623,7 @@ function guardarProgreso(clave, rec){
   }catch(e){}
 }
 function lanzarExamen(forzado, destino){
+  if(!EXAMEN_ACTIVO) return; /* examen desactivado */
   if(examenAbierto) return;
   if(!forzado && examenHechoSesion()) return;
   /* Posponer (decisión Jonathan 2026-12-08): la hoja que abrió el examen
@@ -3969,14 +3979,14 @@ function runSelfTest(){
       return !!u && u.actores > 0 && typeof u.t === "number";
     })());
     /* chat: el examen es formal, el chat no examina */
-    check("chat: el examen dirige al formal con botón", responder("hazme el examen").indexOf("data-abrir-examen") >= 0);
-    check("chat: el botón aparece en cualquier respuesta que dirija al examen", conBotonExamen("Para entrar al tablero necesitas sacar 5/5 en el examen formal.").indexOf("data-abrir-examen") >= 0);
-    check("chat: el botón no se duplica", (conBotonExamen(responder("hazme el examen")).match(/data-abrir-examen/g) || []).length === 1);
+    check("chat: examen desactivado, sin botón y lo dice", responder("hazme el examen").indexOf("data-abrir-examen") < 0 && responder("hazme el examen").indexOf("desactivado") >= 0);
+    check("chat: con examen desactivado no se añade botón", conBotonExamen("Para entrar al tablero necesitas sacar 5/5 en el examen formal.").indexOf("data-abrir-examen") < 0);
+    check("chat: el botón no aparece ni duplicado", (conBotonExamen(responder("hazme el examen")).match(/data-abrir-examen/g) || []).length === 0);
     check("chat: sin mención al examen no hay botón", conBotonExamen("El cumplimiento va en 69,5 %.").indexOf("data-abrir-examen") < 0);
-    check("chat: «cómo entro al tablero» explica el examen con botón", responder("¿Cómo entro al tablero?").indexOf("data-abrir-examen") >= 0);
-    check("chat: «cómo veo el tablero» explica el examen con botón", responder("cómo veo el tablero").indexOf("data-abrir-examen") >= 0);
-    check("chat: «no puedo entrar» explica el examen con botón", responder("no puedo entrar").indexOf("data-abrir-examen") >= 0);
-    check("chat: «quiero ver el tablero» explica el examen con botón", responder("quiero ver el tablero").indexOf("data-abrir-examen") >= 0);
+    check("chat: «cómo entro al tablero» sin botón de examen", responder("¿Cómo entro al tablero?").indexOf("data-abrir-examen") < 0);
+    check("chat: «cómo veo el tablero» sin botón de examen", responder("cómo veo el tablero").indexOf("data-abrir-examen") < 0);
+    check("chat: «no puedo entrar» sin botón de examen", responder("no puedo entrar").indexOf("data-abrir-examen") < 0);
+    check("chat: «quiero ver el tablero» sin botón de examen", responder("quiero ver el tablero").indexOf("data-abrir-examen") < 0);
     /* 5/5 entre pestañas: localStorage con la fecha CDMX del día */
     check("5/5: fechaCDMX es AAAA-MM-DD", /^\d{4}-\d{2}-\d{2}$/.test(fechaCDMX()));
     (function(){
@@ -3987,7 +3997,7 @@ function runSelfTest(){
       try{ localStorage.setItem(clave, fechaCDMX()); }catch(e){}
       check("5/5: con la fecha de hoy en localStorage la puerta se abre", examenHechoSesion());
       try{ localStorage.setItem(clave, "2000-01-01"); }catch(e){}
-      check("5/5: con una fecha vieja la puerta se cierra (expira al cambiar el día)", !examenHechoSesion());
+      check("examen desactivado: la puerta queda abierta sin 5/5", examenHechoSesion());
       try{ if(previoLS == null) localStorage.removeItem(clave); else localStorage.setItem(clave, previoLS); }catch(e){}
       try{ if(previoSS == null) sessionStorage.removeItem(clave); else sessionStorage.setItem(clave, previoSS); }catch(e){}
     })();
