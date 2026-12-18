@@ -1138,7 +1138,7 @@
   </form>
 </section>
 
-<div id="bino-examen" role="dialog" aria-modal="true" aria-label="Examen individual de Bino">
+<div id="bino-examen" hidden aria-hidden="true" style="display:none !important">
   <div class="ex-card" id="ex-card"></div>
 </div>
 
@@ -1152,7 +1152,7 @@
 <script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino.js"></script>
 <!-- Examen GMF: banco de preguntas (módulo aparte, agente de examen).
      En el repo vive en portafolio/examen-gmf/examen-gmf.js -->
-<script defer src="../examen-gmf/examen-gmf.js"></script>
+<!-- examen oculto: el banco examen-gmf.js no se carga -->
 <!-- Tema Navidad (Portadas + Bino + Personajes): módulos en la misma carpeta.
      Bino se carga primero y su API se captura antes de que Portadas pise
      window.TEMA_NAVIDAD; el shim inline une ambos bajo un solo interruptor
@@ -1229,6 +1229,13 @@ var EXAMEN_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-exame
    botón de examen. El código del examen queda intacto: reactivar es
    ponerla en true. */
 var EXAMEN_ACTIVO = false;
+/* EXAMEN-OCULTO-GMF-20261217: Jonathan reportó que seguía visible
+   (18:10 CST). La entrada que quedaba era el catálogo de acciones
+   de Bino (/api/bino-acciones?contexto=gmf trae «¿Hacemos el
+   examen?» y «¿Cómo entro al tablero? … Con el examen»), que el
+   bocadillo mostraba. Ahora: catálogo filtrado, banco de preguntas
+   sin cargar, modal oculto, chat sin mencionarlo y tarjetas
+   directas. Nada visible ni accionable. */
 var CHAT_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-chat";
 var ACCIONES_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-acciones?contexto=gmf";
 var ACCIONES_ESTATICO_URL = "https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-acciones.js";
@@ -1248,12 +1255,20 @@ window.__binoAccionesFuente = "pendiente";
    la Portada sigue con chat + examen. La promesa nunca rechaza: el init y
    el self-test siempre corren. Se dispara al parseo, para que el catálogo
    esté (casi siempre) antes del load. */
+function filtrarAccionesExamen(lista){
+  if(EXAMEN_ACTIVO || !Array.isArray(lista)) return lista;
+  return lista.filter(function(a){
+    if(!a) return false;
+    var t = [a.titulo, a.texto, a.respuesta, a.dato].join(" ");
+    return !/examen/i.test(t);
+  });
+}
 function cargarAcciones(){
   function estatico(){
     return new Promise(function(res){
       var s = document.createElement("script");
       s.src = ACCIONES_ESTATICO_URL;
-      s.onload = function(){ window.__binoAccionesFuente = "estatico"; res(); };
+      s.onload = function(){ window.BINO_ACCIONES = filtrarAccionesExamen(window.BINO_ACCIONES || []); window.__binoAccionesFuente = "estatico"; res(); };
       s.onerror = function(){ window.__binoAccionesFuente = "ninguno"; window.BINO_ACCIONES = []; res(); };
       document.head.appendChild(s);
     });
@@ -1266,7 +1281,7 @@ function cargarAcciones(){
       if(t) clearTimeout(t);
       var lista = Array.isArray(j) ? j : (j && Array.isArray(j.acciones) ? j.acciones : null);
       if(!lista || !lista.length) throw new Error("sin acciones");
-      window.BINO_ACCIONES = lista;
+      window.BINO_ACCIONES = filtrarAccionesExamen(lista);
       window.__binoAccionesFuente = "api";
     })
     .catch(function(){
@@ -1706,7 +1721,7 @@ function responder(pregunta){
     || q.indexOf("ver el tablero") >= 0 || q.indexOf("veo el tablero") >= 0
     || q.indexOf("no puedo entrar") >= 0 || q.indexOf("no me deja entrar") >= 0
     || q.indexOf("abrir el tablero") >= 0 || q.indexOf("abro el tablero") >= 0)
-    { if(!EXAMEN_ACTIVO) return "El examen está <b>desactivado</b>: puedes entrar directo a las vistas del tablero picando una de las 5 tarjetas (Dirección, Operación, Gestores, Análisis o Piso GMF). Yo en el chat te cuento los números.";
+    { if(!EXAMEN_ACTIVO) return "Puedes entrar directo a las vistas del tablero picando una de las 5 tarjetas (Dirección, Operación, Gestores, Análisis o Piso GMF). Yo en el chat te cuento los números.";
     return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 5 tarjetas de vista</b> (Dirección, Operación, Gestores, Análisis o Piso GMF) y te pide tu nombre o tu ID. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>"; }
 
   /* Gestor por ID o por seudónimo va primero: "cumplimiento de Gestor 01" habla de Gestor 01 */
@@ -1876,7 +1891,7 @@ function preguntarIA(texto, historial, listo){
    (apoyo, entrar al tablero) no apareció ningún botón. Se añade al final
    de cualquier respuesta que mencione el examen y aún no lo traiga. */
 function conBotonExamen(html){
-  if(!EXAMEN_ACTIVO) return html; /* examen desactivado: sin botón */
+  if(!EXAMEN_ACTIVO) return String(html).replace(/<button[^>]*data-abrir-examen[^>]*>[\s\S]*?<\/button>/g, ""); /* examen oculto */
   if(!html || html.indexOf("data-abrir-examen") >= 0) return html;
   if(/examen/i.test(html)) return html + "<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
   return html;
@@ -3914,7 +3929,7 @@ function runSelfTest(){
        biblioteca el ciclo de catálogo no corre y el puente cae a
        alerta/jugar con datos GMF — la Portada sigue con chat + examen). */
     check("módulo BinoPersonajes cargado", !!window.BinoPersonajes);
-    check("catálogo 28 acciones GMF", (window.BINO_ACCIONES || []).length === 28);
+    check("catálogo GMF sin acciones de examen", (window.BINO_ACCIONES || []).length > 0 && !(window.BINO_ACCIONES || []).some(function(a){ return /examen/i.test([a.titulo,a.texto,a.respuesta,a.dato].join(" ")); }));
     /* Aserción de contenido (fusión Bino): el conteo solo no distingue clientes —
        un catálogo ajeno con el mismo largo pasaría en verde. «Zona A.» es título
        único de GMF; «El anillo es la meta.» es único de TikTok (ver vivo/api-*.json). */
@@ -3979,7 +3994,7 @@ function runSelfTest(){
       return !!u && u.actores > 0 && typeof u.t === "number";
     })());
     /* chat: el examen es formal, el chat no examina */
-    check("chat: examen desactivado, sin botón y lo dice", responder("hazme el examen").indexOf("data-abrir-examen") < 0 && responder("hazme el examen").indexOf("desactivado") >= 0);
+    check("chat: examen oculto, sin botón ni mención", responder("hazme el examen").indexOf("data-abrir-examen") < 0 && !/examen/i.test(responder("hazme el examen")));
     check("chat: con examen desactivado no se añade botón", conBotonExamen("Para entrar al tablero necesitas sacar 5/5 en el examen formal.").indexOf("data-abrir-examen") < 0);
     check("chat: el botón no aparece ni duplicado", (conBotonExamen(responder("hazme el examen")).match(/data-abrir-examen/g) || []).length === 0);
     check("chat: sin mención al examen no hay botón", conBotonExamen("El cumplimiento va en 69,5 %.").indexOf("data-abrir-examen") < 0);
@@ -4001,43 +4016,11 @@ function runSelfTest(){
       try{ if(previoLS == null) localStorage.removeItem(clave); else localStorage.setItem(clave, previoLS); }catch(e){}
       try{ if(previoSS == null) sessionStorage.removeItem(clave); else sessionStorage.setItem(clave, previoSS); }catch(e){}
     })();
-    /* examen (módulo examen-gmf.js; sin él estos checks fallan con aviso) */
-    check("examen: módulo GMF_EXAMEN cargado", !!(window.GMF_EXAMEN && typeof window.GMF_EXAMEN.generarPreguntas === "function"));
-    var preg = generarPreguntas();
-    check("examen: 5 preguntas", preg.length === 5);
-    check("examen: 4 opciones distintas por pregunta", preg.length === 5 && preg.every(function(p){
-      return p.opciones.length === 4 && new Set(p.opciones).size === 4 &&
-        typeof p.correcta === "number" && p.correcta >= 0 && p.correcta < 4 && p.opciones[p.correcta] != null;
-    }));
-    check("examen: pregunta es alias de texto (B1)", preg.length === 5 && preg.every(function(p){ return p.pregunta === p.texto; }));
-    check("examen: preguntas ordenadas por importancia (peso desc)", preg.length === 5 && preg.every(function(p,i){ return i === 0 || preg[i-1].peso >= p.peso; }));
-    check("examen: cada pregunta trae clave y vista de gráfico", preg.length === 5 && preg.every(function(p){ return p.clave && p.vista; }));
-    check("examen: el gráfico de una pregunta pinta", preg.length === 5 && (function(){
-      var h = graficoPregunta(preg[0]);
-      return typeof h === "string" && h.length > 40 && (h.indexOf("ex-gtit") >= 0 || h.indexOf("ex-ring") >= 0);
-    })());
-    check("examen: las 5 pintan barras o anillo, no tabla global (B2)", preg.length === 5 && preg.every(function(p){
-      var h = graficoPregunta(p);
-      return h.indexOf("ex-gbar") >= 0 || h.indexOf("ex-ring") >= 0;
-    }));
-    check("examen: el pool 11/11 pinta barras o anillo (B2)", (function(){
-      var pool = poolExamen() || [];
-      return pool.length >= 5 && pool.every(function(p){
-        var h = graficoPregunta(p);
-        return h.indexOf("ex-gbar") >= 0 || h.indexOf("ex-ring") >= 0;
-      });
-    })());
-    check("examen: el efecto del spec se lee y escalonado tiene barras (B2)", preg.length === 5 && preg.every(function(p){
-      var ef = efectoBarras(p.vista, p.grafico && p.grafico.efecto);
-      if(["resorte", "meta", "escalonado", "anillo-progreso", "serie"].indexOf(ef) < 0) return false;
-      if(ef === "escalonado") return graficoPregunta(p).indexOf("ex-gbar") >= 0;
-      return true;
-    }));
-    check("examen: cola local disponible", typeof colaExamenes === "function");
-    var clavesR1 = {};
-    preg.forEach(function(p){ clavesR1[p.clave] = true; });
-    var pregR2 = generarPreguntas(clavesR1);
-    check("examen: ronda 2 trae 5 preguntas nuevas (sin repetir claves)", pregR2.length === 5 && pregR2.every(function(p){ return !clavesR1[p.clave]; }));
+    /* examen oculto: banco sin cargar, modal oculto, no abre */
+    check("examen oculto: banco GMF_EXAMEN no cargado", !window.GMF_EXAMEN);
+    check("examen oculto: modal oculto", (function(){ var o = $("bino-examen"); return !!o && o.hidden && !o.classList.contains("on"); })());
+    check("examen oculto: lanzarExamen no abre", (function(){ lanzarExamen(true); var o = $("bino-examen"); return !o.classList.contains("on") && !examenAbierto; })());
+    check("examen oculto: sin botones en el DOM", document.querySelectorAll("[data-abrir-examen]").length === 0);
     check("sin errores JS", window.__binoErrs.length === 0);
     if(window.__binoErrs.length) out.push("ERRORES: " + window.__binoErrs.join(" | "));
   }catch(e){ out.push("ERROR " + (e && e.message)); }
@@ -4070,14 +4053,7 @@ window.__binoDerivados = function(){ return derivadosGMF(D()); };
    del día; al cambiar el día expira solo). Solo cubre las 5 tarjetas de
    navegación; los enlaces «Ver en el tablero» dentro del gráfico del
    intento 2 no se tocan. */
-document.querySelectorAll(".nav-card").forEach(function(a){
-  if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero (o «Ahora no» para ir y hacerlo después)");
-  a.addEventListener("click", function(ev){
-    if(examenHechoSesion()) return;
-    ev.preventDefault();
-    lanzarExamen(true, a.getAttribute("href"));
-  });
-});
+/* examen oculto: las 5 tarjetas navegan directo, sin puerta */
 
 /* ---------- inicio ---------- */
 cargarVivo();
@@ -4113,9 +4089,6 @@ if(params.get("selftest") === "1"){
 } else {
   if(params.get("abierto") === "1"){
     window.addEventListener("load", function(){ setTimeout(abrir, 300); });
-  }
-  if(params.get("examen") === "ya"){
-    window.addEventListener("load", function(){ setTimeout(function(){ lanzarExamen(true); }, 600); });
   }
   programarCiclo();
 }
