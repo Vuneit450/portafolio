@@ -1247,7 +1247,7 @@
   </form>
 </section>
 
-<div id="bino-examen" role="dialog" aria-modal="true" aria-label="Examen individual de Bino">
+<div id="bino-examen" hidden aria-hidden="true" style="display:none !important">
   <div class="ex-card" id="ex-card"></div>
 </div>
 
@@ -1261,7 +1261,7 @@
 <script defer src="https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino.js"></script>
 <!-- Examen Total Play: banco de preguntas (módulo aparte, agente de examen).
      En el repo vive en portafolio/examen-totalplay/examen-totalplay.js -->
-<script defer src="../examen-totalplay/examen-totalplay.js"></script>
+<!-- examen oculto: el banco examen-totalplay.js no se carga -->
 <!-- Tema Navidad (Portadas + Bino + Personajes): módulos en la misma carpeta.
      Bino se carga primero y su API se captura antes de que Portadas pise
      window.TEMA_NAVIDAD; el shim inline une ambos bajo un solo interruptor
@@ -1333,6 +1333,13 @@ var API_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/totalplay.jso
 if (window.__TOTALPLAY_VIVO_URL) API_URL = window.__TOTALPLAY_VIVO_URL; /* solo pruebas locales */
 var EXAMEN_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-examen";
 var CHAT_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-chat";
+/* EXAMEN-OCULTO-TOTALPLAY-20261217: Jonathan pidió lo mismo que GMF
+   (18:19 CST): examen desactivado y oculto por completo, no debe usarse
+   ahorita. Catálogo de Bino filtrado (trae «¿Hacemos el examen?» y
+   «¿Cómo entro al tablero? … Con el examen»), banco de preguntas sin
+   cargar, modal oculto, chat sin mencionarlo ni botones y tarjetas
+   directas sin puerta. Reactivar = EXAMEN_ACTIVO true + recargar banco. */
+var EXAMEN_ACTIVO = false;
 var ACCIONES_URL = "https://biblioteca.jesusjonathan171.workers.dev/api/bino-acciones?contexto=totalplay";
 var ACCIONES_ESTATICO_URL = "https://biblioteca.jesusjonathan171.workers.dev/js/bino/bino-acciones.js";
 /* Fuente del catálogo (observable; el self-test la delata por el conteo):
@@ -1351,12 +1358,20 @@ window.__binoAccionesFuente = "pendiente";
    la Portada sigue con chat + examen. La promesa nunca rechaza: el init y
    el self-test siempre corren. Se dispara al parseo, para que el catálogo
    esté (casi siempre) antes del load. */
+function filtrarAccionesExamen(lista){
+  if(EXAMEN_ACTIVO || !Array.isArray(lista)) return lista;
+  return lista.filter(function(a){
+    if(!a) return false;
+    var t = [a.titulo, a.texto, a.respuesta, a.dato].join(" ");
+    return !/examen/i.test(t);
+  });
+}
 function cargarAcciones(){
   function estatico(){
     return new Promise(function(res){
       var s = document.createElement("script");
       s.src = ACCIONES_ESTATICO_URL;
-      s.onload = function(){ window.__binoAccionesFuente = "estatico"; res(); };
+      s.onload = function(){ window.BINO_ACCIONES = filtrarAccionesExamen(window.BINO_ACCIONES || []); window.__binoAccionesFuente = "estatico"; res(); };
       s.onerror = function(){ window.__binoAccionesFuente = "ninguno"; window.BINO_ACCIONES = []; res(); };
       document.head.appendChild(s);
     });
@@ -1369,7 +1384,7 @@ function cargarAcciones(){
       if(t) clearTimeout(t);
       var lista = Array.isArray(j) ? j : (j && Array.isArray(j.acciones) ? j.acciones : null);
       if(!lista || !lista.length) throw new Error("sin acciones");
-      window.BINO_ACCIONES = lista;
+      window.BINO_ACCIONES = filtrarAccionesExamen(lista);
       window.__binoAccionesFuente = "api";
     })
     .catch(function(){
@@ -1738,7 +1753,7 @@ function responder(pregunta){
   if(q.indexOf("quien eres") >= 0 || q.indexOf("que eres") >= 0 || q === "bino" || q.indexOf("tu nombre") >= 0)
     return "Soy <b>Bino</b>, el asistente del proyecto Total Play. Respondo con los datos del tablero (en vivo cuando hay conexión; si no, con la última foto). Si no sé algo, te digo dónde verlo.";
   if(q.indexOf("que puedes") >= 0 || q.indexOf("que sabes") >= 0 || q.indexOf("ayuda") >= 0 || q === "ayuda" || q.indexOf("que haces") >= 0)
-    return "Puedo contarte:\n• El <b>contacto con titular</b> (TP_C21) del equipo y su meta\n• Las <b>cuentas</b>, lo <b>recuperado</b> y la <b>conversión</b> promesa → pago\n• Cada <b>asesor</b> por su ID (ej. Asesor 71, Asesor 56)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso Total Play</b> y qué hay en cada vista\n• Cómo es el <b>examen</b> con Bino (5 preguntas, 5/5 para entrar)\n• Qué significa cada indicador (TP_C21, segmento, promesa, adherencia)";
+    return "Puedo contarte:\n• El <b>contacto con titular</b> (TP_C21) del equipo y su meta\n• Las <b>cuentas</b>, lo <b>recuperado</b> y la <b>conversión</b> promesa → pago\n• Cada <b>asesor</b> por su ID (ej. Asesor 71, Asesor 56)\n• Quién necesita <b>apoyo</b> y quiénes van mejor\n• Las <b>misiones</b> y los puntos\n• Cómo usar el <b>piso Total Play</b> y qué hay en cada vista\n• Qué significa cada indicador (TP_C21, segmento, promesa, adherencia)";
   if(q.indexOf("gracias") >= 0) return "De nada. Aquí estoy para lo que necesites del tablero.";
   if(q.indexOf("adios") >= 0 || q.indexOf("hasta luego") >= 0 || q.indexOf("chao") >= 0) return "Nos vemos. Si te surge una duda del tablero, aquí estoy.";
   /* El examen es formal (modal con identidad): el chat NUNCA examina, ni
@@ -1749,7 +1764,7 @@ function responder(pregunta){
     || q.indexOf("ver el tablero") >= 0 || q.indexOf("veo el tablero") >= 0
     || q.indexOf("no puedo entrar") >= 0 || q.indexOf("no me deja entrar") >= 0
     || q.indexOf("abrir el tablero") >= 0 || q.indexOf("abro el tablero") >= 0)
-    return "El examen es formal y se hace aquí en la Portada: <b>pica una de las 4 tarjetas de vista</b> (Dirección, Operación, Gestores o Análisis) y te pide tu login. Son <b>5 preguntas</b>, hay que sacar <b>5/5</b> para entrar y tienes <b>2 intentos por día</b>; en el segundo intento cada pregunta trae su gráfico con el botón «Ver gráfico». Yo en el chat no te examino: solo te cuento los números.<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
+    return "Puedes entrar directo a las vistas del tablero picando una de las tarjetas (Dirección, Operación, Gestores, Análisis o Piso 3D). Yo en el chat te cuento los números.";
 
   /* Asesor por login va primero: "contacto de Asesor 71" habla de Asesor 71 */
   var ase = buscarAsesor(q);
@@ -1881,6 +1896,7 @@ function preguntarIA(texto, historial, listo){
    (apoyo, entrar al tablero) no apareció ningún botón. Se añade al final
    de cualquier respuesta que mencione el examen y aún no lo traiga. */
 function conBotonExamen(html){
+  if(!EXAMEN_ACTIVO) return String(html || "").replace(/<button[^>]*data-abrir-examen[^>]*>[\s\S]*?<\/button>/g, ""); /* examen oculto */
   if(!html || html.indexOf("data-abrir-examen") >= 0) return html;
   if(/examen/i.test(html)) return html + "<br><button type=\"button\" class=\"bino-examen-btn\" data-abrir-examen>Empezar el examen</button>";
   return html;
@@ -2551,6 +2567,7 @@ function guardarProgreso(clave, rec){
   }catch(e){}
 }
 function lanzarExamen(forzado){
+  if(!EXAMEN_ACTIVO) return; /* examen oculto */
   if(examenAbierto) return;
   if(!forzado && examenHechoSesion()) return;
   examenAbierto = true;
@@ -4111,7 +4128,7 @@ function runSelfTest(){
       ["qué hay que mejorar", function(){ return derivadosTotalPlay(D()).porMonto[0].login; }], /* lote derivados: el top por monto ya viene anonimizado en foto */
       ["cómo uso el piso", "Piso Total Play"],
       ["monto recuperado", "90.631"],
-      ["hazme el examen", "4 tarjetas de vista"],
+      ["hazme el examen", "entrar directo"],
       ["qué pasa", "No tengo ese dato"],
       ["asdfghjkl", "No tengo ese dato"]
     ];
@@ -4146,7 +4163,7 @@ function runSelfTest(){
        biblioteca el ciclo de catálogo no corre y el puente cae a
        alerta/jugar con datos Total Play — la Portada sigue con chat + examen). */
     check("módulo BinoPersonajes cargado", !!window.BinoPersonajes);
-    check("catálogo 30 acciones Total Play", (window.BINO_ACCIONES || []).length === 30);
+    check("catálogo Total Play sin acciones de examen", (window.BINO_ACCIONES || []).length > 0 && !(window.BINO_ACCIONES || []).some(function(a){ return /examen/i.test([a.titulo,a.texto,a.respuesta,a.dato].join(" ")); }));
     /* Aserción de contenido (fusión Bino): el conteo solo no distingue clientes —
        un catálogo ajeno con el mismo largo pasaría en verde. «El anillo es TP_C21.»
        es título único de Total Play; «Zona A.» es único de GMF (ver vivo/api-*.json). */
@@ -4215,61 +4232,15 @@ function runSelfTest(){
       var u = window.__comite && window.__comite.ultimaRonda();
       return !!u && u.actores > 0 && typeof u.t === "number";
     })());
-    /* chat: el examen es formal, el chat no examina */
-    check("chat: el examen dirige al formal con botón", responder("hazme el examen").indexOf("data-abrir-examen") >= 0);
-    check("chat: el botón aparece en cualquier respuesta que dirija al examen", conBotonExamen("Para entrar al tablero necesitas sacar 5/5 en el examen formal.").indexOf("data-abrir-examen") >= 0);
-    check("chat: el botón no se duplica", (conBotonExamen(responder("hazme el examen")).match(/data-abrir-examen/g) || []).length === 1);
-    check("chat: sin mención al examen no hay botón", conBotonExamen("El contacto va en 29,7 %.").indexOf("data-abrir-examen") < 0);
-    check("chat: «cómo entro al tablero» explica el examen con botón", responder("¿Cómo entro al tablero?").indexOf("data-abrir-examen") >= 0);
-    check("chat: «cómo veo el tablero» explica el examen con botón", responder("cómo veo el tablero").indexOf("data-abrir-examen") >= 0);
-    check("chat: «no puedo entrar» explica el examen con botón", responder("no puedo entrar").indexOf("data-abrir-examen") >= 0);
-    check("chat: «quiero ver el tablero» explica el examen con botón", responder("quiero ver el tablero").indexOf("data-abrir-examen") >= 0);
-    /* 5/5 entre pestañas: localStorage con la fecha CDMX del día */
-    check("5/5: fechaCDMX es AAAA-MM-DD", /^\d{4}-\d{2}-\d{2}$/.test(fechaCDMX()));
-    (function(){
-      var clave = "bino-examen-hecho", previoLS = null, previoSS = null;
-      try{ previoLS = localStorage.getItem(clave); }catch(e){}
-      try{ previoSS = sessionStorage.getItem(clave); }catch(e){}
-      try{ sessionStorage.removeItem(clave); }catch(e){}
-      try{ localStorage.setItem(clave, fechaCDMX()); }catch(e){}
-      check("5/5: con la fecha de hoy en localStorage la puerta se abre", examenHechoSesion());
-      try{ localStorage.setItem(clave, "2000-01-01"); }catch(e){}
-      check("5/5: con una fecha vieja la puerta se cierra (expira al cambiar el día)", !examenHechoSesion());
-      try{ if(previoLS == null) localStorage.removeItem(clave); else localStorage.setItem(clave, previoLS); }catch(e){}
-      try{ if(previoSS == null) sessionStorage.removeItem(clave); else sessionStorage.setItem(clave, previoSS); }catch(e){}
-    })();
-    /* examen (módulo examen-totalplay.js; sin él estos checks fallan con aviso) */
-    check("examen: módulo TOTALPLAY_EXAMEN cargado", !!(window.TOTALPLAY_EXAMEN && typeof window.TOTALPLAY_EXAMEN.generarPreguntas === "function"));
-    var preg = generarPreguntas();
-    check("examen: 5 preguntas", preg.length === 5);
-    check("examen: 4 opciones distintas por pregunta y la correcta es un índice válido", preg.length === 5 && preg.every(function(p){
-      return p.opciones.length === 4 && new Set(p.opciones).size === 4 &&
-        Number.isInteger(p.correcta) && p.correcta >= 0 && p.correcta < p.opciones.length &&
-        typeof p.opciones[p.correcta] === "string";
-    }));
-    check("examen: cada pregunta trae clave === id", preg.length === 5 && preg.every(function(p){ return p.clave && p.clave === p.id; }));
-    check("examen: cada pregunta trae tipo y spec de gráfico", preg.length === 5 && preg.every(function(p){
-      return p.tipo && p.grafico && (p.grafico.tipo === "anillo" || p.grafico.tipo === "barras") &&
-        typeof p.grafico.titulo === "string" && p.grafico.titulo.length > 0 &&
-        Array.isArray(p.grafico.filas) && p.grafico.filas.length > 0;
-    }));
-    check("examen: el gráfico de cada pregunta pinta su spec (no la tabla global)", preg.length === 5 && preg.every(function(p){
-      var h = graficoPregunta(p);
-      return typeof h === "string" && h.length > 40 && h.indexOf("ex-gtit") >= 0 &&
-        h.indexOf(p.grafico.titulo) >= 0 && h.indexOf("Datos globales") < 0;
-    }));
-    check("LifeFX: anim.js cargado con los 5 efectos del examen", !!(window.LifeFX && LifeFX.efectos &&
-      ["anillo-progreso", "escalonado", "resorte-barra", "meta-pulso", "acumulado-periodo"].every(function(n){ return !!LifeFX.efectos[n]; })));
-    check("efectoBarras: el efecto del spec manda (5 nombres finales) + derivarVista", efectoBarras("embudo", "resorte-barra") === "resorte-barra" &&
-      efectoBarras("misiones", "meta-pulso") === "meta-pulso" && efectoBarras("serie", "acumulado-periodo") === "acumulado-periodo" &&
-      efectoBarras("global", "anillo-progreso") === "anillo-progreso" && efectoBarras("embudo") === "escalonado" &&
-      efectoBarras("top-pago") === "resorte-barra" && efectoBarras("misiones") === "meta-pulso" &&
-      derivarVista("serie-promesas-mes") === "serie" && derivarVista("tp-c21-equipo") === "global");
-    check("examen: cola local disponible", typeof colaExamenes === "function");
-    var clavesR1 = {};
-    preg.forEach(function(p){ clavesR1[p.clave] = true; });
-    var pregR2 = generarPreguntas(clavesR1);
-    check("examen: ronda 2 trae 5 preguntas nuevas (sin repetir claves)", pregR2.length === 5 && pregR2.every(function(p){ return !clavesR1[p.clave]; }));
+    /* examen oculto: chat sin botón ni mención, banco sin cargar, modal oculto */
+    check("chat: examen oculto, sin botón ni mención", responder("hazme el examen").indexOf("data-abrir-examen") < 0 && !/examen/i.test(responder("hazme el examen")));
+    check("chat: conBotonExamen quita botones", conBotonExamen("Hola <button data-abrir-examen>Empezar el examen</button>").indexOf("data-abrir-examen") < 0);
+    check("chat: «cómo entro al tablero» entra directo sin mención", !/examen/i.test(responder("¿Cómo entro al tablero?")));
+    check("examen oculto: banco TOTALPLAY_EXAMEN no cargado", !window.TOTALPLAY_EXAMEN);
+    check("examen oculto: modal oculto", (function(){ var o = $("bino-examen"); return !!o && o.hidden && !o.classList.contains("on"); })());
+    check("examen oculto: lanzarExamen no abre", (function(){ lanzarExamen(true); var o = $("bino-examen"); return !o.classList.contains("on") && !examenAbierto; })());
+    check("examen oculto: sin botones en el DOM", document.querySelectorAll("[data-abrir-examen]").length === 0);
+    check("examen oculto: tarjetas sin título de puerta", ![].some.call(document.querySelectorAll(".nav-card"), function(a){ return /examen/i.test(a.getAttribute("title") || ""); }));
     check("sin errores JS", window.__binoErrs.length === 0);
     if(window.__binoErrs.length) out.push("ERRORES: " + window.__binoErrs.join(" | "));
   }catch(e){ out.push("ERROR " + (e && e.message)); }
@@ -4299,14 +4270,7 @@ window.__binoDerivados = function(){ return derivadosTotalPlay(D()); };
    del día; al cambiar el día expira solo). Solo cubre las 6 tarjetas de
    navegación (las 5 vistas + el Piso 3D); los enlaces «Ver en el tablero» dentro del gráfico del
    intento 2 no se tocan. */
-document.querySelectorAll(".nav-card").forEach(function(a){
-  if(!examenHechoSesion()) a.setAttribute("title", "Primero el examen con Bino: 5/5 para entrar al tablero");
-  a.addEventListener("click", function(ev){
-    if(examenHechoSesion()) return;
-    ev.preventDefault();
-    lanzarExamen(true);
-  });
-});
+/* examen oculto: las tarjetas navegan directo, sin puerta ni título */
 
 /* ---------- inicio ---------- */
 cargarVivo();
@@ -4345,9 +4309,6 @@ if(params.get("selftest") === "1"){
 } else {
   if(params.get("abierto") === "1"){
     window.addEventListener("load", function(){ setTimeout(abrir, 300); });
-  }
-  if(params.get("examen") === "ya"){
-    window.addEventListener("load", function(){ setTimeout(function(){ lanzarExamen(true); }, 600); });
   }
   programarCiclo();
 }
