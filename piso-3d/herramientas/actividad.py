@@ -12,13 +12,13 @@ Cada registro: [asesor-NN, inicio_seg_del_dia, duracion_seg, estado]
 
 Uso: TABLEAU_* y NN_* en el entorno →  python3 actividad.py datos 2026-12-01 [2026-12-02 ...]
 """
-import json, os, sys, urllib.request, datetime as dt
+import json, os, sys, urllib.error, urllib.request, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from registro_nn import desde_env, exigir_publicable
 
-DS = '0fdea3b6-16ed-42df-8888-38e5d9213db5'   # Agent Activity (embebida en el libro INTER ATC de Pruebas)
-DS_LLAMADAS = '5ef1d827-c23c-4b03-94c1-8c6b259625e8'   # CALL_SOLO_SERVICE_NAME (embebida en TABLERO INTER)
+LIBRO = '3ab4df3d-818f-4109-b62c-d57996905c2b'  # TABLERO INTER: de sus fuentes embebidas salen todos los datos
+ACTIVIDAD, LLAMADAS, HC = 'Agent Activity', 'CALL_SOLO_SERVICE_NAME', 'HC'
 OFFSET = -6                                    # start_time viene en UTC; CDMX = UTC-6
 MOTIVO = {'Bano': 'bano', 'Comida': 'comida', 'Capacitacion': 'cap', 'Coaching supervisor': 'cap', 'Coaching calidad': 'cap',
           'Clima y Cultura': 'cap', 'Emision': 'trabajo', 'WhatsApp - Correo': 'trabajo', 'Llamada de Seguimiento': 'trabajo'}
@@ -48,7 +48,7 @@ def logins_con_llamadas(srv, tok, desde, hasta):
     """Logins con llamadas atendidas de Inter ATC en el rango (CDMX)."""
     at = ('COUNTD(IF [Estatus]="Atendida" AND [Scenario Name]<>"default bridge scenario" '
           'THEN [Call Id] + "|" + [Start Time] END)')
-    q = {'datasource': {'datasourceLuid': DS_LLAMADAS}, 'query': {'fields': [
+    q = {'datasource': {'datasourceLuid': fuente(srv, tok, LLAMADAS)}, 'query': {'fields': [
         {'fieldCaption': 'Callee Login Id', 'fieldAlias': 'login'}, {'fieldCaption': 'at', 'calculation': at}],
         'filters': [{'field': {'fieldCaption': 'Fecha CST (ATC)'}, 'filterType': 'QUANTITATIVE_DATE', 'quantitativeFilterType': 'RANGE', 'minDate': desde, 'maxDate': hasta},
                     {'field': {'fieldCaption': 'Callee Login Id'}, 'filterType': 'MATCH', 'contains': '@'}]}}
@@ -74,10 +74,35 @@ def ids_piso(srv, tok, dia=None):
 
 
 def post(url, body, token=None):
+    """JSON de Tableau: POST con cuerpo, GET sin él. Si falla dice el código
+    de error de Tableau y nada más: los logs de este repo son públicos."""
     h = {'Content-Type': 'application/json', 'Accept': 'application/json'}
     if token: h['X-Tableau-Auth'] = token
-    with urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), h, method='POST'), timeout=300) as r:
-        return json.load(r)
+    req = urllib.request.Request(url, body and json.dumps(body).encode(), h, method='POST' if body else 'GET')
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try: d = json.load(e); codigo = d.get('errorCode') or (d.get('error') or {}).get('code')
+        except Exception: codigo = None
+        raise RuntimeError(f'Tableau respondió {e.code} (código {codigo})') from None
+
+
+_FUENTES = {}
+
+
+def fuente(srv, tok, nombre):
+    """Id de una fuente embebida en TABLERO INTER, buscada por su nombre:
+    el id cambia cada vez que el libro se vuelve a publicar."""
+    if not _FUENTES:
+        nuevas = {}
+        for c in post(f'{srv}/api/3.21/sites/{_SITIO[srv]}/workbooks/{LIBRO}/connections', None, tok)['connections']['connection']:
+            d = c.get('datasource') or {}
+            if d.get('id'): nuevas.setdefault(d.get('name') or '', d['id'])
+        _FUENTES.update(nuevas)               # de un golpe: actividad.py consulta en 4 hilos
+    for n, luid in _FUENTES.items():
+        if n == nombre or n.startswith(nombre + ' ('): return luid
+    raise SystemExit(f'TABLERO INTER ya no trae la fuente {nombre}')
 
 def estado(act, det):
     if act in ('INBOUND_CALL', 'OUTBOUND_CALL'): return 'llamada'
@@ -85,20 +110,24 @@ def estado(act, det):
     if act == 'NOT_READY': return MOTIVO.get(det, 'pausa')
     return None
 
+_SITIO = {}
+
+
 def entrar():
     """(servidor, token) de Tableau. Cada inicio de sesión con el mismo
     PAT tumba al anterior: uno por corrida, no uno por día."""
     srv = os.environ['TABLEAU_SERVER'].rstrip('/');  srv = srv if srv.startswith('http') else 'https://' + srv
-    tok = post(srv + '/api/3.21/auth/signin', {'credentials': {'personalAccessTokenName': os.environ['TABLEAU_PAT_NAME'],
-          'personalAccessTokenSecret': os.environ['TABLEAU_PAT_SECRET'], 'site': {'contentUrl': os.environ['TABLEAU_SITE']}}})['credentials']['token']
-    return srv, tok
+    cred = post(srv + '/api/3.21/auth/signin', {'credentials': {'personalAccessTokenName': os.environ['TABLEAU_PAT_NAME'],
+          'personalAccessTokenSecret': os.environ['TABLEAU_PAT_SECRET'], 'site': {'contentUrl': os.environ['TABLEAU_SITE']}}})['credentials']
+    _SITIO[srv] = cred['site']['id']
+    return srv, cred['token']
 
 def generar(srv, tok, dia, salida):
     d0 = dt.datetime.fromisoformat(dia) - dt.timedelta(hours=OFFSET)          # 00:00 local en UTC
     dias_utc = sorted({(d0 + dt.timedelta(hours=h)).strftime('%Y-%m-%d') for h in (0, 23)})
     filas = []
     for du in dias_utc:
-        q = {'datasource': {'datasourceLuid': DS}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
+        q = {'datasource': {'datasourceLuid': fuente(srv, tok, ACTIVIDAD)}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
             {'fieldCaption': 'login_id'}, {'fieldCaption': 'start_time'},
             {'fieldCaption': 'duration'}, {'fieldCaption': 'activity'}, {'fieldCaption': 'detail'},
             {'fieldCaption': 'id', 'function': 'MIN'}],
@@ -120,7 +149,7 @@ def generar(srv, tok, dia, salida):
     # Llamadas por franja de 30 min (hora CDMX) con las fórmulas de TABLERO INTER:
     # recibidas = atendidas + abandonadas; demoradas = atendidas con espera > 20 s.
     A = '[Scenario Name]<>"default bridge scenario"'; K = '[Call Id] + "|" + [Start Time]'
-    qf = {'datasource': {'datasourceLuid': DS_LLAMADAS}, 'query': {'fields': [
+    qf = {'datasource': {'datasourceLuid': fuente(srv, tok, LLAMADAS)}, 'query': {'fields': [
           {'fieldCaption': 'franja', 'calculation': "DATEPART('hour',[Hora CST (ATC)])*2 + IF DATEPART('minute',[Hora CST (ATC)])>=30 THEN 1 ELSE 0 END"},
           {'fieldCaption': 'rec', 'calculation': f'COUNTD(IF [Estatus]<>"0" AND {A} THEN {K} END)'},
           {'fieldCaption': 'at', 'calculation': f'COUNTD(IF [Estatus]="Atendida" AND {A} THEN {K} END)'},

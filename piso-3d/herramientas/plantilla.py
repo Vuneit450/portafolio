@@ -32,12 +32,11 @@ si no, jefe/coordinador renumeran en la misma ventana.
 
 Uso: TABLEAU_* en el entorno →  python3 plantilla.py datos/plantilla.json
 """
-import json, os, sys, urllib.request
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from actividad import entrar, post, clave_nn, ids_piso
+from actividad import HC, clave_nn, entrar, fuente, ids_piso, post
 from registro_nn import cerrar_altas, desde_env, etiqueta_publica, exigir_publicable
 
-HC = '3222f9cb-5883-40c2-8d2c-5e0a3835ad26'   # HC (venta.hc_tablero), embebida en TABLERO INTER
 CAMPOS = ['no. empleado', 'puesto', 'turno', 'cartera', 'jefe directo', 'coordinador']
 CENTINELAS = {'sin definir', 'no considerar', ''}
 
@@ -58,7 +57,7 @@ def seudonimo(registro, secreto, permitir_altas, etiqueta, valor):
 
 def main(salida):
     srv, tok = entrar()
-    q = {'datasource': {'datasourceLuid': HC}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {
+    q = {'datasource': {'datasourceLuid': fuente(srv, tok, HC)}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {
         'fields': [{'fieldCaption': 'login'}] + [{'fieldCaption': c} for c in CAMPOS],
         'filters': [{'field': {'fieldCaption': 'estatus'}, 'filterType': 'SET', 'values': ['Activo']}]}}
     filas = post(srv + '/api/v1/vizql-data-service/query-datasource', q, tok).get('data', [])

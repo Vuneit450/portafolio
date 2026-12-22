@@ -11,7 +11,7 @@ TMO de cada asesor (una tipificación específica o pocas llamadas atípicas).
 
 Uso: TABLEAU_* en el entorno →  python3 tipificaciones.py datos/tipificaciones.json [desde AAAA-MM-DD]
 """
-import json, os, sys, urllib.request, datetime as dt
+import json, os, sys, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
 from actividad import entrar, post, clave_nn, ids_piso
 from registro_nn import OTRA_TIPIFICACION, etiqueta_publica, exigir_publicable

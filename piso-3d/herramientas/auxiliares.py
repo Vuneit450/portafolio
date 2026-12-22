@@ -13,14 +13,14 @@ cuadrantes de auxiliares respondan al PERIODO elegido, no solo al día cargado.
 
 Uso: TABLEAU_* en el entorno →  python3 auxiliares.py datos/auxiliares.json
 """
-import json, os, sys, urllib.request, datetime as dt
+import json, os, sys, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
-from actividad import entrar, post, estado, DS, clave_nn, ids_piso
+from actividad import ACTIVIDAD, clave_nn, entrar, estado, fuente, ids_piso, post
 from registro_nn import exigir_publicable
 
 def main(salida):
     srv, tok = entrar()
-    q = {'datasource': {'datasourceLuid': DS}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
+    q = {'datasource': {'datasourceLuid': fuente(srv, tok, ACTIVIDAD)}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
         {'fieldCaption': 'login_id'},
         {'fieldCaption': 'dia', 'calculation': "STR(DATE(DATEADD('hour',-6,DATETIME(LEFT([start_time],19)))))"},
         {'fieldCaption': 'activity'}, {'fieldCaption': 'detail'},
@@ -47,7 +47,7 @@ def main(salida):
         elif e == 'trabajo': v[10] += m
     # entrada y salida del día (minuto del día, hora CDMX) para el kárdex de asistencia
     T = "DATEADD('hour',-6,DATETIME(LEFT([start_time],19)))"
-    q2 = {'datasource': {'datasourceLuid': DS}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
+    q2 = {'datasource': {'datasourceLuid': fuente(srv, tok, ACTIVIDAD)}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
         {'fieldCaption': 'login_id'}, {'fieldCaption': 'dia', 'calculation': 'STR(DATE(' + T + '))'},
         {'fieldCaption': 'ini', 'calculation': "MIN(DATEPART('hour'," + T + ")*60+DATEPART('minute'," + T + "))"},
         {'fieldCaption': 'fin', 'calculation': "MAX(DATEPART('hour'," + T + ")*60+DATEPART('minute'," + T + ")+FLOAT([duration])/60)"}],

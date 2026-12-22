@@ -14,8 +14,7 @@ Uso: TABLEAU_* y NN_* en el entorno → python3 registrar.py RUTA_PRIVADA
 """
 import json, os, sys, datetime as dt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from actividad import entrar, logins_con_llamadas, post
-from plantilla import HC
+from actividad import HC, entrar, fuente, logins_con_llamadas, post
 from registro_nn import RegistroNN, cerrar_altas, desde_env, subir_registro_inicial
 
 DESDE = '2026-08-01'                                   # mismo inicio que historico.json
@@ -87,7 +86,7 @@ def main(ruta_privada):
     nuevos = sum(registro.nn_grupo(secreto, g, permitir) for g in grupos)
     cerrar_altas(registro)
     # nombre, jefe directo y coordinador también son personas
-    hc = post(url, {'datasource': {'datasourceLuid': HC}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {
+    hc = post(url, {'datasource': {'datasourceLuid': fuente(srv, tok, HC)}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {
         'fields': [{'fieldCaption': c} for c in ('login', 'nombre', 'jefe directo', 'coordinador')]}}, tok).get('data', [])
     usuarios = {str(r.get('login') or '').lower() for r in actividad + hc} | set(logins)
     nombres = {normaliza(r.get(c)) for r in actividad + hc for c in ('nombre', 'jefe directo', 'coordinador')}

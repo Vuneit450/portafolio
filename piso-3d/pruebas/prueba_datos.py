@@ -3,7 +3,7 @@
 
   python3 piso-3d/pruebas/prueba_datos.py
 """
-import os, re, sys, unittest
+import io, json, os, re, sys, unittest, urllib.error
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'herramientas'))
 import actividad, comprobar, historico, registrar
 from registro_nn import OTRA_TIPIFICACION, RegistroNN, etiqueta_publica, validar_json_publico
@@ -74,6 +74,46 @@ class Control(unittest.TestCase):
         self.assertTrue(self.errores({'extras': {'calendario': {'asesor_mes': 'Ana Prueba'}}}))
         self.assertTrue(self.errores({'extras': {'calendario': {'otra': 1}}}))
         self.assertEqual(self.errores({'extras': {'calendario': {'suma_asesor_atendidas': 5}}}), [])
+
+
+class Fuentes(unittest.TestCase):
+    """El id de una fuente embebida cambia al publicar el libro: se busca por nombre."""
+    CONEXIONES = {'connections': {'connection': [
+        {'id': 'c1', 'datasource': {'id': 'id-hc', 'name': 'HC (venta.hc_tablero)'}},
+        {'id': 'c2', 'datasource': {'id': 'id-act', 'name': 'Agent Activity'}},
+        {'id': 'c3', 'datasource': {'id': 'id-call', 'name': 'CALL_SOLO_SERVICE_NAME'}},
+        {'id': 'c4', 'datasource': {'id': 'id-call', 'name': 'CALL_SOLO_SERVICE_NAME'}}, {'id': 'c5'}]}}
+
+    def setUp(self):
+        self.antes = actividad.urllib.request.urlopen
+        self.pedidos = []
+        actividad._FUENTES.clear()
+        def falso(req, timeout):
+            self.pedidos.append((req.get_method(), req.full_url))
+            if 'signin' in req.full_url:
+                return io.BytesIO(b'{"credentials":{"token":"t","site":{"id":"s1"}}}')
+            if req.full_url.endswith('/connections'):
+                return io.BytesIO(json.dumps(self.CONEXIONES).encode())
+            raise urllib.error.HTTPError(req.full_url, 403, 'Forbidden', {}, io.BytesIO(b'{"errorCode":"403800","message":"ana@x.mx"}'))
+        actividad.urllib.request.urlopen = falso
+        os.environ.update(TABLEAU_SERVER='tableau.prueba', TABLEAU_SITE='s', TABLEAU_PAT_NAME='n', TABLEAU_PAT_SECRET='x')
+
+    def tearDown(self):
+        actividad.urllib.request.urlopen = self.antes
+        actividad._FUENTES.clear()
+
+    def test_se_busca_por_nombre_y_una_sola_vez(self):
+        srv, tok = actividad.entrar()
+        self.assertEqual([actividad.fuente(srv, tok, n) for n in (actividad.LLAMADAS, actividad.ACTIVIDAD, actividad.HC)],
+                         ['id-call', 'id-act', 'id-hc'])
+        self.assertEqual(self.pedidos[1:], [('GET', 'https://tableau.prueba/api/3.21/sites/s1/workbooks/' + actividad.LIBRO + '/connections')])
+
+    def test_fuente_que_ya_no_esta_y_error_de_tableau_sin_datos(self):
+        srv, tok = actividad.entrar()
+        with self.assertRaises(SystemExit):
+            actividad.fuente(srv, tok, 'CALL_SOLO')
+        with self.assertRaisesRegex(RuntimeError, r'^Tableau respondió 403 \(código 403800\)$'):
+            actividad.post(srv + '/api/v1/vizql-data-service/query-datasource', {'a': 1}, tok)
 
 
 class Piso(unittest.TestCase):

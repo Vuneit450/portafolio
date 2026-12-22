@@ -18,22 +18,14 @@ Sin secreto/registro en el entorno se falla SIN escribir.
 Uso:  TABLEAU_SERVER=… TABLEAU_SITE=… TABLEAU_PAT_NAME=… TABLEAU_PAT_SECRET=… \
       python3 historico.py 2026-08-01 2026-12-31 salida/historico.json
 """
-import json, os, sys, urllib.request
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from actividad import ids_piso
+from actividad import LLAMADAS, entrar, fuente, ids_piso, post
 from registro_nn import (candidato_nn, desde_env,
                          exigir_publicable, huella)
 
-DS = '5ef1d827-c23c-4b03-94c1-8c6b259625e8'  # CALL_SOLO_SERVICE_NAME (embebida en TABLERO INTER)
 A = '[Estatus]="Atendida" AND [Scenario Name]<>"default bridge scenario"'
 K = '[Call Id] + "|" + [Start Time]'
-
-def post(url, body, token=None):
-    h = {'Content-Type': 'application/json', 'Accept': 'application/json'}
-    if token: h['X-Tableau-Auth'] = token
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=h, method='POST')
-    with urllib.request.urlopen(req, timeout=300) as r:
-        return json.load(r)
 
 def construir(filas, registro, secreto, piso=None):
     """Salida historico.json desde filas crudas de Tableau + registro NN.
@@ -86,13 +78,8 @@ def main(desde, hasta, salida):
     # Primero el registro: sin secreto/registro se falla sin escribir
     # (y sin gastar la consulta a Tableau).
     registro, secreto = desde_env("inter")[:2]
-    srv = os.environ['TABLEAU_SERVER'].rstrip('/')
-    if not srv.startswith('http'): srv = 'https://' + srv
-    cred = post(srv + '/api/3.21/auth/signin', {'credentials': {
-        'personalAccessTokenName': os.environ['TABLEAU_PAT_NAME'],
-        'personalAccessTokenSecret': os.environ['TABLEAU_PAT_SECRET'],
-        'site': {'contentUrl': os.environ['TABLEAU_SITE']}}})['credentials']
-    q = {'datasource': {'datasourceLuid': DS}, 'query': {'fields': [
+    srv, tok = entrar()
+    q = {'datasource': {'datasourceLuid': fuente(srv, tok, LLAMADAS)}, 'query': {'fields': [
         {'fieldCaption': 'Fecha CST (ATC)', 'function': 'TRUNC_DAY', 'fieldAlias': 'dia'},
         {'fieldCaption': 'Callee Login Id', 'fieldAlias': 'login'},
         {'fieldCaption': 'at', 'calculation': f'COUNTD(IF {A} THEN {K} END)'},
@@ -102,8 +89,8 @@ def main(desde, hasta, salida):
         'filters': [
         {'field': {'fieldCaption': 'Fecha CST (ATC)'}, 'filterType': 'QUANTITATIVE_DATE', 'quantitativeFilterType': 'RANGE', 'minDate': desde, 'maxDate': hasta},
         {'field': {'fieldCaption': 'Callee Login Id'}, 'filterType': 'MATCH', 'contains': '@'}]}}
-    filas = [r for r in post(srv + '/api/v1/vizql-data-service/query-datasource', q, cred['token'])['data'] if r.get('at')]
-    out = construir(filas, registro, secreto, ids_piso(srv, cred['token']))
+    filas = [r for r in post(srv + '/api/v1/vizql-data-service/query-datasource', q, tok)['data'] if r.get('at')]
+    out = construir(filas, registro, secreto, ids_piso(srv, tok))
     exigir_publicable(out, etiquetas_permitidas=(
         [
             'TABLERO INTER \u00b7 CALL_SOLO_SERVICE_NAME']))
