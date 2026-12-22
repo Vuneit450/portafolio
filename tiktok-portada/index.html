@@ -800,6 +800,16 @@
     }
     return r;
   }
+  /* Periodo del JSON en texto: «1–19 oct 2026» o «28 oct – 3 nov 2026».
+     En window porque también lo usan Bino y el examen. */
+  window.periodoTxt = function(p){
+    var M = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+    var a = String((p && p.inicio) || "").split("-"), b = String((p && p.fin) || "").split("-");
+    if(a.length !== 3 || b.length !== 3) return "periodo sin dato";
+    var fin = Number(b[2]) + " " + M[b[1] - 1] + " " + b[0];
+    if(a[0] === b[0] && a[1] === b[1]) return a[2] === b[2] ? fin : Number(a[2]) + "–" + fin;
+    return Number(a[2]) + " " + M[a[1] - 1] + (a[0] === b[0] ? "" : " " + a[0]) + " – " + fin;
+  };
   function horaCorta(iso){
     try { var d = new Date(iso);
       return d.toLocaleDateString("es-MX",{timeZone:"America/Mexico_City",day:"numeric",month:"short"}) + " " +
@@ -867,9 +877,10 @@
     if(!d || typeof d !== "object") return "raiz";
     if(typeof d.actualizadoISO !== "string" || isNaN(Date.parse(d.actualizadoISO))) return "actualizadoISO";
     if(d.cadenciaMinutos !== 60 || d.maxMinutos !== 60) return "cadencia";
-    if(!d.periodo || d.periodo.inicio !== "2026-10-01" || d.periodo.fin !== "2026-10-19") return "periodo";
+    var DIA = /^\d{4}-\d{2}-\d{2}$/;
+    if(!d.periodo || !DIA.test(d.periodo.inicio) || !DIA.test(d.periodo.fin) || d.periodo.inicio > d.periodo.fin) return "periodo";
     if(!Array.isArray(d.kpis) || !d.kpis.length) return "kpis";
-    if(!Array.isArray(d.por_canal) || d.por_canal.length !== 3) return "canales";
+    if(!Array.isArray(d.por_canal) || !d.por_canal.length || d.por_canal.length > 3) return "canales";
     if(!Array.isArray(d.por_asesor) || !d.por_asesor.length) return "asesores";
     var sLlam = 0, sCont = 0, sMonto = 0, sProm = 0;
     for(var i = 0; i < d.por_asesor.length; i++){
@@ -890,7 +901,11 @@
     }
     var k = {};
     d.kpis.forEach(function(x){ k[x.id] = x.valor; });
-    if(sLlam !== k.llamadas || sCont !== 18670 || Math.abs(sMonto - k.monto_recuperado) > 0.01 || sProm !== k.promesas) return "sumas";
+    /* Contestadas no es KPI: se cuadra contra la suma por canal. Antes se
+       exigían el periodo 1–19 oct y 18.670 fijos, y cualquier otro corte
+       se quedaba en «Sin conexión» aunque llegara bien (2026-12-22). */
+    var sCanal = d.por_canal.reduce(function(s, c){ return s + (c.contestadas || 0); }, 0);
+    if(sLlam !== k.llamadas || sCont !== sCanal || Math.abs(sMonto - k.monto_recuperado) > 0.01 || sProm !== k.promesas) return "sumas";
     return null;
   }
 
@@ -969,7 +984,7 @@
     /* W4-07: el héroe decía 19 con datos y la tarjeta Piso 3D decía 22 sin
        explicar (19 en por_asesor + 3 del roster sin datos). */
     if(hs) hs.innerHTML = "<u>Cobranza saliente · " + fmtInt(nConDatos) +
-      " asesores con datos de " + fmtInt(nConDatos + nSinDatos) + " en total · " + fmtInt(dv.llamadas) + " llamadas · 1–19 oct 2026</u>";
+      " asesores con datos de " + fmtInt(nConDatos + nSinDatos) + " en total · " + fmtInt(dv.llamadas) + " llamadas · " + periodoTxt(d.periodo) + "</u>";
     var pisoTxt = el("piso-3d-txt");
     if(pisoTxt) pisoTxt.textContent = "El piso: los " + fmtInt(nConDatos + nSinDatos) + " asesores en su lugar (" + fmtInt(nConDatos) + " con datos, " + fmtInt(nSinDatos) + " sin datos).";
     if(d.actualizadoISO){
@@ -977,12 +992,11 @@
       setTxt("chip-corte", "Corte " + fechaCorta(d.actualizadoISO));
     }
     setTxt("chip-asesores", fmtInt((d.asesores != null ? d.asesores : (d.por_asesor||[]).length)) + " asesores · " + fmtInt(dv.sinNombre.length) + " sin nombre"); /* R2: en foto d.por_asesor es la unión (14), no los 19; d.asesores es el conteo real. */
-    /* Nota de frescura visible: el periodo es 1–19 oct 2026 y el extracto se
-       actualizó por última vez el 11 nov 2026. */
+    /* Nota de frescura visible: el periodo que trae el extracto. */
     /* Sello en el chip (2026-12-09): el chip muestra el sello de la fuente
        que realmente se renderiza — el vivo cuando carga el vivo, la foto
        fija cuando se queda en foto. horaCorta da «9 dic 12:02». */
-    setTxt("chip-frescura", "Datos 1–19 oct 2026 · sello " + (d.actualizadoISO ? horaCorta(d.actualizadoISO) : "sin sello"));
+    setTxt("chip-frescura", "Datos " + periodoTxt(d.periodo) + " · sello " + (d.actualizadoISO ? horaCorta(d.actualizadoISO) : "sin sello"));
     /* Sello: vivo + fresco = En vivo; vivo + viejo (> maxMinutos) =
        DESACTUALIZADO (misma regla que piso-gmf); sin vivo = Foto fija. */
     var stale = false;
@@ -1464,7 +1478,8 @@ function adaptar(j){
     kpis: j.kpis,
     por_canal: j.por_canal,
     por_asesor: j.por_asesor,
-    serie_diaria: j.serie_diaria || null
+    serie_diaria: j.serie_diaria || null,
+    extracto: ((j.extras || {}).fuentes || {}).resumen_diario || null
   };
 }
 /* Datos que recibe el módulo de examen (window.TIKTOK_EXAMEN): el JSON tal
@@ -1680,7 +1695,7 @@ function responder(pregunta){
   if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("seguimiento") >= 0 || q.indexOf("comite") >= 0 || q.indexOf("desempeno") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0)
     return "El libro tiene <b>5 vistas</b>:\n• <b>Dirección:</b> el panorama (pago, tasa, promesas y conexión por canal).\n• <b>Operación:</b> el detalle operativo del día (llamadas, conexión, mapa de calor por hora).\n• <b>Seguimiento:</b> cumplimiento de llamadas, casos y vueltas, por día y por asesor.\n• <b>Comité:</b> insights, eficiencia por asesor y semáforo por día.\n• <b>Comité · Desempeño:</b> ranking de recuperación, pago por hora y antigüedad.\nLa <b>Guía de uso</b> es la ayuda del libro (glosario y reglas), no una vista más. ¿De cuál quieres saber más?";
   if(q.indexOf("actualizado") >= 0 || q.indexOf("cuando") >= 0 || q.indexOf("corte") >= 0 || q.indexOf("fecha") >= 0 || q.indexOf("datos de") >= 0)
-    return "Los datos son del <b>1–19 oct 2026</b> (19 días, 16 con llamadas), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El extracto del libro se actualizó por última vez el <b>11 nov 2026 18:16</b>. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
+    return "Los datos son del <b>" + periodoTxt(D().periodo) + "</b> (" + fmtInt(D().periodo.dias) + " días, " + fmtInt(D().periodo.dias_con_llamadas) + " con llamadas), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El extracto del libro se actualizó por última vez el <b>" + (D().extracto ? fmtFecha(D().extracto) : "11 nov 2026 18:16") + "</b>. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
 
   if(q.indexOf("cumplimiento") >= 0 || q.indexOf("meta") >= 0 || q.indexOf("porcentaje") >= 0){
     if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0 || q.indexOf("definicion") >= 0 || q.indexOf("como se calcula") >= 0 || q.indexOf("formula") >= 0)
@@ -1692,7 +1707,7 @@ function responder(pregunta){
   if(q.indexOf("semaforo") >= 0)
     return "Semáforo de cumplimiento (meta 80 %): <b>" + dv.sem.enMeta + " en meta</b> (≥ 80 %) y <b>" + dv.sem.bajo + " bajo meta</b> (&lt; 80 %). Con la guarda de 10+ días con llamadas: " + dv.misiones.llamadas.pasan + " en meta de " + dv.misiones.llamadas.total + ". Nadie llega al 100 %.\n" + stamp();
   if(q.indexOf("llamadas") >= 0 || q.indexOf("llamada") >= 0)
-    return "<b>Llamadas salientes: " + fmtInt(dv.llamadas) + "</b> en el periodo (1–19 oct 2026), " + fmtInt(dv.contestadas) + " contestadas (" + fmtPct1(dv.kpi.conexion) + " de conexión). El que más marcó es <b>" + esc(nombreCorto(dv.porLlamadas[0])) + "</b> (" + fmtInt(dv.porLlamadas[0].llamadas) + "). La meta es 4.000 llamadas por día por asesor.\n" + stamp();
+    return "<b>Llamadas salientes: " + fmtInt(dv.llamadas) + "</b> en el periodo (" + periodoTxt(D().periodo) + "), " + fmtInt(dv.contestadas) + " contestadas (" + fmtPct1(dv.kpi.conexion) + " de conexión). El que más marcó es <b>" + esc(nombreCorto(dv.porLlamadas[0])) + "</b> (" + fmtInt(dv.porLlamadas[0].llamadas) + "). La meta es 4.000 llamadas por día por asesor.\n" + stamp();
   if(q.indexOf("conexion") >= 0 || q.indexOf("contestad") >= 0)
     return "<b>% conexión: " + fmtPct1(dv.kpi.conexion) + "</b> del equipo (" + fmtInt(dv.contestadas) + " contestadas de " + fmtInt(dv.llamadas) + " salientes). El mejor con muestra es <b>" + esc(nombreCorto(dv.elegibles.slice().sort(function(a,b){ return b.conexion - a.conexion; })[0])) + "</b>. BNPL M2 tiene 5,8 % pero solo 309 llamadas.\n" + stamp();
   if(q.indexOf("recuper") >= 0 || q.indexOf("pagado") >= 0 || q.indexOf("monto") >= 0 || q.indexOf("dinero") >= 0 || q.indexOf("cobro") >= 0)
@@ -2172,7 +2187,7 @@ function graficoPregunta(p){
       ["Monto recuperado", fmtDinero(dv.monto)], ["Promesas", fmtInt(dv.promesas)],
       ["Efectividad", fmtPct1(dv.kpi.efectividad_promesas)], ["Cumplimiento (media)", fmtPct1(dv.media)]
     ];
-    var h = "<div class='ex-gtit'>Datos globales · TikTok · 1–19 oct 2026</div>";
+    var h = "<div class='ex-gtit'>Datos globales · TikTok · " + periodoTxt(d.periodo) + "</div>";
     filas.forEach(function(f){
       h += "<div class='ex-gfila'><span class='ex-get'>" + f[0] + "</span><b>" + esc(f[1]) + "</b></div>";
     });
