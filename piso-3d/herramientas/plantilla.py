@@ -30,17 +30,12 @@ migración inicial puede conservar los NN actuales construyendo
 el registro en privado desde los nombres (ver INFORME Pasada 10);
 si no, jefe/coordinador renumeran en la misma ventana.
 
-QUIRK DEL WORKFLOW: plantilla.py corre como `... || echo "plantilla: sin cambios"`,
-así que un fallo del generador NO falla el job y la plantilla vieja seguiría en
-vivo. Tras desplegar este arreglo, vigilar el log de la primera corrida :23 y
-confirmar que el commit del bot trae la plantilla seudonimizada.
-
 Uso: TABLEAU_* en el entorno →  python3 plantilla.py datos/plantilla.json
 """
 import json, os, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from actividad import post, clave_nn, ids_vivo, cerrar_altas_inter
-from registro_nn import cerrar_altas, desde_env, exigir_publicable
+from actividad import entrar, post, clave_nn, ids_piso
+from registro_nn import cerrar_altas, desde_env, etiqueta_publica, exigir_publicable
 
 HC = '3222f9cb-5883-40c2-8d2c-5e0a3835ad26'   # HC (venta.hc_tablero), embebida en TABLERO INTER
 CAMPOS = ['no. empleado', 'puesto', 'turno', 'cartera', 'jefe directo', 'coordinador']
@@ -62,16 +57,12 @@ def seudonimo(registro, secreto, permitir_altas, etiqueta, valor):
 
 
 def main(salida):
-    srv = os.environ['TABLEAU_SERVER'].rstrip('/');  srv = srv if srv.startswith('http') else 'https://' + srv
-    tok = post(srv + '/api/3.21/auth/signin', {'credentials': {'personalAccessTokenName': os.environ['TABLEAU_PAT_NAME'],
-          'personalAccessTokenSecret': os.environ['TABLEAU_PAT_SECRET'], 'site': {'contentUrl': os.environ['TABLEAU_SITE']}}})['credentials']['token']
+    srv, tok = entrar()
     q = {'datasource': {'datasourceLuid': HC}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {
         'fields': [{'fieldCaption': 'login'}] + [{'fieldCaption': c} for c in CAMPOS],
         'filters': [{'field': {'fieldCaption': 'estatus'}, 'filterType': 'SET', 'values': ['Activo']}]}}
     filas = post(srv + '/api/v1/vizql-data-service/query-datasource', q, tok).get('data', [])
-    viva = json.load(urllib.request.urlopen(urllib.request.Request('https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json',
-                     headers={'User-Agent': 'Mozilla/5.0 (piso-3d)'}), timeout=60))
-    piso = ids_vivo(viva)
+    piso = ids_piso(srv, tok)
     crudo = {}
     for r in filas:
         lg = (r.get('login') or '').lower()
@@ -82,11 +73,10 @@ def main(salida):
     reg_coord, sec_coord, alt_coord = desde_env("inter-coordinador")
     P = {}
     for clave, v in crudo.items():
-        P[clave] = ['-', v[1], v[2], v[3],
+        P[clave] = ['-', *(etiqueta_publica(d, t, 'sin dato') for d, t in zip(('puesto', 'turno', 'cartera'), v[1:4])),
                     seudonimo(reg_jefe, sec_jefe, alt_jefe, 'Jefe', v[4]),
                     seudonimo(reg_coord, sec_coord, alt_coord,
                               'Coordinador', v[5])]
-    cerrar_altas_inter()
     cerrar_altas(reg_jefe)
     cerrar_altas(reg_coord)
     datos_out = {'fuente': 'HC (plantilla) · TABLERO INTER', 'campos': ['no_empleado', 'puesto', 'turno', 'cartera', 'jefe_directo', 'coordinador'],

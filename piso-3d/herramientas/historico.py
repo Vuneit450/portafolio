@@ -10,9 +10,8 @@ VizQL Data Service API, usando las MISMAS fórmulas del libro:
 Seudónimos (Pasada 10): el archivo emite 'seudonimos':
 ["asesor-NN", ...] y las filas indexan esa lista. El NN sale
 del registro congelado (registro_nn.py; NN_SECRETO /
-registro en R2 privado), ya no del JSON vivo. Los logins
-del histórico que no están en el registro (bajas anteriores al
-registro) salen como "asesor-xNNN" disperso HMAC 100..999
+registro en R2 privado), ya no del JSON vivo. Quien no está hoy
+en el piso (bajas) sale como "asesor-xNNN" disperso HMAC 100..999
 (no secuencial, estable entre corridas).
 Sin secreto/registro en el entorno se falla SIN escribir.
 
@@ -21,8 +20,8 @@ Uso:  TABLEAU_SERVER=… TABLEAU_SITE=… TABLEAU_PAT_NAME=… TABLEAU_PAT_SECRE
 """
 import json, os, sys, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from registro_nn import (cerrar_altas, desde_env,
-                         candidato_nn,
+from actividad import ids_piso
+from registro_nn import (candidato_nn, desde_env,
                          exigir_publicable, huella)
 
 DS = '5ef1d827-c23c-4b03-94c1-8c6b259625e8'  # CALL_SOLO_SERVICE_NAME (embebida en TABLERO INTER)
@@ -36,19 +35,24 @@ def post(url, body, token=None):
     with urllib.request.urlopen(req, timeout=300) as r:
         return json.load(r)
 
-def construir(filas, registro, secreto, permitir_altas=False):
+def construir(filas, registro, secreto, piso=None):
     """Salida historico.json desde filas crudas de Tableau + registro NN.
-    Función pura (sin red): la verificación la corre con filas falsas."""
+    ``piso``: ids vigentes; quien no esté ahí sale como baja. Función
+    pura (sin red): la verificación la corre con filas falsas."""
     if not filas:
         raise ValueError("sin filas: no se escribe historico vacio")
     logins = sorted({r['login'] for r in filas if r.get('login')})
     seud_de, desconocidos = {}, []
     for lg in logins:
         try:
-            seud_de[lg] = registro.clave(secreto, lg, permitir_altas)
+            clave = registro.clave(secreto, lg)
         except KeyError:
+            clave = None
+        if clave is None or (piso is not None and clave not in piso):
             desconocidos.append(lg)
-    # bajas fuera del registro: asesor-xNNN disperso HMAC 100..999
+        else:
+            seud_de[lg] = clave
+    # bajas: asesor-xNNN disperso HMAC 100..999
     # (mismo espacio que las altas; no secuencial ni dependiente del
     # conjunto: la misma baja conserva su xNNN entre corridas)
     usados = set()
@@ -81,7 +85,7 @@ def construir(filas, registro, secreto, permitir_altas=False):
 def main(desde, hasta, salida):
     # Primero el registro: sin secreto/registro se falla sin escribir
     # (y sin gastar la consulta a Tableau).
-    registro, secreto, permitir_altas = desde_env("inter")
+    registro, secreto = desde_env("inter")[:2]
     srv = os.environ['TABLEAU_SERVER'].rstrip('/')
     if not srv.startswith('http'): srv = 'https://' + srv
     cred = post(srv + '/api/3.21/auth/signin', {'credentials': {
@@ -99,15 +103,14 @@ def main(desde, hasta, salida):
         {'field': {'fieldCaption': 'Fecha CST (ATC)'}, 'filterType': 'QUANTITATIVE_DATE', 'quantitativeFilterType': 'RANGE', 'minDate': desde, 'maxDate': hasta},
         {'field': {'fieldCaption': 'Callee Login Id'}, 'filterType': 'MATCH', 'contains': '@'}]}}
     filas = [r for r in post(srv + '/api/v1/vizql-data-service/query-datasource', q, cred['token'])['data'] if r.get('at')]
-    out = construir(filas, registro, secreto, permitir_altas)
-    cerrar_altas(registro)
+    out = construir(filas, registro, secreto, ids_piso(srv, cred['token']))
     exigir_publicable(out, etiquetas_permitidas=(
         [
             'TABLERO INTER \u00b7 CALL_SOLO_SERVICE_NAME']))
     with open(salida, 'w') as f: json.dump(out, f, separators=(',', ':'))
     nx = sum(1 for s in out['seudonimos'] if s.startswith('asesor-x'))
     print(f"{len(filas)} filas · {len(out['seudonimos'])} seudónimos "
-          f"({len(out['seudonimos']) - nx} del vivo + {nx} ex-asesores) · {out['desde']} → {out['hasta']}")
+          f"({len(out['seudonimos']) - nx} del piso + {nx} ex-asesores) · {out['desde']} → {out['hasta']}")
 
 if __name__ == '__main__':
     main(*sys.argv[1:4])

@@ -137,6 +137,38 @@ CLAVES_SEGURAS = {
     "fuente", "moneda", "generado", "titulo", "formato", "valor",
     "actualizadoISO", "actualizado_iso", "cadenciaMinutos",
     "maxMinutos", "ventana", "campos", "franjas_campos", "bandas",
+    # Esquema estático Total Play (2026-12-15, corrida 49708692695):
+    # nombres de campo del contrato, no datos. Los valores texto de
+    # segmento/segmento_dominante/motivo siguen contra su catálogo;
+    # el resto de estas claves solo envuelve números/objetos que se
+    # revisan por dentro.
+    "mesEnCurso", "dias_con_datos", "por_segmento", "segmento",
+    "segmento_dominante", "jornadas", "jornadas_total",
+    "retraso_promedio_min", "entradas_tarde",
+    "asesores_con_jornadas", "asesores_sin_jornada",
+    "catalogo_resueltos", "clientes_excluidos_n",
+    # Esquema estático TikTok (2026-12-22): nombres de campo del
+    # contrato. cohorte/estado_meta/grupo_dominante se revisan contra
+    # su catálogo; agentes_sin_datos solo admite claves asesor-NNN y
+    # las dos fechas de fuentes solo ISO.
+    "conexion", "monto_recuperado", "tasa_recuperacion",
+    "efectividad_promesas", "pago_por_llamada", "pago_por_hora",
+    "cohorte", "agentes_sin_datos",
+    "fuentes", "resumen_diario", "libro_updatedAt",
+    # Esquema estático GMF (2026-12-22): solo envuelven números,
+    # fechas ISO o las etiquetas fijas de filtros.
+    "prometido", "pagado", "vencido", "cumplidas", "parciales",
+    "vigentes", "incumplidas", "pctCumplidas", "pctCumplidas03",
+    "pctParciales", "pctVigentes", "evolucionMensual", "filtros",
+    "bucket", "libroUpdatedAt",
+    # Esquema estático Inter (2026-12-22): solo envuelven números,
+    # fechas o valores que se revisan contra su catálogo.
+    "abandonadas_le5s", "nivel_atencion", "tmo_componentes_segundos",
+    "tmo_componentes_seg", "pendiente", "conversacion",
+    "espera_en_llamada", "poscierre", "descartadas",
+    "llamadas_distintas", "servicios_distintos", "corteDatosISO",
+    "call_detail", "call_solo", "por_cartera", "por_cartera_semana",
+    "cartera", "serie_diaria_equipo", "abandono_gt5", "fcrS", "fcrN",
 }
 # Métricas de call center (clave de un token o token dentro de snake_case).
 METRICAS = {
@@ -222,11 +254,17 @@ _RE_HORA = re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")
 _RE_RANGO_HORA = re.compile(r"^\d{1,2}-\d{1,2}$")
 _RE_NUM_CORTO = re.compile(r"^-?\d{1,5}(\.\d{1,4})?%?$")
 _RE_MONEDA = re.compile(r"^-?\$?\d{1,3}(,\d{3})+(\.\d{2})?$")
+_RE_NPS = re.compile(r"^[+-]?\d{1,3},\d$")  # "+34,1"
 _RE_VERSION = re.compile(r"^v?\d+(\.\d+){1,3}$")
 _RE_COLOR = re.compile(r"^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$")
 _RE_ASSET = re.compile(r"^(avatar|icono|mascota|personaje)-\d{1,4}$")
 _RE_CUADRANTE = re.compile(r"^[A-E]\d?$")
 _RE_SEMANA_CORTA = re.compile(r"^W\d{2}$")
+# Etiqueta de semana Total Play: "27 jul \u2013 2 ago" / "23 \u2013 29 nov"
+# (día + mes abreviado estático, sin texto libre).
+_RE_ETIQUETA_SEMANA = re.compile(
+    r"^\d{1,2}( (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic))?"
+    r" \u2013 \d{1,2} (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)$")
 _RE_NN_PARECIDO = re.compile(
     r"^(?i:asesor|gestor|jefe|coordinador)[\s_-]*\d+.*$", re.S)
 _RE_CORREO = re.compile(r"[^\s@]+@[^\s@]+")
@@ -389,6 +427,32 @@ class RegistroNN:
         self.modificado = True
         return n
 
+    def nn_grupo(self, secreto, logins, allow_new=False):
+        """Alta de una persona con uno o varios logins (alias, un NN).
+
+        Lo ya congelado no se toca: si algún login del grupo está en el
+        registro, los nuevos toman ese NN (el de huella menor si había
+        más de uno; esos siguen como dos asesores). Si ninguno está, el
+        grupo recibe un solo NN nuevo. Devuelve cuántos logins se dieron
+        de alta; sin allow_new, un login nuevo es KeyError.
+        """
+        huellas = sorted({huella(secreto, self.campana, l)
+                          for l in logins if _norm(l)})
+        nuevas = [h for h in huellas if h not in self.entradas]
+        if not nuevas:
+            return 0
+        if not allow_new:
+            raise KeyError("login fuera del registro congelado: alta "
+                           "requiere allow_new + persistir antes de publicar")
+        conocidas = [h for h in huellas if h in self.entradas]
+        n = (self.entradas[conocidas[0]] if conocidas
+             else self._asignar(secreto, nuevas))
+        for h in nuevas:
+            self.entradas[h] = n
+            self._altas[h] = n
+        self.modificado = True
+        return len(nuevas)
+
     def clave(self, secreto, login, allow_new=False, prefijo="asesor"):
         """'asesor-NNN' (3 dígitos) del login según el registro."""
         return "%s-%03d" % (prefijo, self.nn(secreto, login, allow_new))
@@ -550,7 +614,9 @@ def _fusionar_altas(registro, actual):
         if h in actual.entradas and actual.entradas[h] != n:
             raise RuntimeError("alta NN en conflicto en %s: no se "
                                "publica (fail-closed)" % registro.campana)
-        if n in nns_actuales and nns_actuales[n] != {h}:
+        # Un alias comparte NN con logins de este mismo registro.
+        propias = {x for x, m in registro.entradas.items() if m == n}
+        if n in nns_actuales and not nns_actuales[n] <= propias:
             raise RuntimeError("NN nuevo ya usado por otro escritor "
                                "en %s: no se publica (fail-closed)"
                                % registro.campana)
@@ -653,6 +719,264 @@ def subir_registro_inicial(registro, environ=None):
     return len(registro.entradas)
 
 
+# Inter (2026-12-22): las 12 carteras del tablero y las de la plantilla.
+CARTERAS_INTER = {
+    "bimbo", "bradescard asistencias", "bradescard seguros",
+    "bradescard retencion", "coppel vida", "coppel", "crediauto",
+    "empleados", "jac", "lala", "liverpool", "liverpool gmm", "moderna",
+    "suzuki", "scotiabank", "sura", "interproteccion",
+    "betterware retencion", "back office",
+}
+# Tipificaciones de Inter vistas del 1-nov al 12-dic-2026, revisadas una
+# por una: son motivos de llamada, ninguna nombra a una persona. Una nueva
+# sale como OTRA_TIPIFICACION (ver etiqueta_publica) hasta agregarla aquí.
+OTRA_TIPIFICACION = "Otra tipificación"
+TIPIFICACIONES_INTER = {
+    "otra tipificacion",
+    "abandonada mientras hablaba",
+    "aclaracion de pago",
+    "aclaracion de pagos - deposito en cuenta incorrecta",
+    "aclaracion de pagos - duplicidad de pago",
+    "aclaracion de pagos sbi - credito no dispuesto",
+    "aclaracion de pagos sbi - deposito en cuenta incorrecta",
+    "aclaracion de pagos sbi - duplicidad de pago",
+    "aclaracion de pagos sbi - fallecimiento del titular",
+    "aclaracion de pagos sbi - incremento en mensualidad",
+    "aclaracion de pagos sbi - renovacion improcedente",
+    "aclaracion de pagos sbi - seguro de vida y desempleo",
+    "aclaracion pagos cetelem - deposito incorrecto",
+    "asesoria en linea - duplicidad de pago",
+    "asesoria en linea - envio de poliza",
+    "asesoria en linea - estatus de poliza",
+    "asesoria en linea - informacion de convenio de reembolso",
+    "asesoria en linea - informacion de facturas para siniestro",
+    "asesoria en linea - informacion de la pagina web",
+    "asesoria en linea - informacion general de la poliza",
+    "asesoria en linea - renovacion de poliza",
+    "asesoria en linea - seguimiento de pago",
+    "asesoria general - asesoria general de la poliza",
+    "asesoria general - asesoria general en el portal",
+    "asesoria general - clave temporal",
+    "asesoria general - desbloqueo del portal",
+    "asesoria general - envio de liga manual de usuario",
+    "asesoria general - problemas al acceder",
+    "asesoria general - registro en portal",
+    "asistencia - accidente",
+    "asistencia - asesoria legal telefonica",
+    "asistencia - asesoria veterinaria telefonica",
+    "asistencia - asistencia vacuna antirrabica/desparasitacion",
+    "asistencia - bano y estetica",
+    "asistencia - carga de poliza en el portal",
+    "asistencia - continuacion de siniestro",
+    "asistencia - emision asistida",
+    "asistencia - emision de factura",
+    "asistencia - emision de facturas",
+    "asistencia - enfermedad",
+    "asistencia - envio de la poliza",
+    "asistencia - envio de poliza",
+    "asistencia - estatus de poliza",
+    "asistencia - llenado de formatos",
+    "asistencia - orientacion de la poliza",
+    "asistencia - red hospitales/clinicas",
+    "asistencia - renovacion",
+    "asistencia - responsabilidad civil",
+    "asistencia - seguimiento a folio",
+    "asistencia - vigencia de poliza",
+    "asistencia / beneficio no otorgado",
+    "asistencia dental simas",
+    "asistencia no otorgada",
+    "asistencia planes voluntarios",
+    "baja calidad del servicio",
+    "broma",
+    "caida de llamada",
+    "cambio de direccion",
+    "cambio de plan",
+    "cancelacion - a solicitud del cliente",
+    "cancelacion - cambio de aseguradora",
+    "cancelacion - cancelacion por venta o desistimiento",
+    "cancelacion - desglose dv de pnd",
+    "cancelacion - error de emision",
+    "cancelacion - liberacion de la serie",
+    "cancelacion - no se necesita",
+    "cancelacion - por costo",
+    "cancelacion - por desestimiento",
+    "cancelacion - por fallecimiento",
+    "cancelacion - por perdida de mascota",
+    "cancelacion - reexpedicion",
+    "cancelacion - seguimiento de cancelacion",
+    "cancelacion - tiene otro seguro",
+    "cancelacion - venta de unidad",
+    "cancelacion de poliza",
+    "cancelacion por costo",
+    "cancelacion venta de auto",
+    "cancelacion- cancelara su tarjeta bradescard",
+    "cancelacion- es muy caro / no tiene dinero",
+    "cancelacion- inconformidad con el producto",
+    "cancelacion- mal servicio de la aseguradora",
+    "cancelacion- no le interesa",
+    "cancelacion- tiene contratados otros productos",
+    "cancelara tarjeta bradescard",
+    "carga de siniestro",
+    "chat de prueba",
+    "cita otro asesor",
+    "cobertura dental",
+    "cobranza - aclaracion de pago",
+    "cobranza - aplicacion de pago",
+    "cobranza - envio de liga pago",
+    "cobranza - rehabilitacion de poliza",
+    "como usar la poliza",
+    "condiciones generales",
+    "consulta planes voluntarios",
+    "contactado seguimiento",
+    "contrata",
+    "costo alto",
+    "cotizacion - comparacion de seguro mascotas",
+    "cotizacion agenda/seguimiento",
+    "cotizacion y contratacion - adaptaciones y blindajes",
+    "cotizacion y contratacion - automovil legalizado",
+    "cotizacion y contratacion - automovil nacional",
+    "cotizacion y contratacion - automovil salvamento",
+    "cotizacion y contratacion - cambio de uso",
+    "cotizacion y contratacion - cotizacion hogar",
+    "cotizacion y contratacion - emision de poliza",
+    "cotizacion y contratacion - motocicleta",
+    "deja de contestar",
+    "deja de responder",
+    "demora en atencion de una asistencia / beneficio",
+    "demora en atencion de una asistencia / cobertura",
+    "domiciliar tarjeta",
+    "down sell",
+    "dudas con aseguradora",
+    "dudas documentacion",
+    "dudas en poliza",
+    "emision - seguro gratis",
+    "emision de factura",
+    "encontro opcion mas barata",
+    "endoso de cancelacion",
+    "envio de certificado y tarjetas",
+    "envio de factura - envio de factura",
+    "envio de pdf - envio de poliza",
+    "envio de poliza",
+    "estatus de folio",
+    "falla en sistema",
+    "incremento en costo",
+    "info programacion cirugia",
+    "info reembolso",
+    "informacion de la poliza / coberturas del producto",
+    "informacion del programa de asistencias",
+    "informacion general del producto",
+    "informacion sobre el retiro de ahorro",
+    "informacion/transferencia",
+    "llamada de prueba",
+    "llamada en falso - cancelacion seguro pif",
+    "llamada en falso - cuelga llamada",
+    "llamada en falso - informacion de productos liverpool",
+    "llamada en falso - informacion liverpool care",
+    "llamada en falso - llamada de prueba",
+    "llamada en falso - llamada muda",
+    "llamada en falso - ofrecimiento de servicios veterinarios",
+    "llamada en falso - privilegios pif liverpool",
+    "llamada en falso - seguro de auto liverpool",
+    "llamada en falso - seguro de vida liverpool",
+    "llamada muda",
+    "llamadas e nfalso - transferencia a cia mapfre",
+    "llamadas en falso - caida de llamada",
+    "llamadas en falso - cliente sin cuenta lala",
+    "llamadas en falso - cliente sin cuenta sbi",
+    "llamadas en falso - cliente sin cuenta suzuki",
+    "llamadas en falso - cliente sin datos",
+    "llamadas en falso - contacto de terceros",
+    "llamadas en falso - falla en sistema",
+    "llamadas en falso - informacion de credito automotriz sbi",
+    "llamadas en falso - informacion de credito hipotecario",
+    "llamadas en falso - informacion de gmm o seguro de vida",
+    "llamadas en falso - informacion de polizas fiu",
+    "llamadas en falso - llamada muda",
+    "llamadas en falso - na sin datos",
+    "llamadas en falso - problemas con el audio",
+    "llamadas en falso - prueba ivr",
+    "llamadas en falso - pruebas ivr",
+    "llamadas en falso - transferencia a cia qualitas",
+    "llamadas en falso - transferencia a cia zurich",
+    "llamadas en falso - transferencia renovacion",
+    "llamadas en falso - transferencia ventas",
+    "mal servicio agente",
+    "mal servicio de la compania / aseguradora",
+    "mala colocacion / no le informaron del programa",
+    "modificacion a la poliza - beneficiario preferente",
+    "modificacion a la poliza - domicilio",
+    "modificacion a la poliza - placas",
+    "modificacion a la poliza - rfc titular",
+    "modificacion a la poliza - serie",
+    "modificaciones a la poliza - beneficiario preferente",
+    "modificaciones a la poliza - conductor habitual",
+    "modificaciones a la poliza - correccion de datos de la mascota",
+    "modificaciones a la poliza - domicilio",
+    "modificaciones a la poliza - forma de pago",
+    "modificaciones a la poliza - motor",
+    "modificaciones a la poliza - placas",
+    "modificaciones a la poliza - serie",
+    "modificaciones a la poliza - titular",
+    "no contesta",
+    "no cubre sus necesidades",
+    "no especifica motivo / no le interesa",
+    "no percibe el beneficio / valor vs. precio",
+    "no recibio folio / incidencia con su folio",
+    "no reconoce el cargo del programa / seguro",
+    "no tiene mas opciones",
+    "no utiliza el servicio / uso ocasional",
+    "notificacion inicial",
+    "numero equivocado",
+    "orientacion de la poliza - como usar la poliza",
+    "orientacion de la poliza - info de producto y/o coberturas",
+    "otros",
+    "perdida de empleo",
+    "persona equivocada",
+    "problemas con el audio",
+    "proveedor externo deficiente",
+    "prueba",
+    "prueba ivr",
+    "pruebas ivr",
+    "re expedicion - cambio de garantia",
+    "re expedicion - version del automovil",
+    "redencion de beneficios",
+    "reduccion de gastos",
+    "reenvio de poliza",
+    "requiere informacion de su tarjeta / tranferencia",
+    "retencion",
+    "retencion- downsell",
+    "se corta / finaliza llamada",
+    "se corta llamada",
+    "se direcciona a sucursal",
+    "seguimiento a folio",
+    "seguimiento odp",
+    "servicio duplicado en otra tarjeta bradescard",
+    "sin tipificar",
+    "siniestro - estatus de siniestro inconformidad o no pago de siniestro",
+    "siniestros - carta remanente",
+    "siniestros - dano parcial",
+    "siniestros - devolucion de rna",
+    "siniestros - factura original",
+    "siniestros - pago directo",
+    "siniestros - perdida total",
+    "siniestros - reembolso",
+    "siniestros - robo",
+    "solicitan en tienda que cancele al dia siguiente",
+    "solicitud de asistencia",
+    "solicitud de cancelacion bradescard",
+    "tiene otro servicio de asistencias / beneficios",
+    "tiene una poliza similar",
+    "tramite de siniestro complicado",
+    "transferencia a cobranza",
+    "transferencia a renovaciones",
+    "transferencia a servicio a clientes",
+    "transferencia asistencias",
+    "transferencia otro negocio",
+    "udi - informcacion de udi",
+    "validacion pago",
+    "venta de poliza - contratacion de la poliza",
+}
+
 # Catálogo ESTÁTICO de dimensiones (NO APTO Claude 2026-12-15
 # 14:37): valores permitidos por dimensión, en código revisado,
 # NUNCA derivados del JSON que se valida. Un valor fuera del
@@ -676,6 +1000,12 @@ CATALOGO_DIMENSIONES = {
         "coaching supervisor", "coaching calidad", "clima y cultura",
         "emision", "whatsapp - correo", "llamada de seguimiento",
         "no disponible", "sin dato", "s/d", "sin definir",
+        # Motivos estáticos de adherencia Total Play (literales del
+        # publicador, normalizados; ningún otro texto de motivo pasa).
+        "sin jornadas en la fuente asesores total play en el periodo",
+        "sin datos de adherencia en el fixture",
+        "sin datos de adherencia (la consulta vds q5a/q5b no "
+        "devolvio datos)",
     },
     "canal": {
         "pl m1", "bnpl m1", "bnpl m2", "telefono", "telefonico",
@@ -731,11 +1061,38 @@ CATALOGO_DIMENSIONES = {
     "segmento": {"2 a 9", "13 a 29", "21 a 48", "40 a 60",
                  "sin segmento", "sin dato", "s/d"},
     "semaforo": {"verde", "amarillo", "rojo", "sin dato", "s/d"},
+    # TikTok (2026-12-22): textos fijos que calcula el publicador
+    # (cohorte, estado_meta) y códigos de grupo de la operación.
+    "cohorte": {"menos de 3 meses", "de 3 a 6 meses", "mas de 6 meses",
+                "sin dato", "s/d"},
+    "estado_meta": {"cerca o en meta (80% o mas)",
+                    "bajo meta (menos de 80%)", "sin dato", "s/d"},
+    "grupo_dominante": {"mx bnpl g m1 g1", "mx bnpl g m2 g1",
+                        "mx pl g m1", "sin dato", "s/d"},
+}
+for _d in ("campana", "cartera", "servicio"):
+    CATALOGO_DIMENSIONES[_d] |= CARTERAS_INTER
+CATALOGO_DIMENSIONES["tipificacion"] |= TIPIFICACIONES_INTER
+CATALOGO_DIMENSIONES["turno"] |= {"intermedio", "completo"}
+CATALOGO_DIMENSIONES["puesto"] |= {"apoyo", "back office", "coordinadora",
+                                   "supervisora", "asesora"}
+# Bloques de notas de inter-atc.json: solo estas claves, y dentro solo
+# números, fechas o textos que el publicador declara en código.
+BLOQUES_FIJOS = {
+    "por_asesor_sin_dato": {"recibidas", "abandonadas",
+                            "porcentaje_atencion", "atendidas"},
+    "calendario": {"equipo", "asesor_mes", "asesor_dia",
+                   "fcr_nps_encuestas", "suma_asesor_atendidas",
+                   "atendidas_equipo", "diferencia_suma_asesor_equipo",
+                   "diferencia_serie_asesor_mes_foco"},
+    "corte_datos": {"corteDatosISO", "max_start_time_utc",
+                    "actualizadoISO", "nota"},
 }
 # Alias de dimensión -> catálogo (campana_dominante/subcampana usan
 # el de campana).
 _DIMENSION_A_CATALOGO = {"campana_dominante": "campana",
-                         "subcampana": "campana"}
+                         "subcampana": "campana",
+                         "segmento_dominante": "segmento"}
 _DIMENSIONES = set(CATALOGO_DIMENSIONES) | set(_DIMENSION_A_CATALOGO)
 _CONTENEDOR_A_DIMENSION = {
     "por_tipificacion": "tipificacion", "tipificaciones": "tipificacion",
@@ -763,7 +1120,52 @@ CAMPOS_ESQUEMA = {
     "trabajo_min", "llamadas", "tmo_total_seg", "tmo_max_seg",
     "atipicas_mas_20min", "no_empleado", "puesto", "turno",
     "cartera", "jefe_directo", "coordinador",
+    # Esquema estático Total Play (contrato totalplay.json).
+    "mesEnCurso", "dias_con_datos", "dias_con_gestiones",
+    "por_segmento", "segmento", "segmento_dominante", "cuentas",
+    "contacto", "promesas", "pagos", "monto_recuperado",
+    "contacto_con_titular", "conversion_promesa_pago", "adherencia",
+    "jornadas", "jornadas_total", "adherencia_pct",
+    "retraso_promedio_min", "entradas_tarde", "motivo",
+    "asesores_con_jornadas", "asesores_sin_jornada",
+    "asesores_sin_nombre", "catalogo_resueltos",
+    "clientes_excluidos_n",
+    # Actividad del piso 3D (Inter).
+    "franja_30min",
 }
+# Métricas estáticas cuyo nombre contiene un token de persona
+# (titular/nombre) pero cuyo valor SOLO puede ser número o null:
+# con texto siguen rechazadas como nombre no-NN. Sin esto la serie
+# diaria Total Play (contacto_con_titular por día, sin personas)
+# caía como "nombre no-NN en serie_diaria[*]".
+CAMPOS_METRICA_NUMERICA = {"contacto_con_titular",
+                          "asesores_sin_nombre",
+                          "gestores_sin_nombre"}
+# Ids estáticos de KPI (esquema, no personas): `id` con cualquier
+# otro texto sigue siendo NN-o-rechazo, incluidas etiquetas
+# declaradas (bypass {"estado": L, "id": L} intacto).
+IDS_KPI_ESTATICOS = {"contacto_con_titular", "cuentas", "contacto",
+                     "promesas", "monto_recuperado",
+                     "conversion_promesa_pago",
+                     # TikTok y GMF (2026-12-22): ids fijos de kpis[].
+                     "cumplimiento_meta", "llamadas", "conexion",
+                     "efectividad_promesas", "pct_cumplidas", "pagado",
+                     "prometido", "ticket_promedio", "gestores",
+                     # Inter (2026-12-22): los seis de siempre.
+                     "ns", "recibidas", "atendidas", "abandono", "tmo",
+                     "nps"}
+
+
+def etiqueta_publica(dimension, valor, otra):
+    """`valor` si está en el catálogo de su dimensión; si no, `otra`.
+
+    Para textos que llegan de Tableau y pueden estrenarse cualquier día:
+    uno nuevo ni se publica ni tumba la corrida.
+    """
+    texto = str(valor or "").strip()
+    if texto in CENTINELAS or _norm_etiqueta(texto) in _catalogo_de(dimension):
+        return texto
+    return otra
 
 
 def _catalogo_de(dimension):
@@ -868,8 +1270,10 @@ def validar_json_publico(datos, permitir_login_nn=False,
                 or re.match(r"^(?i:semana) \d{1,2}$", t)
                 or _RE_FECHA.match(t) or _RE_SEMANA.match(t) or _RE_HORA.match(t)
                 or _RE_RANGO_HORA.match(t) or _RE_SEMANA_CORTA.match(t)
+                or _RE_ETIQUETA_SEMANA.match(t)
                 or _RE_NUM_CORTO.match(t)
                 or _RE_MONEDA.match(t) or _RE_VERSION.match(t)
+                or _RE_NPS.match(t)
                 or _RE_COLOR.match(t) or _RE_ASSET.match(t)
                 or _RE_CUADRANTE.match(t)):
             return True
@@ -923,6 +1327,12 @@ def validar_json_publico(datos, permitir_login_nn=False,
                 errores.append("campo de identidad en %s"
                                % ruta_segura(ruta))
             return True
+        if ks in CAMPOS_METRICA_NUMERICA:
+            if not all(h is None or (isinstance(h, (int, float))
+                                     and not isinstance(h, bool))
+                       for h in hojas(v)):
+                errores.append("nombre no-NN en %s" % ruta_segura(ruta))
+            return True
         if conj & TOK_NOMBRE or conj & TOK_PERSONA:
             # Contenedor solo si la clave es de dimensión (por_asesor,
             # asesor, serie_diaria_asesor): se revisa por dentro. Una
@@ -949,12 +1359,20 @@ def validar_json_publico(datos, permitir_login_nn=False,
             # id/codigo/clave: SOLO NN o centinela; nunca una
             # etiqueta declarada (bypass {"estado": L, "id": L}).
             if not all(es_centinela(h) or es_nn(h)
+                       or (ks == "id" and h in IDS_KPI_ESTATICOS)
                        for h in hojas(v)):
                 errores.append("id no-NN en %s" % ruta_segura(ruta))
             return True
         return False
 
-    def walk(x, ruta, profundidad, en_camino):
+    def bloque_fijo_ok(ks, v):
+        return all(k in BLOQUES_FIJOS[ks] for k in v) and all(
+            h is None or (isinstance(h, (int, float))
+                          and not isinstance(h, bool))
+            or (isinstance(h, str) and not identidad_en_texto(h)
+                and valor_texto_ok(h)) for h in v.values())
+
+    def walk(x, ruta, profundidad, en_camino, en_t=False):
         if profundidad > 64:
             errores.append("anidamiento excesivo en %s" % ruta_segura(ruta))
             return
@@ -970,7 +1388,21 @@ def validar_json_publico(datos, permitir_login_nn=False,
                 ks = k.strip()
                 toks = _tokens(ks)
                 seg = "/" + ks if ks in CLAVES_SEGURAS else "/<clave>"
+                if ks in BLOQUES_FIJOS and isinstance(v, dict):
+                    if not bloque_fijo_ok(ks, v):
+                        errores.append("bloque fijo fuera de catálogo en %s"
+                                       % ruta_segura(ruta))
+                    continue
                 motivo = identidad_en_texto(ks)
+                # Dentro de T, una tipificación del catálogo que envuelve
+                # solo números es un motivo de llamada aunque diga
+                # "titular", "cuenta" o "asesor".
+                if (en_t and not motivo and isinstance(v, list)
+                        and _norm_etiqueta(ks)
+                        in CATALOGO_DIMENSIONES["tipificacion"]
+                        and all(isinstance(h, (int, float))
+                                and not isinstance(h, bool) for h in v)):
+                    continue
                 if motivo:
                     errores.append("clave con %s en %s"
                                    % (motivo, ruta_segura(ruta)))
@@ -1094,14 +1526,16 @@ def validar_json_publico(datos, permitir_login_nn=False,
                 if not es_identidad and not motivo and not clave_ok(ks, toks):
                     errores.append("clave desconocida en %s"
                                    % ruta_segura(ruta))
-                walk(v, ruta + [seg], profundidad + 1, en_camino)
+                walk(v, ruta + [seg], profundidad + 1, en_camino,
+                     en_t or ks == "T")
         elif isinstance(x, list):
             if id(x) in en_camino:
                 errores.append("ciclo en %s" % ruta_segura(ruta))
                 return
             en_camino = en_camino | {id(x)}
             for i, v in enumerate(x):
-                walk(v, ruta + ["[%d]" % i], profundidad + 1, en_camino)
+                walk(v, ruta + ["[%d]" % i], profundidad + 1, en_camino,
+                     en_t)
         elif isinstance(x, str):
             motivo = identidad_en_texto(x)
             if motivo:

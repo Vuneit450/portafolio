@@ -15,14 +15,11 @@ Uso: TABLEAU_* en el entorno →  python3 auxiliares.py datos/auxiliares.json
 """
 import json, os, sys, urllib.request, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
-from actividad import (post, estado, DS, clave_nn, ids_vivo,
-                       cerrar_altas_inter)
+from actividad import entrar, post, estado, DS, clave_nn, ids_piso
 from registro_nn import exigir_publicable
 
 def main(salida):
-    srv = os.environ['TABLEAU_SERVER'].rstrip('/');  srv = srv if srv.startswith('http') else 'https://' + srv
-    tok = post(srv + '/api/3.21/auth/signin', {'credentials': {'personalAccessTokenName': os.environ['TABLEAU_PAT_NAME'],
-          'personalAccessTokenSecret': os.environ['TABLEAU_PAT_SECRET'], 'site': {'contentUrl': os.environ['TABLEAU_SITE']}}})['credentials']['token']
+    srv, tok = entrar()
     q = {'datasource': {'datasourceLuid': DS}, 'options': {'interpretFieldCaptionsAsFieldNames': True}, 'query': {'fields': [
         {'fieldCaption': 'login_id'},
         {'fieldCaption': 'dia', 'calculation': "STR(DATE(DATEADD('hour',-6,DATETIME(LEFT([start_time],19)))))"},
@@ -30,8 +27,7 @@ def main(salida):
         {'fieldCaption': 'seg', 'calculation': 'SUM(FLOAT([duration]))'}, {'fieldCaption': 'n', 'calculation': 'COUNT([duration])'}],
         'filters': [{'field': {'fieldCaption': 'activity'}, 'filterType': 'SET', 'values': ['NOT_READY', 'INBOUND_CALL', 'OUTBOUND_CALL', 'READY']}]}}
     filas = post(srv + '/api/v1/vizql-data-service/query-datasource', q, tok).get('data', [])
-    viva = json.load(urllib.request.urlopen(urllib.request.Request('https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json', headers={'User-Agent': 'Mozilla/5.0 (piso-3d)'}), timeout=60))
-    piso = ids_vivo(viva)
+    piso = ids_piso(srv, tok)
     POS = {'bano': 0, 'comida': 2, 'pausa': 4, 'cap': 6}
     L, dias = {}, set()
     for r in filas:
@@ -66,7 +62,6 @@ def main(salida):
         H.setdefault(nn, {})[d] = [int(r['ini']), int(round(min(float(r['fin']), 1440)))]
     for lg in L:
         for d in L[lg]: L[lg][d] = [round(x, 1) if i not in (1, 3, 5, 7) else x for i, x in enumerate(L[lg][d])]
-    cerrar_altas_inter()
     datos_out = {'fuente': 'Agent Activity (inter_agent_activity)', 'zona': 'America/Mexico_City (UTC-6)',
                'campos': ['bano_min', 'bano_n', 'comida_min', 'comida_n', 'pausa_min', 'pausa_n', 'cap_min', 'cap_n', 'llamada_min', 'libre_min', 'trabajo_min'],
                'dias': sorted(dias), 'L': L, 'H': H}

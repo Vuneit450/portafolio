@@ -13,15 +13,13 @@ Uso: TABLEAU_* en el entorno →  python3 tipificaciones.py datos/tipificaciones
 """
 import json, os, sys, urllib.request, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
-from actividad import post, clave_nn, ids_vivo, cerrar_altas_inter
-from registro_nn import exigir_publicable
+from actividad import entrar, post, clave_nn, ids_piso
+from registro_nn import OTRA_TIPIFICACION, etiqueta_publica, exigir_publicable
 
 DS = '6d610b03-4fdb-40c9-9355-f056fe9106ec'   # Call_Detail (inter_call_detail_encuestan)
 
 def main(salida, desde=None):
-    srv = os.environ['TABLEAU_SERVER'].rstrip('/');  srv = srv if srv.startswith('http') else 'https://' + srv
-    tok = post(srv + '/api/3.21/auth/signin', {'credentials': {'personalAccessTokenName': os.environ['TABLEAU_PAT_NAME'],
-          'personalAccessTokenSecret': os.environ['TABLEAU_PAT_SECRET'], 'site': {'contentUrl': os.environ['TABLEAU_SITE']}}})['credentials']['token']
+    srv, tok = entrar()
     desde = desde or (dt.date.today().replace(day=1) - dt.timedelta(days=1)).replace(day=1).isoformat()
     meses = sorted({(dt.date.fromisoformat(desde) + dt.timedelta(days=i)).isoformat()[:7] for i in range((dt.date.today() - dt.date.fromisoformat(desde)).days + 2)})
     tmo = "FLOAT(IFNULL([Talk Time],'0'))+FLOAT(IFNULL([Hold Time],'0'))+FLOAT(IFNULL([Acw Time],'0'))"
@@ -36,9 +34,8 @@ def main(salida, desde=None):
         'filters': [{'field': {'calculation': 'LEFT([Start Time],7)'}, 'filterType': 'SET', 'values': meses},
                     {'field': {'calculation': 'FLOAT(IFNULL([Talk Time],"0"))>0'}, 'filterType': 'SET', 'values': [True]}]}}
     filas = post(srv + '/api/v1/vizql-data-service/query-datasource', q, tok).get('data', [])
-    viva = json.load(urllib.request.urlopen(urllib.request.Request('https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json', headers={'User-Agent': 'Mozilla/5.0 (piso-3d)'}), timeout=60))
-    piso = ids_vivo(viva)
-    T, dias = {}, set()
+    piso = ids_piso(srv, tok)
+    T, dias = {}, set()   # una tipificación fuera del catálogo sale como OTRA_TIPIFICACION
     for r in filas:
         lg = (r.get('Callee Login Id') or '').lower()
         nn = clave_nn(lg)
@@ -46,10 +43,9 @@ def main(salida, desde=None):
         try: d = dt.datetime.strptime(r['dia'], '%b %d %Y %I:%M%p').date().isoformat()
         except ValueError: d = r['dia'][:10]
         if d < desde: continue
-        dias.add(d); tp = (r.get('Agent Disposition Name') or '').strip() or 'Sin tipificar'
+        dias.add(d); tp = etiqueta_publica('tipificacion', (r.get('Agent Disposition Name') or '').strip() or 'Sin tipificar', OTRA_TIPIFICACION)
         v = T.setdefault(nn, {}).setdefault(d, {}).setdefault(tp, [0, 0, 0, 0])
         v[0] += int(r['n'] or 0); v[1] += round(float(r['tot'] or 0)); v[2] = max(v[2], round(float(r['mx'] or 0))); v[3] += int(r['at'] or 0)
-    cerrar_altas_inter()
     datos_out = {'fuente': 'Call_Detail (inter_call_detail_encuestan)', 'zona': 'America/Mexico_City (UTC-6)',
                'campos': ['llamadas', 'tmo_total_seg', 'tmo_max_seg', 'atipicas_mas_20min'], 'dias': sorted(dias), 'T': T}
     exigir_publicable(datos_out, etiquetas_permitidas=(

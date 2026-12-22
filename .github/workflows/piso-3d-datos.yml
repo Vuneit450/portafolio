@@ -1,27 +1,38 @@
-# Actualiza los datos del Piso 3D (INTER ATC) cada hora desde Tableau Cloud.
-# Secretos requeridos: TABLEAU_SERVER, TABLEAU_SITE, TABLEAU_PAT_NAME, TABLEAU_PAT_SECRET,
-# NN_SECRETO, NN_R2_API_TOKEN, NN_R2_ACCOUNT_ID; registro en R2 privado pasada10-registro-nn (Pasada 10 ruta 2)
+# Datos del Piso 3D (INTER ATC), cada hora desde Tableau Cloud.
+#
+# Orden: registrar.py da de alta a los asesores en el registro privado (R2),
+# los generadores escriben piso-3d/datos con números en vez de nombres, y dos
+# revisiones independientes deciden si se publica: la forma de los datos
+# (registro_nn) y la lista real de usuarios y nombres (comprobar.py).
+# Este repo es público, y sus logs también: aquí solo se imprimen conteos.
+#
+# Secretos: TABLEAU_SERVER, TABLEAU_SITE, TABLEAU_PAT_NAME, TABLEAU_PAT_SECRET,
+# NN_SECRETO, NN_R2_API_TOKEN, NN_R2_ACCOUNT_ID.
 name: Piso 3D · datos
 on:
   schedule:
     - cron: '23 * * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      solo_probar:
+        description: 'Generar y revisar sin publicar'
+        type: boolean
+        default: false
 permissions:
   contents: write
-# Pasada 10 ruta 2: serializa el bot (registro inter/jefe/coordinador
-# en R2 privado); nunca cancelar a medias. Bot sigue DESACTIVADO
-# a nivel Actions hasta 2 corridas limpias + APTO de Claude.
+# Un solo escritor del registro a la vez; nunca cancelar a medias.
 concurrency:
   group: pasada10-registro-inter
   cancel-in-progress: false
 jobs:
   datos:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - name: Generar actividad (hoy y ayer) e histórico
+      - name: Generar los datos
         env:
           TABLEAU_SERVER: ${{ secrets.TABLEAU_SERVER || vars.TABLEAU_SERVER }}
           TABLEAU_SITE: ${{ secrets.TABLEAU_SITE || vars.TABLEAU_SITE }}
@@ -32,22 +43,28 @@ jobs:
           NN_R2_ACCOUNT_ID: ${{ secrets.NN_R2_ACCOUNT_ID }}
           NN_R2_BUCKET: pasada10-registro-nn
           NN_PERMITIR_ALTAS: '1'
-          NN_ESCRITOR: portafolio  # unico escritor de registro-inter/-jefe/-coordinador
+          NN_ESCRITOR: portafolio  # único escritor de registro-inter/-jefe/-coordinador
         working-directory: piso-3d
         run: |
+          # Otro proceso puede tumbar la sesión de Tableau (mismo PAT): un reintento.
+          correr() { python3 "herramientas/$1" "${@:2}" || { echo "reintento: $1"; sleep 20; python3 "herramientas/$1" "${@:2}"; }; }
           HOY=$(TZ=America/Mexico_City date +%F); AYER=$(TZ=America/Mexico_City date -d yesterday +%F)
-          python3 herramientas/actividad.py "$HOY" "datos/actividad-$HOY.json"
-          python3 herramientas/actividad.py "$AYER" "datos/actividad-$AYER.json"
-          python3 herramientas/historico.py 2026-08-01 "$HOY" datos/historico.json
-          python3 herramientas/auxiliares.py datos/auxiliares.json
-          python3 herramientas/tipificaciones.py datos/tipificaciones.json
-          python3 herramientas/plantilla.py datos/plantilla.json
-          # Segunda copia del piso (portafolio/piso-3d): misma plantilla seudonimizada.
-          # Pasada 10: sin plantilla-mapeo.json público; jefe/coordinador
-          # salen de registro privado en R2 (ruta 2).
+          correr registrar.py "$RUNNER_TEMP/personas.json"
+          # Hoy y ayer siempre. Además, los días de los últimos 30 que falten y
+          # los que traigan los números viejos («Asesor 38»).
+          DIAS=$( { echo "$HOY"; echo "$AYER"
+            for i in $(seq 2 29); do D=$(TZ=America/Mexico_City date -d "$i days ago" +%F); [ -f "datos/actividad-$D.json" ] || echo "$D"; done
+            grep -LE '"asesor-[0-9]{3}"' datos/actividad-*.json | sed -E 's#.*actividad-(.*)\.json#\1#'
+          } | sort -u )
+          correr actividad.py datos $DIAS
+          correr historico.py 2026-08-01 "$HOY" datos/historico.json
+          correr auxiliares.py datos/auxiliares.json
+          correr tipificaciones.py datos/tipificaciones.json
+          correr plantilla.py datos/plantilla.json
+          # Segunda copia del piso (portafolio/piso-3d): misma plantilla.
           cp datos/plantilla.json ../portafolio/piso-3d/datos/plantilla.json
           ls datos/actividad-*.json | sed -E 's#.*actividad-(.*)\.json#\1#' | sort | tail -30 | python3 -c "import sys,json;print(json.dumps({'actividad':[l.strip() for l in sys.stdin]}))" > datos/indice.json
-      - name: Guardia Pasada 10 (sin respaldos servibles + JSON público)
+      - name: Revisar que no salga nadie con nombre
         run: |
           if find piso-3d/datos portafolio/piso-3d/datos \( -name '*.pre-nn' -o -name 'registro-*.json' -o -name '*mapa-migracion*.json' -o -name 'plantilla-mapeo.json' \) -print | grep .; then
             echo 'ERROR: respaldo servible en datos/'; exit 1
@@ -67,13 +84,20 @@ jobs:
                       'TABLERO INTER \u00b7 CALL_SOLO_SERVICE_NAME',
                       'HC (plantilla) \u00b7 TABLERO INTER',
                       'America/Mexico_City (UTC-6)']))
-          print('guardia JSON público OK')
+          print('forma de los JSON públicos OK')
           PY
+          python3 piso-3d/herramientas/comprobar.py "$RUNNER_TEMP/personas.json" piso-3d/datos/*.json portafolio/piso-3d/datos/plantilla.json
+          rm -f "$RUNNER_TEMP/personas.json"
+      - name: Resumen de lo que cambia
+        run: git add -N piso-3d/datos && git diff --stat -- piso-3d/datos portafolio/piso-3d/datos | tail -45
       - name: Publicar
+        if: ${{ !inputs.solo_probar }}
         run: |
           git config user.name "piso-3d-bot"; git config user.email "actions@users.noreply.github.com"
           git add piso-3d/datos portafolio/piso-3d/datos/plantilla.json
           if git diff --cached --name-only | grep -E '\.pre-nn$|registro-[^/]*\.json$|mapa-migracion|plantilla-mapeo'; then
             echo 'ERROR: respaldo servible en el commit'; exit 1
           fi
-          git diff --cached --quiet || (git commit -m "Piso 3D: datos $(TZ=America/Mexico_City date '+%F %H:%M')" && git push)
+          git diff --cached --quiet && exit 0
+          git commit -qm "Piso 3D: datos $(TZ=America/Mexico_City date '+%F %H:%M')"
+          git push || { git pull --rebase -q && git push; }
