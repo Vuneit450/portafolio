@@ -976,7 +976,7 @@
        antes (ReferenceError). */
     var nSinDatos = (d.extras && d.extras.agentes_sin_datos) ? d.extras.agentes_sin_datos.length : 3;
     setTxt("cumplimiento-vs", "Mediana " + fmtPct1(dv.mediana) + " de los " + fmtInt(nConDatos) + " asesores · " +
-      dv.misiones.llamadas.pasan + " de " + dv.misiones.llamadas.total + " con muestra llegan al 80 % · 0 llegan al 100 %");
+      dv.misiones.llamadas.pasan + " de " + dv.misiones.llamadas.total + " con muestra llegan al 80 % · " + dv.en100 + " llegan al 100 %");
     setTxt("cumplimiento-detalle", fmtInt(dv.llamadas) + " llamadas · " + fmtDinero(dv.monto) +
       " recuperados (" + fmtPct1(dv.kpi.conexion) + " conexión, " + fmtInt(dv.promesas) + " promesas)");
     setTxt("hero-sub", "");
@@ -1073,7 +1073,7 @@
     }
     misionHtml("m-llamadas", m.llamadas.pasan, m.llamadas.total,
       "<b>" + fmtPct1(m.llamadas.total ? m.llamadas.pasan / m.llamadas.total * 100 : 0) +
-      "</b> pasan · mediana del equipo " + fmtPct1(dv.mediana) + " · 0 llegan al 100 %");
+      "</b> pasan · mediana del equipo " + fmtPct1(dv.mediana) + " · " + dv.en100 + " llegan al 100 %");
     var topConex = dv.elegibles.slice().sort(function(a,b){ return b.conexion - a.conexion; })[0];
     misionHtml("m-conexion", m.conexion.pasan, m.conexion.total,
       "<b>" + (topConex ? nombreCorto(topConex) + " " + fmtPct1c(topConex.conexion) + " %" : "nadie") +
@@ -1640,16 +1640,40 @@ function cumplimientoMisiones(){
     return "• " + nombre + ": <b>" + fmtPct1(pct) + "</b> (" + r.pasan + "/" + r.total + ")" + (nota ? " — " + nota : "");
   }
   var l = ["Cumplimiento de misiones (asesores con 10+ días con llamadas):"];
-  l.push(linea("Meta de llamadas ≥ 80 %", m.llamadas, "mediana del equipo " + fmtPct1(dv.mediana) + "; 0 llegan al 100 %"));
+  l.push(linea("Meta de llamadas ≥ 80 %", m.llamadas, "mediana del equipo " + fmtPct1(dv.mediana) + "; " + en100Txt(dv)));
   l.push(linea("% conexión ≥ 4,0 %", m.conexion, "equipo " + fmtPct1(dv.kpi.conexion)));
   l.push(linea("Efectividad de promesas ≥ 50 %", m.efectividad, "equipo " + fmtPct1(dv.kpi.efectividad_promesas)));
-  l.push(linea("Tasa de recuperación ≥ 10 %", m.tasa, "BNPL M1 8,2 % · PL M1 19,4 %"));
+  l.push(linea("Tasa de recuperación ≥ 10 %", m.tasa, canalesTxt(function(c){ return c.canal + " " + fmtPct1(c.tasa_recuperacion); })));
   l.push(linea("Pago por hora · Top 5", m.pagoHora, "sin umbral, solo ranking con guarda"));
   l.push("1 punto por misión cumplida, 5 máximo por asesor. Se ven en la ficha de cada asesor y en el Piso TikTok.");
   l.push(stamp());
   return l.join("\n");
 }
 
+
+
+/* Frases Bino a cálculo (2026-12-22, encargo Claude): ningún número fijo
+   en las respuestas; todo sale de por_canal/por_asesor del dato vigente
+   (foto o vivo) o se rotula sin dato. */
+function canalDe(nombre){
+  var cn = (D() && D().por_canal) || [];
+  for(var i=0;i<cn.length;i++) if(cn[i].canal === nombre) return cn[i];
+  return null;
+}
+function canalesTxt(fn){
+  var cn = (D() && D().por_canal) || [];
+  if(!cn.length) return "sin dato por canal";
+  return cn.map(fn).join(", ");
+}
+function en100Txt(dv){
+  return dv.en100 > 0 ? dv.en100 + (dv.en100 === 1 ? " llega" : " llegan") + " al 100 %"
+                      : "Nadie con muestra llega al 100 %";
+}
+function mejorElegible(dv, campo){
+  var l = (dv.elegibles || []).filter(function(a){ return a[campo] != null; })
+    .sort(function(a,b){ return b[campo] - a[campo]; });
+  return l[0] || null;
+}
 
 function responder(pregunta){
   var q = norm(pregunta);
@@ -1691,33 +1715,40 @@ function responder(pregunta){
   if(q.indexOf("mision") >= 0 || q.indexOf("misiones") >= 0 || q.indexOf("puntos") >= 0 || q.indexOf("juego") >= 0)
     return "<b>5 misiones por asesor</b> (1 punto cada una): meta de llamadas ≥ 80 %, % conexión ≥ 4,0 %, efectividad de promesas ≥ 50 %, tasa de recuperación ≥ 10 % y pago por hora en el Top 5.\n" + cumplimientoMisiones();
   if(q.indexOf("piso") >= 0 || q.indexOf("3d") >= 0 || q.indexOf("como uso") >= 0 || q.indexOf("donde esta") >= 0)
-    return "El <b>piso TikTok</b> (3D, con los 19 asesores con datos) se está construyendo: la Portada es la primera pieza. Cuando esté, toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % cumplimiento más bajo).";
+    return "El <b>piso TikTok</b> (3D, con los " + fmtInt(d.asesores != null ? d.asesores : (d.por_asesor||[]).length) + " asesores con datos) se está construyendo: la Portada es la primera pieza. Cuando esté, toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % cumplimiento más bajo).";
   if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("seguimiento") >= 0 || q.indexOf("comite") >= 0 || q.indexOf("desempeno") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0)
     return "El libro tiene <b>5 vistas</b>:\n• <b>Dirección:</b> el panorama (pago, tasa, promesas y conexión por canal).\n• <b>Operación:</b> el detalle operativo del día (llamadas, conexión, mapa de calor por hora).\n• <b>Seguimiento:</b> cumplimiento de llamadas, casos y vueltas, por día y por asesor.\n• <b>Comité:</b> insights, eficiencia por asesor y semáforo por día.\n• <b>Comité · Desempeño:</b> ranking de recuperación, pago por hora y antigüedad.\nLa <b>Guía de uso</b> es la ayuda del libro (glosario y reglas), no una vista más. ¿De cuál quieres saber más?";
   if(q.indexOf("actualizado") >= 0 || q.indexOf("cuando") >= 0 || q.indexOf("corte") >= 0 || q.indexOf("fecha") >= 0 || q.indexOf("datos de") >= 0)
-    return "Los datos son del <b>" + periodoTxt(D().periodo) + "</b> (" + fmtInt(D().periodo.dias) + " días, " + fmtInt(D().periodo.dias_con_llamadas) + " con llamadas), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El extracto del libro se actualizó por última vez el <b>" + (D().extracto ? fmtFecha(D().extracto) : "11 nov 2026 18:16") + "</b>. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
+    return "Los datos son del <b>" + periodoTxt(D().periodo) + "</b> (" + fmtInt(D().periodo.dias) + " días, " + fmtInt(D().periodo.dias_con_llamadas) + " con llamadas), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El extracto del libro se actualizó por última vez el <b>" + (D().extracto ? fmtFecha(D().extracto) : "sin dato") + "</b>. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
 
   if(q.indexOf("cumplimiento") >= 0 || q.indexOf("meta") >= 0 || q.indexOf("porcentaje") >= 0){
     if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0 || q.indexOf("definicion") >= 0 || q.indexOf("como se calcula") >= 0 || q.indexOf("formula") >= 0)
       return "El <b>cumplimiento de meta de llamadas</b> es las llamadas salientes entre la meta (4.000 por día por asesor, por los días con llamadas), con tope en 100 %. La meta del equipo es <b>80 %</b> (meta del KPI, decisión Jonathan 2026-12-06; antes 70 %), pero «Cerca o en meta» es desde <b>80 %</b> («Bajo meta» menos de 80 %). TikTok no mide NS: el cumplimiento es su equivalente.";
     return "<b>Cumplimiento del equipo: " + fmtPct1(dv.media) + "</b> (media simple; mediana " + fmtPct1(dv.mediana) + ", meta " + fmtPct1(META_CUMPLIMIENTO) + "). " +
       dv.sem.enMeta + " en meta, " + dv.sem.bajo + " bajo meta. " +
-      dv.misiones.llamadas.pasan + " de " + dv.misiones.llamadas.total + " asesores con muestra llegan al 80 %; <b>0 llegan al 100 %</b>.\n" + stamp();
+      dv.misiones.llamadas.pasan + " de " + dv.misiones.llamadas.total + " asesores con muestra llegan al 80 %; <b>" + en100Txt(dv) + "</b>.\n" + stamp();
   }
   if(q.indexOf("semaforo") >= 0)
-    return "Semáforo de cumplimiento (meta 80 %): <b>" + dv.sem.enMeta + " en meta</b> (≥ 80 %) y <b>" + dv.sem.bajo + " bajo meta</b> (&lt; 80 %). Con la guarda de 10+ días con llamadas: " + dv.misiones.llamadas.pasan + " en meta de " + dv.misiones.llamadas.total + ". Nadie llega al 100 %.\n" + stamp();
+    return "Semáforo de cumplimiento (meta 80 %): <b>" + dv.sem.enMeta + " en meta</b> (≥ 80 %) y <b>" + dv.sem.bajo + " bajo meta</b> (&lt; 80 %). Con la guarda de 10+ días con llamadas: " + dv.misiones.llamadas.pasan + " en meta de " + dv.misiones.llamadas.total + ". " + en100Txt(dv) + ".\n" + stamp();
   if(q.indexOf("llamadas") >= 0 || q.indexOf("llamada") >= 0)
     return "<b>Llamadas salientes: " + fmtInt(dv.llamadas) + "</b> en el periodo (" + periodoTxt(D().periodo) + "), " + fmtInt(dv.contestadas) + " contestadas (" + fmtPct1(dv.kpi.conexion) + " de conexión). El que más marcó es <b>" + esc(nombreCorto(dv.porLlamadas[0])) + "</b> (" + fmtInt(dv.porLlamadas[0].llamadas) + "). La meta es 4.000 llamadas por día por asesor.\n" + stamp();
   if(q.indexOf("conexion") >= 0 || q.indexOf("contestad") >= 0)
-    return "<b>% conexión: " + fmtPct1(dv.kpi.conexion) + "</b> del equipo (" + fmtInt(dv.contestadas) + " contestadas de " + fmtInt(dv.llamadas) + " salientes). El mejor con muestra es <b>" + esc(nombreCorto(dv.elegibles.slice().sort(function(a,b){ return b.conexion - a.conexion; })[0])) + "</b>. BNPL M2 tiene 5,8 % pero solo 309 llamadas.\n" + stamp();
+    return "<b>% conexión: " + fmtPct1(dv.kpi.conexion) + "</b> del equipo (" + fmtInt(dv.contestadas) + " contestadas de " + fmtInt(dv.llamadas) + " salientes). El mejor con muestra es <b>" + esc(nombreCorto(dv.elegibles.slice().sort(function(a,b){ return b.conexion - a.conexion; })[0])) + "</b>." + (canalDe("BNPL M2") ? " BNPL M2 tiene " + fmtPct1(canalDe("BNPL M2").conexion) + " pero solo " + fmtInt(canalDe("BNPL M2").llamadas) + " llamadas." : "") + "\n" + stamp();
   if(q.indexOf("recuper") >= 0 || q.indexOf("pagado") >= 0 || q.indexOf("monto") >= 0 || q.indexOf("dinero") >= 0 || q.indexOf("cobro") >= 0)
-    return "<b>Monto recuperado: " + fmtDinero(dv.monto) + "</b> en el periodo. El top por pago es <b>" + esc(nombreCorto(dv.porPago[0])) + "</b> (" + fmtDinero(dv.porPago[0].monto_recuperado) + "). BNPL M1 aporta " + fmtDinero(4057139.54) + " y PL M1 " + fmtDinero(555603.32) + ".\n" + stamp();
-  if(q.indexOf("promesa") >= 0)
-    return "Una <b>promesa (PTP)</b> es un compromiso de pago registrado. Hay <b>" + fmtInt(dv.promesas) + " promesas</b> (" + fmtDinero(885319.75) + " prometido en total: BNPL M1 " + fmtDinero(787310.99) + ", PL M1 " + fmtDinero(97751.77) + ", BNPL M2 " + fmtDinero(256.99) + "). La <b>efectividad</b> es la parte de las promesas que terminó en pago (por conteo de promesas, no por monto): <b>" + fmtPct1(dv.kpi.efectividad_promesas) + "</b> del equipo (PL M1 75,5 %, BNPL M1 41,1 %). La mejor con muestra es <b>Asesor 03 79,0 %</b>.\n" + stamp();
-  if(q.indexOf("efectividad") >= 0)
-    return "<b>Efectividad de promesas: " + fmtPct1(dv.kpi.efectividad_promesas) + "</b> del equipo (promesas que terminaron en pago, por conteo, no por monto). Por canal: PL M1 75,5 %, BNPL M1 41,1 %, BNPL M2 0,0 % (1 promesa de $256,99, sin cobrar). La mejor con muestra es <b>Asesor 03 79,0 %</b>.\n" + stamp();
-  if(q.indexOf("bnpl") >= 0 || q.indexOf("canal") >= 0 || q.indexOf("m1") >= 0 || q.indexOf("m2") >= 0)
-    return "Hay <b>3 canales</b> (BNPL = compra ahora, paga después; PL = préstamo personal; M1/M2 = etapa de mora):\n• <b>BNPL M1:</b> 513.880 llamadas, " + fmtDinero(4057139.54) + " recuperados, 63,8 % de cumplimiento.\n• <b>PL M1:</b> 70.226 llamadas, " + fmtDinero(555603.32) + " recuperados, 63,1 % de cumplimiento, efectividad 75,5 %.\n• <b>BNPL M2:</b> solo 309 llamadas, " + fmtDinero(200.00) + " recuperados, 2,6 % de cumplimiento: casi muerto.\n" + stamp();
+    return "<b>Monto recuperado: " + fmtDinero(dv.monto) + "</b> en el periodo. El top por pago es <b>" + esc(nombreCorto(dv.porPago[0])) + "</b> (" + fmtDinero(dv.porPago[0].monto_recuperado) + "). Por canal: " + canalesTxt(function(c){ return c.canal + " " + fmtDinero(c.monto_recuperado); }) + ".\n" + stamp();
+  if(q.indexOf("promesa") >= 0){
+    var promTotal = ((d.por_canal)||[]).reduce(function(s,c){ return s + (c.monto_promesas||0); }, 0);
+    var mejorEf = mejorElegible(dv, "efectividad_promesas");
+    return "Una <b>promesa (PTP)</b> es un compromiso de pago registrado. Hay <b>" + fmtInt(dv.promesas) + " promesas</b> (" + fmtDinero(promTotal) + " prometido en total: " + canalesTxt(function(c){ return c.canal + " " + fmtDinero(c.monto_promesas); }) + "). La <b>efectividad</b> es la parte de las promesas que terminó en pago (por conteo de promesas, no por monto): <b>" + fmtPct1(dv.kpi.efectividad_promesas) + "</b> del equipo (" + canalesTxt(function(c){ return c.canal + " " + fmtPct1(c.efectividad_promesas); }) + ")." + (mejorEf ? " La mejor con muestra es <b>" + esc(nombreCorto(mejorEf)) + " " + fmtPct1(mejorEf.efectividad_promesas) + "</b>." : "") + "\n" + stamp();
+  }
+  if(q.indexOf("efectividad") >= 0){
+    var mejorEf2 = mejorElegible(dv, "efectividad_promesas");
+    return "<b>Efectividad de promesas: " + fmtPct1(dv.kpi.efectividad_promesas) + "</b> del equipo (promesas que terminaron en pago, por conteo, no por monto). Por canal: " + canalesTxt(function(c){ return c.canal + " " + fmtPct1(c.efectividad_promesas) + " (" + fmtInt(c.promesas) + " promesas)"; }) + "." + (mejorEf2 ? " La mejor con muestra es <b>" + esc(nombreCorto(mejorEf2)) + " " + fmtPct1(mejorEf2.efectividad_promesas) + "</b>." : "") + "\n" + stamp();
+  }
+  if(q.indexOf("bnpl") >= 0 || q.indexOf("canal") >= 0 || q.indexOf("m1") >= 0 || q.indexOf("m2") >= 0){
+    var cnLista = (d.por_canal || []);
+    return "Hay <b>" + cnLista.length + " canales</b> (BNPL = compra ahora, paga después; PL = préstamo personal; M1/M2 = etapa de mora):" + cnLista.map(function(c){ return "\n• <b>" + esc(c.canal) + ":</b> " + fmtInt(c.llamadas) + " llamadas, " + fmtDinero(c.monto_recuperado) + " recuperados, " + fmtPct1(c.cumplimiento_meta) + " de cumplimiento, efectividad " + fmtPct1(c.efectividad_promesas) + "."; }).join("") + "\n" + stamp();
+  }
   if(q.indexOf("sin nombre") >= 0 || q.indexOf("anonimo") >= 0 || q.indexOf("no tiene nombre") >= 0){
     var cero = (d.por_asesor || []).filter(function(a){ return !(a.llamadas || 0); });
     var ceroTxt = cero.length ? " <b>" + cero.map(function(a){ return esc(nombreAsesor(a)); }).join(", ") + "</b>, con 0 llamadas en 0 días, " + (cero.length === 1 ? "es un agente nuevo (el roster no tiene ELSE, sale en blanco)." : "son agentes nuevos (el roster no tiene ELSE, salen en blanco).") : "";
@@ -1726,12 +1757,18 @@ function responder(pregunta){
   }
   if(q.indexOf("sin datos") >= 0 || q.indexOf("falta") >= 0 && q.indexOf("dato") >= 0)
     return SIN_DATOS_ROSTER.length + " asesores del roster <b>no tienen datos en el extracto</b>: " + SIN_DATOS_ROSTER.map(function(x){ return x + " (" + x + ")"; }).join(", ") + ". Son de BNPL M2, que solo tiene " + fmtInt(dv.bnplM2 ? dv.bnplM2.llamadas : null) + " llamadas en el periodo.\n" + stamp();
-  if(q.indexOf("muestra chica") >= 0 || q.indexOf("guarda") >= 0 || q.indexOf("volumen") >= 0)
-    return "La <b>guarda de volumen es 10 días con llamadas</b>: solo los 13 asesores con 10 o más entran en rankings y misiones. Los otros 6 llevan la etiqueta «muestra chica». Sin la guarda, el Top 5 de pago por hora lo ganarían asesores de 3–6 días con más de $5.000/h.\n" + stamp();
-  if(q.indexOf("pago por hora") >= 0 || q.indexOf("pago por llamada") >= 0 || q.indexOf("hora") >= 0)
-    return "Pago por hora (con guarda de 10+ días): <b>Asesor 09 $3.156,01/h</b> lidera el Top 5, seguida de Asesor 20 ($3.021,41/h) y Asesor 21 ($2.795,72/h). Sin guarda, el primero sería Asesor 14 con $5.925,68/h en solo 3 días: muestra chica.\n" + stamp();
+  if(q.indexOf("muestra chica") >= 0 || q.indexOf("guarda") >= 0 || q.indexOf("volumen") >= 0){
+    var nTot = (d.asesores != null ? d.asesores : (d.por_asesor||[]).length);
+    return "La <b>guarda de volumen es " + GUARDA_DIAS + " días con llamadas</b>: solo los " + dv.misiones.llamadas.total + " asesores con " + GUARDA_DIAS + " o más entran en rankings y misiones. Los otros " + Math.max(0, nTot - dv.misiones.llamadas.total) + " llevan la etiqueta «muestra chica».\n" + stamp();
+  }
+  if(q.indexOf("pago por hora") >= 0 || q.indexOf("pago por llamada") >= 0 || q.indexOf("hora") >= 0){
+    var topPH = dv.top5PagoHora || [];
+    var sinGuarda = (d.por_asesor || []).slice().sort(function(a,b){ return (b.pago_por_hora||0) - (a.pago_por_hora||0); })[0];
+    if(!topPH.length) return "Pago por hora: sin dato con guarda de " + GUARDA_DIAS + "+ días.\n" + stamp();
+    return "Pago por hora (con guarda de " + GUARDA_DIAS + "+ días): <b>" + esc(nombreCorto(topPH[0])) + " " + fmtDinero(topPH[0].pago_por_hora) + "/h</b> lidera el Top 5" + (topPH[1] ? ", seguida de " + esc(nombreCorto(topPH[1])) + " (" + fmtDinero(topPH[1].pago_por_hora) + "/h)" : "") + (topPH[2] ? " y " + esc(nombreCorto(topPH[2])) + " (" + fmtDinero(topPH[2].pago_por_hora) + "/h)" : "") + "." + (sinGuarda && (sinGuarda.dias_con_llamadas||0) < GUARDA_DIAS ? " Sin guarda, el primero sería " + esc(nombreCorto(sinGuarda)) + " con " + fmtDinero(sinGuarda.pago_por_hora) + "/h en solo " + fmtInt(sinGuarda.dias_con_llamadas) + " días: muestra chica." : "") + "\n" + stamp();
+  }
   if(q.indexOf("asesor") >= 0 || q.indexOf("asesores") >= 0)
-    return "Hay <b>" + fmtInt((d.asesores != null ? d.asesores : (d.por_asesor||[]).length)) + " asesores con datos</b> en el periodo, 0 sin nombre (todos se muestran por su seudónimo). Escríbeme un seudónimo (ej. Asesor 17) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
+    return "Hay <b>" + fmtInt((d.asesores != null ? d.asesores : (d.por_asesor||[]).length)) + " asesores con datos</b> en el periodo, " + dv.sinNombre.length + " sin nombre (todos se muestran por su seudónimo). Escríbeme un seudónimo (ej. Asesor 17) y te doy su ficha. Para ver quién necesita apoyo, pregúntame “¿quién necesita apoyo?”.";
   if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0 || q.indexOf("definicion") >= 0)
     return "TikTok es la <b>campaña de cobranza de la cartera de TikTok (ByteDance) en México</b>: llamadas salientes de marcador automático. BNPL = compra ahora, paga después; PL = préstamo personal; M1/M2 = etapa de mora. La meta es <b>4.000 llamadas por día por asesor</b> y «cerca o en meta» es ≥ 80 % de cumplimiento.";
 
