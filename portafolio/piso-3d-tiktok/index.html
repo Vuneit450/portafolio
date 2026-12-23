@@ -3186,8 +3186,11 @@ function actualizarEnSitio(d){
   DATA=d;DATA.por_asesor=lista;mostrarSello(d.actualizadoISO,d.maxMinutos);montarDesbloqueables();hud(d);aplicarMedallas();TIPS.length=0;armarTips(d);pintarNivel();acreditarMascotas();
   if(!$('diag').hidden)abrirMando();if(enfoque.camp&&!window.__sinWebGL)ordenarYFormar();if(enfoque.camp&&window.__sinWebGL){enfoque.lista=ordenar(enfoque.camp,enfoque.met);panelRanking();draw2D()}if(!$('mis').hidden)(SALA_ABIERTA?panelSala(SALA_ABIERTA):panelMisiones());
 }
+/* 2026-12-23: manda la llave de supervisor guardada; sin ella queda la foto fija. */
+function llaveDatos(){var k='';try{k=localStorage.getItem('piso.llave')||localStorage.getItem('gmf.llave')||''}catch(e){}return /^[\x21-\x7e]+$/.test(k)?k:''}
+function opDatos(){var k=window.__llaveMala?'':llaveDatos();return k?{cache:'no-store',headers:{'x-piso-llave':k}}:{cache:'no-store'}}
 function cargar(){
-  fetch(URL,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){
+  fetch(URL,opDatos()).then(function(r){if(r.status===401)window.__llaveMala=1;if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){
     if(!d||!Array.isArray(d.por_asesor))throw new Error('formato inesperado');
     d=limpiar(d);normalizarPromediosTikTok(d);d.por_asesor=normalizarTikTok(d);d.fuente='vivo';
     reintento=15;var primera=!DATA;

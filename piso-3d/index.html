@@ -9498,8 +9498,21 @@ function hoyDelegar(){var p=$('hoy');if(!p||p._senDel)return;p._senDel=1;
   });
 }
 hoyDelegar();
+/* 2026-12-23: los datos en vivo piden llave de supervisor (401 sin ella). Se usa
+   la guardada en este navegador y, si falta o no sirve, se pide aquí mismo. */
+function llaveDatos(){var k='';try{k=localStorage.getItem('piso.llave')||localStorage.getItem('gmf.llave')||''}catch(e){}return /^[\x21-\x7e]+$/.test(k)?k:''}
+function opDatos(){var k=window.__llaveMala?'':llaveDatos();return k?{cache:'no-store',headers:{'x-piso-llave':k}}:{cache:'no-store'}}
+function pedirLlaveDatos(){
+  var v=document.getElementById('pideLlave');if(v)return;
+  var habia=!!llaveDatos(),f=document.createElement('form');f.id='pideLlave';f.setAttribute('role','dialog');f.setAttribute('aria-label','Llave de supervisor');
+  f.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:20px;border-radius:14px;background:#fff;color:#14213d;box-shadow:0 12px 48px rgba(0,0,0,.45);font:16px/1.4 system-ui,sans-serif';
+  f.innerHTML='<b style="display:block;font-size:18px;margin-bottom:6px">Llave de supervisor</b><label for="inLlaveDatos" style="display:block;margin-bottom:10px">'+(habia?'La llave guardada ya no sirve. Escríbela de nuevo.':'Escríbela para ver los datos en vivo. Se guarda en este navegador.')+'</label><input id="inLlaveDatos" type="password" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid #8a94a6;border-radius:8px;background:#fff;color:#14213d"><div style="display:flex;gap:8px;margin-top:12px"><button type="submit" style="flex:1;min-height:44px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font:600 16px system-ui">Ver datos</button><button type="button" id="noLlaveDatos" style="min-height:44px;padding:0 14px;border:1px solid #8a94a6;border-radius:8px;background:#fff;color:#14213d;font:16px system-ui">Ahora no</button></div>';
+  f.onsubmit=function(e){e.preventDefault();var k=document.getElementById('inLlaveDatos').value.trim();if(!k)return;try{localStorage.setItem('piso.llave',k);localStorage.setItem('gmf.llave',k)}catch(x){}location.reload()};
+  document.body.appendChild(f);document.getElementById('noLlaveDatos').onclick=function(){f.remove();window.__sinLlaveDatos=1};
+}
+function revisaLlave(r){if(r.status===401)window.__llaveMala=1;if(r.status===401&&!window.__sinLlaveDatos&&!/[?&](asesor|gestor)=/.test(location.search))pedirLlaveDatos();return r}
 function cargar(){
-  fetch(URL,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){d=decPunto(d);
+  fetch(URL,opDatos()).then(revisaLlave).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(function(d){d=decPunto(d);
     if(!d||!Array.isArray(d.por_asesor))throw new Error('formato inesperado');
     d=normalizarNN(limpiar(d)); /* Pasada 10: unir por asesor-NN */
     window.__errCarga=0; /* W8: llegó dato, se limpia el estado de error */
