@@ -645,12 +645,12 @@ html.tema-navidad .chip.title {
   <div class="chip" id="chipContacto"><div><div class="k">Contacto</div><div class="v" id="kContacto">—</div></div></div>
   <div class="chip" id="chipPromesas"><div><div class="k">Promesas</div><div class="v" id="kPromesas">—</div></div></div>
   <div class="chip" id="chipMonto"><div><div class="k">Monto recuperado</div><div class="v" id="kMonto">—</div></div></div>
-  <div class="chip" id="chipDatos"><div><div class="k">Datos</div><div class="v" id="sello-vivo" style="font-size:.85rem">Foto fija · 2 ene–29 jul 2026</div></div></div>
+  <div class="chip" id="chipDatos"><div><div class="k">Datos</div><div class="v" id="sello-vivo" style="font-size:.85rem">Cargando…</div></div></div>
   <div class="chip sup apoyo" id="chipApoyo" title="Quién necesita apoyo: asesores con 100+ cuentas y al menos una alerta (contacto <10 %, promesa <10 % de contactados, 0 pagos con 20+ promesas). Cuenta solo el segmento en foco."><div><div class="k">🆘 <span class="kl">Necesitan apoyo</span><span class="kc">Apoyo</span></div><div class="v" id="kApoyo">—</div></div></div>
   <button class="chip hudBtn" id="bFiltros" type="button" title="Filtros y datos del piso">🔍 Filtros</button>
   <div class="chip sup" id="chipSup" title="Abrir el Centro de mando"><div><div class="k">Supervisor</div><div class="v" id="kSup">Nv 1</div></div><div class="meter"><i id="mSup" style="width:0;background:#ff8a3d"></i></div></div>
   <div class="chip sup" id="chipMon" title="Misiones de hoy"><div><div class="k">Hoy</div><div class="v" id="kMon">🪙 0  🔥 0</div></div></div>
-  <div class="chip" id="chipPeriodo"><div><div class="k">Periodo</div><div class="v" style="font-size:.85rem">2 ene–29 jul 2026 · periodo cerrado</div></div></div>
+  <div class="chip" id="chipPeriodo"><div><div class="k">Periodo</div><div class="v" style="font-size:.85rem"><span id="per-tp">—</span></div></div></div>
   <div class="chip" id="chipSegmento"><div><div class="k">Segmento</div><select id="fCampana" aria-label="Enfocar un segmento"><option value="">Todo el piso</option></select></div></div>
 
 </div>
@@ -864,7 +864,7 @@ function contenidoInsignias(a){
 function contenidoMisionesAsesor(a){
   var ms=misionesAsesor(a);
   if(!ms) return '<div class="misiones-asesor"><h3>Misiones del periodo</h3><p class="empty">Sin dato todavía: el piso aún no trae asesores.</p></div>';
-  if(ms.sinDatos) return '<div class="misiones-asesor"><h3>Misiones del periodo · sin datos del periodo</h3><p class="empty">Sin datos del periodo 2 ene–29 jul 2026: las misiones no se evalúan para este asesor.</p></div>';
+  if(ms.sinDatos) return '<div class="misiones-asesor"><h3>Misiones del periodo · sin datos del periodo</h3><p class="empty">Sin datos del periodo '+perTP()+': las misiones no se evalúan para este asesor.</p></div>';
   /* La selección arranca en la primera misión no cumplida (✕ o sin
      dato); si todas las evaluables están cumplidas, arranca en la
      primera (Contacto). */
@@ -894,7 +894,7 @@ function contenidoMisionesAsesor(a){
     }
     h+='<div class="mision'+(i===ini?' sel':'')+'" data-mision-det="'+i+'"><span class="lab">'+m.lab+'</span><span class="val">'+valHtml+'</span></div>';
   });
-  h+='<p class="empty">Periodo 2 ene–29 jul 2026 · 1 punto por misión cumplida. La meta 90 % del anillo TP_C21 NO es el semáforo.</p></div>';
+  h+='<p class="empty">Periodo '+perTP()+' · 1 punto por misión cumplida. La meta 90 % del anillo TP_C21 NO es el semáforo.</p></div>';
   return h;
 }
 function top5Puntos(){
@@ -1826,7 +1826,7 @@ function acercarA(o){
   foco.copy(v).addScaledVector(R,(der-izq)/2*upp);
   o.salto=reloj.elapsedTime;
 }
-var PERIODO={k:'mes',etq:'Periodo cerrado 2 ene–29 jul 2026',hist:false},HIST=null;
+var PERIODO={k:'mes',get etq(){return 'Periodo '+perTP()},hist:false},HIST=null;
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function fechaCorta(d){return +d.slice(8)+' '+MESES[+d.slice(5,7)-1].slice(0,3)}
 /* TP: sin periodos (ver arriba). cargarHist / poblarPeriodos / agregaHist /
@@ -1898,14 +1898,14 @@ function porqueHtml(o,m){
 }
 function planCardsHtml(o){
   var M=metasDe(o);
-  if(!M.length){if(o.a.sinDatos)return '<div class="meta1">Sin datos del periodo 2 ene–29 jul 2026: las metas no se evalúan para este asesor.</div>';if((o.a.cuentas||0)<100)return '<div class="meta1">Muestra chica: menos de 100 cuentas, las metas se evalúan con 100+ cuentas.</div>';return '<div class="meta1">🎉 ¡Cumples todas las metas! Mantén el ritmo.</div>'}
+  if(!M.length){if(o.a.sinDatos)return '<div class="meta1">Sin datos del periodo '+perTP()+': las metas no se evalúan para este asesor.</div>';if((o.a.cuentas||0)<100)return '<div class="meta1">Muestra chica: menos de 100 cuentas, las metas se evalúan con 100+ cuentas.</div>';return '<div class="meta1">🎉 ¡Cumples todas las metas! Mantén el ritmo.</div>'}
   return M.map(function(m,i){
     var k=claveMeta(m),pn=i===0?'P1':i===1?'P2':'P3',cls=i===0?'p1':i===1?'p2':'p3';
     return '<div class="planc '+cls+(i===0?' abierta':'')+'" id="plan-'+k+'"><button class="planc-h"><span class="pp">'+pn+'</span><span class="pt">'+m.ic+' '+m.t+'</span><span class="pv">'+m.hoy+' → '+m.meta+'</span><span class="pf">›</span></button><div class="planc-b"><div class="pgBar"><i style="width:'+Math.round(m.prog*100)+'%;background:'+(m.prog>=.8?'#3fb56b':m.prog>=.5?'#f2b632':'#e5534b')+'"></i></div><div class="pacc">➡️ '+m.accion+'</div><span class="pchip">'+m.ins+'</span><br><button class="pq">Ver por qué ›</button><div class="porque" hidden>'+porqueHtml(o,m)+'</div></div></div>';
   }).join('');
 }
 function fichaHeadAsesor(a,o,G,ban,mentor,tabs){
-  return '<button class="x" aria-label="Cerrar">✕</button><h3>'+escHtml(displayName(a))+(a.nombre?'':' <span class="sindato">· sin nombre</span>')+'</h3><div class="sub">Segmento '+escHtml(a.segmento)+' · Código '+a.code+' · ID '+escHtml(a.login)+' · <b>Periodo cerrado 2 ene–29 jul 2026</b></div>'+
+  return '<button class="x" aria-label="Cerrar">✕</button><h3>'+escHtml(displayName(a))+(a.nombre?'':' <span class="sindato">· sin nombre</span>')+'</h3><div class="sub">Segmento '+escHtml(a.segmento)+' · Código '+a.code+' · ID '+escHtml(a.login)+' · <b>Periodo '+perTP()+'</b></div>'+
     '<div class="tags"><span class="tag" style="background:'+G.col+'">'+(G.letra||G.k)+' · '+G.nom+'</span><span class="tag" style="background:'+a.sem.color+'">● '+a.sem.label+' · '+n1(a.contactoPct)+' % de contacto'+(a.cuentas<100?' · muestra chica':'')+'</span>'+(mentor?'<span class="tag" style="background:#7b2cbf">🦸 Mentor</span>':'')+'<span class="tag" style="background:#e0a13d">★ '+logros(a).length+'</span></div>'+
     '<div class="ftabs">'+tabs.map(function(t){return '<button data-ft="'+t[0]+'" class="'+(fichaVista.tab===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')+'</div><div id="tabBody">';
 }
@@ -1913,7 +1913,7 @@ function fichaHeadGerente(a,o,G,ban,mentor){
   var T=fichaVista.tab,est=estadoFicha(o,a),masOn=(T==='insignias'||T==='objetos'||T==='retro');
   var sub='Segmento '+escHtml(a.segmento)+' · Grupo '+(G.letra||G.k)+' · '+G.nom+'<span class="fsub2"> · ★ '+logros(a).length+(mentor?' · 🦸 Mentor':'')+'</span> · '+escHtml(a.login); /* FICHA: ★/Mentor se oculta en móvil (≤700) para que el encabezado quepa en 90 px; el login se conserva */
   var warn='';
-  if(a.sinDatos)warn='<div class="fwarn">⚠ Sin datos del periodo 2 ene–29 jul 2026: las cifras no se evalúan.</div>';
+  if(a.sinDatos)warn='<div class="fwarn">⚠ Sin datos del periodo '+perTP()+': las cifras no se evalúan.</div>';
   else if((a.cuentas||0)<100)warn='<div class="fwarn">⚠ Muestra chica · menos de 100 cuentas: las misiones no se evalúan.</div>';
   return '<button class="x" aria-label="Cerrar">✕</button><div class="fhead"><h3>'+escHtml(displayName(a))+(a.nombre?'':' <span class="sindato">· sin nombre</span>')+'</h3><div class="fsub">'+sub+'</div><div class="festado '+est.cls+'">'+est.txt+'</div>'+warn+'</div>'+
     '<div class="ftabs"><button data-ft="resumen" class="'+(T==='resumen'?'on':'')+'">Resumen</button><button data-ft="metas" class="'+(T==='metas'?'on':'')+'">Metas</button><button data-ft="numeros" class="'+(T==='numeros'?'on':'')+'">Números</button><details class="fmas"><summary class="'+(masOn?'on':'')+'">Más ▾</summary><div class="fmasmenu"><button data-ft="insignias" class="'+(T==='insignias'?'on':'')+'">🏅 Insignias</button><button data-ft="objetos" class="'+(T==='objetos'?'on':'')+'">🎁 Objetos</button><button data-ft="retro" class="'+(T==='retro'?'on':'')+'">📝 Retro</button></div></details></div><div id="tabBody">';
@@ -1963,9 +1963,9 @@ function ficha(i){
   if(T==='retro'||T==='acuerdos'){h+='<div id="retroCont"></div>'}
   h+='</div>';
   if(MODO_ASESOR){
-    h+='<div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button></div><div class="sub" style="margin-top:6px">Periodo 2 ene–29 jul 2026 · Total Play. La meta 90 % del anillo TP_C21 NO es el semáforo: el semáforo es por % contacto (verde ≥ 20 %, ámbar 10–19,9 %, rojo &lt; 10 %).</div>';
+    h+='<div class="acc" style="margin-top:8px"><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bUbica">📍 Ubicar en el piso</button></div><div class="sub" style="margin-top:6px">Periodo '+perTP()+' · Total Play. La meta 90 % del anillo TP_C21 NO es el semáforo: el semáforo es por % contacto (verde ≥ 20 %, ámbar 10–19,9 %, rojo &lt; 10 %).</div>';
   } else {
-    h+='<div class="sub" style="margin-top:6px">Periodo 2 ene–29 jul 2026 · Total Play. La meta 90 % del anillo TP_C21 NO es el semáforo: el semáforo es por % contacto (verde ≥ 20 %, ámbar 10–19,9 %, rojo &lt; 10 %).</div><div class="acc"><button class="mini" id="bUbica">📍 Ubicar</button><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bMasFicha" aria-label="Más acciones">⋯</button><div class="accmenu" id="accMenu" hidden><button class="mini" id="bQR">📱 Código / QR</button><div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div></div></div>';
+    h+='<div class="sub" style="margin-top:6px">Periodo '+perTP()+' · Total Play. La meta 90 % del anillo TP_C21 NO es el semáforo: el semáforo es por % contacto (verde ≥ 20 %, ámbar 10–19,9 %, rojo &lt; 10 %).</div><div class="acc"><button class="mini" id="bUbica">📍 Ubicar</button><button class="mini" id="bReco">👏 Reconocer</button><button class="mini" id="bMasFicha" aria-label="Más acciones">⋯</button><div class="accmenu" id="accMenu" hidden><button class="mini" id="bQR">📱 Código / QR</button><div class="avin"><input id="inAv" placeholder="Código de personaje (AV-…)" aria-label="Código de personaje"><button class="mini" id="bAv">Aplicar</button></div></div></div>';
   } /* FICHA: barra fija gerente + FRENTE 7 (la barra es el último elemento) */
   c.innerHTML=h;c.hidden=false;c.scrollTop=0;
   if(T==='mascota'&&window.MASCOTAS){try{MASCOTAS.conectarFicha(c,o,ctxMascotas(o))}catch(e){/* la tienda nunca rompe la ficha */}}
@@ -2007,7 +2007,7 @@ function pintarTV(){
   var pagos=ASESORES.reduce(function(s,a){return s+(a.pagos||0)},0);
   g.fillStyle='#14213d';g.fillRect(0,0,512,256);g.fillStyle='#fff';g.font='800 40px "Baloo 2"';g.fillText('TOTAL PLAY',24,52);
   g.font='700 34px "Baloo 2"';g.fillStyle='#9fd8ff';g.fillText('Contacto con titular: '+(k.contacto_con_titular!=null?n1(k.contacto_con_titular)+' %':'—'),24,110);g.fillStyle='#7bd389';g.fillText('Cuentas: '+fmt(k.cuentas),24,160);
-  g.fillStyle='#ffd166';g.fillText('Pagos: '+fmt(pagos)+' · '+fmtMoney(k.monto_recuperado||0),24,210);g.fillStyle='#9fb3d1';g.font='600 24px "Baloo 2"';g.fillText('Periodo cerrado 2 ene–29 jul 2026',24,244);g.restore();t.needsUpdate=true;
+  g.fillStyle='#ffd166';g.fillText('Pagos: '+fmt(pagos)+' · '+fmtMoney(k.monto_recuperado||0),24,210);g.fillStyle='#9fb3d1';g.font='600 24px "Baloo 2"';g.fillText('Periodo '+perTP()+'',24,244);g.restore();t.needsUpdate=true;
 }
 /* TP: narración NO portada (3e47171c): la línea de tiempo y sus alertas necesitan actividad del día y modo repetición; TP no tiene ninguno. Los picos del periodo se adaptan como contenido estático en los tips (picosPeriodo). */
 
@@ -2176,7 +2176,7 @@ function armarTips(d){
   TIPS.push(['Misión poco común','Solo '+cuenta('contacto')+' asesores tienen "Contacto al día" (contacto ≥ 20 %). ¿Te animas a ganarla?']);
   TIPS.push(['Misión: Pago confirmado',cuenta('pago')+' asesores ya tienen al menos 1 pago confirmado. Confirmar el pago es la misión más común del piso 💰']);
   var pk=picosPeriodo(sd);
-  if(pk&&pk.mejorContacto)TIPS.push(['Mejor día de contacto','El '+fechaCorta(pk.mejorContacto.fecha)+' el contacto con titular llegó a '+n1(pk.mejorContacto.valor)+' % — el mejor día del periodo (2 ene–29 jul 2026).']);
+  if(pk&&pk.mejorContacto)TIPS.push(['Mejor día de contacto','El '+fechaCorta(pk.mejorContacto.fecha)+' el contacto con titular llegó a '+n1(pk.mejorContacto.valor)+' % — el mejor día del periodo ('+perTP()+').']);
   if(pk&&pk.mejorMonto)TIPS.push(['Mejor día de monto','El '+fechaCorta(pk.mejorMonto.fecha)+' se recuperaron '+fmtMoney(pk.mejorMonto.valor)+' — el mejor día de monto del periodo.']);
   setTimeout(function(){DATA=d;dolores().slice(0,3).forEach(function(x){TIPS.push(['Alerta: '+x.t,x.p+' Ábrela en 🧭 Centro de mando.'])})},0);
   for(var i=TIPS.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=TIPS[i];TIPS[i]=TIPS[j];TIPS[j]=x}
@@ -2341,7 +2341,7 @@ function panelRanking(){
     return}
   p.classList.remove('min');
   var h='<button class="x" aria-label="Cerrar" style="position:absolute;right:16px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">✕</button><button class="x" aria-label="Minimizar" id="bRankMin" style="position:absolute;right:48px;margin-top:-4px;border:0;background:none;font:inherit;font-size:1.3rem;cursor:pointer">—</button><h3>'+nombreZona(enfoque.camp)+'</h3>' +
-    '<div class="sub" style="font-size:.8rem">'+l.length+' asesores · Periodo cerrado 2 ene–29 jul 2026</div>' +
+    '<div class="sub" style="font-size:.8rem">'+l.length+' asesores · Periodo '+perTP()+'</div>' +
     '<button class="mini" id="bFormar">'+(enfoque.formar?'🪑 Ver en sus lugares':'👥 Agrupar por cuadrantes')+'</button>' +
     '<div class="lab">Agrupar por</div><div class="met">'+Object.keys(METRICAS).map(function(k){return '<button data-m="'+k+'" class="'+(k===enfoque.met?'on':'')+'" title="'+METRICAS[k].desc+'">'+METRICAS[k].nom+'</button>'}).join('')+'</div><div class="metdesc">'+METRICAS[enfoque.met].desc+'</div>'; /* E1: una fila con scroll + definición gris del criterio activo */
   /* cuadrantes como botones grandes: tocar uno filtra la lista */
@@ -2431,7 +2431,7 @@ function dolores(){
   var d=DATA,ex=d.extras||{},out=[],ps=d.por_segmento||[];
   ps.forEach(function(s){
     var zid=s.segmento==='2 a 9'?'S29':'S4060',v=s.contacto_con_titular;
-    if(v<20)out.push({id:'cct-'+zid,sev:v<15?'alta':'media',ic:'📞',t:'Segmento '+s.segmento+': contacto con titular en '+n1(v)+' %',p:'Debajo del verde del semáforo (20 %)'+(v<15?' y muy lejos de la meta TP_C21 (90 %)':'')+'. '+fmt(s.contacto)+' contactos de '+fmt(s.cuentas)+' cuentas.',ev:'Periodo 2 ene–29 jul 2026 · COUNTD por campaña',camp:zid,met:'cct'});
+    if(v<20)out.push({id:'cct-'+zid,sev:v<15?'alta':'media',ic:'📞',t:'Segmento '+s.segmento+': contacto con titular en '+n1(v)+' %',p:'Debajo del verde del semáforo (20 %)'+(v<15?' y muy lejos de la meta TP_C21 (90 %)':'')+'. '+fmt(s.contacto)+' contactos de '+fmt(s.cuentas)+' cuentas.',ev:'Periodo '+perTP()+' · COUNTD por campaña',camp:zid,met:'cct'});
   });
   var sinPago=agentes.filter(function(o){return (o.a.cuentas||0)>=100&&(o.a.pagos||0)===0&&(o.a.promesas||0)>=20});
   if(sinPago.length)out.push({id:'sinpago',sev:sinPago.length>=20?'alta':'media',ic:'💰',t:sinPago.length+' asesores sin pago con 20+ promesas',p:'Prometieron pero no se confirmó ningún pago. Quiénes: '+sinPago.slice(0,6).map(function(o){return (o.a.nombre||o.a.login)}).join(', ')+(sinPago.length>6?'…':'')+'.',ev:'Con 100+ cuentas en el periodo · "Ver equipo" abre el segmento con más casos',camp:(function(){var c={};sinPago.forEach(function(o){c[o.isla]=(c[o.isla]||0)+1});return Object.keys(c).sort(function(a,b){return c[b]-c[a]})[0]})(),met:'pag'});
@@ -2811,8 +2811,12 @@ function limpiar(x){if(typeof x==='string')return x.replace(/&/g,'＆').replace(
    viejo; la edad vive en el title. */
 function selloTxt(iso){var m=/T(\d{2}):(\d{2})/.exec(iso||'');return fechaCorta((iso||'').slice(0,10))+' · '+(m?m[1]+':'+m[2]:iso)} /* FIX sello NaN: fechaCorta espera fecha sola «2026-12-06»; el ISO completo daba «NaN dic» */
 function edadTxt(iso){var ms=Date.now()-Date.parse(iso);if(!(ms>0))return '';var min=Math.floor(ms/60000);if(min<60)return 'hace '+min+' min';var h=Math.floor(min/60);return 'hace '+h+' h '+(min%60)+' min'}
-function mostrarSello(iso,maxMin){var s=$('sello-vivo');if(!s)return;var des=(Date.now()-Date.parse(iso))>(maxMin||60)*60000;s.textContent=(des?'⚠ ':'')+selloTxt(iso);s.title='Datos del '+selloTxt(iso)+' · '+edadTxt(iso)+' · periodo cerrado 2 ene–29 jul 2026'}
-function mostrarSelloFotoFija(){var s=$('sello-vivo');if(s)s.textContent='Foto fija · 2 ene–29 jul 2026'}
+/* Periodo y frescura salen del JSON (antes: fijos en jul 2026). */
+function finTP(){var p=(DATA&&DATA.periodo)||{};return /^\d{4}-\d{2}-\d{2}$/.test(p.fin||'')?p.fin:null}
+function perTP(){var M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],p=(DATA&&DATA.periodo)||{},f=finTP(),a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(p.inicio||''),b=/^(\d{4})-(\d{2})-(\d{2})$/.exec(f||'');if(!a||!b)return 'sin fecha';return (+a[3])+' '+M[a[2]-1]+(a[1]===b[1]?'':' '+a[1])+'–'+(+b[3])+' '+M[b[2]-1]+' '+b[1]}
+function viejoTP(){var f=finTP();return !f||(Date.now()-Date.parse(f+'T12:00:00-06:00'))>3.5*86400000}
+function mostrarSello(iso,maxMin){var pt=$('per-tp');if(pt)pt.textContent=perTP();var s=$('sello-vivo');if(!s)return;var des=viejoTP()||(Date.now()-Date.parse(iso))>(maxMin||60)*60000;s.textContent=(des?'⚠ ':'')+selloTxt(iso);s.title='Datos del '+selloTxt(iso)+' · '+edadTxt(iso)+' · periodo '+perTP()+''}
+function mostrarSelloFotoFija(){var pt=$('per-tp');if(pt)pt.textContent=perTP();var s=$('sello-vivo');if(s)s.textContent='Foto fija · '+perTP()+''}
 function mostrarSinDatos(){var s=$('sello-vivo');if(s)s.textContent='Sin datos';var sd=$('sin-datos');if(sd)sd.classList.add('on')}
 function pintarContadores(){hud(DATA)}
 function misionesAbiertas(){return !$('mis').hidden}
@@ -2825,7 +2829,7 @@ window.__construirEscena=function(){
   if(!MODO_ASESOR&&pc&&pc!=='*'&&ops.indexOf(pc)>=0)enfocarCampana(pc);
   var t=$('toast');t.style.display='';
   if(!hay)t.textContent='Aún no hay asesores con datos en el periodo. El piso se llenará cuando el extracto traiga llamadas.';
-  else{t.textContent=(DATA&&DATA.mes||'')+' · '+ASESORES.length+' asesores · Total Play · periodo 2 ene–29 jul 2026';setTimeout(function(){t.style.display='none'},6000)}
+  else{t.textContent=(DATA&&DATA.mes||'')+' · '+ASESORES.length+' asesores · Total Play · periodo '+perTP()+'';setTimeout(function(){t.style.display='none'},6000)}
   if(!USAR3D){$('c').style.display='none';var c2=$('c2d');if(c2)c2.hidden=false;construir2D();}
 };
 function aplicarAsesores(lista,roster,datos){
@@ -2869,6 +2873,7 @@ window.__totalplay3d={
   fichaAbierta:function(){return fichaVista.i>=0&&!$('card').hidden}
 };
 function programarReintento(motivo){
+  if(!escenaLista&&!aplicarFotoFija())mostrarSinDatos();
   var t=$('toast');
   if(t&&escenaLista){t.style.display='';t.textContent='Datos en vivo no disponibles ('+motivo+'). Se muestra la foto fija · reintento en '+reintento+' s.';setTimeout(function(){if(window.__totalplayVivo.estado!=='vivo')t.style.display='none'},6000)}
   terminar('foto-fija',null);
@@ -2878,7 +2883,8 @@ function cargarVivo(){
   if(typeof fetch!=='function')return;
   var ctrl=('AbortController' in window)?new AbortController():null;
   var temporizador=setTimeout(function(){if(ctrl)ctrl.abort()},10000);
-  fetch(URL,{cache:'no-store',signal:ctrl?ctrl.signal:undefined}).then(function(resp){
+  var kSup=llaveSup();
+  fetch(URL,{cache:'no-store',signal:ctrl?ctrl.signal:undefined,headers:kSup?{'x-piso-llave':kSup}:{}}).then(function(resp){
     clearTimeout(temporizador);
     if(!resp.ok)throw new Error('HTTP '+resp.status);
     return resp.json();
@@ -2889,7 +2895,7 @@ function cargarVivo(){
     if(!escenaLista){if(!aplicarAsesores(datos.por_asesor,ROSTER_SIN_DATOS,datos)){programarReintento('sin asesores');return}}
     else{actualizarEnSitio(datos)} /* Sin reload 2026-12-10 (lote bucle-recarga): el vivo trae logins «Asesor NN» y la foto logins numericos, asi que la comparacion de firmas nunca coincidia y cada fetch recargaba la pagina en bucle; el reload no podia converger porque la foto embebida es estatica. actualizarEnSitio aplica el vivo en sitio (misma ruta que la primera carga). */
     var sd=$('sin-datos');if(sd)sd.classList.remove('on');
-    mostrarSello(datos.actualizadoISO,0.001); /* TP: periodo cerrado (ene-jul 2026): el sello nunca dice «en vivo»; maxMin~0 fuerza DESACTUALIZADO aunque el JSON sea de hoy (v1: honesto, periodo cerrado; antes dependia de la hora de la prueba). */
+    mostrarSello(datos.actualizadoISO,datos.maxMinutos);
     terminar('vivo',datos.actualizadoISO);
     reintento=15;
     clearTimeout(timerCarga);timerCarga=setTimeout(cargarVivo,Math.max(5,+datos.cadenciaMinutos||60)*60000);
@@ -2936,7 +2942,9 @@ document.addEventListener('keydown',function(ev){
   });
 })();
 /* Arranque: foto fija al instante; el vivo se pide en paralelo. */
-if(!aplicarFotoFija())mostrarSinDatos();
+/* Con llave guardada se espera el vivo (trae asesores que la foto no tiene);
+   si falla, programarReintento pinta la foto. */
+if(!llaveSup()&&!aplicarFotoFija())mostrarSinDatos();
 terminar('foto-fija',null);
 /* GANCHO TEMA NAVIDAD: el piso es un IIFE; sin esta línea el módulo no ve
    scene/mundo/agentes/ANIM. ISLAS va en el gancho porque TP no expone

@@ -635,13 +635,13 @@ body>.foot>.foot-in{max-width:none;padding-left:clamp(26px,6vw,160px);padding-ri
   <div class="hero-in">
     <div class="hero-copy">
       <h1>Cobranza<br><span class="cy">Total Play</span></h1>
-      <p class="sub" id="hero-sub"><u>Cobranza · 117 asesores por ID · 51.428 cuentas · 2 ene–29 jul 2026</u></p>
+      <p class="sub" id="hero-sub"><u>Cobranza · asesores por ID</u></p>
       <p class="desc">¡Bienvenido! Aquí ves el contacto con titular, lo recuperado, las promesas y los pagos por asesor, con datos en vivo de Tableau. Elige una vista para empezar.</p>
       <div class="chips">
         <span class="chip" id="chip-corte">Corte —</span>
-        <span class="chip" id="chip-asesores">117 asesores · 117 sin nombre</span>
+        <span class="chip" id="chip-asesores">Asesores —</span>
         <span class="chip" id="chip-meta">Meta 90 % · provisional</span>
-        <span class="chip" id="chip-frescura">Datos ene–jul 2026 · último dato 29 jul 2026</span>
+        <span class="chip" id="chip-frescura">Último dato —</span>
       </div>
       <div class="ring-row">
         <div class="ring" id="ring-hero" role="img" aria-label="% contacto con titular 29,7 por ciento, meta 90 por ciento provisional">
@@ -758,6 +758,14 @@ body>.foot>.foot-in{max-width:none;padding-left:clamp(26px,6vw,160px);padding-ri
   }
   var MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   function fechaCorta(iso){ try{ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso)); if(m) return (+m[3])+" "+MESES_C[(+m[2])-1]+" "+m[1]; var d=new Date(iso); if(isNaN(d.getTime())) return String(iso); return d.getDate()+" "+MESES_C[d.getMonth()]+" "+d.getFullYear(); }catch(e){ return String(iso); } }
+  /* Periodo y antigüedad salen del JSON: antes estaban escritos a mano (jul 2026). */
+  function perTxt(d){ var p=(d&&d.periodo)||{}; if(!p.inicio||!p.fin) return "periodo sin dato"; var a=fechaCorta(p.inicio), b=fechaCorta(p.fin); return (String(p.inicio).slice(0,4)===String(p.fin).slice(0,4)?a.replace(/ \d{4}$/,""):a)+"–"+b; }
+  function ultimoTxt(d){ var p=(d&&d.periodo)||{}; return p.fin?fechaCorta(p.fin):"sin dato"; }
+  function diasViejo(d){ var p=(d&&d.periodo)||{}, t=Date.parse(String(p.fin||"")+"T12:00:00-06:00"); return isNaN(t)?null:Math.max(0,Math.round((Date.now()-t)/86400000)); }
+  function edadTxt(d){ var n=diasViejo(d); if(n==null) return "Datos sin fecha"; if(n<=3) return "Datos al día"; return n<60?"Datos con "+n+" días de antigüedad":"Datos con "+Math.round(n/30.44)+" meses de antigüedad"; }
+  /* Llave de supervisor ya guardada por el piso en este navegador; nunca se pide ni se incrusta aquí. */
+  window.__tpLlave=function(){ var k=""; try{ k=localStorage.getItem("piso.llave.totalplay.v1")||""; }catch(e){} return k?{"x-piso-llave":k}:{}; };
+  window.__tpFecha={per:perTxt,ult:ultimoTxt,dias:diasViejo,edad:edadTxt};
   function hhmmDe(iso){ var m = /T(\d{2}):(\d{2})/.exec(iso || ""); return m ? m[1] + ":" + m[2] : iso; }
 
   /* ---------- anonimización del resumen (lote derivados) ----------
@@ -861,7 +869,7 @@ body>.foot>.foot-in{max-width:none;padding-left:clamp(26px,6vw,160px);padding-ri
       contacto: {pasan: pasan(function(a){ return a.contacto_con_titular >= UMBRAL_CONTACTO; }), total: elegibles.length, umbral: "≥ 20 %"},
       promesa: {pasan: pasan(function(a){ return promesaPct(a) >= UMBRAL_PROMESA; }), total: elegibles.length, umbral: "≥ 40 % de los contactados"},
       pago: {pasan: pasan(function(a){ return (a.pagos || 0) >= 1; }), total: elegibles.length, umbral: "≥ 1 pago confirmado"},
-      adherencia: {pasan: null, total: elegibles.length, umbral: "sin dato (0 jornadas)"}
+      adherencia: {pasan: null, total: elegibles.length, umbral: "sin dato en la portada"}
     };
     /* Máximo de puntos hoy: 3 de 4 (solo el Asesor 47 llega a 3; la
        adherencia no puntúa porque el JSON trae 0 jornadas en el periodo). */
@@ -888,9 +896,9 @@ body>.foot>.foot-in{max-width:none;padding-left:clamp(26px,6vw,160px);padding-ri
     if(!d || typeof d !== "object") return "raiz";
     if(typeof d.actualizadoISO !== "string" || isNaN(Date.parse(d.actualizadoISO))) return "actualizadoISO";
     if(d.cadenciaMinutos !== 60 || d.maxMinutos !== 60) return "cadencia";
-    if(!d.periodo || d.periodo.inicio !== "2026-01-02" || d.periodo.fin !== "2026-07-29") return "periodo";
+    if(!d.periodo || !/^\d{4}-\d{2}-\d{2}$/.test(d.periodo.inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(d.periodo.fin) || d.periodo.inicio > d.periodo.fin) return "periodo";
     if(!Array.isArray(d.kpis) || !d.kpis.length) return "kpis";
-    if(!Array.isArray(d.por_segmento) || d.por_segmento.length !== 2) return "segmentos";
+    if(!Array.isArray(d.por_segmento) || !d.por_segmento.length) return "segmentos";
     if(!Array.isArray(d.por_asesor) || !d.por_asesor.length) return "asesores";
     var sCuentas = 0, sContacto = 0, sProm = 0, sPagos = 0, sMonto = 0;
     for(var i = 0; i < d.por_asesor.length; i++){
@@ -995,14 +1003,14 @@ body>.foot>.foot-in{max-width:none;padding-left:clamp(26px,6vw,160px);padding-ri
     setTxt("hero-sub", "");
     var hs = el("hero-sub");
     if(hs) hs.innerHTML = "<u>Cobranza · " + fmtInt(d.asesores || (d.por_asesor||[]).length) +
-      " asesores por ID · " + fmtInt(dv.kpi.cuentas) + " cuentas · 2 ene–29 jul 2026</u>";
+      " asesores por ID · " + fmtInt(dv.kpi.cuentas) + " cuentas · " + perTxt(d) + "</u>";
     if(d.actualizadoISO){
       setTxt("actualizado-top", horaCorta(d.actualizadoISO));
       setTxt("chip-corte", "Corte " + fechaCorta(d.actualizadoISO));
     }
     setTxt("chip-asesores", fmtInt(d.asesores || (d.por_asesor||[]).length) + " asesores · " + fmtInt(d.sinNombre != null ? d.sinNombre : (d.por_asesor||[]).filter(function(a){ return !a.nombre; }).length) + " sin nombre"); /* R2: en foto no hay lista completa; el conteo viene en d.asesores/d.sinNombre. En vivo no existen y se usa la lista, sin cambio. */
-    /* Nota de frescura visible: periodo ene–jul 2026, último dato 29 jul 2026. */
-    setTxt("chip-frescura", "Datos ene–jul 2026 · último dato 29 jul 2026");
+    /* Nota de frescura visible: último dato del periodo. */
+    setTxt("chip-frescura", edadTxt(d) + " · último dato " + ultimoTxt(d));
     /* Sello: vivo + fresco = En vivo; vivo + viejo (> maxMinutos) =
        DESACTUALIZADO (misma regla que piso-gmf); sin vivo = Foto fija. */
     var stale = false;
@@ -1055,8 +1063,8 @@ body>.foot>.foot-in{max-width:none;padding-left:clamp(26px,6vw,160px);padding-ri
       " asesores</b> no tienen ningún pago confirmado en todo el periodo.</p>" +
       "<span class='tag'>" + fmtInt(dv.pagos) + " PAGOS CONFIRMADO DE " + fmtInt(dv.kpi.promesas) + " PROMESAS</span>");
     if(dv.mejorDia){
-      setHtml("lp-frescura", "<h3>Datos con 4 meses de antigüedad</h3><p>El periodo es <b>2 ene–29 jul 2026</b> (" +
-        fmtInt(d.periodo.dias) + " días) y el último dato es del <b>29 jul 2026</b>. El mejor día fue el <b>" +
+      setHtml("lp-frescura", "<h3>" + edadTxt(d) + "</h3><p>El periodo es <b>" + perTxt(d) + "</b> (" +
+        fmtInt(d.periodo.dias) + " días) y el último dato es del <b>" + ultimoTxt(d) + "</b>. El mejor día fue el <b>" +
         fechaCorta(dv.mejorDia.fecha) + "</b>: " + fmtDinero(dv.mejorDia.monto_recuperado) + " con " + fmtInt(dv.mejorDia.pagos) + " pagos.</p>" +
         "<span class='tag'>SELLO " + (+d.actualizadoISO.slice(8,10)) + " " + MESES_C[(+d.actualizadoISO.slice(5,7))-1].toUpperCase() + " " + hhmmDe(d.actualizadoISO) + " · REFRESCO HORARIO</span>");
     }
@@ -1119,7 +1127,7 @@ body>.foot>.foot-in{max-width:none;padding-left:clamp(26px,6vw,160px);padding-ri
   function cargarVivo(reintento){
     var ctrl = new AbortController();
     var to = setTimeout(function(){ ctrl.abort(); }, 8000);
-    fetch(API, {signal: ctrl.signal, cache: "no-store"})
+    fetch(API, {signal: ctrl.signal, cache: "no-store", headers: __tpLlave()})
       .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function(j){
         clearTimeout(to);
@@ -1338,7 +1346,7 @@ var MISIONES_DEF = [
   {id: "contacto", n: "Contacto ≥ 20 %", umbral: "contacto con titular ≥ 20 % de sus cuentas"},
   {id: "promesa", n: "Promesa ≥ 40 % de los contactados", umbral: "promesas ≥ 40 % de los contactados"},
   {id: "pago", n: "Pago ≥ 1 pago confirmado", umbral: "al menos 1 pago CONFIRMADO"},
-  {id: "adherencia", n: "Adherencia", umbral: "sin dato: el JSON trae 0 jornadas en el periodo"}
+  {id: "adherencia", n: "Adherencia", umbral: "sin dato en la portada"}
 ];
 
 var state = { data: SNAPSHOT, live: false, abierto: false, saludado: false };
@@ -1528,7 +1536,7 @@ function cargarVivo(){
   var fuente = document.getElementById("bino-fuente");
   var ctl = null, t = null;
   try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
-  fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+  fetch(API_URL, ctl ? { signal: ctl.signal, headers: __tpLlave() } : { headers: __tpLlave() })
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(j){
       if(t) clearTimeout(t);
@@ -1557,7 +1565,7 @@ function misionesAsesor(a){
       v: !conMuestra ? "muestra chica (" + (a.cuentas || 0) + " cuentas)" : fmtPct1(promesaPct(a))},
     {id: "pago", n: "Pago ≥ 1 pago confirmado", ok: conMuestra ? (a.pagos || 0) >= 1 : null,
       v: !conMuestra ? "muestra chica (" + (a.cuentas || 0) + " cuentas)" : fmtInt(a.pagos || 0) + " pago(s)"},
-    {id: "adherencia", n: "Adherencia", ok: null, v: "sin dato (0 jornadas en el periodo)"}
+    {id: "adherencia", n: "Adherencia", ok: null, v: "sin dato en la portada"}
   ];
   var hechas = m.filter(function(x){ return x.ok === true; }).length;
   var conDato = m.filter(function(x){ return x.ok !== null; }).length;
@@ -1602,7 +1610,7 @@ function fichaAsesor(a){
   l.push("Promesas: <b>" + fmtInt(a.promesas) + "</b> (" + fmtPct1(promesaPct(a)) + " de los contactados) · Pagos CONFIRMADO: <b>" +
     fmtInt(a.pagos) + "</b> · Monto recuperado: <b>" + fmtDinero(a.monto_recuperado) + "</b>");
   if(!a.nombre) l.push("Sin nombre en el catálogo: se muestra por su identificador; nunca se inventa un nombre.");
-  l.push("Misiones: <b>" + m.hechas + " de " + m.conDato + "</b> calculables (" + m.hechas + " puntos; la adherencia es sin dato: 0 jornadas en el periodo).");
+  l.push("Misiones: <b>" + m.hechas + " de " + m.conDato + "</b> calculables (" + m.hechas + " puntos; la adherencia todavía no se calcula aquí).");
   l.push(stamp());
   return l.join("\n");
 }
@@ -1645,7 +1653,7 @@ function loPrimero(){
     dv.misiones.contacto.pasan + " de " + dv.misiones.contacto.total + " con muestra llegan al 20 %.");
   lineas.push("Conversión promesa → pago: <b>" + fmtPct1(dv.kpi.conversion_promesa_pago) + "</b> (" + fmtInt(dv.pagos) +
     " pagos de " + fmtInt(dv.kpi.promesas) + " promesas); <b>" + fmtInt(dv.sinPago.length) + " asesores</b> sin ningún pago confirmado.");
-  if(dv.mejorDia) lineas.push("Datos con 4 meses de antigüedad: último dato <b>29 jul 2026</b>; mejor día " +
+  if(dv.mejorDia) lineas.push(__tpFecha.edad(D()) + ": último dato <b>" + __tpFecha.ult(D()) + "</b>; mejor día " +
     fmtFecha(dv.mejorDia.fecha) + " con " + fmtDinero(dv.mejorDia.monto_recuperado) + ".");
   if(!lineas.length) lineas.push("Por ahora nada que destacar.");
   lineas.push(stamp());
@@ -1663,7 +1671,7 @@ function cumplimientoMisiones(){
   l.push(linea("Contacto ≥ 20 %", m.contacto, "equipo " + fmtPct1(dv.kpi.contacto_con_titular) + "; la meta 90 % del anillo NO es umbral (daría 0/106)"));
   l.push(linea("Promesa ≥ 40 % de los contactados", m.promesa, "equipo " + fmtPct1(dv.kpi.contacto ? dv.kpi.promesas / dv.kpi.contacto * 100 : 0)));
   l.push(linea("Pago ≥ 1 pago confirmado", m.pago, dv.sinPago.length + " asesores sin ningún pago"));
-  l.push(linea("Adherencia", m.adherencia, "el JSON ya la trae: 0 jornadas en el periodo (0 de 117 asesores)"));
+  l.push(linea("Adherencia", m.adherencia, "todavía no se calcula aquí"));
   l.push("1 punto por misión cumplida, 3 máximo por asesor hoy" + (dv.conMax && dv.conMax.length === 1 ? " (solo " + esc(dv.conMax[0]) + " llega a 3)" : "") + ". Se ven en la ficha de cada asesor y en el Piso Total Play."); /* lote derivados: conMax ya viene anonimizado en foto («Asesor NN»); en vivo es el login, como antes */
   l.push(stamp());
   return l.join("\n");
@@ -1708,15 +1716,15 @@ function responder(pregunta){
   if(/\bmejor(es)?\b/.test(q) || q.indexOf("top") >= 0 || q.indexOf("destacad") >= 0 || q.indexOf("primeros") >= 0) return listaMejores();
 
   if(q.indexOf("mision") >= 0 || q.indexOf("misiones") >= 0 || q.indexOf("puntos") >= 0 || q.indexOf("juego") >= 0)
-    return "<b>4 misiones por asesor</b> (1 punto cada una): contacto ≥ 20 %, promesa ≥ 40 % de los contactados, pago ≥ 1 pago confirmado y adherencia (sin dato: 0 jornadas en el periodo).\n" + cumplimientoMisiones();
+    return "<b>4 misiones por asesor</b> (1 punto cada una): contacto ≥ 20 %, promesa ≥ 40 % de los contactados, pago ≥ 1 pago confirmado y adherencia (todavía no se calcula aquí).\n" + cumplimientoMisiones();
   if(q.indexOf("piso") >= 0 || q.indexOf("3d") >= 0 || q.indexOf("como uso") >= 0 || q.indexOf("donde esta") >= 0)
-    return "El <b>piso Total Play</b> (3D, con los 117 asesores por ID) ya está en vivo: ábrelo desde la tarjeta <b>Piso 3D</b> y toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien por su ID y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % contacto más bajo).";
+    return "El <b>piso Total Play</b> (3D, con los asesores por ID) ya está en vivo: ábrelo desde la tarjeta <b>Piso 3D</b> y toca un asesor para ver su ficha con sus números, usa el buscador para encontrar a alguien por su ID y <b>Apoyo</b> para ver quién necesita ayuda (los 5 con % contacto más bajo).";
   if(q.indexOf("adherencia") >= 0)
-    return "La <b>adherencia</b> es <b>sin dato</b> porque el JSON ya la trae con <b>0 jornadas</b> en el periodo (extras.adherencia: 0 de 117 asesores con jornada registrada, fuente Asesores Total Play). Por eso la misión de adherencia no puntúa hoy y el máximo es <b>3 de 4 puntos</b>.\n" + stamp();
+    return "La <b>adherencia</b> todavía no se calcula en la portada. Por eso la misión de adherencia no puntúa hoy y el máximo es <b>3 de 4 puntos</b>.\n" + stamp();
   if(q.indexOf("vista") >= 0 || q.indexOf("direccion") >= 0 || q.indexOf("operacion") >= 0 || q.indexOf("gestores") >= 0 || q.indexOf("analisis") >= 0 || q.indexOf("navegacion") >= 0 || q.indexOf("donde veo") >= 0)
-    return "El libro tiene <b>4 vistas</b> más el piso:\n• <b>Dirección:</b> el panorama (contacto, promesas, pagos y monto por segmento).\n• <b>Operación:</b> el detalle operativo del día (cuentas, contacto y promesas por día y por asesor).\n• <b>Gestores:</b> el equipo por asesor (contacto, promesas y pagos de cada asesor).\n• <b>Análisis:</b> tendencias y desglose por segmento y por día.\n• <b>Piso 3D:</b> los 117 asesores en su lugar. ¿De cuál quieres saber más?";
+    return "El libro tiene <b>4 vistas</b> más el piso:\n• <b>Dirección:</b> el panorama (contacto, promesas, pagos y monto por segmento).\n• <b>Operación:</b> el detalle operativo del día (cuentas, contacto y promesas por día y por asesor).\n• <b>Gestores:</b> el equipo por asesor (contacto, promesas y pagos de cada asesor).\n• <b>Análisis:</b> tendencias y desglose por segmento y por día.\n• <b>Piso 3D:</b> los asesores en su lugar. ¿De cuál quieres saber más?";
   if(q.indexOf("actualizado") >= 0 || q.indexOf("cuando") >= 0 || q.indexOf("corte") >= 0 || q.indexOf("fecha") >= 0 || q.indexOf("datos de") >= 0 || q.indexOf("antiguedad") >= 0 || q.indexOf("viejo") >= 0)
-    return "Los datos son del <b>2 ene–29 jul 2026</b> (188 días), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El último dato es del <b>29 jul 2026</b>: los datos tienen ~4 meses de antigüedad. El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
+    return "Los datos son del <b>" + __tpFecha.per(D()) + "</b> (" + fmtInt((D().periodo||{}).dias) + " días), publicados el <b>" + fmtFecha(D().actualizadoISO) + "</b>. El último dato es del <b>" + __tpFecha.ult(D()) + "</b>. " + __tpFecha.edad(D()) + ". El refresco es horario; si un slot no dispara, el dato queda con la hora de la última publicación. Si el sello supera 60 minutos, la Portada lo marca DESACTUALIZADO.";
 
   if(q.indexOf("contacto") >= 0 || q.indexOf("tp c21") >= 0 || q.indexOf("tpc21") >= 0 || q.indexOf("titular") >= 0){
     if(q.indexOf("que es") >= 0 || q.indexOf("significa") >= 0 || q.indexOf("definicion") >= 0 || q.indexOf("como se calcula") >= 0 || q.indexOf("formula") >= 0)
@@ -1727,7 +1735,7 @@ function responder(pregunta){
   if(q.indexOf("meta") >= 0 || q.indexOf("porcentaje") >= 0)
     return "<b>Meta de contacto: 90 % (provisional)</b>, pendiente de confirmación de Jonathan. El equipo va en <b>" + fmtPct1(dv.kpi.contacto_con_titular) + "</b>: faltan " + fmtPct1c(90 - dv.kpi.contacto_con_titular) + " puntos. La meta 90 % no se usa como umbral de misión (daría 0/106); la misión de contacto es ≥ 20 % y la pasan " + dv.misiones.contacto.pasan + " de " + dv.misiones.contacto.total + ".\n" + stamp();
   if(q.indexOf("cuentas") >= 0 || q.indexOf("cuenta") >= 0)
-    return "<b>Cuentas: " + fmtInt(dv.kpi.cuentas) + "</b> en el periodo (2 ene–29 jul 2026), " + fmtInt(dv.kpi.contacto) + " con contacto (" + fmtPct1(dv.kpi.contacto_con_titular) + "). El asesor con más cuentas es <b>" + esc(dv.porMonto.slice().sort(function(a,b){ return b.cuentas - a.cuentas; })[0].login) + "</b> (" + fmtInt(dv.porMonto.slice().sort(function(a,b){ return b.cuentas - a.cuentas; })[0].cuentas) + ").\n" + stamp();
+    return "<b>Cuentas: " + fmtInt(dv.kpi.cuentas) + "</b> en el periodo (" + __tpFecha.per(D()) + "), " + fmtInt(dv.kpi.contacto) + " con contacto (" + fmtPct1(dv.kpi.contacto_con_titular) + "). El asesor con más cuentas es <b>" + esc(dv.porMonto.slice().sort(function(a,b){ return b.cuentas - a.cuentas; })[0].login) + "</b> (" + fmtInt(dv.porMonto.slice().sort(function(a,b){ return b.cuentas - a.cuentas; })[0].cuentas) + ").\n" + stamp();
   if(q.indexOf("recuper") >= 0 || q.indexOf("pagado") >= 0 || q.indexOf("monto") >= 0 || q.indexOf("dinero") >= 0 || q.indexOf("cobro") >= 0 || q.indexOf("pago") >= 0)
     return "<b>Monto recuperado: " + fmtDinero(dv.monto) + "</b> en el periodo, solo pagos <b>CONFIRMADO</b> (" + fmtInt(dv.pagos) + " pagos). El top por pago es <b>" + esc(dv.porMonto[0].login) + "</b> (" + fmtDinero(dv.porMonto[0].monto_recuperado) + "). El monto prometido legacy ($19,79M sin filtrar) NO se usa: está ~60× inflado frente a los $331.109,76 CONFIRMADO del mismo periodo histórico, porque suma sin filtro CONFIRMADO.\n" + stamp();
   if(q.indexOf("promesa") >= 0)
@@ -1735,9 +1743,9 @@ function responder(pregunta){
   if(q.indexOf("conversion") >= 0)
     return "<b>Conversión promesa → pago: " + fmtPct1(dv.kpi.conversion_promesa_pago) + "</b> (" + fmtInt(dv.pagos) + " pagos CONFIRMADO de " + fmtInt(dv.kpi.promesas) + " promesas). <b>" + fmtInt(dv.sinPago.length) + " asesores</b> no tienen ningún pago confirmado en todo el periodo.\n" + stamp();
   if(q.indexOf("segmento") >= 0 || q.indexOf("mora") >= 0 || q.indexOf("solape") >= 0 || q.indexOf("suma") >= 0)
-    return "Hay <b>2 segmentos de mora</b> con datos: <b>2 a 9</b> (84.646 cuentas, 15,0 % de contacto, $36.934,00) y <b>40 a 60</b> (115.465 cuentas, 12,1 % de contacto, $53.697,49). <b>Se solapan</b>: una cuenta en 2 campañas cuenta en ambas, así que suman 200.111 contra 51.428 totales — el libro calcula igual y <b>no se suman esperando el total</b>. Y ojo: los KPI son cuentas distintas; los desgloses cuentan gestiones (contacto 15.285 vs 26.715 sumando segmentos; promesas 5.161 vs 6.226 por asesor).\n" + stamp();
+    return "Segmentos de mora con datos: <b>" + (D().por_segmento || []).length + "</b>. " + (D().por_segmento || []).map(function(s){ return "<b>" + esc(s.segmento) + "</b> (" + fmtInt(s.cuentas) + " cuentas, " + fmtPct1(s.contacto_con_titular) + " de contacto, " + fmtDinero(s.monto_recuperado) + ")"; }).join(" y ") + ". <b>Se solapan</b>: una cuenta en 2 campañas cuenta en ambas, así que <b>no se suman esperando el total</b> (" + fmtInt(derivadosTotalPlay(D()).kpi.cuentas) + " cuentas distintas).\n" + stamp();
   if(q.indexOf("sin nombre") >= 0 || q.indexOf("anonimo") >= 0 || q.indexOf("no tiene nombre") >= 0 || q.indexOf("sin-nombre") >= 0){
-    return "<b>Los 117 asesores no tienen nombre</b> en el catálogo: se muestran por su ID (Usuario Id), como los 17 sin nombre de GMF. Solo Jonathan o Edgar pueden completar los nombres. Escríbeme un ID (ej. Asesor 71) y te doy su ficha.\n" + stamp();
+    return "<b>Los asesores no tienen nombre</b> en el catálogo: se muestran por su ID (Usuario Id), como los 17 sin nombre de GMF. Solo Jonathan o Edgar pueden completar los nombres. Escríbeme un ID (ej. Asesor 71) y te doy su ficha.\n" + stamp();
   }
   if(q.indexOf("muestra chica") >= 0 || q.indexOf("guarda") >= 0 || q.indexOf("volumen") >= 0)
     return "La <b>guarda de volumen es 100 cuentas</b>: solo los 106 asesores con 100 o más entran en rankings y misiones. Los otros 11 llevan la etiqueta «muestra chica».\n" + stamp();
@@ -2253,7 +2261,7 @@ function graficoPregunta(p){
       ["Monto recuperado", fmtDinero(dv.monto)], ["Promesas", fmtInt(dv.kpi.promesas)],
       ["Pagos CONFIRMADO", fmtInt(dv.pagos)], ["Conversión promesa → pago", fmtPct1(dv.kpi.conversion_promesa_pago)]
     ];
-    var h = "<div class='ex-gtit'>Datos globales · Total Play · 2 ene–29 jul 2026</div>";
+    var h = "<div class='ex-gtit'>Datos globales · Total Play · " + __tpFecha.per(D()) + "</div>";
     filas.forEach(function(f){
       h += "<div class='ex-gfila'><span class='ex-get'>" + f[0] + "</span><b>" + esc(f[1]) + "</b></div>";
     });
@@ -2359,7 +2367,7 @@ function refrescarDatosExamen(){
   examenFetchPromise = new Promise(function(resolve){
     var ctl = null, t = null;
     try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
-    fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+    fetch(API_URL, ctl ? { signal: ctl.signal, headers: __tpLlave() } : { headers: __tpLlave() })
       .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
       .then(function(j){
         if(t) clearTimeout(t);
@@ -3166,10 +3174,10 @@ function calcularAlertas(){
     texto:"¡Ojo! " + dv.sinPago.length + " asesores no tienen ningún pago confirmado."});
   out.push({id:"contacto-bajo", target:"m-contacto",
     texto:"¡Ojo! Solo " + dv.misiones.contacto.pasan + " de " + dv.misiones.contacto.total + " con muestra llegan al 20 % de contacto."});
-  out.push({id:"datos-viejos", target:"lp-frescura",
-    texto:"¡Ojo! El último dato es del 29 jul 2026: los datos tienen ~4 meses de antigüedad."});
+  if(__tpFecha.dias(D()) > 3) out.push({id:"datos-viejos", target:"lp-frescura",
+    texto:"¡Ojo! El último dato es del " + __tpFecha.ult(D()) + ": " + __tpFecha.edad(D()).toLowerCase() + "."});
   out.push({id:"adherencia-sindato", target:"m-adherencia",
-    texto:"¡Ojo! La adherencia es sin dato: el JSON trae 0 jornadas en el periodo."});
+    texto:"¡Ojo! La adherencia es sin dato en la portada."});
   if(dv.sinNombre.length) out.push({id:"sin-nombre", target:"lp-top",
     texto:"¡Ojo! Los " + dv.sinNombre.length + " asesores no tienen nombre: se muestran por ID."});
   return out;
