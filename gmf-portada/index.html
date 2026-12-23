@@ -676,6 +676,9 @@
 <script>
 (function(){
   "use strict";
+  /* Llave de supervisor que el piso ya guardó en este navegador (mismo servidor
+     para todos); nunca se pide ni se incrusta aquí. Sin llave: foto fija. */
+  window.__pisoLlave=function(){ var k="",n=["gmf.llave","piso.llave"]; for(var i=0;i<n.length&&!k;i++){ try{ k=localStorage.getItem(n[i])||""; }catch(e){} } return k?{"x-piso-llave":k}:{}; };
   var API = "https://biblioteca.jesusjonathan171.workers.dev/api/gmf.json";
   if (window.__GMF_VIVO_URL) API = window.__GMF_VIVO_URL; /* solo pruebas locales */
   var CIRC = 502.65; // 2*pi*80
@@ -1089,7 +1092,7 @@
   render(SNAP, false);
   var ctrl = new AbortController();
   var to = setTimeout(function(){ ctrl.abort(); }, 8000);
-  fetch(API, {signal: ctrl.signal, cache: "no-store"})
+  fetch(API, {signal: ctrl.signal, cache: "no-store", headers: __pisoLlave()})
     .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(j){
       clearTimeout(to);
@@ -1538,7 +1541,7 @@ function cargarVivo(){
   var fuente = document.getElementById("bino-fuente");
   var ctl = null, t = null;
   try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
-  fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+  fetch(API_URL, ctl ? { signal: ctl.signal, headers: __pisoLlave() } : { headers: __pisoLlave() })
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(j){
       if(t) clearTimeout(t);
@@ -2496,7 +2499,7 @@ function refrescarDatosExamen(){
   examenFetchPromise = new Promise(function(resolve){
     var ctl = null, t = null;
     try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
-    fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+    fetch(API_URL, ctl ? { signal: ctl.signal, headers: __pisoLlave() } : { headers: __pisoLlave() })
       .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
       .then(function(j){
         if(t) clearTimeout(t);

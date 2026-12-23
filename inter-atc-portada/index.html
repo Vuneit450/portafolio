@@ -528,6 +528,9 @@
 <script>
 (function(){
   "use strict";
+  /* Llave de supervisor que el piso ya guardó en este navegador (mismo servidor
+     para todos); nunca se pide ni se incrusta aquí. Sin llave: foto fija. */
+  window.__pisoLlave=function(){ var k="",n=["piso.llave","gmf.llave"]; for(var i=0;i<n.length&&!k;i++){ try{ k=localStorage.getItem(n[i])||""; }catch(e){} } return k?{"x-piso-llave":k}:{}; };
   var API = "https://biblioteca.jesusjonathan171.workers.dev/api/inter-atc.json";
   var CIRC = 502.65; // 2*pi*80
   // Foto fija del 30 nov 22:06 (publicación manual #4) — se repinta sola si llega el vivo.
@@ -597,13 +600,13 @@
     if(d.semana){
       var sem = (typeof d.semana === "string") ? d.semana : d.semana.etiqueta;
       if(sem) document.getElementById("chip-semana").textContent =
-        "Semana " + sem + " · " + (d.asesoresSemana || 61) + " asesores";
+        "Semana " + sem + " · " + (d.asesoresSemana == null ? 61 : d.asesoresSemana) + " asesores";
     }
     if(d.actualizadoISO){
       var h = horaCorta(d.actualizadoISO);
       document.getElementById("actualizado-top").textContent = h;
       var cc = document.getElementById("chip-corte");
-      if(cc) cc.textContent = "Corte " + fechaCorta(d.actualizadoISO);
+      if(cc) cc.textContent = d.corteDatosISO ? "Datos al " + fechaCorta(d.corteDatosISO) : "Corte " + fechaCorta(d.actualizadoISO);
     }
     if(d.mes){
       var mp = String(d.mes).split("-");
@@ -634,7 +637,7 @@
   render(SNAP, false); // pinta la foto fija con su hora; el vivo la repinta si llega
   var ctrl = new AbortController();
   var to = setTimeout(function(){ ctrl.abort(); }, 8000);
-  fetch(API, {signal: ctrl.signal, cache: "no-store"})
+  fetch(API, {signal: ctrl.signal, cache: "no-store", headers: __pisoLlave()})
     .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(j){
       clearTimeout(to);
@@ -642,7 +645,7 @@
         kpis: j.kpis, extras: j.extras,
         asesores: (j.por_asesor||[]).length, carteras: (j.por_cartera||[]).length,
         asesoresSemana: (j.por_asesor_semana||[]).length,
-        semana: j.semana, actualizadoISO: j.actualizadoISO,
+        semana: j.semana, actualizadoISO: j.actualizadoISO, corteDatosISO: j.corteDatosISO,
         mes: j.mes, mesEnCurso: j.mesEnCurso, serie_mensual: j.serie_mensual
       }, true);
     })
@@ -800,7 +803,7 @@ function cargarVivo(){
   var fuente = document.getElementById("bino-fuente");
   var ctl = null, t = null;
   try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
-  fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+  fetch(API_URL, ctl ? { signal: ctl.signal, headers: __pisoLlave() } : { headers: __pisoLlave() })
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(j){
       if(t) clearTimeout(t);
@@ -2058,7 +2061,7 @@ function refrescarDatosExamen(){
   examenFetchPromise = new Promise(function(resolve){
     var ctl = null, t = null;
     try{ ctl = new AbortController(); t = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 7000); }catch(e){}
-    fetch(API_URL, ctl ? { signal: ctl.signal } : {})
+    fetch(API_URL, ctl ? { signal: ctl.signal, headers: __pisoLlave() } : { headers: __pisoLlave() })
       .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
       .then(function(j){
         if(t) clearTimeout(t);
