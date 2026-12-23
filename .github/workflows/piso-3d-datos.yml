@@ -31,7 +31,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # La punta de la rama, no el commit de cuando se creó la corrida: si esperó
+      # en la fila de `concurrency`, aquel ya es viejo y al publicar chocaba.
       - uses: actions/checkout@v4
+        with: { ref: '${{ github.ref }}' }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Generar los datos
@@ -48,6 +51,7 @@ jobs:
           NN_ESCRITOR: portafolio  # único escritor de registro-inter/-jefe/-coordinador
         working-directory: piso-3d
         run: |
+          echo "DATOS_DESDE=$(date +%s)" >> "$GITHUB_ENV"  # antigüedad de estos datos, para «Publicar»
           # Otro proceso puede tumbar la sesión de Tableau (mismo PAT): un reintento.
           correr() { python3 "herramientas/$1" "${@:2}" || { echo "reintento: $1"; sleep 20; python3 "herramientas/$1" "${@:2}"; }; }
           HOY=$(TZ=America/Mexico_City date +%F); AYER=$(TZ=America/Mexico_City date -d yesterday +%F)
@@ -101,5 +105,25 @@ jobs:
             echo 'ERROR: respaldo servible en el commit'; exit 1
           fi
           git diff --cached --quiet && exit 0
-          git commit -qm "Piso 3D: datos $(TZ=America/Mexico_City date '+%F %H:%M')"
-          git push || { git pull --rebase -q && git push; }
+          BASE=$(git rev-parse HEAD)
+          git commit -qm "Piso 3D: datos $(TZ=America/Mexico_City date '+%F %H:%M')" -m "Datos-desde: $DATOS_DESDE"
+          MIO=$(git rev-parse HEAD)
+          git diff --name-only --no-renames --diff-filter=d -z "$BASE" "$MIO" > "$RUNNER_TEMP/mios"
+          # Si alguien subió antes, no se mezclan los JSON: se ponen los archivos
+          # propios completos sobre la punta remota (lo demás queda como está allá),
+          # salvo que allá haya datos más nuevos; entonces se descartan los propios.
+          for intento in 1 2 3 4 5; do
+            git push -q origin "HEAD:$GITHUB_REF" && exit 0
+            sleep $((intento * 2))
+            git fetch -q origin "$GITHUB_REF"; REMOTO=$(git rev-parse FETCH_HEAD)
+            # Un commit de datos sin la marca (hecho a mano) cuenta por su fecha.
+            NUEVO=$(git log --format='%(trailers:key=Datos-desde,valueonly,separator=%x20) %ct' "$BASE..$REMOTO" -- piso-3d/datos portafolio/piso-3d/datos | awk '$1 > m { m = $1 } END { print m + 0 }')
+            if [ "$NUEVO" -gt "$DATOS_DESDE" ]; then
+              echo 'Ya hay datos más nuevos publicados: se descartan los de esta corrida.'; exit 0
+            fi
+            git reset -q --hard "$REMOTO"
+            git checkout -q "$MIO" --pathspec-from-file="$RUNNER_TEMP/mios" --pathspec-file-nul
+            git diff --cached --quiet && exit 0
+            git commit -q -C "$MIO"
+          done
+          echo 'ERROR: no se pudo publicar tras 5 intentos'; exit 1
